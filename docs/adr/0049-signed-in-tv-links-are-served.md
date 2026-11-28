@@ -2,7 +2,7 @@
 title: Signed-in TV links are served when the request is SmartTube's
 kind: adr
 status: accepted
-updated: 2026-10-15
+updated: 2026-11-28
 ---
 
 # 49. Signed-in TV links are served when the request is SmartTube's
@@ -48,3 +48,7 @@ needed. `playerTracking` keeps the TV scale: it is history sync, it hands out no
 - The signed-in path no longer falls back to the tracking client (`playerAsAccount`): its one plain link is 360p
   and answers 403 (`SignedInTvPlayerTest`).
 - Test: `PlayerTimestampScaleTest` pins the timestamp, the flag and the agent. It failed against the old request.
+- **Amended 2026-11-28:** the `n` and signature challenges of these links are solved against the build's TV player
+  script first and its web `base.js` second, no longer the web script alone: the bundled solver cannot run the web
+  script of builds `05a4ffc0`, `2e38c6fe` and `b485e332`, and the signed-in answer was lost for it. See
+  [ADR 12](0012-solve-youtube-challenges-in-v8.md), "Amended 2026-11-28".
