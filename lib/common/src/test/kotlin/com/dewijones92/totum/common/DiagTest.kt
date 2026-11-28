@@ -111,6 +111,19 @@ class DiagTest {
     }
 
     @Test
+    fun `an event restored from the same millisecond as a live one still reads before it`() {
+        Breadcrumbs.record("queue", "live")
+        val sameMs = Breadcrumbs.snapshot().single().atEpochMs
+
+        Breadcrumbs.restore(listOf(Breadcrumbs.Entry(sameMs, "queue", "carried")))
+
+        assertEquals(
+            listOf("${Breadcrumbs.BEFORE_RESTART}carried", "live"),
+            Breadcrumbs.snapshot().map { it.message },
+        )
+    }
+
+    @Test
     fun `events restored from before a restart are marked and come first, once`() {
         Diag.log("queue", "now")
 

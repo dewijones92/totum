@@ -96,4 +96,6 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **Filing**: a late-Tracks MKV is remuxed with `ffmpeg -c copy`; an unwritable target folder is skipped for a fresh
   clean-named one; either failure is a home problem on the health banner.
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
-- **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]".
+- **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
+  2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too
+  ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28 amendment).
