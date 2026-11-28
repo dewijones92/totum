@@ -66,4 +66,6 @@ Dewi asked whether an album shuffle had ever played other albums. Checked end to
   and the whole album goes in as one new run after the place. The "already queued" log line says "kept as the queue's
   own rule has it", which means moved.
 - A run that re-adds the entry the place is anchored on used to lose the place and land at the head of the queue; fixed
-  in [ADR 56](0056-player-tabs-and-explore-mode.md)'s 2026-11-28 amendment.
+  in [ADR 56](0056-player-tabs-and-explore-mode.md)'s 2026-11-28 amendment. The same fault sent a video played twice in a
+  row to the head (report 20261128T071845), and a refused advance from a peek lost the place; both are covered by the
+  second amendment there, and every play now logs where it landed and why.
