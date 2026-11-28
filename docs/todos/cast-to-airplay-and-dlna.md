@@ -45,7 +45,11 @@ Owed, in order:
 1. **Real-device runs**: pair the LG (`totum airplay-pair "LG TV"`), play, pause, seek, stop; Kodi over DLNA. The LG may
    refuse audio-only HLS (`supportsUIForAudioOnlyContent` is false). The first pairing try (28 Nov) died on an unpinned
    `srptools` 2.0.0; the pins are in `server/totum-cli/requirements.txt` now, so rebuild the image and pair again
-   ([ADR 174](../adr/0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md) amendment).
+   ([ADR 174](../adr/0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md) amendment). Pairing then worked and
+   playing failed with a 501: the LG speaks AirPlay video v2 only (pyatv#2393), so the image now carries upstream pyatv
+   PRs #2941 and #2942 as patch files (`server/totum-cli/patches/`, ADR 174's second amendment); remove them when a pyatv
+   release includes both. Rebuild, pair if needed, play on the real LG: its first run also shows whether position, pause
+   and seek (v1 endpoints, 404 on v2) need their own v2 commands, and whether the TV plays our HLS master.
 2. **The picture** over HLS: built ([ADR 175](../adr/0175-dlna-airplay-and-kodi-carry-the-picture-over-the-one-stream-servers-hls.md)),
    proven against ffmpeg's HLS demuxer, gmrender-resurrect and two stand-ins; unproven on the real LG and Kodi.
 3. **AirPlay inside `bin_private`**: if the LG stalls at start, the sender address given for AirPlay 2 timing is the

@@ -236,18 +236,33 @@ except ImportError:
     pyatv = None
 
 PYATV_MISSING = pyatv is None and not os.environ.get("CI")
+PYATV_MISSING_REASON = "pyatv is not installed here; CI and the image build install the pinned set"
+
+LG_FEATURES = "0x7F8AD0,0xB8BCF46"
+LG_RECEIVER_ID = "AA:BB:CC:DD:EE:FF"
+LG_CREDENTIALS = ":".join(["ab" * 32, "cd" * 32, "ef" * 16, "01" * 16])
 
 
-@unittest.skipIf(PYATV_MISSING, "pyatv is not installed here; CI and the image build install the pinned set")
+def lg_config(features, credentials=None):
+    from ipaddress import IPv4Address
+
+    import pyatv.conf
+    from pyatv.const import Protocol
+
+    config = pyatv.conf.AppleTV(IPv4Address("192.168.0.219"), "Fake LG")
+    properties = {"features": features, "deviceid": LG_RECEIVER_ID, "model": "OLED65C24LA"}
+    config.add_service(pyatv.conf.ManualService("fake-lg", Protocol.AirPlay, 7000, properties))
+    if credentials:
+        config.set_credentials(Protocol.AirPlay, credentials)
+    return config
+
+
+@unittest.skipIf(PYATV_MISSING, PYATV_MISSING_REASON)
 class PairingAgainstPyatvsOwnServerTest(unittest.TestCase):
     def setUp(self):
-        from ipaddress import IPv4Address
-
-        import pyatv.conf
         import pyatv.protocols.airplay.pairing as pairing
         import pyatv.protocols.airplay.server_auth as server_auth
         from pyatv.auth.server_auth import PIN_CODE
-        from pyatv.const import Protocol
         from pyatv.support.http import HttpRequest
 
         self.pin = str(PIN_CODE)
@@ -270,10 +285,7 @@ class PairingAgainstPyatvsOwnServerTest(unittest.TestCase):
         async def connect(address, port):
             return Connection()
 
-        config = pyatv.conf.AppleTV(IPv4Address("192.168.0.219"), "Fake LG")
-        config.add_service(
-            pyatv.conf.ManualService("fake-lg", Protocol.AirPlay, 7000, {"features": "0x4A7FCA00,0x3C356BD0"})
-        )
+        config = lg_config("0x4A7FCA00,0x3C356BD0")
 
         async def scan(loop, hosts=None, timeout=5, **kwargs):
             return [config]
@@ -351,6 +363,225 @@ class PairingAgainstPyatvsOwnServerTest(unittest.TestCase):
             self.assertNotIn(saved, out.getvalue())
 
 
+class FakeVideoV2Receiver:
+    """An LG-style receiver: AirPlay video v2 only, so /play and /playback-info are 404 and PUT /setProperty is 501."""
+
+    STREAM_ID = 6
+
+    def __init__(self):
+        import plistlib
+
+        self.plistlib = plistlib
+        self.requests = []
+        self.commands = []
+        self.remote_control_setup = None
+        self.event_channel = None
+        self.connection = FakeReceiverConnection(self)
+
+    def answer(self, method, uri, headers, body):
+        from pyatv.support.http import HttpResponse
+
+        self.requests.append("%s %s" % (method, uri))
+        wire = {"CSeq": str(headers.get("CSeq", "-1"))}
+        path = uri.split("?")[0]
+        if method == "SETUP":
+            return self.setup(wire, self.plistlib.loads(body))
+        if method == "RECORD" or (method, path) == ("POST", "/feedback"):
+            return HttpResponse("RTSP", "1.0", 200, "OK", wire, b"")
+        if (method, path) == ("POST", "/command") and str(headers.get("X-Apple-StreamID")) == str(self.STREAM_ID):
+            return self.command(wire, body)
+        if method == "PUT":
+            return HttpResponse("RTSP", "1.0", 501, "Not Implemented", wire, b"")
+        return HttpResponse("RTSP", "1.0", 404, "Not Found", wire, b"")
+
+    def setup(self, wire, plist):
+        from pyatv.support.http import HttpResponse
+
+        streams = plist.get("streams")
+        if streams:
+            self.remote_control_setup = streams[0]
+            reply = {"streams": [{"streamID": self.STREAM_ID, "type": streams[0]["type"]}]}
+        else:
+            reply = {"eventPort": 7001, "timingPort": 7002}
+        return HttpResponse("RTSP", "1.0", 200, "OK", wire, self.plistlib.dumps(reply, fmt=self.plistlib.FMT_BINARY))
+
+    def command(self, wire, body):
+        from pyatv.support.http import HttpResponse
+
+        inner = self.plistlib.loads(self.plistlib.loads(body)["params"]["data"])
+        self.commands.append(inner)
+        if inner["type"] == "setRate" and inner["rate"] == 1.0:
+            asyncio.get_running_loop().call_later(0.05, self.play_to_the_end)
+        return HttpResponse("RTSP", "1.0", 200, "OK", wire, b"")
+
+    def play_to_the_end(self):
+        for event in (
+            {"type": "playbackState", "name": "playing"},
+            {"type": "notification", "name": "itemPlayedToEnd"},
+        ):
+            self.tell(event)
+
+    def tell(self, event):
+        from pyatv.support.http import HttpRequest
+
+        handler = getattr(self.event_channel, "request_handler", None)
+        if handler is None:
+            return
+        data = self.plistlib.dumps(event, fmt=self.plistlib.FMT_BINARY)
+        body = self.plistlib.dumps({"params": {"data": data}}, fmt=self.plistlib.FMT_BINARY)
+        handler(HttpRequest("POST", "/command", "RTSP", "1.0", {"CSeq": "1"}, body))
+
+
+class FakeReceiverConnection:
+    local_ip = "127.0.0.1"
+    remote_ip = "192.168.0.219"
+
+    def __init__(self, receiver):
+        self.receiver = receiver
+        self.transport = object()
+
+    async def send_and_receive(
+        self, method, uri, protocol="HTTP/1.1", user_agent=None, content_type=None,
+        headers=None, body=None, allow_error=False, timeout=10,
+    ):
+        from pyatv import exceptions
+
+        response = self.receiver.answer(method, uri, headers or {}, body)
+        if response.code >= 400 and not allow_error:
+            raise exceptions.HttpError(
+                "%s method %s failed with code %s: %s" % (protocol, method, response.code, response.message),
+                response.code,
+            )
+        return response
+
+    async def get(self, path, allow_error=False):
+        return await self.send_and_receive("GET", path, allow_error=allow_error)
+
+    async def post(self, path, headers=None, body=None, allow_error=False):
+        return await self.send_and_receive("POST", path, headers=headers, body=body, allow_error=allow_error)
+
+    def close(self):
+        self.transport = None
+
+
+@unittest.skipIf(PYATV_MISSING, PYATV_MISSING_REASON)
+class VideoV2OnlyReceiverTest(unittest.TestCase):
+    URL = "http://192.168.0.5:8771/c/ab12/hls.m3u8"
+
+    def setUp(self):
+        import pyatv.protocols.airplay as airplay
+        import pyatv.protocols.raop.protocols.airplayv2 as airplayv2
+        from pyatv.protocols.airplay.channels import EventChannel
+
+        self.receiver = FakeVideoV2Receiver()
+        self.said = Said()
+        receiver = self.receiver
+        config = lg_config(LG_FEATURES, LG_CREDENTIALS)
+
+        async def scan(loop, hosts=None, timeout=5, **kwargs):
+            return [config]
+
+        async def http_connect(address, port):
+            return receiver.connection
+
+        async def verify_connection(credentials, connection):
+            return object()
+
+        async def setup_channel(factory, verifier, address, port, salt, output_info, input_info):
+            receiver.event_channel = EventChannel(bytes(32), bytes(32))
+            return mock.Mock(), receiver.event_channel
+
+        for target in (
+            mock.patch.object(pyatv, "scan", scan),
+            mock.patch.object(airplay, "http_connect", http_connect),
+            mock.patch.object(airplayv2, "verify_connection", verify_connection),
+            mock.patch.object(airplayv2, "setup_channel", setup_channel),
+            mock.patch.object(sys, "stdout", self.said.out),
+        ):
+            target.start()
+            self.addCleanup(target.stop)
+
+    def with_open_device(self, steps):
+        async def go():
+            device = airplay_helper.PyatvDevice("192.168.0.219", LG_CREDENTIALS)
+            await device.open()
+            try:
+                await steps(device)
+            finally:
+                await device.close()
+            return device
+
+        return asyncio.run(go())
+
+    def play(self, url, start_seconds=0):
+        async def steps(device):
+            await asyncio.wait_for(device.start(url, start_seconds), 10)
+
+        return self.with_open_device(steps)
+
+    def test_the_pinned_pyatv_carries_the_video_v2_patch(self):
+        import pyatv.protocols.airplay as airplay
+
+        self.assertTrue(
+            hasattr(airplay, "_video_v2_only"),
+            "pyatv #2941 is not applied: run server/totum-cli/patches/apply.sh <python> (the image build and CI do)",
+        )
+
+    def test_the_pinned_pyatv_reads_a_lower_features_word_that_is_not_zero_padded(self):
+        from pyatv.protocols.airplay.utils import AirPlayFlags, parse_features
+
+        self.assertIn(AirPlayFlags.SupportsAirPlayVideoV2, parse_features("0x1,0x20000"))
+        self.assertEqual(
+            AirPlayFlags(0xB8BCF46 << 32 | 0x7F8AD0),
+            parse_features(LG_FEATURES),
+            "pyatv #2942 is not applied: a lower word that is not zero-padded is read wrongly",
+        )
+
+    def test_our_url_is_queued_on_a_remote_control_stream_instead_of_asking_the_tv_to_play_it(self):
+        self.play(self.URL, start_seconds=12.5)
+
+        self.assertEqual(
+            ["insertPlayQueueItem", "setProperty", "setRate"], [command["type"] for command in self.receiver.commands]
+        )
+        item = self.receiver.commands[0]["item"]
+        self.assertEqual(self.URL, item["Content-Location"])
+        self.assertEqual("streaming", item["mediaType"])
+        self.assertEqual(12000000000, item["Start-Position"]["value"], "pyatv truncates a start place to whole seconds")
+        self.assertEqual(1.0, self.receiver.commands[2]["rate"])
+        self.assertEqual(130, self.receiver.remote_control_setup["type"])
+        self.assertEqual(LG_RECEIVER_ID + "-RCS-2", self.receiver.remote_control_setup["channelID"])
+        self.assertNotIn("POST /play", self.receiver.requests)
+        self.assertEqual([], [r for r in self.receiver.requests if r.startswith("PUT ")])
+
+    def test_the_helper_reports_the_item_finished_once_the_receiver_says_it_played_to_the_end(self):
+        async def steps(device):
+            player = airplay_helper.Player(device, "192.168.0.219")
+            with mock.patch.object(airplay_helper, "POLL_SECONDS", 0.01):
+                await player.command({"cmd": "load", "url": self.URL, "type": "x", "title": "Talk", "startMs": 0})
+                await asyncio.wait_for(player.watcher, 10)
+
+        self.with_open_device(steps)
+
+        self.assertEqual([], self.said.of("error"))
+        last = self.said.of("status")[-1]
+        self.assertEqual(("IDLE", "FINISHED", self.URL), (last["state"], last["idle"], last["contentId"]))
+
+    def test_the_helper_says_which_route_pyatv_will_take_and_that_the_receiver_takes_pictures(self):
+        async def steps(device):
+            pass
+
+        device = self.with_open_device(steps)
+
+        notes = [n["message"] for n in self.said.of("note") if n["message"].startswith("dewidebug airplay route")]
+        self.assertEqual(1, len(notes), self.said.out.getvalue())
+        self.assertIn("route=video-v2", notes[0])
+        self.assertIn("video_v1=False", notes[0])
+        self.assertIn("video_v2=True", notes[0])
+        self.assertIn("features=" + LG_FEATURES, notes[0])
+        self.assertIn("video_v2_patch=True", notes[0])
+        self.assertTrue(device.video)
+
+
 class ReadyTest(unittest.TestCase):
     def ready_event(self, video):
         said = Said()
@@ -369,6 +600,18 @@ class ReadyTest(unittest.TestCase):
         self.assertTrue(airplay_helper.takes_video("0x1F"))
         self.assertTrue(airplay_helper.takes_video("0x4A7FDFD5,0x3C155FDE"))
         self.assertFalse(airplay_helper.takes_video("0x4A7FDFD4,0x3C155FDE"))
+
+    def test_a_receiver_with_only_video_v2_takes_pictures_and_its_route_is_named(self):
+        self.assertTrue(airplay_helper.takes_video(LG_FEATURES))
+        self.assertEqual("video-v2", airplay_helper.route_name(LG_FEATURES))
+        self.assertEqual("video-v1", airplay_helper.route_name("0x4A7FDFD5,0x3C155FDE"))
+        self.assertEqual("no-video", airplay_helper.route_name("0x4A7FDFD4,0x3C155FDE"))
+        self.assertEqual("unknown", airplay_helper.route_name("not hex"))
+
+    def test_the_video_v2_bit_is_read_from_the_second_word_without_padding_it(self):
+        self.assertEqual((False, True), airplay_helper.video_support("0x0,0x20000"))
+        self.assertEqual((True, True), airplay_helper.video_support("0x1,0x20000"))
+        self.assertEqual((False, False), airplay_helper.video_support("0x7F8AD0"))
 
     def test_features_that_are_missing_or_unreadable_say_nothing_rather_than_no(self):
         self.assertIsNone(airplay_helper.takes_video(None))

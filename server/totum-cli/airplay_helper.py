@@ -11,14 +11,40 @@ STOP_WAIT_SECONDS = 5
 NEEDS_PAIRING = "AirPlay needs pairing first: run  totum airplay-pair %s"
 
 
-def takes_video(features):
+VIDEO_V1_BIT = 1 << 0
+VIDEO_V2_BIT = 1 << 49
+
+
+def feature_bits(features):
     if not features:
         return None
     try:
         words = [int(part, 16) for part in str(features).split(",")]
     except ValueError:
         return None
-    return bool(words[0] & 1)
+    return words[0] | (words[1] << 32 if len(words) > 1 else 0)
+
+
+def video_support(features):
+    bits = feature_bits(features)
+    if bits is None:
+        return None
+    return bool(bits & VIDEO_V1_BIT), bool(bits & VIDEO_V2_BIT)
+
+
+def takes_video(features):
+    support = video_support(features)
+    return None if support is None else any(support)
+
+
+def route_name(features):
+    support = video_support(features)
+    if support is None:
+        return "unknown"
+    v1, v2 = support
+    if v1:
+        return "video-v1"
+    return "video-v2" if v2 else "no-video"
 
 
 def say(**event):
@@ -63,6 +89,7 @@ class PyatvDevice:
         self.name = None
         self.model = None
         self.video = None
+        self.route = None
         self.connection = None
         self.play_task = None
         self.atv = None
@@ -84,7 +111,10 @@ class PyatvDevice:
         self.name = config.name
         raw = getattr(config.device_info, "raw_model", None)
         self.model = raw or str(config.device_info.model)
-        self.video = takes_video(config.get_service(Protocol.AirPlay).properties.get("features"))
+        features = config.get_service(Protocol.AirPlay).properties.get("features")
+        self.video = takes_video(features)
+        self.route = route_name(features)
+        self.say_route(airplay, features)
         self.atv = await pyatv.connect(config, loop)
         original = airplay.http_connect
 
@@ -93,6 +123,18 @@ class PyatvDevice:
             return self.connection
 
         airplay.http_connect = spy
+
+    def say_route(self, airplay, features):
+        from importlib.metadata import version
+
+        v1, v2 = video_support(features) or (None, None)
+        patched = hasattr(airplay, "_video_v2_only")
+        note(
+            "dewidebug airplay route=%s features=%s video_v1=%s video_v2=%s video_v2_patch=%s pyatv=%s model=%s"
+            % (self.route, features, v1, v2, patched, version("pyatv"), self.model)
+        )
+        if self.route == "video-v2" and not patched:
+            note("dewidebug airplay this receiver speaks video v2 only and this pyatv lacks the #2941 patch: play_url will fail with 501")
 
     def start(self, url, start_seconds):
         self.connection = None
@@ -155,7 +197,10 @@ class Player:
         self.stopping = False
         self.last = {"position": 0.0, "duration": None, "rate": 0.0}
         started = self.device.start(self.url, command.get("startMs", 0) / MS)
-        note("load of %s started at %.1fs" % (command.get("title"), command.get("startMs", 0) / MS))
+        note(
+            "load of %s started at %.1fs [route=%s]"
+            % (command.get("title"), command.get("startMs", 0) / MS, getattr(self.device, "route", None))
+        )
         self.status("BUFFERING")
         self.watcher = asyncio.ensure_future(self.watch(started, self.url))
 
