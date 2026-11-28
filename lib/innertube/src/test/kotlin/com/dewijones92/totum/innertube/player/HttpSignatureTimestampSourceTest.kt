@@ -51,6 +51,29 @@ class HttpSignatureTimestampSourceTest {
         }
 
     @Test
+    fun `the solver scripts are the TV player of the build, then its web player`() = runBlocking {
+        enqueue("""var x="\/s\/player\/bed7a914\/tv-player-ias.vflset\/tv-player-ias.js";""")
+        enqueue("""signatureTimestamp:20662,""")
+        val source = source()
+
+        assertEquals(
+            listOf(
+                "https://www.youtube.com/s/player/bed7a914/tv-player-ias.vflset/tv-player-ias.js",
+                "https://www.youtube.com/s/player/bed7a914/player_ias.vflset/en_US/base.js",
+            ),
+            source.playerScriptUrls(),
+        )
+        assertEquals(source.playerScriptUrls().first(), source.playerScriptUrl())
+    }
+
+    @Test
+    fun `with no build known there are no solver scripts`() = runBlocking {
+        enqueue("nope", code = 500)
+
+        assertEquals(emptyList<String>(), source().playerScriptUrls())
+    }
+
+    @Test
     fun `an unusable iframe_api is a null, not a crash — the caller then skips the sync`() = runBlocking {
         enqueue("no player reference here at all")
         assertNull(source().current())

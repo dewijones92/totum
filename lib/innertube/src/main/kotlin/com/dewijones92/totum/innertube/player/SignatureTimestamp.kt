@@ -73,25 +73,28 @@ public class HttpSignatureTimestampSource(
         }
     }
 
+    public suspend fun playerScriptUrl(): String? = playerScriptUrls().firstOrNull()
+
     /**
-     * The classic player script for the build [current] found, which is what an [NSolver] runs.
+     * The scripts of the build [current] found, in the order an [NSolver] tries them: the TV player,
+     * then the classic web one (ADR 12, amended 2026-11-28).
      *
      * Shares the build discovery rather than repeating it — the same `iframe_api` fetch answers
      * both questions, and doing it twice would mean the timestamp and the script could come
      * from different builds, which is precisely the mismatch YouTube rejects.
-     *
-     * Deliberately the `base.js` player, not the TV one [current] reads: the classic script is
-     * the one proven to carry a solvable `n` function (2026-08-01). The build id is shared; the
-     * script is not.
      */
-    public suspend fun playerScriptUrl(): String? {
+    public suspend fun playerScriptUrls(): List<String> {
         current()
-        // Null here silently disables `n` solving, which in turn silently makes every stream
+        // Empty here silently disables `n` solving, which in turn silently makes every stream
         // URL 403 — so it says so. It happens when [current] never reached a player: the
         // timestamp is cached for the process, so a first fetch failing offline leaves this
-        // null for the whole session even once the network returns.
-        return lock.withLock { cachedBuild?.let(::basePlayerScriptUrl) }
-            ?: null.also { Diag.warn("yt-sync", "no player build known yet; n parameters cannot be solved") }
+        // empty for the whole session even once the network returns.
+        val build = lock.withLock { cachedBuild }
+        if (build == null) {
+            Diag.warn("yt-sync", "no player build known yet; n parameters cannot be solved")
+            return emptyList()
+        }
+        return listOf(tvPlayerScriptUrl(build), basePlayerScriptUrl(build))
     }
 
     private suspend fun fetch(): SignatureTimestamp? {
@@ -129,7 +132,7 @@ public class HttpSignatureTimestampSource(
         public fun tvPlayerScriptUrl(build: String): String =
             "https://www.youtube.com/s/player/$build/tv-player-ias.vflset/tv-player-ias.js"
 
-        /** The classic web player, which is the script an `n` solver is proven to work against. */
+        /** The classic web player, the fallback when the TV player's script cannot be solved. */
         public fun basePlayerScriptUrl(build: String): String =
             "https://www.youtube.com/s/player/$build/player_ias.vflset/en_US/base.js"
 

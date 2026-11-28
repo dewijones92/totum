@@ -113,11 +113,11 @@ class SignedInTvPlayer(
             Diag.log("resolve", "$videoId as $client -> ${parsed ?: response}")
             return parsed as? PlayerResult.Unplayable
         }
-        val playerUrl = runCatching { signatureTimestamps.playerScriptUrl() }.getOrNull() ?: run {
+        val playerUrls = runCatching { signatureTimestamps.playerScriptUrls() }.getOrNull().orEmpty().ifEmpty {
             Diag.warn("resolve", "$videoId resolved but no player script to solve its n parameters")
             return null
         }
-        val playable = parsed.streaming.withSolvedChallenges(nSolver, signatureSolver, playerUrl)
+        val playable = parsed.streaming.withSolvedChallenges(nSolver, signatureSolver, playerUrls)
         // DELIBERATELY still `directlyPlayable`, not `playableSomehow`. The sibling gate in
         // InnerTubePlayerStreams was widened to accept a SABR-only response; this one must not be.
         // Its whole job is to keep trying CLIENTS, and the current TV client answers OK for an
