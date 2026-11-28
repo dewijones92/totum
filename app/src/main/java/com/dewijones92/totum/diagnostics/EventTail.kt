@@ -16,6 +16,7 @@ import java.io.IOException
 internal class EventTail(
     private val file: File,
     private val keep: Int = KEEP,
+    private val keptKeep: Int = Breadcrumbs.KEPT_MAX_ENTRIES,
     private val everyMs: Long = SAVE_EVERY_MS,
     private val snapshot: () -> List<Breadcrumbs.Entry> = Breadcrumbs::snapshot,
 ) {
@@ -49,7 +50,9 @@ internal class EventTail(
     }
 
     fun save(): Boolean {
-        val tail = snapshot().takeLast(keep)
+        val (longKept, ordinary) = snapshot().partition { it.tag in Breadcrumbs.KEPT_TAGS }
+        val tail = (ordinary.takeLast(keep) + longKept.takeLast(keptKeep))
+            .sortedWith(compareBy({ it.atEpochMs }, { it.seq }))
         val newest = tail.maxOfOrNull { it.atEpochMs } ?: return false
         if (newest == lastSavedNewest && tail.size == lastSavedCount) return false
         return try {

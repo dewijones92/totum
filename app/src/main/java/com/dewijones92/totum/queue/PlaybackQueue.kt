@@ -492,7 +492,8 @@ class PlaybackQueue(
         val kept = group ?: _state.value.entries.firstOrNull { it.item.item.id == item.item.id }?.group
         mutate("play-now${kept?.let { " (stays in \"${it.title}\")" }.orEmpty()}") { snapshot ->
             val withoutIt = snapshot.removing { it.item.item.id == item.item.id }
-            withoutIt.inserted(listOf(QueueEntry(item, kept))).also { index = it.place + 1 }
+            withoutIt.inserted(listOf(QueueEntry(item, kept)), "play-now ${item.item.id.value}")
+                .also { index = it.place + 1 }
         }
         return playAt(
             index,
@@ -583,8 +584,8 @@ class PlaybackQueue(
             "queue",
             "dewidebug play-all(${run.size}): \"${group?.title ?: "no group"}\" lands at #$index of " +
                 "${_state.value.entries.size} [place before: current=${placeBefore.currentIndex} " +
-                "anchor=${placeBefore.anchor?.value ?: "none"} place=${placeBefore.place}; " +
-                "place after: ${_state.value.place}]",
+                "anchor=${placeBefore.anchor?.value ?: "none"} place=${placeBefore.place} " +
+                "(${placeBefore.placeHow}); place after: ${_state.value.place}]",
         )
         scope.launch { if (playAt(index, reason = reason) && byYou) pictureOffers.started(start, "play all") }
     }
@@ -603,8 +604,25 @@ class PlaybackQueue(
         return play(item, reason = reason).also { played -> if (!played) refusals.announce(item.item) }
     }
 
-    fun restorePlace(id: MediaItemId) = _state.value.takeIf { it.currentIndex < 0 && it.anchor == null }
-        ?.let { mutate("the queue's place restored after a restart: after ${id.value}") { s -> s.copy(anchor = id) } }
+    fun restorePlace(id: MediaItemId) {
+        val before = _state.value
+        if (before.currentIndex >= 0 || before.anchor != null) {
+            Diag.log(
+                "queue",
+                "dewidebug the remembered place ${id.value} is not restored: the place is already held " +
+                    "by ${before.placeHow}",
+            )
+            return
+        }
+        if (before.entries.none { it.item.item.id == id }) {
+            Diag.log(
+                "queue",
+                "dewidebug the remembered place ${id.value} is no longer in the queue of ${before.entries.size}; " +
+                    "plays will go to the head until something plays",
+            )
+        }
+        mutate("the queue's place restored after a restart: after ${id.value}") { s -> s.copy(anchor = id) }
+    }
 
     fun restoreNextStack(stack: NextStack) = _state.value.takeIf { it.nextStack == null }?.let {
         mutate("the play-next chain restored after a restart: tail ${stack.tail.value}") { s ->
@@ -866,6 +884,7 @@ class PlaybackQueue(
     ): Boolean {
         val entry = _state.value.entries.getOrNull(index) ?: return false
         val cursorBefore = _state.value.currentIndex
+        val anchorBefore = _state.value.anchor
         val playingBefore = _nowPlaying.value
         mutate("play-at-$index") { it.copy(currentIndex = index, anchor = null) }
         val attempt = if (quiet) null else refusals.begin(entry.item.item)
@@ -884,10 +903,11 @@ class PlaybackQueue(
         if (rollBackOnRefusal && cursorBefore != index) {
             Diag.log(
                 "queue",
-                "index $index would not play — putting the cursor back to $cursorBefore and " +
+                "index $index would not play — putting the cursor back to $cursorBefore " +
+                    "(remembered place ${anchorBefore?.value ?: "none"}) and " +
                     "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
             )
-            mutate("play-at-$index-rolled-back") { it.copy(currentIndex = cursorBefore) }
+            mutate("play-at-$index-rolled-back") { it.copy(currentIndex = cursorBefore, anchor = anchorBefore) }
             _nowPlaying.value = playingBefore
         }
         return false
@@ -922,6 +942,9 @@ class PlaybackQueue(
     }
 
     private fun mutate(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
+        if (!_hydrated.value) {
+            Diag.warn("queue", "dewidebug $why before the saved queue has loaded: the saved queue will be discarded")
+        }
         touched = true
         val earlier = _state.value.entries.mapTo(HashSet()) { it.item.item.id }
         _state.update { before -> block(before).stampedSince(before, Instant.ofEpochMilli(clock())) }

@@ -59,7 +59,7 @@ public fun QueueSnapshot.placingNext(moving: Set<MediaItemId>, run: List<QueueEn
         "queue",
         "dewidebug play-next: ${run.size} item(s) [${run.take(LOGGED_IDS).joinToString { it.item.item.id.value }}] " +
             "at #$at of ${placed.entries.size} (${if (anchorAt != null) "anchor ${spot.after?.value}" else "head"}: " +
-            "${spot.why}) [place=${without.place} playing=${without.placeId?.value} " +
+            "${spot.why}) [place=${without.place} via ${without.placeHow} playing=${without.placeId?.value} " +
             "tail=${placed.nextStack?.tail?.value}]",
     )
     return placed

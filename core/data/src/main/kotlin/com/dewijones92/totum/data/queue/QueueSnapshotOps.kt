@@ -66,7 +66,9 @@ public fun QueueSnapshot.insertingAllNext(items: List<PlayableItem>, group: Queu
 
 /** Puts [items] straight after the playing entry whatever was put next before: "play now", not "play next". */
 public fun QueueSnapshot.insertingAllAtPlace(items: List<PlayableItem>, group: QueueGroup? = null): QueueSnapshot =
-    insertingAll(items, group) { moving, run -> removing { it.item.item.id in moving }.inserted(run) }
+    insertingAll(items, group) { moving, run ->
+        removing { it.item.item.id in moving }.inserted(run, "play-now x${run.size}")
+    }
 
 private fun QueueSnapshot.insertingAll(
     items: List<PlayableItem>,
@@ -119,9 +121,13 @@ public fun QueueSnapshot.shuffledAfterCurrent(random: Random): QueueSnapshot {
     return copy(entries = entries.take(after) + entries.drop(after).shuffled(random))
 }
 
-/** Inserts [run] immediately after the current entry, leaving the cursor put. */
-public fun QueueSnapshot.inserted(run: List<QueueEntry>): QueueSnapshot {
+/**
+ * Inserts [run] immediately after the place, leaving the cursor put. A non-null [action] logs the
+ * landing in one line: where, which place it was measured from and why that place was what it was.
+ */
+public fun QueueSnapshot.inserted(run: List<QueueEntry>, action: String? = null): QueueSnapshot {
     val at = (place + 1).coerceIn(0, entries.size)
+    action?.let { logPlaced(it, run, at, entries.size + run.size) }
     return copy(entries = entries.take(at) + run + entries.drop(at))
 }
 

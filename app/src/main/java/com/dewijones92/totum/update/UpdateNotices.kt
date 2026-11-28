@@ -14,6 +14,10 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.notifications.DownloadNotifications
 
+internal fun logsProgressAt(percent: Int?): Boolean = percent == null || percent % LOG_EVERY_PERCENT == 0
+
+private const val LOG_EVERY_PERCENT = 10
+
 class UpdateNotices(private val context: Context) {
 
     fun downloading(release: Release, percent: Int) {
@@ -36,7 +40,9 @@ class UpdateNotices(private val context: Context) {
     }
 
     private fun post(release: Release, title: String, ongoing: Boolean = false, percent: Int? = null) {
-        Diag.log(TAG, "notice for v${release.version}: $title${percent?.let { " ($it%)" }.orEmpty()}")
+        if (logsProgressAt(percent)) {
+            Diag.log(TAG, "notice for v${release.version}: $title${percent?.let { " ($it%)" }.orEmpty()}")
+        }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
