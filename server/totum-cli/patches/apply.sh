@@ -3,8 +3,8 @@ set -eu
 
 python="${1:?usage: apply.sh <python that has pyatv installed>}"
 here="$(cd "$(dirname "$0")" && pwd)"
-site="$("$python" -I -c 'import os, pyatv; print(os.path.dirname(os.path.dirname(pyatv.__file__)))')"
-version="$("$python" -I -c 'from importlib.metadata import version; print(version("pyatv"))')"
+site="$(cd / && "$python" -c 'import os, pyatv; print(os.path.dirname(os.path.dirname(pyatv.__file__)))')"
+version="$(cd / && "$python" -c 'from importlib.metadata import version; print(version("pyatv"))')"
 
 echo "dewidebug pyatv patches: pyatv ${version} in ${site}"
 for patch_file in "$here"/pyatv-pr*.patch; do
