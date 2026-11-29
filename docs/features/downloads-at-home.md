@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-11-20
+updated: 2026-11-29
 ---
 
 # 🏠 Downloads at home
@@ -68,6 +68,11 @@ from the Pi's copy before the phone has its own.*
 the next one`) instead of letting the exception end its coroutine, which in `totum serve` ended the whole server. Found as a CI flake:
 a test removed its temp folder while that write was still running; `HomeFilingTest`, `HomeTorrentJobsTest` and `YouTubeGateTest` now
 join their background scope before it goes.*
+
+*Embedded subtitles pre-extracted after filing (2026-11-29, report 20261129T015018-eb628f80): `HomeFiling` shares `PiStreams`'s
+`MediaTools` and pre-extracts each filed (and already-filed on startup) MKV/`.media`'s text subtitle tracks in one `ffmpeg` pass via
+`EmbeddedSubtitles.prepare` on `Dispatchers.IO` (serialised so the USB disk is not thrashed), so the first TV cast carries captions
+with no wait.*
 
 Built and unit-tested on both sides, and proven end to end on 2026-10-31 (v0.1.807 on the Pi, the emulator as the
 phone): a podcast episode sent home (8.8 MB in 2 s), announced "🏠 Ready at home" and copied over Wi-Fi through

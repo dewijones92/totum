@@ -11,11 +11,11 @@ import com.dewijones92.totum.cli.serve.cast.CastDeviceSource
 import com.dewijones92.totum.cli.serve.cast.CastPlaces
 import com.dewijones92.totum.cli.serve.cast.PiStreams
 import com.dewijones92.totum.cli.serve.cast.PowerConfig
-import com.dewijones92.totum.cli.serve.cast.YtDlpLiveHls
 import com.dewijones92.totum.cli.serve.cast.castOutFromEnv
 import com.dewijones92.totum.cli.serve.cast.knownCastsFrom
 import com.dewijones92.totum.cli.serve.cast.knownDevicesFrom
 import com.dewijones92.totum.cli.serve.cast.piMediaTools
+import com.dewijones92.totum.cli.serve.cast.piStreamsFromEnv
 import com.dewijones92.totum.cli.serve.filing.FileCheck
 import com.dewijones92.totum.cli.serve.filing.Filing
 import com.dewijones92.totum.cli.serve.filing.FolderLibrary
@@ -29,7 +29,6 @@ import com.dewijones92.totum.cli.serve.jellyfin.JellyfinNotSetUp
 import com.dewijones92.totum.cli.serve.jellyfin.JellyfinRoutes
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinClientsFrom
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
-import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
 import com.dewijones92.totum.cli.serve.speakers.SpeakerSource
 import com.dewijones92.totum.cli.serve.speakers.SystemShell
@@ -259,8 +258,10 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             youTube = polite,
         ),
     )
+    val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
+    val mediaTools = piMediaTools(File(dataDir, "cast"))
     val home = HomeDownloads(
-        dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum"),
+        dataDir = dataDir,
         downloadDir = downloadDir,
         scope = this,
         rewrites = rewritesFrom(System.getenv("TOTUM_REWRITE")),
@@ -268,21 +269,11 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         health = health,
         polite = polite,
         posterFor = Cinemeta(OkHttpClient())::posterFor,
+        mediaTools = mediaTools,
     ).also { it.warmUp() }
     val targetsDir = File(home.dataDir, "targets")
     val shell = SystemShell()
-    val streams = PiStreams(
-        ProcessedSound(),
-        System.getenv("TOTUM_CAST_BASE"),
-        System.getenv("TOTUM_CAST_PORT")?.toIntOrNull() ?: DEFAULT_CAST_PORT,
-        tools = piMediaTools(File(home.dataDir, "cast")),
-        liveHls = YtDlpLiveHls(
-            System.getenv("TOTUM_PYTHON") ?: "python3",
-            System.getenv("TOTUM_JS_RUNTIME"),
-            polite.gate,
-            polite.botBackOff,
-        ),
-    )
+    val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT)
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)

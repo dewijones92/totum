@@ -16,6 +16,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.cast.EmbeddedSubtitles
+import com.dewijones92.totum.playback.cast.MediaTools
 import com.dewijones92.totum.polite.Politeness
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -23,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -91,7 +94,42 @@ class HomeFilingTest {
         PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
     )
 
-    private fun home() = HomeDownloads(data, downloads, scope, freeFloorBytes = 0, filer = filer, polite = Politeness())
+    private fun home(mediaTools: MediaTools? = null) = HomeDownloads(
+        data,
+        downloads,
+        scope,
+        freeFloorBytes = 0,
+        filer = filer,
+        polite = Politeness(),
+        mediaTools = mediaTools,
+    )
+
+    private fun fakeMediaTools(runs: File): MediaTools {
+        val bin = File(root, "bin").apply { mkdirs() }
+        val ffprobe = File(bin, "ffprobe").apply {
+            writeText("#!/bin/bash\necho '2,subrip,eng'\necho '3,subrip,fre'\n")
+            setExecutable(true)
+        }
+        val ffmpeg = File(bin, "ffmpeg").apply {
+            writeText(
+                """
+                #!/bin/bash
+                echo run >> "${runs.path}"
+                args=("${'$'}@")
+                i=0
+                while [ "${'$'}i" -lt "${'$'}{#args[@]}" ]; do
+                  if [ "${'$'}{args[${'$'}i]}" = "-f" ]; then
+                    out="${'$'}{args[${'$'}((i+2))]}"
+                    printf '1\n00:00:01,500 --> 00:00:02,000\nHi\n' > "${'$'}out"
+                  fi
+                  i=${'$'}((i+1))
+                done
+                """.trimIndent() + "\n",
+            )
+            setExecutable(true)
+        }
+        return MediaTools(ffmpeg, ffprobe, File(root, "cast-cache"), File(root, "cast-keep"))
+    }
 
     private suspend fun until(what: String, check: suspend () -> Boolean) = withTimeout(10_000) {
         while (!check()) delay(50)
@@ -170,5 +208,37 @@ class HomeFilingTest {
         val said = Breadcrumbs.snapshot().filter { it.tag == "filing" }.map { it.message }
         assertTrue(said.toString(), said.any { "ep3" in it && "filing carries on" in it })
         assertTrue(said.toString(), said.any { "torrent:abc:1" in it && "filing carries on" in it })
+    }
+
+    @Test
+    fun `after filing a finished torrent, its embedded subtitles are pre-extracted once for the TV`() = runBlocking {
+        val runs = File(root, "ffmpeg-runs")
+        val mediaTools = fakeMediaTools(runs)
+        val raw = File(downloads, "abc.media").apply { writeText("film") }
+        seed(torrent, raw.path)
+        val home = home(mediaTools)
+        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+
+        until("filed") { home.fileOf("torrent:abc:1")?.canonicalPath == filed.canonicalPath }
+        until("subtitles pre-extracted") { EmbeddedSubtitles.isDone(mediaTools, filed) }
+
+        assertFalse(EmbeddedSubtitles.isDone(mediaTools, raw))
+        assertEquals(1, runs.readLines().size)
+    }
+
+    @Test
+    fun `an already-filed torrent has its embedded subtitles pre-extracted on startup`() = runBlocking {
+        val runs = File(root, "ffmpeg-runs-existing")
+        val mediaTools = fakeMediaTools(runs)
+        val filed = File(movies, "Old Film (2025)/Old Film (2025).mkv").apply {
+            parentFile.mkdirs()
+            writeText("film")
+        }
+        seed(torrent, filed.path)
+        home(mediaTools)
+
+        until("existing film subtitles pre-extracted") { EmbeddedSubtitles.isDone(mediaTools, filed) }
+
+        assertEquals(1, runs.readLines().size)
     }
 }

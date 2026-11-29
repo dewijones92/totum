@@ -610,13 +610,13 @@ public class CastStreamServer(
             )
         }
         val path = videoUrl?.takeIf { !it.startsWith("http") }?.let(::pathOf) ?: return emptyList()
-        val file = File(path).takeIf { it.extension.equals("mkv", true) || it.extension == "media" }
-            ?: return emptyList()
+        val file = File(path).takeIf(EmbeddedSubtitles::supports) ?: return emptyList()
         if (!EmbeddedSubtitles.isDone(tools, file)) {
             if (preparing.add(file.path)) {
                 Diag.log(
                     "cast",
-                    "$mediaId: the film's own subtitles are not saved yet; saving them now for the next cast"
+                    "dewidebug $mediaId: the film's own subtitles are not saved yet (${file.name}); " +
+                        "saving them now in one pass for the next cast",
                 )
                 Thread(
                     {

@@ -44,6 +44,7 @@ import com.dewijones92.totum.innertube.player.SignatureSolver
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.MediaTools
 import com.dewijones92.totum.playback.cast.TvSubtitles
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.video.EmbeddedPlayer
@@ -111,6 +112,7 @@ internal class HomeDownloads(
     posterFor: suspend (String) -> String? = { null },
     readTimeoutS: Long = READ_TIMEOUT_S,
     private val torrentReadTimeoutS: Long = TORRENT_READ_TIMEOUT_S,
+    private val mediaTools: MediaTools? = null,
 ) : Home {
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
         .apply { transport?.let(::addInterceptor) }.build()
@@ -153,7 +155,7 @@ internal class HomeDownloads(
     private val posters = PosterRepair(store, posterFor)
 
     init {
-        HomeFiling(store, downloadDir, filer).start(scope, manager.observeRecords())
+        HomeFiling(store, downloadDir, filer, mediaTools).start(scope, manager.observeRecords())
         scope.launch { posters.repair(manager.observeRecords().first()) }
     }
 

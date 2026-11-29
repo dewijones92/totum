@@ -10,8 +10,11 @@ import com.dewijones92.totum.data.torrent.TorrentPlayables
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.playback.cast.EmbeddedSubtitles
+import com.dewijones92.totum.playback.cast.MediaTools
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -26,9 +29,12 @@ internal class HomeFiling(
     private val store: JsonDownloadStore,
     private val downloadDir: File,
     private val filer: LibraryFiler?,
+    private val mediaTools: MediaTools? = null,
 ) {
     private val filing = Mutex()
+    private val subtitlePrep = Mutex()
     private val tried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val warmed: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun start(scope: CoroutineScope, records: Flow<List<DownloadRecord>>) {
         scope.launch {
@@ -36,9 +42,9 @@ internal class HomeFiling(
             relocateMoved(records.first())
             if (filer == null) {
                 Diag.log("filing", "no library configured, so finished torrents and videos stay in ${downloadDir.path}")
-            } else {
-                records.collect { fileFinished(filer, it, scope) }
             }
+            if (filer == null && mediaTools == null) return@launch
+            records.collect { handle(it, scope) }
         }
     }
 
@@ -63,26 +69,57 @@ internal class HomeFiling(
         }
     }
 
-    private fun fileFinished(filer: LibraryFiler, records: List<DownloadRecord>, scope: CoroutineScope) {
+    private fun handle(records: List<DownloadRecord>, scope: CoroutineScope) {
         val home = downloadDir.canonicalFile
         records.forEach { record ->
             val done = record.state as? DownloadState.Downloaded ?: return@forEach
+            if (done.audioOnly) return@forEach
             val item = record.item
             val torrent = item.item.sourceId == TorrentPlayables.SOURCE
             val youTube = item.handle is PlayHandle.Video
-            val fresh = (torrent || youTube) && !done.audioOnly &&
-                File(done.localPath).canonicalFile.parentFile == home
-            if (!fresh || !tried.add(item.item.id.value)) return@forEach
+            if (!torrent && !youTube) return@forEach
             val file = File(done.localPath)
+            val activeFiler = filer
+            val fresh = activeFiler != null && file.canonicalFile.parentFile == home
+            if (!fresh) {
+                warmSubtitles(file, scope)
+                return@forEach
+            }
+            if (!tried.add(item.item.id.value)) return@forEach
             val name = if (torrent) torrentFileName(item) else "${item.item.title}.${file.extension}"
             val from = if (torrent) item.item.author else "$YOUTUBE_FROM ${item.item.author ?: "unknown"}"
             scope.launch {
+                var ready: File? = null
                 attempt("filing ${item.item.id.value} as $name") {
                     filing.withLock {
-                        val outcome = filer.file(file, name, from)
-                        if (outcome is LibraryFiler.Outcome.Moved) store.relocate(item.item.id, outcome.file.path)
+                        val outcome = activeFiler.file(file, name, from)
+                        ready = if (outcome is LibraryFiler.Outcome.Moved) {
+                            store.relocate(item.item.id, outcome.file.path)
+                            outcome.file
+                        } else {
+                            file
+                        }
                     }
                 }
+                ready?.let { warmSubtitles(it, scope) }
+            }
+        }
+    }
+
+    private fun warmSubtitles(file: File, scope: CoroutineScope) {
+        val tools = mediaTools ?: return
+        if (!file.isFile || !EmbeddedSubtitles.supports(file)) return
+        val key = file.canonicalPath
+        if (EmbeddedSubtitles.isDone(tools, file) || !warmed.add(key)) return
+        scope.launch(Dispatchers.IO) {
+            subtitlePrep.withLock {
+                if (!file.isFile || EmbeddedSubtitles.isDone(tools, file)) return@withLock
+                Diag.log(
+                    "subtitles",
+                    "dewidebug pre-extracting embedded subtitles for ${file.name} for TV casting " +
+                        "[bytes=${file.length()}]",
+                )
+                EmbeddedSubtitles.prepare(tools, file)
             }
         }
     }
