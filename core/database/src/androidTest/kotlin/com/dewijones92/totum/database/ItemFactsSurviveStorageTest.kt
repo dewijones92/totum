@@ -99,6 +99,7 @@ class ItemFactsSurviveStorageTest {
     @Test
     fun theQueueKeepsAnItemsViewCountAndDate() = runBlocking {
         val store = RoomQueueStore(db.queueDao())
+        store.load()
         store.save(QueueSnapshot(entries = listOf(QueueEntry(item("queued"))), currentIndex = 0))
 
         assertFactsKept(store.load().entries.firstOrNull()?.item)
@@ -121,6 +122,7 @@ class ItemFactsSurviveStorageTest {
     @Test
     fun anItemWithNoViewCountOrDateGetsNeitherInvented() = runBlocking {
         val store = RoomQueueStore(db.queueDao())
+        store.load()
         store.save(QueueSnapshot(entries = listOf(QueueEntry(item("bare", withFacts = false))), currentIndex = 0))
 
         val read = store.load().entries.firstOrNull()?.item?.item

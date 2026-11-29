@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Playback queue
@@ -340,8 +340,7 @@ report ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28
   item at #n", "the remembered place X at #n", "the remembered place X is no longer queued, so the head of the queue" or
   "no item is playing and no place is remembered, so the head of the queue". A play that went to the head now says why.
 - `restorePlace` logs when the remembered place is not in the queue any more, or was not restored because the cursor already
-  held the place; a change that arrives before the saved queue has loaded logs a warning (it makes the loaded queue be
-  discarded: noted, not changed).
+  held the place; the pre-load discard hazard noted here on 28 Nov was fixed on 29 Nov (below).
 - **The carried-over log** (`[before restart]` lines) is the last 300 ordinary lines **plus every line of the long-kept lane**
   (the `queue` tag among them: up to 1,000 lines, 12 hours), written every 10 s; update progress is logged every 10 percent
   instead of every one (it had filled the 300). Lines the old process wrote in its last 10 s before an update killed it are
@@ -350,6 +349,31 @@ report ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28
   place, the playing video played again, the refused advance, and the three log lines), `PlaceHowTest` (`:core:data`),
   `EventTailTest`, `UpdateNoticesLoggingTest`, `DiagTest`. At Dewi's scale (6,123 queued) nothing here does more than one
   `place` read and one log line per play.
+
+## Cold-start queue-load guard (2026-11-29)
+
+A change arriving before the saved queue has finished loading (~1.5 s at Dewi's ~6,123 items, e.g. a shared link,
+notification or home-screen shortcut cold-starting the app) waits for the load instead of discarding it and overwriting
+Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendment):
+
+- **Every mutation path waits** (`QueueLoadGuard`): suspending paths (`playNow`, `peek`, `playInsteadOfCurrent`, `step`,
+  `jumpTo`, `adoptCrossover`, `playAt`) suspend on `awaitLoad`, and non-suspending paths (`enqueue`, `playNext`,
+  `enqueueAll`, `playNextAll`, `playAll`, `moveUp`, `addToGroup`, `remove`, `removeAt`, `restoreAt`, `removeGroup`,
+  `reorder`, `move`, `clear`, `shuffleUpNext`, `adoptFacts`, `restorePlace`, `restoreNextStack`, and `mutate` itself)
+  queue in FIFO arrival order and drain onto the loaded snapshot.
+- **Visible while waiting:** plays immediately publish `⏳ Starting…` through `PlaybackQueue.starting`, and the wait is
+  tracked under `Operations` (`⏳ Loading your queue`) on the progress strip.
+- **Bounded at 10 s, fail-closed persistence:** if `store.load()` throws or times out after 10 s, changes apply in memory
+  only, `QueueNotice.SavePaused` shows a `⚠️` notice explaining why, and saving to `QueueStore` stays disabled (even if
+  the slow load finishes late).
+- **Store-side guard:** `RoomQueueStore.save` refuses `dao.replaceAll` until a `load()` has succeeded on that instance
+  and logs with `dewidebug`; `BackupService` uses explicit `QueueStore.replace` for backup imports.
+- **Logged:** `dewidebug waited Nms for the queue to load before applying <action> […]`,
+  `dewidebug refused to save queue after <action>: size=… current=… [reason=…]`, and
+  `dewidebug refused to save queue to Room: size=… cursor=… [loaded=false]`.
+- **Tests:** `ColdStartQueueLoadGuardTest` (`:app`, 8) and `RoomQueueStoreTest` (`:core:database`, 4). At Dewi's scale
+  (~6,123 items), hydration no longer triggers a redundant save-on-load, and a cold-start share waits ~1.5 s behind `⏳`
+  and lands right after the loaded place with every stored entry intact.
 
 ## Up next says what will be passed over (2026-11-27)
 

@@ -2,7 +2,7 @@
 title: Player tabs, and Explore mode
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 56. Player tabs, and Explore mode
@@ -117,3 +117,36 @@ A different hazard, noted not fixed (it needs Dewi's call, because it changes wh
 play that arrives before the saved queue has loaded (a share that cold-starts the app; the load takes ~1.5 s at 6,100
 entries) makes the loaded queue be discarded and then overwrites it in the store. It did not happen in this report (the
 queue was 6,123 long), and it is now logged as `… before the saved queue has loaded: the saved queue will be discarded`.
+
+## Amended 2026-11-29: a change arriving before the saved queue loads waits for the load and never overwrites the store
+
+Closing the cold-start hazard noted above. Dewi's queue sits around 6,123 entries and takes ~1.5 s to hydrate from Room;
+a shared link, shortcut or notification intent arriving during that window used to mutate the empty snapshot, persist a
+one-item queue over all 6,123 stored rows via `RoomQueueStore.save` (`DELETE + INSERT ALL`), and discard the loaded queue
+when it arrived.
+
+- **Wait, then apply on top (`QueueLoadGuard`).** Every queue change — suspending (`playNow`, `peek`, `playInsteadOfCurrent`,
+  `step`, `jumpTo`, `adoptCrossover`, `playAt`) and non-suspending (`enqueue`, `playNext`, `enqueueAll`, `playNextAll`,
+  `playAll`, `moveUp`, `addToGroup`, `remove`, `removeAt`, `restoreAt`, `removeGroup`, `reorder`, `move`, `clear`,
+  `shuffleUpNext`, `adoptFacts`, `restorePlace`, `restoreNextStack`, and `mutate` itself) — waits for the initial
+  `store.load()` to settle and applies in FIFO arrival order on top of the loaded queue. Persistence moves off
+  `_state.drop(1)` onto an explicit conflated channel triggered only by mutations after a clean load (which also removes
+  the unnecessary 6,123-row rewrite that hydration itself used to trigger).
+- **Visible while waiting.** Play requests (`playNow`, `playAll`, `peek`, `playInsteadOfCurrent`) immediately begin a
+  `Starting` attempt so the dock shows `⏳ Starting…`; waiting also tracks under `Operations` (`OperationKind.TASK`,
+  `⏳ Loading your queue`) on the app's progress strip.
+- **Bounded wait (10 s) and fail-closed persistence.** If the load throws or does not finish within 10 s, the waiting
+  change runs against an in-memory queue so playback still works, `QueueNotice.SavePaused` tells the user why (`⚠️`), and
+  **saving to `QueueStore` stays disabled for the session** (even if the slow load finishes later after in-memory changes
+  have already diverged). Every wait and every refused save logs with `dewidebug`:
+  `dewidebug waited Nms for the queue to load before applying <action> […]` and
+  `dewidebug refused to save queue after <action>: size=… current=… [reason=…]`.
+- **Store-side guard (`RoomQueueStore`).** `RoomQueueStore` tracks `@Volatile private var loaded = false`, set only after
+  `dao.all()` + mapping completes. `RoomQueueStore.save` refuses to call `dao.replaceAll` while `!loaded` and logs
+  `dewidebug refused to save queue to Room: size=… cursor=… [loaded=false]`. Explicit backup import uses
+  `QueueStore.replace`, which overwrites Room without unlocking ordinary `save`.
+- **Tests:** `ColdStartQueueLoadGuardTest` (`:app`, 8; all 6 initial guard tests failed red against unmodified code, e.g.
+  `must not overwrite the store while loading expected:<0> but was:<1>` and
+  `expected:<[q1, q2, next, q3, q4, q5, q6, q7, q8, q9, added]> but was:<[added]>`) and `RoomQueueStoreTest`
+  (`:core:database`, 4; both pre-load / post-failure save guards failed red with `expected:<0> but was:<1>`). At Dewi's
+  scale (~6,123 items) a cold-start share waits ~1.5 s behind `⏳ Starting…`, lands at `#place + 1`, and never wipes Room.

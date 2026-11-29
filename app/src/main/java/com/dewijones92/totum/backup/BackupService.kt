@@ -141,7 +141,7 @@ class BackupService(
         // message says so rather than leaving an apparently empty queue unexplained.
         if (backup.queue.isNotEmpty()) {
             val entries = backup.queue.mapNotNull { it.toPlayable() }.map { QueueEntry(it) }
-            queueStore.save(QueueSnapshot(entries))
+            queueStore.replace(QueueSnapshot(entries))
         }
 
         if (backup.settings.isNotEmpty()) settings.restore(backup.settings)

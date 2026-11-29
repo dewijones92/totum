@@ -96,4 +96,6 @@ public interface QueueStore {
 
     /** Replaces the saved queue with [snapshot]. */
     public suspend fun save(snapshot: QueueSnapshot)
+
+    public suspend fun replace(snapshot: QueueSnapshot): Unit = save(snapshot)
 }

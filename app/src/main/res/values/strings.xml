@@ -873,6 +873,8 @@
     <string name="notice_nothing_to_explore_film">📭 Nothing to explore after a film: your queue carries on</string>
     <string name="notice_nothing_to_explore">📭 Nothing to explore after this: your queue carries on</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
+    <string name="notice_queue_load_timed_out">⚠️ Saved queue took too long to load — changes aren\'t saved so it isn\'t overwritten</string>
+    <string name="notice_queue_load_failed">⚠️ Couldn\'t load saved queue (%1$s) — changes aren\'t saved so it isn\'t overwritten</string>
     <string name="refused_offline">it is not downloaded and there is no network</string>
     <string name="refused_stream">its stream will not play and there is no copy on disk</string>
     <string name="refused_nothing">there is nothing to play</string>
@@ -1293,6 +1295,7 @@
     <string name="ops_prepare_torrent">🧲 Preparing %1$s</string>
     <string name="ops_download_batch">⬇️ Downloading %1$s</string>
     <string name="ops_task">⏳ %1$s</string>
+    <string name="ops_queue_load">Loading your queue</string>
     <string name="ops_ask">✨ Asking: %1$s</string>
     <string name="pin_kind_item">▶️ Item</string>
     <string name="pin_kind_song">🎵 Song</string>

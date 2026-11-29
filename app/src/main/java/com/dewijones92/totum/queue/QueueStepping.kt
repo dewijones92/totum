@@ -11,6 +11,7 @@ internal const val FORWARD = 1
 internal const val BACKWARD = -1
 
 internal suspend fun PlaybackQueue.step(direction: Int, keepTo: Listening? = null, landOn: Int = 1): Boolean {
+    awaitLoad(if (direction == FORWARD) "play-next-in-queue" else "play-previous-in-queue")
     val snapshot = state.value
     val playingId = nowPlaying.value?.item?.id
     val from = advanceFrom(snapshot, playingId)

@@ -635,16 +635,14 @@ class PlaybackQueueTest {
     }
 
     @Test
-    fun `queueing during startup wins over the restored queue`() = runTest(dispatcher) {
-        // Loading is suspending, so the user can act before it lands. Their action
-        // must not be silently replaced by the saved queue.
+    fun `queueing during startup keeps the restored queue instead of discarding it`() = runTest(dispatcher) {
         val saved = InMemoryQueueStore(QueueSnapshot(listOf(QueueEntry(podcast("old")))))
         val q = queue(saved)
 
-        q.enqueue(podcast("just-added")) // before advanceUntilIdle, i.e. pre-hydration
+        q.enqueue(podcast("just-added"))
         advanceUntilIdle()
 
-        assertEquals(listOf("just-added"), q.state.value.upNext.map { it.item.item.id.value })
+        assertEquals(listOf("old", "just-added"), q.state.value.upNext.map { it.item.item.id.value })
     }
 
     @Test

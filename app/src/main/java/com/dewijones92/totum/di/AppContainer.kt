@@ -1752,6 +1752,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             openExternally = { item, url -> externalOpener.open(url, item.item.title) },
             markPlayed = { id -> progressByHand.setPlayed(id, played = true) },
             seriesRun = { item -> jellyfin?.seriesRunOf(item) },
+            operations = operations,
+            loadingQueueLabel = context.getString(R.string.ops_queue_load),
         ).also { it.destination = targets }
     }
 
