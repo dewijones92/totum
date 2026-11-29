@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Casting
@@ -246,16 +246,29 @@ same before and after), so the stream is even; the stand-in itself dropped frame
 a loaded laptop, so it cannot judge judder. The TV's 24 fps on 60 Hz cadence remains the suspect. A downloaded file's
 video requests are now logged (sampled), so the next report shows whether the picture arrived late.
 
-## The film's own subtitles on the TV (2026-10-31)
+## The film's own subtitles on the TV (2026-10-31; single-pass & Pi pre-extraction 2026-11-29)
 
 Report 20261031T100318-068abf73: the Matrix's English subtitles worked on the phone and not on the TV ("on the TV: none
 of 0 offered"). They are a track inside the MKV, which the phone's player reads, while the cast server only offered
 sidecar subtitle files. `EmbeddedSubtitles` lists a downloaded file's subtitle tracks with the bundled ffprobe, copies
-each SRT track out with the bundled ffmpeg (stream copy: the build has no decoders or encoders) and converts it to
-WebVTT in Kotlin, kept under `files/embedded-subs/`; image and ASS tracks are named in the log as not converted. A cast
-of a downloaded file offers them; `EmbeddedSubtitleWarmer` prepares every downloaded torrent file in the background
-30 s after launch and as downloads land, so a cast does not wait. A file not prepared yet starts it at the cast (logged
-"saving them now for the next cast"). Checked on the stand-in: a test MKV with an English SRT track showed its cue.
+each SRT and WebVTT track out with ffmpeg (stream copy: the phone's bundled build has no decoders or encoders) and
+converts SRT to WebVTT in Kotlin, kept under `files/embedded-subs/` (and `~/.totum/cast/embedded-subs/` on the Pi);
+image and ASS tracks are named in the log as not converted. A cast of a downloaded file offers them;
+`EmbeddedSubtitleWarmer` on the phone and `HomeFiling` on the Pi prepare downloaded torrent/video files in the
+background so a cast does not wait. A file not prepared yet starts it at the cast (logged "saving them now in one pass
+for the next cast"). Checked on the stand-in: a test MKV with an English SRT track showed its cue.
+
+Report 20261129T015018-eb628f80: casting a 55-track MKV (`Possible Love (2026)`) on the LG TV from the Pi gave 0
+caption tracks because `EmbeddedSubtitles.prepareNow` ran a separate `ffmpeg` process per track — reading the multi-GB
+MKV off the USB disk 55 times (`2,130,377ms`, 35.5 minutes) — and the Pi had not pre-extracted it after filing.
+`EmbeddedSubtitles` now extracts all supported text tracks (`subrip` and `webvtt`) in **one single-pass `ffmpeg` call**
+(`-vn -an -i <source>` with `-map 0:<idx> -c copy -f srt|webvtt <out>` per track), falls back to per-track extraction
+only if single-pass fails (so one corrupt track does not lose the rest), does not mark `done` if `ffprobe` or every
+extractable track fails, sorts kept tracks by numeric stream index (so `2-eng.vtt` stays ahead of `10-eng.vtt`), and
+logs `dewidebug` mode, probe/extract timings, byte size and track counts. On the Pi, `HomeFiling` shares `PiStreams`'s
+`MediaTools` and pre-extracts embedded subtitles sequentially on `Dispatchers.IO` right after filing (and on startup
+for already-filed downloads), so the first cast carries captions immediately. Tests: `MediaToolsTest`,
+`EmbeddedSubtitlesTest` (including a real-`ffmpeg` multi-track test), `HomeFilingTest`.
 
 - **The Pi casts with this same code** ([ADR 156](../adr/0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md)): `CastStreamServer` in `:core:cast` decides and serves (rung choice, manifest, relayed video, processed-audio segments, captions, live, the sound-only fallback); the phone supplies MediaCodec (`MediaCodecAudioEngine`) and Media3, the Pi supplies ffmpeg (`FfmpegAudioEngine`). `CastStreams` in `:core:playback` is only the adapter from a `MediaItem`.
 

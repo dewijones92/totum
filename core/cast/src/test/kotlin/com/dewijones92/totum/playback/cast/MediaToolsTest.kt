@@ -63,11 +63,29 @@ class MediaToolsTest {
 
     private val listing = "echo '0,subrip,eng'; echo '1,ass,fre'; echo '2,subrip,'"
 
-    private val srt = "printf '1\\n00:00:01,500 --> 00:00:02,000\\nHi\\n' > \"\${@: -1}\""
+    private val multiOutputFfmpeg = """
+        echo run >> "${runs.path}"
+        args=("${'$'}@")
+        i=0
+        while [ "${'$'}i" -lt "${'$'}{#args[@]}" ]; do
+          if [ "${'$'}{args[${'$'}i]}" = "-map" ]; then
+            idx="${'$'}{args[${'$'}((i+1))]#0:}"
+          elif [ "${'$'}{args[${'$'}i]}" = "-f" ]; then
+            fmt="${'$'}{args[${'$'}((i+1))]}"
+            out="${'$'}{args[${'$'}((i+2))]}"
+            if [ "${'$'}fmt" = "webvtt" ]; then
+              printf 'WEBVTT\n\n00:00:01.500 --> 00:00:02.000\nTrack %s\n' "${'$'}idx" > "${'$'}out"
+            else
+              printf '1\n00:00:01,500 --> 00:00:02,000\nTrack %s\n' "${'$'}idx" > "${'$'}out"
+            fi
+          fi
+          i=${'$'}((i+1))
+        done
+    """.trimIndent()
 
     @Test
-    fun `a film's text subtitles are saved as WebVTT once, the others named and left`() {
-        val tools = tools(script("ffmpeg", "echo run >> \"${runs.path}\"; $srt"), script("ffprobe", listing))
+    fun `a film's text subtitles are saved as WebVTT in one pass, the others named and left`() {
+        val tools = tools(script("ffmpeg", multiOutputFfmpeg), script("ffprobe", listing))
 
         assertFalse(EmbeddedSubtitles.isDone(tools, source))
         val saved = EmbeddedSubtitles.prepare(tools, source)
@@ -79,7 +97,84 @@ class MediaToolsTest {
         assertTrue(kept.first().file.readText().startsWith("WEBVTT"))
         assertTrue(kept.first().file.readText().contains("00:00:01.500"))
         assertEquals(2, EmbeddedSubtitles.prepare(tools, source))
-        assertEquals(2, runs.readLines().size)
+        assertEquals(1, runs.readLines().size)
+    }
+
+    @Test
+    fun `many embedded SRT and WebVTT tracks are extracted in one pass in numeric stream order`() {
+        val many = listOf(
+            "2,subrip,eng",
+            "3,ass,fre",
+            "4,webvtt,spa",
+            "5,hdmv_pgs_subtitle,eng",
+            "6,subrip,deu",
+            "7,subrip,ita",
+            "8,subrip,por",
+            "9,subrip,jpn",
+            "10,subrip,eng",
+            "11,webvtt,kor",
+        ).joinToString("; ") { "echo '$it'" }
+        val tools = tools(script("ffmpeg", multiOutputFfmpeg), script("ffprobe", many))
+
+        val saved = EmbeddedSubtitles.prepare(tools, source)
+
+        assertEquals(8, saved)
+        assertEquals(1, runs.readLines().size)
+        val kept = EmbeddedSubtitles.kept(tools, source)
+        assertEquals(listOf("eng", "spa", "deu", "ita", "por", "jpn", "eng", "kor"), kept.map { it.language })
+        assertEquals(
+            listOf(
+                "2-eng.vtt",
+                "4-spa.vtt",
+                "6-deu.vtt",
+                "7-ita.vtt",
+                "8-por.vtt",
+                "9-jpn.vtt",
+                "10-eng.vtt",
+                "11-kor.vtt"
+            ),
+            kept.map { it.file.name },
+        )
+        kept.forEach { track ->
+            val text = track.file.readText()
+            assertTrue(track.file.name, text.startsWith("WEBVTT"))
+            assertTrue(track.file.name, "00:00:01.500" in text)
+        }
+    }
+
+    @Test
+    fun `when single-pass extraction fails on one corrupt track, per-track fallback saves the rest`() {
+        val three = "echo '2,subrip,eng'; echo '3,subrip,fre'; echo '4,subrip,spa'"
+        val failOnThree = """
+            echo run >> "${runs.path}"
+            case "${'$'}*" in *"-map 0:3"*) exit 1;; esac
+            args=("${'$'}@")
+            i=0
+            while [ "${'$'}i" -lt "${'$'}{#args[@]}" ]; do
+              if [ "${'$'}{args[${'$'}i]}" = "-f" ]; then
+                out="${'$'}{args[${'$'}((i+2))]}"
+                printf '1\n00:00:01,500 --> 00:00:02,000\nOk\n' > "${'$'}out"
+              fi
+              i=${'$'}((i+1))
+            done
+        """.trimIndent()
+        val tools = tools(script("ffmpeg", failOnThree), script("ffprobe", three))
+
+        val saved = EmbeddedSubtitles.prepare(tools, source)
+
+        assertEquals(2, saved)
+        assertTrue(EmbeddedSubtitles.isDone(tools, source))
+        assertEquals(listOf("eng", "spa"), EmbeddedSubtitles.kept(tools, source).map { it.language })
+        assertEquals(4, runs.readLines().size)
+    }
+
+    @Test
+    fun `when every extractable track fails, the file is not marked done`() {
+        val tools = tools(script("ffmpeg", "echo run >> \"${runs.path}\"; exit 1"), script("ffprobe", listing))
+
+        assertEquals(0, EmbeddedSubtitles.prepare(tools, source))
+        assertFalse(EmbeddedSubtitles.isDone(tools, source))
+        assertEquals(emptyList<String>(), EmbeddedSubtitles.kept(tools, source).map { it.language })
     }
 
     @Test
@@ -90,10 +185,11 @@ class MediaToolsTest {
     }
 
     @Test
-    fun `a failing ffprobe saves nothing`() {
-        val tools = tools(script("ffmpeg", srt), script("ffprobe", "exit 3"))
+    fun `a failing ffprobe saves nothing and does not mark the file done`() {
+        val tools = tools(script("ffmpeg", multiOutputFfmpeg), script("ffprobe", "exit 3"))
 
         assertEquals(0, EmbeddedSubtitles.prepare(tools, source))
+        assertFalse(EmbeddedSubtitles.isDone(tools, source))
         assertEquals(emptyList<String>(), EmbeddedSubtitles.kept(tools, source).map { it.language })
     }
 }
