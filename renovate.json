@@ -47,7 +47,8 @@
     {
       "description": "Media3 is the playback engine, and a playback change ships only after a soak against the build before it (CLAUDE.md) - so it gets its own PR and never auto-merges.",
       "matchPackageNames": [
-        "androidx.media3**"
+        "androidx.media3**",
+        "io.github.anilbeesetti:nextlib-media3ext"
       ],
       "groupName": "media3",
       "allowedVersions": "!/^1\\.11\\.1$/",

@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Architecture decision records
@@ -210,3 +210,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 197 | [The auto-downloader counts every skip, and restarts a download that says it is running when nothing is](0197-the-auto-downloader-counts-every-skip-and-restarts-a-download-nothing-is-running.md) | Accepted |
 | 198 | [A header slides away on scrolling down and comes back on scrolling up, from one place](0198-a-header-slides-away-on-scrolling-down-and-comes-back-on-scrolling-up.md) | Accepted |
 | 199 | [CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md](0199-claude-md-holds-the-rules-and-the-decisions-table-lives-in-docs.md) | Accepted |
+| 200 | [Dolby and DTS audio decode in software through FFmpeg on the phone](0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md) | Accepted |

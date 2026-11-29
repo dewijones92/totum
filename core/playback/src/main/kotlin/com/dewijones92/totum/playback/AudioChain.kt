@@ -8,12 +8,14 @@ import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.dewijones92.totum.common.Diag
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import kotlin.concurrent.thread
 
 private const val LATE_THRESHOLD_TO_DROP_INPUT_US = 15_000L
@@ -39,6 +41,37 @@ internal fun silenceAwareRenderers(
             .setAudioTrackBufferSizeProvider(SkipSilenceOutputBuffer(skipSilence))
             .build()
         return HeardSilenceAudioSink(sink, cutter, { video.selected }, { video.droppedFrames }, video::cutOwed)
+    }
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        val before = out.size
+        super.buildAudioRenderers(
+            context,
+            extensionRendererMode,
+            ffmpegPreferredAudioSelector(mediaCodecSelector),
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
+        out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
+        val version = safeFfmpegVersion()
+        val added = out.subList(before, out.size).joinToString(",") { it.name }
+        Diag.log(
+            "playback",
+            "dewidebug audio renderers built: ffmpegAvailable=${version != null} version=${version ?: "none"} " +
+                "audioRenderers=$added preferFfmpeg=${FFMPEG_PREFERRED_AUDIO_MIME_TYPES.joinToString(",")}",
+        )
     }
 
     override fun buildVideoRenderers(

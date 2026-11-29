@@ -7,6 +7,7 @@ is this repository.
 | Component | Where it is in the app | Licence | Source |
 |---|---|---|---|
 | FFmpeg 7.1.1 and FFprobe | `libffmpeg.so`, `libffprobe.so` in `app/src/main/jniLibs`, run as processes to merge and repackage media | LGPL 2.1 or later: configured without `--enable-gpl` and without `--enable-nonfree`, with every decoder and encoder disabled (`--disable-decoders --disable-encoders`) | <https://ffmpeg.org/releases/>; built from source here by `tools/ffmpeg/build-ffmpeg-android.sh` |
+| NextLib Media3 Extensions (`nextlib-media3ext`) | Maven dependency (`io.github.anilbeesetti:nextlib-media3ext`), bundling FFmpeg shared libraries (`libmedia3ext.so`, `libavcodec.so`, `libavutil.so`, `libswresample.so`, `libswscale.so`) for in-process software audio decoding in Media3 | GPL-3.0 | <https://github.com/anilbeesetti/nextlib> |
 | QuickJS-ng (`qjs`) | `libqjs.so` in `app/src/main/jniLibs`, the JavaScript runtime yt-dlp's challenge solver falls back to | MIT | <https://github.com/quickjs-ng/quickjs>; built from source here by `tools/quickjs/build-quickjs-android.sh` |
 | Chaquopy 17 | embeds CPython 3.12 so yt-dlp runs inside the app | MIT (the Python runtime it embeds is under the Python Software Foundation licence) | <https://chaquo.com/chaquopy/> |
 | yt-dlp | installed by Chaquopy; a newer wheel from PyPI is fetched and checked at launch | The Unlicense | <https://github.com/yt-dlp/yt-dlp> |
