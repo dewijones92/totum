@@ -15,6 +15,8 @@ import com.dewijones92.totum.playback.cast.ScreenLoad
 import com.dewijones92.totum.playback.cast.ScreenPage
 import com.dewijones92.totum.playback.cast.ScreenReport
 import com.dewijones92.totum.playback.cast.StaleReports
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.loadCommand
 import com.dewijones92.totum.playback.cast.reportIsCurrent
 import com.dewijones92.totum.playback.cast.screenProfile

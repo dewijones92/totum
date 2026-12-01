@@ -1,6 +1,5 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,14 +21,13 @@ class DlnaControlTest {
         r.descriptionUrl,
         "Fake",
         clock = { now },
-        polls = false
-    )
-        .also {
-            it.onEnded = { failed -> ended += failed }
-            it.onLost = { reason -> lost += reason }
-        }
+        polls = false,
+    ).also {
+        it.onEnded = { failed -> ended += failed }
+        it.onLost = { reason -> lost += reason }
+    }
 
-    private fun ready(c: DlnaControl = control()): DlnaControl = c.also { assertTrue(runBlocking { it.reachable() }) }
+    private fun ready(c: DlnaControl = control()): DlnaControl = c.also { assertTrue(runSuspend { it.reachable() }) }
 
     @Test
     fun `a renderer is found from its description, its sink and its volume are read, and nothing is played or set`() {
@@ -41,10 +39,10 @@ class DlnaControlTest {
     }
 
     @Test
-    fun `a description that is not there or not a renderer is not reachable`() = runBlocking {
+    fun `a description that is not there or not a renderer is not reachable`() {
         val gone = FakeRenderer().also { it.close() }
-        assertFalse(control(gone).reachable())
-        assertFalse(DlnaControl("http://127.0.0.1:1/none.xml", "Nobody", polls = false).reachable())
+        assertFalse(runSuspend { control(gone).reachable() })
+        assertFalse(runSuspend { DlnaControl("http://127.0.0.1:1/none.xml", "Nobody", polls = false).reachable() })
     }
 
     @Test
@@ -252,7 +250,7 @@ class DlnaControlTest {
     fun `the format a renderer lists is picked from its sink, whatever the case`() {
         assertEquals(
             "application/x-mpegURL",
-            DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*, http-get:*:application/x-mpegURL:*")
+            DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*, http-get:*:application/x-mpegURL:*"),
         )
         assertEquals("audio/mpegurl", DlnaControl.hlsMimeFrom("http-get:*:audio/mpegurl:DLNA.ORG_PN=X"))
         assertNull(DlnaControl.hlsMimeFrom("http-get:*:audio/mpeg:*,http-get:*:video/mp4:*"))

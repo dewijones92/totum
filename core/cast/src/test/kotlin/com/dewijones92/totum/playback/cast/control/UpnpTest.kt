@@ -1,4 +1,4 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +27,7 @@ class UpnpTest {
         assertEquals("Kodi", device.model)
         assertEquals(
             "http://192.168.0.211:1285/AVTransport/abc/control.xml",
-            device.service("AVTransport")!!.controlUrl
+            device.service("AVTransport")!!.controlUrl,
         )
         assertEquals(
             "http://192.168.0.211:1285/RenderingControl/abc/control.xml",

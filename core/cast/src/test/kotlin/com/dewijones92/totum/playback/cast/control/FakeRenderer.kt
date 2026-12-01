@@ -1,8 +1,19 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
+
+internal fun <T> runSuspend(block: suspend () -> T): T {
+    var result: Result<T>? = null
+    block.startCoroutine(
+        Continuation(EmptyCoroutineContext) { result = it },
+    )
+    return checkNotNull(result) { "suspend block did not complete synchronously" }.getOrThrow()
+}
 
 internal class FakeRenderer(
     private val sink: String = "http-get:*:application/x-mpegURL:*,http-get:*:audio/mpeg:*",

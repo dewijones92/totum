@@ -166,4 +166,27 @@ class PublicCastRouteTest {
         assertTrue(pi.ended.isEmpty())
         assertTrue(pi.started.isEmpty())
     }
+
+    @Test
+    fun `a nearby TV away from home asks for HLS and preserves backward-compatible DASH default`() {
+        val pick = route.pick(
+            film,
+            model = "OLED65C24LA",
+            boost = null,
+            audience = PublicCastAudience.NEARBY_TV,
+            format = CastFormat.HLS,
+        )
+
+        assertTrue(pick is PublicCastPick.Public)
+        val asked = pi.started.single()
+        assertEquals("HLS", asked.format)
+        assertEquals(CastFormat.HLS, asked.castFormat())
+
+        val legacy = CastOutJson.start("""{"mediaId":"m1","uri":"https://totum.home.test/x"}""")!!
+        assertEquals("DASH", legacy.format)
+        assertEquals(CastFormat.DASH, legacy.castFormat())
+
+        val unknown = CastOutJson.start("""{"mediaId":"m1","uri":"https://totum.home.test/x","format":"FUTURE"}""")!!
+        assertEquals(CastFormat.DASH, unknown.castFormat())
+    }
 }

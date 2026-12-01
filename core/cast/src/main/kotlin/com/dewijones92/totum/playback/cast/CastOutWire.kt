@@ -13,7 +13,11 @@ public data class CastOutStart(
     val boost: String? = null,
     val durationMs: Long? = null,
     val model: String? = null,
-)
+    val format: String = CastFormat.DASH.name,
+) {
+    public fun castFormat(): CastFormat =
+        CastFormat.entries.firstOrNull { it.name.equals(format, ignoreCase = true) } ?: CastFormat.DASH
+}
 
 @Serializable
 public data class CastOutAnswer(

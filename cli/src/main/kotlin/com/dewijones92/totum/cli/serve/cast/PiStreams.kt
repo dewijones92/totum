@@ -84,14 +84,20 @@ internal class PiStreams(
         }
     }
 
-    fun openForAnotherHost(tv: PiCastTv, item: CastItem, sound: SoundSettings): OpenedCast? {
+    fun openForAnotherHost(
+        tv: PiCastTv,
+        item: CastItem,
+        sound: SoundSettings,
+        format: CastFormat = CastFormat.DASH,
+    ): OpenedCast? {
         tvs.expect(item.mediaId, tv)
         playing[item.mediaId] = Playing(sound, item.durationMs?.let { it * MICROS_PER_MS })
-        return server.openFor(item, CastFormat.DASH).also {
+        return server.openFor(item, format).also {
             Diag.log(
                 "cast-out",
                 "dewidebug ${item.mediaId}: ${if (it == null) "no session opened" else "session opened"} " +
-                    "for ${tv.label} (uri=${hostOf(item.uri)} separateAudio=${item.separateAudioUrl != null} " +
+                    "for ${tv.label} as ${format.name} (uri=${hostOf(item.uri)} " +
+                    "separateAudio=${item.separateAudioUrl != null} " +
                     "listening=${item.listening} sound=$sound)",
             )
         }

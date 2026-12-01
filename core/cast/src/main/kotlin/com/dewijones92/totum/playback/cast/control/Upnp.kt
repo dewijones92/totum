@@ -1,5 +1,6 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
@@ -10,14 +11,14 @@ import java.net.URL
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
-internal class UpnpAnswer(val status: Int, val body: String)
+public class UpnpAnswer(public val status: Int, public val body: String)
 
-internal interface UpnpHttp {
-    fun get(url: String): UpnpAnswer
-    fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer
+public interface UpnpHttp {
+    public fun get(url: String): UpnpAnswer
+    public fun post(url: String, headers: Map<String, String>, body: String): UpnpAnswer
 }
 
-internal class JdkUpnpHttp(private val timeoutMs: Int = TIMEOUT_MS) : UpnpHttp {
+public class JdkUpnpHttp(private val timeoutMs: Int = TIMEOUT_MS) : UpnpHttp {
 
     override fun get(url: String): UpnpAnswer = exchange(url, "GET", emptyMap(), null)
 
@@ -49,21 +50,28 @@ internal class JdkUpnpHttp(private val timeoutMs: Int = TIMEOUT_MS) : UpnpHttp {
     }
 }
 
-internal class UpnpFault(val code: Int?, val description: String?, val status: Int) :
-    IOException("UPnP error ${code ?: "?"} ${description ?: ""} (HTTP $status)".trim())
+public class UpnpFault(
+    public val code: Int?,
+    public val description: String?,
+    public val status: Int,
+) : IOException("UPnP error ${code ?: "?"} ${description ?: ""} (HTTP $status)".trim())
 
-internal class UpnpService(val type: String, val controlUrl: String)
+public class UpnpService(public val type: String, public val controlUrl: String)
 
-internal class UpnpDevice(val friendlyName: String?, val model: String?, val services: List<UpnpService>) {
+public class UpnpDevice(
+    public val friendlyName: String?,
+    public val model: String?,
+    public val services: List<UpnpService>,
+) {
 
-    fun service(kind: String): UpnpService? = services.firstOrNull { it.type.contains(":$kind:") }
+    public fun service(kind: String): UpnpService? = services.firstOrNull { it.type.contains(":$kind:") }
 
-    companion object {
-        const val AV_TRANSPORT = "AVTransport"
-        const val RENDERING_CONTROL = "RenderingControl"
-        const val CONNECTION_MANAGER = "ConnectionManager"
+    public companion object {
+        public const val AV_TRANSPORT: String = "AVTransport"
+        public const val RENDERING_CONTROL: String = "RenderingControl"
+        public const val CONNECTION_MANAGER: String = "ConnectionManager"
 
-        fun parse(xml: String, descriptionUrl: String): UpnpDevice {
+        public fun parse(xml: String, descriptionUrl: String): UpnpDevice {
             val root = UpnpXml.parse(xml).documentElement
             val base = UpnpXml.first(root, "URLBase")?.textContent?.trim()?.takeIf { it.isNotEmpty() } ?: descriptionUrl
             val device = UpnpXml.first(root, "device")
@@ -85,8 +93,8 @@ internal class UpnpDevice(val friendlyName: String?, val model: String?, val ser
     }
 }
 
-internal object UpnpXml {
-    fun parse(xml: String) = DocumentBuilderFactory.newInstance().apply {
+public object UpnpXml {
+    public fun parse(xml: String): Document = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
         setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -94,18 +102,18 @@ internal object UpnpXml {
         isExpandEntityReferences = false
     }.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
 
-    fun all(from: Element, local: String): List<Element> {
+    public fun all(from: Element, local: String): List<Element> {
         val found = from.getElementsByTagNameNS("*", local)
         return (0 until found.length).map { found.item(it) as Element }
     }
 
-    fun first(from: Element, local: String): Element? = all(from, local).firstOrNull()
+    public fun first(from: Element, local: String): Element? = all(from, local).firstOrNull()
 
-    fun children(from: Element): List<Element> =
+    public fun children(from: Element): List<Element> =
         (0 until from.childNodes.length).map { from.childNodes.item(it) }.filter { it.nodeType == Node.ELEMENT_NODE }
             .map { it as Element }
 
-    fun escape(text: String): String = buildString {
+    public fun escape(text: String): String = buildString {
         text.forEach {
             when (it) {
                 '&' -> append("&amp;")
@@ -119,9 +127,9 @@ internal object UpnpXml {
     }
 }
 
-internal class UpnpSoap(private val http: UpnpHttp) {
+public class UpnpSoap(private val http: UpnpHttp) {
 
-    fun call(
+    public fun call(
         service: UpnpService,
         action: String,
         arguments: List<Pair<String, String>> = emptyList(),
@@ -146,10 +154,10 @@ internal class UpnpSoap(private val http: UpnpHttp) {
         return UpnpFault(code, text, answer.status)
     }
 
-    companion object {
+    public companion object {
         private val OK_RANGE = 200..299
 
-        fun envelope(type: String, action: String, arguments: List<Pair<String, String>>): String = buildString {
+        public fun envelope(type: String, action: String, arguments: List<Pair<String, String>>): String = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
             append("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" ")
             append("s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>")
@@ -158,7 +166,7 @@ internal class UpnpSoap(private val http: UpnpHttp) {
             append("</u:$action></s:Body></s:Envelope>")
         }
 
-        fun outputs(xml: String): Map<String, String> {
+        public fun outputs(xml: String): Map<String, String> {
             val root = UpnpXml.parse(xml).documentElement
             val body = UpnpXml.first(root, "Body") ?: return emptyMap()
             val response = UpnpXml.children(body).firstOrNull() ?: return emptyMap()
@@ -167,9 +175,9 @@ internal class UpnpSoap(private val http: UpnpHttp) {
     }
 }
 
-internal object Didl {
+public object Didl {
 
-    fun item(
+    public fun item(
         title: String,
         url: String,
         protocolInfo: String,
@@ -184,20 +192,21 @@ internal object Didl {
             "<res protocolInfo=\"${UpnpXml.escape(protocolInfo)}\">${UpnpXml.escape(url)}</res>" +
             "</item></DIDL-Lite>"
 
-    fun protocolInfo(mime: String): String = "http-get:*:$mime:*"
+    public fun protocolInfo(mime: String): String = "http-get:*:$mime:*"
 }
 
-internal object UpnpTime {
+public object UpnpTime {
     private const val SECONDS = 60
     private const val HOUR = 3600
     private const val MS = 1000L
+    private const val PARTS = 3
 
-    fun format(ms: Long): String {
+    public fun format(ms: Long): String {
         val total = (ms.coerceAtLeast(0) / MS).toInt()
         return "%d:%02d:%02d".format(total / HOUR, total % HOUR / SECONDS, total % SECONDS)
     }
 
-    fun parse(text: String?): Long? {
+    public fun parse(text: String?): Long? {
         val clean = text?.trim()?.substringBefore('/')
             ?.takeIf { it.isNotEmpty() && !it.startsWith("NOT_") } ?: return null
         val sign = if (clean.startsWith("-")) -1 else 1
@@ -208,6 +217,4 @@ internal object UpnpTime {
         val seconds = parts[2].toDoubleOrNull() ?: return null
         return sign * ((hours * HOUR + minutes * SECONDS) * MS + (seconds * MS).toLong())
     }
-
-    private const val PARTS = 3
 }
