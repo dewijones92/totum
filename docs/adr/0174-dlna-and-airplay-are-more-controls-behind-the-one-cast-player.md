@@ -2,7 +2,7 @@
 title: DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # 174. DLNA and AirPlay are more controls behind the one cast player
@@ -234,6 +234,31 @@ With pairing fixed, playing a video on the LG OLED65C24LA failed on pyatv's `pla
 - **Still not proven.** The test's receiver is a model of the PR's own protocol description and of the LG's 404/501 answers, not
   the LG: that the TV accepts these commands, plays our HLS (a master playlist of picture and sound), and what its volume does
   are unconfirmed until the image is rebuilt and run against it.
+
+## Amendment, 2026-12-01: real LG verification and AirPlay video v2 status, pause, resume and seek
+
+Tested on the real LG OLED65C24LA (`features=0x7F8AD0,0x38BCF46`, `AirPlay 3.5.0.244`, `srcvers 377.40.00`, volume held at 2%):
+
+- **Playback proven on the real TV.** Both Totum's own 1080p AVC + processed AAC HLS playlist (11 MB video + 14 audio segments
+  fetched at 124.8 Mbit/s) and Apple's fMP4 HLS test stream (`master.m3u8`) started with no 501 error, rendered picture on
+  screen (confirmed via webcam), left the TV's volume untouched, and ended cleanly on `STOP`.
+- **Gap closed: video v2 polling, pause/resume and seek.** The first live run hit the expected gap from 2026-11-28: v1
+  `GET /playback-info` returned nothing on the LG, so `totum-fetch` falsely flagged `STALLED` at 0 ms after 20 s even while the
+  TV was streaming. Live probing against the LG confirmed the AirPlay video v2 remote-control stream commands:
+  - `{"type": "playbackInfo", "kind": "request", "messageID": n}` returns an event-channel `playbackInfo` response with
+    `info.position`, `info.duration` (as `CMTime` dictionaries in milliseconds), `info.rate`, `info.readyToPlay` and
+    `info.playbackState` (`loading` / `playing` / `paused`).
+  - `{"type": "setRate", "rate": 0.0}` / `1.0` pauses and resumes immediately and pushes `playbackState` events.
+  - `{"type": "seek", "kind": "request", "messageID": n, "item": {"uuid": <itemUuid>}, "time": {"flags": 1, "value": <ms>, "epoch": 0, "timescale": 1000}}`
+    seeks cleanly to the requested timestamp and returns a `seek` response on the event channel (a top-level `uuid` without
+    the nested `item` dict or without `kind: "request"` is ignored by the LG).
+- **Implementation without touching the upstream pyatv patch files.** `PyatvDevice.open` wraps `pyatv.protocols.airplay.AirPlayVideoV2Player`
+  with a small spy subclass (restored in `close`) alongside the existing `http_connect` spy, keeping `server/totum-cli/patches/`
+  pure upstream PR hunks. On `route == "video-v2"`, `info()`, `rate()` and `scrub()` send the three remote-control commands above
+  and decode `CMTime` via `cmtime_seconds` / `apply_v2_command`; v1 receivers keep the original HTTP endpoints unchanged.
+- **Guard.** `airplay_helper_test.py` gained `VideoV2ProtocolHelpersTest` and
+  `VideoV2OnlyReceiverTest.test_video_v2_polling_pause_resume_and_seek_use_remote_control_commands` (seen red before the edit,
+  all 27 tests green with `CI=1` against the patched pyatv 0.18.0).
 
 ## Tests
 

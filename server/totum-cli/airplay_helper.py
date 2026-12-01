@@ -7,12 +7,87 @@ import sys
 
 MS = 1000
 POLL_SECONDS = 1.0
+V2_INFO_TIMEOUT_SECONDS = 0.5
 STOP_WAIT_SECONDS = 5
 NEEDS_PAIRING = "AirPlay needs pairing first: run  totum airplay-pair %s"
 
 
 VIDEO_V1_BIT = 1 << 0
 VIDEO_V2_BIT = 1 << 49
+
+
+def cmtime_seconds(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, dict):
+        raw = value.get("value")
+        timescale = value.get("timescale")
+        flags = value.get("flags", 1)
+        if (
+            isinstance(raw, (int, float))
+            and not isinstance(raw, bool)
+            and isinstance(timescale, (int, float))
+            and not isinstance(timescale, bool)
+            and timescale > 0
+            and (flags & 1)
+        ):
+            return float(raw) / float(timescale)
+    return None
+
+
+def cmtime_ms(seconds):
+    return {"flags": 1, "value": int(round(seconds * MS)), "epoch": 0, "timescale": MS}
+
+
+def _merge_v2_info(payload, state):
+    item = payload.get("item")
+    if isinstance(item, dict) and item.get("uuid"):
+        state["item_uuid"] = item["uuid"]
+    playback_state = payload.get("playbackState")
+    ready = payload.get("readyToPlay")
+    pos = cmtime_seconds(payload.get("position"))
+    if pos is not None:
+        state["position"] = pos
+    dur = cmtime_seconds(payload.get("duration"))
+    if ready is False or playback_state == "loading":
+        state["duration"] = None
+    elif dur is not None:
+        state["duration"] = dur
+    rate = payload.get("rate")
+    if playback_state == "paused":
+        state["rate"] = 0.0
+    elif isinstance(rate, (int, float)) and not isinstance(rate, bool):
+        state["rate"] = float(rate)
+
+
+def apply_v2_command(command, state):
+    if not isinstance(command, dict):
+        return False
+    for key in ("itemCurrent", "item"):
+        holder = command.get(key)
+        if isinstance(holder, dict) and holder.get("uuid"):
+            state["item_uuid"] = holder["uuid"]
+    kind = command.get("type")
+    if kind == "playbackInfo" and isinstance(command.get("info"), dict):
+        _merge_v2_info(command["info"], state)
+        return True
+    if kind == "playbackState":
+        if isinstance(command.get("params"), dict):
+            _merge_v2_info(command["params"], state)
+        name = command.get("name")
+        if name == "paused":
+            state["rate"] = 0.0
+        elif name == "playing" and "rate" not in state:
+            state["rate"] = 1.0
+        elif name == "loading":
+            state["duration"] = None
+    elif kind == "seek" and command.get("kind") == "response":
+        pos = cmtime_seconds(command.get("position"))
+        if pos is not None:
+            state["position"] = pos
+    return False
 
 
 def feature_bits(features):
@@ -94,6 +169,15 @@ class PyatvDevice:
         self.play_task = None
         self.atv = None
         self.config = None
+        self._airplay_mod = None
+        self._orig_http_connect = None
+        self._http_spy = None
+        self._orig_v2_player = None
+        self._v2_wrapper = None
+        self.v2_player = None
+        self.v2_state = {}
+        self.v2_info_ready = None
+        self._v2_msg_id = 0
 
     async def open(self):
         import pyatv
@@ -116,13 +200,51 @@ class PyatvDevice:
         self.route = route_name(features)
         self.say_route(airplay, features)
         self.atv = await pyatv.connect(config, loop)
+        self._airplay_mod = airplay
         original = airplay.http_connect
+        self._orig_http_connect = original
 
         async def spy(address, port):
             self.connection = await original(address, port)
             return self.connection
 
+        self._http_spy = spy
         airplay.http_connect = spy
+
+        if self.route == "video-v2" and hasattr(airplay, "AirPlayVideoV2Player"):
+            device = self
+            original_v2 = airplay.AirPlayVideoV2Player
+            self._orig_v2_player = original_v2
+
+            class V2PlayerSpy(original_v2):
+                def __init__(spy_self, rtsp, stream_protocol, receiver_id):
+                    super().__init__(rtsp, stream_protocol, receiver_id)
+                    device.v2_player = spy_self
+
+                def _handle_command(spy_self, command):
+                    device._on_v2_command(command)
+                    return super()._handle_command(command)
+
+            self._v2_wrapper = V2PlayerSpy
+            airplay.AirPlayVideoV2Player = V2PlayerSpy
+
+    def _on_v2_command(self, command):
+        if apply_v2_command(command, self.v2_state) and self.v2_info_ready is not None:
+            self.v2_info_ready.set()
+
+    def _v2_ready(self):
+        player = self.v2_player
+        if self.route != "video-v2" or player is None:
+            return None
+        if getattr(player.stream_protocol, "_video_stream_id", None) is None:
+            return None
+        if getattr(player.rtsp.connection, "transport", None) is None:
+            return None
+        return player
+
+    def _next_v2_id(self):
+        self._v2_msg_id += 1
+        return self._v2_msg_id
 
     def say_route(self, airplay, features):
         from importlib.metadata import version
@@ -138,10 +260,29 @@ class PyatvDevice:
 
     def start(self, url, start_seconds):
         self.connection = None
+        self.v2_player = None
+        self.v2_state = {}
+        self.v2_info_ready = None
+        self._v2_msg_id = 0
         self.play_task = asyncio.ensure_future(self.atv.stream.play_url(url, position=start_seconds))
         return self.play_task
 
     async def info(self):
+        if self.route == "video-v2":
+            player = self._v2_ready()
+            if player is None:
+                return None
+            ready = asyncio.Event()
+            self.v2_info_ready = ready
+            await player.stream_protocol.send_video_command(
+                {"type": "playbackInfo", "kind": "request", "messageID": self._next_v2_id()}
+            )
+            try:
+                await asyncio.wait_for(ready.wait(), timeout=V2_INFO_TIMEOUT_SECONDS)
+            except asyncio.TimeoutError:
+                pass
+            return {k: self.v2_state[k] for k in ("position", "duration", "rate") if k in self.v2_state}
+
         import plistlib
 
         connection = self.connection
@@ -153,10 +294,31 @@ class PyatvDevice:
         return plistlib.loads(response.body if isinstance(response.body, bytes) else response.body.encode())
 
     async def rate(self, value):
+        if self.route == "video-v2":
+            player = self._v2_ready()
+            if player is not None:
+                await player.stream_protocol.send_video_command({"type": "setRate", "rate": float(value)})
+            return
         if self.connection is not None:
             await self.connection.post("/rate?value=%f" % value, allow_error=True)
 
     async def scrub(self, seconds):
+        if self.route == "video-v2":
+            player = self._v2_ready()
+            item_uuid = self.v2_state.get("item_uuid")
+            if player is not None and item_uuid:
+                await player.stream_protocol.send_video_command(
+                    {
+                        "type": "seek",
+                        "kind": "request",
+                        "messageID": self._next_v2_id(),
+                        "item": {"uuid": item_uuid},
+                        "time": cmtime_ms(seconds),
+                    }
+                )
+            elif player is not None:
+                note("dewidebug airplay v2 seek %.1fs skipped: item uuid not received yet" % seconds)
+            return
         if self.connection is not None:
             await self.connection.post("/scrub?position=%f" % seconds, allow_error=True)
 
@@ -165,11 +327,18 @@ class PyatvDevice:
             await self.atv.remote_control.stop()
 
     async def close(self):
-        if self.atv is not None:
-            await self.halt()
-            tasks = self.atv.close()
-            if tasks:
-                await asyncio.wait(tasks, timeout=2)
+        try:
+            if self.atv is not None:
+                await self.halt()
+                tasks = self.atv.close()
+                if tasks:
+                    await asyncio.wait(tasks, timeout=2)
+        finally:
+            if self._airplay_mod is not None:
+                if getattr(self._airplay_mod, "http_connect", None) is self._http_spy:
+                    self._airplay_mod.http_connect = self._orig_http_connect
+                if self._v2_wrapper is not None and getattr(self._airplay_mod, "AirPlayVideoV2Player", None) is self._v2_wrapper:
+                    self._airplay_mod.AirPlayVideoV2Player = self._orig_v2_player
 
 
 class Player:

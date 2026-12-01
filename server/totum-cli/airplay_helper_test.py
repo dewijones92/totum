@@ -368,15 +368,21 @@ class FakeVideoV2Receiver:
 
     STREAM_ID = 6
 
-    def __init__(self):
+    def __init__(self, auto_end=True):
         import plistlib
 
         self.plistlib = plistlib
+        self.auto_end = auto_end
         self.requests = []
         self.commands = []
         self.remote_control_setup = None
         self.event_channel = None
         self.connection = FakeReceiverConnection(self)
+        self.item_uuid = None
+        self.position_ms = 0
+        self.duration_ms = 600000
+        self.rate = 0
+        self.state = "loading"
 
     def answer(self, method, uri, headers, body):
         from pyatv.support.http import HttpResponse
@@ -405,13 +411,70 @@ class FakeVideoV2Receiver:
             reply = {"eventPort": 7001, "timingPort": 7002}
         return HttpResponse("RTSP", "1.0", 200, "OK", wire, self.plistlib.dumps(reply, fmt=self.plistlib.FMT_BINARY))
 
+    @staticmethod
+    def cmtime(ms):
+        return {"value": int(ms), "timescale": 1000, "flags": 1, "epoch": 0}
+
+    def info_payload(self):
+        return {
+            "rate": self.rate,
+            "readyToPlay": self.state != "loading",
+            "playbackLikelyToKeepUp": self.state != "loading",
+            "position": self.cmtime(self.position_ms),
+            "duration": self.cmtime(self.duration_ms),
+            "playbackState": self.state,
+            "item": {"uuid": self.item_uuid},
+        }
+
     def command(self, wire, body):
         from pyatv.support.http import HttpResponse
 
         inner = self.plistlib.loads(self.plistlib.loads(body)["params"]["data"])
         self.commands.append(inner)
-        if inner["type"] == "setRate" and inner["rate"] == 1.0:
-            asyncio.get_running_loop().call_later(0.05, self.play_to_the_end)
+        kind = inner["type"]
+        if kind == "insertPlayQueueItem":
+            self.item_uuid = inner["item"]["uuid"]
+            self.tell({"type": "notification", "name": "currentItemChanged", "itemCurrent": {"uuid": self.item_uuid}})
+        elif kind == "setRate":
+            self.rate = inner["rate"]
+            if self.rate > 0:
+                self.state = "playing"
+                if self.auto_end:
+                    asyncio.get_running_loop().call_later(0.05, self.play_to_the_end)
+                else:
+                    self.tell(
+                        {
+                            "type": "playbackState",
+                            "name": "playing",
+                            "item": {"uuid": self.item_uuid},
+                            "params": self.info_payload(),
+                        }
+                    )
+            else:
+                self.state = "paused"
+                self.tell({"type": "playbackState", "name": "paused"})
+        elif kind == "playbackInfo" and inner.get("kind") == "request":
+            self.tell(
+                {
+                    "type": "playbackInfo",
+                    "kind": "response",
+                    "messageID": inner.get("messageID"),
+                    "info": self.info_payload(),
+                }
+            )
+        elif kind == "seek" and inner.get("kind") == "request":
+            item = inner.get("item") or {}
+            time_val = inner.get("time")
+            if item.get("uuid") == self.item_uuid and isinstance(time_val, dict) and time_val.get("timescale"):
+                self.position_ms = int(round(time_val["value"] * 1000 / time_val["timescale"]))
+                self.tell(
+                    {
+                        "type": "seek",
+                        "kind": "response",
+                        "messageID": inner.get("messageID"),
+                        "position": self.cmtime(self.position_ms),
+                    }
+                )
         return HttpResponse("RTSP", "1.0", 200, "OK", wire, b"")
 
     def play_to_the_end(self):
@@ -580,6 +643,93 @@ class VideoV2OnlyReceiverTest(unittest.TestCase):
         self.assertIn("features=" + LG_FEATURES, notes[0])
         self.assertIn("video_v2_patch=True", notes[0])
         self.assertTrue(device.video)
+
+    def test_video_v2_polling_pause_resume_and_seek_use_remote_control_commands(self):
+        self.receiver.auto_end = False
+        self.receiver.position_ms = 4083
+
+        async def steps(device):
+            player = airplay_helper.Player(device, "192.168.0.219")
+            with mock.patch.object(airplay_helper, "POLL_SECONDS", 0.01):
+                await player.command({"cmd": "load", "url": self.URL, "type": "x", "title": "Talk", "startMs": 0})
+                await asyncio.sleep(0.06)
+                await player.command({"cmd": "pause"})
+                await asyncio.sleep(0.04)
+                await player.command({"cmd": "resume"})
+                await asyncio.sleep(0.04)
+                await player.command({"cmd": "seek", "positionMs": 61000})
+                await asyncio.sleep(0.05)
+                await player.command({"cmd": "stop"})
+
+        self.with_open_device(steps)
+
+        self.assertEqual([], self.said.of("error"))
+        self.assertFalse(any("/playback-info" in r or "/rate" in r or "/scrub" in r for r in self.receiver.requests))
+        cmd_types = [c["type"] for c in self.receiver.commands]
+        self.assertIn("playbackInfo", cmd_types)
+        self.assertIn("seek", cmd_types)
+        rates = [c["rate"] for c in self.receiver.commands if c["type"] == "setRate"]
+        self.assertEqual([1.0, 0.0, 1.0], rates)
+        seek_cmd = next(c for c in self.receiver.commands if c["type"] == "seek")
+        self.assertEqual("request", seek_cmd["kind"])
+        self.assertEqual({"uuid": self.receiver.item_uuid}, seek_cmd["item"])
+        self.assertEqual(61000, seek_cmd["time"]["value"])
+        self.assertEqual(1000, seek_cmd["time"]["timescale"])
+        statuses = self.said.of("status")
+        self.assertTrue(any(s["state"] == "PLAYING" and s["positionMs"] == 4083 and s["durationMs"] == 600000 for s in statuses))
+        self.assertTrue(any(s["state"] == "PAUSED" for s in statuses))
+        self.assertTrue(any(s["state"] == "PLAYING" and s["positionMs"] == 61000 for s in statuses))
+
+
+class VideoV2ProtocolHelpersTest(unittest.TestCase):
+    def test_cmtime_seconds_parses_valid_cmtime_and_ignores_invalid(self):
+        self.assertAlmostEqual(4.083, airplay_helper.cmtime_seconds({"value": 4083, "timescale": 1000, "flags": 1, "epoch": 0}))
+        self.assertAlmostEqual(120.0, airplay_helper.cmtime_seconds({"value": 120_000_000_000, "timescale": 1_000_000_000, "flags": 1, "epoch": 0}))
+        self.assertIsNone(airplay_helper.cmtime_seconds({"value": 0, "timescale": 0, "flags": 0, "epoch": 0}))
+        self.assertIsNone(airplay_helper.cmtime_seconds(None))
+        self.assertAlmostEqual(12.5, airplay_helper.cmtime_seconds(12.5))
+
+    def test_v2_info_from_command_tracks_loading_playing_paused_and_seek(self):
+        state = {}
+        uuid = "E3C14801-D8AB-426D-844E-B83324F81720"
+        airplay_helper.apply_v2_command(
+            {"type": "notification", "name": "currentItemChanged", "itemCurrent": {"uuid": uuid}}, state
+        )
+        self.assertEqual(uuid, state["item_uuid"])
+
+        airplay_helper.apply_v2_command(
+            {"type": "playbackInfo", "kind": "response", "info": {"rate": 1, "readyToPlay": False, "playbackState": "loading", "item": {"uuid": uuid}}},
+            state,
+        )
+        self.assertIsNone(state.get("duration"))
+
+        airplay_helper.apply_v2_command(
+            {
+                "type": "playbackInfo",
+                "kind": "response",
+                "info": {
+                    "rate": 1,
+                    "readyToPlay": True,
+                    "playbackState": "playing",
+                    "position": {"value": 4083, "timescale": 1000, "flags": 1, "epoch": 0},
+                    "duration": {"value": 600000, "timescale": 1000, "flags": 1, "epoch": 0},
+                    "item": {"uuid": uuid},
+                },
+            },
+            state,
+        )
+        self.assertAlmostEqual(4.083, state["position"])
+        self.assertAlmostEqual(600.0, state["duration"])
+        self.assertEqual(1.0, state["rate"])
+
+        airplay_helper.apply_v2_command({"type": "playbackState", "name": "paused"}, state)
+        self.assertEqual(0.0, state["rate"])
+
+        airplay_helper.apply_v2_command(
+            {"type": "seek", "kind": "response", "messageID": 3, "position": {"value": 120000, "timescale": 1000, "flags": 1, "epoch": 0}},
+            state,
+        )
+        self.assertAlmostEqual(120.0, state["position"])
 
 
 class ReadyTest(unittest.TestCase):
