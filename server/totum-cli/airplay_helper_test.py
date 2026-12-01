@@ -769,5 +769,103 @@ class ReadyTest(unittest.TestCase):
         self.assertIsNone(airplay_helper.takes_video("not hex"))
 
 
+class WakeGraceRetryTest(unittest.TestCase):
+    def _fake_pyatv_modules(self, scan_results):
+        import types
+
+        scan_calls = []
+        connect_calls = []
+
+        class FakeProtocol:
+            AirPlay = "airplay"
+
+        class FakeService:
+            properties = {"features": LG_FEATURES}
+
+        class FakeDeviceInfo:
+            raw_model = "OLED65C24LA"
+            model = "OLED65C24LA"
+
+        class FakeConfig:
+            name = "Fake LG"
+            device_info = FakeDeviceInfo()
+
+            def __init__(self, has_airplay=True):
+                self._has_airplay = has_airplay
+                self.saved_credentials = None
+
+            def get_service(self, proto):
+                return FakeService() if self._has_airplay and proto == FakeProtocol.AirPlay else None
+
+            def set_credentials(self, proto, creds):
+                self.saved_credentials = (proto, creds)
+
+        async def fake_scan(loop, hosts=None, timeout=5):
+            idx = len(scan_calls)
+            scan_calls.append(hosts)
+            raw = scan_results[idx] if idx < len(scan_results) else []
+            return [FakeConfig() if item == "lg" else FakeConfig(has_airplay=False) for item in raw]
+
+        async def fake_connect(config, loop):
+            connect_calls.append(config.name)
+            return mock.Mock(close=lambda: [])
+
+        async def fake_http_connect(address, port):
+            return mock.Mock()
+
+        pyatv_mod = types.ModuleType("pyatv")
+        pyatv_mod.scan = fake_scan
+        pyatv_mod.connect = fake_connect
+        const_mod = types.ModuleType("pyatv.const")
+        const_mod.Protocol = FakeProtocol
+        protocols_mod = types.ModuleType("pyatv.protocols")
+        airplay_mod = types.ModuleType("pyatv.protocols.airplay")
+        airplay_mod.http_connect = fake_http_connect
+        airplay_mod._video_v2_only = True
+        protocols_mod.airplay = airplay_mod
+        pyatv_mod.const = const_mod
+        pyatv_mod.protocols = protocols_mod
+
+        modules = {
+            "pyatv": pyatv_mod,
+            "pyatv.const": const_mod,
+            "pyatv.protocols": protocols_mod,
+            "pyatv.protocols.airplay": airplay_mod,
+        }
+        return modules, scan_calls, connect_calls
+
+    def test_transient_empty_first_scan_retries_once_and_succeeds(self):
+        modules, scan_calls, connect_calls = self._fake_pyatv_modules([[], ["lg"]])
+        said = Said()
+
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(sys, "stdout", said.out),
+            mock.patch.object(airplay_helper, "SCAN_RETRY_DELAY_SECONDS", 0.0, create=True),
+            mock.patch("importlib.metadata.version", return_value="0.16.1"),
+        ):
+            device = airplay_helper.PyatvDevice("192.168.0.219", None)
+            asyncio.run(device.open())
+
+        self.assertEqual([["192.168.0.219"], ["192.168.0.219"]], scan_calls)
+        self.assertEqual(["Fake LG"], connect_calls)
+        self.assertEqual("Fake LG", device.name)
+
+    def test_persistent_empty_scans_fail_after_all_attempts(self):
+        modules, scan_calls, _ = self._fake_pyatv_modules([[], []])
+        said = Said()
+
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(sys, "stdout", said.out),
+            mock.patch.object(airplay_helper, "SCAN_RETRY_DELAY_SECONDS", 0.0, create=True),
+        ):
+            device = airplay_helper.PyatvDevice("192.168.0.219", None)
+            with self.assertRaisesRegex(RuntimeError, "no AirPlay receiver answered at 192.168.0.219"):
+                asyncio.run(device.open())
+
+        self.assertEqual(2, len(scan_calls))
+
+
 if __name__ == "__main__":
     unittest.main()

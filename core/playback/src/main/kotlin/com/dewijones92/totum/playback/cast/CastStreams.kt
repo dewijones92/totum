@@ -105,6 +105,19 @@ internal class CastStreams(
         ) { urlFor(item) }
     }
 
+    fun urlForNearby(item: MediaItem, model: String?, format: CastFormat): RoutedStream? {
+        val uri = item.localConfiguration?.uri?.toString() ?: return null
+        val castItem = item.toCastItem(uri)
+        return publicRoute.routedStream(
+            item = castItem,
+            model = model,
+            boost = boostNow().name,
+            audience = PublicCastAudience.NEARBY_TV,
+            onPublic = { releasePhoneServing(item.mediaId, PublicCastAudience.NEARBY_TV) },
+            format = format,
+        ) { server.urlFor(castItem, format) }
+    }
+
     private fun releasePhoneServing(mediaId: String, audience: PublicCastAudience) {
         Diag.log(
             "cast-out",

@@ -9,6 +9,8 @@ MS = 1000
 POLL_SECONDS = 1.0
 V2_INFO_TIMEOUT_SECONDS = 0.5
 STOP_WAIT_SECONDS = 5
+SCAN_ATTEMPTS = 2
+SCAN_RETRY_DELAY_SECONDS = 2.0
 NEEDS_PAIRING = "AirPlay needs pairing first: run  totum airplay-pair %s"
 
 
@@ -185,8 +187,19 @@ class PyatvDevice:
         import pyatv.protocols.airplay as airplay
 
         loop = asyncio.get_running_loop()
-        found = await pyatv.scan(loop, hosts=[self.host], timeout=5)
-        config = next((c for c in found if c.get_service(Protocol.AirPlay)), None)
+        config = None
+        for attempt in range(1, SCAN_ATTEMPTS + 1):
+            found = await pyatv.scan(loop, hosts=[self.host], timeout=5)
+            config = next((c for c in found if c.get_service(Protocol.AirPlay)), None)
+            if config is not None:
+                break
+            if attempt < SCAN_ATTEMPTS:
+                note(
+                    "dewidebug airplay scan attempt %d/%d found no AirPlay service at %s; retrying in %.1fs"
+                    % (attempt, SCAN_ATTEMPTS, self.host, SCAN_RETRY_DELAY_SECONDS)
+                )
+                if SCAN_RETRY_DELAY_SECONDS > 0:
+                    await asyncio.sleep(SCAN_RETRY_DELAY_SECONDS)
         if config is None:
             raise RuntimeError("no AirPlay receiver answered at " + self.host)
         if self.credentials:

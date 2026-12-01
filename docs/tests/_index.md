@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Testing
@@ -1292,3 +1292,15 @@ changed; none runs a second listener on `bind(0)` before the first binds.
 - `:lib:innertube` `SolveAcrossScriptsTest` (6: the first script that answers everything is the only one asked; the next is asked for the remainder only; a throwing script is skipped; a cancellation is not swallowed; each attempt and each hand-over is logged with script, counts and time; nothing solved names every script tried) and `HttpSignatureTimestampSourceTest` (2 new: the scripts are the TV player then the web player of the build; no build known means none). First red as compile failures, the new API not existing.
 - `:lib:ytdlp` `EverySolveNamesWhoAnsweredTest` (3: a solve nobody answered names each solver, its counts, time and error and is a warning; the solver that answered is named; a bridge with no `solvers` field says nothing. The first two seen failing: no line named the solvers).
 - `lib/ytdlp-chaquopy/src/test/python/totum_engine_policy_test.py` `SolverScriptsTest` (3, real yt-dlp and node, in preflight; fixture `player-b485e332-tv.js.gz`, the TV script of a build whose web script the bundled solver cannot run: it is solved with the known answers; the JSON names the solver, its request count and time; an unreachable script reports its error. Seen failing against the old bridge with `KeyError: 'solvers'`). **Not run on a phone or on the emulator**: the V8 half of the solve (the real isolate) is unchanged and only reached through the same scripts.
+
+## Nearby Wi-Fi discovery and shared pure-Kotlin DLNA & AirPlay (2026-12-01, ADR 201)
+
+- **`:core:cast`** (502/502 unit tests, 91.54% line coverage via `koverVerify`):
+  - `AirPlayCryptoTest`: RFC 7748 §5.2 & §6.1 X25519 vectors, RFC 8032 §7.1 Ed25519 vectors 1–3, SRP-6a + HKDF-SHA-512 + ChaCha20-Poly1305.
+  - `BplistTest`, `Tlv8Test`, `HapCredentialsTest` (4-part pyatv hex round-trip, redacted `toString()`).
+  - `HapPairingAndTransportTest` & `AirPlayControlTest` against in-process `FakeAirPlayServer` over real TCP sockets: Pair-Setup M1–M6, Pair-Verify M1–M4, Video v2 (`SETUP` type 130, `insertPlayQueueItem`, `playbackInfo` `CMTime`, `setRate` pause/resume, `seek` with `item={uuid}`, `itemPlayedToEnd`) and Video v1 (`/play`, `/playback-info`, `/rate`, `/scrub`, `/stop`).
+  - `SsdpDiscoveryTest` (loopback UDP responder + `FakeRenderer`), `NearbyDeduplicatorTest`, `AirPlayFeaturesTest`, `UpnpTest`, `DlnaControlTest`, plus `/cast-out` HLS in `PublicCastRouteTest` and `CastOutEndToEndTest`.
+  - **Real TV verification (2026-12-01)**: pure-Kotlin `AirPlayControl` verified live against LG OLED65C24LA (`192.168.0.219`, volume held at 2%): parsed existing pyatv credentials, `pair-verify`, opened v2 `streamID=1`, played Apple fMP4 HLS (`0 → 5050 ms`, `dur=600000 ms`), paused (`6133 ms`), resumed (`7667 ms`), sought to `120 s` (`121233 ms`), and released cleanly.
+- **`:core:playback`**: `CastControlPlayerTest` (load, `CastReading` state/extrapolated position mapping, pause/resume, seek, DLNA volume, lost-connection recovery).
+- **`:app`**: `NearbyDeviceControllerTest` (Chromecast route selection, DLNA direct connect, paired vs unpaired AirPlay, PIN submit/retry/cancel, play item on nearby), `AirPlayCredentialStoreTest` (redacted logs, round-trip persistence).
+- **`server/totum-cli/airplay_helper_test.py`**: `WakeGraceRetryTest` (2 tests, seen red before the retry loop was added: transient empty first scan retries once and connects; persistent empty scan fails after `SCAN_ATTEMPTS`). **Not run on a physical phone**: `NsdManager`/`MulticastLock` Wi-Fi discovery and `AirPlayPinDialog` awaiting Pixel 7 install.

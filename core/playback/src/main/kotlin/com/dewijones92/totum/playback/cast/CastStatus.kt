@@ -10,6 +10,7 @@ import com.dewijones92.totum.playback.CastCodecStep
 import com.dewijones92.totum.playback.CastProblem
 import com.dewijones92.totum.playback.CastStage
 
+@Suppress("TooManyFunctions")
 internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort {
 
     private val main = Handler(Looper.getMainLooper())
@@ -26,6 +27,9 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
     private var stage: Triple<String, CastStage, Int?>? = null
     private var screens: List<Screen> = emptyList()
     private var screenPage: String? = null
+    private var nearbyDevice: String? = null
+    private var nearbyProblem: String? = null
+    private var nearbyVolume: Int? = null
 
     override fun current(): CastTv? = tv
 
@@ -96,6 +100,31 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
         }
     }
 
+    fun nearby(deviceName: String?, problem: String? = null, volumePercent: Int? = null) {
+        main.post {
+            nearbyDevice = deviceName
+            nearbyProblem = problem
+            nearbyVolume = volumePercent
+            publish()
+        }
+    }
+
+    fun nearbyVolume(percent: Int?) {
+        main.post {
+            if (nearbyVolume == percent) return@post
+            nearbyVolume = percent
+            publish()
+        }
+    }
+
+    fun nearbyProblem(message: String?) {
+        main.post {
+            if (nearbyProblem == message) return@post
+            nearbyProblem = message
+            publish()
+        }
+    }
+
     fun connected(now: CastTv?) {
         tv = now
         if (now == null) {
@@ -129,8 +158,15 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
             putBundle(EXTRA_CAST_FETCH_HEIGHT, Bundle().apply { fetchingHeights.forEach(::putInt) })
             putBundle(EXTRA_SCREENS, Bundle().apply { screens.forEach { putString(it.id, it.name) } })
             screenPage?.let { putString(EXTRA_SCREEN_PAGE, it) }
+            putNearby()
         }
         session()?.setSessionExtras(extras)
+    }
+
+    private fun Bundle.putNearby() {
+        nearbyDevice?.let { putString(EXTRA_NEARBY_DEVICE, it) }
+        nearbyProblem?.let { putString(EXTRA_NEARBY_PROBLEM, it) }
+        nearbyVolume?.let { putInt(EXTRA_NEARBY_VOLUME, it) }
     }
 
     private fun Bundle.putSentVideos() {
@@ -163,5 +199,8 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
         const val EXTRA_CAST_FETCH_HEIGHT: String = "cast_fetch_height"
         const val EXTRA_SCREENS: String = "screens"
         const val EXTRA_SCREEN_PAGE: String = "screen_page"
+        const val EXTRA_NEARBY_DEVICE: String = "nearby_device"
+        const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
+        const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
     }
 }

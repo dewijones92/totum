@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.innertube.playlists.Playlist
+import com.dewijones92.totum.ui.cast.AirPlayPinDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen
 import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
@@ -34,6 +35,7 @@ internal fun ShellOverlays(
     LockedDownloadAsk(container.lockingDownloads)
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
+    AirPlayPinDialog(container.nearbyDevices)
     EpisodePicker(
         container.episodeDownloads,
         container.downloadManager,

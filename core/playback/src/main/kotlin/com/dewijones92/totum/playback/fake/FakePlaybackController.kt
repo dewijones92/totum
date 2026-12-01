@@ -21,6 +21,8 @@ import com.dewijones92.totum.playback.SkipDirection
 import com.dewijones92.totum.playback.StreamFailure
 import com.dewijones92.totum.playback.VideoRung
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +93,33 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     override fun clearScreen(screenId: String) {
         clearedScreens += screenId
+    }
+
+    public val nearbyDeviceFlow: MutableStateFlow<String?> = MutableStateFlow(null)
+    override val nearbyDeviceName: StateFlow<String?> = nearbyDeviceFlow
+
+    public val nearbyProblemFlow: MutableStateFlow<String?> = MutableStateFlow(null)
+    override val nearbyProblem: StateFlow<String?> = nearbyProblemFlow
+
+    public val nearbyConnects: MutableList<Triple<DiscoveredDevice, HapCredentials?, Boolean>> = CopyOnWriteArrayList()
+    public var nearbyDisconnects: Int = 0
+    public val nearbyVolumes: MutableList<Int> = CopyOnWriteArrayList()
+
+    override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
+        nearbyConnects += Triple(device, credentials, requestItemIfIdle)
+        nearbyProblemFlow.value = null
+        nearbyDeviceFlow.value = device.name
+        castDeviceFlow.value = device.name
+    }
+
+    override fun disconnectNearby() {
+        nearbyDisconnects++
+        nearbyDeviceFlow.value = null
+        castDeviceFlow.value = null
+    }
+
+    override fun setNearbyVolume(percent: Int) {
+        nearbyVolumes += percent
     }
 
     private val _streamFailures = MutableSharedFlow<StreamFailure>(extraBufferCapacity = 1)

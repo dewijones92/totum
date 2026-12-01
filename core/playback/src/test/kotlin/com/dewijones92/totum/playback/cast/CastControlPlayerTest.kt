@@ -1,0 +1,280 @@
+package com.dewijones92.totum.playback.cast
+
+import androidx.media3.common.Player
+import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.Executor
+
+class CastControlPlayerTest {
+
+    private class FakeCastControl(
+        override val format: CastFormat = CastFormat.HLS,
+        private val refusal: String? = null,
+        private var currentVolume: Int? = 40,
+    ) : CastControl {
+        val calls = mutableListOf<String>()
+        var currentReading: CastReading? = null
+
+        override var onEnded: (failed: Boolean) -> Unit = {}
+        override var onLost: (reason: String) -> Unit = {}
+
+        override fun load(url: String, contentType: String, title: String, startAtMs: Long) {
+            calls += "load:$url|$contentType|$title|$startAtMs"
+        }
+
+        override fun pause(paused: Boolean) {
+            calls += "pause:$paused"
+        }
+
+        override fun seek(positionMs: Long) {
+            calls += "seek:$positionMs"
+        }
+
+        override fun volume(percent: Int) {
+            currentVolume = percent
+            calls += "volume:$percent"
+        }
+
+        override fun volumeRefusal(): String? = refusal
+
+        override fun volumePercent(): Int? = currentVolume
+
+        override fun stop() {
+            calls += "stop"
+        }
+
+        override fun release() {
+            calls += "release"
+        }
+
+        override fun reading(): CastReading? = currentReading
+
+        override suspend fun reachable(): Boolean = true
+    }
+
+    private data class FakeItem(val id: String, val title: String, val durationMs: Long? = 120_000L)
+
+    private val directExecutor = Executor { it.run() }
+
+    private fun bridge(
+        urlFor: (FakeItem, CastControl) -> RoutedStream? = { item, _ ->
+            RoutedStream("http://192.168.0.5:8765/c/${item.id}/hls.m3u8", direct = false)
+        },
+        now: () -> Long = { 10_000L },
+        io: Executor = directExecutor,
+        onStateChanged: () -> Unit = {},
+        onLost: (String) -> Unit = {},
+        onVolumeChanged: (Int?) -> Unit = {},
+        onLoadFailed: (String, String) -> Unit = { _, _ -> },
+    ): CastControlBridge<FakeItem> = CastControlBridge(
+        itemMeta = { NearbyItemMeta(it.id, it.title, it.durationMs) },
+        urlFor = urlFor,
+        onStateChanged = onStateChanged,
+        onLost = onLost,
+        onVolumeChanged = onVolumeChanged,
+        onLoadFailed = onLoadFailed,
+        now = now,
+        io = io,
+        scheduler = null,
+    )
+
+    @Test
+    fun `load transitions IDLE to BUFFERING to READY and extrapolates position smoothly`() {
+        var clockMs = 1_000L
+        val control = FakeCastControl()
+        val player = bridge(now = { clockMs })
+        player.attach(control)
+        assertEquals(Player.STATE_IDLE, player.snapshot().playbackState)
+
+        player.setPlayWhenReady(true)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 15_000L)
+        player.prepare()
+
+        assertEquals(Player.STATE_BUFFERING, player.snapshot().playbackState)
+        assertEquals(15_000L, player.positionNow())
+        assertEquals(
+            listOf("load:http://192.168.0.5:8765/c/ep1/hls.m3u8|application/vnd.apple.mpegurl|Episode 1|15000"),
+            control.calls,
+        )
+
+        control.currentReading = CastReading(positionMs = 16_000L, durationMs = 300_000L, playing = true, atMs = 1_000L)
+        player.pollOnce()
+
+        assertEquals(Player.STATE_READY, player.snapshot().playbackState)
+        assertEquals(300_000L, player.snapshot().durationMs)
+        clockMs = 3_500L
+        assertEquals(18_500L, player.positionNow())
+    }
+
+    @Test
+    fun `setPlayWhenReady before prepare pauses right after load without sending premature pause`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+
+        player.setPlayWhenReady(false)
+        assertTrue("no pause before prepare", control.calls.isEmpty())
+
+        player.setMediaItems(listOf(FakeItem("ep1", "Paused Start")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        assertEquals(
+            listOf(
+                "load:http://192.168.0.5:8765/c/ep1/hls.m3u8|application/vnd.apple.mpegurl|Paused Start|0",
+                "pause:true",
+            ),
+            control.calls,
+        )
+        player.setPlayWhenReady(true)
+        assertEquals("pause:false", control.calls.last())
+    }
+
+    @Test
+    fun `seek updates position immediately and dispatches control seek off the caller thread`() {
+        val queued = mutableListOf<Runnable>()
+        val control = FakeCastControl()
+        val player = bridge(io = Executor { queued += it })
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Seekable")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+        queued.forEach(Runnable::run)
+        queued.clear()
+
+        control.currentReading = CastReading(positionMs = 5_000L, durationMs = 120_000L, playing = true, atMs = 10_000L)
+        player.pollOnce()
+        assertEquals(5_000L, player.positionNow())
+
+        player.seek(mediaItemIndex = 0, positionMs = 45_000L)
+        assertEquals("position updates immediately", 45_000L, player.positionNow())
+        assertFalse("seek runs on I/O executor, not caller thread", control.calls.contains("seek:45000"))
+
+        queued.forEach(Runnable::run)
+        assertTrue(control.calls.contains("seek:45000"))
+    }
+
+    @Test
+    fun `onEnded maps clean end and failure end to STATE_ENDED`() {
+        val failures = mutableListOf<Pair<String, String>>()
+        val control = FakeCastControl()
+        val player = bridge(onLoadFailed = { id, why -> failures += id to why })
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Finishing")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        control.onEnded(false)
+        assertEquals(Player.STATE_ENDED, player.snapshot().playbackState)
+        assertFalse(player.snapshot().failed)
+        assertTrue(failures.isEmpty())
+
+        player.prepare()
+        control.onEnded(true)
+        assertEquals(Player.STATE_ENDED, player.snapshot().playbackState)
+        assertTrue(player.snapshot().failed)
+        assertEquals(1, failures.size)
+        assertEquals("ep1", failures.single().first)
+    }
+
+    @Test
+    fun `onLost disconnects cleanly and ignores stale callbacks`() {
+        val lostReasons = mutableListOf<String>()
+        val volumes = mutableListOf<Int?>()
+        val control = FakeCastControl(currentVolume = 60)
+        val player = bridge(onLost = { lostReasons += it }, onVolumeChanged = { volumes += it })
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Drop")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        control.onLost("TV switched off")
+        assertEquals(listOf("TV switched off"), lostReasons)
+        assertEquals(Player.STATE_IDLE, player.snapshot().playbackState)
+        assertNull(volumes.last())
+
+        // Stale callback after lost must not fire again
+        control.onLost("second drop")
+        assertEquals(1, lostReasons.size)
+    }
+
+    @Test
+    fun `volume sets DLNA level and respects AirPlay volume refusal`() {
+        val volumes = mutableListOf<Int?>()
+        val dlna = FakeCastControl(refusal = null, currentVolume = 30)
+        val player = bridge(onVolumeChanged = { volumes += it })
+        player.attach(dlna)
+
+        assertTrue(player.snapshot().supportsVolume)
+        assertEquals(30, player.snapshot().volumePercent)
+
+        player.setVolume(75)
+        assertEquals(listOf("volume:75"), dlna.calls)
+        assertEquals(75, volumes.last())
+
+        val airplay = FakeCastControl(refusal = "AirPlay URL playback has no volume", currentVolume = null)
+        player.attach(airplay)
+        assertFalse(player.snapshot().supportsVolume)
+        assertNull(player.snapshot().volumePercent)
+
+        player.setVolume(50)
+        assertTrue("AirPlay refusal prevents volume calls", airplay.calls.none { it.startsWith("volume:") })
+    }
+
+    @Test
+    fun `stop and release forward to active CastControl and return to IDLE`() {
+        val control = FakeCastControl()
+        val player = bridge()
+        player.attach(control)
+        player.setMediaItems(listOf(FakeItem("ep1", "Stop Me")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        player.stop()
+        assertEquals(Player.STATE_IDLE, player.snapshot().playbackState)
+        assertTrue("stop" in control.calls)
+
+        player.release()
+        assertTrue("release" in control.calls)
+    }
+
+    @Test
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun `NearbyCastSession defaultControlFor creates DlnaControl and AirPlayControl cleanly`() {
+        val dlna = DiscoveredDevice(
+            id = "dlna-1",
+            name = "Kodi",
+            host = "192.168.0.50",
+            port = 1600,
+            protocol = DiscoveredProtocol.DLNA,
+            descriptionUrl = "http://192.168.0.50:1600/desc.xml",
+        )
+        assertTrue(NearbyCastSession.defaultControlFor(dlna, null) is DlnaControl)
+        assertNull(NearbyCastSession.defaultControlFor(dlna.copy(descriptionUrl = null), null))
+
+        val airplay = DiscoveredDevice(
+            id = "ap-1",
+            name = "LG TV",
+            host = "192.168.0.219",
+            port = 7000,
+            protocol = DiscoveredProtocol.AIRPLAY,
+            features = "0x7F8AD0,0xB8BCF46",
+            deviceId = "AA:BB:CC:DD:EE:FF",
+        )
+        assertTrue(NearbyCastSession.defaultControlFor(airplay, null) is AirPlayControl)
+
+        val chromecast = DiscoveredDevice(
+            id = "cc-1",
+            name = "Living Room",
+            host = "192.168.0.10",
+            port = 8009,
+            protocol = DiscoveredProtocol.CHROMECAST,
+            routeId = "route-1",
+        )
+        assertNull(NearbyCastSession.defaultControlFor(chromecast, null))
+    }
+}

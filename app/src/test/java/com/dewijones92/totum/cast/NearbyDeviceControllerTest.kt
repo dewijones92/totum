@@ -1,0 +1,338 @@
+package com.dewijones92.totum.cast
+
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.airplay.HapPairingException
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.fake.FakePlaybackController
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NearbyDeviceControllerTest {
+
+    private val sampleCreds = HapCredentials(
+        ltpk = ByteArray(32) { 0x11 },
+        ltsk = ByteArray(32) { 0x22 },
+        atvId = "LG-TV-1".toByteArray(),
+        clientId = "TOTUM-1".toByteArray(),
+    )
+
+    private val chromecast = DiscoveredDevice(
+        id = "cc-1",
+        name = "Living Room",
+        host = "192.168.1.10",
+        port = 8009,
+        protocol = DiscoveredProtocol.CHROMECAST,
+        routeId = "route-living-room",
+    )
+
+    private val dlna = DiscoveredDevice(
+        id = "dlna-1",
+        name = "Bedroom Kodi",
+        host = "192.168.1.20",
+        port = 1600,
+        protocol = DiscoveredProtocol.DLNA,
+        descriptionUrl = "http://192.168.1.20:1600/desc.xml",
+    )
+
+    private val airplayUnpaired = DiscoveredDevice(
+        id = "airplay-AA:BB",
+        name = "Hotel LG TV",
+        host = "192.168.1.30",
+        port = 7000,
+        protocol = DiscoveredProtocol.AIRPLAY,
+        features = "0x7F8AD0,0xB8BCF46",
+        deviceId = "AA:BB:CC:DD:EE:FF",
+        requiresPairing = true,
+    )
+
+    private val sampleItem = MediaItem(
+        id = MediaItemId("ep-42"),
+        sourceId = SourceId("feed-1"),
+        title = "Great Episode",
+        publishedAt = null,
+        duration = null,
+        mediaUrl = HttpUrl.of("https://cdn.example.com/ep42.mp3"),
+    )
+
+    private class FakePairingHandle(
+        private val onBegin: () -> Unit = {},
+        private val onFinish: (String) -> HapCredentials,
+    ) : AirPlayPairingHandle {
+        var begun = false
+        var closed = false
+        var submittedPin: String? = null
+
+        override fun begin() {
+            begun = true
+            onBegin()
+        }
+
+        override fun finish(pin: String): HapCredentials {
+            submittedPin = pin
+            return onFinish(pin)
+        }
+
+        override fun close() {
+            closed = true
+        }
+    }
+
+    @Test
+    fun `chromecast tap selects MediaRouter route directly and resets Pi target selection`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scanner = EmptyNearbyScanner(listOf(chromecast))
+        val playback = FakePlaybackController()
+        var phoneSelected = 0
+        val controller = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = { phoneSelected++ },
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+        )
+
+        controller.connect(chromecast)
+        advanceUntilIdle()
+
+        assertEquals(1, phoneSelected)
+        assertEquals(listOf("route-living-room"), scanner.selectedRoutes)
+        assertTrue(playback.nearbyConnects.isEmpty())
+    }
+
+    @Test
+    fun `dlna tap connects immediately with null credentials`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val playback = FakePlaybackController()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(dlna)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+        )
+
+        controller.connect(dlna)
+        advanceUntilIdle()
+
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(dlna, playback.nearbyConnects.single().first)
+        assertNull(playback.nearbyConnects.single().second)
+        assertTrue(playback.nearbyConnects.single().third)
+    }
+
+    @Test
+    fun `unpaired AirPlay runs PIN pairing, saves credentials, and connects automatically`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val creds = InMemoryAirPlayCredentialStore()
+        val playback = FakePlaybackController()
+        lateinit var handle: FakePairingHandle
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplayUnpaired)),
+            credentials = creds,
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+            pairingFactory = { _, _ ->
+                FakePairingHandle(onFinish = { pin ->
+                    check(pin == "4829") { "unexpected pin" }
+                    sampleCreds
+                }).also { handle = it }
+            },
+        )
+
+        assertFalse(controller.isPaired(airplayUnpaired))
+        controller.connect(airplayUnpaired)
+        assertEquals(AirPlayPairingUiState.Starting(airplayUnpaired), controller.pairingState.value)
+
+        advanceUntilIdle()
+        assertTrue(handle.begun)
+        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+
+        controller.submitPin(" 4829 ")
+        advanceUntilIdle()
+
+        assertTrue(handle.closed)
+        assertNull(controller.pairingState.value)
+        assertEquals(sampleCreds, creds.load("AA:BB:CC:DD:EE:FF"))
+        assertTrue(controller.isPaired(airplayUnpaired))
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(sampleCreds, playback.nearbyConnects.single().second)
+    }
+
+    @Test
+    fun `already paired AirPlay skips PIN dialog and connects immediately`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val creds = InMemoryAirPlayCredentialStore().apply { save("AA:BB:CC:DD:EE:FF", sampleCreds) }
+        val playback = FakePlaybackController()
+        var pairingStarted = false
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplayUnpaired)),
+            credentials = creds,
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+            pairingFactory = { _, _ ->
+                pairingStarted = true
+                error("should not pair when already paired")
+            },
+        )
+
+        assertTrue(controller.isPaired(airplayUnpaired))
+        controller.connect(airplayUnpaired)
+        advanceUntilIdle()
+
+        assertFalse(pairingStarted)
+        assertNull(controller.pairingState.value)
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(sampleCreds, playback.nearbyConnects.single().second)
+    }
+
+    @Test
+    fun `wrong PIN surfaces Failed state, closes session, and retry succeeds cleanly`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val creds = InMemoryAirPlayCredentialStore()
+        val playback = FakePlaybackController()
+        val handles = mutableListOf<FakePairingHandle>()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplayUnpaired)),
+            credentials = creds,
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+            pairingFactory = { _, _ ->
+                FakePairingHandle(onFinish = { pin ->
+                    if (pin != "9999") throw HapPairingException("wrong PIN")
+                    sampleCreds
+                }).also { handles += it }
+            },
+        )
+
+        controller.connect(airplayUnpaired)
+        advanceUntilIdle()
+
+        controller.submitPin("0000")
+        advanceUntilIdle()
+
+        val failed = controller.pairingState.value as? AirPlayPairingUiState.Failed
+        assertNotNull(failed)
+        assertEquals("wrong PIN", failed!!.reason)
+        assertTrue(handles[0].closed)
+        assertNull(creds.load("AA:BB:CC:DD:EE:FF"))
+
+        controller.retryPairing()
+        advanceUntilIdle()
+        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+
+        controller.submitPin("9999")
+        advanceUntilIdle()
+        assertNull(controller.pairingState.value)
+        assertEquals(sampleCreds, creds.load("AA:BB:CC:DD:EE:FF"))
+        assertEquals(1, playback.nearbyConnects.size)
+    }
+
+    @Test
+    fun `cancelPairing closes open session and clears dialog state`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        lateinit var handle: FakePairingHandle
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(airplayUnpaired)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = FakePlaybackController(),
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+            pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }).also { handle = it } },
+        )
+
+        controller.connect(airplayUnpaired)
+        advanceUntilIdle()
+        assertEquals(AirPlayPairingUiState.AwaitingPin(airplayUnpaired), controller.pairingState.value)
+
+        controller.cancelPairing()
+        assertTrue(handle.closed)
+        assertNull(controller.pairingState.value)
+    }
+
+    @Test
+    fun `playItemOnNearby connects without auto-requesting queue item and plays chosen item`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val playback = FakePlaybackController()
+        val played = mutableListOf<PlayableItem>()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(dlna)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = { played += it },
+            scope = this,
+            ioDispatcher = dispatcher,
+        )
+
+        controller.playItemOnNearby(sampleItem, dlna)
+        advanceUntilIdle()
+
+        assertEquals(1, playback.nearbyConnects.size)
+        assertFalse(
+            "requestItemIfIdle must be false when playing a specific item",
+            playback.nearbyConnects.single().third,
+        )
+        assertEquals(listOf(sampleItem.id), played.map { it.item.id })
+    }
+
+    @Test
+    fun `airPlayDeviceFrom skips audio-only receivers and extracts pairing flags for video receivers`() {
+        val audioOnly = AndroidNearbyScanner.airPlayDeviceFrom(
+            serviceName = "HomePod",
+            host = "192.168.1.40",
+            port = 7000,
+            attributes = mapOf(
+                "features" to "0x4A7FDFD4,0x3C155FDE".toByteArray(),
+                "model" to "AudioAccessory5,1".toByteArray(),
+            ),
+        )
+        assertNull(audioOnly)
+
+        val lgTv = AndroidNearbyScanner.airPlayDeviceFrom(
+            serviceName = "LG OLED",
+            host = "192.168.1.219",
+            port = 7000,
+            attributes = mapOf(
+                "features" to "0x7F8AD0,0xB8BCF46".toByteArray(),
+                "model" to "OLED65C24LA".toByteArray(),
+                "deviceid" to "AA:BB:CC:DD:EE:FF".toByteArray(),
+                "flags" to "0x244".toByteArray(),
+            ),
+        )
+        assertNotNull(lgTv)
+        assertEquals(DiscoveredProtocol.AIRPLAY, lgTv!!.protocol)
+        assertEquals("OLED65C24LA", lgTv.model)
+        assertEquals("AA:BB:CC:DD:EE:FF", lgTv.deviceId)
+        assertTrue(lgTv.requiresPairing)
+    }
+}

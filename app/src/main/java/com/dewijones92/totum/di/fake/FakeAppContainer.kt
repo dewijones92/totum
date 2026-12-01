@@ -5,6 +5,9 @@ import com.dewijones92.totum.audiobooks.BookPlayer
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.bedtime.Bedtime
 import com.dewijones92.totum.bedtime.InMemoryBedtimeStore
+import com.dewijones92.totum.cast.EmptyNearbyScanner
+import com.dewijones92.totum.cast.InMemoryAirPlayCredentialStore
+import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.InMemoryDailyAlarmStore
@@ -358,6 +361,16 @@ class FakeAppContainer(
             com.dewijones92.totum.targets.InMemoryTargetColours(),
             applicationScope,
             operations,
+        )
+    }
+    override val nearbyDevices: NearbyDeviceController by lazy {
+        NearbyDeviceController(
+            scanner = EmptyNearbyScanner(),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playbackController,
+            selectPhoneTarget = { targets.select(null) },
+            playOnPhone = { playable -> playbackQueue.playNow(playable) },
+            scope = applicationScope,
         )
     }
     override val deviceMarks: com.dewijones92.totum.targets.DeviceMarks by lazy {

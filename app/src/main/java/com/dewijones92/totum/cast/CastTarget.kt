@@ -13,6 +13,7 @@ import com.dewijones92.totum.operations.showingEach
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.SessionStartWatch
+import com.dewijones92.totum.queue.playCurrentOrNext
 import com.dewijones92.totum.queue.playForAScreen
 import com.google.android.gms.cast.CastStatusCodes
 import com.google.android.gms.cast.framework.CastContext
@@ -190,7 +191,11 @@ fun startCastScreens(container: AppContainer, context: Context) {
     CastTarget.watch(context)
     container.applicationScope.launch {
         container.playbackController.screenWantsAnItem.collect {
-            container.playbackQueue.playForAScreen(container.playbackController::playOnScreen)
+            if (container.playbackController.nearbyDeviceName.value != null) {
+                container.playbackQueue.playCurrentOrNext("nearby TV connected with nothing loaded")
+            } else {
+                container.playbackQueue.playForAScreen(container.playbackController::playOnScreen)
+            }
         }
     }
     CastMoves(

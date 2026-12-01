@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Architecture decision records
@@ -211,3 +211,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 198 | [A header slides away on scrolling down and comes back on scrolling up, from one place](0198-a-header-slides-away-on-scrolling-down-and-comes-back-on-scrolling-up.md) | Accepted |
 | 199 | [CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md](0199-claude-md-holds-the-rules-and-the-decisions-table-lives-in-docs.md) | Accepted |
 | 200 | [Dolby and DTS audio decode in software through FFmpeg on the phone](0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md) | Accepted |
+| 201 | [Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) | Accepted |

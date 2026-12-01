@@ -1,9 +1,9 @@
 ---
 title: 📺 Cast to Apple TV (AirPlay) and DLNA players too
 kind: todo
-status: built 2026-11-14 (ADR 174 sound, ADR 175 picture and Kodi control); real-device tests owed
+status: built (ADRs 174, 175, 201); real LG AirPlay v2 proven (Kotlin + Pi); phone away-from-home check owed
 priority: medium
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # 📺 Cast to Apple TV (AirPlay) and DLNA players too
