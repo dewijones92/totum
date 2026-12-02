@@ -60,6 +60,7 @@ class NearbyDeviceController(
     },
 ) {
     val devices: StateFlow<List<DiscoveredDevice>> = scanner.devices
+    val vpnBlockingLan: StateFlow<Boolean> = scanner.vpnBlockingLan
     val connectedDeviceName: StateFlow<String?> = playbackController.nearbyDeviceName
     val problem: StateFlow<String?> = playbackController.nearbyProblem
 

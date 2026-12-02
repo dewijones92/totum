@@ -335,4 +335,43 @@ class NearbyDeviceControllerTest {
         assertEquals("AA:BB:CC:DD:EE:FF", lgTv.deviceId)
         assertTrue(lgTv.requiresPairing)
     }
+
+    @Test
+    fun `vpnBlockingLan reflects scanner state for loud VPN warnings`() = runTest {
+        val scanner = EmptyNearbyScanner(initial = listOf(chromecast), initialVpnBlocking = true)
+        val controller = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = FakePlaybackController(),
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        assertTrue(controller.vpnBlockingLan.value)
+        scanner.mutableVpnBlockingLan.value = false
+        assertFalse(controller.vpnBlockingLan.value)
+    }
+
+    @Test
+    fun `home Target host IP deduplicates renamed Chromecast and AirPlay entries on same TV`() {
+        val homeTarget = com.dewijones92.totum.data.targets.Target(
+            id = "lg-tv",
+            label = "LG TV",
+            kind = com.dewijones92.totum.data.targets.TargetKind.TV,
+            host = "192.168.0.219",
+        )
+        val discovered = listOf(
+            chromecast.copy(name = "[LG] webOS TV OLED65C24LA", host = "192.168.0.219"),
+            airplayUnpaired.copy(name = "[LG] webOS TV OLED65C24LA", host = "192.168.0.219"),
+            dlna.copy(name = "Guest Kodi", host = "192.168.0.55"),
+        )
+        val merged = com.dewijones92.totum.playback.cast.discovery.NearbyDeduplicator.deduplicate(
+            discovered = discovered,
+            configuredHomeHosts = setOfNotNull(homeTarget.host),
+            configuredHomeLabels = setOf(homeTarget.label),
+        )
+        assertEquals(listOf("Guest Kodi"), merged.map { it.name })
+    }
 }

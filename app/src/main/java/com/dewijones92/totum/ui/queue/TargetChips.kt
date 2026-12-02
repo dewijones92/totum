@@ -169,6 +169,7 @@ private fun MoreDevices(
     val nearby = LocalNearbyDevices.current
     val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
     val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
+    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     var picking by remember { mutableStateOf(false) }
     TargetChip(
         label = stringResource(R.string.target_chip_more),
@@ -194,6 +195,7 @@ private fun MoreDevices(
             connectedName = nearbyConnected,
             isPaired = { nearby?.isPaired(it) == true },
             showDivider = idle.isNotEmpty() || address != null,
+            vpnBlocking = vpnBlocking,
         ) { device ->
             picking = false
             nearby?.connect(device)

@@ -104,10 +104,12 @@ private fun PlayOnSheetExpandable(
             }
             address?.let { AddBrowserEntry({ adding = true }, Modifier.padding(start = 56.dp)) }
             if (nearby != null && nearbyDevices.isNotEmpty()) {
+                val vpnBlocking = nearby.vpnBlockingLan.collectAsStateWithLifecycle().value
                 NearbySheetItems(
                     devices = nearbyDevices,
                     isPaired = nearby::isPaired,
                     showDivider = homeOptions.isNotEmpty() || address != null,
+                    vpnBlocking = vpnBlocking,
                 ) { device ->
                     onDismiss()
                     nearby.playItemOnNearby(item, device)

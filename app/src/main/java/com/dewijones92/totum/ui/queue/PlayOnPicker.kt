@@ -175,11 +175,13 @@ private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) 
                     onAddBrowser()
                 })
             }
+            val vpnBlocking = state.nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
             NearbyDropdownItems(
                 devices = state.nearbyDevices,
                 connectedName = state.nearbyConnected,
                 isPaired = { state.nearby?.isPaired(it) == true },
                 showDivider = true,
+                vpnBlocking = vpnBlocking,
             ) { device ->
                 open = false
                 state.nearby?.connect(device)

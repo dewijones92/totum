@@ -39,8 +39,10 @@ import com.dewijones92.totum.ui.common.rememberField
 fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
     if (!state.onCastDevice && state.castDeviceName == null) return
     val control = LocalScreenControl.current
+    val nearby = LocalNearbyDevices.current
     val nearbyName = control?.nearbyDeviceName?.collectAsStateWithLifecycle()?.value
     val nearbyProblem = control?.nearbyProblem?.collectAsStateWithLifecycle()?.value
+    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -68,6 +70,12 @@ fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Com
                 }
                 ScreenButton()
                 CastButton(modifier = Modifier.size(CAST_BUTTON_SIZE))
+            }
+            if (state.castProblem == CastProblem.VPN_IN_THE_WAY || (nearbyName != null && vpnBlocking)) {
+                CastVpnWarningCard(
+                    device = device,
+                    modifier = Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp),
+                )
             }
             CastStripDetails(state, device, nearbyProblem)
         }
@@ -99,7 +107,7 @@ private fun CastStripDetails(state: PlaybackState, device: String, nearbyProblem
             modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
         )
     }
-    state.castProblem?.let { problem ->
+    state.castProblem?.takeIf { it != CastProblem.VPN_IN_THE_WAY }?.let { problem ->
         Text(
             stringResource(problem.wording(), device),
             style = MaterialTheme.typography.bodySmall,

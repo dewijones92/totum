@@ -12,6 +12,34 @@ import com.dewijones92.totum.common.HomeServerAuth
 import java.io.File
 import java.net.Inet4Address
 
+public object CastVpnCheck {
+    public fun isVpnBlockingLan(context: Context): Boolean {
+        val networks = snapshotNetworks(context)
+        val address = CastAddress.choose(networks) ?: return false
+        val relay = CastAddress.relayFor(address, networks, HomeServerAuth.homeHost())
+        return relay == null && CastAddress.vpnCarries(address, networks)
+    }
+
+    internal fun snapshotNetworks(context: Context): List<CastNetwork> {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
+
+        @Suppress("DEPRECATION")
+        return cm.allNetworks.map { network ->
+            val caps = cm.getNetworkCapabilities(network)
+            CastNetwork(
+                wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
+                ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
+                vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,
+                ipv4 = cm.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address }
+                    .filter { it is Inet4Address && !it.isLoopbackAddress }.mapNotNull { it.hostAddress },
+                routes = cm.getLinkProperties(network)?.routes.orEmpty()
+                    .filter { it.type == android.net.RouteInfo.RTN_UNICAST && it.destination.address is Inet4Address }
+                    .map { it.destination.toString() },
+            )
+        }
+    }
+}
+
 internal class CastHost(private val context: Context) : CastHostPort {
 
     private var wifiLock: WifiManager.WifiLock? = null
@@ -26,22 +54,8 @@ internal class CastHost(private val context: Context) : CastHostPort {
             Diag.log("cast", "advertising the debug address $it (from ${OVERRIDE_FILE})")
             return it
         }
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
-
-        @Suppress("DEPRECATION")
-        val networks = cm.allNetworks.map { network ->
-            val caps = cm.getNetworkCapabilities(network)
-            CastNetwork(
-                wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
-                ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
-                vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,
-                ipv4 = cm.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address }
-                    .filter { it is Inet4Address && !it.isLoopbackAddress }.mapNotNull { it.hostAddress },
-                routes = cm.getLinkProperties(network)?.routes.orEmpty()
-                    .filter { it.type == android.net.RouteInfo.RTN_UNICAST && it.destination.address is Inet4Address }
-                    .map { it.destination.toString() },
-            )
-        }
+        val networks = CastVpnCheck.snapshotNetworks(context)
+        if (networks.isEmpty()) return null
         val address = CastAddress.choose(networks)
         Diag.log(
             "cast",

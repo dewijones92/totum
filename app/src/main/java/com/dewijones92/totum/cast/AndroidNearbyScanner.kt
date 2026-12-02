@@ -1,6 +1,10 @@
 package com.dewijones92.totum.cast
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
@@ -12,6 +16,7 @@ import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.playback.cast.CastVpnCheck
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
@@ -44,14 +49,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 interface NearbyScanner {
     val devices: StateFlow<List<DiscoveredDevice>>
+    val vpnBlockingLan: StateFlow<Boolean>
     fun selectChromecastRoute(routeId: String): Boolean
 }
 
 class EmptyNearbyScanner(
     initial: List<DiscoveredDevice> = emptyList(),
+    initialVpnBlocking: Boolean = false,
 ) : NearbyScanner {
     val mutableDevices: MutableStateFlow<List<DiscoveredDevice>> = MutableStateFlow(initial)
     override val devices: StateFlow<List<DiscoveredDevice>> = mutableDevices
+    val mutableVpnBlockingLan: MutableStateFlow<Boolean> = MutableStateFlow(initialVpnBlocking)
+    override val vpnBlockingLan: StateFlow<Boolean> = mutableVpnBlockingLan
     val selectedRoutes: MutableList<String> = mutableListOf()
 
     override fun selectChromecastRoute(routeId: String): Boolean {
@@ -86,19 +95,51 @@ class AndroidNearbyScanner(
         atHome,
     ) { chromecasts, airplays, dlnas, homeStates, isAtHome ->
         val raw = chromecasts + airplays + dlnas
+        val homeHosts = if (isAtHome) {
+            homeStates.mapNotNull { it.target.host?.takeIf(String::isNotBlank) }.toSet()
+        } else {
+            emptySet()
+        }
         val homeLabels = if (isAtHome) homeStates.map { it.target.label }.toSet() else emptySet()
         val merged = NearbyDeduplicator.deduplicate(
             discovered = raw,
-            configuredHomeHosts = emptySet(),
+            configuredHomeHosts = homeHosts,
             configuredHomeLabels = homeLabels,
         )
         Diag.log(
             TAG,
             "dewidebug nearby scan merged: raw=${raw.size} (cc=${chromecasts.size}, ap=${airplays.size}, " +
-                "dlna=${dlnas.size}) atHome=$isAtHome homeLabels=${homeLabels.size} -> shown=${merged.size}",
+                "dlna=${dlnas.size}) atHome=$isAtHome homeHosts=${homeHosts.size} " +
+                "homeLabels=${homeLabels.size} -> shown=${merged.size}",
         )
         merged
     }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    override val vpnBlockingLan: StateFlow<Boolean> = vpnBlockingFlow()
+        .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private fun vpnBlockingFlow(): Flow<Boolean> = callbackFlow {
+        fun check() {
+            trySend(runCatching { CastVpnCheck.isVpnBlockingLan(appContext) }.getOrDefault(false))
+        }
+        check()
+        val cm = appContext.getSystemService(ConnectivityManager::class.java)
+        if (cm == null) {
+            awaitClose {}
+            return@callbackFlow
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = check()
+            override fun onLost(network: Network) = check()
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check()
+        }
+        val request = NetworkRequest.Builder()
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        runCatching { cm.registerNetworkCallback(request, callback) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby VPN monitor failed: ${it.message}") }
+        awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
+    }
 
     override fun selectChromecastRoute(routeId: String): Boolean {
         val router = MediaRouter.getInstance(appContext)

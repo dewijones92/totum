@@ -1191,6 +1191,9 @@
     <string name="cast_strip_lower">a lower picture</string>
     <string name="cast_strip_no_address">⚠️ The phone has no Wi-Fi address %1$s can reach, so nothing reaches the TV</string>
     <string name="cast_strip_vpn">🔒 A VPN on this phone is carrying your home network, so %1$s can\'t reach the phone. Turn the VPN off, or exclude Totum in the VPN app, then cast again.</string>
+    <string name="cast_vpn_banner_title">⚠️ VPN is on — casting may not work</string>
+    <string name="cast_vpn_banner_nearby_body">Your VPN is routing your local network, so nearby TVs may not be able to reach this phone. Turn off the VPN or exclude Totum in your VPN app.</string>
+    <string name="cast_vpn_open_settings">VPN settings</string>
     <string name="cast_strip_sound_undecodable">🔇 This phone can\'t decode this film\'s sound, so %1$s can\'t play it. Pick another copy, one with AAC or MP3 sound.</string>
     <string name="cast_strip_not_fetching">⚠️ %1$s isn\'t fetching anything from the phone. Is the phone on the same Wi-Fi, and not on a guest network?</string>
     <string name="cast_strip_could_not_start">❌ %1$s couldn\'t start “%2$s”: %3$s</string>
