@@ -2,11 +2,10 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.data.queue.appendingAll
-import com.dewijones92.totum.data.queue.insertingAllAtPlace
-import com.dewijones92.totum.data.queue.insertingAllNext
+import com.dewijones92.totum.data.queue.placingRun
 import com.dewijones92.totum.data.queue.removingAll
 import com.dewijones92.totum.data.queue.removingAt
 import com.dewijones92.totum.data.targets.CaptionsAsk
@@ -195,11 +194,10 @@ internal class TargetDeck(
         problem = null
         request.repeat?.let(::setRepeat)
         provenance.note(wanted, request.from, ownerId(), request.loop)
-        queue = when (request.mode) {
-            QueueMode.REPLACE -> QueueSnapshot(wanted.map { QueueEntry(it, group) })
-            QueueMode.NEXT -> queue.insertingAllNext(wanted, group)
-            QueueMode.END -> queue.appendingAll(wanted, group)
-            QueueMode.PLAY -> queue.insertingAllAtPlace(wanted, group)
+        queue = if (request.mode == QueueMode.REPLACE) {
+            QueueSnapshot(wanted.map { QueueEntry(it, group) })
+        } else {
+            queue.placingRun(PlayPlacement.of(request.mode), wanted, group)
         }
         val starts = request.mode == QueueMode.REPLACE || request.mode == QueueMode.PLAY || !playing
         Diag.log(
