@@ -282,7 +282,9 @@ and its ADR before you touch one.
 - **Home-server calls**: `HomeServerAuth`, a per-device token in the `X-Totum-Token` header only, never in a link (ADR 90;
   the one exception is the cast-out link of ADR 182).
 - **Where a play goes**: Play, Add, Play next and Shuffle all go to the remembered Play on… device through
-  `PlaybackQueue.destination` (ADRs 152, 169); Play next is placed by `placingNext` (ADR 195).
+  `PlaybackQueue.destination` (ADRs 152, 169); Play next is placed by `placingNext` (ADR 195). A bulk play (a run of
+  items) asks Now / After this one / End through `PlacementChooser` and lands through `PlaybackQueue.placeAll`, never
+  `playAll` directly (ADR 203).
 - **Downloads**: ⬇️ asks through `DownloadChooser` (ADR 77); every delete goes through `LockingDownloadManager` (ADR 75).
 - **Lists**: the header is `SortAndFilterSheet` + `TitleAndActions` (ADR 66) and slides away with
   `Modifier.scrollsAway()` (ADR 198); a page opened over a list uses `ListThenDetail` (ADR 88); every search box offers
