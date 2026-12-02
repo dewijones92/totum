@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.data.notforme.NotForMe
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
@@ -121,18 +122,25 @@ class ArtistShuffle(
     private val claimed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val refreshing: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    suspend fun shuffleAll(target: ArtistSongs, onProgress: (Int) -> Unit = {}, startAtRandom: Boolean? = null): Int {
+    suspend fun shuffleAll(
+        target: ArtistSongs,
+        onProgress: (Int) -> Unit = {},
+        startAtRandom: Boolean? = null,
+        placement: PlayPlacement = PlayPlacement.NOW,
+    ): Int {
         if (!claimed.add(target.key)) {
             Diag.log(TAG, "\"${target.artist}\" is already being shuffled; ignoring a second tap")
             return 0
         }
         var handedOff = false
         try {
-            kept?.read(target.listing.browseId)?.let { return playKept(target, it, startAtRandom) }
+            kept?.read(target.listing.browseId)?.let { return playKept(target, it, startAtRandom, placement) }
             val playing = CompletableDeferred<Int>()
             val work: suspend () -> Int = {
                 try {
-                    tracked(target) { progress -> walkAndPlay(target, startAtRandom, progress, onProgress, playing) }
+                    tracked(target) { progress ->
+                        walkAndPlay(target, startAtRandom, placement, progress, onProgress, playing)
+                    }
                 } finally {
                     playing.complete(0)
                 }
@@ -165,9 +173,11 @@ class ArtistShuffle(
 
     private data class Walked(val count: Int, val partial: Boolean = false)
 
+    @Suppress("LongParameterList")
     private suspend fun walkAndPlay(
         target: ArtistSongs,
         startAtRandom: Boolean?,
+        placement: PlayPlacement,
         progress: Operations.Progress?,
         onProgress: (Int) -> Unit,
         playing: CompletableDeferred<Int>,
@@ -185,7 +195,7 @@ class ArtistShuffle(
         )
         val group = groupOf(target)
         if (walk.songs.isNotEmpty()) {
-            play(target, walk.songs, group, startAtRandom, "the top songs, the rest to follow")
+            play(target, walk.songs, group, startAtRandom, placement, "the top songs, the rest to follow")
             progress?.report(playing = true)
             playing.complete(walk.songs.size)
         }
@@ -194,7 +204,7 @@ class ArtistShuffle(
         Diag.log(TAG, "\"${target.artist}\": ${songs.size} song(s) in all, in ${started.elapsedNow()}")
         if (songs.isEmpty()) return Walked(0)
         if (walk.songs.isEmpty()) {
-            play(target, songs, group, startAtRandom, "every song, the top-songs list being empty")
+            play(target, songs, group, startAtRandom, placement, "every song, the top-songs list being empty")
             playing.complete(songs.size)
         } else {
             val known = walk.songs.mapTo(HashSet()) { it.videoId }
@@ -204,7 +214,12 @@ class ArtistShuffle(
         return Walked(songs.size, partial)
     }
 
-    private suspend fun playKept(target: ArtistSongs, keptSongs: KeptSongs, startAtRandom: Boolean?): Int {
+    private suspend fun playKept(
+        target: ArtistSongs,
+        keptSongs: KeptSongs,
+        startAtRandom: Boolean?,
+        placement: PlayPlacement,
+    ): Int {
         val hours = keptSongs.ageMs / HOUR_MS
         Diag.log(
             TAG,
@@ -214,7 +229,7 @@ class ArtistShuffle(
         val group = groupOf(target)
         tracked(target) { progress ->
             progress?.report(found = keptSongs.songs.size, playing = true)
-            play(target, keptSongs.songs, group, startAtRandom, "the kept list")
+            play(target, keptSongs.songs, group, startAtRandom, placement, "the kept list")
             Walked(keptSongs.songs.size)
         }
         if (keptSongs.stale && refreshing.add(target.key)) {
@@ -253,18 +268,20 @@ class ArtistShuffle(
         kept?.write(target.listing.browseId, songs)
     }
 
+    @Suppress("LongParameterList")
     private fun play(
         target: ArtistSongs,
         songs: List<MusicSong>,
         group: QueueGroup,
         startAtRandom: Boolean?,
+        placement: PlayPlacement,
         what: String,
     ) {
         val source = MusicSources.artist(target.listing.browseId)
         val shuffled = wanted(songs, "all songs of \"${target.artist}\"").shuffled(random).map { it.toPlayable(source) }
         randomStarts?.assign(shuffled.map { it.item }, "all songs of \"${target.artist}\"", startAtRandom)
-        Diag.log(TAG, "\"${target.artist}\": playing ${shuffled.size} shuffled now ($what)")
-        queue.playAll(shuffled, group, reason = PlayReason.Chosen(ChosenWay.SHUFFLE))
+        Diag.log(TAG, "\"${target.artist}\": placing ${shuffled.size} shuffled ${placement.diagName} ($what)")
+        queue.placeAll(placement, shuffled, group, reason = PlayReason.Chosen(ChosenWay.SHUFFLE))
         stats?.use(UseKind.SHUFFLE, "artist songs")
         recent?.record(
             Pin.ArtistSongs(

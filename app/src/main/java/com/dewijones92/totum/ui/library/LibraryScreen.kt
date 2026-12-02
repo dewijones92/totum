@@ -231,7 +231,7 @@ private fun LibraryHome(
         },
         downloads = DownloadsSummary(downloaded.size, inProgress.size, failed.size),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
-        phoneAlbums = PhoneAlbums(albums, viewModel::playAlbum, viewModel::deleteAlbum),
+        phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
         alarms = LibraryAlarms(alarmsDetail) {
             Diag.log("library", "dewidebug alarms tile opened the alarms page")
             context.startActivity(DailyAlarmsActivity.intent(context))

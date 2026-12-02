@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
@@ -78,9 +79,9 @@ class LocalPlaylistDetailViewModel(
     /** True once the playlist was found empty — so deletion can pop the screen. */
     val deleted = MutableStateFlow(false)
 
-    /** Queues the whole playlist as one removable run, starting it now. */
-    fun playAll() {
-        queue.playAll(items.value, group())
+    /** Queues the whole playlist as one removable run, placed where [placement] says. */
+    fun playAll(placement: PlayPlacement = PlayPlacement.NOW) {
+        queue.placeAll(placement, items.value, group())
     }
 
     /** Play from [item] to the end (the tapped item now, the rest queued as a run). */

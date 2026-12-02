@@ -213,3 +213,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 200 | [Dolby and DTS audio decode in software through FFmpeg on the phone](0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md) | Accepted |
 | 201 | [Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls](0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) | Accepted |
 | 202 | [Two release channels: canary prereleases and a stable Latest promoted by the emulator tests](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md) | Accepted |
+| 203 | [Every bulk play asks where it goes: now, after this one, or the end of the queue](0203-every-bulk-play-asks-where-it-goes-now-after-this-one-or-the-end.md) | Accepted |

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
@@ -94,26 +95,34 @@ class MusicArtistViewModel(
 
     private suspend fun findByName(): String? = catalogue.artistIdNamed(page.name)
 
-    fun playTop(fromIndex: Int = 0) {
+    fun playTop(fromIndex: Int = 0, placement: PlayPlacement = PlayPlacement.NOW) {
         val loaded = _state.value as? State.Loaded ?: return
         val run = loaded.artist.topSongs.drop(
             fromIndex
         ).map { it.toPlayable(MusicSources.artist(loaded.artist.browseId)) }
-        Diag.log("music", "play top songs of \"${loaded.artist.name}\" from ${fromIndex + 1}: ${run.size}")
-        queue.playAll(run, QueueGroup(id = "artist-top:${loaded.artist.browseId}", title = loaded.artist.name))
+        Diag.log(
+            "music",
+            "play top songs of \"${loaded.artist.name}\" from ${fromIndex + 1}: ${run.size} (${placement.diagName})",
+        )
+        queue.placeAll(
+            placement,
+            run,
+            QueueGroup(id = "artist-top:${loaded.artist.browseId}", title = loaded.artist.name)
+        )
     }
 
     fun mix() = startStation(currentMix(), "mix")
 
     fun shuffle() = startStation((_state.value as? State.Loaded)?.artist?.shuffle ?: currentMix(), "shuffle")
 
-    fun shuffleAllSongs(startAtRandom: Boolean) {
+    fun shuffleAllSongs(startAtRandom: Boolean, placement: PlayPlacement = PlayPlacement.NOW) {
         val artist = (_state.value as? State.Loaded)?.artist ?: return
         val listing = artist.allSongs ?: return Diag.warn("music", "artist \"${artist.name}\" has no all-songs listing")
         appScope.launch {
             artistShuffle.shuffleAll(
                 ArtistSongs(artist.name, listing, artist.thumbnailUrl?.value, artist.browseId),
                 startAtRandom = startAtRandom,
+                placement = placement,
             )
         }
     }

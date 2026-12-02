@@ -35,7 +35,6 @@ import com.dewijones92.totum.ui.common.listToolsField
 import com.dewijones92.totum.ui.common.namedListToolsField
 import com.dewijones92.totum.ui.common.rememberListTools
 import com.dewijones92.totum.ui.common.rememberNamedListTools
-import com.dewijones92.totum.ui.common.rememberShuffleAsk
 import com.dewijones92.totum.ui.common.rowFacts
 
 @Composable
@@ -57,16 +56,22 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
                 is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                 is ArtistSongsViewModel.State.Loaded -> {
                     item {
-                        val ask = rememberShuffleAsk()
+                        val chooser = container.placementChooser
                         MusicButtons(
                             listOf(
                                 MusicButton(
                                     R.string.music_play,
                                     Icons.Filled.PlayArrow,
                                     primary = true
-                                ) { viewModel.play() },
+                                ) {
+                                    chooser.ask("see all songs play", page.artist, everySong.size) {
+                                        viewModel.play(placement = it)
+                                    }
+                                },
                                 MusicButton(R.string.music_shuffle_all_songs, Icons.Filled.Shuffle) {
-                                    ask { startAtRandom -> viewModel.shuffle(startAtRandom) }
+                                    chooser.askToShuffle("see all songs shuffle", page.artist) { placement, random ->
+                                        viewModel.shuffle(random, placement)
+                                    }
                                 },
                             ),
                         )

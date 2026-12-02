@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.JellyfinSeriesRun
 import com.dewijones92.totum.data.queue.NextStack
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -350,11 +351,32 @@ class PlaybackQueue(
 
     fun playHere(items: List<PlayableItem>, mode: QueueMode, group: QueueGroup?, startAt: MediaItemId?) {
         Diag.log("queue", "playing ${items.size} item(s) on this phone ($mode): the target did not take them")
-        when (mode) {
-            QueueMode.END -> enqueueAll(items, group, local = true)
-            QueueMode.NEXT -> playNextAll(items, group, local = true)
-            QueueMode.PLAY, QueueMode.REPLACE -> playAll(items, group, startAt = startAt, local = true)
+        placeAll(PlayPlacement.of(mode), items, group, startAt = startAt, local = true)
+    }
+
+    fun placeAll(
+        placement: PlayPlacement,
+        items: List<PlayableItem>,
+        group: QueueGroup? = null,
+        startAt: MediaItemId? = null,
+        reason: PlayReason = PlayReason.Chosen(ChosenWay.TAP),
+        local: Boolean = false,
+    ) {
+        when (placement) {
+            PlayPlacement.NOW -> playAll(items, group, startAt = startAt, reason = reason, local = local)
+            PlayPlacement.AFTER_CURRENT -> playNextAll(items, group, local)
+            PlayPlacement.END -> enqueueAll(items, group, local)
         }
+        val first = items.firstOrNull()?.item?.id ?: return Diag.log("queue", "dewidebug place-all: no items to place")
+        val queued = _state.value.entries
+        val at = queued.indexOfFirst { it.item.item.id == first }
+        val label = group?.let { " as \"${it.title}\"" }.orEmpty()
+        val landed = if (at >= 0) {
+            "first item now at #${at + 1} of ${queued.size} on this phone (playing #${_state.value.currentIndex + 1})"
+        } else {
+            "first item is not in this phone's queue (sent to a device, or waiting for the queue to load)"
+        }
+        Diag.log("queue", "dewidebug place-all ${placement.diagName} x${items.size}$label: $landed")
     }
 
     fun moveUp(item: PlayableItem): Boolean {

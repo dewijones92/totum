@@ -69,7 +69,8 @@ fun AllSubscriptionsScreen(container: AppContainer, onBack: () -> Unit, modifier
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.checkChannels() }
-    val beginShuffle = rememberShuffleStarter(container.shuffleAll, container.applicationScope)
+    val beginShuffle =
+        rememberShuffleStarter(container.shuffleAll, container.applicationScope, container.placementChooser)
     AllSubscriptionsContent(
         sources = sources,
         onBack = onBack,

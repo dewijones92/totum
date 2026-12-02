@@ -34,6 +34,31 @@ item is removed, or it has been dragged behind the playing item. There is no ext
   (`DEBUG_PLAY_NEXT`, debug builds only) into an empty queue list A, B, C in that order, at 1080x2400 and 320x640@160
   (screenshots are scratch: `play-next-order-big.png`, `play-next-order-small.png`).
 
+## Bulk plays ask where they go (ADR 203, 2026-12-02)
+
+Dewi, 2026-12-02: *"if we press shuffle on an artist I want an option to do that after the current item … across the
+board … maybe ask me oh play now or after this"*. Every bulk play asks one question through ONE dialog
+(`PlacementChooser` + `PlacementChoiceAsk`, mounted in `ShellOverlays`) and goes in through ONE entry
+(`PlaybackQueue.placeAll`):
+
+- **▶️ Now** plays the run at once (today's behaviour); **⏭️ After this one** puts it behind the playing item and any Play
+  next chain (the ADR 195 rule), leaving the current item to finish; **➕ End of queue** appends it. The last pick is
+  highlighted ("Last chosen") and remembered across restarts (`AppPreferences.playPlacement`), but every choice is offered.
+- **On a Pi target** the placement is sent as `QueueMode` PLAY, NEXT or END through the same redirect Play next and Add to
+  queue already use; the deck applies it with the same `placingRun` the phone does. An idle deck starts the first item.
+- **A shuffle asks once**: the random-starts tick sits in the placement dialog, and a shuffled run keeps its shuffled order
+  wherever it lands. A channel still asks Include Shorts first.
+- **Where it asks**: artist Play and Shuffle all songs, See all songs Play and Shuffle, album Play and Shuffle, local playlist
+  Play all, Library albums on this phone, Ask card Play all, Shuffle all on a channel, podcast feed, group and the bulk
+  Subscriptions action, and pinned rows / tile menu for pins that play a run. **It does not ask** on a row tap, a single item,
+  the buttons that already name their placement (Add to end, Queue all, Play next, Add to queue), resumes, radio, Kid TV and
+  home-screen shortcuts.
+- With nothing playing on the phone, After and End only queue the run.
+- Logged: `dewidebug placement: <entry point> "<title>" xN -> <placement> [remembered= changed= shuffles= randomStarts=]` and
+  `dewidebug place-all <placement> xN: first item now at #i of M on this phone (playing #p)`.
+- Tests: `PlayPlacementTest` (`:core:data`), `PlaceAllWhereTheListenerChoseTest`, `PlacementChooserTest` (`:app`),
+  `TargetDeckPlacementTest` (`:cli`), `PlacementChoiceTest`, `PlayPlacementPreferenceTest` (instrumented).
+
 ## Gapless hand-over
 
 Since 2026-10-07 ([ADR 20](../adr/0020-gapless-queue-the-player-holds-the-next-item.md)): in an item's last

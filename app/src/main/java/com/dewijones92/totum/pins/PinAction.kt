@@ -28,6 +28,15 @@ enum class PinAction(@param:StringRes val label: Int) {
     REMOVE_FROM_RECENT(R.string.pin_menu_forget),
 }
 
+val Pin.playsARun: Boolean
+    get() = this is Pin.Album || this is Pin.Playlist || this is Pin.ShuffleAllOf || this is Pin.ArtistSongs
+
+fun PinAction.asksWhereItGoes(pin: Pin): Boolean = when (this) {
+    PinAction.PLAY, PinAction.SHUFFLE, PinAction.SHUFFLE_AGAIN -> pin.playsARun
+    PinAction.SHUFFLE_SONGS -> pin is Pin.Artist
+    else -> false
+}
+
 fun pinMenuFor(pin: Pin, inRecent: Boolean): List<PinAction> {
     val own = when (pin) {
         is Pin.Item -> emptyList()

@@ -170,6 +170,7 @@ internal fun ShuffleGroup(container: AppContainer, group: SourceGroup, wide: Boo
     ShuffleAllAction(
         container.shuffleAll,
         container.applicationScope,
+        container.placementChooser,
         ShuffleTarget("group:${group.id.value}", group.name, group.members),
         wide = wide,
         tag = if (wide) SHUFFLE_ALL_TAG else groupChipShuffleTag(group.id.value),

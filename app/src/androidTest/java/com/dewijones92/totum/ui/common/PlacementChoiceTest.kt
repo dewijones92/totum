@@ -1,0 +1,137 @@
+package com.dewijones92.totum.ui.common
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.queue.PlacementChooser
+import com.dewijones92.totum.settings.InMemoryAppPreferences
+import com.dewijones92.totum.theme.TotumTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+class PlacementChoiceTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val prefs = InMemoryAppPreferences()
+    private val chooser = PlacementChooser(prefs)
+
+    private fun show() = composeTestRule.setContent { TotumTheme { PlacementChoiceAsk(chooser) } }
+
+    private fun lastChosen() = SemanticsMatcher("is marked Last chosen") { node ->
+        SemanticsProperties.StateDescription in node.config &&
+            node.config[SemanticsProperties.StateDescription] == "Last chosen"
+    }
+
+    @Test
+    fun theThreeChoicesAreOfferedWithSpokenLabelsThatCarryNoEmoji() {
+        show()
+        chooser.ask("artist play top songs", "An artist", count = 12) {}
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).assert(hasContentDescription("Play now"))
+        composeTestRule.onNodeWithTag(PLACEMENT_AFTER_TAG).assert(hasContentDescription("Play after the current item"))
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).assert(hasContentDescription("Add to the end of the queue"))
+        composeTestRule.onNodeWithText("▶️ Now").assertExists()
+        composeTestRule.onNodeWithText("⏭️ After this one").assertExists()
+        composeTestRule.onNodeWithText("➕ End of queue").assertExists()
+    }
+
+    @Test
+    fun theLastChoiceIsMarkedButEveryChoiceIsStillOffered() {
+        prefs.setPlayPlacement(PlayPlacement.AFTER_CURRENT)
+        show()
+        chooser.ask("album play", "An album") {}
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_AFTER_TAG).assert(lastChosen())
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).assert(lastChosen().not())
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).assert(lastChosen().not())
+    }
+
+    @Test
+    fun aFreshInstallMarksNowAsTheLastChoice() {
+        show()
+        chooser.ask("album play", "An album") {}
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).assert(lastChosen())
+    }
+
+    @Test
+    fun pickingAfterThisOneCallsThroughWithThatPlacementAndRemembersIt() {
+        show()
+        var went: PlayPlacement? = null
+        chooser.ask("local playlist play all", "A playlist", count = 3) { went = it }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_AFTER_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(PlayPlacement.AFTER_CURRENT, went)
+        assertEquals(PlayPlacement.AFTER_CURRENT, prefs.settings.value.playPlacement)
+        composeTestRule.onNodeWithTag(PLACEMENT_CHOICE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun pickingEndOfQueueCallsThroughWithEnd() {
+        show()
+        var went: PlayPlacement? = null
+        chooser.ask("album play", "An album") { went = it }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(PlayPlacement.END, went)
+    }
+
+    @Test
+    fun cancellingPlaysNothingAndKeepsTheRememberedChoice() {
+        prefs.setPlayPlacement(PlayPlacement.END)
+        show()
+        var went: PlayPlacement? = null
+        chooser.ask("album play", "An album") { went = it }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        composeTestRule.waitForIdle()
+        assertNull(went)
+        assertEquals(PlayPlacement.END, prefs.settings.value.playPlacement)
+        composeTestRule.onNodeWithTag(PLACEMENT_CHOICE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aShuffleAskCarriesTheRandomStartsTickIntoTheCall() {
+        show()
+        var got: Pair<PlayPlacement, Boolean>? = null
+        chooser.askToShuffle("artist shuffle all songs", "An artist") { placement, random -> got = placement to random }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(RANDOM_STARTS_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(PlayPlacement.END to true, got)
+        LastShuffleChoice.randomStarts = false
+    }
+
+    @Test
+    fun aPlainAskHasNoRandomStartsTick() {
+        show()
+        chooser.ask("album play", "An album") {}
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(RANDOM_STARTS_TAG).assertDoesNotExist()
+    }
+}

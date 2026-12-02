@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.sponsorblock.SkipCategory
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.domain.MediaFilter
@@ -86,6 +87,7 @@ interface AppPreferences {
     fun setAutoDownloadWifiOnly(enabled: Boolean)
     fun setDownloadChoice(choice: DownloadChoice?)
     fun setDownloadPlace(place: DownloadPlace?)
+    fun setPlayPlacement(placement: PlayPlacement)
     fun setCopyHomeOnWifi(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
     fun setMediaFilter(filter: MediaFilter)
@@ -165,6 +167,7 @@ interface AppPreferences {
         val playbackMode: PlaybackMode = PlaybackMode.AUTO,
         val downloadChoice: DownloadChoice? = null,
         val downloadPlace: DownloadPlace? = null,
+        val playPlacement: PlayPlacement = PlayPlacement.DEFAULT,
         val copyHomeOnWifi: Boolean = false,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
@@ -211,9 +214,9 @@ interface AppPreferences {
 // complexity — and the home-server pair is deliberately ONE method because an address without a
 // key cannot search and a key without an address has nothing to search.
 @Suppress("TooManyFunctions")
-class SharedPrefsAppPreferences(context: Context) : AppPreferences {
+class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_settings") : AppPreferences {
 
-    private val prefs = context.getSharedPreferences("totum_settings", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(
         AppPreferences.Settings(
@@ -232,6 +235,7 @@ class SharedPrefsAppPreferences(context: Context) : AppPreferences {
             autoDownloadWifiOnly = prefs.getBoolean(KEY_AUTO_DOWNLOAD_WIFI, false),
             downloadChoice = DownloadChoice.parse(prefs.getString(KEY_DOWNLOAD_CHOICE, null)),
             downloadPlace = DownloadPlace.parse(prefs.getString(KEY_DOWNLOAD_PLACE, null)),
+            playPlacement = PlayPlacement.fromStored(prefs.getString(KEY_PLAY_PLACEMENT, null)),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
@@ -341,6 +345,11 @@ class SharedPrefsAppPreferences(context: Context) : AppPreferences {
         change("downloadPlace", place?.stored ?: "ask", {
             if (place == null) remove(KEY_DOWNLOAD_PLACE) else putString(KEY_DOWNLOAD_PLACE, place.stored)
         }) { it.copy(downloadPlace = place) }
+
+    override fun setPlayPlacement(placement: PlayPlacement): Unit =
+        change("playPlacement", placement.name, { putString(KEY_PLAY_PLACEMENT, placement.name) }) {
+            it.copy(playPlacement = placement)
+        }
 
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
         change("copyHomeOnWifi", enabled, { putBoolean(KEY_COPY_HOME_ON_WIFI, enabled) }) {
@@ -492,6 +501,7 @@ class SharedPrefsAppPreferences(context: Context) : AppPreferences {
         const val KEY_PLAYBACK_MODE = "playback_mode"
         const val KEY_DOWNLOAD_CHOICE = "download_choice"
         const val KEY_DOWNLOAD_PLACE = "download_place"
+        const val KEY_PLAY_PLACEMENT = "play_placement"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
@@ -540,6 +550,7 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setPlaybackMode(mode: PlaybackMode) = _settings.update { it.copy(playbackMode = mode) }
     override fun setDownloadChoice(choice: DownloadChoice?) = _settings.update { it.copy(downloadChoice = choice) }
     override fun setDownloadPlace(place: DownloadPlace?) = _settings.update { it.copy(downloadPlace = place) }
+    override fun setPlayPlacement(placement: PlayPlacement) = _settings.update { it.copy(playPlacement = placement) }
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =
         _settings.update { it.copy(skipCategories = categories) }

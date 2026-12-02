@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.PreviewResult
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaContentKind
@@ -50,12 +51,22 @@ class PinPlayer(
     private val shuffleAll: ShuffleAll? = null,
     private val artistShuffle: ArtistShuffle? = null,
 ) {
-    suspend fun play(pin: Pin, from: String, way: ChosenWay = ChosenWay.PIN, local: Boolean = false): PinPlayed {
-        Diag.log("pin", "play ${pin.key} \"${pin.title}\" from $from${if (local) " (on this phone only)" else ""}")
+    suspend fun play(
+        pin: Pin,
+        from: String,
+        way: ChosenWay = ChosenWay.PIN,
+        local: Boolean = false,
+        placement: PlayPlacement = PlayPlacement.NOW,
+    ): PinPlayed {
+        Diag.log(
+            "pin",
+            "play ${pin.key} \"${pin.title}\" from $from${if (local) " (on this phone only)" else ""}" +
+                if (pin.playsARun) " (${placement.diagName})" else "",
+        )
         val result = when (pin) {
             is Pin.Item -> playItem(pin, way, local)
-            is Pin.Album -> playAlbum(pin, way, local)
-            is Pin.Playlist -> playPlaylist(pin, way, local)
+            is Pin.Album -> playAlbum(pin, way, local, placement)
+            is Pin.Playlist -> playPlaylist(pin, way, local, placement)
             is Pin.Artist -> playArtist(pin)
             is Pin.Radio -> started(
                 radio.start(RadioSeed(pin.videoId, pin.playlistId, pin.params), pin.title),
@@ -66,8 +77,8 @@ class PinPlayer(
                 "nothing new found near ${pin.artistName}",
             )
             is Pin.Show -> playShow(pin, way, local)
-            is Pin.ShuffleAllOf -> replayShuffleAll(shuffleAll, pin, local)
-            is Pin.ArtistSongs -> replayArtistSongs(artistShuffle, pin)
+            is Pin.ShuffleAllOf -> replayShuffleAll(shuffleAll, pin, local, placement)
+            is Pin.ArtistSongs -> replayArtistSongs(artistShuffle, pin, placement)
         }
         Diag.log("pin", "${pin.key} -> $result")
         return result
@@ -79,16 +90,27 @@ class PinPlayer(
         return start(playable, showsPicture = video, way = way, local = local)
     }
 
-    private suspend fun playAlbum(pin: Pin.Album, way: ChosenWay, local: Boolean): PinPlayed =
+    private suspend fun playAlbum(pin: Pin.Album, way: ChosenWay, local: Boolean, placement: PlayPlacement): PinPlayed =
         when (val run = albumRun(catalogue, pin.browseId)) {
             is PinRun.Failed -> PinPlayed.Failed(run.why)
-            is PinRun.Tracks -> playRun(if (pin.shuffled) run.items.shuffled() else run.items, run.group, way, local)
+            is PinRun.Tracks -> playRun(
+                if (pin.shuffled) run.items.shuffled() else run.items,
+                run.group,
+                way,
+                local,
+                placement,
+            )
         }
 
-    private suspend fun playPlaylist(pin: Pin.Playlist, way: ChosenWay, local: Boolean): PinPlayed =
+    private suspend fun playPlaylist(
+        pin: Pin.Playlist,
+        way: ChosenWay,
+        local: Boolean,
+        placement: PlayPlacement,
+    ): PinPlayed =
         when (val run = playlistRun(playlists, pin)) {
             is PinRun.Failed -> PinPlayed.Failed(run.why)
-            is PinRun.Tracks -> playRun(run.items, run.group, way, local)
+            is PinRun.Tracks -> playRun(run.items, run.group, way, local, placement)
         }
 
     private suspend fun playArtist(pin: Pin.Artist): PinPlayed {
@@ -117,9 +139,15 @@ class PinPlayer(
         return (podcasts.preview(url) as? PreviewResult.Loaded)?.episodes.orEmpty()
     }
 
-    private fun playRun(items: List<PlayableItem>, group: QueueGroup, way: ChosenWay, local: Boolean): PinPlayed {
+    private fun playRun(
+        items: List<PlayableItem>,
+        group: QueueGroup,
+        way: ChosenWay,
+        local: Boolean,
+        placement: PlayPlacement,
+    ): PinPlayed {
         if (items.isEmpty()) return PinPlayed.Failed("nothing in it to play")
-        queue.playAll(items, group, reason = PlayReason.Chosen(way), local = local)
+        queue.placeAll(placement, items, group, reason = PlayReason.Chosen(way), local = local)
         return PinPlayed.Started(showsPicture = false)
     }
 
@@ -150,19 +178,30 @@ class PinPlayer(
     }
 }
 
-private suspend fun replayArtistSongs(shuffler: ArtistShuffle?, pin: Pin.ArtistSongs): PinPlayed {
+private suspend fun replayArtistSongs(
+    shuffler: ArtistShuffle?,
+    pin: Pin.ArtistSongs,
+    placement: PlayPlacement,
+): PinPlayed {
     shuffler ?: return PinPlayed.Failed("shuffle all songs is not available here")
     val count = shuffler.shuffleAll(
-        ArtistSongs(pin.artist, MusicListing(pin.listingBrowseId, pin.listingParams), pin.artUrl, pin.artistId)
+        ArtistSongs(pin.artist, MusicListing(pin.listingBrowseId, pin.listingParams), pin.artUrl, pin.artistId),
+        placement = placement,
     )
     return if (count > 0) PinPlayed.Started(showsPicture = false) else PinPlayed.Failed("no songs found")
 }
 
-private suspend fun replayShuffleAll(shuffler: ShuffleAll?, pin: Pin.ShuffleAllOf, local: Boolean): PinPlayed {
+private suspend fun replayShuffleAll(
+    shuffler: ShuffleAll?,
+    pin: Pin.ShuffleAllOf,
+    local: Boolean,
+    placement: PlayPlacement,
+): PinPlayed {
     shuffler ?: return PinPlayed.Failed("shuffle all is not available here")
     val sources = pin.sources.mapNotNull { it.toSource() }
     if (sources.isEmpty()) return PinPlayed.Failed("none of its sources could be rebuilt")
-    return when (shuffler.shuffle(ShuffleTarget(pin.target, pin.title, sources), pin.includeShorts, local = local)) {
+    val target = ShuffleTarget(pin.target, pin.title, sources)
+    return when (shuffler.shuffle(target, pin.includeShorts, local = local, placement = placement)) {
         is ShuffleOutcome.Shuffled -> PinPlayed.Started(showsPicture = false)
         ShuffleOutcome.Nothing -> PinPlayed.Failed("nothing in it to play")
         ShuffleOutcome.AlreadyLoading -> PinPlayed.Failed("already shuffling it")

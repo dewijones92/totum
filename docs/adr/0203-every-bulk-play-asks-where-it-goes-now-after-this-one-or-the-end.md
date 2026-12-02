@@ -1,0 +1,99 @@
+---
+title: Every bulk play asks where it goes: now, after this one, or the end of the queue
+kind: adr
+status: accepted
+updated: 2026-12-02
+---
+
+# 203. Every bulk play asks where it goes: now, after this one, or the end of the queue
+
+- Status: Accepted
+- Date: 2026-12-02
+
+## Context
+
+Dewi, 2026-12-02: pressing Shuffle on an artist replaced whatever was playing. He wanted an option to do that after the
+current item, applied across the board and not just for shuffling an artist: *"maybe ask me oh play now or after this"*.
+Until now every bulk play (Play, Shuffle, Play all on a list, an album, a playlist, a pin) was hard-wired to "now", and
+the only other places a run could go were separate buttons ("Add to end", "Queue all") or menu rows (Play next, Add to
+queue) that did not exist on every list.
+
+## Decision
+
+- **One placement type, in `:core:data`: `PlayPlacement`** (`NOW`, `AFTER_CURRENT`, `END`). It maps one to one onto the
+  existing `QueueMode` (`PLAY`, `NEXT`, `END`), so a Pi target needs no new vocabulary. `QueueSnapshot.placingRun` is the
+  one function that applies a placement to a queue snapshot: `NOW` is `insertingAllAtPlace`, `AFTER_CURRENT` is
+  `insertingAllNext`, `END` is `appendingAll`. The Pi's `TargetDeck` calls the same function, so the phone and a target
+  cannot disagree about what a placement means.
+- **One entry on the phone: `PlaybackQueue.placeAll(placement, items, group, startAt, reason, local)`.** It dispatches to
+  the existing `playAll` / `playNextAll` / `enqueueAll`, each of which already hands a person's own request to the remembered
+  Play on... target through `redirected(...)` (ADRs 152, 169). That is why a target works with no extra code: the mode is
+  sent exactly as Play next and Add to queue already were. `playHere`, the fallback when a target refuses, now goes through
+  `placeAll` as well.
+- **"After this one" reuses the Play-next stacking rule, `placingNext` (ADR 195).** A run placed after the current item goes
+  behind the last item that was put next, not in front of it, and becomes the new end of that chain. Reason: Dewi's morning
+  order (A, then B, then C each placed after this one) must play A, B, C, and a bulk run is the same gesture as a single
+  Play next, so a second rule would make "after this one" mean something different depending on how many items were
+  chosen. The chain, its resets and its persistence are unchanged.
+- **One chooser, `PlacementChooser`, mounted once in the shell** (`PlacementChoiceAsk` in `ShellOverlays`), the way
+  `DownloadChooser` already is (ADR 77). A view model, screen or pin action calls `chooser.ask(entryPoint, title, count) {
+  placement -> ... }`, or `askToShuffle(...)` for a shuffle; nothing builds its own dialog. The dialog shows the three
+  choices as buttons ("▶️ Now", "⏭️ After this one", "➕ End of queue"), the last choice highlighted and marked "Last chosen",
+  and every choice still offered. Cancel does nothing.
+- **The last pick is remembered** in `AppPreferences.Settings.playPlacement`, stored as the enum name under `play_placement`
+  (an unknown stored name reads as `NOW`). It survives restarts and is shared by every entry point.
+- **A shuffle asks once.** The old shuffle dialog's "random starting points" tick moved into the placement dialog, so a
+  shuffle is one question, not two. A channel still asks the Shorts question first (it is a different question). Shuffle plus
+  After or End inserts the shuffled run in its shuffled order. The queue-internal shuffles (reshuffling what is already queued)
+  keep the old `ShuffleAsk`, because they place nothing.
+- **Async work still shows on the progress strip.** A shuffle that walks pages still reports through `Operations`; the
+  placement is applied when the items arrive, and logged then.
+- **Spoken labels carry no emoji** (ADR 43): "Play now", "Play after the current item", "Add to the end of the queue"; the
+  remembered button also has the state description "Last chosen".
+- **Logged** (`dewidebug`): `placement: <entry point> "<title>" xN -> <placement> [remembered= changed= shuffles=
+  randomStarts=]` at the pick, `asking` when shown, `was cancelled` on Cancel, and `place-all <placement> xN: first item now at
+  #i of M on this phone (playing #p)` (or "not in this phone's queue (sent to a device...)") where it landed. If no chooser is
+  on screen the tap goes as last chosen, with a warning, rather than doing nothing.
+
+### Entry points (consistency sweep, ADR 108)
+
+Asks (the chooser appears): artist Play (top songs) and Shuffle all songs; See all songs Play and Shuffle; album Play and
+Shuffle; local playlist Play all; the Library "albums on this phone" Play; an Ask card's Play all; Shuffle all on a channel, a
+podcast feed, a source group and the Subscriptions bulk "Shuffle all of these"; a pinned row's tap and the tile menu's Play,
+Shuffle, Shuffle again and Shuffle songs for pins that play a run (album, playlist, shuffle-all, artist songs).
+
+Deliberately not asking, and why:
+
+- **Single-item plays** (a row tap, Play on an episode, history, a notification): one item, and Play next / Add to queue
+  already exist for it.
+- **Row-tap "play from here"** (Jellyfin, phone media, playlist rows, Ask rows, song rows): a tap on a row means "this one,
+  now"; asking on every tap would be a tax.
+- **The separate "Add to end" (album), "Queue all" (Ask card), multi-select Play next / Add to queue, pin tile Play next / Add
+  to queue, the torrent menu**: they already name their placement.
+- **Resumes and automatic plays**: the audiobook resume, torrent Play, `playFromHome`, the Shorts reel binding, radio, mix and
+  Discover stations.
+- **Kid TV, home-screen shortcuts, the music toggle pin**: they stay "now" (the kid lock never asks).
+- **Queue-internal shuffles**: they reorder, not place.
+
+These are raised with Dewi rather than built (see the report that accompanied this change).
+
+## Consequences
+
+- A Play or Shuffle on a list is one extra tap, which is the point; the highlighted last choice keeps repeat use to a single
+  confident tap.
+- With nothing playing on the phone, After and End only queue the run (the existing `playNextAll` / `enqueueAll` behaviour);
+  an idle Pi deck starts the first item for every placement, because `TargetDeck` starts whenever it is idle.
+- Adding a bulk play entry point means calling `placementChooser.ask` and `placeAll`, never `playAll` directly for a run the
+  person chose.
+- The preference is not part of the backup.
+
+## Tests
+
+- `:core:data` `PlayPlacementTest` (16): Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
+  kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping.
+- `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement), `PlacementChooserTest` (remembers the
+  pick, cancel, no chooser on screen, shuffle tick).
+- `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck).
+- Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through),
+  `PlayPlacementPreferenceTest` (round trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest`
+  updated for the chooser, with After and End shuffles.

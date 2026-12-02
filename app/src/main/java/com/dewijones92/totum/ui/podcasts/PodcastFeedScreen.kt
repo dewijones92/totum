@@ -143,6 +143,7 @@ fun PodcastFeedScreen(
                         ShuffleAllAction(
                             container.shuffleAll,
                             container.applicationScope,
+                            container.placementChooser,
                             ShuffleTarget(singleSourceKey(source), page.source.title, listOf(page.source)),
                         )
                     }

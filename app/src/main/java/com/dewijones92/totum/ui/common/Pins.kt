@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaContentKind
@@ -29,6 +30,8 @@ import com.dewijones92.totum.pins.PinOutcome
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.pins.PinSlot
 import com.dewijones92.totum.pins.PinTileActions
+import com.dewijones92.totum.pins.asksWhereItGoes
+import com.dewijones92.totum.pins.playsARun
 import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.stats.UseKind
 import kotlinx.coroutines.Dispatchers
@@ -152,8 +155,18 @@ private class ContainerPinActions(
             PinAction.REMOVE_FROM_RECENT -> return forgetWithUndo(pin.key)
             else -> Unit
         }
+        if (action.asksWhereItGoes(pin)) {
+            container.placementChooser.ask("pin menu ${action.name}", pin.titleThrough(ItemShields)) { placement ->
+                runAction(pin, action, placement, onOutcome)
+            }
+        } else {
+            runAction(pin, action, PlayPlacement.NOW, onOutcome)
+        }
+    }
+
+    private fun runAction(pin: Pin, action: PinAction, placement: PlayPlacement, onOutcome: (PinOutcome) -> Unit) {
         container.applicationScope.launch {
-            val outcome = tileActions.run(pin, action)
+            val outcome = tileActions.run(pin, action, placement)
             withContext(Dispatchers.Main) {
                 when (outcome) {
                     is PinOutcome.Done -> Toast.makeText(
@@ -175,8 +188,18 @@ private class ContainerPinActions(
     }
 
     override fun play(pin: Pin) {
+        if (pin.playsARun) {
+            container.placementChooser.ask("pinned row tap", pin.titleThrough(ItemShields)) { placement ->
+                playPinned(pin, placement)
+            }
+        } else {
+            playPinned(pin, PlayPlacement.NOW)
+        }
+    }
+
+    private fun playPinned(pin: Pin, placement: PlayPlacement) {
         container.applicationScope.launch {
-            when (val played = container.pinPlayer.play(pin, from = "pinned row")) {
+            when (val played = container.pinPlayer.play(pin, from = "pinned row", placement = placement)) {
                 is PinPlayed.Started -> if (played.showsPicture) expandPlayer()
                 is PinPlayed.Failed -> {
                     Diag.warn("pin", "${pin.key} did not play: ${played.why}")

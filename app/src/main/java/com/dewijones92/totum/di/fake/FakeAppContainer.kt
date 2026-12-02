@@ -130,6 +130,7 @@ import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlayTrail
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueSkips
@@ -307,6 +308,8 @@ class FakeAppContainer(
     override val downloadChooser: DownloadChooser by lazy {
         DownloadChooser(appPreferences, downloadManager, applicationScope)
     }
+
+    override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
     override val musicRadio: MusicRadio by lazy {
         MusicRadio(

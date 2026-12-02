@@ -18,6 +18,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.AlbumRef
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaContentKind
@@ -43,6 +44,11 @@ data class PhoneAlbums(
     val onPlay: (AlbumOnPhone) -> Unit = {},
     val onDelete: (AlbumOnPhone) -> Unit = {},
 )
+
+internal fun askWhereToPlay(container: AppContainer, viewModel: LibraryViewModel, album: AlbumOnPhone) =
+    container.placementChooser.ask("library album on phone", album.album.title, album.songs.size) {
+        viewModel.playAlbum(album, it)
+    }
 
 internal fun LazyListScope.phoneAlbumsSection(phone: PhoneAlbums) {
     if (phone.albums.isEmpty()) return

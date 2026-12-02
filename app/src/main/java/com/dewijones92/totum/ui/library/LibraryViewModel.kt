@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.clearFailed
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.torrent.extraIds
 import com.dewijones92.totum.di.AppContainer
@@ -212,12 +213,17 @@ class LibraryViewModel(
         .map(::albumsOnThisPhone)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
-    fun playAlbum(album: AlbumOnPhone) {
+    fun playAlbum(album: AlbumOnPhone, placement: PlayPlacement = PlayPlacement.NOW) {
         Diag.log(
             "library",
-            "play album on the phone \"${album.album.title}\": ${album.songs.size} songs from their files"
+            "play album on the phone \"${album.album.title}\": ${album.songs.size} songs from their files " +
+                "(${placement.diagName})"
         )
-        queue.playAll(album.songs.map { it.offline }, QueueGroup("album:${album.key}", album.album.title))
+        queue.placeAll(
+            placement,
+            album.songs.map { it.offline },
+            QueueGroup("album:${album.key}", album.album.title),
+        )
     }
 
     fun deleteAlbum(album: AlbumOnPhone) {
