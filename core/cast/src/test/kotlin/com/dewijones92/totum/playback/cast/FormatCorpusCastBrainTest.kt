@@ -66,6 +66,8 @@ class FormatCorpusCastBrainTest {
             ),
             CastFormat.DASH,
         ),
+        Screen("LG OLED65C24LA over AirPlay or DLNA (HLS)", CastScreen.of("OLED65C24LA"), CastFormat.HLS),
+        Screen("AirPlay or DLNA TV that names no model (HLS)", CastScreen.of(null), CastFormat.HLS),
     )
 
     @After

@@ -13,9 +13,11 @@ from pathlib import Path
 
 import phone_route_report
 
-SCREENS = ["LG OLED65C24LA", "Chromecast Ultra", "generic Chromecast", "Kodi", "PC screen"]
 SHORT = {"LG OLED65C24LA (Chromecast, DASH)": "LG", "Chromecast Ultra (DASH)": "Ultra", "generic Chromecast (DASH)": "generic",
-         "Kodi on the Fire Stick (HLS)": "Kodi", "PC screen in a browser that reports all four (DASH)": "PC"}
+         "Kodi on the Fire Stick (HLS)": "Kodi", "PC screen in a browser that reports all four (DASH)": "PC",
+         "LG OLED65C24LA over AirPlay or DLNA (HLS)": "LG/HLS", "AirPlay or DLNA TV that names no model (HLS)": "TV/HLS"}
+COLUMNS = list(SHORT.values())
+NUMBER_WORDS = {5: "five", 6: "six", 7: "seven"}
 WHY_LIMIT = 150
 
 
@@ -86,20 +88,23 @@ def brain_cell(row):
 def brain_block(corpus, rows):
     names = {e["id"]: summary(e) for e in corpus["files"]}
     with_picture = {e["id"] for e in corpus["files"] if e["expect"].get("video")}
+    present = {SHORT[row["screen"]] for row in rows}
+    columns = [c for c in COLUMNS if c in present]
     lines = []
     for route in ("download on this machine", "at an address"):
         grouped = {}
         for row in rows:
             if row["route"] == route and row["id"] in with_picture:
                 grouped.setdefault(row["id"], {})[SHORT[row["screen"]]] = row
-        flat = [(i, g) for i, g in grouped.items() if any(brain_cell(g[s]) != "✅" for s in SHORT.values() if s in g)]
+        flat = [(i, g) for i, g in grouped.items() if any(brain_cell(g[s]) != "✅" for s in columns if s in g)]
         lines += ["**%s**: %d of the %d files with a picture get it on every screen; the other %d:" % (
             route, len(grouped) - len(flat), len(grouped), len(flat)), "",
-            "| File | What it is | LG | Ultra | generic | Kodi | PC |", "|---|---|---|---|---|---|---|"]
+            "| File | What it is | %s |" % " | ".join(columns), "|---|---|%s" % ("---|" * len(columns))]
         for file_id, group in sorted(flat):
-            cells = [cell(brain_cell(group[s])) for s in ("LG", "Ultra", "generic", "Kodi", "PC")]
+            cells = [cell(brain_cell(group[s])) for s in columns]
             if len(set(cells)) == 1:
-                lines.append("| `%s` | %s | all five: %s | | | | |" % (file_id, cell(names.get(file_id, "")), cells[0]))
+                lines.append("| `%s` | %s | all %s: %s |%s" % (
+                    file_id, cell(names.get(file_id, "")), NUMBER_WORDS[len(columns)], cells[0], " |" * (len(columns) - 1)))
             else:
                 lines.append("| `%s` | %s | %s |" % (file_id, cell(names.get(file_id, "")), " | ".join(cells)))
         lines.append("")

@@ -96,5 +96,33 @@ class ReplaceBlockTest(unittest.TestCase):
             render_results.replace_block("nothing here", "one", [])
 
 
+def brain_row(file_id, screen, outcome="picture", route="at an address", detail=""):
+    return {"id": file_id, "route": route, "screen": screen, "outcome": outcome, "detail": detail}
+
+
+class BrainBlockTest(unittest.TestCase):
+    corpus = {"files": [{"id": "v1", "expect": {"video": {"codec": "h264", "width": 1, "height": 1}, "audio": [], "subtitles": []}}]}
+    screens = list(render_results.SHORT)
+
+    def test_a_result_from_before_the_hls_columns_still_renders_its_five_columns(self):
+        rows = [brain_row("v1", s, "sound only") for s in self.screens[:5]]
+        text = "\n".join(render_results.brain_block(self.corpus, rows))
+        self.assertIn("| LG | Ultra | generic | Kodi | PC |", text)
+        self.assertNotIn("LG/HLS", text)
+        self.assertIn("all five", text)
+
+    def test_the_nearby_tv_columns_appear_when_the_result_has_them(self):
+        rows = [brain_row("v1", s, "sound only") for s in self.screens]
+        rows[5] = brain_row("v1", self.screens[5])
+        text = "\n".join(render_results.brain_block(self.corpus, rows))
+        self.assertIn("| LG | Ultra | generic | Kodi | PC | LG/HLS | TV/HLS |", text)
+        self.assertIn("| `v1` |", text)
+        self.assertNotIn("all seven", text)
+
+    def test_a_file_every_screen_refuses_the_same_way_is_one_cell(self):
+        rows = [brain_row("v1", s, "sound only (refused)", detail="x") for s in self.screens]
+        self.assertIn("all seven", "\n".join(render_results.brain_block(self.corpus, rows)))
+
+
 if __name__ == "__main__":
     unittest.main()
