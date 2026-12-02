@@ -127,6 +127,76 @@ class PlacementChoiceTest {
     }
 
     @Test
+    fun theShortsChoiceIsOnlyOfferedWhenTheSourceHasShorts() {
+        show()
+        chooser.askToShuffle("shuffle all", "A podcast") { _, _ -> }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        chooser.ask("album play", "An album") {}
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { _, _, _ -> }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).assertExists()
+        composeTestRule.onNodeWithTag(PLACEMENT_CHOICE_TAG).assertExists()
+    }
+
+    @Test
+    fun theShortsChoiceStartsUntickedSoVideosOnlyIsWhatYouGetByDefault() {
+        show()
+        var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+            got = Triple(placement, random, shorts)
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(Triple(PlayPlacement.NOW, false, false), got)
+    }
+
+    @Test
+    fun nowWithShortsIncludedCallsThroughWithBothAnswers() {
+        show()
+        var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+            got = Triple(placement, random, shorts)
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(Triple(PlayPlacement.NOW, false, true), got)
+        composeTestRule.onNodeWithTag(PLACEMENT_CHOICE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun shortsAndRandomStartsAreBothCarriedIntoTheCall() {
+        show()
+        var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+            got = Triple(placement, random, shorts)
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).performClick()
+        composeTestRule.onNodeWithTag(RANDOM_STARTS_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(Triple(PlayPlacement.END, true, true), got)
+        LastShuffleChoice.randomStarts = false
+    }
+
+    @Test
     fun aPlainAskHasNoRandomStartsTick() {
         show()
         chooser.ask("album play", "An album") {}

@@ -43,7 +43,11 @@ queue) that did not exist on every list.
 - **The last pick is remembered** in `AppPreferences.Settings.playPlacement`, stored as the enum name under `play_placement`
   (an unknown stored name reads as `NOW`). It survives restarts and is shared by every entry point.
 - **A shuffle asks once.** The old shuffle dialog's "random starting points" tick moved into the placement dialog, so a
-  shuffle is one question, not two. A channel still asks the Shorts question first (it is a different question). Shuffle plus
+  shuffle is one question, not two. **A channel is one dialog too (amended 2026-12-02):** the old "Include Shorts?" dialog is
+  gone and its answer is a 🎬 Include Shorts tick inside the Where dialog, shown only when the source has a channel
+  (`PlacementChooser.askToShuffleWithShorts`, `Ask.offersShorts`); the tick starts unticked every time, because the Shorts
+  answer was never remembered (the old dialog had no memory either), and a shuffle that finds no chooser on screen goes as
+  last chosen with Videos only. The random-starts tick keeps its own remembered default. Shuffle plus
   After or End inserts the shuffled run in its shuffled order. The queue-internal shuffles (reshuffling what is already queued)
   keep the old `ShuffleAsk`, because they place nothing.
 - **Async work still shows on the progress strip.** A shuffle that walks pages still reports through `Operations`; the

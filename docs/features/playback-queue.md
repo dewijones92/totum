@@ -48,7 +48,8 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
 - **On a Pi target** the placement is sent as `QueueMode` PLAY, NEXT or END through the same redirect Play next and Add to
   queue already use; the deck applies it with the same `placingRun` the phone does. An idle deck starts the first item.
 - **A shuffle asks once**: the random-starts tick sits in the placement dialog, and a shuffled run keeps its shuffled order
-  wherever it lands. A channel still asks Include Shorts first.
+  wherever it lands. A channel's dialog also carries a 🎬 Include Shorts tick (shown only when the source has Shorts,
+  unticked each time), so a channel shuffle is still one dialog.
 - **Where it asks**: artist Play and Shuffle all songs, See all songs Play and Shuffle, album Play and Shuffle, local playlist
   Play all, Library albums on this phone, Ask card Play all, Shuffle all on a channel, podcast feed, group and the bulk
   Subscriptions action, and pinned rows / tile menu for pins that play a run. **It does not ask** on a row tap, a single item,
