@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.rss
 
+import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -226,5 +227,19 @@ class RssParserTest {
             <rss version="2.0"><channel><title>&xxe;</title></channel></rss>
         """.trimIndent()
         assertTrue(parser.parse(xml) is RssParseResult.Failure)
+    }
+
+    @Test
+    fun `a feed reads on Android's Harmony XML parser, and one declaring an entity is refused there too`() {
+        val hostile = """
+            <?xml version="1.0"?>
+            <!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+            <rss version="2.0"><channel><title>&xxe;</title></channel></rss>
+        """.trimIndent()
+
+        HarmonyLikeDocumentBuilderFactory.installed {
+            assertEquals("The Test Podcast", parseSampleFeed().title)
+            assertTrue(parser.parse(hostile) is RssParseResult.Failure)
+        }
     }
 }

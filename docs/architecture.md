@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Architecture
@@ -25,7 +25,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:ytdlp` | pure JVM | yt-dlp API: `YtDlpEngine` (extract/search/download), result types. Platform-neutral. |
 | `:lib:ytdlp-chaquopy` | Android | Real engine on embedded CPython; `BridgeJson` (JSON in/out), wheel self-update. |
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
-| `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type. |
+| `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
@@ -105,7 +105,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
 - `:core:domain` — pure-Kotlin (JVM) unified media model: `MediaSource`
   (VideoChannel | PodcastFeed), `MediaItem`, `Subscription`, `SourceId`. No
   Android dependency — leakage is a compile error. `explicitApi()` is on.
-- `:core:data` — pure-Kotlin (JVM): `RssParser` (hardened DOM), the
+- `:core:data` — pure-Kotlin (JVM): `RssParser` (parsing via `SafeXml`), the
   `PodcastRepository` with its `HttpTextFetcher`/`PodcastStore` ports, OkHttp
   fetcher, and the unified search seam: `SearchSource` port returning sealed
   `SearchHit`s (Podcast | Video), implemented by `ItunesPodcastSearchSource`
@@ -279,7 +279,8 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
 - `:lib:common` — pure-Kotlin utility module with no app dependencies, shared
   by app modules and standalone libraries alike (it would be published
   alongside `:lib:ytdlp`, like the old youtubedl-android's `common` module).
-  Home of `HttpUrl`, the single validated URL type used everywhere.
+  Home of `HttpUrl`, the single validated URL type used everywhere, and of `SafeXml`, the single way any module
+  parses network XML (feeds, OPML, UPnP, plists): a new XML parse goes through it, never a `DocumentBuilderFactory` of its own.
 - detekt, the Android lint policy, and Android build defaults
   (compileSdk/minSdk/Java level) apply to every module automatically from the
   root build — never configure them per module.

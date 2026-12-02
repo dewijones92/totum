@@ -1,10 +1,10 @@
 package com.dewijones92.totum.data.importexport
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.common.findYouTubeChannelId
 import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.data.xml.descendantsNamed
-import com.dewijones92.totum.data.xml.hardenedDocumentBuilderFactory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
@@ -12,7 +12,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
 
 /**
  * A subscription found in an imported file, before it is applied. Pillar-tagged
@@ -66,10 +65,7 @@ public class SubscriptionImportParser {
     }
 
     private fun parseOpml(xml: String): List<ImportedSource> {
-        val root = hardenedDocumentBuilderFactory()
-            .newDocumentBuilder()
-            .parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
-            .documentElement
+        val root = SafeXml.parse("SubscriptionImport", xml).documentElement
         return root.descendantsNamed("outline").mapNotNull { it.toImportedSource() }
     }
 

@@ -1,13 +1,12 @@
 package com.dewijones92.totum.data.rss
 
 import com.dewijones92.totum.common.ClockText
+import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.data.xml.childElements
 import com.dewijones92.totum.data.xml.firstChildElement
 import com.dewijones92.totum.data.xml.firstChildText
-import com.dewijones92.totum.data.xml.hardenedDocumentBuilderFactory
 import com.dewijones92.totum.domain.Chapter
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
@@ -62,9 +61,10 @@ public class RssParser {
 
     public fun parse(xml: String): RssParseResult {
         val document = runCatching {
-            hardenedDocumentBuilderFactory()
-                .newDocumentBuilder()
-                .parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+            SafeXml.parse(
+                "RssParser",
+                xml
+            )
         }.getOrElse { return RssParseResult.Failure("Not parseable XML: ${it.message}") }
 
         val channel = document.documentElement

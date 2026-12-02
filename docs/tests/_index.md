@@ -1319,3 +1319,7 @@ changed; none runs a second listener on `bind(0)` before the first binds.
   `javax.xml.parsers.ParserConfigurationException: http://javax.xml.XMLConstants/feature/secure-processing` (the production
   crash of 0.1.1009) and `expected org.xml.sax.SAXException to be thrown, but nothing was thrown` (the declared entity parsed).
   **Not run on the real Pixel 7 or the Android runtime**: the fixture imitates the two behaviours in the crash report only.
+- **`:core:data`** `RssParserTest`, `ChannelFeedParserTest`, `SubscriptionImportParserTest` (1 new each): a feed, a channel feed and an
+  OPML read on the Harmony-like parser, and one declaring an ENTITY is refused there too. Seen failing first against the old
+  `hardenedDocumentBuilderFactory()`: `expected null, but was:<[]>` (channel feed parsed) and an `AssertionError` (RSS parsed as a
+  success); the OPML case already passed.

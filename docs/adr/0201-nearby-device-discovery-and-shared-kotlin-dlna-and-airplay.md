@@ -121,6 +121,13 @@ Android's XML toggles has said so since the RSS parser).
   external-entity switches, `load-external-dtd`) and an empty-answer entity resolver are tried and any refusal is
   swallowed, counted and logged. `isXIncludeAware` and `isExpandEntityReferences` are no longer touched: both are
   already off by default and, with every `ENTITY` refused, there is nothing to expand.
+- **Feeds go through it too (second commit of the same day).** `RssParser`, `ChannelFeedParser` and OPML import in
+  `:core:data` had a third copy, `hardenedDocumentBuilderFactory()`, whose `disallow-doctype-decl` was swallowed on
+  Android, so a DOCTYPE or a declared ENTITY in a feed was parsed there while the Pi's JVM refused it. All three now
+  use `SafeXml` with the default `Doctype.REFUSE`, so a feed carrying a DOCTYPE (or the text `<!DOCTYPE` / `<!ENTITY`
+  anywhere, even inside a CDATA description) is now refused on Android as it already was on the JVM. This tightens a
+  shipped behaviour and is recorded as such; the alternative is a prolog-only scan, which was not built because an
+  unmatched `<![CDATA[` inside a processing instruction can hide a DOCTYPE from a naive stripper.
 - A refusal throws `SafeXml.Refused`, a `SAXException`, so every caller that already treats bad XML as a failure keeps
   working.
 - **Logs (`dewidebug`, tag `xml`):** a refused document says caller, reason, size and a running count (never the
