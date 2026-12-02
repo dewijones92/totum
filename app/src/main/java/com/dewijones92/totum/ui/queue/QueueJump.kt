@@ -39,9 +39,15 @@ private fun LazyListState.isFullyShown(key: Any): Boolean {
 internal fun toggledAll(groups: Set<String>, collapsed: Set<String>): Set<String> =
     if (groups.all { it in collapsed }) collapsed - groups else collapsed + groups
 
-internal suspend fun LazyListState.jumpTo(row: Int, key: Any, why: String, onlyIfHidden: Boolean = false) {
+internal suspend fun LazyListState.jumpTo(
+    queue: String,
+    row: Int,
+    key: Any,
+    why: String,
+    onlyIfHidden: Boolean = false,
+) {
     if (onlyIfHidden && isFullyShown(key)) {
-        Diag.log("queue", "the playing item is already on screen ($why); not scrolling")
+        Diag.log("queue", "the playing item is already on screen on $queue ($why); not scrolling")
         return
     }
     scrollToItem(row.coerceAtLeast(0))
@@ -49,7 +55,7 @@ internal suspend fun LazyListState.jumpTo(row: Int, key: Any, why: String, onlyI
     if (exact != null) scrollToItem(exact)
     Diag.log(
         "queue",
-        "jumped to the playing item ($why): row $row, " +
+        "jumped to the playing item on $queue ($why): row $row key=$key, " +
             (exact?.let { "found at $it" } ?: "not on screen after scrolling there"),
     )
 }
@@ -61,24 +67,49 @@ internal fun rememberJumpToPlaying(
     collapsed: Set<String>,
     onCollapsedChange: (Set<String>) -> Unit,
 ): () -> Unit {
-    val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(Triple(snapshot.entries, snapshot.currentIndex, collapsed))
-    fun go(why: String, onlyIfHidden: Boolean) {
+    return rememberJumpToPlayingRow(listState, PHONE_QUEUE, jumpWhenOpened = true) {
         val (now, at, hidden) = latest
-        val entry = now.getOrNull(at) ?: return
-        val shown = entry.group?.id?.takeIf { it in hidden }?.let { hidden - it } ?: hidden
-        if (shown != hidden) {
-            onCollapsedChange(shown)
-            Diag.log("queue", "expanded \"${entry.group?.title}\" to show the playing item")
+        val entry = now.getOrNull(at)
+        if (entry == null) {
+            null
+        } else {
+            val shown = entry.group?.id?.takeIf { it in hidden }?.let { hidden - it } ?: hidden
+            if (shown != hidden) {
+                onCollapsedChange(shown)
+                Diag.log("queue", "expanded \"${entry.group?.title}\" to show the playing item")
+            }
+            PlayingSpot(playingRowIndex(now, at, shown), entry.item.item.id.value)
+        }
+    }
+}
+
+@Composable
+internal fun rememberJumpToPlayingRow(
+    listState: LazyListState,
+    queue: String,
+    jumpWhenOpened: Boolean,
+    locate: () -> PlayingSpot?,
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val latestLocate by rememberUpdatedState(locate)
+    val latestQueue by rememberUpdatedState(queue)
+    fun go(why: String, onlyIfHidden: Boolean) {
+        val spot = latestLocate()
+        if (spot == null) {
+            Diag.log("queue", "no playing item to jump to on $latestQueue ($why)")
+            return
         }
         scope.launch {
             withFrameNanos { }
-            listState.jumpTo(playingRowIndex(now, at, shown), entry.item.item.id.value, why, onlyIfHidden)
+            listState.jumpTo(latestQueue, spot.row, spot.key, why, onlyIfHidden)
         }
     }
-    LaunchedEffect(Unit) {
-        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
-        go("the queue opened", onlyIfHidden = true)
+    if (jumpWhenOpened) {
+        LaunchedEffect(Unit) {
+            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+            go("the queue opened", onlyIfHidden = true)
+        }
     }
     return remember { { go("the jump button", onlyIfHidden = false) } }
 }
@@ -103,5 +134,6 @@ internal fun CollapseAllButton(allCollapsed: Boolean, onClick: () -> Unit) {
 }
 
 internal const val ROWS_ABOVE_THE_QUEUE = 1
+internal const val PHONE_QUEUE = "this phone"
 const val JUMP_TO_PLAYING_TAG = "queue-jump-to-playing"
 const val COLLAPSE_ALL_TAG = "queue-collapse-all"

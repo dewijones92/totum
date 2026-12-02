@@ -1,0 +1,49 @@
+package com.dewijones92.totum.ui.queue
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.ui.common.scrollsAway
+
+internal const val REMOTE_ITEMS_ABOVE_ENTRIES = 3
+
+internal fun remoteRowKey(entry: TargetEntry, index: Int): String = "${entry.item.itemId}#$index"
+
+internal fun remotePlayingSpot(entries: List<TargetEntry>, at: Int): PlayingSpot? {
+    val entry = entries.getOrNull(at) ?: return null
+    return PlayingSpot(REMOTE_ITEMS_ABOVE_ENTRIES + at, remoteRowKey(entry, at))
+}
+
+@Composable
+internal fun rememberJumpToPlayingOnTarget(listState: LazyListState, state: TargetState): () -> Unit {
+    val latest by rememberUpdatedState(state)
+    return rememberJumpToPlayingRow(listState, "target ${state.target.id}", jumpWhenOpened = false) {
+        val now = latest
+        Diag.log(
+            "queue",
+            "jump asked on target ${now.target.id}: playing entry ${now.at} of ${now.entries.size}; " +
+                "scrolling only, nothing is sent to the target",
+        )
+        remotePlayingSpot(now.entries, now.at)
+    }
+}
+
+@Composable
+internal fun RemoteQueueHeader(onJump: () -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.End,
+        modifier = Modifier.scrollsAway().padding(end = 8.dp).fillMaxWidth(),
+    ) {
+        JumpToPlayingButton(onJump)
+    }
+}

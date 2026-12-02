@@ -1,16 +1,19 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.backup.BackupItem
@@ -34,9 +37,11 @@ import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.queue.JUMP_TO_PLAYING_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_CARD_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_CONTROLS_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_HEADING_TAG
+import com.dewijones92.totum.ui.queue.REMOTE_LIST_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_PLAY_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_QUEUE_HEADING_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_ROW_TAG
@@ -93,9 +98,11 @@ class RemoteQueueTest {
         durationMs = 600_000,
     )
 
+    private lateinit var repo: TargetsRepository
+
     private fun show(state: TargetState): Pi {
         val pi = Pi(listOf(state))
-        val repo = TargetsRepository(
+        repo = TargetsRepository(
             pi,
             { Requester("me", "My phone") },
             InMemoryTargetColours(),
@@ -270,9 +277,73 @@ class RemoteQueueTest {
         )
     }
 
+    private fun longQueue(playingAt: Int): TargetState {
+        val entries = (0 until LONG_QUEUE).map { index ->
+            val group = if (index in EARLY_GROUP) "g1" else null
+            TargetEntry(item("e$index", "Episode $index"), groupId = group, groupTitle = group?.let { "Season one" })
+        }
+        return tv.copy(entries = entries, at = playingAt)
+    }
+
+    @Test
+    fun theTargetButtonScrollsTheRemoteQueueToThePlayingRowAndSendsTheTargetNothing() {
+        val pi = show(longQueue(playingAt = FAR))
+        compose.onAllNodesWithTag("$REMOTE_ROW_TAG-$FAR").assertCountEquals(0)
+
+        compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        Thread.sleep(SETTLE_MS)
+        assertTrue("the jump button sent ${pi.controls}", pi.controls.isEmpty())
+    }
+
+    @Test
+    fun theTargetButtonWorksAgainAfterYouScrollAway() {
+        show(longQueue(playingAt = FAR))
+        compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(REMOTE_LIST_TAG).performScrollToIndex(0)
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("$REMOTE_ROW_TAG-$FAR").assertCountEquals(0)
+
+        compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTargetButtonFollowsTheTargetsNewPlayingItem() {
+        val pi = show(longQueue(playingAt = 5))
+        pi.targets = listOf(longQueue(playingAt = FAR))
+        runBlocking { repo.refresh("test") }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+    }
+
+    @Test
+    fun aQueueWithNothingPlayingOffersNoTargetButton() {
+        show(longQueue(playingAt = -1))
+        compose.onAllNodesWithTag(JUMP_TO_PLAYING_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun aTargetWithNoQueueOffersNoTargetButton() {
+        show(tv.copy(entries = emptyList(), at = -1, playing = false))
+        compose.onAllNodesWithTag(JUMP_TO_PLAYING_TAG).assertCountEquals(0)
+    }
+
     private fun text(id: Int): String = context.getString(id)
 
     private companion object {
+        const val LONG_QUEUE = 80
+        const val FAR = 60
+        val EARLY_GROUP = 2..9
         const val WAIT_MS = 10_000L
         const val SETTLE_MS = 600L
         const val MAX_CARD_SHARE = 0.5

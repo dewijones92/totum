@@ -2,7 +2,7 @@
 title: The selected device owns the dock's now-playing bar on every tab, and its remote page is one scrolling list with a compact card on top
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # 180. The selected device owns the dock's now-playing bar on every tab, and its remote page is one scrolling list with a compact card on top
@@ -157,4 +157,34 @@ different colours"*, and, on 27 Nov, that the device in use should be obvious at
   phone chip after five drags, which only held because that chip ended 1.5 dp above the row's bottom edge while the header was left
   20 dp tall (the 50 dp lg chip beside it already showed that sliver); with the chips all 50 dp the sliver of the phone chip is 3 px, so
   it now asserts that less than a quarter of the chip is still visible.
+
+## Amended 2026-12-02: the remote page has the phone's 🎯, in a slim header row
+
+Dewi, 2 Dec 2026: *"the Target icon that skips to the current playing item within the queue? Yeah that's not within other cues and
+it should be."* The phone's Queue has ⌖ (jump to what's playing, ADR 61's row arithmetic in `playingRowIndex`); a device's remote page
+had none, so on a long queue the playing item was a scroll away with no way back.
+
+- **One helper, two queues.** `rememberJumpToPlayingRow` and `LazyListState.jumpTo` (`QueueJump.kt`) take where the playing row is
+  (`PlayingSpot(row, key)`) and a name for the queue; the phone's `rememberJumpToPlaying` supplies its spot (after expanding the
+  playing item's collapsed group) and the remote's `rememberJumpToPlayingOnTarget` supplies its own. The button is the same
+  `JumpToPlayingButton`, so the icon, its description and its `queue-jump-to-playing` tag are the phone's.
+- **Scroll only.** The jump moves the list and sends the target nothing: a JUMP restarts the item (ADR 158, "The remote panel seeks").
+  The row is `REMOTE_ITEMS_ABOVE_ENTRIES` (the card, the Controls row and the "Up next" heading) plus the entry's position, since a
+  group's heading is drawn inside its first entry's list item; the list then settles on the entry by its key
+  (`remoteRowKey`, the key the list itself gives each entry, so an item queued twice is told apart).
+- **Where it sits.** The phone's button is in its header. The remote page has no header (the card is the first list item), so a slim
+  row above the list holds the button at the right, with the phone's end padding, and slides away on scrolling down and back on
+  scrolling up through `scrollsAway()` (ADR 198), so the button is always one scroll-up away however far down the list is. It is
+  drawn only while the cursor is on an entry. It is not placed on the "Up next" heading, which is a list item and would scroll off
+  with the rows, the very case the button is for.
+- **Logged**, with the queue named: `jump asked on target <id>: playing entry N of M; scrolling only, nothing is sent to the target`,
+  then `jumped to the playing item on target <id> (the jump button): row R key=<item>#<N>, found at F`, or `no playing item to jump
+  to on target <id>` when the cursor is off the queue. The phone's lines now say `on this phone`.
+- **No per-tick work (ADR 61).** The poll rebuilds the page every 2 to 3 s as before; the button's callback is remembered and reads the
+  latest state through `rememberUpdatedState`, and nothing is keyed on the position.
+- **Not built, for Dewi to say:** the phone also jumps by itself each time the Queue tab opens. The remote page does not: it opens on
+  its card, which is what this ADR designed it to show first. Recorded in [ADR 108](0108-consistent-everywhere-and-its-recorded-exceptions.md).
+- Tests: `RemotePlayingSpotTest` (the row arithmetic and the key, seen red against a zero offset), instrumented `RemoteQueueTest`
+  (the button lands the playing row on screen from far down a long grouped queue and sends the target no action, works again after
+  scrolling away, follows the target's new playing item after a poll, and is absent with an empty queue or no cursor).
 

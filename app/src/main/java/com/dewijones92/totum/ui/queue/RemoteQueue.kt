@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -95,52 +96,60 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
         return
     }
     var controlsOpen by rememberSaveable(id) { mutableStateOf(false) }
-    LazyColumn(modifier = modifier.fillMaxWidth().testTag(REMOTE_LIST_TAG)) {
-        item(key = "now-playing") { RemoteNowPlaying(targets, state, colour) }
-        item(key = "controls") {
-            RemoteControls(targets, state, colourValue, open = controlsOpen) {
-                Diag.log("targets", "${state.target.id}: the remote's controls are now ${if (it) "open" else "closed"}")
-                controlsOpen = it
-            }
-        }
-        if (state.entries.isEmpty()) {
-            item(key = "empty") {
-                EmptyState(
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
-                    headline = stringResource(R.string.target_empty_headline, state.target.label),
-                    supportingText = stringResource(R.string.target_empty_hint),
-                    modifier = Modifier.heightIn(min = EMPTY_MIN_HEIGHT),
-                )
-            }
-        } else {
-            item(key = "queue-heading") {
-                Text(
-                    stringResource(R.string.target_queue_heading, state.target.label, state.entries.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
-                        .testTag(REMOTE_QUEUE_HEADING_TAG),
-                )
-            }
-            itemsIndexed(state.entries, key = { index, entry -> "${entry.item.itemId}#$index" }) { index, entry ->
-                val previous = state.entries.getOrNull(index - 1)
-                val group = entry.groupId
-                if (group != null && group != previous?.groupId) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
-                    ) {
-                        Box(Modifier.size(GROUP_DOT).background(colour, CircleShape))
-                        Text(
-                            text = entry.groupTitle ?: group,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
+    val listState = rememberLazyListState()
+    val jump = rememberJumpToPlayingOnTarget(listState, state)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (state.at in state.entries.indices) RemoteQueueHeader(jump)
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().testTag(REMOTE_LIST_TAG)) {
+            item(key = "now-playing") { RemoteNowPlaying(targets, state, colour) }
+            item(key = "controls") {
+                RemoteControls(targets, state, colourValue, open = controlsOpen) {
+                    Diag.log(
+                        "targets",
+                        "${state.target.id}: the remote's controls are now ${if (it) "open" else "closed"}",
+                    )
+                    controlsOpen = it
                 }
-                val playing = index == state.at
-                RemoteRow(targets, state.target.id, index, entry, playing = playing, deckPlaying = state.playing)
+            }
+            if (state.entries.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        headline = stringResource(R.string.target_empty_headline, state.target.label),
+                        supportingText = stringResource(R.string.target_empty_hint),
+                        modifier = Modifier.heightIn(min = EMPTY_MIN_HEIGHT),
+                    )
+                }
+            } else {
+                item(key = "queue-heading") {
+                    Text(
+                        stringResource(R.string.target_queue_heading, state.target.label, state.entries.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+                            .testTag(REMOTE_QUEUE_HEADING_TAG),
+                    )
+                }
+                itemsIndexed(state.entries, key = { index, entry -> remoteRowKey(entry, index) }) { index, entry ->
+                    val previous = state.entries.getOrNull(index - 1)
+                    val group = entry.groupId
+                    if (group != null && group != previous?.groupId) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
+                        ) {
+                            Box(Modifier.size(GROUP_DOT).background(colour, CircleShape))
+                            Text(
+                                text = entry.groupTitle ?: group,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                    val playing = index == state.at
+                    RemoteRow(targets, state.target.id, index, entry, playing = playing, deckPlaying = state.playing)
+                }
             }
         }
     }

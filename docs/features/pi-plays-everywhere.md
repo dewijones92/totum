@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -67,6 +67,9 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
 - **A target's queue is the same list.** The same `MediaItemRow`, group headings, jump (tap), remove (menu) as the
   phone's own queue; above it what plays, the position, ⏮ ⏯ ⏭ ⏹️, a volume slider, ✂️ Skip silences and 🔊 Boost (the
   phone's own processing, run on the Pi), and 🎨 Colour. Each row says "➕ Added by …" when the phone that added it is known.
+  **The ⌖ jump to what's playing is there too** (2026-12-02, ADR 180): the phone's own button and helper, in a slim row above the
+  list that slides away on scrolling down. It scrolls only and sends the target nothing; it is absent when the queue is empty or
+  the cursor is off it.
 - **Where taps go.** While a remote chip is selected, Play, Add to queue, Play next, Shuffle all and the rest queue on
   that target, not on the phone. 📱 This phone puts everything back, and so does leaving the Queue tab. Kid TV, kid-locked
   shortcuts and the Shorts reel always play on the phone. Every send shows in the progress strip

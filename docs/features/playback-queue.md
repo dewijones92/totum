@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-11-29
+updated: 2026-12-02
 ---
 
 # Playback queue
@@ -140,7 +140,14 @@ Dewi asked for a button to scroll the queue to the playing item, and one to coll
 ⌖ (jump), which also runs each time the Queue tab opens, and a collapse-all / expand-all toggle shown when the queue
 has groups. Jumping expands the playing item's group if it is collapsed, scrolls to the row the list draws for it
 (`playingRowIndex`, taken from `queueRows` itself), then settles on the row by its key. The collapsed set now lives
-above the header, so the toggle and the list share it. Logged: `jumped to the playing item (…): row N, found at M`.
+above the header, so the toggle and the list share it. Logged: `jumped to the playing item on this phone (…): row N key=…, found at M`.
+
+**A device's queue has the same button (2026-12-02, [ADR 180](../adr/0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended).**
+Dewi: *"the Target icon that skips to the current playing item within the queue? Yeah that's not within other cues and it should
+be."* The remote page of a Pi target (speaker, TV, Chromecast, DLNA, AirPlay, Kodi, Jellyfin app, browser: they all share it) shows
+the same ⌖ at the right of a slim row above its list, which slides away on scrolling down and returns on scrolling up. It only
+scrolls (a jump sent to the target would restart the item) and logs `jumped to the playing item on target <id> (…)`. The phone's
+jump when the tab opens is not repeated there: the remote page opens on its card ([ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)).
 
 > 🐛 **The playing item vanished in a collapsed group. Fixed 2026-10-31.** Report 20261031T073503-745b9438 (v0.1.778):
 > *"it says … added by you, but there's nothing there. It plays the wrong thing … the Matrix film isn't visible"*. A

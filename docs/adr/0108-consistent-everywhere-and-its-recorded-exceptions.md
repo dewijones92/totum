@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -198,7 +198,11 @@ Recorded exceptions from that pass:
   and a view-only sort in the player would show an order the player will not follow.
 - **The back and forward list is in play order, newest first, with a filter and no sort**, for the same reason: it is a
   history, and its order is what back and forward walk.
-- **The Pi target's remote queue is not covered here** (the targets builder owns it).
+- **The Pi target's remote queue is not covered here** (the targets builder owns it). One difference closed 2026-12-02: the 🎯
+  jump to what's playing is now on the remote page too, through the phone's own helper and button
+  ([ADR 180](0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended). One difference
+  left, awaiting Dewi's word: the phone's queue also jumps to the playing item by itself when the tab opens, and the remote page
+  opens on its card instead.
 - **An album's tracks sort like any list, and keep their album number** (`3.`) whatever the order shown.
 - **The group edit sheet only offers channels you are subscribed to on the account.** A channel you do not follow joins a
   group from its own page or from "Add channel to group" in any item's menu.
