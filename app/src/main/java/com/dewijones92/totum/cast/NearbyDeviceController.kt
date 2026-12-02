@@ -21,6 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+data class NearbyProtocolChoice(
+    val device: DiscoveredDevice,
+    val options: List<DiscoveredDevice>,
+    val pendingItem: PlayableItem?,
+)
+
 sealed interface AirPlayPairingUiState {
     val device: DiscoveredDevice
 
@@ -67,6 +73,9 @@ class NearbyDeviceController(
     private val _pairingState = MutableStateFlow<AirPlayPairingUiState?>(null)
     val pairingState: StateFlow<AirPlayPairingUiState?> = _pairingState.asStateFlow()
 
+    private val _protocolChoiceState = MutableStateFlow<NearbyProtocolChoice?>(null)
+    val protocolChoiceState: StateFlow<NearbyProtocolChoice?> = _protocolChoiceState.asStateFlow()
+
     @Volatile
     private var activeSession: AirPlayPairingHandle? = null
 
@@ -81,7 +90,7 @@ class NearbyDeviceController(
     }
 
     fun connect(device: DiscoveredDevice) {
-        connectInternal(device, pendingItem = null)
+        selectOrConnect(device, pendingItem = null)
     }
 
     fun playItemOnNearby(item: MediaItem, device: DiscoveredDevice) {
@@ -90,7 +99,41 @@ class NearbyDeviceController(
             Diag.warn(TAG, "dewidebug nearby playItemOnNearby skipped: \"${item.title}\" is not playable")
             return
         }
-        connectInternal(device, pendingItem = playable)
+        selectOrConnect(device, pendingItem = playable)
+    }
+
+    fun chooseProtocol(option: DiscoveredDevice) {
+        val pending = _protocolChoiceState.value?.pendingItem
+        _protocolChoiceState.value = null
+        connectInternal(option.copy(alternatives = emptyList()), pendingItem = pending)
+    }
+
+    fun dismissProtocolChoice() {
+        if (_protocolChoiceState.value != null) {
+            Diag.log(
+                TAG,
+                "dewidebug nearby protocol chooser dismissed for \"${_protocolChoiceState.value?.device?.name}\"",
+            )
+            _protocolChoiceState.value = null
+        }
+    }
+
+    private fun selectOrConnect(device: DiscoveredDevice, pendingItem: PlayableItem?) {
+        if (device.alternatives.isNotEmpty()) {
+            val options = device.allOptions
+            Diag.log(
+                TAG,
+                "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
+                    options.joinToString { it.protocol.name },
+            )
+            _protocolChoiceState.value = NearbyProtocolChoice(
+                device = device,
+                options = options,
+                pendingItem = pendingItem,
+            )
+            return
+        }
+        connectInternal(device, pendingItem = pendingItem)
     }
 
     fun submitPin(pin: String) {

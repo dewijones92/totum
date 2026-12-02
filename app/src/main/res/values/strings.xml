@@ -1520,6 +1520,10 @@
     <string name="nearby_protocol_airplay">AirPlay</string>
     <string name="nearby_protocol_airplay_pair">AirPlay · Pair with PIN</string>
     <string name="nearby_back_to_phone">📱 Back to phone</string>
+    <string name="nearby_chooser_title">Cast to %1$s</string>
+    <string name="nearby_chooser_body">This device supports multiple cast protocols. Choose how to connect:</string>
+    <string name="nearby_chooser_recommended">Recommended</string>
+    <string name="nearby_chooser_cancel">Cancel</string>
     <string name="airplay_pin_title">🔢 Enter the PIN shown on %1$s</string>
     <string name="airplay_pin_label">PIN</string>
     <string name="airplay_pin_starting">⏳ Asking %1$s for a PIN…</string>

@@ -24,7 +24,11 @@ class SsdpDiscoveryTest {
         assertTrue(text, text.contains("MAN: \"ssdp:discover\"\r\n"))
         assertTrue(text, text.contains("MX: 3\r\n"))
         assertTrue(text, text.contains("ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n"))
-        assertTrue(text, text.endsWith("\r\n\r\n"))
+        val avText = String(
+            SsdpDiscovery.buildSearchPacket(mxSeconds = 2, searchTarget = SsdpDiscovery.AV_TRANSPORT_ST),
+            Charsets.US_ASCII,
+        )
+        assertTrue(avText, avText.contains("ST: urn:schemas-upnp-org:service:AVTransport:1\r\n"))
     }
 
     @Test

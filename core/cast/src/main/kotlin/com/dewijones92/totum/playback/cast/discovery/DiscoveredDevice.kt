@@ -18,4 +18,8 @@ public data class DiscoveredDevice(
     public val deviceId: String? = null,
     public val requiresPairing: Boolean = false,
     public val routeId: String? = null,
-)
+    public val alternatives: List<DiscoveredDevice> = emptyList(),
+) {
+    public val allOptions: List<DiscoveredDevice>
+        get() = listOf(this.copy(alternatives = emptyList())) + alternatives
+}

@@ -374,4 +374,68 @@ class NearbyDeviceControllerTest {
         )
         assertEquals(listOf("Guest Kodi"), merged.map { it.name })
     }
+
+    @Test
+    fun `tapping multi-protocol device opens chooser and choosing an option connects via that protocol`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val multi = chromecast.copy(
+            name = "Hotel LG TV",
+            alternatives = listOf(airplayUnpaired, dlna.copy(name = "Hotel LG TV")),
+        )
+        val scanner = EmptyNearbyScanner(listOf(multi))
+        val playback = FakePlaybackController()
+        val played = mutableListOf<PlayableItem>()
+        val controller = NearbyDeviceController(
+            scanner = scanner,
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = { played += it },
+            scope = this,
+            ioDispatcher = dispatcher,
+        )
+
+        controller.playItemOnNearby(sampleItem, multi)
+        advanceUntilIdle()
+
+        val choice = controller.protocolChoiceState.value
+        assertNotNull(choice)
+        assertEquals(
+            listOf(DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.AIRPLAY, DiscoveredProtocol.DLNA),
+            choice!!.options.map { it.protocol },
+        )
+        assertTrue(playback.nearbyConnects.isEmpty())
+        assertTrue(scanner.selectedRoutes.isEmpty())
+
+        controller.chooseProtocol(choice.options[2])
+        advanceUntilIdle()
+
+        assertNull(controller.protocolChoiceState.value)
+        assertEquals(1, playback.nearbyConnects.size)
+        assertEquals(DiscoveredProtocol.DLNA, playback.nearbyConnects.single().first.protocol)
+        assertEquals(listOf(sampleItem.id), played.map { it.item.id })
+    }
+
+    @Test
+    fun `dismissing multi-protocol chooser clears state without connecting`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val multi = chromecast.copy(alternatives = listOf(dlna))
+        val playback = FakePlaybackController()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(multi)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = dispatcher,
+        )
+
+        controller.connect(multi)
+        assertNotNull(controller.protocolChoiceState.value)
+
+        controller.dismissProtocolChoice()
+        assertNull(controller.protocolChoiceState.value)
+        assertTrue(playback.nearbyConnects.isEmpty())
+    }
 }

@@ -50,18 +50,21 @@ public object NearbyDeduplicator {
         }
 
         return byHost.values.map { group ->
-            if (group.size == 1) {
-                group.single()
-            } else {
-                val winner = group.minBy { PRIORITY[it.protocol] ?: Int.MAX_VALUE }
-                val dropped = group.filter { it !== winner }.joinToString { it.protocol.name }
+            val ordered = group
+                .sortedBy { PRIORITY[it.protocol] ?: Int.MAX_VALUE }
+                .distinctBy { it.protocol }
+                .map { it.copy(alternatives = emptyList()) }
+            val primary = ordered.first()
+            val others = ordered.drop(1)
+            if (others.isNotEmpty()) {
+                val alts = others.joinToString { it.protocol.name }
                 Diag.log(
                     TAG,
-                    "dewidebug dedup merged ${group.size} protocols on ${winner.host} " +
-                        "(\"${winner.name}\"): chose ${winner.protocol.name}, dropped [$dropped]",
+                    "dewidebug dedup grouped ${ordered.size} protocols on ${primary.host} " +
+                        "(\"${primary.name}\"): primary=${primary.protocol.name}, alternatives=[$alts]",
                 )
-                winner
             }
+            primary.copy(alternatives = others)
         }
     }
 

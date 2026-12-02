@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -81,7 +82,9 @@ class AndroidNearbyScanner(
     homeTargets: StateFlow<List<TargetState>>,
     atHome: StateFlow<Boolean>,
     scope: CoroutineScope,
-    private val ssdpScan: () -> List<DiscoveredDevice> = { SsdpDiscovery.scan() },
+    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
+        SsdpDiscovery.scan(bindInterface = iface)
+    },
 ) : NearbyScanner {
 
     private val appContext = context.applicationContext
@@ -388,8 +391,9 @@ class AndroidNearbyScanner(
         }.onFailure { err ->
             Diag.warn(TAG, "dewidebug nearby MulticastLock acquire failed: ${err.message}")
         }.getOrNull()
+        val wifiIface = findActiveWifiInterface(appContext)
         return try {
-            runCatching { ssdpScan() }.onFailure { err ->
+            runCatching { ssdpScan(wifiIface) }.onFailure { err ->
                 Diag.warn(TAG, "dewidebug nearby SSDP scan threw: ${err.message}", err)
             }.getOrDefault(emptyList())
         } finally {
@@ -397,6 +401,19 @@ class AndroidNearbyScanner(
                 if (lock?.isHeld == true) lock.release()
             }
         }
+    }
+
+    private fun findActiveWifiInterface(context: Context): NetworkInterface? {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val wifiName = runCatching {
+            cm.allNetworks.firstNotNullOfOrNull { net ->
+                val caps = cm.getNetworkCapabilities(net)
+                val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                if (isWifi) cm.getLinkProperties(net)?.interfaceName else null
+            }
+        }.getOrNull() ?: return null
+        return runCatching { NetworkInterface.getByName(wifiName) }.getOrNull()
     }
 
     companion object {

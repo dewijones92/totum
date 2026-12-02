@@ -90,7 +90,7 @@ class NearbyRuntimeSmokeTest {
                 homeTargets = MutableStateFlow(emptyList()),
                 atHome = MutableStateFlow(false),
                 scope = scope,
-                ssdpScan = { emptyList() },
+                ssdpScan = { _ -> emptyList() },
             )
             runBlocking {
                 withTimeout(5_000L) {

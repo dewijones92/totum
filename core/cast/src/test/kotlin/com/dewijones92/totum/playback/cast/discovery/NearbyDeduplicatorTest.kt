@@ -57,5 +57,15 @@ class NearbyDeduplicatorTest {
             ),
             result.map { it.id to it.protocol },
         )
+        assertEquals(
+            listOf(DiscoveredProtocol.AIRPLAY, DiscoveredProtocol.DLNA),
+            result[0].alternatives.map { it.protocol },
+        )
+        assertEquals(
+            listOf(DiscoveredProtocol.CHROMECAST, DiscoveredProtocol.AIRPLAY, DiscoveredProtocol.DLNA),
+            result[0].allOptions.map { it.protocol },
+        )
+        assertEquals(listOf(DiscoveredProtocol.DLNA), result[1].alternatives.map { it.protocol })
+        assertEquals(emptyList<DiscoveredDevice>(), result[2].alternatives)
     }
 }

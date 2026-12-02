@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -16,7 +17,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -77,14 +81,82 @@ internal fun CastVpnWarningCard(device: String?, modifier: Modifier = Modifier) 
 }
 
 @Composable
-internal fun nearbyProtocolHint(device: DiscoveredDevice, isPaired: Boolean): String = when (device.protocol) {
-    DiscoveredProtocol.CHROMECAST -> stringResource(R.string.nearby_protocol_chromecast)
-    DiscoveredProtocol.DLNA -> stringResource(R.string.nearby_protocol_dlna)
-    DiscoveredProtocol.AIRPLAY -> if (!device.requiresPairing || isPaired) {
-        stringResource(R.string.nearby_protocol_airplay)
-    } else {
-        stringResource(R.string.nearby_protocol_airplay_pair)
+internal fun nearbySingleProtocolHint(device: DiscoveredDevice, isPaired: Boolean): String =
+    when (device.protocol) {
+        DiscoveredProtocol.CHROMECAST -> stringResource(R.string.nearby_protocol_chromecast)
+        DiscoveredProtocol.DLNA -> stringResource(R.string.nearby_protocol_dlna)
+        DiscoveredProtocol.AIRPLAY -> if (!device.requiresPairing || isPaired) {
+            stringResource(R.string.nearby_protocol_airplay)
+        } else {
+            stringResource(R.string.nearby_protocol_airplay_pair)
+        }
     }
+
+@Composable
+internal fun nearbyProtocolHint(device: DiscoveredDevice, isPaired: Boolean): String {
+    if (device.alternatives.isEmpty()) return nearbySingleProtocolHint(device, isPaired)
+    val labels = device.allOptions.map { option ->
+        when (option.protocol) {
+            DiscoveredProtocol.CHROMECAST -> stringResource(R.string.nearby_protocol_chromecast)
+            DiscoveredProtocol.DLNA -> stringResource(R.string.nearby_protocol_dlna)
+            DiscoveredProtocol.AIRPLAY -> stringResource(R.string.nearby_protocol_airplay)
+        }
+    }
+    return labels.joinToString(" · ")
+}
+
+@Composable
+fun NearbyProtocolChooserDialog(controller: NearbyDeviceController) {
+    val choice by controller.protocolChoiceState.collectAsStateWithLifecycle()
+    val current = choice ?: return
+    AlertDialog(
+        onDismissRequest = controller::dismissProtocolChoice,
+        modifier = Modifier.testTag(NEARBY_CHOOSER_DIALOG_TAG),
+        title = { Text(stringResource(R.string.nearby_chooser_title, current.device.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.nearby_chooser_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                current.options.forEachIndexed { index, option ->
+                    val label = nearbySingleProtocolHint(option, controller.isPaired(option))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        tonalElevation = if (index == 0) 3.dp else 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(NEARBY_CHOOSER_OPTION_PREFIX + option.protocol.name.lowercase())
+                            .clickable { controller.chooseProtocol(option) },
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
+                            )
+                            if (index == 0) {
+                                Text(
+                                    text = stringResource(R.string.nearby_chooser_recommended),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = controller::dismissProtocolChoice,
+                modifier = Modifier.testTag(NEARBY_CHOOSER_CANCEL_TAG),
+            ) {
+                Text(stringResource(R.string.nearby_chooser_cancel))
+            }
+        },
+    )
 }
 
 @Suppress("LongParameterList")
@@ -190,3 +262,6 @@ const val NEARBY_HEADER_TAG: String = "play-on-nearby-header"
 const val NEARBY_OPTION_PREFIX: String = "play-on-nearby-"
 const val CAST_VPN_BANNER_TAG: String = "cast-vpn-banner"
 const val CAST_VPN_SETTINGS_TAG: String = "cast-vpn-settings"
+const val NEARBY_CHOOSER_DIALOG_TAG: String = "nearby-protocol-chooser"
+const val NEARBY_CHOOSER_OPTION_PREFIX: String = "nearby-protocol-option-"
+const val NEARBY_CHOOSER_CANCEL_TAG: String = "nearby-protocol-cancel"

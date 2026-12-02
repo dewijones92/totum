@@ -9,6 +9,8 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.MulticastSocket
+import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URI
 
@@ -23,23 +25,29 @@ public object SsdpDiscovery {
     public const val MULTICAST_HOST: String = "239.255.255.250"
     public const val MULTICAST_PORT: Int = 1900
     public const val MEDIA_RENDERER_ST: String = "urn:schemas-upnp-org:device:MediaRenderer:1"
+    public const val AV_TRANSPORT_ST: String = "urn:schemas-upnp-org:service:AVTransport:1"
 
+    private val SEARCH_TARGETS: List<String> = listOf(MEDIA_RENDERER_ST, AV_TRANSPORT_ST)
     private const val TAG = "cast-discovery"
     private const val DEFAULT_MX_SECONDS = 2
     private const val DEFAULT_TIMEOUT_MS = 2_500L
     private const val SOCKET_STEP_MS = 250
     private const val BUFFER_BYTES = 4_096
     private const val DEFAULT_HTTP_PORT = 80
+    private const val MULTICAST_TTL = 2
     private val HTTP_OK = 200..299
 
-    public fun buildSearchPacket(mxSeconds: Int = DEFAULT_MX_SECONDS): ByteArray {
+    public fun buildSearchPacket(
+        mxSeconds: Int = DEFAULT_MX_SECONDS,
+        searchTarget: String = MEDIA_RENDERER_ST,
+    ): ByteArray {
         val mx = mxSeconds.coerceAtLeast(1)
         val packet = buildString {
             append("M-SEARCH * HTTP/1.1\r\n")
             append("HOST: $MULTICAST_HOST:$MULTICAST_PORT\r\n")
             append("MAN: \"ssdp:discover\"\r\n")
             append("MX: $mx\r\n")
-            append("ST: $MEDIA_RENDERER_ST\r\n")
+            append("ST: $searchTarget\r\n")
             append("\r\n")
         }
         return packet.toByteArray(Charsets.US_ASCII)
@@ -70,10 +78,12 @@ public object SsdpDiscovery {
     public fun scan(
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         http: UpnpHttp = JdkUpnpHttp(),
+        bindInterface: NetworkInterface? = null,
     ): List<DiscoveredDevice> = scanTarget(
         target = InetSocketAddress(InetAddress.getByName(MULTICAST_HOST), MULTICAST_PORT),
         timeoutMs = timeoutMs,
         http = http,
+        bindInterface = bindInterface,
     )
 
     internal fun scanTarget(
@@ -81,13 +91,20 @@ public object SsdpDiscovery {
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         http: UpnpHttp = JdkUpnpHttp(),
         mxSeconds: Int = DEFAULT_MX_SECONDS,
+        bindInterface: NetworkInterface? = null,
     ): List<DiscoveredDevice> {
         val locations = linkedMapOf<String, SsdpLocation>()
-        Diag.log(TAG, "dewidebug SSDP scan start target=${target.hostString}:${target.port} timeoutMs=$timeoutMs")
+        Diag.log(
+            TAG,
+            "dewidebug SSDP scan start target=${target.hostString}:${target.port} " +
+                "iface=${bindInterface?.name ?: "default"} timeoutMs=$timeoutMs",
+        )
         try {
-            DatagramSocket().use { socket ->
-                val payload = buildSearchPacket(mxSeconds)
-                socket.send(DatagramPacket(payload, payload.size, target))
+            openSocket(bindInterface).use { socket ->
+                for (st in SEARCH_TARGETS) {
+                    val payload = buildSearchPacket(mxSeconds, searchTarget = st)
+                    socket.send(DatagramPacket(payload, payload.size, target))
+                }
                 val deadline = System.currentTimeMillis() + timeoutMs.coerceAtLeast(0L)
                 collectReplies(socket, deadline, locations)
             }
@@ -100,6 +117,18 @@ public object SsdpDiscovery {
             "dewidebug SSDP scan finished: ${locations.size} location(s), ${devices.size} AVTransport renderer(s)",
         )
         return devices
+    }
+
+    private fun openSocket(bindInterface: NetworkInterface?): DatagramSocket {
+        if (bindInterface == null) return DatagramSocket()
+        return runCatching {
+            MulticastSocket().apply {
+                networkInterface = bindInterface
+                timeToLive = MULTICAST_TTL
+            }
+        }.onFailure { err ->
+            Diag.warn(TAG, "dewidebug SSDP failed to bind multicast to ${bindInterface.name}: ${err.message}")
+        }.getOrElse { DatagramSocket() }
     }
 
     private fun collectReplies(
