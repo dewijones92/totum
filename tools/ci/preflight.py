@@ -30,6 +30,9 @@ Checks, cheapest first:
     `>>>>>>> `). One slipped into docs/adr/_index.md on 2026-11-27 and nothing in the Gradle gate reads
     markdown. The Python suites of check 6 are discovered, including `server/**/*_test.py` and
     `tools/handoff/**/test_*.py`, so a nested suite is not skipped.
+11. Releases follow the two channels of ADR 202: every `gh release create` is `--prerelease --latest=false`,
+    anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
+    and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
 """
 import fnmatch
 import pathlib
@@ -449,6 +452,57 @@ def check_instrumented_test_names_dex() -> int:
     return problems
 
 
+RELEASE_CREATE = re.compile(r"gh release create")
+RELEASE_EDIT = re.compile(r"gh release edit|make_latest")
+PROMOTE_SCRIPT = "promote-release.py"
+
+
+def release_channel_problems(workflow: dict) -> list[str]:
+    problems = []
+    jobs = workflow.get("jobs") or {}
+    for job_name, job in jobs.items():
+        for step in job.get("steps") or []:
+            body = step.get("run") or ""
+            label = f"{job_name}: step {step.get('name', '<unnamed>')!r}"
+            if RELEASE_CREATE.search(body):
+                if not re.search(r"--prerelease(?!=false)", body):
+                    problems.append(f"{label} creates a release without --prerelease, so it would skip the canary channel")
+                if "--latest=false" not in body:
+                    problems.append(f"{label} creates a release without --latest=false")
+            if RELEASE_EDIT.search(body):
+                if not re.search(r"--prerelease|prerelease=", body):
+                    problems.append(f"{label} edits a release without setting prerelease explicitly")
+                if not re.search(r"--latest|make_latest=", body):
+                    problems.append(f"{label} edits a release without setting make_latest explicitly")
+                if "outputs.promote" not in str(step.get("if", "")):
+                    problems.append(f"{label} changes Latest without checking the decision in steps.<id>.outputs.promote")
+    for job_name, job in jobs.items():
+        if not any(PROMOTE_SCRIPT in (step.get("run") or "") for step in job.get("steps") or []):
+            continue
+        others = {name for name in jobs if name != job_name}
+        needs = job.get("needs") or []
+        needs = {needs} if isinstance(needs, str) else set(needs)
+        if others - needs:
+            problems.append(f"{job_name} must need every other job so a new job gates promotion; missing {sorted(others - needs)}")
+        condition = str(job.get("if", ""))
+        if "always()" in condition:
+            problems.append(f"{job_name} uses always(), which also runs it when the workflow is cancelled; use !cancelled()")
+        if "!cancelled()" not in condition:
+            problems.append(f"{job_name} must start with !cancelled() so a cancelled run never promotes")
+        if "github.event_name == 'push'" not in condition or "refs/heads/main" not in condition:
+            problems.append(f"{job_name} must be limited to a push to main, as the release is")
+    return problems
+
+
+def check_release_channels(workflow: dict) -> int:
+    problems = release_channel_problems(workflow)
+    for message in problems:
+        fail(message)
+    if not problems:
+        print("  ok: releases are published as prereleases and promoted only by the gated promote job")
+    return len(problems)
+
+
 COMPOSE_RULE = re.compile(r"\bcreate(?:Android)?ComposeRule\b")
 WORKER_DISPATCHER = re.compile(r"\bDispatchers\.(?:Default|IO)\b")
 
@@ -560,6 +614,7 @@ def main() -> int:
     problems += check_python_tests()
     problems += check_no_cross_line_variables(workflow)
     problems += check_shell_syntax(workflow)
+    problems += check_release_channels(workflow)
     problems += check_text_wraps_instead_of_truncating()
     problems += check_instrumented_test_names_dex()
     problems += check_compose_tests_stay_on_the_main_thread()

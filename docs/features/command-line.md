@@ -3,7 +3,7 @@ title: Totum on the command line
 kind: feature
 status: shipped
 area: cli
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # `totum "jazz live stream"`
@@ -35,7 +35,9 @@ Uninstalling is deleting those two paths. The raw archive is still published as
 `totum-cli.tar.gz` for anyone who would rather do it themselves.
 
 Same release as the APK, same version number, same commit — so the CLI and the phone are
-provably the same code. Needs Java 17+, `python3` with `yt-dlp`, and `mpv`, `vlc` or `ffplay`.
+provably the same code. The one-liner installs from the repo's Latest, the stable channel
+([ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md)):
+a build that has not yet passed the emulator tests is a prerelease and is not offered. Needs Java 17+, `python3` with `yt-dlp`, and `mpv`, `vlc` or `ffplay`.
 
 ### Two details in the installer that matter
 

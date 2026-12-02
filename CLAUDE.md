@@ -37,8 +37,8 @@ are Totum's; 5 and 7 bind both apps.
    lock hold (another builder's install between them fails the test falsely).
 3. **Never re-run an older `main` CI run while one is in flight**: `ci.yml` sets `concurrency: cancel-in-progress`, so it
    *cancels the current one*, and the tip run is what publishes the APK; a spuriously failed old run is proved by the newer
-   commit, the tip being a superset. The release is published when the build job ("Quality gates + build", ~17-19 min)
-   ends, so **pushes closer together than that release nothing**: leave ~20 min between pushes, or batch commits into one
+   commit, the tip being a superset. The release (a prerelease, promoted to Latest only if the whole run passes: ADR 202)
+   is published when the build job ("Quality gates + build", ~17-19 min) ends, so **pushes closer together than that release nothing**: leave ~20 min between pushes, or batch commits into one
    push. Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate** (at most 4 in flight, back-off on a 429 or a "not a bot" refusal),
    on the phone, the Pi and the CLI: "Be a polite client to YouTube" below.
@@ -247,8 +247,10 @@ Totum only:
   a new Pi path to YouTube takes it as a parameter rather than building its own client or engine.
 - **Repo, signing, releases.** Remote `github.com/dewijones92/totum` (public); the laptop's clone and the Pi's are both
   `~/code/totum`; default branch `main`, pushing to it is fine and CI must stay green (CI runs: hard stop 3). Every push to
-  main publishes a signed APK to its **own** release, tagged `v0.1.<run number>` to match `versionName`, deliberately
-  **not** a prerelease (Dewi's Obtainium reads the repo's "Latest release"); versionCode is `100 + run number`. The release
+  main publishes a signed APK to its **own** release, tagged `v0.1.<run number>` to match `versionName`, as a
+  **prerelease** (canary: the Pixel 4a's Obtainium takes prereleases); the `promote` job makes it the repo's "Latest
+  release" (stable: the Pixel 7's Obtainium, prereleases off) only when every job in its run, the emulator tests
+  included, passed and its number is higher than the current Latest's (ADR 202); versionCode is `100 + run number`. The release
   signing key lives in three places, never this repo: `/home/dewi/code/dewiuniapp-signing/`, this repo's Actions secrets
   (CI signing; write-only), and the PRIVATE `dewijones92/uniapp-signing-backup` (survives laptop loss). Those keep their
   old names on purpose: renaming anything holding release keys buys tidiness at the cost of risk.

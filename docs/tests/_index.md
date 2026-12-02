@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Testing
@@ -245,6 +245,8 @@ named in the todos.
 | Back on a podcast page returns to the list | instrumented | `:app` `BackFromPodcastPageTest` — it quit the app |
 | Show artwork parsed, inherited by episodes, filled by refresh; preview stores nothing | JVM unit | `:core:data` `RssParserTest`, `DefaultPodcastRepositoryTest` |
 | Instrumented test names are dex-safe | python | `tools/ci/preflight_dex_names_test.py` — an apostrophe fails the whole androidTest build |
+| A release is promoted to Latest only when every job passed and its number is higher than Latest's (ADR 202): green, red, cancelled, skipped or missing job results, an older run finishing after a newer one, equal, no Latest, an uncomparable Latest tag, and the command line (`promote=true\|false` written, a bad tag or unreadable results refused) | python | `tools/ci/promote_release_test.py` (23; seen red with the no-backwards guard disabled: 3 failures, `True is not false`) |
+| Releases are prereleases and only the gated `promote` job changes Latest: `gh release create` needs `--prerelease --latest=false`, a Latest change sets prerelease and make_latest and checks the decision, `promote` needs every other job, never uses `always()`, and is limited to a push to main | python + preflight | `tools/ci/preflight_release_channels_test.py` (11, one per rule plus the real `ci.yml`) and `check_release_channels` in `preflight.py`. The workflow itself is not run until pushed; its promote shell was run against a stub `gh` |
 | The shared row keeping every action through a restyle | instrumented | `:app` `MediaItemRowKeepsActionsTest` — ten screens depend on it |
 | The player keeping every control through a redesign | instrumented | `:app` `PlayerKeepsEveryControlTest` — written BEFORE the redesign, which is the whole point |
 | AVI whose MP3 is a byte stream cut across frames (zero first frame, chunks straddling frames): re-framed for the decoder, timed from the chunk its first byte arrived in, restarted at a seek, other codecs untouched; plays to the end on a device | JVM unit + instrumented | `:core:playback` `AviMp3FramingTest`, `AnAviWithMp3CutAcrossFramesPlaysTest` (fixture from `tools/avi/unaligned-mp3-avi.py`; fails with `DECODING_FAILED` without the fix) |
