@@ -3,6 +3,8 @@ package com.dewijones92.totum.video
 import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.audioLanguagePreference
+import com.dewijones92.totum.domain.PictureCeiling
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.ytdlp.MediaFormat
@@ -36,7 +38,16 @@ public data class VideoQuality(
      */
     val audio: AudioTrackTag = AudioTrackTag.Unknown,
     val alternates: List<VideoQuality> = emptyList(),
-)
+    val fps: Int? = null,
+    val lowerFrameRates: List<VideoQuality> = emptyList(),
+) {
+    val rung: PictureRung get() = PictureRung(height, fps)
+
+    val frameRateRungs: List<VideoQuality> get() = listOf(this) + lowerFrameRates
+
+    public fun under(ceiling: PictureCeiling): VideoQuality? =
+        ceiling.admits(frameRateRungs) { it.rung }.maxByOrNull { it.fps ?: 0 }
+}
 
 /**
  * What was chosen, in which language, and what else was on offer — for the resolve log.

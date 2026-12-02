@@ -1,6 +1,7 @@
 package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.PictureCeiling
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -107,6 +108,61 @@ class StreamChoicesTest {
         // Nothing is allowed, so nothing is chosen and the caller falls back to the default
         // stream — the behaviour that was there before any of this, deliberately unchanged.
         assertNull(choices.qualityFrom(ladder(720, 1080), cap = 240))
+    }
+
+    @Test
+    fun `a per-video ceiling takes the same height at 30 frames and leaves the remembered height alone`() {
+        choices.chooseHeight(1080)
+
+        val picked = choices.qualityFrom(framed(), cap = NO_CAP, ceiling = PictureCeiling(1080, 30))
+
+        assertEquals(1080, picked?.height)
+        assertEquals(30, picked?.fps)
+        assertEquals(1080, choices.height)
+    }
+
+    @Test
+    fun `a per-video ceiling at a lower height wins over the remembered height without overwriting it`() {
+        choices.chooseHeight(1080)
+
+        val picked = choices.qualityFrom(framed(), cap = NO_CAP, ceiling = PictureCeiling(720, 30))
+
+        assertEquals(720, picked?.height)
+        assertEquals(30, picked?.fps)
+        assertEquals(1080, choices.height)
+    }
+
+    @Test
+    fun `with no ceiling the full frame rate rung plays`() {
+        assertEquals(60, choices.qualityFrom(framed(), cap = NO_CAP)?.fps)
+    }
+
+    @Test
+    fun `the cap and the ceiling both apply and the lower of the two wins`() {
+        assertEquals(480, choices.qualityFrom(framed(), cap = 480, ceiling = PictureCeiling(720, 30))?.height)
+        assertEquals(720, choices.qualityFrom(framed(), cap = 1080, ceiling = PictureCeiling(720, 30))?.height)
+    }
+
+    @Test
+    fun `a ceiling below everything offered still plays the smallest rung`() {
+        assertEquals(480, choices.qualityFrom(framed(), cap = NO_CAP, ceiling = PictureCeiling(240, 30))?.height)
+    }
+
+    private fun framed(): List<VideoQuality> {
+        fun rung(height: Int, fps: Int, lower: List<VideoQuality> = emptyList()) = VideoQuality(
+            id = "$height",
+            label = "${height}p$fps",
+            height = height,
+            videoUrl = HttpUrl.of("https://cdn.test/$height/$fps"),
+            audioUrl = null,
+            fps = fps,
+            lowerFrameRates = lower,
+        )
+        return listOf(
+            rung(1080, 60, listOf(rung(1080, 30))),
+            rung(720, 60, listOf(rung(720, 30))),
+            rung(480, 30),
+        )
     }
 
     private fun ladder(vararg heights: Int) = heights.sortedDescending().map {

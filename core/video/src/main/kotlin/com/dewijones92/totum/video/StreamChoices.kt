@@ -1,6 +1,7 @@
 package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.PictureCeiling
 
 /**
  * The stream choices the user made by hand, carried on to the next video.
@@ -60,8 +61,11 @@ class StreamChoices(
      * any video without a low rung — the opposite of the request — and refusing to play at all
      * would black out a video because of a tap made an hour ago.
      */
-    fun qualityFrom(offered: List<VideoQuality>, cap: Int): VideoQuality? {
-        val allowed = offered.filter { it.height <= cap }
+    fun qualityFrom(offered: List<VideoQuality>, cap: Int, ceiling: PictureCeiling? = null): VideoQuality? {
+        val withinCap = offered.filter { it.height <= cap }
+        val allowed = ceiling?.let { held ->
+            withinCap.mapNotNull { it.under(held) }.ifEmpty { withinCap.minByOrNull { it.height }?.let(::listOf) }
+        } ?: withinCap
         val wanted = height ?: return allowed.maxByOrNull { it.height }
         return allowed.filter { it.height <= wanted }.maxByOrNull { it.height }
             ?: allowed.minByOrNull { it.height }
