@@ -92,7 +92,9 @@ These are raised with Dewi rather than built (see the report that accompanied th
   changed.
 - Adding a bulk play entry point means calling `placementChooser.ask` and `placeAll`, never `playAll` directly for a run the
   person chose.
-- The preference is not part of the backup.
+- **The remembered pick is in the backup (amended 2026-12-02).** `AppPreferences.asBackupSettings()` writes
+  `playPlacement` (the enum name) and restores it only for a known name; a backup from before it existed, or one holding a name
+  a newer build wrote, leaves the current value alone (a fresh install keeps `NOW`).
 
 ## Tests
 

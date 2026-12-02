@@ -43,7 +43,8 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
 
 - **▶️ Now** plays the run at once (today's behaviour); **⏭️ After this one** puts it behind the playing item and any Play
   next chain (the ADR 195 rule), leaving the current item to finish; **➕ End of queue** appends it. The last pick is
-  highlighted ("Last chosen") and remembered across restarts (`AppPreferences.playPlacement`), but every choice is offered.
+  highlighted ("Last chosen") and remembered across restarts (`AppPreferences.playPlacement`) and in the settings backup
+  (`playPlacement`; an older backup without it restores fine and keeps Now), but every choice is offered.
 - **On a Pi target** the placement is sent as `QueueMode` PLAY, NEXT or END through the same redirect Play next and Add to
   queue already use; the deck applies it with the same `placingRun` the phone does. An idle deck starts the first item.
 - **A shuffle asks once**: the random-starts tick sits in the placement dialog, and a shuffled run keeps its shuffled order
