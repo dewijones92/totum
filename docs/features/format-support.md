@@ -290,16 +290,16 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `c-mp4-faststart` | h264 High 1280x720 + aac 2ch | ✅ plays |  |
 | `c-mkv` | h264 High 1280x720 + aac 2ch | ✅ plays |  |
 | `c-mov` | h264 High 1280x720 + aac 2ch | ✅ plays |  |
-| `c-ts` | h264 High 1280x720 + aac 2ch | ❌ fails | +77ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected ArrayIndexOutOfBoundsException: src.lengt |
-| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | ❌ fails | +52ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected ArrayIndexOutOfBoundsException: src.lengt |
-| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | ❌ fails | no audio/ac3 decoder on this device; +34ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected Arra |
-| `c-m2ts` | h264 High 1280x720 + ac3 6ch | ❌ fails | the container gave the player no tracks; +619ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
+| `c-ts` | h264 High 1280x720 + aac 2ch | ❌ fails | +133ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected ArrayIndexOutOfBoundsException: src.leng |
+| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | ❌ fails | +93ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected ArrayIndexOutOfBoundsException: src.lengt |
+| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | ❌ fails | +98ms ERROR_CODE_IO_UNSPECIFIED: ExoPlaybackException: Source error <- UnexpectedLoaderException: Unexpected ArrayIndexOutOfBoundsException: src.lengt |
+| `c-m2ts` | h264 High 1280x720 + ac3 6ch | ❌ fails | the container gave the player no tracks; +770ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
 | `c-flv` | h264 High 1280x720 + aac 2ch | ✅ plays |  |
 | `c-3gp` | h264 High 640x360 + aac 2ch | ✅ plays |  |
 | `c-avi-xvid-mp3` | mpeg4 Advanced Simple Profile 1280x720 + mp3 2ch | ✅ plays |  |
 | `c-avi-xvid-ac3` | mpeg4 Advanced Simple Profile 1280x720 + ac3 6ch | 🖼️ picture, no sound |  |
-| `c-wmv` | wmv2  1280x720 + wmav2 2ch | ❌ fails | the container gave the player no tracks; +681ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
-| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | ❌ fails | no audio/mpeg-L2 decoder on this device |
+| `c-wmv` | wmv2  1280x720 + wmav2 2ch | ❌ fails | the container gave the player no tracks; +735ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
+| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | 🔈 sound, no picture |  |
 | `c-webm-vp9-opus` | vp9 Profile 0 1280x720 + opus 2ch | ✅ plays |  |
 | `c-webm-vp8-vorbis` | vp8  1280x720 + vorbis 2ch | ✅ plays |  |
 | `v-h264-high-1080-mkv` | h264 High 1920x1080 + aac 2ch | ✅ plays |  |
@@ -307,10 +307,10 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `v-h264-hi10p-1080` | h264 High 10 1920x1080 + aac 2ch | ✅ plays | video track video/avc avc1.6E0028 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.h264.decoder, c2.android.avc.decoder) |
 | `v-hevc-main-1080-mkv` | hevc Main 1920x1080 + aac 2ch | ✅ plays |  |
 | `v-hevc-main-1080-mp4` | hevc Main 1920x1080 + aac 2ch | ✅ plays |  |
-| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +147ms video codec erro |
-| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +107ms video codec erro |
-| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +111ms video codec erro |
-| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L150.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +106ms video codec erro |
+| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +135ms video codec erro |
+| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +150ms video codec erro |
+| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +133ms video codec erro |
+| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ❌ fails | video track video/hevc hvc1.2.4.L150.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +139ms video codec erro |
 | `v-av1-1080-mp4` | av1 Main 1920x1080 + aac 2ch | ✅ plays |  |
 | `v-av1-1080-mkv` | av1 Main 1920x1080 + aac 2ch | ✅ plays |  |
 | `v-av1-10bit-1080-mkv` | av1 Main 1920x1080 + aac 2ch | ✅ plays |  |
@@ -321,13 +321,13 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `v-mpeg4asp-720-mkv` | mpeg4 Advanced Simple Profile 1280x720 + aac 2ch | ✅ plays |  |
 | `a-aac-lc-stereo-mp4` | h264 High 640x360 + aac 2ch | ✅ plays |  |
 | `a-aac-51-mp4` | h264 High 640x360 + aac 6ch | ✅ plays |  |
-| `a-ac3-20-mkv` | h264 High 640x360 + ac3 2ch | 🖼️ picture, no sound | no audio/ac3 decoder on this device |
-| `a-ac3-51-mkv` | h264 High 640x360 + ac3 6ch | 🖼️ picture, no sound | no audio/ac3 decoder on this device |
-| `a-ac3-51-mp4` | h264 High 640x360 + ac3 6ch | 🖼️ picture, no sound | no audio/ac3 decoder on this device |
-| `a-eac3-51-mkv` | h264 High 640x360 + eac3 6ch | 🖼️ picture, no sound | no audio/eac3 decoder on this device |
-| `a-eac3-51-mp4` | h264 High 640x360 + eac3 6ch | 🖼️ picture, no sound | no audio/eac3 decoder on this device |
-| `a-dts-51-mkv` | h264 High 640x360 + dts 6ch | 🖼️ picture, no sound | no audio/vnd.dts decoder on this device |
-| `a-truehd-51-mkv` | h264 High 640x360 + truehd 6ch | 🖼️ picture, no sound | no audio/true-hd decoder on this device |
+| `a-ac3-20-mkv` | h264 High 640x360 + ac3 2ch | ✅ plays |  |
+| `a-ac3-51-mkv` | h264 High 640x360 + ac3 6ch | ✅ plays |  |
+| `a-ac3-51-mp4` | h264 High 640x360 + ac3 6ch | ✅ plays |  |
+| `a-eac3-51-mkv` | h264 High 640x360 + eac3 6ch | ✅ plays |  |
+| `a-eac3-51-mp4` | h264 High 640x360 + eac3 6ch | ✅ plays |  |
+| `a-dts-51-mkv` | h264 High 640x360 + dts 6ch | ✅ plays |  |
+| `a-truehd-51-mkv` | h264 High 640x360 + truehd 6ch | ✅ plays |  |
 | `a-opus-2-mkv` | h264 High 640x360 + opus 2ch | ✅ plays |  |
 | `a-opus-51-mkv` | h264 High 640x360 + opus 6ch | ✅ plays |  |
 | `a-vorbis-mkv` | h264 High 640x360 + vorbis 2ch | ✅ plays |  |
@@ -341,13 +341,13 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `ao-opus` | opus 2ch | ✅ plays |  |
 | `ao-flac` | flac 2ch | ✅ plays |  |
 | `ao-wav` | pcm_s16le 2ch | ✅ plays |  |
-| `ao-ac3` | ac3 6ch | ❌ fails | no audio/ac3 decoder on this device |
-| `ao-eac3` | eac3 6ch | ❌ fails | no audio/eac3 decoder on this device |
-| `ao-dts` | dts 6ch | ❌ fails | the container gave the player no tracks; +443ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
+| `ao-ac3` | ac3 6ch | ✅ plays |  |
+| `ao-eac3` | eac3 6ch | ✅ plays |  |
+| `ao-dts` | dts 6ch | ❌ fails | the container gave the player no tracks; +487ms ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: ExoPlaybackException: Source error <- UnrecognizedInputForma |
 | `m-aac-eng-cym` | h264 High 640x360 + aac 2ch + aac 2ch | ✅ plays |  |
 | `m-cym-first` | h264 High 640x360 + aac 2ch + aac 2ch | ✅ plays |  |
-| `m-eac3-ac3-aac` | h264 High 640x360 + eac3 6ch + ac3 6ch + aac 2ch | ✅ plays | no audio/eac3 decoder on this device |
-| `m-stereo-default-51-second` | h264 High 640x360 + aac 2ch + eac3 6ch | ✅ plays | no audio/eac3 decoder on this device |
+| `m-eac3-ac3-aac` | h264 High 640x360 + eac3 6ch + ac3 6ch + aac 2ch | ✅ plays |  |
+| `m-stereo-default-51-second` | h264 High 640x360 + aac 2ch + eac3 6ch | ✅ plays |  |
 | `m-mp4-two-audio` | h264 High 640x360 + aac 2ch + aac 2ch | ✅ plays |  |
 | `s-srt-mkv` | h264 High 640x360 + aac 2ch + srt + srt | ✅ plays |  |
 | `s-ass-mkv` | h264 High 640x360 + aac 2ch + ass | ✅ plays |  |
@@ -361,12 +361,12 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `r-50` | h264 High 640x360 + aac 2ch | ✅ plays |  |
 | `r-60` | h264 High 640x360 + aac 2ch | ✅ plays |  |
 | `r-vfr` | h264 High 640x360 + aac 2ch | ✅ plays |  |
-| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +176ms video codec erro |
-| `real-h264-ac3-51` | h264 High 1920x1080 + ac3 6ch + srt | 🖼️ picture, no sound | no audio/ac3 decoder on this device |
-| `real-h264-dts-51` | h264 High 1920x1080 + dts 6ch + srt | 🖼️ picture, no sound | no audio/vnd.dts decoder on this device |
-| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +157ms video codec erro |
-| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +115ms video codec erro |
-| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | 🖼️ picture, no sound | no audio/ac3 decoder on this device |
+| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +211ms video codec erro |
+| `real-h264-ac3-51` | h264 High 1920x1080 + ac3 6ch + srt | ✅ plays |  |
+| `real-h264-dts-51` | h264 High 1920x1080 + dts 6ch + srt | ✅ plays |  |
+| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +173ms video codec erro |
+| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ❌ fails | video track video/hevc hvc1.2.4.L120.90 is EXCEEDS_CAPABILITIES (decoders: c2.goldfish.hevc.decoder, c2.android.hevc.decoder); +145ms video codec erro |
+| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | ✅ plays |  |
 | `odd-mkv-tracks-after-cluster1` | h264 High 1280x720 + aac 2ch + srt | ❌ fails | the container gave the player no tracks |
 | `odd-mkv-tracks-end` | h264 High 1280x720 + aac 2ch + srt | ❌ fails | the container gave the player no tracks |
 | `odd-mkv-no-cues` | h264 High 1280x720 + aac 2ch | ✅ plays |  |
@@ -377,7 +377,7 @@ Audio decoders present: `audio/3gpp`, `audio/amr-wb`, `audio/flac`, `audio/g711-
 | `odd-mp4-rotated-90` | h264 High 640x360 + aac 2ch | ✅ plays |  |
 | `odd-mp4-hevc-hev1` | hevc Main 640x360 + aac 2ch | ✅ plays |  |
 
-Totals: ✅ plays 60, ❌ fails 18, 🖼️ picture, no sound 11
+Totals: ✅ plays 72, ❌ fails 15, 🖼️ picture, no sound 1, 🔈 sound, no picture 1
 <!-- END phone-matrix -->
 
 ### What the cast brain sends
@@ -483,7 +483,7 @@ The ten audio-only files get sound on every screen by design and are left out.
 | `c-avi-xvid-mp3.avi` | video | video/avi, no duration | readable | none | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `c-avi-xvid-ac3.avi` | video | video/avi, no duration | readable | none | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
 | `c-wmv.wmv` | video | video/x-ms-wmv, no duration | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
-| `c-mpg.mpg` | video | video/mpeg, no duration | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
+| `c-mpg.mpg` | video | video/mpeg, no duration | readable | none | LocalVideo VideoFile | 🔈 sound, no picture | 🔈 sound, no picture via VideoFile |
 | `c-webm-vp9-opus.webm` | video | video/webm, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `c-webm-vp8-vorbis.webm` | video | video/webm, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `v-h264-high-1080-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
@@ -505,13 +505,13 @@ The ten audio-only files get sound on every screen by design and are left out.
 | `v-mpeg4asp-720-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `a-aac-lc-stereo-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `a-aac-51-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
-| `a-ac3-20-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-ac3-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-ac3-51-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-eac3-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-eac3-51-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-dts-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `a-truehd-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
+| `a-ac3-20-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-ac3-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-ac3-51-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-eac3-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-eac3-51-mp4.mp4` | video | video/mp4, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-dts-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `a-truehd-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `a-opus-2-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `a-opus-51-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `a-vorbis-mkv.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
@@ -525,8 +525,8 @@ The ten audio-only files get sound on every screen by design and are left out.
 | `ao-opus.opus` | audio | audio/ogg, 20.0 s | readable | none | Podcast AudioFile | ✅ plays | ✅ plays via AudioFile |
 | `ao-flac.flac` | audio | audio/flac, 20.0 s | readable | none | Podcast AudioFile | ✅ plays | ✅ plays via AudioFile |
 | `ao-wav.wav` | audio | audio/x-wav, 20.0 s | readable | none | Podcast AudioFile | ✅ plays | ✅ plays via AudioFile |
-| `ao-ac3.ac3` | audio | audio/ac3, no duration | readable | none | Podcast AudioFile | ❌ fails | ❌ fails via AudioFile |
-| `ao-eac3.eac3` | nothing | - | - | - | - | ❌ fails | ❌ not listed: On this phone cannot reach it |
+| `ao-ac3.ac3` | audio | audio/ac3, no duration | readable | none | Podcast AudioFile | ✅ plays | ✅ plays via AudioFile |
+| `ao-eac3.eac3` | nothing | - | - | - | - | ✅ plays | ❌ not listed: On this phone cannot reach it |
 | `ao-dts.dts` | audio | audio/vnd.dts, no duration | readable | none | Podcast AudioFile | ❌ fails | ❌ fails via AudioFile |
 | `m-aac-eng-cym.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `m-cym-first.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
@@ -546,11 +546,11 @@ The ten audio-only files get sound on every screen by design and are left out.
 | `r-60.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `r-vfr.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `real-hevc10-eac3-51.mkv` | video | video/x-matroska, 20.0 s | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
-| `real-h264-ac3-51.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
-| `real-h264-dts-51.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
+| `real-h264-ac3-51.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
+| `real-h264-dts-51.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `real-hevc10-truehd-51.mkv` | video | video/x-matroska, 20.0 s | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
 | `real-hevc10-everything.mkv` | video | video/x-matroska, 20.0 s | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
-| `real-scope-1920x800.mkv` | video | video/x-matroska, 20.0 s | readable | 540x225 | LocalVideo VideoFile | 🖼️ picture, no sound | 🖼️ picture, no sound via VideoFile |
+| `real-scope-1920x800.mkv` | video | video/x-matroska, 20.0 s | readable | 540x225 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
 | `odd-mkv-tracks-after-cluster1.mkv` | video | video/x-matroska, no duration | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
 | `odd-mkv-tracks-end.mkv` | video | video/x-matroska, no duration | readable | none | LocalVideo VideoFile | ❌ fails | ❌ fails via VideoFile |
 | `odd-mkv-no-cues.mkv` | video | video/x-matroska, 20.0 s | readable | 540x304 | LocalVideo VideoFile | ✅ plays | ✅ plays via VideoFile |
@@ -587,7 +587,7 @@ The ten audio-only files get sound on every screen by design and are left out.
 
 All of this is the **emulator** (38 decoders, API 35) and the **JVM**; the Pixel 7 will differ in everything that depends on a decoder.
 
-1. **🔇 Picture, no sound, no message (phone player), as measured on 28 Nov, before ADR 200.** Eleven files with AC-3, E-AC-3, DTS or TrueHD sound played their picture and nothing else (`🖼️`), and the three audio-only files in those codecs failed (`ao-ac3`, `ao-eac3`, `ao-dts`): the emulator's `MediaCodecList` holds no `audio/ac3`, `audio/eac3`, `audio/vnd.dts` or `audio/true-hd` decoder. The app said nothing in the picture-plus-silence case (a toast exists only when a decoder is present and fails: ADR 194). **ADR 200 (29 Nov) changed this in the player** by decoding those types in software, so these rows are **stale until the phone matrix is re-run** (not possible on 2 Dec, see above). **What ADR 200 does not touch is the phone's own cast**: `AudioTranscode` still decodes with `MediaCodec.createDecoderByType`, so the cast of the same files from the phone, and to a nearby DLNA or AirPlay TV, still says "pick another copy" on a phone with no (or a failing) Dolby decoder (from the code, not run: the brain test uses a fake sound engine). A Pi target plays them (the Pi's ffmpeg decodes every file: `pi-sound-check.py`). A file with an AAC track beside the Dolby one (`m-eac3-ac3-aac`, `m-stereo-default-51-second`) plays the AAC track by itself.
+1. **🔇 Picture, no sound, no message (phone player), as measured on 28 Nov, before ADR 200.** Eleven files with AC-3, E-AC-3, DTS or TrueHD sound played their picture and nothing else (`🖼️`), and the three audio-only files in those codecs failed (`ao-ac3`, `ao-eac3`, `ao-dts`): the emulator's `MediaCodecList` holds no `audio/ac3`, `audio/eac3`, `audio/vnd.dts` or `audio/true-hd` decoder. The app said nothing in the picture-plus-silence case (a toast exists only when a decoder is present and fails: ADR 194). **ADR 200 (29 Nov) changed this in the player** by decoding those types in software, and the re-run on 2 Dec confirmed it: every one of these rows now plays in the phone player. **What ADR 200 does not touch is the phone's own cast**: `AudioTranscode` still decodes with `MediaCodec.createDecoderByType`, so the cast of the same files from the phone, and to a nearby DLNA or AirPlay TV, still says "pick another copy" on a phone with no (or a failing) Dolby decoder (from the code, not run: the brain test uses a fake sound engine). A Pi target plays them (the Pi's ffmpeg decodes every file: `pi-sound-check.py`). A file with an AAC track beside the Dolby one (`m-eac3-ac3-aac`, `m-stereo-default-51-second`) plays the AAC track by itself.
 2. **HEVC Main 10 does not start here (seven files)**, with `EXCEEDS_CAPABILITIES` from Media3's own check and then a `CodecException`: the emulator's HEVC decoders list no Main 10 profile. **That is the emulator, not Totum**, but the table above also shows why a capability list cannot be trusted alone: H.264 High 10 and MPEG-4 ASP list **no** decoder either and both play. Only the Pixel run settles 10-bit.
 3. **A bug of ours: every MPEG-TS fails in the phone's own player.** `c-ts`, `c-ts-cbr` and `c-ts-ac3` throw `ArrayIndexOutOfBoundsException: srcPos=-157`. Three controls separate the causes (`PLAIN=… tools/formats/run-phone-matrix.sh CORPUS OUT c-ts`): **plain Media3 with none of Totum's wrappers plays all three** (`PLAIN=true`); Totum's extractor wrappers on Media3's own data source **fail again** (`PLAIN=extractors`); the stream's video codec (H.264 four ways, HEVC, MPEG-2) and the muxing (CBR with PCR every 20 ms and repeated headers) change nothing. So it is `StampsFrameRate` (ADR 139), which wraps every extractor; the arithmetic in `FrameRateStampingTrack.sampleMetadata` goes negative when a TS reader has already written a frame's bytes before its format arrives (a hypothesis from the code, to be proved by a test written first).
 4. **Matroska with Tracks at the end: the phone's player cannot, the cast brain now can.** `odd-mkv-tracks-after-cluster1` and `odd-mkv-tracks-end` give the player "no tracks" (report 187's file, on the phone itself), while the cast brain gets a picture on **all five screens, as a file and at an address**, since the 28 Nov SeekHead range fetch (the same two files were refused at an address before that merge). `odd-mkv-no-cues` and `odd-mkv-unknown-size` play on the phone; at an address the brain refuses both.
@@ -627,8 +627,10 @@ python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
 
 ## Not confirmed
 
-- **The phone tables after ADR 200.** The emulator was not running on 2 Dec and a builder never boots it, so the direct and On-this-phone matrices are from 28 Nov (before the
-  FFmpeg audio decoders). The merged tree's APKs were not rebuilt for them either. Re-run both scripts, then `render_results.py`, before believing any "no sound" row.
+- **The phone tables are re-run (2 Dec 2026, main `f6a3bc18`, `totum-api35`).** After ADR 200 every AC-3, E-AC-3, DTS and TrueHD file that gave
+  `🖼️` picture-no-sound now plays, and `ao-ac3` / `ao-eac3` play; `ao-dts` (a raw `.dts` file) still fails because no extractor reads the container, and
+  `c-mpg` now gives sound (MP2 decoded) but no picture. HEVC Main 10 still fails **on the emulator only**: goldfish has no 10-bit HEVC decoder, which a Pixel 7 has.
+  Not run on a real phone.
 - **The phone's own DLNA and AirPlay sessions with this corpus.** ADR 201's `NearbyCastSession` needs a real TV on the Wi-Fi (`NsdManager` and `MulticastLock` discovery was not verified on a phone by ADR 201 itself);
   the brain columns LG/HLS and TV/HLS say what the stream would carry, not that a TV plays it.
 - **Which model an AirPlay or DLNA TV reports** (it decides LG/HLS against TV/HLS).

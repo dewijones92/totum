@@ -53,7 +53,7 @@ container's tracks, which is why most gaps below are the same gap seen from a di
 
 ### Ranked by cost for the same benefit (what to do first)
 
-0. **Re-run both phone matrices on the merged tree** (emulator, `run-phone-matrix.sh` and `run-phone-route-matrix.sh`, about 12 minutes), then `render_results.py`: the phone tables are from **before ADR 200**, so #1's phone half, #2 and #13 are stale until this is done.
+0. ✅ **Re-run both phone matrices on the merged tree** (done 2 Dec 2026 on `f6a3bc18`): ADR 200 fixed every Dolby/DTS/TrueHD picture-no-sound row in the phone player; a raw `.dts` file and the MPEG-PS picture remain. #1's cast half (`AudioTranscode`) is unchanged.
 1. **The Pixel 7 run** (`PHONE_SERIAL=<serial> tools/formats/run-phone-matrix.sh` and `…/run-phone-route-matrix.sh`, 12 minutes): it turns #1, #2, #13 and #14 from emulator findings into facts about the phone Dewi actually uses. **Nothing in the table is sized until this is done.**
 2. **#5a** (our own wrapper breaks MPEG-TS: an S fix with a test that fails first), **#1a** (say so when a track has no decoder) and **#5b's one-line `NoPicture` message**: the cheapest fixes, and they turn a bug and two silences into a working file and two sentences.
 3. **The data model**: `MediaFacts` with profile, bit depth, HDR, audio tracks and subtitle tracks from the probes, and `TargetCaps` declared per device. It costs M and **removes the four disagreeing answers**; #2a, #4, #5 and #10 are then small.
