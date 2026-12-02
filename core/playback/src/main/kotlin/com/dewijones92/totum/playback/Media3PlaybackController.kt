@@ -45,6 +45,7 @@ import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.describe
 import com.dewijones92.totum.domain.showKey
 import com.dewijones92.totum.domain.skipTargetFor
+import com.dewijones92.totum.playback.cast.CastLadderLines
 import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.NearbyCastSession
@@ -113,6 +114,18 @@ public class Media3PlaybackController(
     override val screens: StateFlow<ScreenTargets> = _screens
     private val _screenWantsAnItem = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val screenWantsAnItem: Flow<Unit> = _screenWantsAnItem
+
+    private val _pictureStalls = MutableSharedFlow<PictureStall>(extraBufferCapacity = 1)
+    override val pictureStalls: Flow<PictureStall> = _pictureStalls
+
+    override fun pictureStallHandled(stepped: Boolean) {
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(ACTION_PICTURE_HANDLED, Bundle.EMPTY),
+                bundleOf(EXTRA_PICTURE_STEPPED to stepped),
+            )
+        }
+    }
 
     private val _nearbyDeviceName = MutableStateFlow<String?>(null)
     override val nearbyDeviceName: StateFlow<String?> = _nearbyDeviceName
@@ -566,7 +579,7 @@ public class Media3PlaybackController(
         val extras = Bundle(requestMetadata.extras ?: Bundle()).apply {
             putStringArrayList(
                 EXTRA_VIDEO_LADDER,
-                ArrayList(ladder.map { "${it.height}\t${it.codec.orEmpty()}\t${it.url.value}" }),
+                ArrayList(ladder.map(CastLadderLines::encode)),
             )
         }
         return buildUpon().setRequestMetadata(requestMetadata.buildUpon().setExtras(extras).build()).build()
@@ -1071,6 +1084,19 @@ public class Media3PlaybackController(
                     "screen",
                     "the PC screen wants something to play and the phone has nothing loaded; " +
                         "delivered=${_screenWantsAnItem.tryEmit(Unit)}",
+                )
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (command.customAction == ACTION_PICTURE_STALLED) {
+                val stall = PictureStall(
+                    mediaId = args.getString(EXTRA_PICTURE_MEDIA_ID).orEmpty(),
+                    idleMs = args.getLong(EXTRA_PICTURE_IDLE_MS),
+                    why = args.getString(EXTRA_PICTURE_WHY).orEmpty(),
+                )
+                Diag.log(
+                    "playback",
+                    "dewidebug the service says ${stall.mediaId} has drawn no picture for ${stall.idleMs}ms " +
+                        "(${stall.why}); delivered=${_pictureStalls.tryEmit(stall)}",
                 )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }

@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastOutPaths
+import com.dewijones92.totum.playback.cast.CastStep
 import com.dewijones92.totum.playback.cast.CastStreamServer
 import com.dewijones92.totum.playback.cast.CastTimeline
 import com.dewijones92.totum.playback.cast.Http
@@ -102,6 +103,8 @@ internal class PiStreams(
             )
         }
     }
+
+    fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)
 
     fun serveSession(request: HttpRequest): HttpReply = server.serve(request)
 

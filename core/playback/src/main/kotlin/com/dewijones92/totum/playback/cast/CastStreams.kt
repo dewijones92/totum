@@ -153,11 +153,5 @@ private fun MediaItem.toCastItem(uri: String): CastItem {
     )
 }
 
-private const val LADDER_FIELDS = 3
-
 private fun ladderIn(extras: android.os.Bundle?): List<CastRung> =
-    extras?.getStringArrayList(EXTRA_VIDEO_LADDER).orEmpty().mapNotNull { line ->
-        val (height, codec, url) = line.split('\t', limit = LADDER_FIELDS).takeIf { it.size == LADDER_FIELDS }
-            ?: return@mapNotNull null
-        height.toIntOrNull()?.let { CastRung(url, it, codec.ifEmpty { null }) }
-    }
+    extras?.getStringArrayList(EXTRA_VIDEO_LADDER).orEmpty().mapNotNull(CastLadderLines::decode)

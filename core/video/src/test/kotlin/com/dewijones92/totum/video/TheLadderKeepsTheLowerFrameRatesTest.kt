@@ -68,7 +68,11 @@ class TheLadderKeepsTheLowerFrameRatesTest {
 
     @Test
     fun `a stream with no stated frame rate has no lower rungs`() {
-        val ladder = metadata(ytVideo(1080, "avc1.640028", null), ytVideo(1080, "avc1.64001f", 30), ytAudio).videoQualities()
+        val ladder = metadata(
+            ytVideo(1080, "avc1.640028", null),
+            ytVideo(1080, "avc1.64001f", 30),
+            ytAudio
+        ).videoQualities()
 
         assertTrue(ladder.first { it.height == 1080 }.lowerFrameRates.isEmpty())
     }
@@ -118,7 +122,11 @@ class TheLadderKeepsTheLowerFrameRatesTest {
 
     @Test
     fun `a ceiling leaves the ladder with no frame rate information at the plain height pick`() {
-        val ladder = metadata(ytVideo(1080, "avc1.640028", null), ytVideo(720, "avc1.64001f", null), ytAudio).videoQualities()
+        val ladder = metadata(
+            ytVideo(1080, "avc1.640028", null),
+            ytVideo(720, "avc1.64001f", null),
+            ytAudio
+        ).videoQualities()
 
         val picked = StreamChoices().qualityFrom(ladder, cap = Int.MAX_VALUE, ceiling = PictureCeiling(720, 30))
 

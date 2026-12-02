@@ -1,12 +1,5 @@
 package com.dewijones92.totum.playback.cast
 
-/**
- * Decides when a picture that draws nothing while the sound plays should step down a rung.
- *
- * One judge for every front end (ADR 203): the phone feeds it the renderer's frame counts, the Pi
- * feeds it the target's reported position, and both get the same answer and the same reason, so a
- * report can say why a step was or was not taken in one vocabulary.
- */
 public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
 
     public data class Sample(
@@ -20,7 +13,16 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         val droppedLate: Int? = null,
     )
 
-    public enum class Kind { NOT_WATCHING, NOT_PLAYING, BUFFERING, MOVING, WAITING, NOTHING_TO_DRAW, GAVE_UP, STEP_DOWN }
+    public enum class Kind {
+        NOT_WATCHING,
+        NOT_PLAYING,
+        BUFFERING,
+        MOVING,
+        WAITING,
+        NOTHING_TO_DRAW,
+        GAVE_UP,
+        STEP_DOWN,
+    }
 
     public class Verdict(public val kind: Kind, public val idleMs: Long, public val why: String) {
         public val stepDown: Boolean get() = kind == Kind.STEP_DOWN
@@ -120,7 +122,8 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     }
 
     private fun describe(sample: Sample): String =
-        "rendered=${sample.rendered ?: "n/a"} droppedLate=${sample.droppedLate ?: "n/a"} positionMs=${sample.positionMs ?: "n/a"}"
+        "rendered=${sample.rendered ?: "n/a"} droppedLate=${sample.droppedLate ?: "n/a"} " +
+            "positionMs=${sample.positionMs ?: "n/a"}"
 
     public companion object {
         public const val WINDOW_MS: Long = 10_000L

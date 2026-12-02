@@ -91,7 +91,10 @@ class PictureCeilingTest {
     fun `a ceiling with no frame cap admits every frame rate at or under its height`() {
         val admitted = PictureCeiling(720, null).admits(ladder) { it }
 
-        assertEquals(listOf(PictureRung(720, 60), PictureRung(720, 30), PictureRung(480, 30), PictureRung(360, 30)), admitted)
+        assertEquals(
+            listOf(PictureRung(720, 60), PictureRung(720, 30), PictureRung(480, 30), PictureRung(360, 30)),
+            admitted
+        )
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.PictureCeiling
+import com.dewijones92.totum.domain.PictureLadder
 import com.dewijones92.totum.domain.QualityLabel
 
 private const val MAX_PROBES = 6
@@ -17,16 +19,19 @@ public class CastRungs(
 
     @Volatile private var showable: List<CastRung> = emptyList()
 
+    @Volatile private var held: PictureCeiling? = null
+
     @Volatile private var fetching = -1
 
     public fun choose(
         current: String,
         offered: List<CastRung>,
         screen: CastScreen?,
-        ceiling: Int? = null,
+        ceiling: PictureCeiling? = null,
         probe: (CastRung) -> StreamLayout = { rung -> StreamLayouts.probe { span -> Upstream.bytes(rung.url, span) } },
     ): Boolean {
         val started = System.currentTimeMillis()
+        held = ceiling
         showable = CastLadder.ranked(offered, screen, ceiling)
         val readable = mutableListOf<Pair<CastRung, StreamLayout>>()
         var probes = 0
@@ -46,7 +51,7 @@ public class CastRungs(
             "cast",
             "$mediaId: the TV gets ${best?.first?.label ?: "no picture from the offered ones"} only " +
                 "[phone's stream $flowing, offered ${offered.size}, showable ${showable.size}, probed $probes in " +
-                "${System.currentTimeMillis() - started}ms, ceiling=${ceiling?.let { "${it}p" } ?: "none"}]",
+                "${System.currentTimeMillis() - started}ms, ceiling=${ceiling?.text ?: "none"}]",
         )
         best?.first?.quality?.let(onSent)
         return best != null
@@ -68,12 +73,13 @@ public class CastRungs(
         return real to layout
     }
 
-    public fun nextLowerHeight(): Int? {
-        val sent = rungs.firstOrNull()?.first?.height ?: return null
-        return showable.map { it.height }.filter { it < sent }.maxOrNull()
+    public fun nextCeiling(): PictureCeiling? {
+        val sent = rungs.firstOrNull()?.first ?: return null
+        return PictureLadder.stepDown(showable.map { it.rung }, sent.rung, held)
     }
 
-    public fun showableSummary(): String = showable.joinToString { it.label }.ifEmpty { "none" }
+    public fun showableSummary(): String =
+        showable.joinToString { rung -> rung.fps?.let { "${rung.label} @${it}fps" } ?: rung.label }.ifEmpty { "none" }
 
     public fun describe(): String? = rungs.takeIf { it.isNotEmpty() }?.joinToString(" | ") { it.second.describe() }
 

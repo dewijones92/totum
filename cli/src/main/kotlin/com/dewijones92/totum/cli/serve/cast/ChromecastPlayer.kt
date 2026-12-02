@@ -18,6 +18,7 @@ import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.soundOnly
 import kotlin.concurrent.thread
 
+@Suppress("TooManyFunctions")
 internal class ChromecastPlayer(
     private val label: String,
     private val control: CastControl,
@@ -34,6 +35,8 @@ internal class ChromecastPlayer(
     @Volatile private var rawUrl: String? = null
 
     @Volatile private var mediaId: String? = null
+
+    @Volatile private var lastRequest: PlayRequest? = null
 
     @Volatile private var watching: Any? = null
 
@@ -110,8 +113,29 @@ internal class ChromecastPlayer(
             lostHandler = value
         }
 
+    override fun stepPictureDown(): String? = synchronized(itemLock) {
+        val id = mediaId
+        val request = lastRequest
+        if (id == null || request == null) {
+            Diag.log("cast-target", "dewidebug $label: asked to step the picture down, but nothing is loaded")
+            return null
+        }
+        val step = streams.stepDown(id) ?: return null
+        val at = positionMs ?: request.startAtMs
+        Diag.warn(
+            "cast-target",
+            "$label: the picture of ${request.title} stalled; sending ${step.toText} instead, from ${at}ms " +
+                "(was told to start at ${request.startAtMs}ms)",
+        )
+        play(request.copy(startAtMs = at))
+        val note = "📉 $label's picture kept stalling, so it is now sent at ${step.toText}"
+        tv.notice = note
+        note
+    }
+
     override fun play(request: PlayRequest) = synchronized(itemLock) {
         stop()
+        lastRequest = request
         tv.notice = null
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
@@ -211,6 +235,7 @@ internal class ChromecastPlayer(
         rawUrl = null
         mediaId?.let(streams::release)
         mediaId = null
+        lastRequest = null
     }
 
     override val positionMs: Long?

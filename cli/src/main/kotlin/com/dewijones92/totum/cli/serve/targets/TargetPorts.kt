@@ -52,6 +52,8 @@ internal interface TargetPlayer {
 
     fun showCaptions(language: String?) = Unit
 
+    fun stepPictureDown(): String? = null
+
     fun linkReport(): String? = null
 
     fun refuses(item: PlayableItem): String? = plays.refusal(item)

@@ -306,11 +306,10 @@ internal class PlaybackAnalytics(
         initializedTimestampMs: Long,
         initializationDurationMs: Long,
     ) {
+        val kind = decoderKind(decoderName)
         Vitals.set("playback.videoDecoder", decoderName)
-        Diag.log(
-            "playback",
-            "video decoder $decoderName (${decoderKind(decoderName)}) ready in ${initializationDurationMs}ms"
-        )
+        Vitals.set("playback.videoDecoderKind", kind)
+        Diag.log("playback", "video decoder $decoderName ($kind) ready in ${initializationDurationMs}ms")
     }
 
     override fun onAudioDecoderInitialized(

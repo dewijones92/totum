@@ -49,7 +49,7 @@ class PictureStallJudgeTest {
     }
 
     @Test
-    fun `the phone steps down after ten seconds of no rendered frames while the sound plays and frames are being dropped`() {
+    fun `the phone steps down after ten seconds of no rendered frames while the decoder drops them`() {
         val before = starved(from = 0, to = 8_000)
         val after = judge.judge(phone(10_000, rendered = 100, dropped = 500))
 

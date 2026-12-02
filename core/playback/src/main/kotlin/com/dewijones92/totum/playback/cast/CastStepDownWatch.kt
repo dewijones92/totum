@@ -140,7 +140,7 @@ internal class CastStepDownWatch(
         player.prepare()
     }
 
-    private fun CastStep.sentText(): String = toCodec?.let { "${toHeight}p · ${it.name}" } ?: "${toHeight}p"
+    private fun CastStep.sentText(): String = toCodec?.let { "$toText · ${it.name}" } ?: toText
 
     private companion object {
         const val TICK_MS = 2_000L

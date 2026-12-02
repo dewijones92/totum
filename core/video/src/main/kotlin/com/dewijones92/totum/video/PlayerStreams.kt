@@ -420,14 +420,24 @@ internal fun StreamingData.videoQualities(
                 // the ladder is the ladder for the track you are listening to. Offering it anyway
                 // sends the auto-pick — which takes the tallest — back to the dub.
                 videoOnly != null && audio != null && byAudio.compare(audio.audioTag, bestSound) >= 0 ->
-                    videoOnly.url?.let { quality(height, it, audio.url, audio.audioTag, videoOnly.videoCodec, videoOnly.fps) }
+                    videoOnly.url?.let {
+                        quality(
+                            height,
+                            it,
+                            audio.url,
+                            audio.audioTag,
+                            videoOnly.videoCodec,
+                            videoOnly.fps
+                        )
+                    }
                 else -> null
             }
             val soundRight = audio != null && byAudio.compare(audio.audioTag, bestSound) >= 0
-            best?.copy(
-                alternates = if (soundRight) atHeight.alternatesTo(best, audio, videoOnlyOrder) else emptyList(),
-                lowerFrameRates = if (soundRight) atHeight.lowerFrameRatesTo(best, audio, videoOnlyOrder) else emptyList(),
-            )
+            best?.let { found ->
+                val others = if (soundRight) atHeight.alternatesTo(found, audio, videoOnlyOrder) else emptyList()
+                val slower = if (soundRight) atHeight.lowerFrameRatesTo(found, audio, videoOnlyOrder) else emptyList()
+                found.copy(alternates = others, lowerFrameRates = slower)
+            }
         }
         .sortedByDescending { it.height }
 }
@@ -452,7 +462,14 @@ private fun quality(
     codec: String?,
     fps: Int? = null,
 ) = VideoQuality(
-    "$height", QualityLabel.of(height, codec).text, height, url, audioUrl, codec = codec, audio = audio, fps = fps,
+    "$height",
+    QualityLabel.of(height, codec).text,
+    height,
+    url,
+    audioUrl,
+    codec = codec,
+    audio = audio,
+    fps = fps,
 )
 
 private fun List<PlayableFormat>.lowerFrameRatesTo(
