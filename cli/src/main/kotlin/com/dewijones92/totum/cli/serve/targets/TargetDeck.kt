@@ -39,6 +39,7 @@ import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
+import com.dewijones92.totum.playback.cast.PictureStallJudge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -83,6 +84,9 @@ internal class TargetDeck(
     private var placeMs = 0L
     private var lastSeenMs: Long? = null
     private var movedAtMs = 0L
+    private val pictureJudge = PictureStallJudge()
+    private var showsPicture = false
+    private var lastPictureKind: PictureStallJudge.Kind? = null
     private var linkMs = 0L
     private var sinkWaitMs = 0L
     private var resolveMs = 0L
@@ -680,10 +684,12 @@ internal class TargetDeck(
     private fun watchLocked() {
         if (!playing || starting) {
             lastSeenMs = null
+            pictureJudge.reset()
             return
         }
         val position = player.positionMs
         val now = clock()
+        askAboutThePicture(now, position)
         if (position == null || position != lastSeenMs) {
             lastSeenMs = position
             movedAtMs = now
@@ -702,6 +708,38 @@ internal class TargetDeck(
                 "${target.id}: no progress for ${now - movedAtMs}ms while playing ${entry?.item?.item?.title} " +
                     "(stuck at ${position}ms)",
             )
+        }
+    }
+
+    private fun askAboutThePicture(now: Long, position: Long?) {
+        val verdict = pictureJudge.judge(
+            PictureStallJudge.Sample(
+                atMs = now,
+                playing = true,
+                buffering = false,
+                positionMs = position,
+                hasVideo = showsPicture,
+            ),
+        )
+        if (verdict.kind != lastPictureKind) {
+            lastPictureKind = verdict.kind
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: picture judge says ${verdict.kind} (${verdict.why}) " +
+                    "[positionMs=${position ?: "unreadable"} hasPicture=$showsPicture]",
+            )
+        }
+        if (!verdict.stepDown) return
+        val note = player.stepPictureDown()
+        pictureJudge.handled(stepped = note != null)
+        Diag.warn(
+            "targets",
+            "${target.id}: ${if (note != null) "stepped the picture down: $note" else "no lower picture to send"} " +
+                "after ${verdict.idleMs}ms with the position stuck at ${position}ms",
+        )
+        if (note != null) {
+            lastSeenMs = null
+            movedAtMs = clock()
         }
     }
 
@@ -868,6 +906,8 @@ internal class TargetDeck(
             lastSeenMs = null
             movedAtMs = clock()
             startedAtMs = clock()
+            showsPicture = picture
+            pictureJudge.reset()
             clearReachProblem()
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(

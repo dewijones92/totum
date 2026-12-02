@@ -112,6 +112,8 @@ public data class MediaFormat(
      * dub — a video in a language nobody asked for, with nothing in the logs to say why.
      */
     val languagePreference: Int? = null,
+    /** Frames per second of a video stream, or null when the extractor does not say. */
+    val fps: Int? = null,
 ) {
     init {
         require(formatId.isNotBlank()) { "formatId must not be blank" }

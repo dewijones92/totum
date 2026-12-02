@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.PictureCeiling
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.domain.pictureAt
@@ -109,13 +110,13 @@ public class CastStreamServer(
 
     public fun timelineFor(mediaId: String): CastTimeline? = latest[mediaId]?.audio?.timeline
 
-    private val ceilings = ConcurrentHashMap<String, Int>()
+    private val ceilings = ConcurrentHashMap<String, PictureCeiling>()
     private val steppingDown = ConcurrentHashMap.newKeySet<String>()
 
     public fun stepDown(mediaId: String): CastStep? {
         val rungs = latest[mediaId]?.rungs
         val from = rungs?.rungs?.firstOrNull()?.first
-        val lower = rungs?.nextLowerHeight()
+        val lower = rungs?.nextCeiling()
         if (from == null || lower == null) {
             Diag.log(
                 "cast",
@@ -128,8 +129,12 @@ public class CastStreamServer(
         ceilings[mediaId] = lower
         steppingDown.add(mediaId)
         videos.steppedDown(mediaId, from.height)
-        Diag.warn("cast", "$mediaId: stepping down from ${from.label} to ${lower}p because the TV keeps stalling")
-        return CastStep(from.quality, lower)
+        Diag.warn(
+            "cast",
+            "$mediaId: stepping down from ${from.label}${from.fps?.let { " @${it}fps" }.orEmpty()} " +
+                "to ${lower.text} because the TV keeps stalling [ceiling now ${lower.text}]",
+        )
+        return CastStep(from.quality, lower.height, toFps = lower.fps)
     }
 
     private fun tvNotStarting(mediaId: String, token: String, waitedMs: Long) {
@@ -216,7 +221,7 @@ public class CastStreamServer(
         val videoUrl: String?,
         val audioSource: String,
         val ladder: List<CastRung>,
-        val ceiling: Int?,
+        val ceiling: PictureCeiling?,
         val format: CastFormat,
         val triedAfter: Pair<String, VideoCodecFamily>? = null,
     ) {

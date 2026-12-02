@@ -3,6 +3,8 @@ package com.dewijones92.totum.video
 import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.audioLanguagePreference
+import com.dewijones92.totum.domain.PictureCeiling
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.ytdlp.MediaFormat
@@ -36,7 +38,16 @@ public data class VideoQuality(
      */
     val audio: AudioTrackTag = AudioTrackTag.Unknown,
     val alternates: List<VideoQuality> = emptyList(),
-)
+    val fps: Int? = null,
+    val lowerFrameRates: List<VideoQuality> = emptyList(),
+) {
+    val rung: PictureRung get() = PictureRung(height, fps)
+
+    val frameRateRungs: List<VideoQuality> get() = listOf(this) + lowerFrameRates
+
+    public fun under(ceiling: PictureCeiling): VideoQuality? =
+        ceiling.admits(frameRateRungs) { it.rung }.maxByOrNull { it.fps ?: 0 }
+}
 
 /**
  * What was chosen, in which language, and what else was on offer — for the resolve log.
@@ -129,9 +140,22 @@ public fun MediaMetadata.videoQualities(
             val others = decodable.filter { VideoCodecFamily.of(it.videoCodec) != family }
                 .groupBy { VideoCodecFamily.of(it.videoCodec) }.values
                 .mapNotNull { qualityOf(height, it) }
-            best.copy(alternates = others)
+            best.copy(alternates = others, lowerFrameRates = lowerFrameRatesOf(best, decodable, ::qualityOf))
         }
         .sortedByDescending { it.height }
+}
+
+private fun lowerFrameRatesOf(
+    best: VideoQuality,
+    decodable: List<MediaFormat>,
+    qualityOf: (Int, List<MediaFormat>) -> VideoQuality?,
+): List<VideoQuality> {
+    val top = best.fps ?: return emptyList()
+    return decodable.filter { (it.fps ?: top) < top }
+        .groupBy { it.fps!! }
+        .toSortedMap(compareByDescending { it })
+        .values
+        .mapNotNull { qualityOf(best.height, it) }
 }
 
 private fun MediaFormat.asQuality(height: Int, audio: MediaFormat?): VideoQuality? =
@@ -144,5 +168,6 @@ private fun MediaFormat.asQuality(height: Int, audio: MediaFormat?): VideoQualit
             audioUrl = audio?.url?.let(HttpUrl::parse),
             codec = videoCodec,
             audio = (audio ?: this).audioTag,
+            fps = fps,
         )
     }

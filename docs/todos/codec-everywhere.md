@@ -4,13 +4,16 @@ kind: todo
 status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-02
 ---
 
 # The codec beside every quality; AV1 first when the hardware decodes it
 
 Dewi 2026-11-05: show codecs with qualities; prefer AV1. Decided: a fixed rule, no setting — hardware AV1, then VP9,
-HEVC, H.264; never software AV1 (`VideoCodecSupport.kt`). Labels read "1080p · AV1" everywhere (`VideoQuality.kt:133`,
+HEVC, H.264. Corrected 2026-12-02 (ADR 204): "never software AV1" holds for **downloads** only (`usable` in
+`VideoCodecSupport.kt`, read by `codecsToAvoid`, `bestHeight()` and `reach`). Streaming asks plain `canDecode` per height
+and only ranks software AV1 last (`codecPreference`), so a phone with a software AV1 decoder alone is still offered it
+when no other codec decodes at that height. Labels read "1080p · AV1" everywhere (`VideoQuality.kt:133`,
 `PlayerStreams.kt:358`, download chooser, cast strip; `CastRung.label` is the precedent). Downloads honour the device's
 decoders (today yt-dlp's default sort can pick AV1 on a phone without hardware AV1).
 

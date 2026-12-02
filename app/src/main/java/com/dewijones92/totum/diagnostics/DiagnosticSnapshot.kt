@@ -57,6 +57,7 @@ internal class DiagnosticSnapshot(
         val modes: () -> List<ActiveMode> = { emptyList() },
         val liveStreams: () -> Map<String, String> = { emptyMap() },
         val radio: () -> Map<String, String> = { emptyMap() },
+        val pictureCeiling: (mediaId: String) -> String? = { null },
         val features: () -> Map<String, String> = { emptyMap() },
     )
 
@@ -92,6 +93,7 @@ internal class DiagnosticSnapshot(
             put("playing.speed", state?.speed?.toString() ?: "-")
             put("playing.skipSilence", state?.skipSilence?.toString() ?: "-")
             put("playing.volumeBoost", state?.volumeBoost?.name ?: "-")
+            putPictureCeiling(state)
             put("playing.facts", playingFacts(playbackQueue.nowPlaying.value?.item, state))
         }
         runCatching {
@@ -122,6 +124,10 @@ internal class DiagnosticSnapshot(
         runCatching { putAll(live.radio()) }
         runCatching { putAll(live.features()) }
         runCatching { putAll(PlaybackCacheReport.state()) }
+    }
+
+    private fun MutableMap<String, String>.putPictureCeiling(state: PlaybackState?) {
+        put("playing.pictureCeiling", state?.let { live.pictureCeiling(it.itemId.value) } ?: "none")
     }
 
     private fun MutableMap<String, String>.putWhyPlaying(state: PlaybackState?) {

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.PictureCeiling
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class CastBestRungOnlyTest {
     private fun choose(
         offered: List<CastRung>,
         screen: CastScreen? = lg,
-        ceiling: Int? = null,
+        ceiling: PictureCeiling? = null,
         probe: (CastRung) -> StreamLayout = ::layoutOf,
     ) = rungs.choose("https://g/phone-flowing", offered, screen, ceiling, probe)
 
@@ -54,7 +55,7 @@ class CastBestRungOnlyTest {
         assertTrue(choose(listOf(vp9At1080)))
 
         assertEquals(vp9At1080.url, rungs.urlOf(0))
-        assertNull(rungs.nextLowerHeight())
+        assertNull(rungs.nextCeiling())
     }
 
     @Test
@@ -106,7 +107,7 @@ class CastBestRungOnlyTest {
         assertTrue(rungs.rungs.isEmpty())
         assertNull(rungs.urlOf(0))
         assertTrue(sent.isEmpty())
-        assertNull(rungs.nextLowerHeight())
+        assertNull(rungs.nextCeiling())
     }
 
     @Test
@@ -131,7 +132,7 @@ class CastBestRungOnlyTest {
 
     @Test
     fun `before anything is chosen there is nothing lower to step to`() {
-        assertNull(rungs.nextLowerHeight())
+        assertNull(rungs.nextCeiling())
         assertEquals("none", rungs.showableSummary())
     }
 
@@ -139,19 +140,34 @@ class CastBestRungOnlyTest {
     fun `the next lower height is the tallest showable one under what is sent`() {
         choose(listOf(vp9At2160, vp9At1080, avcAt720, av1At2160))
 
-        assertEquals(1080, rungs.nextLowerHeight())
+        assertEquals(PictureCeiling(1080), rungs.nextCeiling())
+    }
+
+    @Test
+    fun `a 60 frame picture steps to the same height at 30 frames before it gives up any height`() {
+        val sixty = CastRung("https://g/vp9-1080-60", 1080, "vp09.00.40.08", fps = 60)
+        val thirty = CastRung("https://g/vp9-1080-30", 1080, "vp09.00.40.08", fps = 30)
+        choose(listOf(sixty, thirty, avcAt720))
+
+        assertEquals(sixty.url, rungs.urlOf(0))
+        assertEquals(PictureCeiling(1080, 30), rungs.nextCeiling())
+
+        choose(listOf(sixty, thirty, avcAt720), ceiling = PictureCeiling(1080, 30))
+
+        assertEquals(thirty.url, rungs.urlOf(0))
+        assertEquals(PictureCeiling(720, 30), rungs.nextCeiling())
     }
 
     @Test
     fun `stalling steps down one height at a time until there is none lower`() {
         val offered = listOf(vp9At2160, vp9At1080, avcAt720)
         val heights = mutableListOf<Int>()
-        var ceiling: Int? = null
+        var ceiling: PictureCeiling? = null
         while (true) {
             val next = CastRungs("step", onSent = {}, onFetching = {})
             next.choose("https://g/phone", offered, lg, ceiling, ::layoutOf)
             heights += next.rungs.single().first.height
-            ceiling = next.nextLowerHeight() ?: break
+            ceiling = next.nextCeiling() ?: break
         }
 
         assertEquals(listOf(2160, 1080, 720), heights)
@@ -159,10 +175,10 @@ class CastBestRungOnlyTest {
 
     @Test
     fun `a ceiling sends the best rung at or under it`() {
-        choose(listOf(vp9At2160, vp9At1080, avcAt720), ceiling = 1080)
+        choose(listOf(vp9At2160, vp9At1080, avcAt720), ceiling = PictureCeiling(1080))
 
         assertEquals(vp9At1080.url, rungs.urlOf(0))
-        assertEquals(720, rungs.nextLowerHeight())
+        assertEquals(PictureCeiling(720), rungs.nextCeiling())
     }
 
     @Test

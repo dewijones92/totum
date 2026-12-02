@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.domain.PictureCeiling
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,7 +25,19 @@ class CastLadderTest {
     @Test
     fun `a ceiling leaves out everything above it`() {
         val offered = listOf(vp9At1080, vp9At720, vp9At480)
-        assertEquals(listOf(vp9At720, vp9At480), CastLadder.ranked(offered, ultra, ceiling = 720))
+        assertEquals(listOf(vp9At720, vp9At480), CastLadder.ranked(offered, ultra, ceiling = PictureCeiling(720)))
+    }
+
+    @Test
+    fun `a frame rate ceiling leaves out the faster stream of the same height and keeps the slower one`() {
+        val sixty = CastRung("https://g/vp9-1080-60", 1080, "vp9", fps = 60)
+        val thirty = CastRung("https://g/vp9-1080-30", 1080, "vp9", fps = 30)
+
+        assertEquals(listOf(sixty, thirty), CastLadder.ranked(listOf(thirty, sixty), ultra))
+        assertEquals(
+            listOf(thirty, vp9At720),
+            CastLadder.ranked(listOf(sixty, thirty, vp9At720), ultra, ceiling = PictureCeiling(1080, 30)),
+        )
     }
 
     @Test

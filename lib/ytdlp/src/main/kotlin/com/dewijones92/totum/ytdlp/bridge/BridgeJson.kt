@@ -192,6 +192,7 @@ private fun JsonObject.toMediaFormatOrNull(): MediaFormat? {
         audioCodec = stringOrNull("acodec")?.takeIf { it != "none" },
         language = stringOrNull("language"),
         languagePreference = this["language_preference"]?.jsonPrimitive?.longOrNull?.toInt(),
+        fps = if (hasVideo) this["fps"]?.jsonPrimitive?.doubleOrNull?.toInt()?.takeIf { it > 0 } else null,
     )
 }
 

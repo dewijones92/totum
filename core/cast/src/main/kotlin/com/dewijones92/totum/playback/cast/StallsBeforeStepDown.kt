@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import java.util.concurrent.ConcurrentHashMap
@@ -9,7 +10,10 @@ public data class CastStep(
     val toHeight: Int,
     val toCodec: VideoCodecFamily? = null,
     val refusedCodec: VideoCodecFamily? = null,
-)
+    val toFps: Int? = null,
+) {
+    public val toText: String get() = PictureRung(toHeight, toFps).text
+}
 
 public class StallsBeforeStepDown(
     private val now: () -> Long = System::currentTimeMillis,

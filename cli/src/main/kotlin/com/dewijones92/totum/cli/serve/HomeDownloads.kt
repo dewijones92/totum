@@ -304,7 +304,8 @@ internal class HomeDownloads(
             uri = video,
             separateAudioUrl = chosen.audioUrl?.value?.let(rewrite),
             listening = false,
-            ladder = pairs.map { CastRung(rewrite(it.videoUrl.value), it.height, it.codec) },
+            ladder = pairs.flatMap { it.frameRateRungs }.filter { it.audioUrl != null }
+                .map { CastRung(rewrite(it.videoUrl.value), it.height, it.codec, it.fps) },
             durationMs = item.item.duration?.inWholeMilliseconds,
             subtitles = subtitles,
         )

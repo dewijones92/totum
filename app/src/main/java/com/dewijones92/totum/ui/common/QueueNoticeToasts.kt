@@ -55,6 +55,7 @@ internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) 
         )
     is QueueNotice.SomeAlreadyQueued ->
         resources.getQuantityString(R.plurals.notice_some_already_queued, notice.count, notice.count)
+    is QueueNotice.PictureSteppedDown -> getString(R.string.notice_picture_stepped_down, notice.rungText)
     is QueueNotice.SavePaused -> when (val reason = notice.reason) {
         is QueueSavePausedReason.TimedOut -> getString(R.string.notice_queue_load_timed_out)
         is QueueSavePausedReason.LoadFailed -> getString(R.string.notice_queue_load_failed, reason.detail)

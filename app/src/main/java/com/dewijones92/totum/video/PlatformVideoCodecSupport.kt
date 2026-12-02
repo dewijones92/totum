@@ -64,7 +64,10 @@ public class PlatformVideoCodecSupport : VideoCodecSupport {
         val probe = PROBE_CODECS.getValue(family)
         val height = PROBE_HEIGHTS.firstOrNull { canDecode(probe, it * WIDE / TALL, it) } ?: return@mapNotNull null
         PhoneDecoder(codec, height, isHardware(probe, height * WIDE / TALL, height))
-    }.also { Diag.log("codec", "decoders told to home: ${it.joinToString { d -> "${d.codec}≤${d.maxHeight}p" }}") }
+    }.also { Diag.log("codec", "decoders told to home: ${it.joinToString(transform = ::describeDecoder)}") }
+
+    private fun describeDecoder(decoder: PhoneDecoder): String =
+        "${decoder.codec}≤${decoder.maxHeight}p ${if (decoder.hardware) "hardware" else "software"}"
 
     private fun String?.toMimeType(): String? = when (VideoCodecFamily.of(this)) {
         VideoCodecFamily.AVC -> AndroidMediaFormat.MIMETYPE_VIDEO_AVC

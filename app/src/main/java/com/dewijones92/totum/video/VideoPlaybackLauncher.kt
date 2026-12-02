@@ -10,6 +10,9 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.PictureCeiling
+import com.dewijones92.totum.domain.PictureLadder
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayRoute
 import com.dewijones92.totum.domain.PlayableItem
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -96,6 +100,13 @@ class VideoPlaybackLauncher(
 
     /** Its watch URL, which is what the resolver is keyed by — needed to re-pick audio tracks. */
     private var currentWatchUrl: HttpUrl? = null
+
+    private val pictureCeilings: MutableMap<String, PictureCeiling> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, PictureCeiling>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PictureCeiling>): Boolean =
+                size > MAX_REMEMBERED_CEILINGS
+        },
+    )
 
     /**
      * Which play request is the current one. Only the newest may actually start playback.
@@ -185,8 +196,8 @@ class VideoPlaybackLauncher(
     }
 
     private fun VideoResolver.Resolved.castLadder(): List<VideoRung> =
-        qualities.flatMap { listOf(it) + it.alternates }.filter { it.audioUrl != null }
-            .map { VideoRung(it.videoUrl, it.height, it.codec) }
+        qualities.flatMap { it.frameRateRungs + it.alternates }.filter { it.audioUrl != null }
+            .map { VideoRung(it.videoUrl, it.height, it.codec, it.fps) }
 
     private fun switchState(picture: Picture, listening: Boolean) =
         QualityState(canListen = picture == Picture.YES, listening = listening && picture != Picture.NO)
@@ -357,7 +368,19 @@ class VideoPlaybackLauncher(
      * what [playVideoQuality] does.
      */
     private fun chosenQuality(resolved: VideoResolver.Resolved): VideoQuality? =
-        choices.qualityFrom(resolved.qualities, preferredMaxHeight())
+        choices.qualityFrom(resolved.qualities, preferredMaxHeight(), pictureCeilings[resolved.item.id.value])
+
+    fun pictureCeilingOf(mediaId: String): PictureCeiling? = pictureCeilings[mediaId]
+
+    private fun whyThisQuality(resolved: VideoResolver.Resolved): String {
+        val offered = resolved.qualities.joinToString("/") { quality ->
+            quality.frameRateRungs.joinToString("|") { it.rung.text }
+        }
+        val cap = preferredMaxHeight().takeIf { it != Int.MAX_VALUE }?.let { "${it}p" } ?: "none"
+        val remembered = choices.height?.let { "${it}p" } ?: "none"
+        val ceiling = pictureCeilings[resolved.item.id.value]?.text ?: "none"
+        return "[offered=${offered.ifEmpty { "none" }} networkCap=$cap remembered=$remembered pictureCeiling=$ceiling]"
+    }
 
     /**
      * The stream [resolved] would be played from if it were played right now.
@@ -410,6 +433,7 @@ class VideoPlaybackLauncher(
             "playback",
             "${resolved.item.id.value} stream ${chosen?.label ?: "default"}" +
                 (chosen?.codec?.let { " $it" } ?: "") +
+                " ${chosen?.rung?.text ?: "no rung"} ${whyThisQuality(resolved)}" +
                 " audio ${(chosen?.audio ?: AudioTrackTag.Unknown).label}" +
                 (if (chosen?.audioUrl != null) " (merged)" else " (one stream)") +
                 "; ${resolved.audioTracks.size} track(s) offered" +
@@ -606,7 +630,73 @@ class VideoPlaybackLauncher(
         val quality = resolved.qualities.firstOrNull { it.id == id } ?: return
         // Remembered, so the next video in the queue opens at the height you asked for.
         choices.chooseHeight(quality.height)
+        val dropped = pictureCeilings.remove(resolved.item.id.value)
+        Diag.log(
+            "playback",
+            "${resolved.item.id.value} quality picked by hand: ${quality.rung.text} " +
+                "(automatic picture ceiling ${dropped?.text ?: "none"} dropped) ${whyThisQuality(resolved)}",
+        )
         _quality.update { it.copy(selectedId = id, listening = false) }
+        playQuality(resolved, quality)
+    }
+
+    /**
+     * Steps the picture of [mediaId] down one rung because it stopped drawing while the sound played,
+     * replaying from where it is, and returns the rung now playing, or null when it did not step.
+     *
+     * Never calls [StreamChoices.chooseHeight]: the drop belongs to this video alone, and the height
+     * you chose by hand and the network cap are left exactly as they were.
+     */
+    fun stepPictureDown(mediaId: String, idleMs: Long, why: String): PictureRung? {
+        val resolved = current
+        val refusal = when {
+            resolved == null -> "nothing from this launcher is resolved"
+            resolved.item.id.value != mediaId -> "the launcher holds ${resolved.item.id.value}, not $mediaId"
+            _quality.value.listening -> "it is listening, so there is no picture to lower"
+            resolved.isOneStream -> "it is one stream with no ladder to step within"
+            else -> null
+        }
+        if (refusal != null || resolved == null) {
+            Diag.log("playback", "dewidebug picture stall on $mediaId not stepped: $refusal")
+            return null
+        }
+        val cap = preferredMaxHeight()
+        val offered = resolved.qualities.filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.rung }
+        val held = pictureCeilings[mediaId]
+        val playing = playingQuality(resolved)?.rung
+        val next = playing?.let { PictureLadder.stepDown(offered, it, held) }
+        if (playing == null || next == null) {
+            Diag.log(
+                "playback",
+                "dewidebug picture stall on $mediaId not stepped: ${playing?.text ?: "no rung"} is the lowest " +
+                    "rung on offer ${whyThisQuality(resolved)} [idle=${idleMs}ms judge said: $why]",
+            )
+            return null
+        }
+        pictureCeilings[mediaId] = next
+        val quality = chosenQuality(resolved) ?: return null
+        Diag.log(
+            "playback",
+            "dewidebug picture stall on $mediaId stepped down ${playing.text} -> ${quality.rung.text} " +
+                "(ceiling ${held?.text ?: "none"} -> ${next.text}) ${whyThisQuality(resolved)} " +
+                "[idle=${idleMs}ms judge said: $why]",
+        )
+        _quality.update { it.copy(selectedId = quality.id) }
+        playQuality(resolved, quality)
+        return quality.rung
+    }
+
+    private fun playingQuality(resolved: VideoResolver.Resolved): VideoQuality? {
+        val picked = resolved.qualities.firstOrNull { it.id == _quality.value.selectedId }
+        val ceiling = pictureCeilings[resolved.item.id.value]
+        return when {
+            picked == null -> chosenQuality(resolved)
+            ceiling == null -> picked
+            else -> picked.under(ceiling) ?: picked
+        }
+    }
+
+    private fun playQuality(resolved: VideoResolver.Resolved, quality: VideoQuality) {
         playback.play(
             resolved.item.copy(mediaUrl = quality.videoUrl),
             skipSegments = resolved.skipSegments,
@@ -615,5 +705,9 @@ class VideoPlaybackLauncher(
             startPositionMs = whereWeAre(),
             videoLadder = resolved.castLadder(),
         )
+    }
+
+    private companion object {
+        const val MAX_REMEMBERED_CEILINGS = 200
     }
 }

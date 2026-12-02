@@ -26,7 +26,9 @@ import java.time.Instant
  * episode and an extracted video are just [MediaItem]s whose [MediaItem.mediaUrl]
  * points at something playable.
  */
-public data class VideoRung(val url: HttpUrl, val height: Int, val codec: String?)
+public data class VideoRung(val url: HttpUrl, val height: Int, val codec: String?, val fps: Int? = null)
+
+public data class PictureStall(val mediaId: String, val idleMs: Long, val why: String)
 
 @Suppress("TooManyFunctions")
 public interface PlaybackController {
@@ -46,6 +48,10 @@ public interface PlaybackController {
     public fun clearScreen(screenId: String)
 
     public val screenWantsAnItem: Flow<Unit> get() = emptyFlow()
+
+    public val pictureStalls: Flow<PictureStall> get() = emptyFlow()
+
+    public fun pictureStallHandled(stepped: Boolean) {}
 
     public fun refreshScreenPage() {}
 

@@ -1350,3 +1350,19 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   OPML read on the Harmony-like parser, and one declaring an ENTITY is refused there too. Seen failing first against the old
   `hardenedDocumentBuilderFactory()`: `expected null, but was:<[]>` (channel feed parsed) and an `AssertionError` (RSS parsed as a
   success); the OPML case already passed.
+
+## A frozen picture steps down (2 Dec 2026, ADR 204)
+
+- **Seen red first** (against stubs that answered "no step", since new-API tests are first compile failures): `:core:domain`
+  `PictureCeilingTest` (11; failed at lines 20, 27, 34, 41, 48, 63, 75, 87, 94), `:core:cast` `PictureStallJudgeTest` (13; failed
+  at lines 57, 69, 80, 92, 111, 134, 148, 159, 182, 198, 209) and `:core:video` `StreamChoicesTest` ceiling cases (lines 120, 130,
+  143, 148, including "the remembered height is unchanged").
+- **Written with or after the code, not seen red:** `TheLadderKeepsTheLowerFrameRatesTest` (5), `CastLadderTest` and
+  `CastBestRungOnlyTest` frame-rate cases, `CastStreamServerFrameRateStepTest` (4: 60 to 30 then a reload keeps it, 30 to a lower
+  height, the bottom returns null, a fresh play forgets), `:core:playback` `CastLadderLinesTest` (4, three- and four-field lines),
+  `:cli` `TargetDeckPictureStepDownTest` (5: steps at 10 s, waits a window, a moving picture never steps, a sound-only target never,
+  nothing lower asks once), `:app` `AStalledPictureStepsDownTest` (9: fps first then height, never below the lowest rung, per video
+  only, the hand-chosen height and the Settings cap untouched, another video's report ignored, a hand pick lifts the ceiling) and
+  `PictureStallStepperTest` (3).
+- **Not covered:** the service to controller custom commands (`ACTION_PICTURE_STALLED` / `ACTION_PICTURE_HANDLED`) and `PictureWatch`'s
+  sampling on a device, and the real AV1 1080p60 at 2x case on the Pixel 7.

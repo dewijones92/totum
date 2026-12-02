@@ -6,12 +6,22 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.cast.PictureStallJudge
 
 @UnstableApi
-internal class PictureWatch(private val local: () -> ExoPlayer?, private val current: () -> Player?) {
+internal class PictureWatch(
+    private val local: () -> ExoPlayer?,
+    private val current: () -> Player?,
+    private val onStall: (mediaId: String, idleMs: Long, why: String) -> Unit = { _, _, _ -> },
+    private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
+) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var atLastTick: FrameCounts? = null
+    private val judge = PictureStallJudge()
+    private var judgedMediaId: String? = null
+    private var lastKind: PictureStallJudge.Kind? = null
+    private var askedAtMs: Long? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -27,12 +37,68 @@ internal class PictureWatch(private val local: () -> ExoPlayer?, private val cur
         }
     }
 
+    private val sample = object : Runnable {
+        override fun run() {
+            judgeOnce()
+            handler.postDelayed(this, SAMPLE_MS)
+        }
+    }
+
     fun start() {
         handler.postDelayed(tick, TICK_MS)
+        handler.postDelayed(sample, SAMPLE_MS)
     }
 
     fun stop() {
         handler.removeCallbacksAndMessages(null)
+    }
+
+    fun handled(stepped: Boolean) {
+        askedAtMs = null
+        judge.handled(stepped)
+        Diag.log(
+            "playback",
+            "dewidebug picture stall handled: ${if (stepped) "stepped down" else "nothing lower to step to"}",
+        )
+    }
+
+    private fun judgeOnce() {
+        val player = local() ?: return
+        val mediaId = player.currentMediaItem?.mediaId
+        if (mediaId != judgedMediaId) {
+            judgedMediaId = mediaId
+            lastKind = null
+            askedAtMs = null
+            judge.reset()
+        }
+        val asked = askedAtMs
+        if (asked != null && clock() - asked < ANSWER_WAIT_MS) return
+        val counts = player.videoDecoderCounters?.let(FrameCounts::of)
+        val verdict = judge.judge(
+            PictureStallJudge.Sample(
+                atMs = clock(),
+                playing = player.isPlaying,
+                buffering = player.playbackState == Player.STATE_BUFFERING,
+                positionMs = player.currentPosition,
+                hasVideo = player.videoFormat != null && counts != null,
+                shown = current() === player,
+                rendered = counts?.rendered,
+                droppedLate = counts?.droppedLate,
+            ),
+        )
+        if (verdict.kind != lastKind) {
+            lastKind = verdict.kind
+            Diag.log(
+                "playback",
+                "dewidebug picture judge for $mediaId says ${verdict.kind}: ${verdict.why} " +
+                    "[speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
+                    "decoder=${player.videoFormat?.sampleMimeType ?: "none"}]",
+            )
+        }
+        if (verdict.stepDown && mediaId != null) {
+            askedAtMs = clock()
+            onStall(mediaId, verdict.idleMs, verdict.why)
+        }
     }
 
     fun afterCast() {
@@ -54,6 +120,8 @@ internal class PictureWatch(private val local: () -> ExoPlayer?, private val cur
 
     private companion object {
         const val TICK_MS = 30_000L
+        const val SAMPLE_MS = 2_000L
+        const val ANSWER_WAIT_MS = 10_000L
         const val AFTER_CAST_MS = 5_000L
         const val MILLI = 1000
     }

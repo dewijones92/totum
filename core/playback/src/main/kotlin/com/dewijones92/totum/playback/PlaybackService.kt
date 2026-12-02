@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.C
@@ -281,6 +282,7 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_VOLUME_BOOST, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SILENCE_MODE, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_PRELOAD_NEXT, Bundle.EMPTY))
+                        .add(SessionCommand(ACTION_PICTURE_HANDLED, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_USER_SPEED, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SWITCH_BUTTON, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SWITCH_LISTENING, Bundle.EMPTY))
@@ -574,6 +576,10 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private fun appStateCommand(action: String, args: Bundle): Boolean {
         if (screenCommand(action, args)) return true
+        if (action == ACTION_PICTURE_HANDLED) {
+            pictureWatch.handled(args.getBoolean(EXTRA_PICTURE_STEPPED))
+            return true
+        }
         if (nearby?.handleCommand(action, args) == true) return true
         val provider = notificationProvider?.takeIf { it.handles(action) } ?: return false
         provider.onCommand(args)
@@ -750,7 +756,28 @@ public class PlaybackService : MediaSessionService() {
     }
 
     @UnstableApi
-    private val pictureWatch = PictureWatch({ player }, { currentPlayer })
+    private val pictureWatch = PictureWatch({ player }, { currentPlayer }, onStall = ::askTheAppToStepThePictureDown)
+
+    @UnstableApi
+    private fun askTheAppToStepThePictureDown(mediaId: String, idleMs: Long, why: String) {
+        val session = mediaSession ?: return
+        val apps = session.connectedControllers.filter {
+            it.packageName == packageName && !session.isMediaNotificationController(it)
+        }
+        Diag.warn(
+            "playback",
+            "$mediaId: no picture for ${idleMs}ms while the sound plays; asking ${apps.size} app controller(s) " +
+                "to send a lower picture ($why)",
+        )
+        if (apps.isEmpty()) pictureWatch.handled(stepped = false)
+        apps.forEach {
+            session.sendCustomCommand(
+                it,
+                SessionCommand(ACTION_PICTURE_STALLED, Bundle.EMPTY),
+                bundleOf(EXTRA_PICTURE_MEDIA_ID to mediaId, EXTRA_PICTURE_IDLE_MS to idleMs, EXTRA_PICTURE_WHY to why),
+            )
+        }
+    }
 
     private var shownCard = Card.PHONE
     private val cardCleanup = Handler(Looper.getMainLooper())
@@ -893,6 +920,12 @@ internal const val EXTRA_PICTURE_PATH: String = "picture_path"
 internal const val EXTRA_PICTURE_TITLE: String = "picture_title"
 internal const val ACTION_SCREEN_REFRESH: String = "com.dewijones92.totum.SCREEN_REFRESH"
 internal const val ACTION_SCREEN_WANTS_AN_ITEM: String = "com.dewijones92.totum.SCREEN_WANTS_AN_ITEM"
+internal const val ACTION_PICTURE_STALLED: String = "com.dewijones92.totum.PICTURE_STALLED"
+internal const val ACTION_PICTURE_HANDLED: String = "com.dewijones92.totum.PICTURE_HANDLED"
+internal const val EXTRA_PICTURE_MEDIA_ID: String = "picture_media_id"
+internal const val EXTRA_PICTURE_IDLE_MS: String = "picture_idle_ms"
+internal const val EXTRA_PICTURE_WHY: String = "picture_why"
+internal const val EXTRA_PICTURE_STEPPED: String = "picture_stepped"
 private const val SCREEN_PREFS = "totum_screen"
 internal const val ACTION_SILENCE_MODE: String = "com.dewijones92.totum.SILENCE_MODE"
 internal const val EXTRA_SILENCE_MODE: String = "silence_mode"
