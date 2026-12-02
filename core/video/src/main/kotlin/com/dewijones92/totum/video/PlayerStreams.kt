@@ -414,17 +414,20 @@ internal fun StreamingData.videoQualities(
             val videoOnly = atHeight.filterNot { it.carriesSound }.sortedWith(videoOnlyOrder).firstOrNull()
             val best = when {
                 muxed != null && byAudio.compare(muxed.audioTag, bestSound) >= 0 ->
-                    muxed.url?.let { quality(height, it, null, muxed.audioTag, muxed.videoCodec) }
+                    muxed.url?.let { quality(height, it, null, muxed.audioTag, muxed.videoCodec, muxed.fps) }
                 // Nothing at this height speaks the language you asked for and there is no
                 // video-only stream to pair with the audio that does, so the height is dropped:
                 // the ladder is the ladder for the track you are listening to. Offering it anyway
                 // sends the auto-pick — which takes the tallest — back to the dub.
                 videoOnly != null && audio != null && byAudio.compare(audio.audioTag, bestSound) >= 0 ->
-                    videoOnly.url?.let { quality(height, it, audio.url, audio.audioTag, videoOnly.videoCodec) }
+                    videoOnly.url?.let { quality(height, it, audio.url, audio.audioTag, videoOnly.videoCodec, videoOnly.fps) }
                 else -> null
             }
             val soundRight = audio != null && byAudio.compare(audio.audioTag, bestSound) >= 0
-            best?.copy(alternates = if (soundRight) atHeight.alternatesTo(best, audio, videoOnlyOrder) else emptyList())
+            best?.copy(
+                alternates = if (soundRight) atHeight.alternatesTo(best, audio, videoOnlyOrder) else emptyList(),
+                lowerFrameRates = if (soundRight) atHeight.lowerFrameRatesTo(best, audio, videoOnlyOrder) else emptyList(),
+            )
         }
         .sortedByDescending { it.height }
 }
@@ -441,8 +444,34 @@ private val PlayableFormat.carriesSound: Boolean
 private const val LIVE_ID = "live"
 private const val LIVE_LABEL_HEIGHT = 1080
 
-private fun quality(height: Int, url: HttpUrl, audioUrl: HttpUrl?, audio: AudioTrackTag, codec: String?) =
-    VideoQuality("$height", QualityLabel.of(height, codec).text, height, url, audioUrl, codec = codec, audio = audio)
+private fun quality(
+    height: Int,
+    url: HttpUrl,
+    audioUrl: HttpUrl?,
+    audio: AudioTrackTag,
+    codec: String?,
+    fps: Int? = null,
+) = VideoQuality(
+    "$height", QualityLabel.of(height, codec).text, height, url, audioUrl, codec = codec, audio = audio, fps = fps,
+)
+
+private fun List<PlayableFormat>.lowerFrameRatesTo(
+    primary: VideoQuality,
+    audio: PlayableFormat?,
+    order: Comparator<PlayableFormat>,
+): List<VideoQuality> {
+    val top = primary.fps ?: return emptyList()
+    audio ?: return emptyList()
+    return filterNot { it.carriesSound }
+        .filter { (it.fps ?: top) < top }
+        .groupBy { it.fps!! }
+        .toSortedMap(compareByDescending { it })
+        .values
+        .mapNotNull { sameRate -> sameRate.sortedWith(order).firstOrNull() }
+        .mapNotNull { other ->
+            other.url?.let { quality(primary.height, it, audio.url, audio.audioTag, other.videoCodec, other.fps) }
+        }
+}
 
 private fun List<PlayableFormat>.alternatesTo(
     primary: VideoQuality,
@@ -456,7 +485,7 @@ private fun List<PlayableFormat>.alternatesTo(
         .groupBy { VideoCodecFamily.of(it.videoCodec) }.values
         .mapNotNull { sameCodec -> sameCodec.sortedWith(order).firstOrNull() }
         .mapNotNull { other ->
-            other.url?.let { quality(primary.height, it, audio.url, audio.audioTag, other.videoCodec) }
+            other.url?.let { quality(primary.height, it, audio.url, audio.audioTag, other.videoCodec, other.fps) }
         }
 }
 

@@ -162,16 +162,17 @@ class FileLookupStore(private val dir: File, private val keep: Int = KEEP) : Loo
         val audioCodec: String?,
         val language: String?,
         val languagePreference: Int?,
+        val fps: Int? = null,
     ) {
         fun toFormat() = MediaFormat(
             formatId, container, width, height, hasVideo, hasAudio, fileSizeBytes, url,
-            videoCodec, audioCodec, language, languagePreference,
+            videoCodec, audioCodec, language, languagePreference, fps,
         )
 
         companion object {
             fun of(f: MediaFormat) = Format(
                 f.formatId, f.container, f.width, f.height, f.hasVideo, f.hasAudio, f.fileSizeBytes, f.url,
-                f.videoCodec, f.audioCodec, f.language, f.languagePreference,
+                f.videoCodec, f.audioCodec, f.language, f.languagePreference, f.fps,
             )
         }
     }
