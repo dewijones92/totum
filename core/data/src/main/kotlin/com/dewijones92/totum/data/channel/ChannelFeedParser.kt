@@ -21,7 +21,7 @@ public object ChannelFeedParser {
 
     public fun uploads(xml: String): List<MediaItem>? {
         val root = runCatching {
-            SafeXml.parse("ChannelFeedParser", xml).documentElement
+            SafeXml.parse("ChannelFeedParser", xml, SafeXml.Doctype.DECLARATION_ONLY).documentElement
         }.getOrNull()?.takeIf { it.tagName == "feed" } ?: return null
         val channelTitle = root.firstChildText("title")
         return root.childElements("entry").mapNotNull { it.toItem(channelTitle) }

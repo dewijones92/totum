@@ -63,7 +63,8 @@ public class RssParser {
         val document = runCatching {
             SafeXml.parse(
                 "RssParser",
-                xml
+                xml,
+                SafeXml.Doctype.DECLARATION_ONLY,
             )
         }.getOrElse { return RssParseResult.Failure("Not parseable XML: ${it.message}") }
 

@@ -129,7 +129,7 @@ class SafeXmlTest {
         val line = written.single { it.first == "xml" }.second
         assertTrue(line, line.startsWith("dewidebug caller=the-caller"))
         assertTrue(line, line.contains("${withExternalEntity.length} bytes"))
-        assertTrue(line, line.contains("declares an ENTITY"))
+        assertTrue(line, line.contains("carries a DOCTYPE"))
         assertFalse(line, line.contains("passwd"))
     }
 
@@ -139,6 +139,87 @@ class SafeXmlTest {
         assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", withInternalEntity) }
 
         assertEquals(2L, SafeXml.refusedDocumentCount())
+    }
+
+    @Test
+    fun `text after the root start is never scanned, so a CDATA description may mention a DOCTYPE or ENTITY`() {
+        val notes = """<?xml version="1.0"?><rss><channel><title>t</title>
+            <description><![CDATA[<!DOCTYPE html><!ENTITY x "y"> show notes]]></description></channel></rss>"""
+
+        for (mode in SafeXml.Doctype.values()) {
+            val doc = SafeXml.parse("test", notes, mode)
+            assertTrue(doc.getElementsByTagName("description").item(0).textContent.contains("<!DOCTYPE html>"))
+        }
+        HarmonyLikeDocumentBuilderFactory.installed { SafeXml.parse("test", notes) }
+    }
+
+    @Test
+    fun `a DOCTYPE after the root is not well-formed, so the parser rejects it without the text check`() {
+        assertThrows(SAXException::class.java) { SafeXml.parse("test", "<root/><!DOCTYPE x>") }
+    }
+
+    @Test
+    fun `an RSS 0_91 feed with the Netscape public DOCTYPE parses when a bare DOCTYPE is allowed`() {
+        val rss091 = """<?xml version="1.0"?>
+            <!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+            <rss version="0.91"><channel><title>Old</title></channel></rss>"""
+
+        assertEquals("rss", SafeXml.parse("test", rss091, SafeXml.Doctype.DECLARATION_ONLY).documentElement.tagName)
+        assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", rss091) }
+    }
+
+    @Test
+    fun `a prolog comment that mentions a DOCTYPE or ENTITY is not a refusal`() {
+        val commented = """<?xml version="1.0"?><!-- <!DOCTYPE x [<!ENTITY a "b">]> --><root/>"""
+
+        for (mode in SafeXml.Doctype.values()) {
+            assertEquals("root", SafeXml.parse("test", commented, mode).documentElement.tagName)
+        }
+    }
+
+    @Test
+    fun `a processing instruction that opens a CDATA cannot hide a real DOCTYPE after it`() {
+        val sneaky = """<?pi <![CDATA[ ?><!DOCTYPE x [<!ENTITY a "b">]><?pi2 ]]> ?><x/>"""
+
+        for (mode in SafeXml.Doctype.values()) {
+            assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", sneaky, mode) }
+        }
+    }
+
+    @Test
+    fun `a prolog that never closes, or holds anything unexpected, is refused rather than guessed at`() {
+        val refused = listOf(
+            """<?xml version="1.0"?><!-- never closed <root/>""",
+            """<?xml version="1.0"?><?pi never closed <root/>""",
+            """<?xml version="1.0"?><!ENTITY a "b"><root/>""",
+            """<?xml version="1.0"?><![CDATA[x]]><root/>""",
+            """<?xml version="1.0"?>junk<root/>""",
+            """<?xml version="1.0"?><!DOCTYPE a><!DOCTYPE b><root/>""",
+            """<?xml version="1.0"?><!DOCTYPE a SYSTEM "x""",
+            """<?xml version="1.0"?><!DOCTYPE a SYSTEM "x" """,
+        )
+
+        for (xml in refused) {
+            assertThrows(xml, SafeXml.Refused::class.java) {
+                SafeXml.parse("test", xml, SafeXml.Doctype.DECLARATION_ONLY)
+            }
+        }
+    }
+
+    @Test
+    fun `a quoted greater-than or bracket inside a DOCTYPE literal does not end it or open a subset`() {
+        val quoted = """<?xml version="1.0"?><!DOCTYPE x SYSTEM "http://h/a>b[c"><root/>"""
+
+        assertEquals("root", SafeXml.parse("test", quoted, SafeXml.Doctype.DECLARATION_ONLY).documentElement.tagName)
+    }
+
+    @Test
+    fun `a byte order mark and a prolog of comments and instructions are skipped, then the DOCTYPE is still judged`() {
+        val clean = "﻿<?xml version=\"1.0\"?><!-- a --><?pi x?>\n<root/>"
+        val hostile = "﻿<?xml version=\"1.0\"?><!-- a --><?pi x?>\n<!DOCTYPE x [<!ENTITY a \"b\">]><root>&a;</root>"
+
+        assertEquals("root", SafeXml.parse("test", clean).documentElement.tagName)
+        assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", hostile, SafeXml.Doctype.DECLARATION_ONLY) }
     }
 
     @Test

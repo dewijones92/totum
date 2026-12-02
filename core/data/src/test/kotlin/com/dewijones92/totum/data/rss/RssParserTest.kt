@@ -230,6 +230,31 @@ class RssParserTest {
     }
 
     @Test
+    fun `an old RSS 0_91 feed with the Netscape public DOCTYPE still parses, with nothing fetched`() {
+        val xml = """
+            <?xml version="1.0"?>
+            <!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+            <rss version="0.91"><channel><title>Old Show</title></channel></rss>
+        """.trimIndent()
+
+        assertEquals("Old Show", ((parser.parse(xml)) as RssParseResult.Success).feed.title)
+        HarmonyLikeDocumentBuilderFactory.installed {
+            assertEquals("Old Show", ((parser.parse(xml)) as RssParseResult.Success).feed.title)
+        }
+    }
+
+    @Test
+    fun `show notes that mention a DOCTYPE or an ENTITY inside a CDATA do not make a feed unreadable`() {
+        val xml = """
+            <?xml version="1.0"?>
+            <rss version="2.0"><channel><title>Web Show</title>
+            <description><![CDATA[<!DOCTYPE html><!ENTITY nbsp "x"> notes]]></description></channel></rss>
+        """.trimIndent()
+
+        assertEquals("Web Show", (parser.parse(xml) as RssParseResult.Success).feed.title)
+    }
+
+    @Test
     fun `a feed reads on Android's Harmony XML parser, and one declaring an entity is refused there too`() {
         val hostile = """
             <?xml version="1.0"?>

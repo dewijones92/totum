@@ -65,7 +65,7 @@ public class SubscriptionImportParser {
     }
 
     private fun parseOpml(xml: String): List<ImportedSource> {
-        val root = SafeXml.parse("SubscriptionImport", xml).documentElement
+        val root = SafeXml.parse("SubscriptionImport", xml, SafeXml.Doctype.DECLARATION_ONLY).documentElement
         return root.descendantsNamed("outline").mapNotNull { it.toImportedSource() }
     }
 

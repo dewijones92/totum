@@ -113,21 +113,34 @@ Android's XML toggles has said so since the RSS parser).
 - `SafeXml.parse(caller, xml | bytes, doctype, namespaceAware)` in `:lib:common` (package `…common`) is the one place that
   builds a parser for network XML. `UpnpXml.parse` and `Bplist.decodeXmlPlist` both go through it. It lives in
   `:lib:common`, not `:core:cast`, so that `:core:data` (feeds) can use it without depending on the cast module.
-- **A text check is the guard, the parser features are best-effort.** The document is refused before it is parsed if it
-  declares an `ENTITY` (always) or carries a `DOCTYPE` (`Doctype.REFUSE`, the default), or holds NUL bytes (UTF-16 text
-  cannot be scanned). `Doctype.DECLARATION_ONLY` is for Apple plists, which really do start with
-  `<!DOCTYPE plist PUBLIC …>`: a bare DOCTYPE is allowed, but an internal subset, `ELEMENT`, `ATTLIST` and `NOTATION`
-  are refused as well. Every platform feature (`secure-processing`, `disallow-doctype-decl` only for `REFUSE`, both
+- **A prolog check is the guard, the parser features are best-effort.** A DOCTYPE, and so every `ENTITY` declaration,
+  can only appear before the root element, so `XmlProlog` reads only that part with a small tokenizer: it skips a BOM,
+  whitespace, comments and processing instructions (each to its own terminator, so a `<![CDATA[` inside a PI hides
+  nothing), stops at the first `<` followed by a name start character, and judges any `<!DOCTYPE` it meets. It fails
+  closed: an unterminated comment, PI or DOCTYPE, a second DOCTYPE, any other `<!` construct, text before the root, or
+  NUL bytes (UTF-16, whose prolog cannot be read) is refused. Text after the root start (a CDATA description that
+  mentions `<!DOCTYPE`) is never scanned; a DOCTYPE there is not well-formed and the parser rejects it itself (checked
+  on the JDK parser only). `Doctype.REFUSE`, the default, refuses any DOCTYPE. `Doctype.DECLARATION_ONLY` allows a bare
+  `<!DOCTYPE name PUBLIC|SYSTEM "…" "…">` (quoted literals are skipped, so a `>` or `[` inside one counts for nothing)
+  and refuses an internal subset, which is the only place an `ENTITY`, `ELEMENT`, `ATTLIST` or `NOTATION` can be
+  declared. Its DTD is never loaded (empty entity resolver, `load-external-dtd` off). `Bplist` and the three feed
+  parsers use `DECLARATION_ONLY`: Apple plists and old RSS 0.91 feeds really do start with a public DOCTYPE.
+  **`UpnpXml` keeps `REFUSE`**: UPnP descriptions and SOAP answers never carry a DOCTYPE, the input is whatever sits on
+  the LAN, and refusing one costs nothing. Every platform feature (`secure-processing`, `disallow-doctype-decl` only for `REFUSE`, both
   external-entity switches, `load-external-dtd`) and an empty-answer entity resolver are tried and any refusal is
   swallowed, counted and logged. `isXIncludeAware` and `isExpandEntityReferences` are no longer touched: both are
   already off by default and, with every `ENTITY` refused, there is nothing to expand.
 - **Feeds go through it too (second commit of the same day).** `RssParser`, `ChannelFeedParser` and OPML import in
   `:core:data` had a third copy, `hardenedDocumentBuilderFactory()`, whose `disallow-doctype-decl` was swallowed on
   Android, so a DOCTYPE or a declared ENTITY in a feed was parsed there while the Pi's JVM refused it. All three now
-  use `SafeXml` with the default `Doctype.REFUSE`, so a feed carrying a DOCTYPE (or the text `<!DOCTYPE` / `<!ENTITY`
-  anywhere, even inside a CDATA description) is now refused on Android as it already was on the JVM. This tightens a
-  shipped behaviour and is recorded as such; the alternative is a prolog-only scan, which was not built because an
-  unmatched `<![CDATA[` inside a processing instruction can hide a DOCTYPE from a naive stripper.
+  use `SafeXml` with `Doctype.DECLARATION_ONLY` (a whole-text `REFUSE` was the first cut and was replaced the same
+  day by the prolog scan above, because it would have refused feeds whose show notes mention a DOCTYPE in a CDATA, and
+  old feeds with a public DOCTYPE). What still changes for shipped feeds: on **Android**, a feed whose DOCTYPE has an
+  internal subset (so any `ENTITY`, `ELEMENT`, `ATTLIST` or `NOTATION`) is now refused instead of parsed, and so is a
+  feed with text before the root, an unterminated prolog comment or processing instruction, a second DOCTYPE, an
+  unexpected `<!` construct before the root, or NUL bytes, where the platform parser used to decide (most of these it
+  rejects anyway; not checked on real Harmony). On the **JVM (the Pi and CLI)** the change is a loosening: a feed with a
+  bare public DOCTYPE, which `disallow-doctype-decl` refused, now parses, its DTD never fetched.
 - A refusal throws `SafeXml.Refused`, a `SAXException`, so every caller that already treats bad XML as a failure keeps
   working.
 - **Logs (`dewidebug`, tag `xml`):** a refused document says caller, reason, size and a running count (never the

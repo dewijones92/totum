@@ -24,11 +24,6 @@ public object SafeXml {
     private const val LOAD_EXTERNAL_DTD = "http://apache.org/xml/features/nonvalidating/load-external-dtd"
     private const val ENTITY_RESOLVER = "entity-resolver"
 
-    private val DOCTYPE = Regex("<!\\s*DOCTYPE\\b", RegexOption.IGNORE_CASE)
-    private val ENTITY = Regex("<!\\s*ENTITY\\b", RegexOption.IGNORE_CASE)
-    private val OTHER_DECLARATION = Regex("<!\\s*(?:ELEMENT|ATTLIST|NOTATION)\\b", RegexOption.IGNORE_CASE)
-    private val INTERNAL_SUBSET = Regex("<!\\s*DOCTYPE\\b[^>]*\\[", RegexOption.IGNORE_CASE)
-
     private val featuresRefused = ConcurrentHashMap<String, AtomicLong>()
     private val documentsRefused = AtomicLong()
 
@@ -82,14 +77,8 @@ public object SafeXml {
     }
 
     private fun refusalReason(text: String, hasNul: Boolean, doctype: Doctype): String? = when {
-        hasNul -> "it holds NUL bytes, so it may be UTF-16 text that cannot be checked for a DOCTYPE"
-        ENTITY.containsMatchIn(text) -> "it declares an ENTITY"
-        doctype == Doctype.REFUSE && DOCTYPE.containsMatchIn(text) -> "it carries a DOCTYPE"
-        doctype == Doctype.DECLARATION_ONLY && INTERNAL_SUBSET.containsMatchIn(text) ->
-            "its DOCTYPE has an internal subset"
-        doctype == Doctype.DECLARATION_ONLY && OTHER_DECLARATION.containsMatchIn(text) ->
-            "it declares an ELEMENT, ATTLIST or NOTATION"
-        else -> null
+        hasNul -> "it holds NUL bytes, so it may be UTF-16 text whose prolog cannot be read"
+        else -> XmlProlog(text, doctype).refusal()
     }
 
     private fun tryFeature(caller: String, factory: DocumentBuilderFactory, name: String, value: Boolean) =
@@ -105,7 +94,7 @@ public object SafeXml {
                 Diag.log(
                     TAG,
                     "dewidebug caller=$caller: this platform's XML parser refuses $name " +
-                        "(${e.javaClass.simpleName}); refused $total time(s) so far, so the text check for " +
+                        "(${e.javaClass.simpleName}); refused $total time(s) so far, so the prolog check for " +
                         "DOCTYPE and ENTITY is what guards on this platform",
                 )
             }
