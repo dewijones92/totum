@@ -94,13 +94,24 @@ public class UpnpDevice(
 }
 
 public object UpnpXml {
-    public fun parse(xml: String): Document = DocumentBuilderFactory.newInstance().apply {
-        isNamespaceAware = true
-        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        isXIncludeAware = false
-        isExpandEntityReferences = false
-    }.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+    private val DOCTYPE_PATTERN = Regex("<!\\s*(?:DOCTYPE|ENTITY)\\b", RegexOption.IGNORE_CASE)
+
+    public fun parse(xml: String): Document = parse(xml, DocumentBuilderFactory.newInstance())
+
+    internal fun parse(xml: String, factory: DocumentBuilderFactory): Document {
+        if (DOCTYPE_PATTERN.containsMatchIn(xml)) {
+            throw org.xml.sax.SAXException("DOCTYPE/ENTITY declarations are refused in UPnP XML")
+        }
+        factory.isNamespaceAware = true
+        factory.isExpandEntityReferences = false
+        // Android's Apache Harmony DocumentBuilderFactoryImpl throws ParserConfigurationException
+        // on FEATURE_SECURE_PROCESSING / disallow-doctype-decl and UnsupportedOperationException
+        // on isXIncludeAware; apply them best-effort alongside the explicit DOCTYPE check above.
+        runCatching { factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+        runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        runCatching { factory.isXIncludeAware = false }
+        return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+    }
 
     public fun all(from: Element, local: String): List<Element> {
         val found = from.getElementsByTagNameNS("*", local)

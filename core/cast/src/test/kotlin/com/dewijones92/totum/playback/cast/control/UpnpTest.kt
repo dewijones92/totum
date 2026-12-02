@@ -44,6 +44,35 @@ class UpnpTest {
     }
 
     @Test
+    fun `Android Harmony XML parser without secure-processing feature parses valid UPnP and still refuses DOCTYPE`() {
+        val delegate = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+        val harmonyLike = object : javax.xml.parsers.DocumentBuilderFactory() {
+            override fun newDocumentBuilder(): javax.xml.parsers.DocumentBuilder {
+                delegate.isNamespaceAware = isNamespaceAware
+                delegate.isExpandEntityReferences = isExpandEntityReferences
+                return delegate.newDocumentBuilder()
+            }
+
+            override fun setAttribute(name: String, value: Any?) = delegate.setAttribute(name, value)
+            override fun getAttribute(name: String): Any? = delegate.getAttribute(name)
+            override fun setFeature(name: String, value: Boolean) {
+                throw javax.xml.parsers.ParserConfigurationException(name)
+            }
+
+            override fun getFeature(name: String): Boolean = false
+            override fun setXIncludeAware(state: Boolean) {
+                throw UnsupportedOperationException("xinclude unsupported on Android Harmony")
+            }
+        }
+
+        val doc = UpnpXml.parse(description, harmonyLike)
+        assertEquals("Kodi (192.168.0.211)", UpnpXml.first(doc.documentElement, "friendlyName")?.textContent)
+
+        val hostile = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><root>&e;</root>"""
+        assertThrows(org.xml.sax.SAXException::class.java) { UpnpXml.parse(hostile, harmonyLike) }
+    }
+
+    @Test
     fun `an action is a SOAP envelope naming the service type, with its arguments escaped`() {
         val text = UpnpSoap.envelope(
             "urn:schemas-upnp-org:service:AVTransport:1",

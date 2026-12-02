@@ -22,6 +22,7 @@ import com.google.android.gms.cast.CastDevice
 import com.google.android.gms.cast.CastMediaControlIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -39,7 +40,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 interface NearbyScanner {
     val devices: StateFlow<List<DiscoveredDevice>>
@@ -170,16 +171,18 @@ class AndroidNearbyScanner(
             return@callbackFlow
         }
         val resolved = ConcurrentHashMap<String, DiscoveredDevice>()
-        val executor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "nearby-airplay-nsd").apply { isDaemon = true }
+        val closed = AtomicBoolean(false)
+        val ioExecutor = Dispatchers.IO.asExecutor()
+        val safeExecutor = Executor { runnable ->
+            if (!closed.get()) runCatching { ioExecutor.execute(runnable) }
         }
         val api34Callbacks = ConcurrentHashMap<String, Any>()
 
         fun publish() {
-            trySend(resolved.values.sortedBy { it.name.lowercase() })
+            if (!closed.get()) trySend(resolved.values.sortedBy { it.name.lowercase() })
         }
 
-        val resolveContext = AirPlayResolveContext(nsd, executor, api34Callbacks, resolved, ::publish)
+        val resolveContext = AirPlayResolveContext(nsd, safeExecutor, api34Callbacks, resolved, ::publish)
 
         val discoveryListener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {
@@ -188,6 +191,7 @@ class AndroidNearbyScanner(
             }
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (closed.get()) return
                 val serviceName = serviceInfo.serviceName ?: return
                 Diag.log(TAG, "dewidebug nearby AirPlay NSD found \"$serviceName\"")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -198,6 +202,7 @@ class AndroidNearbyScanner(
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                if (closed.get()) return
                 val serviceName = serviceInfo.serviceName ?: return
                 Diag.log(TAG, "dewidebug nearby AirPlay NSD lost \"$serviceName\"")
                 resolved.remove(serviceName)
@@ -229,12 +234,12 @@ class AndroidNearbyScanner(
         }
 
         awaitClose {
+            closed.set(true)
             runCatching { nsd.stopServiceDiscovery(discoveryListener) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 api34Callbacks.values.forEach { cb -> unregisterApi34Callback(nsd, cb) }
                 api34Callbacks.clear()
             }
-            executor.shutdownNow()
         }
     }
 
@@ -343,7 +348,9 @@ class AndroidNearbyScanner(
             Diag.warn(TAG, "dewidebug nearby MulticastLock acquire failed: ${err.message}")
         }.getOrNull()
         return try {
-            ssdpScan()
+            runCatching { ssdpScan() }.onFailure { err ->
+                Diag.warn(TAG, "dewidebug nearby SSDP scan threw: ${err.message}", err)
+            }.getOrDefault(emptyList())
         } finally {
             runCatching {
                 if (lock?.isHeld == true) lock.release()

@@ -172,6 +172,12 @@ public object SsdpDiscovery {
         } catch (e: org.xml.sax.SAXException) {
             Diag.warn(TAG, "dewidebug SSDP description ${location.location} invalid XML: ${e.message}")
             null
+        } catch (e: javax.xml.parsers.ParserConfigurationException) {
+            Diag.warn(TAG, "dewidebug SSDP description ${location.location} parser config error: ${e.message}")
+            null
+        } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+            Diag.warn(TAG, "dewidebug SSDP description ${location.location} unexpected error: ${e.message}")
+            null
         }
     }
 }
