@@ -119,6 +119,7 @@ fun ChannelScreen(
             ShuffleAllAction(
                 container.shuffleAll,
                 container.applicationScope,
+                container.placementChooser,
                 ShuffleTarget(singleSourceKey(source), source.title, listOf(source)),
             )
         },

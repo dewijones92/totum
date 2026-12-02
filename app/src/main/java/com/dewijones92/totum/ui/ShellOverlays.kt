@@ -20,6 +20,7 @@ import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
 import com.dewijones92.totum.ui.common.LockedDownloadAsk
+import com.dewijones92.totum.ui.common.PlacementChoiceAsk
 import com.dewijones92.totum.ui.playlist.PlaylistScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
 
@@ -36,6 +37,7 @@ internal fun ShellOverlays(
     LockedDownloadAsk(container.lockingDownloads)
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
+    PlacementChoiceAsk(container.placementChooser)
     AirPlayPinDialog(container.nearbyDevices)
     NearbyProtocolChooserDialog(container.nearbyDevices)
     EpisodePicker(

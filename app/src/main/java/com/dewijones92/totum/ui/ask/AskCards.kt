@@ -58,8 +58,18 @@ private fun ItemsBody(card: AskCard, container: AppContainer, kind: ItemsKind) {
     }
     Row(Modifier.padding(horizontal = 16.dp)) {
         FilledTonalButton(onClick = {
-            Diag.log("ask", "${kind.name}: play all ${items.size} from \"${card.suggestion.title}\"")
-            container.playbackQueue.playAll(items, group, reason = PlayReason.Chosen(ChosenWay.ASK_CARD))
+            container.placementChooser.ask("ask card play all", card.suggestion.title, items.size) { placement ->
+                Diag.log(
+                    "ask",
+                    "${kind.name}: play all ${items.size} from \"${card.suggestion.title}\" (${placement.diagName})",
+                )
+                container.playbackQueue.placeAll(
+                    placement,
+                    items,
+                    group,
+                    reason = PlayReason.Chosen(ChosenWay.ASK_CARD),
+                )
+            }
         }) { Text(stringResource(R.string.ask_play_all)) }
         OutlinedButton(onClick = {
             Diag.log("ask", "${kind.name}: queue all ${items.size} from \"${card.suggestion.title}\"")

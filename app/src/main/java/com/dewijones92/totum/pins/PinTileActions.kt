@@ -3,6 +3,7 @@ package com.dewijones92.totum.pins
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.youTubeWatchUrl
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -43,13 +44,13 @@ class PinTileActions(
     private val favourites: MusicFavourites?,
     private val artistShuffle: ArtistShuffle?,
 ) {
-    private val handlers: Map<PinAction, suspend (Pin) -> PinOutcome?> = mapOf(
-        PinAction.PLAY to ::played,
-        PinAction.RESTART_RADIO to ::played,
-        PinAction.RESTART_DISCOVER to ::played,
-        PinAction.SHUFFLE_AGAIN to ::played,
-        PinAction.ARTIST_RADIO to ::played,
-        PinAction.SHUFFLE to ::shuffled,
+    private fun handlers(placement: PlayPlacement): Map<PinAction, suspend (Pin) -> PinOutcome?> = mapOf(
+        PinAction.PLAY to { pin -> played(pin, placement) },
+        PinAction.RESTART_RADIO to { pin -> played(pin, placement) },
+        PinAction.RESTART_DISCOVER to { pin -> played(pin, placement) },
+        PinAction.SHUFFLE_AGAIN to { pin -> played(pin, placement) },
+        PinAction.ARTIST_RADIO to { pin -> played(pin, placement) },
+        PinAction.SHUFFLE to { pin -> shuffled(pin, placement) },
         PinAction.PLAY_NEXT to { pin -> queued(pin, next = true) },
         PinAction.ADD_TO_QUEUE to { pin -> queued(pin, next = false) },
         PinAction.START_RADIO to ::albumRadio,
@@ -61,33 +62,35 @@ class PinTileActions(
         PinAction.GO_TO_SEED to { pin -> playSeed(queue, pin) },
         PinAction.SAVE_ALBUM to ::saveAlbum,
         PinAction.FOLLOW_ARTIST to ::followArtist,
-        PinAction.SHUFFLE_SONGS to ::shuffleSongs,
+        PinAction.SHUFFLE_SONGS to { pin -> shuffleSongs(pin, placement) },
     )
 
-    suspend fun run(pin: Pin, action: PinAction): PinOutcome {
-        Diag.log("pin", "tile menu: ${action.name} on ${pin.key} \"${pin.title}\"")
-        val handler = handlers[action] ?: return PinOutcome.Failed("${action.name} is handled by the screen")
+    suspend fun run(pin: Pin, action: PinAction, placement: PlayPlacement = PlayPlacement.NOW): PinOutcome {
+        val where = if (action.asksWhereItGoes(pin)) " (${placement.diagName})" else ""
+        Diag.log("pin", "tile menu: ${action.name} on ${pin.key} \"${pin.title}\"$where")
+        val handler = handlers(placement)[action] ?: return PinOutcome.Failed("${action.name} is handled by the screen")
         val outcome = handler(pin) ?: PinOutcome.Failed("${action.name} does not apply to ${pin.key}")
         Diag.log("pin", "tile menu: ${action.name} on ${pin.key} -> $outcome")
         return outcome
     }
 
-    private suspend fun played(pin: Pin): PinOutcome = when (val played = player.play(pin, "tile menu")) {
-        is PinPlayed.Started -> PinOutcome.Done("playing")
-        is PinPlayed.Failed -> PinOutcome.Failed(played.why)
-    }
+    private suspend fun played(pin: Pin, placement: PlayPlacement): PinOutcome =
+        when (val played = player.play(pin, "tile menu", placement = placement)) {
+            is PinPlayed.Started -> PinOutcome.Done("playing")
+            is PinPlayed.Failed -> PinOutcome.Failed(played.why)
+        }
 
-    private suspend fun shuffled(pin: Pin): PinOutcome? = when (pin) {
-        is Pin.Album -> played(pin.copy(shuffled = true))
-        is Pin.Playlist -> runOf(pin)?.let(::playShuffled)
+    private suspend fun shuffled(pin: Pin, placement: PlayPlacement): PinOutcome? = when (pin) {
+        is Pin.Album -> played(pin.copy(shuffled = true), placement)
+        is Pin.Playlist -> runOf(pin)?.let { playShuffled(it, placement) }
         else -> null
     }
 
-    private fun playShuffled(run: PinRun): PinOutcome = when {
+    private fun playShuffled(run: PinRun, placement: PlayPlacement): PinOutcome = when {
         run is PinRun.Failed -> PinOutcome.Failed(run.why)
         run !is PinRun.Tracks || run.items.isEmpty() -> PinOutcome.Failed("nothing in it to shuffle")
         else -> PinOutcome.Done("shuffled").also {
-            queue.playAll(run.items.shuffled(), run.group, reason = PlayReason.Chosen(ChosenWay.PIN))
+            queue.placeAll(placement, run.items.shuffled(), run.group, reason = PlayReason.Chosen(ChosenWay.PIN))
         }
     }
 
@@ -143,13 +146,13 @@ class PinTileActions(
         return favouriteOutcome(if (following) "followed" else "unfollowed", outcome)
     }
 
-    private suspend fun shuffleSongs(pin: Pin): PinOutcome? {
+    private suspend fun shuffleSongs(pin: Pin, placement: PlayPlacement): PinOutcome? {
         val artist = pin as? Pin.Artist ?: return null
         val id = artist.browseId ?: return null
         val shuffler = artistShuffle ?: return PinOutcome.Failed("shuffle all songs is not available here")
         val listing = (catalogue.artist(id) as? MusicResult.Success)?.value?.allSongs
             ?: return PinOutcome.Failed("the artist page lists no songs")
-        val count = shuffler.shuffleAll(ArtistSongs(artist.name, listing, artist.artUrl, id))
+        val count = shuffler.shuffleAll(ArtistSongs(artist.name, listing, artist.artUrl, id), placement = placement)
         return if (count > 0) PinOutcome.Done("$count songs shuffled") else PinOutcome.Failed("no songs found")
     }
 }

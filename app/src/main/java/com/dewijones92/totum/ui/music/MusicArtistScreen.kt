@@ -38,6 +38,7 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.MusicArtist
 import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.LocalItemActions
@@ -45,8 +46,6 @@ import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MusicPage
-import com.dewijones92.totum.ui.common.ShuffleAsk
-import com.dewijones92.totum.ui.common.rememberShuffleAsk
 import com.dewijones92.totum.ui.common.rowFacts
 
 @Composable
@@ -66,7 +65,6 @@ fun MusicArtistScreen(container: AppContainer, page: MusicPage.Artist, onBack: (
                     val artist = current.artist
                     item { ArtistHeader(artist) }
                     item {
-                        val ask = rememberShuffleAsk()
                         val follow = rememberArtistFollow(
                             container.musicFavourites,
                             container.applicationScope,
@@ -74,7 +72,7 @@ fun MusicArtistScreen(container: AppContainer, page: MusicPage.Artist, onBack: (
                             artist.name
                         )
                         MusicButtons(
-                            artistButtons(artist, viewModel, context, ask) +
+                            artistButtons(artist, viewModel, context, container.placementChooser) +
                                 listOfNotNull(follow?.followButton()) +
                                 pinButtons(artist.asPin()),
                         )
@@ -172,13 +170,20 @@ private fun artistButtons(
     artist: MusicArtist,
     viewModel: MusicArtistViewModel,
     context: Context,
-    ask: ShuffleAsk,
+    chooser: PlacementChooser,
 ): List<MusicButton> =
     listOfNotNull(
-        MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) { viewModel.playTop() }
-            .takeIf { artist.topSongs.isNotEmpty() },
+        MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) {
+            chooser.ask(
+                "artist play top songs",
+                artist.name,
+                artist.topSongs.size
+            ) { viewModel.playTop(placement = it) }
+        }.takeIf { artist.topSongs.isNotEmpty() },
         MusicButton(R.string.music_shuffle_all_songs, Icons.Filled.Shuffle) {
-            ask { startAtRandom -> viewModel.shuffleAllSongs(startAtRandom) }
+            chooser.askToShuffle("artist shuffle all songs", artist.name) { placement, startAtRandom ->
+                viewModel.shuffleAllSongs(startAtRandom, placement)
+            }
         }.takeIf { artist.allSongs != null },
         MusicButton(R.string.music_shuffle_radio, Icons.Outlined.Radio) {
             viewModel.shuffle()

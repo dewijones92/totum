@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.isYouTubeVideoId
 import com.dewijones92.totum.innertube.music.MusicAlbum
 import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.HoldToConfirmAsk
@@ -49,14 +51,12 @@ import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MusicPage
-import com.dewijones92.totum.ui.common.ShuffleAsk
 import com.dewijones92.totum.ui.common.TrackLikeHeart
 import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.artistsPage
 import com.dewijones92.totum.ui.common.listToolsField
 import com.dewijones92.totum.ui.common.rememberHoldToConfirmAsk
 import com.dewijones92.totum.ui.common.rememberListTools
-import com.dewijones92.totum.ui.common.rememberShuffleAsk
 
 @Composable
 fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () -> Unit) {
@@ -86,10 +86,10 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
                             container.applicationScope,
                             current.album,
                         )
-                        val ask = rememberShuffleAsk()
                         val downloadAsk = rememberHoldToConfirmAsk()
+                        val asks = AlbumAsks(container.placementChooser, downloadAsk)
                         MusicButtons(
-                            albumButtons(current.album, viewModel, context, offline, AlbumAsks(ask, downloadAsk)) +
+                            albumButtons(current.album, viewModel, context, offline, asks) +
                                 listOfNotNull(save?.saveButton()) +
                                 pinButtons(current.album.asPin()),
                         )
@@ -172,10 +172,16 @@ private fun albumButtons(
 ): List<MusicButton> =
     listOfNotNull(
         MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) {
-            viewModel.play()
-            toast(context, context.getString(R.string.music_album_queued, album.title))
+            asks.placement.ask("album play", album.title) { placement ->
+                viewModel.play(placement = placement)
+                toast(context, context.getString(placement.albumToast(), album.title))
+            }
         },
-        MusicButton(R.string.music_shuffle, Icons.Filled.Shuffle) { asks.shuffle { viewModel.shuffle(it) } },
+        MusicButton(R.string.music_shuffle, Icons.Filled.Shuffle) {
+            asks.placement.askToShuffle("album shuffle", album.title) { placement, startAtRandom ->
+                viewModel.shuffle(startAtRandom, placement)
+            }
+        },
         MusicButton(R.string.music_add_to_end, Icons.AutoMirrored.Filled.QueueMusic) {
             viewModel.addToEnd()
             toast(context, context.getString(R.string.music_album_added, album.title))
@@ -220,7 +226,12 @@ internal fun toast(context: Context, message: String) {
 
 private val ART_SIZE = 132.dp
 
-private class AlbumAsks(val shuffle: ShuffleAsk, val download: HoldToConfirmAsk)
+private class AlbumAsks(val placement: PlacementChooser, val download: HoldToConfirmAsk)
+
+private fun PlayPlacement.albumToast(): Int = when (this) {
+    PlayPlacement.END -> R.string.music_album_added
+    PlayPlacement.NOW, PlayPlacement.AFTER_CURRENT -> R.string.music_album_queued
+}
 
 private fun albumDownloadTexts(context: Context, count: Int, title: String) = HoldToConfirmTexts(
     title = null,

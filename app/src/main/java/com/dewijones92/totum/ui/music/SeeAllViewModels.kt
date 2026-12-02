@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
@@ -89,26 +90,29 @@ class ArtistSongsViewModel(
 
     private fun item(song: MusicSong): MediaItem = song.toMediaItem(source)
 
-    fun play(fromIndex: Int = 0) = playAll(
+    fun play(fromIndex: Int = 0, placement: PlayPlacement = PlayPlacement.NOW) = playAll(
         (_state.value as? State.Loaded)?.raw.orEmpty().drop(fromIndex),
-        "from ${fromIndex + 1}"
+        "from ${fromIndex + 1}",
+        placement,
     )
 
-    fun shuffle(startAtRandom: Boolean, onDone: (Int) -> Unit = {}) {
+    fun shuffle(startAtRandom: Boolean, placement: PlayPlacement = PlayPlacement.NOW, onDone: (Int) -> Unit = {}) {
         appScope.launch {
             onDone(
                 artistShuffle.shuffleAll(
                     ArtistSongs(page.artist, page.listing, artUrl = null, artistId = page.artistId),
-                    startAtRandom = startAtRandom
+                    startAtRandom = startAtRandom,
+                    placement = placement,
                 ),
             )
         }
     }
 
-    private fun playAll(songs: List<MusicSong>, how: String) {
+    private fun playAll(songs: List<MusicSong>, how: String, placement: PlayPlacement) {
         if (songs.isEmpty()) return
-        Diag.log("music", "play ${page.label} $how: ${songs.size} inserted after current")
-        queue.playAll(
+        Diag.log("music", "play ${page.label} $how: ${songs.size} (${placement.diagName})")
+        queue.placeAll(
+            placement,
             songs.map {
                 it.toPlayable(source)
             },

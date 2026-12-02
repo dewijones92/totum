@@ -306,6 +306,7 @@ import com.dewijones92.totum.queue.BesideStream
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
 import com.dewijones92.totum.queue.MetadataLookups
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlayTrail
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.PrefsTrailStore
@@ -501,6 +502,7 @@ interface AppContainer {
     val tripMode: TripMode? get() = null
     val longOnes: LongOnes? get() = null
     val downloadChooser: DownloadChooser
+    val placementChooser: PlacementChooser
 
     /** Full backup / restore of everything that is not re-downloadable. */
     val backupService: BackupService
@@ -1247,6 +1249,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             knownQualities = { item -> item.asPlayable().fetchUrl?.let(videoResolver::knownQualities).orEmpty() },
         )
     }
+
+    override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
     override val lockingDownloads: LockingDownloadManager by lazy {
         LockingDownloadManager(plainDownloads, PrefsDownloadLocks(context))

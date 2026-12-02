@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.channel.ChannelVideosResult
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.PreviewResult
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.shuffle.SourcePages
 import com.dewijones92.totum.data.shuffle.SourcePart
@@ -129,6 +130,7 @@ class ShuffleAll(
         includeShorts: Boolean,
         startAtRandom: Boolean? = null,
         local: Boolean = false,
+        placement: PlayPlacement = PlayPlacement.NOW,
     ): ShuffleOutcome {
         if (operations.isRunning(target.key)) {
             Diag.log(TAG, "\"${target.title}\" is already loading; ignoring a second tap")
@@ -136,7 +138,7 @@ class ShuffleAll(
         }
         var outcome: ShuffleOutcome = ShuffleOutcome.Nothing
         operations.track(target.key, OperationKind.SHUFFLE_SOURCES, target.title) { progress ->
-            outcome = gatherAndPlay(target, includeShorts, startAtRandom, progress, local)
+            outcome = gatherAndPlay(target, includeShorts, startAtRandom, progress, local, placement)
             when (val done = outcome) {
                 is ShuffleOutcome.Shuffled -> OperationEnd.Done(done.count, partial = done.unfinished.isNotEmpty())
                 else -> OperationEnd.Nothing
@@ -145,12 +147,14 @@ class ShuffleAll(
         return outcome
     }
 
+    @Suppress("LongParameterList")
     private suspend fun gatherAndPlay(
         target: ShuffleTarget,
         includeShorts: Boolean,
         startAtRandom: Boolean?,
         progress: Operations.Progress,
         local: Boolean,
+        placement: PlayPlacement,
     ): ShuffleOutcome {
         val (key, title, sources) = target
         val started = TimeSource.Monotonic.markNow()
@@ -169,7 +173,7 @@ class ShuffleAll(
         val shuffled = playable.shuffled()
         randomStarts?.assign(shuffled.map { it.item }, "shuffle all \"$title\"", startAtRandom)
         val group = QueueGroup(id = "shuffle:$key", title = title)
-        queue.playAll(shuffled, group, reason = PlayReason.Chosen(ChosenWay.SHUFFLE), local = local)
+        queue.placeAll(placement, shuffled, group, reason = PlayReason.Chosen(ChosenWay.SHUFFLE), local = local)
         stats?.use(UseKind.SHUFFLE, "shuffle all")
         val pin = Pin.ShuffleAllOf(
             target = key,

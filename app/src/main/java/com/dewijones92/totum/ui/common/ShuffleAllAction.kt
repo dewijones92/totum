@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.shuffle.ShuffleTarget
 import kotlinx.coroutines.CoroutineScope
@@ -35,13 +35,14 @@ const val SHUFFLE_ALL_TAG = "shuffle-all"
 fun ShuffleAllAction(
     shuffleAll: ShuffleAll,
     scope: CoroutineScope,
+    chooser: PlacementChooser,
     target: ShuffleTarget,
     wide: Boolean = false,
     tag: String = SHUFFLE_ALL_TAG,
 ) {
     val running by shuffleAll.operations.running.collectAsStateWithLifecycle()
     val loaded = running.firstOrNull { it.key == target.key }?.found
-    val begin = rememberShuffleStarter(shuffleAll, scope)
+    val begin = rememberShuffleStarter(shuffleAll, scope, chooser)
     val onTap = { begin(target) }
     val label = loaded?.let { pluralStringResource(R.plurals.shuffle_all_loading, it, it) }
         ?: stringResource(R.string.shuffle_all)
@@ -64,51 +65,37 @@ fun ShuffleAllAction(
 }
 
 @Composable
-fun rememberShuffleStarter(shuffleAll: ShuffleAll, scope: CoroutineScope): (ShuffleTarget) -> Unit {
+fun rememberShuffleStarter(
+    shuffleAll: ShuffleAll,
+    scope: CoroutineScope,
+    chooser: PlacementChooser,
+): (ShuffleTarget) -> Unit {
     var asking by remember { mutableStateOf<ShuffleTarget?>(null) }
-    var randomStarts by remember { mutableStateOf(LastShuffleChoice.randomStarts) }
-    val ask = rememberShuffleAsk()
-    val start: (ShuffleTarget, Boolean, Boolean) -> Unit = { target, includeShorts, startAtRandom ->
+    val start: (ShuffleTarget, Boolean) -> Unit = { target, includeShorts ->
         asking = null
-        LastShuffleChoice.randomStarts = startAtRandom
-        scope.launch { shuffleAll.shuffle(target, includeShorts, startAtRandom) }
-    }
-    asking?.let { target ->
-        ShortsQuestion(target.title, randomStarts, { randomStarts = it }, { asking = null }) { shorts, random ->
-            start(target, shorts, random)
+        chooser.askToShuffle("shuffle all", target.title) { placement, startAtRandom ->
+            scope.launch { shuffleAll.shuffle(target, includeShorts, startAtRandom, placement = placement) }
         }
     }
+    asking?.let { target ->
+        ShortsQuestion(target.title, { asking = null }) { shorts -> start(target, shorts) }
+    }
     return { target ->
-        if (target.sources.any { it is MediaSource.VideoChannel }) asking = target else ask { start(target, false, it) }
+        if (target.sources.any { it is MediaSource.VideoChannel }) asking = target else start(target, false)
     }
 }
 
 @Composable
-private fun ShortsQuestion(
-    title: String,
-    randomStarts: Boolean,
-    onRandomStarts: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    start: (Boolean, Boolean) -> Unit,
-) {
+private fun ShortsQuestion(title: String, onDismiss: () -> Unit, start: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.shuffle_all_shorts_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.shuffle_all_shorts_body, title))
-                RandomStartsCheckbox(randomStarts, onRandomStarts)
-            }
-        },
+        text = { Text(stringResource(R.string.shuffle_all_shorts_body, title)) },
         confirmButton = {
-            TextButton(
-                onClick = { start(true, randomStarts) }
-            ) { Text(stringResource(R.string.shuffle_all_with_shorts)) }
+            TextButton(onClick = { start(true) }) { Text(stringResource(R.string.shuffle_all_with_shorts)) }
         },
         dismissButton = {
-            TextButton(
-                onClick = { start(false, randomStarts) }
-            ) { Text(stringResource(R.string.shuffle_all_videos_only)) }
+            TextButton(onClick = { start(false) }) { Text(stringResource(R.string.shuffle_all_videos_only)) }
         },
     )
 }

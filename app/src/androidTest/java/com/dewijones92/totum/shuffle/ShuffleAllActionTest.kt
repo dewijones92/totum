@@ -11,13 +11,17 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.innertube.channel.fake.FakeYouTubeChannel
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.LastShuffleChoice
+import com.dewijones92.totum.ui.common.PLACEMENT_AFTER_TAG
+import com.dewijones92.totum.ui.common.PLACEMENT_END_TAG
+import com.dewijones92.totum.ui.common.PLACEMENT_NOW_TAG
+import com.dewijones92.totum.ui.common.PlacementChoiceAsk
 import com.dewijones92.totum.ui.common.RANDOM_STARTS_TAG
 import com.dewijones92.totum.ui.common.SHUFFLE_ALL_TAG
-import com.dewijones92.totum.ui.common.SHUFFLE_ASK_GO_TAG
 import com.dewijones92.totum.ui.common.ShuffleAllAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,12 +51,30 @@ class ShuffleAllActionTest {
         kind = kind,
     )
 
+    private fun episode(id: String, duration: kotlin.time.Duration? = null) = MediaItem(
+        id = MediaItemId(id),
+        sourceId = feed.id,
+        title = id,
+        publishedAt = null,
+        duration = duration,
+        mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
+    )
+
     private fun queued(container: FakeAppContainer): List<Pair<String, String?>> =
         container.playbackQueue.state.value.entries.map { it.item.item.title to it.group?.id }
 
     private fun show(container: FakeAppContainer, target: ShuffleTarget) {
         composeTestRule.setContent {
-            TotumTheme { ShuffleAllAction(container.shuffleAll, container.applicationScope, target, wide = true) }
+            TotumTheme {
+                ShuffleAllAction(
+                    container.shuffleAll,
+                    container.applicationScope,
+                    container.placementChooser,
+                    target,
+                    wide = true,
+                )
+                PlacementChoiceAsk(container.placementChooser)
+            }
         }
     }
 
@@ -69,6 +91,7 @@ class ShuffleAllActionTest {
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
         composeTestRule.onNodeWithText("Include Shorts?").assertExists()
         composeTestRule.onNodeWithText("Videos only").performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
         assertEquals(setOf("v1", "v2"), queued(container).map { it.first }.toSet())
@@ -87,55 +110,77 @@ class ShuffleAllActionTest {
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
         composeTestRule.onNodeWithText("Include Shorts").performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
         assertEquals(setOf("v1", "s1"), queued(container).map { it.first }.toSet())
     }
 
     @Test
-    fun aPodcastAsksNoShortsQuestionOnlyWhetherToStartAtRandom() {
-        val episodes = listOf("e1", "e2", "e3").map { id ->
-            MediaItem(
-                id = MediaItemId(id),
-                sourceId = feed.id,
-                title = id,
-                publishedAt = null,
-                duration = null,
-                mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
-            )
-        }
-        val container = FakeAppContainer(podcastRepository = FakePodcastRepository(initialEpisodes = episodes))
+    fun aPodcastAsksNoShortsQuestionOnlyWhereTheShuffledEpisodesGo() {
+        val container = FakeAppContainer(
+            podcastRepository = FakePodcastRepository(initialEpisodes = listOf("e1", "e2", "e3").map(::episode)),
+        )
         show(container, ShuffleTarget("podcast:pod", "A podcast", listOf(feed)))
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
 
         composeTestRule.onNodeWithText("Include Shorts?").assertDoesNotExist()
-        composeTestRule.onNodeWithTag(SHUFFLE_ASK_GO_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
         composeTestRule.waitUntil(5_000) { queued(container).size == 3 }
         assertEquals(setOf("shuffle:podcast:pod"), queued(container).map { it.second }.toSet())
     }
 
     @Test
     fun tickingRandomStartsGivesEveryShuffledEpisodeARandomStartingPoint() {
-        val episodes = listOf("e1", "e2").map { id ->
-            MediaItem(
-                id = MediaItemId(id),
-                sourceId = feed.id,
-                title = id,
-                publishedAt = null,
-                duration = 30.minutes,
-                mediaUrl = HttpUrl.of("https://example.com/$id.mp3"),
-            )
-        }
+        val episodes = listOf("e1", "e2").map { episode(it, duration = 30.minutes) }
         val container = FakeAppContainer(podcastRepository = FakePodcastRepository(initialEpisodes = episodes))
         show(container, ShuffleTarget("podcast:pod", "A podcast", listOf(feed)))
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
         composeTestRule.onNodeWithTag(RANDOM_STARTS_TAG).performClick()
-        composeTestRule.onNodeWithTag(SHUFFLE_ASK_GO_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
         assertTrue(episodes.all { container.randomStarts.peek(it.id) != null })
         LastShuffleChoice.randomStarts = false
+    }
+
+    @Test
+    fun afterThisOneShufflesTheRunBehindTheItemThatIsPlayingWithoutInterruptingIt() {
+        val container = FakeAppContainer(
+            podcastRepository = FakePodcastRepository(initialEpisodes = listOf("e1", "e2", "e3").map(::episode)),
+        )
+        val playing = episode("playing").toPlayableOrNull()!!
+        container.playbackQueue.playAll(listOf(playing))
+        composeTestRule.waitUntil(5_000) { queued(container).size == 1 }
+        show(container, ShuffleTarget("podcast:pod", "A podcast", listOf(feed)))
+
+        composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_AFTER_TAG).performClick()
+
+        composeTestRule.waitUntil(5_000) { queued(container).size == 4 }
+        val titles = queued(container).map { it.first }
+        assertEquals("playing", titles.first())
+        assertEquals(setOf("e1", "e2", "e3"), titles.drop(1).toSet())
+        assertEquals(0, container.playbackQueue.state.value.currentIndex)
+    }
+
+    @Test
+    fun endOfQueueShufflesTheRunBehindEverythingAlreadyQueued() {
+        val container = FakeAppContainer(
+            podcastRepository = FakePodcastRepository(initialEpisodes = listOf("e1", "e2").map(::episode)),
+        )
+        container.playbackQueue.playAll(listOf(episode("playing"), episode("later")).map { it.toPlayableOrNull()!! })
+        composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
+        show(container, ShuffleTarget("podcast:pod", "A podcast", listOf(feed)))
+
+        composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
+        composeTestRule.onNodeWithTag(PLACEMENT_END_TAG).performClick()
+
+        composeTestRule.waitUntil(5_000) { queued(container).size == 4 }
+        val titles = queued(container).map { it.first }
+        assertEquals(listOf("playing", "later"), titles.take(2))
+        assertEquals(setOf("e1", "e2"), titles.drop(2).toSet())
     }
 }

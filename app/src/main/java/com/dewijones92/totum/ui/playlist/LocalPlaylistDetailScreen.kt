@@ -37,6 +37,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.searchableText
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.BulkAction
 import com.dewijones92.totum.ui.common.FilterToggle
@@ -89,7 +90,13 @@ fun LocalPlaylistDetailScreen(
                     FilterToggle(listFilter, items.size)
                 },
             )
-            PlaylistBody(items.shapedBy(shape) { it.item }, downloadStates, viewModel, listFilter)
+            PlaylistBody(
+                items.shapedBy(shape) { it.item },
+                downloadStates,
+                viewModel,
+                listFilter,
+                container.placementChooser,
+            )
         }
     }
 
@@ -112,6 +119,7 @@ private fun PlaylistBody(
     downloadStates: Map<com.dewijones92.totum.domain.MediaItemId, DownloadState>,
     viewModel: LocalPlaylistDetailViewModel,
     listFilter: ListFilter,
+    chooser: PlacementChooser,
 ) {
     val chooseDownload = rememberChooseDownload()
     val selection = rememberSelection("local-playlist")
@@ -127,7 +135,9 @@ private fun PlaylistBody(
         return
     }
     FilledTonalButton(
-        onClick = viewModel::playAll,
+        onClick = {
+            chooser.ask("playlist play all", viewModel.name.value, items.size) { viewModel.playAll(it) }
+        },
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Icon(Icons.Filled.PlayArrow, contentDescription = null)

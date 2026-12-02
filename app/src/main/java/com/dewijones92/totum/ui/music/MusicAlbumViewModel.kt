@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
@@ -117,23 +118,23 @@ class MusicAlbumViewModel(
         return exact?.browseId
     }
 
-    fun play(fromIndex: Int = 0) {
+    fun play(fromIndex: Int = 0, placement: PlayPlacement = PlayPlacement.NOW) {
         val loaded = _state.value as? State.Loaded ?: return
         val run = loaded.playables().drop(fromIndex)
         Diag.log(
             "music",
-            "play album \"${loaded.album.title}\" from track ${fromIndex + 1}: ${run.size} inserted after current"
+            "play album \"${loaded.album.title}\" from track ${fromIndex + 1}: ${run.size} (${placement.diagName})"
         )
-        queue.playAll(run, loaded.group())
+        queue.placeAll(placement, run, loaded.group())
         loaded.remember(shuffled = false)
     }
 
-    fun shuffle(startAtRandom: Boolean? = null) {
+    fun shuffle(startAtRandom: Boolean? = null, placement: PlayPlacement = PlayPlacement.NOW) {
         val loaded = _state.value as? State.Loaded ?: return
-        Diag.log("music", "shuffle album \"${loaded.album.title}\": ${loaded.tracks.size} inserted after current")
+        Diag.log("music", "shuffle album \"${loaded.album.title}\": ${loaded.tracks.size} (${placement.diagName})")
         val shuffled = loaded.playables().shuffled()
         randomStarts?.assign(shuffled.map { it.item }, "album \"${loaded.album.title}\"", startAtRandom)
-        queue.playAll(shuffled, loaded.group(), reason = PlayReason.Chosen(ChosenWay.SHUFFLE))
+        queue.placeAll(placement, shuffled, loaded.group(), reason = PlayReason.Chosen(ChosenWay.SHUFFLE))
         stats?.use(UseKind.SHUFFLE, "album")
         loaded.remember(shuffled = true)
     }

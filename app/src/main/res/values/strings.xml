@@ -1127,6 +1127,19 @@
     <string name="shuffle_ask_go">Shuffle</string>
     <string name="shuffle_ask_cancel">Cancel</string>
     <string name="shuffle_random_starts">🎲 Start each at a random point</string>
+    <string name="placement_ask_title">Where should “%1$s” go?</string>
+    <plurals name="placement_ask_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="placement_now">▶️ Now</string>
+    <string name="placement_after">⏭️ After this one</string>
+    <string name="placement_end">➕ End of queue</string>
+    <string name="placement_now_spoken">Play now</string>
+    <string name="placement_after_spoken">Play after the current item</string>
+    <string name="placement_end_spoken">Add to the end of the queue</string>
+    <string name="placement_last_chosen_state">Last chosen</string>
+    <string name="placement_last_chosen_hint">✅ The filled button is what you chose last time</string>
     <string name="shuffle_all_of">Shuffle all of %1$s</string>
     <string name="shuffle_all_shorts_title">Include Shorts?</string>
     <string name="shuffle_all_shorts_body">Shuffle everything from %1$s.</string>

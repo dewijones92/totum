@@ -1,0 +1,47 @@
+package com.dewijones92.totum.settings
+
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.data.queue.PlayPlacement
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+class PlayPlacementPreferenceTest {
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Before
+    @After
+    fun leaveNothingBehind() {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private fun preferences() = SharedPrefsAppPreferences(context, PREFS)
+
+    @Test
+    fun aFreshStoreRemembersNow() {
+        assertEquals(PlayPlacement.NOW, preferences().settings.value.playPlacement)
+    }
+
+    @Test
+    fun everyPlacementSurvivesBeingReadBackByANewInstance() {
+        PlayPlacement.entries.forEach { placement ->
+            preferences().setPlayPlacement(placement)
+
+            assertEquals(placement, preferences().settings.value.playPlacement)
+        }
+    }
+
+    @Test
+    fun aStoredNameThatIsNoLongerAPlacementFallsBackToNow() {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString("play_placement", "RETIRED").commit()
+
+        assertEquals(PlayPlacement.NOW, preferences().settings.value.playPlacement)
+    }
+
+    private companion object {
+        const val PREFS = "play_placement_test_settings"
+    }
+}
