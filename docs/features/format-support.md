@@ -2,7 +2,7 @@
 title: Format support, measured
 kind: feature
 area: playback/casting
-status: step 1 of 2, nothing is fixed here. Phone tables measured 2026-11-28 on totum-api35 (before ADR 200) and NOT re-run since, the emulator being down on 2026-12-02; cast-brain table measured 2026-12-02 on the JVM against main at 4730fa83. The Pi harness is built and has NOT been run on a real device; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
+status: step 1 of 2, nothing is fixed here. Phone tables measured 2026-11-28 on totum-api35 (before ADR 200) and NOT re-run since, the emulator being down on 2026-12-02; cast-brain table measured 2026-12-02 on the JVM against main at 4730fa83. The Pi harness ran for real on 2026-12-02 against three targets (lg-tv, living-room, lg-airplay; 27 core files; summary under "What the real Pi targets did", hand-written because the generated table came from the old classifier); Kodi, kodi-dlna and the soundbar were not run; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
 updated: 2026-12-02
 ---
 
@@ -23,7 +23,7 @@ tools make the measurements repeatable:
 | `tools/formats/run-phone-matrix.sh` (runs `AFormatMatrixOnThisDeviceTest`, `:core:playback`) | the phone's own player, **direct**: tracks, decoders, first frame, sound, seek, subtitles, errors | `totum-api35`, or a real phone with `PHONE_SERIAL=` | `phone-matrix.json` / `.md` |
 | `tools/formats/run-phone-route-matrix.sh` (runs `AFormatMatrixOnThisPhoneTest`, `:app`) | the **On this phone** route: what MediaStore lists, under which tab, what the row and the photo grid, viewer and "Show on a screen" make of it | `totum-api35`, or a real phone with `PHONE_SERIAL=` | `phone-route-matrix.json`; `phone_route_report.py` joins it |
 | `FormatCorpusCastBrainTest` (`:core:cast`) | what `CastStreamServer` would send seven screens (the LG, the Ultra, a generic Chromecast, Kodi, a PC browser, and an LG and a model-less TV reached over HLS as AirPlay and DLNA are), for a file on the phone or the Pi and for an address | the JVM | `cast-brain-matrix.json` |
-| `tools/formats/pi-cast-matrix.py` | what each real Pi target does with each file | **the Pi**, Dewi runs it | `pi-cast-matrix.json` / `.md` |
+| `tools/formats/pi-cast-matrix.py` | what each real Pi target does with each file, and how long it takes to start (after a preflight that proves the Pi can fetch from the harness) | **the Pi**, Dewi runs it | `pi-cast-matrix.json` / `.md` |
 | `tools/formats/render_results.py` | writes the tables below from the result files, so the numbers are never typed | the laptop | this file |
 
 ## What the matrix covers, per target
@@ -38,9 +38,9 @@ tools make the measurements repeatable:
 | **Phone to the LG's built-in Chromecast** (`lg-tv`) | the real `CastStreamServer` with `CastScreen.of("OLED65C24LA")`, DASH | `FormatCorpusCastBrainTest`, column LG | JVM; no TV |
 | **Phone to the Chromecast Ultra** (`living-room`) | `CastScreen.of("Chromecast Ultra")`, DASH | same, column Ultra | JVM; no TV. A generic Chromecast is the column "generic" |
 | **Phone to a nearby AirPlay or DLNA TV** ([ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)) | the same brain asked for **HLS** with the screen the device's model gives (`CastScreen.of(model)`: an LG's model gives the LG profile, a device with no model the generic one) | same, columns **LG over HLS** and **unnamed TV over HLS** | JVM; the phone-side `DlnaControl` and `AirPlayControl` were verified against the real LG on 1 Dec by ADR 201 with Apple's test stream and Totum's own AVC + AAC HLS, **not with this corpus** |
-| **Pi to the LG, the Ultra, Kodi, Kodi's DLNA, AirPlay to the LG** | `pi-cast-matrix.py` on the real Pi: one column per target, the real `/targets/queue` API | the harness | **built and dry-run against a fake Pi API; not run on the Pi** (Dewi runs it) |
-| **Pi to the Bluetooth soundbar** (`54158976cda4`) | the Pi's two sound paths, laptop ffmpeg 6.1.1 and mpv 0.37, plus a harness column | `pi-sound-check.py`, the harness | the decode is measured; the speaker is not |
-| **Kodi on the Fire Stick** | the brain's Kodi screen over HLS (what its own decoders do is not known here) | brain column Kodi; harness column `kodi` | JVM; no device |
+| **Pi to the LG, the Ultra, Kodi, Kodi's DLNA, AirPlay to the LG** | `pi-cast-matrix.py` on the real Pi: one column per target, the real `/targets/queue` API | the harness | **run on the Pi on 2 Dec for `lg-tv`, `living-room` and `lg-airplay` (27 core files); Kodi and `kodi-dlna` not run**: see "What the real Pi targets did" |
+| **Pi to the Bluetooth soundbar** (`54158976cda4`) | the Pi's two sound paths, laptop ffmpeg 6.1.1 and mpv 0.37, plus a harness column | `pi-sound-check.py`, the harness | the decode is measured; the speaker is not (the harness column was not run on 2 Dec) |
+| **Kodi on the Fire Stick** | the brain's Kodi screen over HLS (what its own decoders do is not known here) | brain column Kodi; harness column `kodi` | JVM; no device. **Not run on 2 Dec**: the Fire Stick refused adb ("unauthorized") and Kodi was not open |
 | **The PC screen in a browser** | the brain with the four 8-bit probes `screen.html` reports | brain column PC | JVM; **no browser was run** (so Shaka and the browser's decoders are untested) |
 
 ## The corpus
@@ -184,8 +184,8 @@ the no-fallback "address" rules above are the ones that apply (a home copy that 
 
 | Target | How it is driven | Picture | Sound | Where |
 |---|---|---|---|---|
-| **LG TV** (`lg-tv`, `192.168.0.219`, OLED65C24LA, built-in Chromecast) | `pychromecast`, DASH manifest | `CastScreen.of("OLED65C24LA")` matches the LG rule: AVC ≤1080p, HEVC/VP9 ≤2160p, **no AV1**. Measured 2026-10-21 through the relay: VP9 2160p plays; **AV1 errors at any size** (the TV decodes AV1 in its own apps, the Cast receiver does not, in that measurement); HEVC 1080p 8-bit plays (`hev1` and `hvc1`); **HEVC Main10 not measured** | Totum's AAC stereo 48 kHz | ADR 68, `CastScreen.kt:99-105` |
-| **Chromecast Ultra** (`living-room`, `192.168.0.13`, HDMI_3, plugged into the LG: a separate column from the LG's own) | same | `contains("chromecast ultra")`: AVC, HEVC, VP9 **to 1080p**; measured 2026-10-21: VP9 2160p and AV1 error; HEVC 1080p plays; HEVC Main10 not measured. **The model string the helper reports decides this**: ADR 179 says the phone's "Living Room TV" is a generic Chromecast (model `Chromecast`, H.264 first, no HEVC), so the first Pi run's log line `…: model=…` settles which profile `living-room` gets | same | ADR 68, ADR 179 |
+| **LG TV** (`lg-tv`, `192.168.0.219`, OLED65C24LA, built-in Chromecast) | `pychromecast`, DASH manifest | `CastScreen.of("OLED65C24LA")` matches the LG rule: AVC ≤1080p, HEVC/VP9 ≤2160p, **no AV1**. Measured 2026-10-21 through the relay: VP9 2160p plays; **AV1 errors at any size** (the TV decodes AV1 in its own apps, the Cast receiver does not, in that measurement); HEVC 1080p 8-bit plays (`hev1` and `hvc1`); **HEVC Main10 plays (2 Dec, the Pi harness: `v-hevc-main10-1080-mkv` and `real-hevc10-eac3-51` at ×1.0)**; VP9 in WebM and AV1 in MP4 gave sound only (the brain refuses them at an address) | Totum's AAC stereo 48 kHz | ADR 68, `CastScreen.kt:99-105` |
+| **Chromecast Ultra** (`living-room`, `192.168.0.13`, HDMI_3, plugged into the LG: a separate column from the LG's own) | same | `contains("chromecast ultra")`: AVC, HEVC, VP9 **to 1080p**; measured 2026-10-21: VP9 2160p and AV1 error; HEVC 1080p plays; **HEVC Main10 plays at ×1.0 (2 Dec, the Pi harness, the same two files as the LG)**. **The model string the helper reports decides this**: ADR 179 says the phone's "Living Room TV" is a generic Chromecast (model `Chromecast`, H.264 first, no HEVC), so the first Pi run's log line `…: model=…` settles which profile `living-room` gets | same | ADR 68, ADR 179 |
 | **Kodi on the Fire Stick** (`kodi`, HDMI_1) | Kodi JSON-RPC `Player.Open` of the brain's **HLS** | the brain says AVC/HEVC/VP9 ≤2160p, AVC ≤1080p, `known = false`; **HLS narrows it to AVC and HEVC in MP4** (never VP9, WebM, AV1). What the stick's own decoders do is not known here | Totum's AAC | `KodiControl.kt:139-146`, `CastFormat.kt:15-20` |
 | **Kodi's DLNA renderer** (`kodi-dlna`), **AirPlay to the LG** (`lg-airplay`, once paired) | `CastFormat.HLS` through `DlnaControl` (now in `:core:cast`, ADR 201) / `PyCastControl` (pyatv helper); a device that lists no video gets `CastItem.soundOnly()`. **The LG is AirPlay video v2 only** (ADR 174, amended 28 Nov and 1 Dec: two upstream pyatv patches; verified live on 1 Dec with Apple's fMP4 HLS and Totum's own AVC + AAC HLS) | as Kodi's | as above | `CastDevices.kt:210-233`, ADR 174/175/201 |
 | **Bluetooth soundbar** (`54158976cda4`) | `mpv --no-video` on the Pi to the BlueZ sink | none | mpv plays the address itself (ffmpeg decodes anything: DTS, TrueHD, E-AC-3, Opus), unless skip silence or boost is on, when `ffmpeg -vn -ac 2 -ar 48000` feeds mpv PCM. Two paths, one answer on the corpus: both take the track flagged default (measured on all 6 multi-track files, `pi-sound-check.py`); with no flag ffmpeg takes the most channels and mpv the first; **neither looks at language** | `MpvPlayer.kt:80-97`, `ProcessedSound.kt:104-109` |
@@ -596,14 +596,16 @@ All of this is the **emulator** (38 decoders, API 35) and the **JVM**; the Pixel
 7. **📱 On this phone (route in (f)).** MediaStore listed **102 of the 103 files**: all 79 files with a picture under **Videos**, 9 of the 10 audio-only files under **Audio**, all 14 photos under Photos. **`ao-eac3` (`.eac3`) is not indexed at all**, so On this phone cannot reach it. Every listed file is readable by its path. The route is `LocalVideo` → `VideoFile` for a video and `Podcast` → `AudioFile` for a song, so the result is the direct player's, row for row (the stage after the lookup is shared). **Eleven rows carry no duration** and many have no thumbnail: `.ac3`, `.dts`, `.avi`, `.flv`, `.wmv`, `.mpg`, a fragmented MP4, the MKV of unknown size and the two Tracks-late files, because the platform's own reader cannot open them, though most of them play.
 8. **Photos (all through the app's own code).** All 14 are listed and the platform decodes all of them, **HEIC and AVIF included**; every grid cell has a thumbnail; the viewer shows each the right way up, **EXIF 3, 6 and 8 included** (a landscape file with orientation 6 is shown 1080x1440). **An animated GIF, WebP and APNG is one still frame**: Coil returns a `BitmapImage` for each (and the platform's own decoder says the APNG is a still too); a motion photo is a still of its JPEG. **Show on a screen** makes a JPEG of every format at no more than 1920 px on its long edge (the 12-megapixel photo becomes 1920x1440, the others keep their size), so HEIC, AVIF and WebP reach a browser, and every animation arrives as one frame.
 9. **The Pi's sound paths decode all 89 files** to non-silent PCM at full length; with more than one track both take the default-flagged one and neither looks at language.
-10. **The same TV gets less over AirPlay or DLNA than over Chromecast (new 2 Dec, JVM).** ADR 201's phone-side DLNA and AirPlay (and the Pi's) are fed **HLS**, which the brain cuts only from H.264 and HEVC in an MP4-like layout. So the LG, reached as an AirPlay or DLNA target, gets a picture for **57** files, against 66 over its Chromecast, **as a file**: it loses nine files, every VP9 (four: `v-vp9-p0-1080-webm`, `v-vp9-p2-1080-webm`, `v-vp9-p0-720-mp4`, `c-webm-vp9-opus`) and every layout HLS cannot be cut from (VP8 WebM twice, the MKV with no Cues, the MKV of unknown size, the fragmented MP4). At an address the two are the same, 57. Its picture set is **identical to Kodi's** (no file differs). **A TV that reports no model is given the generic profile, which has no HEVC, so it gets a picture for 46 of 79 and sound only for all eleven HEVC files**, 10-bit or not. Whether a real LG's AirPlay and DLNA announcements carry the model the LG profile keys on is not measured here; if they do not, this is the column that applies to it.
+10. **The same TV gets less over AirPlay or DLNA than over Chromecast (new 2 Dec, JVM).** ADR 201's phone-side DLNA and AirPlay (and the Pi's) are fed **HLS**, which the brain cuts only from H.264 and HEVC in an MP4-like layout. So the LG, reached as an AirPlay or DLNA target, gets a picture for **57** files, against 66 over its Chromecast, **as a file**: it loses nine files, every VP9 (four: `v-vp9-p0-1080-webm`, `v-vp9-p2-1080-webm`, `v-vp9-p0-720-mp4`, `c-webm-vp9-opus`) and every layout HLS cannot be cut from (VP8 WebM twice, the MKV with no Cues, the MKV of unknown size, the fragmented MP4). At an address the two are the same, 57. Its picture set is **identical to Kodi's** (no file differs). **A TV that reports no model is given the generic profile, which has no HEVC, so it gets a picture for 46 of 79 and sound only for all eleven HEVC files**, 10-bit or not. Whether a real LG's AirPlay and DLNA announcements carry the model the LG profile keys on is not measured here; if they do not, this is the column that applies to it. (**Real LG over AirPlay, 2 Dec, Pi harness:** on the 27 core files it gave a picture for every file the Chromecast routes did, HEVC and Main10 included, which the model-less profile would not have sent, so on the Pi's route the LG profile applied. That is the Pi's own `lg-airplay` target, not the phone's nearby-discovery path of ADR 201, which is still unmeasured; the files HLS loses are outside the core set and not yet run.)
+
+11. **The real LG and the Ultra play what the brain says they should (2 Dec, Pi harness; detail in "What the real Pi targets did").** On the 27 core files, all three Pi routes played H.264, HEVC, **HEVC Main10**, AC-3, E-AC-3, DTS, TrueHD, multi-audio, SRT/ASS/PGS and the late-Tracks and moov-at-end layouts at ×1.0, and gave sound only for `c-webm-vp9-opus`, `v-vp9-p0-1080-webm` and `v-av1-1080-mp4`. Picture files take **8-10 s** to start on `lg-tv`, 8-9 s on `living-room` and 5-7 s on `lg-airplay`, and sound-only files 2-4 s: a start-up cost the old classifier read as a stall.
 
 ## The Pi harness (Dewi runs it)
 
 `tools/formats/pi-cast-matrix.py` runs **on the Pi**, plain Python 3, standard library only. It serves the corpus itself on the Pi's LAN
-address with byte ranges, queues each file on each target through the Pi's loopback API (`POST 127.0.0.1:8772/targets/queue?id=<target>`,
+address with byte ranges (**port 8888 by default**, see the preflight below), queues each file on each target through the Pi's loopback API (`POST 127.0.0.1:8772/targets/queue?id=<target>`,
 `{"items":[<BackupItem>],"mode":"PLAY","from":{"id":"claude-e2e","label":"🧪 Claude e2e"},"understandsStarting":true}`), waits until the target
-says it is playing, watches the position for 15 s, records `problem`, `trouble`, `durationMs`, `captions` and how many bytes the target fetched, and sends STOP.
+says it is playing, **waits for the position to move for the first time (the start delay), then watches it for 15 s more**, records `problem`, `trouble`, `durationMs`, `captions`, the start delay and how many bytes the target fetched, and sends STOP.
 
 ```bash
 scp -r ~/claude-tasks/format-corpus <pi>:~/format-corpus ; scp tools/formats/pi-cast-matrix.py <pi>:~/
@@ -620,10 +622,48 @@ python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
 - **The volume gate.** It refuses to start unless every target has a `--volume-cmd` (`[id,id=]TEMPLATE`, `{id}` and `{host}` filled in, run without a
   shell, **exit 0 = the volume reads back low**), runs every one once before anything plays and plays nothing at all if one fails, then runs the
   target's again **before every play** and skips a play whose check fails. It never sets a volume. Dewi owns the command.
+- **The source preflight (2 Dec).** The Pi's server fetches each file from the harness, and the Pi's nftables INPUT policy is drop: only some ports are accepted
+  from its Docker bridge (172.21.0.0/16), **8888 among them, 8799 not**. On the first real run (default port 8799) every play read "⏳ position moved 0ms" because
+  the Pi's container could not reach the harness at all. So after the volume gate (and with the first target's volume checked again, since the probe is a play) the harness
+  queues the **smallest chosen file** on the first target as a `format-corpus-preflight:` item, waits `--preflight-timeout` (20 s) for the Pi to request it from the
+  harness's own server (the request counter it already keeps; any request counts, a HEAD included), and sends STOP. **If nothing was requested it exits with code 5 before the matrix**,
+  naming the port, the firewall and the fix (`--serve-port 8888`, or open the port to 172.21.0.0/16). *Trade-off:* it needs no Docker and no knowledge of the Pi's container
+  names, and it exercises the real path (the Pi's own server asking for a real corpus file), but the counter cannot tell *who* asked, so a fetch by the target itself would also
+  pass it, and the probe is one real queue on a real target (stopped straight away, volume-checked first). The alternative, `docker exec totum-fetch` running a fetch from the
+  bridge, proves exactly the container's path, but is not built: it would need the container name and a fetch tool known to exist there.
+- **Start delay, not a window (2 Dec).** The old classifier compared the position moved over the whole 15 s window with half of real time, so a TV that sat at 0 for 4-10 s after
+  it said playing (still loading) read as ⏳. Now the harness records the **start delay**, the seconds from "playing" to the first position movement, and judges the rate only
+  **from the first movement on**; `--hold` is the watch time after it, and `--move-timeout` (30 s from "playing") caps the wait. ⏳ means the position **never moved**, or
+  moved at **under half of real time after starting**. The delay is in the JSON as `startDelaySec` and in the table next to the mark ("✅ 9.8 s"); one movement right at the end
+  of the watch is also ⏳, with a note that its rate was not judged. The resolution is one poll (1 s).
 - **Marks.** ✅ position advanced and no notice · 🔈 advanced with the target's "sound only" notice · ⚠️ advanced with another notice · ❌ never started /
-  gave a problem · ⏳ said playing and did not move · ⚪ skipped. The notes under the table carry the target's own words.
-- Eleven unit tests drive it against a fake Pi API (the gate, the template, ranges, each mark, the report). It has **not** been run against a real device.
-  It plays videos and sounds only: a photo cannot go to a Pi target (not built).
+  gave a problem · ⏳ said playing and the position never moved, or moved slowly once started · ⚪ skipped. The notes under the table carry the target's own words.
+- Twenty-one unit tests drive it against a fake Pi API and a virtual clock (the gate, the template, ranges, each mark, the start delay and the report, the preflight stopping the run
+  after one probe, the default port). It plays videos and sounds only: a photo cannot go to a Pi target (not built).
+
+### What the real Pi targets did (2 Dec 2026, 18:16 run, volume at 2%)
+
+Hand-written: the generated table of that run came from the old classifier (the ⏳ marks below were start-up, not a stall), so it is not kept. Three targets, the 27 `core` files,
+the Pi's `/targets/queue` API, port 8888. The marks are the Pi's reported position; nobody was recorded watching the glass.
+
+| Target | Route | Result on the core set |
+|---|---|---|
+| `lg-tv` | the LG's built-in Chromecast | the files below played at ×1.0 |
+| `living-room` | the Chromecast Ultra on the LG (the model it reports was not recorded) | same |
+| `lg-airplay` | AirPlay video v2 to the LG, through the Pi | same |
+
+- **Played at ×1.0 on all three routes:** every H.264, HEVC and **HEVC Main10** file (`v-hevc-main10-1080-mkv`, `real-hevc10-eac3-51`), every **AC-3, E-AC-3, DTS and TrueHD** file
+  (`a-ac3-51-mkv`, `a-eac3-51-mkv`, `a-dts-51-mkv`, `a-truehd-51-mkv`, `real-h264-ac3-51`), the multi-audio files, **SRT, ASS and PGS** (`s-srt-mkv`, `s-ass-mkv`, `s-pgs-mkv`) and the odd layouts
+  (**MKV with its Tracks late**: `odd-mkv-tracks-after-cluster1`, `odd-mkv-tracks-end`; **MP4 with its moov at the end**: `odd-mp4-moov-end`). "Plays" is the position
+  advancing: whether a subtitle track was *drawn* was not observed.
+- **Sound only on all three, each with the target's own notice:** `c-webm-vp9-opus`, `v-vp9-p0-1080-webm` and `v-av1-1080-mp4`. That is what the cast-brain table already said for an address
+  (every VP9 WebM and every AV1 refused although the LG decodes VP9), now seen on real targets.
+- **Start delays (the first position movement after "playing"):** picture files about **8-10 s on `lg-tv`, 8-9 s on `living-room`, 5-7 s on `lg-airplay`**; sound-only files **2-4 s**. Once moving
+  they ran at ×1.0, so the ⏳ marks the old classifier gave were start-up latency, not stalls.
+- **Not run:** `kodi`, `kodi-dlna` (the Fire Stick refused adb with "unauthorized" and Kodi was not open) and the soundbar `54158976cda4`. **Not covered by the figures recorded here:** `c-avi-xvid-mp3` (XviD in AVI) is in the 27-file set and belongs to none of the families above,
+  so its result on the three routes is not written down in this file; the 2 Dec JSON on the Pi is the authority for it and for every per-file figure.
+- **A silent failure the run exposed:** while the harness's server was unreachable the Pi target reported playing with no problem and never moved. It is a finding for the next batch:
+  [pi-target-silent-when-source-unreachable](../todos/pi-target-silent-when-source-unreachable.md).
 
 ## Not confirmed
 
@@ -636,8 +676,10 @@ python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
 - **Which model an AirPlay or DLNA TV reports** (it decides LG/HLS against TV/HLS).
 - **The Pixel 7.** Its decoder list, its E-AC-3 behaviour (report 217), 10-bit and Hi10P, its MediaStore classification and its HEIC/AVIF decoders: not measured;
   `PHONE_SERIAL=<serial> tools/formats/run-phone-matrix.sh` and `…/run-phone-route-matrix.sh` record all of it.
-- **Every Pi target.** Nothing here was run against the LG, the Ultra, the Fire Stick's Kodi, the DLNA or AirPlay paths or the soundbar. (ADR 201 and ADR 174 played Apple's test stream and Totum's own HLS on the real LG over AirPlay on 1 Dec; that is one stream, not the corpus.)
-- **Whether `living-room` is an Ultra or a generic Chromecast** (see (d)).
+- **The Pi targets the 2 Dec run did not reach.** The Fire Stick's Kodi (`kodi`), Kodi's DLNA (`kodi-dlna`) and the soundbar were not run (adb "unauthorized", Kodi not open). The three that ran
+  (`lg-tv`, `living-room`, `lg-airplay`) covered the 27 core files only, not the other 62 videos and sounds, so the files the brain says HLS loses against DASH (VP8 WebM, the MKV with no Cues or of unknown size, the fragmented MP4) are
+  **not yet measured on the real LG over AirPlay**. The harness's own table of that run was not kept (old classifier); the per-file JSON is on the Pi.
+- **Whether `living-room` is an Ultra or a generic Chromecast** (see (d)): the 2 Dec run did not record the model the helper reports, and it gave a picture for HEVC with no sound-only notice, which the generic Chromecast profile (no HEVC) would not do; that points to the Ultra profile, but it is an inference from the marks, not a read model string.
 - **A 5.5 GB MKV with Tracks late over a real stream.** The corpus file is 3 MB and local: it shows what the layout does to an extractor, not what reading
   most of 5.5 GB costs (ADR 164 said the same of its own test).
 - **Atmos, TrueHD 7.1, DTS-HD, Dolby Vision, a real camera's HEIC, Apple Live Photos**: no encoder or no source.

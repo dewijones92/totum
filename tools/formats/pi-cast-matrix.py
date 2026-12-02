@@ -18,10 +18,20 @@ THE VOLUME GATE. The harness refuses to start unless every target has a volume c
 before anything plays; if any exits non-zero nothing plays at all. It runs the command again before every single play
 and skips (never plays) a file whose command fails. The harness never sets a volume itself.
 
+THE SOURCE PREFLIGHT. The Pi's server fetches each file from this harness, so before the matrix it must be able to
+reach the harness's port. The Pi's nftables INPUT policy is drop, and only some ports (8888 among them) are accepted from
+the Docker bridge 172.21.0.0/16, which is why --serve-port defaults to 8888. After the volume gate, the harness queues the
+smallest chosen file on the first target (an `format-corpus-preflight:` item, volume-checked like any play) and waits
+--preflight-timeout seconds for the Pi to request it from this server, then sends STOP. If nothing was requested it stops
+with exit code 5 and says which port, which firewall and which fix; the matrix never starts.
+
 For each file and target it queues the file on that target (POST /targets/queue), waits until the target says it is
-playing, watches the position for --hold seconds, records the target's `problem`, `trouble`, `durationMs` and
-`captions`, then sends STOP. It writes pi-cast-matrix.json and pi-cast-matrix.md into --out: one row per file and one
-column per target.
+playing, then waits for the position to move for the first time (at most --move-timeout seconds from "playing"; the
+seconds it took are the START DELAY), then watches for --hold seconds after that first movement, records the target's
+`problem`, `trouble`, `durationMs` and `captions`, then sends STOP. The rate is judged only from the first movement
+on: a target that never moves, or moves at under half of real time once it has started, is stuck. It writes
+pi-cast-matrix.json and pi-cast-matrix.md into --out: one row per file and one column per target, each cell a mark
+and, when the target moved, its start delay ("✅ 9.8 s").
 """
 import argparse
 import http.server
@@ -45,6 +55,9 @@ ID_OK = re.compile(r"^[0-9A-Za-z._-]+$")
 EXIT_USAGE = 2
 EXIT_VOLUME = 3
 EXIT_TARGETS = 4
+EXIT_SOURCE = 5
+DEFAULT_SERVE_PORT = 8888
+PREFLIGHT_PREFIX = "format-corpus-preflight:"
 
 PLAYS = "✅"
 SOUND_ONLY = "\U0001F508"
@@ -57,9 +70,11 @@ LEGEND = [
     (SOUND_ONLY, "sound only: the position advanced and the target said it plays the sound without the picture"),
     (NOTE, "plays with a note: the position advanced and the target gave a notice"),
     (FAILS, "fails: the target gave a problem or never started"),
-    (STUCK, "stuck: the target said playing but the position did not advance"),
+    (STUCK, "stuck: the target said playing but the position never moved, or moved at under half of real time once it had started"),
     (SKIPPED, "skipped: not played (the volume check failed, or the target is not listed)"),
 ]
+LEGEND_NOTE = "A figure after a mark is the start delay: the seconds from the target saying playing to its position first moving."
+MIN_RATE = 0.5
 
 mimetypes.add_type("video/x-matroska", ".mkv")
 mimetypes.add_type("audio/x-matroska", ".mka")
@@ -247,9 +262,9 @@ def listed(base):
     return {s["target"]["id"]: s for s in call(base, "/targets")["targets"]}
 
 
-def backup_item(entry, url):
+def backup_item(entry, url, prefix="format-corpus:"):
     return {
-        "itemId": "format-corpus:" + entry["id"],
+        "itemId": prefix + entry["id"],
         "sourceId": "format-corpus",
         "title": entry["id"],
         "contentKind": "STANDARD",
@@ -259,23 +274,40 @@ def backup_item(entry, url):
     }
 
 
-def queue_request(entry, url):
-    return {"items": [backup_item(entry, url)], "mode": "PLAY", "from": REQUESTER, "understandsStarting": True}
+def queue_request(entry, url, prefix="format-corpus:"):
+    return {"items": [backup_item(entry, url, prefix)], "mode": "PLAY", "from": REQUESTER, "understandsStarting": True}
+
+
+def first_movement(samples):
+    """Index of the first sample whose position is past the position at "playing", or None when it never moved."""
+    for index in range(1, len(samples)):
+        if samples[index][1] > samples[0][1]:
+            return index
+    return None
+
+
+def start_delay(samples):
+    """Seconds from "playing" to the first position movement, None when the position never moved."""
+    index = first_movement(samples)
+    return None if index is None else samples[index][0]
 
 
 def classify(started, samples, problem, trouble):
-    """(mark, short text). `samples` is [(seconds since the first sample, positionMs)] taken while playing."""
+    """(mark, short text). `samples` is [(seconds since "playing", positionMs)]; the rate is judged from the first movement on."""
     note = problem or (trouble or {}).get("reason")
+    suffix = (": " + note) if note else ""
     if not started:
-        return FAILS, "never started" + ((": " + note) if note else "")
-    moved = 0
-    span = 0.0
-    if len(samples) >= 2:
-        moved = samples[-1][1] - samples[0][1]
-        span = samples[-1][0] - samples[0][0]
-    advancing = span > 0 and moved >= 0.5 * span * 1000
-    if not advancing:
-        return STUCK, "position moved %dms in %.0fs" % (moved, span) + ((": " + note) if note else "")
+        return FAILS, "never started" + suffix
+    first = first_movement(samples)
+    if first is None:
+        return STUCK, "position never moved in %.0fs after it said playing" % (samples[-1][0] if samples else 0.0) + suffix
+    moved = samples[-1][1] - samples[first][1]
+    span = samples[-1][0] - samples[first][0]
+    if span <= 0:
+        return STUCK, "position moved once, at %.1fs, and the watch ended there so its rate was not judged" % samples[first][0] + suffix
+    if moved < MIN_RATE * span * 1000:
+        return STUCK, "position moved %dms in %.0fs after it started moving at %.1fs (x%.2f of real time)" % (
+            moved, span, samples[first][0], moved / (span * 1000.0)) + suffix
     lowered = (note or "").lower()
     if note and ("sound only" in lowered or "plays the sound" in lowered or "gets sound" in lowered):
         return SOUND_ONLY, note
@@ -315,17 +347,37 @@ def play_one(base, target, entry, url, options, stats, clock=time):
             break
         clock.sleep(options["poll"])
     if first is not None:
-        t0 = first[0]
-        result["samples"].append((0.0, first[1].get("positionMs", 0)))
-        end = t0 + options["hold"]
-        while clock.time() < end:
-            clock.sleep(options["poll"])
-            state = listed(base).get(target) or {}
-            result["samples"].append((round(clock.time() - t0, 2), state.get("positionMs", 0)))
-            result["problem"], result["trouble"] = state.get("problem"), state.get("trouble")
-            result["durationMs"] = state.get("durationMs")
-            result["captions"] = state.get("captions")
-            result["live"] = state.get("live")
+        watch_position(base, target, first, result, options, clock)
+    stop_target(base, target, options, clock)
+    return finish(result, entry, seen, stats, url)
+
+
+def watch_position(base, target, first, result, options, clock):
+    t0 = first[0]
+    result["samples"].append((0.0, first[1].get("positionMs", 0)))
+    give_up = t0 + options["move_timeout"]
+    watch_until = None
+    while True:
+        clock.sleep(options["poll"])
+        state = listed(base).get(target) or {}
+        now = clock.time()
+        result["samples"].append((round(now - t0, 2), state.get("positionMs", 0)))
+        result["problem"], result["trouble"] = state.get("problem"), state.get("trouble")
+        result["durationMs"] = state.get("durationMs")
+        result["captions"] = state.get("captions")
+        result["live"] = state.get("live")
+        if watch_until is None and first_movement(result["samples"]) is not None:
+            watch_until = now + options["hold"]
+            log("    %s first moved %.1fs after it said playing; watching %.0fs more" % (
+                target, start_delay(result["samples"]), options["hold"]))
+        if watch_until is not None and now >= watch_until:
+            return
+        if watch_until is None and now >= give_up:
+            log("    %s did not move within %.0fs of saying playing" % (target, options["move_timeout"]))
+            return
+
+
+def stop_target(base, target, options, clock):
     try:
         call(base, "/targets/control?id=" + target, {"action": "STOP"})
         stop_by = clock.time() + 10
@@ -333,7 +385,6 @@ def play_one(base, target, entry, url, options, stats, clock=time):
             clock.sleep(options["poll"])
     except (urllib.error.URLError, OSError, ValueError) as error:
         log("STOP failed on %s: %s" % (target, error))
-    return finish(result, entry, seen, stats, url)
 
 
 def finish(result, entry, seen, stats, url):
@@ -341,6 +392,8 @@ def finish(result, entry, seen, stats, url):
     result["fetched"] = {"requests": requests - seen[0], "bytes": sent - seen[1]}
     mark, text = classify(result["started"], result["samples"], result["problem"], result["trouble"])
     result["mark"], result["text"] = mark, text
+    delay = start_delay(result["samples"])
+    result["startDelaySec"] = None if delay is None else round(delay, 1)
     return result
 
 
@@ -363,6 +416,8 @@ def run_matrix(manifest, targets, named, default, options, base=API, stats=None,
         log("volume check before anything plays, %s: %s" % (target, detail))
         if not ok:
             raise VolumeRefused(target, detail)
+    if entries:
+        probe_source(base, targets[0], entries, named, default, options, stats, url_base, clock)
     for number, entry in enumerate(entries, start=1):
         row = {}
         for target, host in targets:
@@ -385,9 +440,56 @@ class VolumeRefused(Exception):
         super().__init__("the volume command for %s did not report a low volume (%s); nothing was played" % (target, detail))
 
 
+class SourceUnreachable(Exception):
+    pass
+
+
+def smallest_entry(entries, corpus):
+    def size(entry):
+        try:
+            return os.path.getsize(os.path.join(corpus, entry["file"]))
+        except (OSError, TypeError):
+            return float("inf")
+    return min(entries, key=size)
+
+
+def probe_source(base, first_target, entries, named, default, options, stats, url_base, clock=time):
+    """Proves the Pi's server can fetch from this harness's server, before any file of the matrix is queued.
+
+    It queues the smallest chosen file on the first target and waits for the Pi to ask this server for it; the request
+    counter is the proof. Any request counts, HEAD included, because reaching the server is the point."""
+    target, host = first_target
+    ok, detail = check_volume(volume_command_for(target, host, named, default))
+    if not ok:
+        raise VolumeRefused(target, detail)
+    entry = smallest_entry(entries, options.get("corpus"))
+    name = entry["file"]
+    url = "%s/%s" % (url_base, name)
+    before = stats.mark(name)[0]
+    log("source preflight: queueing %s on %s so the Pi fetches it from %s (waiting up to %.0fs)" % (
+        entry["id"], target, url_base, options["preflight_timeout"]))
+    try:
+        call(base, "/targets/queue?id=" + target, queue_request(entry, url, PREFLIGHT_PREFIX))
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        log("source preflight: the queue request failed: %s" % error)
+    deadline = clock.time() + options["preflight_timeout"]
+    while stats.mark(name)[0] <= before and clock.time() < deadline:
+        clock.sleep(options["poll"])
+    fetched = stats.mark(name)[0] - before
+    stop_target(base, target, options, clock)
+    log("source preflight: the Pi requested %s %d time(s)" % (name, fetched))
+    if fetched <= 0:
+        raise SourceUnreachable(
+            "nothing was fetched: the Pi did not request %s from %s (port %s) within %.0fs of the probe being queued on %s. "
+            "The Pi's server cannot reach this harness's port. The Pi's firewall (nftables, INPUT policy drop) accepts only "
+            "some ports from its Docker bridge (172.21.0.0/16): 8888 is. Fix: run with --serve-port 8888 (the default) or "
+            "open the port you chose to 172.21.0.0/16 on the Pi, then run again. Only the one probe file was queued, and it "
+            "was stopped." % (name, url_base, options.get("serve_port", "?"), options["preflight_timeout"], target))
+
+
 def skipped(entry, why):
     return {"file": entry["file"], "started": False, "samples": [], "mark": SKIPPED, "text": why, "problem": None,
-            "trouble": None, "fetched": {"requests": 0, "bytes": 0}}
+            "trouble": None, "startDelaySec": None, "fetched": {"requests": 0, "bytes": 0}}
 
 
 def summary_of(entry):
@@ -414,6 +516,7 @@ def write_report(out_dir, entries, results, targets, states, started_at):
         json.dump(document, handle, indent=1)
     lines = ["# Pi cast matrix", "", "Run %s, %d file(s), %d target(s)." % (document["madeAt"], len(entries), len(targets)), ""]
     lines += ["| %s | %s |" % (m, d) for m, d in LEGEND]
+    lines += ["", LEGEND_NOTE]
     lines += ["", "| File | What it is | " + " | ".join("%s (`%s`)" % (labels[t], t) for t, _ in targets) + " |",
               "|---|---|" + "---|" * len(targets)]
     notes = []
@@ -422,6 +525,8 @@ def write_report(out_dir, entries, results, targets, states, started_at):
         for target, _ in targets:
             result = results[entry["id"]][target]
             cell = result["mark"]
+            if result.get("startDelaySec") is not None:
+                cell += " %.1f s" % result["startDelaySec"]
             if result["text"]:
                 notes.append((entry["id"], target, result["mark"], result["text"]))
                 cell += " (note %d)" % len(notes)
@@ -441,13 +546,19 @@ def build_parser():
     parser.add_argument("--only", action="append", default=[], help="only ids containing this text; repeatable")
     parser.add_argument("--tag", default="core", help="play the files with this tag (default core)")
     parser.add_argument("--all", action="store_true", help="play every file in the manifest")
-    parser.add_argument("--hold", type=float, default=15.0, help="seconds to watch the position (default 15)")
-    parser.add_argument("--start-timeout", type=float, default=90.0)
+    parser.add_argument("--hold", type=float, default=15.0,
+                        help="seconds to watch the position AFTER it first moves (default 15)")
+    parser.add_argument("--start-timeout", type=float, default=90.0, help="seconds to wait for a target to say playing")
+    parser.add_argument("--move-timeout", type=float, default=30.0,
+                        help="seconds to wait, from playing, for the position to move at all; past it the file is stuck (default 30)")
+    parser.add_argument("--preflight-timeout", type=float, default=20.0,
+                        help="seconds the Pi gets to fetch the probe file from this harness before the run stops (default 20)")
     parser.add_argument("--poll", type=float, default=1.0)
     parser.add_argument("--settle", type=float, default=2.0)
     parser.add_argument("--base", default=API)
     parser.add_argument("--serve-host", help="the address targets fetch from (default: this machine's LAN address)")
-    parser.add_argument("--serve-port", type=int, default=8799)
+    parser.add_argument("--serve-port", type=int, default=DEFAULT_SERVE_PORT,
+                        help="the port targets fetch from (default %d: the Pi's firewall accepts it from its Docker bridge)" % DEFAULT_SERVE_PORT)
     parser.add_argument("--out", default="format-matrix-out")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and play nothing")
     return parser
@@ -474,7 +585,9 @@ def main(argv):
         print("refusing to start: no readable manifest.json in %s (%s)" % (arguments.corpus, error))
         return EXIT_USAGE
     options = {"only": arguments.only, "tag": arguments.tag, "all": arguments.all, "hold": arguments.hold,
-               "start_timeout": arguments.start_timeout, "poll": arguments.poll, "settle": arguments.settle}
+               "start_timeout": arguments.start_timeout, "move_timeout": arguments.move_timeout,
+               "preflight_timeout": arguments.preflight_timeout, "poll": arguments.poll, "settle": arguments.settle,
+               "corpus": os.path.abspath(arguments.corpus), "serve_port": arguments.serve_port}
     entries = chosen_entries(manifest, options)
     if arguments.dry_run:
         for entry in entries:
@@ -502,6 +615,9 @@ def main(argv):
     except VolumeRefused as error:
         print("refusing to start: %s" % error)
         return EXIT_VOLUME
+    except SourceUnreachable as error:
+        print("refusing to start: %s" % error)
+        return EXIT_SOURCE
     finally:
         server.shutdown()
         server.server_close()

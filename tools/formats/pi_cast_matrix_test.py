@@ -14,6 +14,7 @@ import unittest
 import urllib.parse
 import urllib.request
 from contextlib import redirect_stdout
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("pi_cast_matrix", HERE / "pi-cast-matrix.py")
@@ -32,7 +33,8 @@ def free_port():
 class FakePi:
     """Just enough of the Pi's loopback API: /targets, /targets/queue and /targets/control."""
 
-    def __init__(self, ids, behaviours):
+    def __init__(self, ids, behaviours, fetches=True):
+        self.fetches = fetches
         self.requests = []
         self.states = {i: self.idle(i) for i in ids}
         self.started = {}
@@ -82,9 +84,9 @@ class FakePi:
 
     def queued(self, target, state, body):
         item = body["items"][0]
-        urllib.request.Request(item["mediaUrl"], headers={"Range": "bytes=0-9"})
-        with urllib.request.urlopen(urllib.request.Request(item["mediaUrl"], headers={"Range": "bytes=0-9"})) as fetched:
-            fetched.read()
+        if self.fetches:
+            with urllib.request.urlopen(urllib.request.Request(item["mediaUrl"], headers={"Range": "bytes=0-9"})) as fetched:
+                fetched.read()
         what = self.behaviours.get(target + ":" + item["title"], "plays")
         state.update(entries=[{"item": item}], at=0, problem=None, positionMs=0, durationMs=item["durationMs"])
         if what == "fails":
@@ -132,9 +134,10 @@ class HarnessTest(unittest.TestCase):
         self.addCleanup(self.pi.stop)
         self.addCleanup(self.tmp.cleanup)
 
-    def run_main(self, *extra, targets="tv=10.0.0.1,bar=10.0.0.2"):
-        arguments = ["--corpus", str(self.corpus), "--targets", targets, "--base", "http://127.0.0.1:%d" % self.pi.port,
-                     "--hold", "0.6", "--poll", "0.1", "--settle", "0", "--start-timeout", "4",
+    def run_main(self, *extra, targets="tv=10.0.0.1,bar=10.0.0.2", pi=None):
+        arguments = ["--corpus", str(self.corpus), "--targets", targets, "--base", "http://127.0.0.1:%d" % (pi or self.pi).port,
+                     "--hold", "0.6", "--poll", "0.1", "--settle", "0", "--start-timeout", "4", "--move-timeout", "1.5",
+                     "--preflight-timeout", "3",
                      "--serve-host", "127.0.0.1", "--serve-port", str(free_port()), "--out", str(self.root / "out")]
         out = io.StringIO()
         with redirect_stdout(out):
@@ -173,7 +176,7 @@ class HarnessTest(unittest.TestCase):
         code, _ = self.run_main("--volume-cmd", command, "--only", "ok")
         self.assertEqual(0, code)
         checks = (self.root / "volume.log").read_text().splitlines()
-        self.assertEqual(["tv 10.0.0.1", "bar 10.0.0.2", "tv 10.0.0.1", "bar 10.0.0.2"], checks)
+        self.assertEqual(["tv 10.0.0.1", "bar 10.0.0.2", "tv 10.0.0.1", "tv 10.0.0.1", "bar 10.0.0.2"], checks)
 
     def test_a_full_run_records_a_column_per_target_and_the_right_mark_for_each_outcome(self):
         command = volume_script(self.root, self.exit_code)
@@ -193,7 +196,45 @@ class HarnessTest(unittest.TestCase):
         self.assertIn("TV (`tv`)", table)
         self.assertIn("BAR (`bar`)", table)
         stops = [r for r in self.pi.requests if r[0] == "POST" and r[1].startswith("/targets/control")]
-        self.assertEqual(8, len(stops))
+        self.assertEqual(9, len(stops), "eight plays and the one source probe are each stopped")
+
+    def queue_posts(self, pi=None):
+        return [r for r in (pi or self.pi).requests if r[0] == "POST" and r[1].startswith("/targets/queue")]
+
+    def test_a_pi_that_never_fetches_from_the_harness_stops_the_run_after_one_probe_and_before_the_matrix(self):
+        command = volume_script(self.root, self.exit_code)
+        silent = FakePi(["tv", "bar"], {}, fetches=False)
+        self.addCleanup(silent.stop)
+        code, said = self.run_main("--volume-cmd", command, "--preflight-timeout", "1", pi=silent)
+        posts = self.queue_posts(silent)
+        self.assertEqual(1, len(posts), "only the probe may be queued, the matrix must not start: %s" % [p[2]["items"][0]["itemId"] for p in posts])
+        self.assertTrue(posts[0][2]["items"][0]["itemId"].startswith("format-corpus-preflight:"), posts[0][2]["items"][0]["itemId"])
+        self.assertEqual(matrix.EXIT_SOURCE, code, said)
+        self.assertIn("--serve-port", said)
+        self.assertIn("firewall", said)
+        self.assertIn("nothing was fetched", said)
+        stops = [r for r in silent.requests if r[0] == "POST" and r[1].startswith("/targets/control")]
+        self.assertEqual(1, len(stops), "the probe is stopped before the harness gives up")
+        self.assertFalse((self.root / "out" / "pi-cast-matrix.json").exists())
+
+    def test_a_pi_that_fetches_passes_the_probe_which_is_stopped_before_the_matrix_queues_anything(self):
+        command = volume_script(self.root, self.exit_code)
+        code, said = self.run_main("--volume-cmd", command, "--only", "ok")
+        self.assertEqual(0, code, said)
+        sequence = [("queue", r[2]["items"][0]["itemId"]) if r[1].startswith("/targets/queue") else ("stop", r[1])
+                    for r in self.pi.requests if r[0] == "POST"]
+        self.assertEqual(("queue", "format-corpus-preflight:ok"), sequence[0])
+        self.assertEqual("stop", sequence[1][0])
+        self.assertEqual(("queue", "format-corpus:ok"), sequence[2])
+
+    def test_the_probe_is_a_play_so_its_target_is_volume_checked_first(self):
+        command = volume_script(self.root, self.exit_code)
+        self.run_main("--volume-cmd", command, "--only", "ok")
+        checks = (self.root / "volume.log").read_text().splitlines()
+        self.assertEqual(["tv 10.0.0.1", "bar 10.0.0.2", "tv 10.0.0.1", "tv 10.0.0.1", "bar 10.0.0.2"], checks)
+
+    def test_the_default_serve_port_is_one_the_pi_accepts_from_its_docker_bridge(self):
+        self.assertEqual(8888, matrix.build_parser().parse_args(["--corpus", "c", "--targets", "t"]).serve_port)
 
     def test_a_target_the_pi_does_not_list_stops_the_run_before_anything_plays(self):
         command = volume_script(self.root, self.exit_code)
@@ -201,6 +242,93 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(matrix.EXIT_TARGETS, code)
         self.assertIn("ghost", said)
         self.assertEqual([], [r for r in self.pi.requests if r[0] == "POST"])
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class ScriptedTarget:
+    """A target whose position is a function of the seconds since it was queued, run on a virtual clock."""
+
+    def __init__(self, clock, position_ms):
+        self.clock = clock
+        self.position_ms = position_ms
+        self.queued_at = None
+        self.playing = False
+        self.stops = 0
+
+    def call(self, base, path, body=None, timeout=60):
+        if path.startswith("/targets/queue"):
+            self.queued_at, self.playing = self.clock.time(), True
+        else:
+            self.playing, self.stops = False, self.stops + 1
+        return {"starting": False}
+
+    def listed(self, base):
+        seconds = self.clock.time() - self.queued_at
+        return {"tv": {"target": {"id": "tv"}, "entries": [{"item": {"itemId": "format-corpus:f"}}], "at": 0,
+                       "playing": self.playing, "starting": False, "problem": None, "trouble": None,
+                       "positionMs": self.position_ms(seconds) if self.playing else 0, "durationMs": 20000}}
+
+
+class StartDelayTest(unittest.TestCase):
+    OPTIONS = {"hold": 15.0, "start_timeout": 90.0, "move_timeout": 30.0, "poll": 1.0, "settle": 0}
+    ENTRY = {"id": "f", "file": "f.mkv", "expect": {"duration_s": 20}}
+
+    def play(self, position_ms):
+        clock = FakeClock()
+        target = ScriptedTarget(clock, position_ms)
+        with mock.patch.object(matrix, "call", target.call), mock.patch.object(matrix, "listed", target.listed), \
+                mock.patch.object(matrix, "log"):
+            result = matrix.play_one("http://pi", "tv", self.ENTRY, "http://harness/f.mkv", self.OPTIONS, matrix.ServeStats(), clock)
+        return result, clock.time() - 1000.0
+
+    def test_a_target_that_sits_at_zero_for_nine_seconds_then_plays_at_real_time_is_a_pass_with_its_start_delay(self):
+        result, _ = self.play(lambda s: 0 if s < 9 else int((s - 9) * 1000))
+        self.assertEqual(matrix.PLAYS, result["mark"], result["text"])
+        self.assertIsNotNone(result.get("startDelaySec"), "the start delay must be recorded")
+        self.assertAlmostEqual(9.0, result["startDelaySec"], delta=1.5)
+
+    def test_the_hold_is_watched_after_the_first_movement_not_after_playing(self):
+        result, _ = self.play(lambda s: 0 if s < 9 else int((s - 9) * 1000))
+        last = result["samples"][-1][0]
+        self.assertGreaterEqual(last - result["startDelaySec"], 14.0, "hold means 15 s after the first movement")
+
+    def test_a_target_that_never_moves_is_stuck_and_the_wait_is_capped(self):
+        result, elapsed = self.play(lambda s: 0)
+        self.assertEqual(matrix.STUCK, result["mark"], result["text"])
+        self.assertIsNone(result.get("startDelaySec", "missing"), "a target that never moved has no start delay")
+        self.assertLess(elapsed, 45.0, "the wait for a first movement is capped by the move timeout, not the hold or the start timeout")
+
+    def test_a_target_that_crawls_at_a_third_of_real_time_after_starting_is_stuck(self):
+        result, _ = self.play(lambda s: 0 if s < 3 else int((s - 3) * 300))
+        self.assertEqual(matrix.STUCK, result["mark"], result["text"])
+        self.assertIsNotNone(result.get("startDelaySec"))
+        self.assertAlmostEqual(3.0, result["startDelaySec"], delta=1.5)
+
+    def test_a_target_that_plays_from_the_first_second_has_a_start_delay_of_about_one_poll(self):
+        result, _ = self.play(lambda s: int(s * 1000))
+        self.assertEqual(matrix.PLAYS, result["mark"], result["text"])
+        self.assertLessEqual(result["startDelaySec"], 1.5)
+
+    def test_the_report_shows_the_start_delay_next_to_the_mark_and_in_the_json(self):
+        result, _ = self.play(lambda s: 0 if s < 9 else int((s - 9) * 1000))
+        entry = dict(self.ENTRY, expect={"duration_s": 20, "audio": [{"codec": "aac", "channels": 2}], "subtitles": [],
+                                         "video": {"codec": "h264", "width": 1280, "height": 720}})
+        with tempfile.TemporaryDirectory() as out:
+            matrix.write_report(out, [entry], {"f": {"tv": result}}, [("tv", None)], {"tv": {"target": {"label": "TV"}}}, time.time())
+            document = json.loads((pathlib.Path(out) / "pi-cast-matrix.json").read_text())
+            table = (pathlib.Path(out) / "pi-cast-matrix.md").read_text()
+        self.assertAlmostEqual(result["startDelaySec"], document["files"][0]["results"]["tv"]["startDelaySec"])
+        self.assertIn("%s %.1f s" % (matrix.PLAYS, result["startDelaySec"]), table)
 
 
 class PartsTest(unittest.TestCase):
@@ -229,11 +357,17 @@ class PartsTest(unittest.TestCase):
         self.assertIs(False, matrix.parse_range("bytes=100-", 100))
 
     def test_classification(self):
-        moving = [(0.0, 1000), (10.0, 12500)]
+        moving = [(float(s), 1000 + s * 1000) for s in range(0, 11)]
         self.assertEqual(matrix.PLAYS, matrix.classify(True, moving, None, None)[0])
         self.assertEqual(matrix.SOUND_ONLY, matrix.classify(True, moving, "x gets sound only: its video is AV1", None)[0])
         self.assertEqual(matrix.NOTE, matrix.classify(True, moving, "something else", None)[0])
-        self.assertEqual(matrix.STUCK, matrix.classify(True, [(0.0, 1000), (10.0, 1100)], None, None)[0])
+        self.assertEqual(matrix.STUCK, matrix.classify(True, [(float(s), 1000) for s in range(0, 11)], None, None)[0])
+        self.assertEqual(matrix.STUCK, matrix.classify(True, [(0.0, 1000), (10.0, 1100)], None, None)[0],
+                         "one movement at the very end leaves no rate to judge")
+        self.assertEqual(matrix.PLAYS, matrix.classify(True, [(float(s), 0 if s < 9 else (s - 9) * 1000) for s in range(0, 16)], None, None)[0],
+                         "nine seconds of start-up then real time is a pass")
+        self.assertAlmostEqual(9.0, matrix.start_delay([(float(s), 0 if s < 9 else (s - 9) * 1000 + 500) for s in range(0, 16)]))
+        self.assertIsNone(matrix.start_delay([(0.0, 0), (1.0, 0)]))
         self.assertEqual(matrix.FAILS, matrix.classify(False, [], "couldn't start", None)[0])
         self.assertEqual(matrix.FAILS, matrix.classify(False, [], None, {"reason": "off"})[0])
 
