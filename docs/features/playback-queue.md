@@ -53,7 +53,8 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
   Subscriptions action, and pinned rows / tile menu for pins that play a run. **It does not ask** on a row tap, a single item,
   the buttons that already name their placement (Add to end, Queue all, Play next, Add to queue), resumes, radio, Kid TV and
   home-screen shortcuts.
-- With nothing playing on the phone, After and End only queue the run.
+- **With nothing playing, After and End start the run too** (queue empty, no player state, or the current item ended),
+  matching an idle Pi deck: one rule, `PlayPlacement.startsRun`. A paused item is still "playing", so they only queue.
 - Logged: `dewidebug placement: <entry point> "<title>" xN -> <placement> [remembered= changed= shuffles= randomStarts=]` and
   `dewidebug place-all <placement> xN: first item now at #i of M on this phone (playing #p)`.
 - Tests: `PlayPlacementTest` (`:core:data`), `PlaceAllWhereTheListenerChoseTest`, `PlacementChooserTest` (`:app`),

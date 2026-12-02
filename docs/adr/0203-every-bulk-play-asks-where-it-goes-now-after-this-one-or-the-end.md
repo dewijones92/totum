@@ -81,8 +81,15 @@ These are raised with Dewi rather than built (see the report that accompanied th
 
 - A Play or Shuffle on a list is one extra tap, which is the point; the highlighted last choice keeps repeat use to a single
   confident tap.
-- With nothing playing on the phone, After and End only queue the run (the existing `playNextAll` / `enqueueAll` behaviour);
-  an idle Pi deck starts the first item for every placement, because `TargetDeck` starts whenever it is idle.
+- **Nothing playing starts the run, on the phone as on a deck (amended 2026-12-02, Dewi's follow-up).** One rule,
+  `PlayPlacement.startsRun(somethingPlaying)` (`NOW`, or nothing playing), is used by `TargetDeck` and by
+  `PlaybackQueue.placeAll`. On the phone "nothing playing" means the queue is empty, or the player has no state, or the
+  current item has ended; a paused item with a current item counts as playing, so After and End just queue. The run is
+  placed where the placement says (behind the remembered place for After, at the end for End) and its first item (or
+  `startAt`) is then played. A run sent to a target starts nothing on the phone. Logged as `dewidebug place-all <placement>
+  xN: <why> -> the run starts | the run only queues` and `starting "<title>" at #i of M because nothing was playing`. A Pi deck
+  still treats a paused deck as idle (its existing rule); the two differ on a paused item and this is raised with Dewi, not
+  changed.
 - Adding a bulk play entry point means calling `placementChooser.ask` and `placeAll`, never `playAll` directly for a run the
   person chose.
 - The preference is not part of the backup.

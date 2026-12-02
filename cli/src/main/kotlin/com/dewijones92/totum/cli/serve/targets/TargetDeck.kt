@@ -199,7 +199,8 @@ internal class TargetDeck(
         } else {
             queue.placingRun(PlayPlacement.of(request.mode), wanted, group)
         }
-        val starts = request.mode == QueueMode.REPLACE || request.mode == QueueMode.PLAY || !playing
+        val starts = request.mode == QueueMode.REPLACE ||
+            PlayPlacement.of(request.mode).startsRun(somethingPlaying = playing)
         Diag.log(
             "targets",
             "${target.id}: ${request.mode} ${wanted.size} item(s) group=${group?.title} shuffle=${request.shuffle} " +

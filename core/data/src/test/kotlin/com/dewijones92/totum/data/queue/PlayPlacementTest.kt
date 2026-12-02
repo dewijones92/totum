@@ -179,8 +179,13 @@ class PlayPlacementTest {
     }
 
     @Test
-    fun `only now starts the run at once`() {
-        assertEquals(listOf(true, false, false), PlayPlacement.entries.map { it.startsAtOnce })
+    fun `with something playing only now starts the run`() {
+        assertEquals(listOf(true, false, false), PlayPlacement.entries.map { it.startsRun(somethingPlaying = true) })
+    }
+
+    @Test
+    fun `with nothing playing every placement starts the run`() {
+        assertEquals(listOf(true, true, true), PlayPlacement.entries.map { it.startsRun(somethingPlaying = false) })
     }
 
     @Test

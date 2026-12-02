@@ -9,7 +9,7 @@ public enum class PlayPlacement(public val diagName: String, public val mode: Qu
     END("the end of the queue", QueueMode.END),
     ;
 
-    public val startsAtOnce: Boolean get() = this == NOW
+    public fun startsRun(somethingPlaying: Boolean): Boolean = this == NOW || !somethingPlaying
 
     public companion object {
         public val DEFAULT: PlayPlacement = NOW
