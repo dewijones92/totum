@@ -9,6 +9,7 @@ import os
 import platform
 import re
 import threading
+import time
 
 import yt_dlp
 
@@ -545,6 +546,20 @@ def _enable_solver_player_cache():
 _COUNTS = {"player_fetches": 0, "player_parses": 0, "solves": 0}
 _COUNTS_LOCK = threading.Lock()
 _SOLVER_INSTRUMENTED = False
+_ATTEMPT_ERROR_CHARS = 160
+_ATTEMPTS = threading.local()
+
+
+def _begin_solve_attempt(provider, requests):
+    attempt = {"provider": provider, "requests": requests, "solved": 0, "error": None, "started": time.monotonic()}
+    log = getattr(_ATTEMPTS, "log", None)
+    if log is not None:
+        log.append(attempt)
+    return attempt
+
+
+def _finished_attempts(log):
+    return [{key: value for key, value in attempt.items() if key != "started"} for attempt in log]
 
 
 def _count(name):
@@ -572,8 +587,26 @@ def _instrument_solver():
                 _count("player_parses")
             return construct(self, player, preprocessed, requests)
 
+        bulk_solve = JsChallengeProvider.bulk_solve
+
+        def timed_bulk_solve(self, requests):
+            attempt = _begin_solve_attempt(self.PROVIDER_NAME, len(requests))
+            try:
+                for response in bulk_solve(self, requests):
+                    if response.error is not None:
+                        attempt["error"] = attempt["error"] or str(response.error)[:_ATTEMPT_ERROR_CHARS]
+                    else:
+                        attempt["solved"] += 1
+                    yield response
+            except Exception as e:  # noqa: BLE001 - recorded, then handed on to the director unchanged
+                attempt["error"] = f"{type(e).__name__}: {e}"[:_ATTEMPT_ERROR_CHARS]
+                raise
+            finally:
+                attempt["ms"] = round((time.monotonic() - attempt.pop("started")) * 1000)
+
         JsChallengeProvider._get_player = counted_get_player
         ejs.EJSBaseJCP._construct_stdin = counted_construct
+        JsChallengeProvider.bulk_solve = timed_bulk_solve
         _SOLVER_INSTRUMENTED = True
         return True
     except Exception:  # noqa: BLE001 - a wheel that moves these must degrade to "uncounted", never a crash
@@ -859,6 +892,7 @@ def solve_n(challenges, player_url):
 def _solve_challenges(kind, challenges, player_url):
     if not _JS_RUNTIME_PATH:
         return json.dumps({"ok": False, "detail": "no JavaScript runtime bundled"})
+    _ATTEMPTS.log = []
     try:
         from yt_dlp.extractor.youtube.jsc.provider import (
             JsChallengeRequest,
@@ -883,9 +917,17 @@ def _solve_challenges(kind, challenges, player_url):
         for _request, response in extractor._jsc_director.bulk_solve([request]):
             solved.update(response.output.results)
         pruned = _prune_solver_player_cache(extractor)
-        return json.dumps({"ok": True, "solved": solved, "pruned_players": pruned})
+        return json.dumps({
+            "ok": True, "solved": solved, "pruned_players": pruned, "solvers": _finished_attempts(_ATTEMPTS.log),
+        })
     except Exception as e:  # noqa: BLE001 - see docstring: never crash playback
-        return json.dumps({"ok": False, "detail": "{}: {}".format(type(e).__name__, e)})
+        return json.dumps({
+            "ok": False,
+            "detail": "{}: {}".format(type(e).__name__, e),
+            "solvers": _finished_attempts(getattr(_ATTEMPTS, "log", None) or []),
+        })
+    finally:
+        _ATTEMPTS.log = None
 
 
 def search(query, max_results):

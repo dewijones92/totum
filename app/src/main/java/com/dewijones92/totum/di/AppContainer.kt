@@ -20,7 +20,10 @@ import com.dewijones92.totum.bedtime.SharedPrefsBedtimeStore
 import com.dewijones92.totum.bedtime.withBedtime
 import com.dewijones92.totum.busy.BusyInterceptor
 import com.dewijones92.totum.busy.BusyYtDlpEngine
+import com.dewijones92.totum.cast.AndroidNearbyScanner
 import com.dewijones92.totum.cast.CastTarget
+import com.dewijones92.totum.cast.NearbyDeviceController
+import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HttpUrl
@@ -463,6 +466,7 @@ interface AppContainer {
     val aiFeatures: AiFeatures
     val homeDownloads: HomeDownloads
     val targets: TargetsRepository
+    val nearbyDevices: NearbyDeviceController
     val deviceMarks: DeviceMarks
     val sendToTarget: SendToTarget
     val jellyfin: JellyfinApi?
@@ -1027,6 +1031,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             unmetered = { !networkStatus.isMetered() },
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
+        )
+    }
+
+    override val nearbyDevices: NearbyDeviceController by lazy {
+        NearbyDeviceController(
+            scanner = AndroidNearbyScanner(context, targets.targets, targets.atHome, applicationScope),
+            credentials = SharedPrefsAirPlayCredentialStore(context),
+            playbackController = playbackController,
+            selectPhoneTarget = { targets.select(null) },
+            playOnPhone = { playable -> playbackQueue.playNow(playable) },
+            scope = applicationScope,
         )
     }
 
@@ -1752,6 +1767,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             openExternally = { item, url -> externalOpener.open(url, item.item.title) },
             markPlayed = { id -> progressByHand.setPlayed(id, played = true) },
             seriesRun = { item -> jellyfin?.seriesRunOf(item) },
+            operations = operations,
+            loadingQueueLabel = context.getString(R.string.ops_queue_load),
         ).also { it.destination = targets }
     }
 

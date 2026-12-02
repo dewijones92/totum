@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,11 @@ import com.dewijones92.totum.ui.common.rememberField
 @Composable
 fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
     if (!state.onCastDevice && state.castDeviceName == null) return
+    val control = LocalScreenControl.current
+    val nearby = LocalNearbyDevices.current
+    val nearbyName = control?.nearbyDeviceName?.collectAsStateWithLifecycle()?.value
+    val nearbyProblem = control?.nearbyProblem?.collectAsStateWithLifecycle()?.value
+    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -54,54 +60,80 @@ fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Com
                     modifier = Modifier.weight(1f),
                 )
                 actions()
+                if (nearbyName != null && control != null) {
+                    TextButton(
+                        onClick = control::disconnectNearby,
+                        modifier = Modifier.semantics { testTag = NEARBY_DISCONNECT_TAG },
+                    ) {
+                        Text(stringResource(R.string.nearby_back_to_phone))
+                    }
+                }
                 ScreenButton()
                 CastButton(modifier = Modifier.size(CAST_BUTTON_SIZE))
             }
-            state.castStage?.let { stage -> CastStageLine(stage, state.castStagePercent, device) }
-            CastQualityLine(state, device)
-            state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
-            state.castDroppedFrom?.let {
-                val now = state.castVideoHeight?.let { height -> QualityLabel(height, state.castVideoCodec).text }
-                Text(
-                    stringResource(R.string.cast_strip_stepped_down, now ?: stringResource(R.string.cast_strip_lower)),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+            if (state.castProblem == CastProblem.VPN_IN_THE_WAY || (nearbyName != null && vpnBlocking)) {
+                CastVpnWarningCard(
+                    device = device,
+                    modifier = Modifier.padding(end = 8.dp, top = 4.dp, bottom = 6.dp),
                 )
             }
-            state.castCodecStep?.let { step ->
-                Text(
-                    stringResource(
-                        R.string.cast_strip_codec_step,
-                        device,
-                        step.from.plainName,
-                        step.to?.plainName ?: stringResource(R.string.cast_strip_another_codec),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-                )
-            }
-            state.castProblem?.let { problem ->
-                Text(
-                    stringResource(problem.wording(), device),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-                )
-            }
-            state.castFailure?.let { reason ->
-                Text(
-                    stringResource(R.string.cast_strip_could_not_start, device, state.title, reason),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-                )
-            }
-            state.castVideoRefused?.let { what ->
-                Text(
-                    stringResource(R.string.cast_strip_sound_only, device, what),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
-                )
-            }
+            CastStripDetails(state, device, nearbyProblem)
         }
+    }
+}
+
+@Composable
+private fun CastStripDetails(state: PlaybackState, device: String, nearbyProblem: String?) {
+    state.castStage?.let { stage -> CastStageLine(stage, state.castStagePercent, device) }
+    CastQualityLine(state, device)
+    state.castVolume?.let { volume -> CastVolumeRow(volume, device) }
+    state.castDroppedFrom?.let {
+        val now = state.castVideoHeight?.let { height -> QualityLabel(height, state.castVideoCodec).text }
+        Text(
+            stringResource(R.string.cast_strip_stepped_down, now ?: stringResource(R.string.cast_strip_lower)),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
+    }
+    state.castCodecStep?.let { step ->
+        Text(
+            stringResource(
+                R.string.cast_strip_codec_step,
+                device,
+                step.from.plainName,
+                step.to?.plainName ?: stringResource(R.string.cast_strip_another_codec),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
+    }
+    state.castProblem?.takeIf { it != CastProblem.VPN_IN_THE_WAY }?.let { problem ->
+        Text(
+            stringResource(problem.wording(), device),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
+    }
+    state.castFailure?.let { reason ->
+        Text(
+            stringResource(R.string.cast_strip_could_not_start, device, state.title, reason),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
+    }
+    if (state.castFailure == null && nearbyProblem != null) {
+        Text(
+            nearbyProblem,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
+    }
+    state.castVideoRefused?.let { what ->
+        Text(
+            stringResource(R.string.cast_strip_sound_only, device, what),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(end = 8.dp, bottom = 6.dp),
+        )
     }
 }
 
@@ -180,6 +212,7 @@ private val STAGE_SPINNER = 18.dp
 private const val PERCENT = 100f
 
 const val CAST_STRIP_TAG: String = "cast-strip"
+const val NEARBY_DISCONNECT_TAG: String = "nearby-disconnect"
 private val CAST_BUTTON_SIZE = 40.dp
 
 @Composable

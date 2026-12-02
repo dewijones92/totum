@@ -1,10 +1,10 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.CastFormat
 
 @Suppress("TooManyFunctions", "LongParameterList")
-internal class DlnaControl(
+public class DlnaControl(
     private val descriptionUrl: String,
     private val label: String,
     private val http: UpnpHttp = JdkUpnpHttp(),
@@ -126,7 +126,7 @@ internal class DlnaControl(
             val level = soap.call(
                 service,
                 "GetVolume",
-                listOf("InstanceID" to "0", "Channel" to "Master")
+                listOf("InstanceID" to "0", "Channel" to "Master"),
             )["CurrentVolume"]
             deviceVolume = level?.trim()?.toIntOrNull()
             Diag.log("cast-target", "$label: the renderer's volume is ${deviceVolume ?: "unreadable"}%")
@@ -155,7 +155,9 @@ internal class DlnaControl(
         Diag.log("cast-target", "$label: DLNA load sent as $mime from=${startAtMs}ms \"$title\"")
     }
 
-    fun poll(readVolumeToo: Boolean = false) = watch.poll(readVolumeToo)
+    public fun poll(readVolumeToo: Boolean = false) {
+        watch.poll(readVolumeToo)
+    }
 
     private fun look(): RendererSnapshot {
         val state = transport("GetTransportInfo")
@@ -211,7 +213,7 @@ internal class DlnaControl(
                 listOf(
                     "InstanceID" to "0",
                     "Channel" to "Master",
-                    "DesiredVolume" to percent.coerceIn(0, MAX_PERCENT).toString()
+                    "DesiredVolume" to percent.coerceIn(0, MAX_PERCENT).toString(),
                 ),
             )
             deviceVolume = percent
@@ -241,7 +243,7 @@ internal class DlnaControl(
 
     override fun reading(): CastReading? = watch.reading
 
-    companion object {
+    public companion object {
         private const val POLL_MS = 1_000L
         private const val SINK_LOGGED = 240
         private const val MAX_PERCENT = 100
@@ -258,11 +260,11 @@ internal class DlnaControl(
             entry.trim().split(':').getOrNull(2)?.trim()?.lowercase()
         }
 
-        fun hlsMimeFrom(sink: String): String? = sink.split(',').mapNotNull { entry ->
+        public fun hlsMimeFrom(sink: String): String? = sink.split(',').mapNotNull { entry ->
             entry.trim().split(':').getOrNull(2)?.trim()
         }.firstOrNull { it.lowercase() in HLS_MIMES }
 
-        fun takesPictures(sink: String): Boolean {
+        public fun takesPictures(sink: String): Boolean {
             val mimes = mimesOf(sink)
             return mimes.isEmpty() || mimes.any { it in HLS_MIMES || it.startsWith("video/") }
         }

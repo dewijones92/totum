@@ -9,6 +9,9 @@ import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.DlnaControl
 import java.io.File
 import java.net.URI
 
@@ -189,7 +192,7 @@ internal class CastDeviceSource(
     private val changes = LogOnChange("cast-target")
 
     override suspend fun find(fresh: Boolean): List<FoundTarget> = devices.map { device ->
-        FoundTarget(Target(device.id, device.name, device.kind)) {
+        FoundTarget(Target(device.id, device.name, device.kind, host = device.host)) {
             val controls = device.order.map { protocol -> protocol to controlFor(device, protocol) }
             val control = controls.singleOrNull()?.second ?: FirstReachableControl(device.name, controls)
             val power = powers.powerFor(device)

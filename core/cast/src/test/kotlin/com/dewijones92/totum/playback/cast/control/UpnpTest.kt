@@ -1,4 +1,4 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +27,7 @@ class UpnpTest {
         assertEquals("Kodi", device.model)
         assertEquals(
             "http://192.168.0.211:1285/AVTransport/abc/control.xml",
-            device.service("AVTransport")!!.controlUrl
+            device.service("AVTransport")!!.controlUrl,
         )
         assertEquals(
             "http://192.168.0.211:1285/RenderingControl/abc/control.xml",
@@ -41,6 +41,35 @@ class UpnpTest {
         val hostile = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><root>&e;</root>"""
 
         assertThrows(org.xml.sax.SAXException::class.java) { UpnpXml.parse(hostile) }
+    }
+
+    @Test
+    fun `Android Harmony XML parser without secure-processing feature parses valid UPnP and still refuses DOCTYPE`() {
+        val delegate = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+        val harmonyLike = object : javax.xml.parsers.DocumentBuilderFactory() {
+            override fun newDocumentBuilder(): javax.xml.parsers.DocumentBuilder {
+                delegate.isNamespaceAware = isNamespaceAware
+                delegate.isExpandEntityReferences = isExpandEntityReferences
+                return delegate.newDocumentBuilder()
+            }
+
+            override fun setAttribute(name: String, value: Any?) = delegate.setAttribute(name, value)
+            override fun getAttribute(name: String): Any? = delegate.getAttribute(name)
+            override fun setFeature(name: String, value: Boolean) {
+                throw javax.xml.parsers.ParserConfigurationException(name)
+            }
+
+            override fun getFeature(name: String): Boolean = false
+            override fun setXIncludeAware(state: Boolean) {
+                throw UnsupportedOperationException("xinclude unsupported on Android Harmony")
+            }
+        }
+
+        val doc = UpnpXml.parse(description, harmonyLike)
+        assertEquals("Kodi (192.168.0.211)", UpnpXml.first(doc.documentElement, "friendlyName")?.textContent)
+
+        val hostile = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><root>&e;</root>"""
+        assertThrows(org.xml.sax.SAXException::class.java) { UpnpXml.parse(hostile, harmonyLike) }
     }
 
     @Test

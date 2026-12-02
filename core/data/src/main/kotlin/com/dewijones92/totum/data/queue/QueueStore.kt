@@ -64,6 +64,15 @@ public data class QueueSnapshot(
             ?: anchor?.let { id -> entries.indexOfFirst { it.item.item.id == id } }
             ?: NOTHING_PLAYING
 
+    public val placeHow: String
+        get() = when {
+            currentIndex >= 0 -> "the playing item at #$currentIndex"
+            anchor == null -> "no item is playing and no place is remembered, so the head of the queue"
+            entries.none { it.item.item.id == anchor } ->
+                "the remembered place ${anchor.value} is no longer queued, so the head of the queue"
+            else -> "the remembered place ${anchor.value} at #$place"
+        }
+
     /** What follows the current entry — what "up next" means. */
     public val upNext: List<QueueEntry> get() = entries.drop((place + 1).coerceAtLeast(0))
 
@@ -87,4 +96,6 @@ public interface QueueStore {
 
     /** Replaces the saved queue with [snapshot]. */
     public suspend fun save(snapshot: QueueSnapshot)
+
+    public suspend fun replace(snapshot: QueueSnapshot): Unit = save(snapshot)
 }

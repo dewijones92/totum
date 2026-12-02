@@ -81,4 +81,49 @@ class FakeYtDlpEngineTest {
         assertTrue(events.last() is DownloadEvent.Failed)
         assertTrue(events.filterIsInstance<DownloadEvent.Progress>().isEmpty())
     }
+
+    @Test
+    fun `extract counts every call, found or not`() = runTest {
+        engine.registerMedia(knownUrl, FakeYtDlpEngine.sampleMetadata())
+
+        engine.extract(knownUrl)
+        engine.extract(HttpUrl.of("https://example.com/unknown"))
+
+        assertEquals(2, engine.extractCalls)
+    }
+
+    @Test
+    fun `warming a player is recorded and answers with the configured outcome`() = runTest {
+        val warmed = engine.warmPlayer("https://p/base.js")
+        engine.warmPlayerOk = false
+        val refused = engine.warmPlayer("https://p/other.js")
+
+        assertTrue(warmed.ok)
+        assertEquals(false, refused.ok)
+        assertEquals(listOf("https://p/base.js", "https://p/other.js"), engine.warmedPlayers)
+    }
+
+    @Test
+    fun `versions say fake, so a report can never mistake it for the real engine`() = runTest {
+        assertEquals(EngineVersions(ytDlp = "fake", python = "fake"), engine.versions())
+    }
+
+    @Test
+    fun `solved n and signatures answer only for the challenges asked, absent otherwise`() = runTest {
+        engine.solvedN = mapOf("a" to "A", "b" to "B")
+        engine.solvedSignatures = mapOf("s" to "S", "t" to "T")
+
+        assertEquals(mapOf("a" to "A"), engine.solveN(listOf("a", "zzz"), "https://p/base.js"))
+        assertEquals(mapOf("t" to "T"), engine.solveSignatures(listOf("t"), "https://p/base.js"))
+        assertEquals(emptyMap<String, String>(), engine.solveN(listOf("zzz"), "https://p/base.js"))
+    }
+
+    @Test
+    fun `the last download request is remembered, so a test can assert the format asked for`() = runTest {
+        val request = DownloadRequest(knownUrl, File("/tmp"), formatId = "140")
+
+        engine.download(request).toList()
+
+        assertEquals(request, engine.lastRequest)
+    }
 }

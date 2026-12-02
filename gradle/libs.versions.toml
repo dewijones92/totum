@@ -28,6 +28,7 @@ okhttp = "5.5.1"
 chaquopy = "17.2.0"
 kotlinxSerializationJson = "1.12.0"
 media3 = "1.10.1"
+nextlibMedia3ext = "1.10.1-0.13.0"
 coil = "3.6.3"
 playServicesCast = "22.3.1"
 fragment = "1.9.1"
@@ -65,6 +66,7 @@ media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-dash", vers
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
 media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
 media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
+nextlib-media3ext = { module = "io.github.anilbeesetti:nextlib-media3ext", version.ref = "nextlibMedia3ext" }
 play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "playServicesCast" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }

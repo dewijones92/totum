@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Knowing when to stop asking
@@ -292,3 +292,16 @@ offered "▶️ Play on <first Pi device that is on>" through the Play on… sea
 The doubled toast: the same item's problem within a second is dropped in `PlayAttempts`, identical words in
 `DuplicateTaps`, each logging why with the collector's identity. Tests: `PlaybackProblemTest`, `WayOutTest`,
 `ADuplicateProblemIsToldOnceTest`, `DuplicateTapsTest`, `AnUnplayableVideoSaysWhyWordsTest` (instrumented).
+
+## Dolby and DTS sound decoded in software via FFmpeg (2026-11-29)
+
+Report `20261129T015018-eb628f80` (Pixel 7, `v0.1.986`): a 5.1 E-AC-3 Atmos MKV decoded 10-bit HEVC fine and crashed at
+0 ms in `MediaCodecAudioRenderer` (`ERROR_CODE_DECODING_FAILED`, `format_supported=YES`). `:core:playback` now bundles
+`io.github.anilbeesetti:nextlib-media3ext` (`FfmpegAudioRenderer`), wired directly into `silenceAwareRenderers` sharing
+`HeardSilenceAudioSink`, and `ffmpegPreferredAudioSelector` (`AudioDecoderRouting.kt`) withholds `audio/ac3`,
+`audio/eac3`, `audio/eac3-joc`, `audio/vnd.dts`, `audio/vnd.dts.hd` and `audio/true-hd` from `MediaCodec` (when
+non-secure, non-tunneled and FFmpeg supports them) so ExoPlayer decodes them in software while AAC, Opus, MP3, Vorbis,
+FLAC and video stay on `MediaCodec` ([ADR 200](../adr/0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md)).
+`core/playback/consumer-rules.pro` keeps `FfmpegAudioDecoder.growOutputBuffer` under R8, and
+`PlaybackAnalytics.onAudioDecoderInitialized` logs the chosen audio decoder and publishes `playback.audioDecoder` in
+`Vitals`. Tests: `AudioDecoderRoutingTest`.

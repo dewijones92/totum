@@ -13,7 +13,10 @@ import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import java.time.Instant
@@ -45,6 +48,22 @@ public interface PlaybackController {
     public val screenWantsAnItem: Flow<Unit> get() = emptyFlow()
 
     public fun refreshScreenPage() {}
+
+    /** Name of the currently connected nearby DLNA or AirPlay device, or null when not connected. */
+    public val nearbyDeviceName: StateFlow<String?> get() = NO_NEARBY
+
+    /** Latest user-visible problem connecting to or playing on a nearby DLNA or AirPlay device. */
+    public val nearbyProblem: StateFlow<String?> get() = NO_NEARBY
+
+    public fun connectNearby(
+        device: DiscoveredDevice,
+        credentials: HapCredentials? = null,
+        requestItemIfIdle: Boolean = true,
+    ) {}
+
+    public fun disconnectNearby() {}
+
+    public fun setNearbyVolume(percent: Int) {}
 
     /**
      * Emits when the current stream died in a way a freshly-resolved URL would fix.
@@ -319,3 +338,5 @@ public data class PlaybackState(
 public data class ScreenTarget(val id: String, val name: String)
 
 public data class ScreenTargets(val present: List<ScreenTarget> = emptyList(), val pageUrl: String? = null)
+
+private val NO_NEARBY: StateFlow<String?> = MutableStateFlow(null)

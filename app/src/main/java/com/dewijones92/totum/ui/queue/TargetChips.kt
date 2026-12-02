@@ -56,8 +56,11 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetConnection
 import com.dewijones92.totum.data.targets.TargetPower
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.connection
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.cast.NearbyDropdownItems
 
 internal fun Long.asColour(): Color = Color(toInt())
 
@@ -72,7 +75,11 @@ internal fun Target.chipLabel(power: TargetPower = TargetPower.ON): String {
 
 @Composable
 fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
-    if (!targets.available) return
+    val nearby = LocalNearbyDevices.current
+    val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
+    val hasNearby = nearbyDevices.isNotEmpty() || nearbyConnected != null
+    if (!targets.available && !hasNearby) return
     val listed by targets.targets.collectAsStateWithLifecycle()
     val offered by targets.options.collectAsStateWithLifecycle()
     val states = listed.filter { state -> offered.any { it.id == state.target.id } }
@@ -81,14 +88,10 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
     val address by targets.browserAddress.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(targets, lifecycle) {
+        if (!targets.available) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { targets.watchWhile() }
     }
-    if (states.isEmpty() && address == null) return
-    val power = states.associate { it.target.id to it.power }
-    val connection = states.associate { it.target.id to it.connection }
-    val doing = doingLines(states)
-    val chipStates = stateLines(states)
-    val switchable = states.filter { it.canSwitchOff && it.power != TargetPower.ASLEEP }.map { it.target.id }.toSet()
+    if (states.isEmpty() && address == null && !hasNearby) return
     val inUse = states.filter { it.entries.isNotEmpty() || it.target.id == selected }.map { it.target }
     val idle = states.map { it.target } - inUse.toSet()
     var adding by remember { mutableStateOf(false) }
@@ -107,34 +110,49 @@ fun TargetChips(targets: TargetsRepository, modifier: Modifier = Modifier) {
                 connection = null,
                 onClick = { targets.select(null) },
             )
-            inUse.forEach { target ->
-                ColouredChip(
-                    targets = targets,
-                    id = target.id,
-                    label = target.chipLabel(power[target.id] ?: TargetPower.ON),
-                    colour = TargetColours.of(colours, target.id),
-                    selected = selected == target.id,
-                    connection = connection[target.id],
-                    doing = chipStates[target.id],
-                    onClick = { targets.select(target.id) },
-                )
-                if (selected == target.id && target.id in switchable) {
-                    TargetChip(
-                        label = stringResource(R.string.target_switch_off),
-                        colour = Color.Gray,
-                        selected = false,
-                        onClick = { targets.command(target.id, TargetAction.SWITCH_OFF) },
-                        modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
-                    )
-                }
-            }
-            if (idle.isNotEmpty() || address != null) {
-                MoreDevices(targets, offered, idle, colours, selected, address, doing) { adding = true }
+            InUseTargetChips(targets, states, inUse, colours, selected)
+            if (idle.isNotEmpty() || address != null || nearbyDevices.isNotEmpty()) {
+                MoreDevices(targets, offered, idle, colours, selected, address, doingLines(states)) { adding = true }
             }
         }
         ScrollHints(scroll)
     }
     address?.takeIf { adding }?.let { AddBrowserDialog(it) { adding = false } }
+}
+
+@Composable
+private fun InUseTargetChips(
+    targets: TargetsRepository,
+    states: List<TargetState>,
+    inUse: List<Target>,
+    colours: Map<String, Long>,
+    selected: String?,
+) {
+    val power = states.associate { it.target.id to it.power }
+    val connection = states.associate { it.target.id to it.connection }
+    val chipStates = stateLines(states)
+    val switchable = states.filter { it.canSwitchOff && it.power != TargetPower.ASLEEP }.map { it.target.id }.toSet()
+    inUse.forEach { target ->
+        ColouredChip(
+            targets = targets,
+            id = target.id,
+            label = target.chipLabel(power[target.id] ?: TargetPower.ON),
+            colour = TargetColours.of(colours, target.id),
+            selected = selected == target.id,
+            connection = connection[target.id],
+            doing = chipStates[target.id],
+            onClick = { targets.select(target.id) },
+        )
+        if (selected == target.id && target.id in switchable) {
+            TargetChip(
+                label = stringResource(R.string.target_switch_off),
+                colour = Color.Gray,
+                selected = false,
+                onClick = { targets.command(target.id, TargetAction.SWITCH_OFF) },
+                modifier = Modifier.heightIn(min = CHIP_ROW_HEIGHT),
+            )
+        }
+    }
 }
 
 @Composable
@@ -148,6 +166,10 @@ private fun MoreDevices(
     doing: Map<String, String>,
     onAddBrowser: () -> Unit,
 ) {
+    val nearby = LocalNearbyDevices.current
+    val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
+    val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     var picking by remember { mutableStateOf(false) }
     TargetChip(
         label = stringResource(R.string.target_chip_more),
@@ -167,6 +189,16 @@ private fun MoreDevices(
                 picking = false
                 onAddBrowser()
             })
+        }
+        NearbyDropdownItems(
+            devices = nearbyDevices,
+            connectedName = nearbyConnected,
+            isPaired = { nearby?.isPaired(it) == true },
+            showDivider = idle.isNotEmpty() || address != null,
+            vpnBlocking = vpnBlocking,
+        ) { device ->
+            picking = false
+            nearby?.connect(device)
         }
     }
 }

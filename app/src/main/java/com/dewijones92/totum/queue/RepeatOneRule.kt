@@ -4,6 +4,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
 
+sealed interface QueueSavePausedReason {
+    data class TimedOut(val waitedMs: Long) : QueueSavePausedReason
+    data class LoadFailed(val detail: String) : QueueSavePausedReason
+}
+
 sealed interface QueueNotice {
     data class RepeatOneOff(val groupTitle: String) : QueueNotice
     data class CarriedOn(val positionMs: Long) : QueueNotice
@@ -17,6 +22,7 @@ sealed interface QueueNotice {
     }
     data class SomeAlreadyQueued(val count: Int) : QueueNotice
     data class NothingToExplore(val afterAFilm: Boolean) : QueueNotice
+    data class SavePaused(val reason: QueueSavePausedReason) : QueueNotice
 }
 
 class RepeatOneRule(

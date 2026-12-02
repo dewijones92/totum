@@ -1,5 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.CastTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

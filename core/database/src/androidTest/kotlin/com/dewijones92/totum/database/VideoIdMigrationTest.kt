@@ -138,7 +138,9 @@ class VideoIdMigrationTest {
     @Test
     fun progressKeepsTheNewerPositionAndTheQueueKeepsEveryEntry() = runBlocking {
         atV25 {
-            RoomQueueStore(queueDao()).save(
+            val store = RoomQueueStore(queueDao())
+            store.load()
+            store.save(
                 QueueSnapshot(listOf(QueueEntry(item(WATCH)), QueueEntry(item(PODCAST_ID))), currentIndex = 0),
             )
             val raw = openHelper.writableDatabase

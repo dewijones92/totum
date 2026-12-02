@@ -33,8 +33,15 @@ public enum class TargetKind(
     BROWSER(true, "🖥️ Browser"),
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public data class Target(val id: String, val label: String, val kind: TargetKind = TargetKind.SPEAKER)
+public data class Target(
+    val id: String,
+    val label: String,
+    val kind: TargetKind = TargetKind.SPEAKER,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val host: String? = null,
+)
 
 @Serializable
 public data class Requester(val id: String, val label: String)

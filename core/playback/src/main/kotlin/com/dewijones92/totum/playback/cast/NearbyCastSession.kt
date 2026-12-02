@@ -1,0 +1,280 @@
+package com.dewijones92.totum.playback.cast
+
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.CastScreen
+import com.dewijones92.totum.playback.cast.airplay.AirPlayControl
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.DlnaControl
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Owns direct-from-phone DLNA and AirPlay sessions inside `PlaybackService`, modeled on [PcScreens].
+ *
+ * All heavy control I/O (`reachable`, `load`, `pause`, `seek`, `volume`, `stop`) runs off the main
+ * thread while Media3 session switches stay strictly on the main looper.
+ */
+@UnstableApi
+internal class NearbyCastSession(
+    private val streams: CastStreams,
+    private val status: CastStatus,
+    private val session: ScreenSession,
+    private val controlFactory: (DiscoveredDevice, HapCredentials?) -> CastControl? = ::defaultControlFor,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var activeDevice: DiscoveredDevice? = null
+
+    private var connectJob: Job? = null
+
+    private val controlPlayer = CastControlPlayer(
+        urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
+        onLost = { reason -> handleConnectionLost(reason) },
+        onVolumeChanged = { percent -> status.nearbyVolume(percent) },
+        onLoadFailed = { mediaId, reason -> status.failed(mediaId, reason) },
+    )
+
+    val player: TimeMappedCastPlayer = TimeMappedCastPlayer(controlPlayer, streams::timelineFor)
+
+    fun connect(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean = true) {
+        Diag.log(
+            TAG,
+            "dewidebug nearby connect requested: name=\"${device.name}\" protocol=${device.protocol} " +
+                "host=${device.host}:${device.port} model=${device.model ?: "?"} " +
+                "hasCreds=${credentials != null} requestItemIfIdle=$requestItemIfIdle",
+        )
+        connectJob?.cancel()
+        status.nearbyProblem(null)
+        val control = controlFactory(device, credentials)
+        if (control == null) {
+            val problem = "❌ ${device.name}: unsupported or incomplete ${device.protocol.name} target"
+            Diag.warn(TAG, "dewidebug nearby connect aborted: $problem")
+            status.nearby(deviceName = null, problem = problem, volumePercent = null)
+            return
+        }
+        connectJob = ioScope.launch {
+            val reachable = runCatching { control.reachable() }.getOrElse { err ->
+                Diag.warn(TAG, "dewidebug nearby reachable() threw for \"${device.name}\": ${err.message}", err)
+                false
+            }
+            if (!reachable) {
+                val why = control.whyUnreachable ?: "could not reach ${device.name}"
+                Diag.warn(TAG, "dewidebug nearby connect failed for \"${device.name}\": $why")
+                runCatching { control.release() }
+                status.nearby(deviceName = null, problem = "❌ ${device.name}: $why", volumePercent = null)
+                return@launch
+            }
+            main.post { activate(device, control, requestItemIfIdle) }
+        }
+    }
+
+    private fun activate(device: DiscoveredDevice, control: CastControl, requestItemIfIdle: Boolean) {
+        if (session.current() === player && activeDevice != null && activeDevice?.id != device.id) {
+            Diag.log(
+                TAG,
+                "dewidebug nearby switching from \"${activeDevice?.name}\" to \"${device.name}\"",
+            )
+            session.switchTo(session.phone)
+        }
+        activeDevice = device
+        controlPlayer.attach(control)
+        val model = control.model ?: device.model
+        val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
+        status.connected(CastTv(device.name, CastScreen.of(model)))
+        status.nearby(deviceName = device.name, problem = null, volumePercent = vol)
+        val hadItem = session.hasItem()
+        Diag.log(
+            TAG,
+            "dewidebug nearby connected to \"${device.name}\" (${device.protocol}) model=${model ?: "?"} " +
+                "volume=$vol hadItem=$hadItem requestItemIfIdle=$requestItemIfIdle",
+        )
+        session.switchTo(player)
+        when {
+            hadItem -> player.play()
+            requestItemIfIdle -> session.wantsAnItem()
+        }
+    }
+
+    fun disconnect(reason: String = "user disconnected") {
+        connectJob?.cancel()
+        connectJob = null
+        val disconnectOnMain = {
+            val name = activeDevice?.name
+            activeDevice = null
+            Diag.log(TAG, "dewidebug nearby disconnect from \"${name ?: "none"}\": $reason")
+            controlPlayer.detach(stopAndRelease = true)
+            status.nearby(deviceName = null, problem = null, volumePercent = null)
+            if (session.current() === player) {
+                status.connected(null)
+                session.switchTo(session.phone)
+                streams.stopAll()
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) disconnectOnMain() else main.post(disconnectOnMain)
+    }
+
+    fun onSwitchedAway() {
+        if (activeDevice == null) return
+        val name = activeDevice?.name
+        activeDevice = null
+        connectJob?.cancel()
+        connectJob = null
+        Diag.log(TAG, "dewidebug nearby detached because another player took over (was \"$name\")")
+        controlPlayer.detach(stopAndRelease = true)
+        status.nearby(deviceName = null, problem = null, volumePercent = null)
+    }
+
+    fun setVolume(percent: Int) {
+        controlPlayer.setVolume(percent)
+    }
+
+    fun handleCommand(action: String, args: Bundle): Boolean = when (action) {
+        ACTION_NEARBY_CONNECT -> {
+            val device = NearbyCommandWire.deviceFrom(args)
+            val creds = args.getString(EXTRA_NEARBY_CREDENTIALS)?.let(HapCredentials::parse)
+            val requestItem = args.getBoolean(EXTRA_NEARBY_REQUEST_ITEM, true)
+            if (device == null) {
+                Diag.warn(TAG, "dewidebug nearby connect command missing device fields; ignored")
+            } else {
+                connect(device, creds, requestItem)
+            }
+            true
+        }
+        ACTION_NEARBY_DISCONNECT -> {
+            disconnect("requested by app")
+            true
+        }
+        ACTION_NEARBY_VOLUME -> {
+            val percent = args.getInt(EXTRA_NEARBY_VOLUME_PERCENT, -1)
+            if (percent >= 0) setVolume(percent)
+            true
+        }
+        else -> false
+    }
+
+    fun release() {
+        connectJob?.cancel()
+        ioScope.cancel()
+        player.stopWatching()
+        controlPlayer.shutdown()
+    }
+
+    private fun handleConnectionLost(reason: String) {
+        val name = activeDevice?.name
+        activeDevice = null
+        Diag.warn(TAG, "dewidebug nearby connection lost on \"${name ?: "unknown"}\": $reason")
+        status.nearby(
+            deviceName = null,
+            problem = "⚠️ ${name ?: "Device"} disconnected: $reason",
+            volumePercent = null,
+        )
+        if (session.current() === player) {
+            status.connected(null)
+            session.switchTo(session.phone)
+            streams.stopAll()
+        }
+    }
+
+    companion object {
+        private const val TAG = "nearby-cast"
+
+        const val ACTION_NEARBY_CONNECT: String = "com.dewijones92.totum.NEARBY_CONNECT"
+        const val ACTION_NEARBY_DISCONNECT: String = "com.dewijones92.totum.NEARBY_DISCONNECT"
+        const val ACTION_NEARBY_VOLUME: String = "com.dewijones92.totum.NEARBY_VOLUME"
+        const val EXTRA_NEARBY_CREDENTIALS: String = "nearby_credentials"
+        const val EXTRA_NEARBY_REQUEST_ITEM: String = "nearby_request_item"
+        const val EXTRA_NEARBY_VOLUME_PERCENT: String = "nearby_volume_percent"
+
+        internal fun defaultControlFor(device: DiscoveredDevice, credentials: HapCredentials?): CastControl? =
+            when (device.protocol) {
+                DiscoveredProtocol.DLNA -> {
+                    val descUrl = device.descriptionUrl?.takeIf { it.isNotBlank() } ?: return null
+                    DlnaControl(descriptionUrl = descUrl, label = device.name)
+                }
+                DiscoveredProtocol.AIRPLAY -> {
+                    AirPlayControl(
+                        host = device.host,
+                        label = device.name,
+                        port = device.port,
+                        features = device.features,
+                        deviceId = device.deviceId.orEmpty(),
+                        modelName = device.model,
+                        credentialsProvider = { credentials },
+                    )
+                }
+                DiscoveredProtocol.CHROMECAST -> null
+            }
+    }
+}
+
+internal object NearbyCommandWire {
+    private const val KEY_ID = "nearby_id"
+    private const val KEY_NAME = "nearby_name"
+    private const val KEY_HOST = "nearby_host"
+    private const val KEY_PORT = "nearby_port"
+    private const val KEY_PROTOCOL = "nearby_protocol"
+    private const val KEY_MODEL = "nearby_model"
+    private const val KEY_DESC_URL = "nearby_desc_url"
+    private const val KEY_FEATURES = "nearby_features"
+    private const val KEY_DEVICE_ID = "nearby_device_id"
+    private const val KEY_REQUIRES_PAIRING = "nearby_requires_pairing"
+    private const val KEY_ROUTE_ID = "nearby_route_id"
+
+    @OptIn(UnstableApi::class)
+    fun toBundle(
+        device: DiscoveredDevice,
+        credentials: HapCredentials?,
+        requestItemIfIdle: Boolean = true,
+    ): Bundle = Bundle().apply {
+        putString(KEY_ID, device.id)
+        putString(KEY_NAME, device.name)
+        putString(KEY_HOST, device.host)
+        putInt(KEY_PORT, device.port)
+        putString(KEY_PROTOCOL, device.protocol.name)
+        device.model?.let { putString(KEY_MODEL, it) }
+        device.descriptionUrl?.let { putString(KEY_DESC_URL, it) }
+        device.features?.let { putString(KEY_FEATURES, it) }
+        device.deviceId?.let { putString(KEY_DEVICE_ID, it) }
+        putBoolean(KEY_REQUIRES_PAIRING, device.requiresPairing)
+        device.routeId?.let { putString(KEY_ROUTE_ID, it) }
+        credentials?.let { putString(NearbyCastSession.EXTRA_NEARBY_CREDENTIALS, it.toWireString()) }
+        putBoolean(NearbyCastSession.EXTRA_NEARBY_REQUEST_ITEM, requestItemIfIdle)
+    }
+
+    fun deviceFrom(args: Bundle): DiscoveredDevice? {
+        val id = args.getString(KEY_ID)?.takeIf { it.isNotBlank() } ?: return null
+        val name = args.getString(KEY_NAME)?.takeIf { it.isNotBlank() } ?: return null
+        val host = args.getString(KEY_HOST).orEmpty()
+        val port = args.getInt(KEY_PORT, 0)
+        val protocol = args.getString(KEY_PROTOCOL)
+            ?.let { raw -> DiscoveredProtocol.entries.firstOrNull { it.name == raw } }
+            ?: return null
+        return DiscoveredDevice(
+            id = id,
+            name = name,
+            host = host,
+            port = port,
+            protocol = protocol,
+            model = args.getString(KEY_MODEL),
+            descriptionUrl = args.getString(KEY_DESC_URL),
+            features = args.getString(KEY_FEATURES),
+            deviceId = args.getString(KEY_DEVICE_ID),
+            requiresPairing = args.getBoolean(KEY_REQUIRES_PAIRING, false),
+            routeId = args.getString(KEY_ROUTE_ID),
+        )
+    }
+}

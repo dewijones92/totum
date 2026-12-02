@@ -39,6 +39,7 @@ import com.dewijones92.totum.playback.cast.CastStepDownWatch
 import com.dewijones92.totum.playback.cast.CastStreams
 import com.dewijones92.totum.playback.cast.CastTv
 import com.dewijones92.totum.playback.cast.CodecRefusals
+import com.dewijones92.totum.playback.cast.NearbyCastSession
 import com.dewijones92.totum.playback.cast.PcScreens
 import com.dewijones92.totum.playback.cast.PlayServices
 import com.dewijones92.totum.playback.cast.PrefsRefusalStore
@@ -113,6 +114,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private var screens: PcScreens? = null
+
+    @UnstableApi
+    private var nearby: NearbyCastSession? = null
     private val castStatus = CastStatus { mediaSession }
     private val castMain = Handler(Looper.getMainLooper())
     private val receiverWatch = CastReceiverWatch()
@@ -287,6 +291,9 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_SHOW_PICTURE_ON_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_CLEAR_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SCREEN_REFRESH, Bundle.EMPTY))
+                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY))
+                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY))
+                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_VOLUME, Bundle.EMPTY))
                         .build(),
                 )
                 .build()
@@ -327,7 +334,7 @@ public class PlaybackService : MediaSessionService() {
             } finally {
                 settingItems = false
             }
-            if (currentPlayer === castPlayer) {
+            if (currentPlayer === castPlayer || currentPlayer === nearby?.player) {
                 mediaItems.getOrNull(startIndex.coerceAtLeast(0))?.let {
                     handoff.started(it, startPositionMs.coerceAtLeast(0), "the app set it on the TV")
                 }
@@ -444,22 +451,9 @@ public class PlaybackService : MediaSessionService() {
         player?.setPlaybackSpeed(speed)
     }
 
-    /** Wires a Cast session in if Play Services + a receiver are reachable; otherwise stays fully local. */
+    /** Wires local stream serving (PC screens, nearby DLNA/AirPlay) and Chromecast when Play Services is available. */
     @UnstableApi
     private fun setUpCast(localPlayer: Player) {
-        val castContext = runCatching { CastContext.getSharedInstance(this) }.getOrElse { failure ->
-            Diag.warn(
-                "cast",
-                "dewidebug Cast is not available in the playback service, so nothing here can cast " +
-                    "[${PlayServices.describe(this)}]",
-                failure,
-            )
-            return
-        }
-        Diag.log(
-            "cast",
-            "dewidebug the Cast framework started in the playback service [${PlayServices.describe(this)}]"
-        )
         val host = CastHost(this)
         val streams = CastStreams(
             context = this,
@@ -479,8 +473,37 @@ public class PlaybackService : MediaSessionService() {
             publicRoute = publicCastRoute(),
         )
         castStreams = streams
-        screens = screensFor(streams, localPlayer)
+        val sessionHooks = ScreenSession(
+            phone = localPlayer,
+            switchTo = ::switchTo,
+            current = { currentPlayer },
+            hasItem = { (currentPlayer?.currentMediaItem ?: handoff.item) != null },
+            wantsAnItem = { askTheAppForAnItem() },
+        )
+        screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen -> screen.addListener(CastStepDownWatch(screen, streams::stepDown)) }
+        val nearbySession = NearbyCastSession(streams, castStatus, sessionHooks)
+        nearbySession.player.addListener(watchTheTv(nearbySession.player))
+        screens?.observe(nearbySession.player)
+        nearby = nearbySession
+        setUpChromecast(streams, localPlayer)
+    }
+
+    @UnstableApi
+    private fun setUpChromecast(streams: CastStreams, localPlayer: Player) {
+        val castContext = runCatching { CastContext.getSharedInstance(this) }.getOrElse { failure ->
+            Diag.warn(
+                "cast",
+                "dewidebug Chromecast framework is not available in the playback service " +
+                    "(nearby DLNA/AirPlay and PC screens stay active) [${PlayServices.describe(this)}]",
+                failure,
+            )
+            return
+        }
+        Diag.log(
+            "cast",
+            "dewidebug the Cast framework started in the playback service [${PlayServices.describe(this)}]"
+        )
         val remote = RemoteCastPlayer.Builder(this)
             .setMediaItemConverter(TotumCastConverter(streams))
             .setTrackSelector(TotumCastTrackSelector())
@@ -503,8 +526,11 @@ public class PlaybackService : MediaSessionService() {
                 }
 
                 override fun onCastSessionUnavailable() {
-                    if (currentPlayer === screens?.player) {
-                        Diag.log("cast", "the Cast session ended while the PC screen plays; the screen keeps playing")
+                    if (currentPlayer === screens?.player || currentPlayer === nearby?.player) {
+                        Diag.log(
+                            "cast",
+                            "the Cast session ended while another remote player is active; keeping it",
+                        )
                         return
                     }
                     receiverWatch.detach()
@@ -534,18 +560,12 @@ public class PlaybackService : MediaSessionService() {
     }
 
     @UnstableApi
-    private fun screensFor(streams: CastStreams, localPlayer: Player): PcScreens = PcScreens(
+    private fun screensFor(streams: CastStreams, localPlayer: Player, session: ScreenSession): PcScreens = PcScreens(
         streams,
         castStatus,
         PcScreens.keyIn(getSharedPreferences(SCREEN_PREFS, MODE_PRIVATE)),
         page = ScreenPage::bundled,
-        session = ScreenSession(
-            phone = localPlayer,
-            switchTo = ::switchTo,
-            current = { currentPlayer },
-            hasItem = { (currentPlayer?.currentMediaItem ?: handoff.item) != null },
-            wantsAnItem = { askTheAppForAnItem() },
-        ),
+        session = session,
     ).also { pc ->
         pc.observe(localPlayer)
         pc.observe(pc.player)
@@ -554,6 +574,7 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private fun appStateCommand(action: String, args: Bundle): Boolean {
         if (screenCommand(action, args)) return true
+        if (nearby?.handleCommand(action, args) == true) return true
         val provider = notificationProvider?.takeIf { it.handles(action) } ?: return false
         provider.onCommand(args)
         return true
@@ -619,7 +640,10 @@ public class PlaybackService : MediaSessionService() {
                 "(set before the load, so the receiver starts as the phone was)",
         )
         previous.stop()
-        if (target === castPlayer || target === screens?.player) {
+        if (previous === nearby?.player && target !== nearby?.player) {
+            nearby?.onSwitchedAway()
+        }
+        if (isRemoteTarget(target)) {
             previous.clearVideoSurface()
             Diag.log("cast", "the phone's player let go of its video surface while the TV plays")
         }
@@ -627,23 +651,30 @@ public class PlaybackService : MediaSessionService() {
         mediaSession?.player = target
         screens?.nowPlaying(target)
         handoffTick.removeCallbacksAndMessages(null)
-        if (target === castPlayer) handoffTick.postDelayed(followTheTvTick, HANDOFF_TICK_MS)
-        Diag.log(
-            "cast",
-            "player -> ${when {
-                target === castPlayer -> "cast"
-                target === screens?.player -> "screen"
-                else -> "local"
-            }}",
-        )
+        if (target === castPlayer || target === nearby?.player) {
+            handoffTick.postDelayed(followTheTvTick, HANDOFF_TICK_MS)
+        }
+        Diag.log("cast", "player -> ${targetKind(target)}")
         if (target === player) pictureWatch.afterCast()
+    }
+
+    @UnstableApi
+    private fun isRemoteTarget(target: Player): Boolean =
+        target === castPlayer || target === screens?.player || target === nearby?.player
+
+    @UnstableApi
+    private fun targetKind(target: Player): String = when {
+        target === castPlayer -> "cast"
+        target === screens?.player -> "screen"
+        target === nearby?.player -> "nearby"
+        else -> "local"
     }
 
     @UnstableApi
     private val followTheTvTick = object : Runnable {
         override fun run() {
-            val cast = castPlayer?.takeIf { currentPlayer === it } ?: return
-            followTheTv(cast)
+            val remote = currentPlayer?.takeIf { it === castPlayer || it === nearby?.player } ?: return
+            followTheTv(remote)
             handoffTick.postDelayed(this, HANDOFF_TICK_MS)
         }
     }
@@ -799,6 +830,8 @@ public class PlaybackService : MediaSessionService() {
         mediaSession?.release()
         player?.release()
         pictureWatch.stop()
+        nearby?.release()
+        nearby = null
         castStreams?.stopAll()
         CastStandIn.serveCurrent = null
         castPlayer?.stopWatching()

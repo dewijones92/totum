@@ -1,20 +1,20 @@
-package com.dewijones92.totum.cli.serve.cast
+package com.dewijones92.totum.playback.cast.control
 
 import com.dewijones92.totum.common.Diag
 import java.io.IOException
 import kotlin.concurrent.thread
 
-internal enum class RendererState { PLAYING, PAUSED, OVER, OTHER }
+public enum class RendererState { PLAYING, PAUSED, OVER, OTHER }
 
-internal class RendererSnapshot(
-    val state: RendererState,
-    val positionMs: Long,
-    val durationMs: Long?,
-    val errored: Boolean = false,
-    val detail: String = "",
+public class RendererSnapshot(
+    public val state: RendererState,
+    public val positionMs: Long,
+    public val durationMs: Long?,
+    public val errored: Boolean = false,
+    public val detail: String = "",
 )
 
-internal class RendererWatch(
+public class RendererWatch(
     private val label: String,
     private val clock: () -> Long,
     private val pollMs: Long,
@@ -23,9 +23,9 @@ internal class RendererWatch(
     private val seekNow: (Long) -> Unit,
     private val extras: () -> Unit = {},
 ) {
-    var onEnded: (failed: Boolean) -> Unit = {}
+    public var onEnded: (failed: Boolean) -> Unit = {}
 
-    var onLost: (reason: String) -> Unit = {}
+    public var onLost: (reason: String) -> Unit = {}
 
     private val lock = Any()
 
@@ -45,19 +45,21 @@ internal class RendererWatch(
 
     @Volatile private var polling: Thread? = null
 
-    val reading: CastReading? get() = latest
+    public val reading: CastReading? get() = latest
 
-    val isLoaded: Boolean get() = loaded
+    public val isLoaded: Boolean get() = loaded
 
-    fun beforeLoad() = synchronized(lock) {
-        generation++
-        loaded = false
-        sawPlaying = false
-        latest = null
-        misses = 0
+    public fun beforeLoad() {
+        synchronized(lock) {
+            generation++
+            loaded = false
+            sawPlaying = false
+            latest = null
+            misses = 0
+        }
     }
 
-    fun loaded(startAtMs: Long) {
+    public fun loaded(startAtMs: Long) {
         synchronized(lock) {
             pendingSeekMs = startAtMs
             loadedAt = clock()
@@ -66,11 +68,11 @@ internal class RendererWatch(
         startPolling()
     }
 
-    fun refused() {
+    public fun refused() {
         onEnded(true)
     }
 
-    fun stopped(): Boolean {
+    public fun stopped(): Boolean {
         val was = synchronized(lock) {
             generation++
             loaded.also { loaded = false }
@@ -79,7 +81,7 @@ internal class RendererWatch(
         return was
     }
 
-    fun moved(positionMs: Long) {
+    public fun moved(positionMs: Long) {
         latest = latest?.let { CastReading(positionMs, it.durationMs, it.playing, clock()) }
     }
 
@@ -111,7 +113,7 @@ internal class RendererWatch(
     }
 
     @Suppress("CyclomaticComplexMethod")
-    fun poll(extrasToo: Boolean = false) {
+    public fun poll(extrasToo: Boolean = false) {
         val mine = generation
         if (!loaded) return
         val seen = try {

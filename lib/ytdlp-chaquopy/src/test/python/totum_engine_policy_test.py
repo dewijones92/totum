@@ -14,7 +14,9 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve()
 BRIDGE = HERE.parents[2] / "main/python/totum_ytdlp.py"
-PLAYER_FIXTURE = HERE.parents[4] / "ytdlp/src/testFixtures/resources/player-1f293754.js.gz"
+FIXTURES = HERE.parents[4] / "ytdlp/src/testFixtures/resources"
+PLAYER_FIXTURE = FIXTURES / "player-1f293754.js.gz"
+TV_PLAYER_FIXTURE = FIXTURES / "player-b485e332-tv.js.gz"
 NODE = shutil.which("node")
 
 try:
@@ -32,12 +34,13 @@ if NODE is None:
     sys.exit(0)
 
 PLAYER_PATH = "/s/player/1f293754/player_ias.vflset/en_US/base.js"
+TV_PLAYER_PATH = "/s/player/b485e332/tv-player-ias.vflset/tv-player-ias.js"
 
 
 class PlayerServer:
-    def __init__(self):
+    def __init__(self, fixture=PLAYER_FIXTURE, path=PLAYER_PATH):
         self.requests = 0
-        body = gzip.decompress(PLAYER_FIXTURE.read_bytes())
+        body = gzip.decompress(fixture.read_bytes())
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -53,7 +56,7 @@ class PlayerServer:
                 pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}{PLAYER_PATH}"
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}{path}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
@@ -149,6 +152,48 @@ class EnginePolicyTest(unittest.TestCase):
         finally:
             worker.stdin.close()
             worker.wait(timeout=20)
+
+
+class SolverScriptsTest(unittest.TestCase):
+    CHALLENGES = ["JbsW7nF_4hNj0Z4ki", "npLyD0ayScMOcFPkr"]
+    ANSWERS = {"JbsW7nF_4hNj0Z4ki": "dEEHEAdAxEJ6US", "npLyD0ayScMOcFPkr": "UsYc9EA8T9QX7A"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cache = tempfile.TemporaryDirectory()
+        os.environ["XDG_CACHE_HOME"] = cls.cache.name
+        cls.server = PlayerServer(TV_PLAYER_FIXTURE, TV_PLAYER_PATH)
+        cls.bridge = _load_bridge()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.close()
+        cls.cache.cleanup()
+
+    def test_a_the_tv_player_of_build_b485e332_is_solved(self):
+        solved = json.loads(self.bridge.solve_n(self.CHALLENGES, self.server.url))
+        self.assertTrue(solved["ok"], solved)
+        self.assertEqual(self.ANSWERS, solved["solved"])
+
+    def test_b_a_solve_says_who_answered_and_how_long_it_took(self):
+        solved = json.loads(self.bridge.solve_n(self.CHALLENGES, self.server.url))
+        attempts = solved["solvers"]
+        self.assertEqual(1, len(attempts), attempts)
+        self.assertTrue(attempts[0]["provider"], attempts)
+        self.assertEqual(1, attempts[0]["requests"])
+        self.assertEqual(1, attempts[0]["solved"])
+        self.assertIsNone(attempts[0]["error"])
+        self.assertIsInstance(attempts[0]["ms"], int)
+        self.assertNotIn("started", attempts[0])
+
+    def test_c_a_solve_nobody_can_answer_says_why(self):
+        unreachable = "http://127.0.0.1:1/s/player/00000000/tv-player-ias.vflset/tv-player-ias.js"
+        solved = json.loads(self.bridge.solve_n(self.CHALLENGES, unreachable))
+        self.assertEqual({}, solved.get("solved", {}), solved)
+        attempts = solved["solvers"]
+        self.assertTrue(attempts, solved)
+        self.assertEqual(0, attempts[-1]["solved"])
+        self.assertTrue(attempts[-1]["error"], attempts)
 
 
 if __name__ == "__main__":

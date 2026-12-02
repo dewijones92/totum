@@ -21,9 +21,9 @@ fun solvingChallenges(
     nSolver: NSolver,
     signatureSolver: SignatureSolver,
 ): suspend (StreamingData) -> StreamingData = { streaming ->
-    val playerUrl = runCatching { signatureTimestamps.playerScriptUrl() }.getOrNull()
-    if (playerUrl != null) {
-        streaming.withSolvedChallenges(nSolver, signatureSolver, playerUrl)
+    val playerUrls = runCatching { signatureTimestamps.playerScriptUrls() }.getOrNull().orEmpty()
+    if (playerUrls.isNotEmpty()) {
+        streaming.withSolvedChallenges(nSolver, signatureSolver, playerUrls)
     } else {
         // FAIL CLOSED. Returning the streams untouched here looked harmless and
         // was the worst option: their `n` is unsolved, so they 403 the moment

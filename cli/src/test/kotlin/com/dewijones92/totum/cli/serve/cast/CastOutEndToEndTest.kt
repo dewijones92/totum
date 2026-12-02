@@ -139,6 +139,21 @@ class CastOutEndToEndTest {
     }
 
     @Test
+    fun `a nearby TV away from home requesting HLS gets an hls m3u8 public link that serves valid HLS`() {
+        val answer = start(homeCopy.copy(model = "OLED65C24LA", format = "HLS"))
+
+        assertEquals(CastOutAnswer.PUBLIC, answer.route)
+        val url = answer.url!!
+        assertTrue(url, Regex("""https://totum\.test/cast-out/[0-9a-f]{64}/hls\.m3u8""").matches(url))
+        val playlist = call(here(url))
+        assertEquals(200, playlist.status)
+        assertTrue(playlist.text, playlist.text.startsWith("#EXTM3U"))
+        assertTrue(playlist.text, playlist.text.contains("audio/init.mp4"))
+        assertEquals("ftyp", String(call(here(url).replace("hls.m3u8", "audio/init.mp4")).body, 4, 4))
+        assertEquals("moof", String(call(here(url).replace("hls.m3u8", "audio/0.m4s")).body, 4, 4))
+    }
+
+    @Test
     fun `ending the cast revokes the link and the stream behind it`() {
         val answer = start(homeCopy)
         val url = here(answer.url!!)

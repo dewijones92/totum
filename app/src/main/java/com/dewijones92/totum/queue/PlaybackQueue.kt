@@ -43,12 +43,14 @@ import com.dewijones92.totum.domain.pictureForSwitching
 import com.dewijones92.totum.domain.routeNow
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.music.labelledForPlay
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +59,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -157,6 +158,9 @@ class PlaybackQueue(
     private val openExternally: (PlayableItem, HttpUrl) -> Boolean = { _, _ -> false },
     private val markPlayed: suspend (MediaItemId) -> Unit = {},
     seriesRun: suspend (MediaItem) -> JellyfinSeriesRun? = { null },
+    operations: Operations? = null,
+    loadWaitMs: Long = QueueLoadGuard.DEFAULT_WAIT_MS,
+    loadingQueueLabel: String = QueueLoadGuard.DEFAULT_LOADING_LABEL,
 ) {
     private val seriesRuns = SeriesRuns(seriesRun, offline)
 
@@ -232,30 +236,39 @@ class PlaybackQueue(
      */
     val freshStarts: SharedFlow<MediaItemId> = _freshStarts.asSharedFlow()
 
-    /**
-     * Whether anything has changed the queue yet. Loading is suspending, so the user
-     * can act before it lands — this makes their intent win instead of being
-     * silently replaced by the restored queue.
-     */
-    private var touched = false
+    private val persistRequests = Channel<QueueSnapshot>(Channel.CONFLATED)
 
-    private val _hydrated = MutableStateFlow(false)
-    val hydrated: StateFlow<Boolean> = _hydrated.asStateFlow()
+    private val loadGuard = QueueLoadGuard(
+        scope = scope,
+        loadWaitMs = loadWaitMs,
+        clock = clock,
+        operations = operations,
+        loadingLabel = loadingQueueLabel,
+        announce = ::announce,
+    )
+
+    val hydrated: StateFlow<Boolean> get() = loadGuard.hydrated
+
+    internal suspend fun awaitLoad(why: String) = loadGuard.awaitLoad(why)
 
     init {
         scope.launch {
-            val saved = store.load().deduplicated()
-            Diag.log(
-                "queue",
-                "hydrated ${saved.entries.size} entries, cursor ${saved.currentIndex}" +
-                    if (touched) " — discarded, the user got there first" else "",
-            )
-            if (!touched) _state.value = saved
-            _hydrated.value = true
+            for (snapshot in persistRequests) {
+                if (!loadGuard.canPersist) {
+                    Diag.warn(
+                        "queue",
+                        "dewidebug refused to save queue snapshot of ${snapshot.entries.size} entry/entries " +
+                            "(cursor=${snapshot.currentIndex}): ${loadGuard.saveBlockReason}",
+                    )
+                } else {
+                    store.save(snapshot)
+                }
+            }
         }
-        // Persist every subsequent change. `drop(1)` skips the initial empty value
-        // so an empty start can't wipe a saved queue before hydration lands.
-        _state.drop(1).onEach { store.save(it) }.launchIn(scope)
+        loadGuard.startLoad(
+            load = { store.load().deduplicated() },
+            applyLoaded = { saved -> _state.value = saved },
+        )
         controller.events.filterIsInstance<PlaybackEvent.CarriedOn>().onEach { event ->
             Diag.log("queue", "${event.itemId.value} carried on from ${event.fromMs}ms to ${event.toMs}ms, saying so")
             _notices.tryEmit(QueueNotice.CarriedOn(event.toMs))
@@ -345,6 +358,11 @@ class PlaybackQueue(
     }
 
     fun moveUp(item: PlayableItem): Boolean {
+        if (loadGuard.deferIfLoading("move-up ${item.item.id.value}") { moveUpNow(item) }) return true
+        return moveUpNow(item)
+    }
+
+    private fun moveUpNow(item: PlayableItem): Boolean {
         var moved = false
         mutate("move-up") { snapshot ->
             val old = snapshot.entries.firstOrNull { it.item.item.id == item.item.id }
@@ -360,6 +378,17 @@ class PlaybackQueue(
     }
 
     private fun addingUnlessQueued(
+        why: String,
+        item: PlayableItem,
+        place: (QueueSnapshot, PlayableItem) -> QueueSnapshot,
+    ): Boolean {
+        if (loadGuard.deferIfLoading("$why ${item.item.id.value}") { addingUnlessQueuedNow(why, item, place) }) {
+            return true
+        }
+        return addingUnlessQueuedNow(why, item, place)
+    }
+
+    private fun addingUnlessQueuedNow(
         why: String,
         item: PlayableItem,
         place: (QueueSnapshot, PlayableItem) -> QueueSnapshot,
@@ -412,8 +441,14 @@ class PlaybackQueue(
         if (queueable.size != items.size) return enqueueAll(queueable, group, local)
         if (redirected(items, QueueMode.END, group, local = local)) return
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
-        noteAlreadyQueued(items, "add-to-end x${items.size}$label")
-        mutate("add-to-end x${items.size}$label") { it.appendingAll(items, group) }
+        val action = "add-to-end x${items.size}$label"
+        if (loadGuard.deferIfLoading(action) { enqueueAllNow(items, group, action) }) return
+        enqueueAllNow(items, group, action)
+    }
+
+    private fun enqueueAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {
+        noteAlreadyQueued(items, action)
+        mutate(action) { it.appendingAll(items, group) }
         mirroring.mirrorAll(items)
     }
 
@@ -425,9 +460,25 @@ class PlaybackQueue(
         spot: GroupSpot = GroupSpot.END,
         byYou: Boolean = true,
     ): Int {
+        val queueable = withoutExternal(items, "add to \"${group.title}\" ($spot)").distinctBy { it.item.id }
+        if (loadGuard.deferIfLoading("add to \"${group.title}\" ($spot)") {
+                addToGroupNow(group, items, queueable, spot, byYou)
+            }
+        ) {
+            return queueable.size
+        }
+        return addToGroupNow(group, items, queueable, spot, byYou)
+    }
+
+    private fun addToGroupNow(
+        group: QueueGroup,
+        items: List<PlayableItem>,
+        queueable: List<PlayableItem>,
+        spot: GroupSpot,
+        byYou: Boolean,
+    ): Int {
         val queued = _state.value.entries.mapTo(mutableSetOf()) { it.item.item.id }
-        val fresh = withoutExternal(items, "add to \"${group.title}\" ($spot)")
-            .distinctBy { it.item.id }.filterNot { it.item.id in queued }
+        val fresh = queueable.filterNot { it.item.id in queued }
         if (byYou) noteAlreadyQueued(items, "add to \"${group.title}\" ($spot)")
         if (fresh.isEmpty()) {
             Diag.log("queue", "add to \"${group.title}\" ($spot): all ${items.size} already queued, nothing added")
@@ -444,8 +495,14 @@ class PlaybackQueue(
         if (queueable.size != items.size) return playNextAll(queueable, group, local)
         if (redirected(items, QueueMode.NEXT, group, local = local)) return
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
-        noteAlreadyQueued(items, "play-next x${items.size}$label")
-        mutate("play-next x${items.size}$label") { snapshot ->
+        val action = "play-next x${items.size}$label"
+        if (loadGuard.deferIfLoading(action) { playNextAllNow(items, group, action) }) return
+        playNextAllNow(items, group, action)
+    }
+
+    private fun playNextAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {
+        noteAlreadyQueued(items, action)
+        mutate(action) { snapshot ->
             if (snapshot.anchor != null && items.any { it.item.id == snapshot.anchor }) {
                 items.fold(snapshot) { acc, item -> acc.relocatingNext(item, group) }
             } else {
@@ -471,34 +528,40 @@ class PlaybackQueue(
         if (item.handle is PlayHandle.External) {
             return byYou && openInTheirOwnApp(item, "play now")
         }
-        if (playAsSeries(item, group, byYou, reason, local)) return true
-        // A repeat of the SAME item within a blink is never a real second request. A report
-        // from Dewi's phone showed play-now firing seventeen times in twelve seconds, about
-        // every 170ms, alternating between two videos — and since each one resolves, and a
-        // resolve now costs 10-20s with the JS runtime, that is minutes of duplicated work
-        // for a single tap. No human taps the same row twice in a sixth of a second, so
-        // collapsing them changes nothing a user asked for.
-        //
-        // A guard rather than a fix for the caller: whatever is re-firing is still worth
-        // finding (the log below names it), but the queue should not be re-entrant on a
-        // repeat regardless of who calls it.
-        if (redirected(listOf(item), QueueMode.PLAY, group, item.item.id, byYou, local)) return true
         repeatTaps.repeatMs(item.item.id)?.let { sinceLast ->
             Diag.warn("queue", "play-now REPEAT ${sinceLast}ms apart — ignored: ${item.item.title.take(TITLE_CHARS)}")
             return true
         }
-
-        var index = NOTHING_PLAYING
-        val kept = group ?: _state.value.entries.firstOrNull { it.item.item.id == item.item.id }?.group
-        mutate("play-now${kept?.let { " (stays in \"${it.title}\")" }.orEmpty()}") { snapshot ->
-            val withoutIt = snapshot.removing { it.item.item.id == item.item.id }
-            withoutIt.inserted(listOf(QueueEntry(item, kept))).also { index = it.place + 1 }
+        return withWaitingAttempt(item.item, quiet) { waiting ->
+            loadGuard.awaitLoad("play-now ${item.item.id.value}")
+            if (playAsSeries(item, group, byYou, reason, local)) return@withWaitingAttempt true
+            if (redirected(listOf(item), QueueMode.PLAY, group, item.item.id, byYou, local)) {
+                return@withWaitingAttempt true
+            }
+            var index = NOTHING_PLAYING
+            val kept = group ?: _state.value.entries.firstOrNull { it.item.item.id == item.item.id }?.group
+            mutate("play-now${kept?.let { " (stays in \"${it.title}\")" }.orEmpty()}") { snapshot ->
+                val withoutIt = snapshot.removing { it.item.item.id == item.item.id }
+                withoutIt.inserted(listOf(QueueEntry(item, kept)), "play-now ${item.item.id.value}")
+                    .also { index = it.place + 1 }
+            }
+            playAt(index, quiet = quiet, reason = reason, existingAttempt = waiting)
+                .also { played -> if (played && byYou) pictureOffers.started(item, "play now") }
         }
-        return playAt(
-            index,
-            quiet = quiet,
-            reason = reason,
-        ).also { played -> if (played && byYou) pictureOffers.started(item, "play now") }
+    }
+
+    private suspend fun withWaitingAttempt(
+        item: MediaItem,
+        quiet: Boolean = false,
+        block: suspend (Starting?) -> Boolean,
+    ): Boolean {
+        val waiting = if (!quiet && loadGuard.isLoading) refusals.begin(item) else null
+        var played = false
+        return try {
+            block(waiting).also { played = it }
+        } finally {
+            waiting?.let { refusals.end(it, played) }
+        }
     }
 
     suspend fun playAsSeries(
@@ -546,14 +609,35 @@ class PlaybackQueue(
             if (byYou) openTheAskedForExternal(items, startAt)
             return
         }
-        if (redirected(queueable.distinctBy { it.item.id }, QueueMode.PLAY, group, startAt, byYou, local)) return
+        val run = queueable.distinctBy { it.item.id }
+        if (redirected(run, QueueMode.PLAY, group, startAt, byYou, local)) return
+        val start = run.firstOrNull { it.item.id == startAt } ?: run.first()
+        if (loadGuard.isLoading) {
+            val waiting = refusals.begin(start.item)
+            if (loadGuard.deferIfLoading("play-all(${run.size})") {
+                    applyPlayAll(run, group, byYou, start, endsRepeatOne, reason, waiting)
+                }
+            ) {
+                return
+            }
+            refusals.end(waiting, played = false)
+        }
+        applyPlayAll(run, group, byYou, start, endsRepeatOne, reason, existingAttempt = null)
+    }
+
+    @Suppress("LongParameterList")
+    private fun applyPlayAll(
+        run: List<PlayableItem>,
+        group: QueueGroup?,
+        byYou: Boolean,
+        start: PlayableItem,
+        endsRepeatOne: Boolean,
+        reason: PlayReason,
+        existingAttempt: Starting?,
+    ) {
         if (group != null && endsRepeatOne && repeatOneOffForRun(group.title)) {
             _notices.tryEmit(QueueNotice.RepeatOneOff(group.title))
         }
-        // Distinct within the run as well as against the queue: a caller can legitimately hand
-        // over a list with repeats (a feed showing the same video twice), and re-opening the
-        // shorts reel hands over the whole run again every time.
-        val run = queueable.distinctBy { it.item.id }
         val ids = run.map { it.item.id }.toSet()
         if (byYou) {
             noteAlreadyQueued(
@@ -561,71 +645,96 @@ class PlaybackQueue(
                 "play-all(${run.size})"
             )
         }
-        val start = run.firstOrNull { it.item.id == startAt } ?: run.first()
         var index = NOTHING_PLAYING
         val placeBefore = _state.value
         mutate("play-all(${run.size})") { snapshot ->
-            // The playing item is refreshed in place and NOT re-inserted. It is exempt from the
-            // remove-and-re-add every other entry goes through, so adding it again left the queue
-            // holding two copies and then moved the cursor onto the newly-added one — which is how
-            // the refresh kept landing on the entry being abandoned.
             val refreshed = snapshot.adoptingRoutesFrom(run)
             val playing = refreshed.current?.item?.item?.id
             refreshed
                 .removing { entry -> entry.item.item.id in ids && entry.item.item.id != playing }
                 .inserted(run.filterNot { it.item.id == playing }.map { QueueEntry(it, group) })
                 .let { now -> if (group != null && playing in ids) now.regrouping(playing, group) else now }
-                // Where the run's first item ACTUALLY ended up, rather than assuming it was
-                // inserted after the cursor: it may be the entry the cursor is already on.
                 .also { now -> index = now.entries.indexOfFirst { it.item.item.id == start.item.id } }
         }
         Diag.log(
             "queue",
             "dewidebug play-all(${run.size}): \"${group?.title ?: "no group"}\" lands at #$index of " +
                 "${_state.value.entries.size} [place before: current=${placeBefore.currentIndex} " +
-                "anchor=${placeBefore.anchor?.value ?: "none"} place=${placeBefore.place}; " +
-                "place after: ${_state.value.place}]",
+                "anchor=${placeBefore.anchor?.value ?: "none"} place=${placeBefore.place} " +
+                "(${placeBefore.placeHow}); place after: ${_state.value.place}]",
         )
-        scope.launch { if (playAt(index, reason = reason) && byYou) pictureOffers.started(start, "play all") }
+        scope.launch {
+            val played = playAt(index, reason = reason, existingAttempt = existingAttempt)
+            if (played && byYou) pictureOffers.started(start, "play all")
+        }
     }
 
-    /**
-     * Plays [item] **without it joining the queue** — "peek": a one-off listen or
-     * watch that leaves the queue, and your place in it, exactly as they were. The
-     * cursor is cleared, so the next advance restarts from the queue's beginning
-     * rather than pretending the peeked item was a member.
-     */
     suspend fun peek(item: PlayableItem, reason: PlayReason = PlayReason.Chosen(ChosenWay.PEEK)): Boolean {
         if (item.handle is PlayHandle.External) return openInTheirOwnApp(item, "peek")
-        mutate("peek (the queue keeps its place)") {
-            it.copy(currentIndex = NOTHING_PLAYING, anchor = it.current?.item?.item?.id ?: it.anchor)
-        }
-        return play(item, reason = reason).also { played -> if (!played) refusals.announce(item.item) }
-    }
-
-    fun restorePlace(id: MediaItemId) = _state.value.takeIf { it.currentIndex < 0 && it.anchor == null }
-        ?.let { mutate("the queue's place restored after a restart: after ${id.value}") { s -> s.copy(anchor = id) } }
-
-    fun restoreNextStack(stack: NextStack) = _state.value.takeIf { it.nextStack == null }?.let {
-        mutate("the play-next chain restored after a restart: tail ${stack.tail.value}") { s ->
-            s.copy(nextStack = stack)
+        return withWaitingAttempt(item.item) {
+            loadGuard.awaitLoad("peek ${item.item.id.value}")
+            mutate("peek (the queue keeps its place)") {
+                it.copy(currentIndex = NOTHING_PLAYING, anchor = it.current?.item?.item?.id ?: it.anchor)
+            }
+            play(item, reason = reason).also { started -> if (!started) refusals.announce(item.item) }
         }
     }
 
-    /** Plays the entry at [index]; nothing before it is discarded. */
+    fun restorePlace(id: MediaItemId) {
+        if (loadGuard.deferIfLoading("restore-place ${id.value}") { restorePlaceNow(id) }) return
+        restorePlaceNow(id)
+    }
+
+    private fun restorePlaceNow(id: MediaItemId) {
+        val before = _state.value
+        if (before.currentIndex >= 0 || before.anchor != null) {
+            Diag.log(
+                "queue",
+                "dewidebug the remembered place ${id.value} is not restored: the place is already held " +
+                    "by ${before.placeHow}",
+            )
+            return
+        }
+        if (before.entries.none { it.item.item.id == id }) {
+            Diag.log(
+                "queue",
+                "dewidebug the remembered place ${id.value} is no longer in the queue of ${before.entries.size}; " +
+                    "plays will go to the head until something plays",
+            )
+        }
+        mutate("the queue's place restored after a restart: after ${id.value}") { s -> s.copy(anchor = id) }
+    }
+
+    fun restoreNextStack(stack: NextStack) {
+        if (loadGuard.deferIfLoading("restore-next-stack ${stack.tail.value}") { restoreNextStackNow(stack) }) return
+        restoreNextStackNow(stack)
+    }
+
+    private fun restoreNextStackNow(stack: NextStack) {
+        _state.value.takeIf { it.nextStack == null }?.let {
+            mutate("the play-next chain restored after a restart: tail ${stack.tail.value}") { s ->
+                s.copy(nextStack = stack)
+            }
+        }
+    }
+
     fun jumpTo(index: Int, byYou: Boolean = true, reason: PlayReason = PlayReason.Chosen(ChosenWay.QUEUE_ROW)) {
-        val tapped = _state.value.entries.getOrNull(index)?.item?.takeIf { byYou }
-        scope.launch { if (playAt(index, reason = reason)) pictureOffers.startedAt(tapped) }
+        scope.launch {
+            loadGuard.awaitLoad("jump-to-$index")
+            val tapped = _state.value.entries.getOrNull(index)?.item?.takeIf { byYou }
+            if (playAt(index, reason = reason)) pictureOffers.startedAt(tapped)
+        }
     }
 
-    suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean {
+    suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean = withWaitingAttempt(entry.item.item) { waiting ->
+        loadGuard.awaitLoad("play-instead ${entry.item.item.id.value}")
         val id = entry.item.item.id
         val title = entry.item.item.title.take(TITLE_CHARS)
         val snapshot = _state.value
         val chosenAt = snapshot.entries.indexOfFirst { it.item.item.id == id }
         if (chosenAt < 0) {
             Diag.log("queue", "play-instead: \"$title\" has already left the queue — nothing played")
-            return false
+            return@withWaitingAttempt false
         }
         val playingBefore = _nowPlaying.value
         val playing = if (playingBefore != null) {
@@ -635,16 +744,21 @@ class PlaybackQueue(
         }
         if (playing?.item?.item?.id == id) {
             Diag.log("queue", "play-instead: \"$title\" is already playing — queue left alone")
-            return true
+            return@withWaitingAttempt true
         }
         if (playing == null) {
             Diag.log(
                 "queue",
-                "play-instead: nothing in the queue is playing or marked as playing, so \"$title\" plays where it is",
+                "play-instead: nothing in the queue is playing or marked as playing, " +
+                    "so \"$title\" plays where it is",
             )
-            return playAt(chosenAt, reason = PlayReason.Chosen(ChosenWay.QUEUE_ROW))
+            return@withWaitingAttempt playAt(
+                chosenAt,
+                reason = PlayReason.Chosen(ChosenWay.QUEUE_ROW),
+                existingAttempt = waiting,
+            )
         }
-        return playBefore(entry.item, playing.item, chosenAt, playingBefore)
+        playBefore(entry.item, playing.item, chosenAt, playingBefore, existingAttempt = waiting)
     }
 
     private suspend fun playBefore(
@@ -652,6 +766,7 @@ class PlaybackQueue(
         playing: PlayableItem,
         chosenAt: Int,
         playingBefore: PlayableItem?,
+        existingAttempt: Starting? = null,
     ): Boolean {
         val id = chosen.item.id
         val title = chosen.item.title.take(TITLE_CHARS)
@@ -666,7 +781,9 @@ class PlaybackQueue(
                 "(${if (playingBefore != null) "playing" else "marked as playing, not loaded"}) " +
                 "moves to ${index + 1} and is up next",
         )
-        if (playAt(index, reason = PlayReason.Chosen(ChosenWay.QUEUE_ROW))) return true
+        if (playAt(index, reason = PlayReason.Chosen(ChosenWay.QUEUE_ROW), existingAttempt = existingAttempt)) {
+            return true
+        }
         Diag.log(
             "queue",
             "play-instead: \"$title\" would not play — putting it back at $chosenAt and " +
@@ -699,6 +816,11 @@ class PlaybackQueue(
      * Asked for the same entry again, this does nothing and says so.
      */
     fun remove(entry: QueueEntry): Int? {
+        if (loadGuard.deferIfLoading("remove ${entry.item.item.id.value}") { removeNow(entry) }) return null
+        return removeNow(entry)
+    }
+
+    private fun removeNow(entry: QueueEntry): Int? {
         val index = _state.value.entries.indexOfFirst { it.item.item.id == entry.item.item.id }
         if (index < 0) {
             Diag.log("queue", "remove ${entry.item.item.id.value}: not in the queue (already removed) — nothing done")
@@ -828,6 +950,7 @@ class PlaybackQueue(
     }
 
     suspend fun adoptCrossover(to: MediaItemId): Boolean {
+        loadGuard.awaitLoad("adopt-crossover ${to.value}")
         if (armedAtPlay != plays) {
             Diag.log(
                 "gapless",
@@ -863,12 +986,23 @@ class PlaybackQueue(
         rollBackOnRefusal: Boolean = false,
         quiet: Boolean = rollBackOnRefusal,
         reason: PlayReason?,
+        existingAttempt: Starting? = null,
     ): Boolean {
-        val entry = _state.value.entries.getOrNull(index) ?: return false
+        loadGuard.awaitLoad("play-at-$index")
+        val entry = _state.value.entries.getOrNull(index)
+        if (entry == null) {
+            existingAttempt?.let { refusals.end(it, played = false) }
+            return false
+        }
         val cursorBefore = _state.value.currentIndex
+        val anchorBefore = _state.value.anchor
         val playingBefore = _nowPlaying.value
         mutate("play-at-$index") { it.copy(currentIndex = index, anchor = null) }
-        val attempt = if (quiet) null else refusals.begin(entry.item.item)
+        val attempt = when {
+            quiet -> null
+            existingAttempt != null -> existingAttempt
+            else -> refusals.begin(entry.item.item)
+        }
         var played = false
         try {
             played = play(entry.item, reason = reason)
@@ -884,10 +1018,11 @@ class PlaybackQueue(
         if (rollBackOnRefusal && cursorBefore != index) {
             Diag.log(
                 "queue",
-                "index $index would not play — putting the cursor back to $cursorBefore and " +
+                "index $index would not play — putting the cursor back to $cursorBefore " +
+                    "(remembered place ${anchorBefore?.value ?: "none"}) and " +
                     "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
             )
-            mutate("play-at-$index-rolled-back") { it.copy(currentIndex = cursorBefore) }
+            mutate("play-at-$index-rolled-back") { it.copy(currentIndex = cursorBefore, anchor = anchorBefore) }
             _nowPlaying.value = playingBefore
         }
         return false
@@ -908,6 +1043,11 @@ class PlaybackQueue(
      * Only silence is filled — see [fillingSilenceFrom] — and an unchanged row is not rewritten.
      */
     fun adoptFacts(resolved: MediaItem) {
+        if (loadGuard.deferIfLoading("adopt-facts ${resolved.id.value}") { adoptFactsNow(resolved) }) return
+        adoptFactsNow(resolved)
+    }
+
+    private fun adoptFactsNow(resolved: MediaItem) {
         val snapshot = _state.value
         val learned = snapshot.entries.map { entry ->
             if (entry.item.item.id != resolved.id) return@map entry
@@ -922,7 +1062,11 @@ class PlaybackQueue(
     }
 
     private fun mutate(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
-        touched = true
+        if (loadGuard.deferIfLoading(why) { applyMutation(why, block) }) return
+        applyMutation(why, block)
+    }
+
+    private fun applyMutation(why: String, block: (QueueSnapshot) -> QueueSnapshot) {
         val earlier = _state.value.entries.mapTo(HashSet()) { it.item.item.id }
         _state.update { before -> block(before).stampedSince(before, Instant.ofEpochMilli(clock())) }
         val now = _state.value
@@ -944,15 +1088,20 @@ class PlaybackQueue(
                     "; first: " + viewless.take(UNDATED_SHOWN).joinToString { it.item.id.value },
             )
         }
-        // The title is labelled, because it is the CURRENT entry and not whatever was just
-        // added — reading it as "the item this operation touched" cost a wrong diagnosis on
-        // 2026-07-29 (I searched Watch Later for the playing video instead of the queued one and
-        // concluded the write had failed when it had not).
         Diag.log(
             "queue",
             "$why: size=${now.entries.size} current=${now.currentIndex} " +
                 "playing=${now.current?.item?.item?.title ?: "-"}",
         )
+        if (loadGuard.canPersist) {
+            persistRequests.trySend(now)
+        } else {
+            Diag.warn(
+                "queue",
+                "dewidebug refused to save queue after $why: size=${now.entries.size} current=${now.currentIndex} " +
+                    "[reason=${loadGuard.saveBlockReason}]",
+            )
+        }
     }
 
     private val modeSwitch = QueueModeSwitch(controller, {

@@ -18,6 +18,7 @@ public sealed interface PublicCastPick {
 public enum class PublicCastAudience(internal val phrase: String) {
     CHROMECAST("the friend's Chromecast"),
     PC_BROWSER("the PC's browser"),
+    NEARBY_TV("the nearby TV"),
 }
 
 public data class RoutedStream(val url: String, val direct: Boolean)
@@ -28,9 +29,10 @@ public fun PublicCastRoute?.routedStream(
     boost: String?,
     audience: PublicCastAudience,
     onPublic: () -> Unit = {},
+    format: CastFormat = CastFormat.DASH,
     phoneDirect: () -> String?,
 ): RoutedStream? {
-    val pick = this?.pick(item, model, boost, audience)
+    val pick = this?.pick(item, model, boost, audience, format)
     return if (pick is PublicCastPick.Public) {
         onPublic()
         RoutedStream(pick.url, direct = true)
@@ -60,6 +62,7 @@ public class PublicCastRoute(
         model: String?,
         boost: String?,
         audience: PublicCastAudience = PublicCastAudience.CHROMECAST,
+        format: CastFormat = CastFormat.DASH,
     ): PublicCastPick {
         val phone = phoneReason(item)
         if (phone != null) {
@@ -87,6 +90,7 @@ public class PublicCastRoute(
                 boost = boost,
                 durationMs = item.durationMs,
                 model = model,
+                format = format.name,
             ),
         )
         val url = answer?.url?.takeIf { answer.route == CastOutAnswer.PUBLIC && answer.sessionId != null }
@@ -105,7 +109,7 @@ public class PublicCastRoute(
         Diag.log(
             "cast-out",
             "dewidebug ${item.mediaId}: ${audience.phrase} fetches it from the home server " +
-                "(session ${sessionId.take(SHOWN)}…, model ${model ?: "unknown"}, " +
+                "(session ${sessionId.take(SHOWN)}…, format=${format.name}, model ${model ?: "unknown"}, " +
                 "expires ${answer.expiresAtMs ?: "at an unstated time"}); replaced ${earlier?.take(SHOWN) ?: "none"}",
         )
         return PublicCastPick.Public(url, sessionId, answer.expiresAtMs)

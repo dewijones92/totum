@@ -36,7 +36,10 @@ public fun interface NSolver {
  * player a URL that is certain to 403 — and a missing quality is a far better failure than a
  * stall part-way through. Formats carrying no `n` at all pass through untouched.
  */
-public suspend fun StreamingData.withSolvedN(solver: NSolver, playerUrl: String): StreamingData {
+public suspend fun StreamingData.withSolvedN(solver: NSolver, playerUrl: String): StreamingData =
+    withSolvedN(solver, listOf(playerUrl))
+
+public suspend fun StreamingData.withSolvedN(solver: NSolver, playerUrls: List<String>): StreamingData {
     // The SABR ENDPOINT counts too, and for a long time it did not. This walked `formats` and left
     // `serverAbrStreamingUrl` exactly as it arrived -- harmless on the ANDROID client, whose URLs
     // carry no `n`, and fatal on WEB, whose endpoint does. Measured 2026-08-20: a WEB endpoint with
@@ -46,10 +49,7 @@ public suspend fun StreamingData.withSolvedN(solver: NSolver, playerUrl: String)
         .distinct()
     if (challenges.isEmpty()) return this
 
-    val solved = runCatching { solver.solve(challenges, playerUrl) }.getOrElse { failure ->
-        Diag.warn("resolve", "could not solve ${challenges.size} n parameter(s)", failure)
-        emptyMap()
-    }
+    val solved = solveAcrossScripts("n parameter", challenges, playerUrls, solver::solve)
 
     val playable = formats.mapNotNull { format ->
         val obfuscated = format.url?.nParameter() ?: return@mapNotNull format

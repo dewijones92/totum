@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.VolumeBoost
+import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastOutAnswer
 import com.dewijones92.totum.playback.cast.CastOutJson
@@ -119,17 +120,19 @@ internal class CastOutRoutes(
             skipsSilence = request.skipSilence,
             durationMs = request.durationMs,
         )
-        val tv = PiCastTv("a Chromecast away from home", screen = { null }) { request.model }
-        val opened = streams.openForAnotherHost(tv, item, sound)
+        val format = request.castFormat()
+        val label = if (format == CastFormat.HLS) "a nearby TV away from home" else "a Chromecast away from home"
+        val tv = PiCastTv(label, screen = { null }) { request.model }
+        val opened = streams.openForAnotherHost(tv, item, sound, format)
             ?: return refused(request, "the home server could not build a stream for it").also {
                 streams.release(session)
             }
         val link = gate.open(session, opened.token, opened.file)
         Diag.log(
             "cast-out",
-            "dewidebug ${request.mediaId}: opened for a Chromecast model \"${request.model ?: "unknown"}\" away from " +
-                "home (session ${link.sessionId.take(SHOWN)}…, silence ${sound.skipSilence}, boost ${sound.boost}, " +
-                "listening=${request.listening})",
+            "dewidebug ${request.mediaId}: opened for $label model \"${request.model ?: "unknown"}\" " +
+                "(session ${link.sessionId.take(SHOWN)}…, format=${format.name}, silence ${sound.skipSilence}, " +
+                "boost ${sound.boost}, listening=${request.listening})",
         )
         return CastOutAnswer(CastOutAnswer.PUBLIC, link.url, link.sessionId, link.expiresAtMs)
     }

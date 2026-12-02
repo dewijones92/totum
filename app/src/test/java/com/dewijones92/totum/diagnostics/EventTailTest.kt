@@ -43,7 +43,7 @@ class EventTailTest {
     fun `only the newest events are kept, and an unchanged tail is not rewritten`() {
         val file = tmp.newFile("tail.json")
         repeat(10) { Diag.log("home", "event $it") }
-        val tail = EventTail(file, keep = 3)
+        val tail = EventTail(file, keep = 3, keptKeep = 3)
 
         assertTrue(tail.save())
         assertFalse("nothing new, so nothing written", tail.save())
@@ -55,6 +55,21 @@ class EventTailTest {
             listOf("event 7", "event 8", "event 9").map { Breadcrumbs.BEFORE_RESTART + it },
             restored,
         )
+    }
+
+    @Test
+    fun `the queue's lines survive a flood of ordinary lines before the restart`() {
+        val file = tmp.newFile("tail.json")
+        repeat(40) { Diag.log("queue", "dewidebug placed play-now s$it") }
+        repeat(2_000) { Diag.log("update", "notice $it") }
+        assertTrue(EventTail(file).save())
+
+        Breadcrumbs.clear()
+        EventTail(file).restore()
+
+        val restored = Breadcrumbs.snapshot().map { it.message }.filter { it.startsWith(Breadcrumbs.BEFORE_RESTART) }
+        assertEquals(40, restored.count { "placed play-now" in it })
+        assertEquals(300, restored.count { "notice" in it })
     }
 
     @Test

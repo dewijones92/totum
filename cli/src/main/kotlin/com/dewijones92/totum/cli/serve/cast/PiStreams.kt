@@ -17,6 +17,7 @@ import com.dewijones92.totum.playback.cast.OpenedCast
 import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.UpstreamReply
+import com.dewijones92.totum.polite.Politeness
 import java.util.concurrent.ConcurrentHashMap
 
 internal class PiStreams(
@@ -83,14 +84,20 @@ internal class PiStreams(
         }
     }
 
-    fun openForAnotherHost(tv: PiCastTv, item: CastItem, sound: SoundSettings): OpenedCast? {
+    fun openForAnotherHost(
+        tv: PiCastTv,
+        item: CastItem,
+        sound: SoundSettings,
+        format: CastFormat = CastFormat.DASH,
+    ): OpenedCast? {
         tvs.expect(item.mediaId, tv)
         playing[item.mediaId] = Playing(sound, item.durationMs?.let { it * MICROS_PER_MS })
-        return server.openFor(item, CastFormat.DASH).also {
+        return server.openFor(item, format).also {
             Diag.log(
                 "cast-out",
                 "dewidebug ${item.mediaId}: ${if (it == null) "no session opened" else "session opened"} " +
-                    "for ${tv.label} (uri=${hostOf(item.uri)} separateAudio=${item.separateAudioUrl != null} " +
+                    "for ${tv.label} as ${format.name} (uri=${hostOf(item.uri)} " +
+                    "separateAudio=${item.separateAudioUrl != null} " +
                     "listening=${item.listening} sound=$sound)",
             )
         }
@@ -151,3 +158,20 @@ internal class PiStreams(
         const val HOST_SHOWN = 24
     }
 }
+
+internal fun piStreamsFromEnv(
+    mediaTools: MediaTools,
+    polite: Politeness,
+    defaultPort: Int,
+): PiStreams = PiStreams(
+    ProcessedSound(),
+    System.getenv("TOTUM_CAST_BASE"),
+    System.getenv("TOTUM_CAST_PORT")?.toIntOrNull() ?: defaultPort,
+    tools = mediaTools,
+    liveHls = YtDlpLiveHls(
+        System.getenv("TOTUM_PYTHON") ?: "python3",
+        System.getenv("TOTUM_JS_RUNTIME"),
+        polite.gate,
+        polite.botBackOff,
+    ),
+)

@@ -2,7 +2,7 @@
 title: DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # 174. DLNA and AirPlay are more controls behind the one cast player
@@ -180,6 +180,86 @@ AirPlay pairing had therefore never worked on the image.
 - **Still not proven.** The test's receiver is pyatv's own model of the AirPlay 2 pair-setup, not the LG: the pairing
   against the real TV (and that the LG accepts what pyatv sends) is unconfirmed until it is run after the image is rebuilt.
 
+## Amendment, 2026-11-28 (later): the LG speaks AirPlay video v2 only, so pyatv carries two upstream patches
+
+With pairing fixed, playing a video on the LG OLED65C24LA failed on pyatv's `play_url` with
+`HttpError: RTSP/1.0 method PUT failed with code 501: Not Implemented`.
+
+- **Cause.** Upstream [pyatv#2393](https://github.com/postlund/pyatv/issues/2393): LG webOS TVs implement AirPlay **video v2**
+  only. They announce `SupportsAirPlayVideoV2` (feature bit 49) but not v1 (bit 0), and answer 404 to `/play` and
+  `/playback-info`. pyatv 0.18.0 always takes the v1 route (`POST /play`, then `PUT /setProperty`), and the 501 is that `PUT`.
+  The LG's features, `0x7F8AD0,0xB8BCF46`, also have a lower word that is not zero-padded, which pyatv 0.18.0 reads wrongly.
+- **Two open upstream pull requests fix it**, both by kdpkke, opened 2026-11-08 and unmerged on 2026-11-28:
+  [#2941](https://github.com/postlund/pyatv/pull/2941) (head `90c0f9d6373c48ab98e2608544b69c10b729c643`) queues the URL on a
+  remote-control stream (SETUP type 130 with `controlType: 1`, then `POST /command`: `insertPlayQueueItem`,
+  `setProperty actionAtItemEnd`, `setRate`) and ends the item from the event channel; it was tested on an LG OLED42C24LA, the
+  same C2 family; and [#2942](https://github.com/postlund/pyatv/pull/2942) (head `41bb1ee3cc1b80ddd9b88843dd24fca74268c6f8`)
+  zero-pads the lower features word.
+- **Strategy, Dewi's choice: patch files on top of the pinned `pyatv==0.18.0`, applied at image build.** No fork and no install
+  from a branch. `server/totum-cli/patches/` holds `pyatv-pr2941-90c0f9d6.patch` and `pyatv-pr2942-41bb1ee3.patch` (the pull
+  requests' `pyatv/` hunks only), `apply.sh <python>` and a README that records what each is, its upstream link and head
+  commit, how it is applied and when to remove it. The Dockerfile runs `apply.sh` right after `pip install -r requirements.txt`
+  (so the image gained the `patch` package) and the build **fails** if a hunk does not apply; CI runs the same script after
+  its own install, so the helper's test is judged against the patched pyatv in both places. A patch already present in a
+  newer pyatv is skipped, so a bump that includes a pull request does not break the build; one that includes only part does.
+- **Applies to 0.18.0 exactly**: no offset, fuzz or edit (Python 3.12 and 3.14.9); nothing in them touches srptools or the
+  pairing code, and the pairing smoke test stays green with `srptools==1.0.1`.
+- **How Totum's helper reaches it.** `airplay_helper.py` starts `atv.stream.play_url(url, position=...)` unchanged, so with
+  the patch pyatv takes the v2 route on its own for a v2-only receiver (`_video_v2_only`) and the v1 route for everything
+  else. The helper now **says which route and why**, once when it opens a device, in a note the Pi logs as
+  `cast-target: <label>: helper note: dewidebug airplay route=video-v2 features=0x7F8AD0,0xB8BCF46 video_v1=False video_v2=True
+  video_v2_patch=True pyatv=0.18.0 model=…` (and a second line when a v2-only receiver meets a pyatv without the patch), and
+  each load's note ends `[route=…]`. `takes_video` also counts bit 49 now: it was bit 0 only, which made the LG's `ready`
+  event say `video=false`, so the Pi would have sent it sound only even with the patch.
+- **Known gap, not built (read before the real run).** The helper's position, pause, resume and seek use v1 endpoints
+  (`GET /playback-info`, `POST /rate`, `POST /scrub`) on the connection pyatv opened. A v2-only receiver answers 404 to them,
+  so on the LG the helper reports `BUFFERING` and the item's end (`itemPlayedToEnd` ends pyatv's `play_url`), but no position
+  or length, and pause, resume and seek do nothing. Driving them would use the v2 commands (`setRate`, a seek) on the stream
+  pyatv keeps inside its player, which the helper cannot reach without a second copy of pyatv's session code; it needs its own
+  decision once the first real play shows what the TV does.
+- **Guard.** `airplay_helper_test.py` gained `VideoV2OnlyReceiverTest`: pyatv's real `play_url` runs against an in-test
+  LG-style receiver (a fake RTSP connection answering SETUP including the type-130 stream, RECORD, `/feedback` and
+  `POST /command`, with 404 for `/play` and `/playback-info` and 501 for any `PUT`, and the event channel delivering
+  `playbackState` and `itemPlayedToEnd`); only pair-verify and the event socket's encryption are stubbed. It asserts the
+  `insertPlayQueueItem` carries our URL (as `mediaType: streaming`, with the start place), then `setProperty` and `setRate 1.0`,
+  that the stream was set up as type 130 on `<deviceid>-RCS-2`, that no `/play` and no `PUT` was sent, that the helper reports
+  `IDLE/FINISHED` for that item, and that the route note names `video-v2`. Two more tests name the patches themselves (the
+  v2 route exists; `parse_features("0x1,0x20000")` has video v2 and the LG's string reads exactly). **Seen red on unpatched
+  0.18.0**, on Python 3.12 and 3.14.9: the play raises the very `HttpError ... PUT failed with code 501: Not Implemented`,
+  and the others fail naming the patch script; green once the patches are applied.
+- **Upstream (checked 2026-11-28).** #2941 and #2942 are the fix; nothing is ours to file. A comment on #2941 saying that the
+  pair works on an LG OLED65C24LA on 0.18.0 is drafted for Dewi and not posted (it waits for the real-TV result). **Remove the
+  patches when a pyatv release includes #2941 and #2942** (steps in `server/totum-cli/patches/README.md`); the video v2 test
+  and the pairing test say whether that is safe.
+- **Still not proven.** The test's receiver is a model of the PR's own protocol description and of the LG's 404/501 answers, not
+  the LG: that the TV accepts these commands, plays our HLS (a master playlist of picture and sound), and what its volume does
+  are unconfirmed until the image is rebuilt and run against it.
+
+## Amendment, 2026-12-01: real LG verification and AirPlay video v2 status, pause, resume and seek
+
+Tested on the real LG OLED65C24LA (`features=0x7F8AD0,0x38BCF46`, `AirPlay 3.5.0.244`, `srcvers 377.40.00`, volume held at 2%):
+
+- **Playback proven on the real TV.** Both Totum's own 1080p AVC + processed AAC HLS playlist (11 MB video + 14 audio segments
+  fetched at 124.8 Mbit/s) and Apple's fMP4 HLS test stream (`master.m3u8`) started with no 501 error, rendered picture on
+  screen (confirmed via webcam), left the TV's volume untouched, and ended cleanly on `STOP`.
+- **Gap closed: video v2 polling, pause/resume and seek.** The first live run hit the expected gap from 2026-11-28: v1
+  `GET /playback-info` returned nothing on the LG, so `totum-fetch` falsely flagged `STALLED` at 0 ms after 20 s even while the
+  TV was streaming. Live probing against the LG confirmed the AirPlay video v2 remote-control stream commands:
+  - `{"type": "playbackInfo", "kind": "request", "messageID": n}` returns an event-channel `playbackInfo` response with
+    `info.position`, `info.duration` (as `CMTime` dictionaries in milliseconds), `info.rate`, `info.readyToPlay` and
+    `info.playbackState` (`loading` / `playing` / `paused`).
+  - `{"type": "setRate", "rate": 0.0}` / `1.0` pauses and resumes immediately and pushes `playbackState` events.
+  - `{"type": "seek", "kind": "request", "messageID": n, "item": {"uuid": <itemUuid>}, "time": {"flags": 1, "value": <ms>, "epoch": 0, "timescale": 1000}}`
+    seeks cleanly to the requested timestamp and returns a `seek` response on the event channel (a top-level `uuid` without
+    the nested `item` dict or without `kind: "request"` is ignored by the LG).
+- **Implementation without touching the upstream pyatv patch files.** `PyatvDevice.open` wraps `pyatv.protocols.airplay.AirPlayVideoV2Player`
+  with a small spy subclass (restored in `close`) alongside the existing `http_connect` spy, keeping `server/totum-cli/patches/`
+  pure upstream PR hunks. On `route == "video-v2"`, `info()`, `rate()` and `scrub()` send the three remote-control commands above
+  and decode `CMTime` via `cmtime_seconds` / `apply_v2_command`; v1 receivers keep the original HTTP endpoints unchanged.
+- **Guard.** `airplay_helper_test.py` gained `VideoV2ProtocolHelpersTest` and
+  `VideoV2OnlyReceiverTest.test_video_v2_polling_pause_resume_and_seek_use_remote_control_commands` (seen red before the edit,
+  all 27 tests green with `CI=1` against the patched pyatv 0.18.0).
+
 ## Tests
 
 `HlsPlaylistTest`, `CastStreamServerTest` (HLS), `core:cast`; `UpnpTest`, `DlnaControlTest` (a fake renderer over real HTTP,
@@ -187,6 +267,7 @@ including the 300-item and no-volume-on-load tests), `CastDevicesTest` (merging,
 phone knows, a kind it does not, pairing command), `ChromecastPlayerTest` (HLS format, sound-only notice),
 `CommandParsingTest`, `:cli`; `airplay_helper_test.py` (a fake device: the commands, the stopping that is not a finish,
 credentials mode 600 and never printed; and a whole pairing against pyatv's own pair-setup server, which guards the pinned
-packages); `tools/cast-bench/discover_dlna_test.py`.
+packages, and pyatv's real `play_url` against an LG-style video v2 receiver, which guards the two pyatv patches);
+`tools/cast-bench/discover_dlna_test.py`.
 
 **Upstream (checked 2026-11-28):** already reported as [pyatv#2934](https://github.com/postlund/pyatv/issues/2934) and [pyatv#2940](https://github.com/postlund/pyatv/issues/2940), with the fix open as [pyatv#2947](https://github.com/postlund/pyatv/pull/2947) ("Support srptools 2.0"). Nothing posted by us. When a pyatv release includes #2947, the `srptools==1.0.1` pin in `server/totum-cli/requirements.txt` can go; the pairing smoke test will say whether it is safe.

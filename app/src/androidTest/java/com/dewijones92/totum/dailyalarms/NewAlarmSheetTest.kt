@@ -1,15 +1,20 @@
 package com.dewijones92.totum.dailyalarms
 
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,7 +27,7 @@ import java.time.ZonedDateTime
 class NewAlarmSheetTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val zone = ZoneId.of("Europe/London")
     private val monday = LocalDate.of(2026, 10, 5)
@@ -44,8 +49,7 @@ class NewAlarmSheetTest {
         composeTestRule.onNodeWithText("19:02", substring = true).assertExists()
         composeTestRule.onNodeWithTag(NEW_ALARM_TITLE_TAG).performTextInput("Deployed to production")
         composeTestRule.onNodeWithTag(NEW_ALARM_TITLE_TAG).assertTextContains("Deployed to production")
-        Espresso.closeSoftKeyboard()
-        composeTestRule.waitForIdle()
+        closeTheKeyboard()
         composeTestRule.onNodeWithTag(NEW_ALARM_SET_TAG).performScrollTo().assertIsEnabled().performClick()
         awaitOneOff(alarms)
 
@@ -68,6 +72,28 @@ class NewAlarmSheetTest {
         assertEquals("Bins out", alarms.view.value.oneOffs.single().label)
     }
 
+    private fun closeTheKeyboard() {
+        val ime = WindowInsetsCompat.Type.ime()
+        composeTestRule.runOnUiThread {
+            val imm = composeTestRule.activity.getSystemService(InputMethodManager::class.java)
+            WindowInspector.getGlobalWindowViews().forEach { root ->
+                root.findFocus()?.let { focused ->
+                    imm?.hideSoftInputFromWindow(focused.windowToken, 0)
+                    focused.clearFocus()
+                }
+                root.windowInsetsController?.hide(WindowInsets.Type.ime())
+            }
+        }
+        composeTestRule.waitUntil(KEYBOARD_WAIT_MS) {
+            composeTestRule.runOnIdle {
+                WindowInspector.getGlobalWindowViews().none { root ->
+                    ViewCompat.getRootWindowInsets(root)?.isVisible(ime) == true
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
     private fun awaitOneOff(alarms: DailyAlarmController) =
         composeTestRule.waitUntil(SAVE_WAIT_MS) { alarms.view.value.oneOffs.isNotEmpty() }
 
@@ -82,3 +108,4 @@ class NewAlarmSheetTest {
 }
 
 private const val SAVE_WAIT_MS = 5_000L
+private const val KEYBOARD_WAIT_MS = 5_000L

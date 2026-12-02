@@ -37,20 +37,45 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnHint
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetColours
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.connection
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
+import com.dewijones92.totum.ui.cast.NearbyDropdownItems
+
+private data class PlayOnRowState(
+    val targets: TargetsRepository,
+    val options: List<PlayOnOption>,
+    val listed: List<TargetState>,
+    val colours: Map<String, Long>,
+    val selected: String?,
+    val address: String?,
+    val unreachable: Boolean,
+    val nearby: NearbyDeviceController?,
+    val nearbyDevices: List<DiscoveredDevice>,
+    val nearbyConnected: String?,
+    val nearbyProblem: String?,
+)
 
 @Composable
 fun PlayOnRow(targets: TargetsRepository, padStatusBar: Boolean, modifier: Modifier = Modifier) {
-    if (!targets.available) return
+    val nearby = LocalNearbyDevices.current
+    val nearbyDevices = nearby?.devices?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val nearbyConnected = nearby?.connectedDeviceName?.collectAsStateWithLifecycle()?.value
+    val nearbyProblem = nearby?.problem?.collectAsStateWithLifecycle()?.value
+    val hasNearby = nearbyDevices.isNotEmpty() || nearbyConnected != null
+    if (!targets.available && !hasNearby) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val selected by targets.selected.collectAsStateWithLifecycle()
     val driving = selected != null
     LaunchedEffect(targets, lifecycle, driving) {
+        if (!targets.available) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             targets.watchWhile(if (driving) DRIVING_WATCH_MS else IDLE_WATCH_MS)
         }
@@ -58,56 +83,111 @@ fun PlayOnRow(targets: TargetsRepository, padStatusBar: Boolean, modifier: Modif
     val options by targets.options.collectAsStateWithLifecycle()
     val address by targets.browserAddress.collectAsStateWithLifecycle()
     val unreachable by targets.homeUnreachable.collectAsStateWithLifecycle()
-    if (options.size <= 1 && address == null && !unreachable) return
+    val hasHomeOptions = targets.available && (options.size > 1 || address != null || unreachable)
+    if (!hasHomeOptions && !hasNearby) return
     val listed by targets.targets.collectAsStateWithLifecycle()
     val colours by targets.colours.collectAsStateWithLifecycle()
-    val current = PlayOn.resolve(selected, options)
-    val doing = doingLines(listed)
-    val chipStates = stateLines(listed)
-    var open by remember { mutableStateOf(false) }
+    val state = PlayOnRowState(
+        targets = targets,
+        options = options,
+        listed = listed,
+        colours = colours,
+        selected = selected,
+        address = address,
+        unreachable = unreachable,
+        nearby = nearby,
+        nearbyDevices = nearbyDevices,
+        nearbyConnected = nearbyConnected,
+        nearbyProblem = nearbyProblem,
+    )
+    PlayOnRowContent(state = state, padStatusBar = padStatusBar, modifier = modifier)
+}
+
+@Composable
+private fun PlayOnRowContent(state: PlayOnRowState, padStatusBar: Boolean, modifier: Modifier) {
+    val hasNearby = state.nearbyDevices.isNotEmpty() || state.nearbyConnected != null
     var adding by remember { mutableStateOf(false) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
         modifier = modifier
             .then(if (padStatusBar) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
             .padding(horizontal = 12.dp, vertical = 2.dp)
             .testTag(PLAY_ON_ROW_TAG),
     ) {
-        Text(stringResource(R.string.play_on_label), style = MaterialTheme.typography.labelLarge)
-        if (unreachable) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.play_on_label), style = MaterialTheme.typography.labelLarge)
+            if (state.unreachable && !hasNearby) {
+                Text(
+                    stringResource(R.string.play_on_home_unreachable),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.testTag(PLAY_ON_UNREACHABLE_TAG),
+                )
+            }
+            if (!state.unreachable || state.options.size > 1 || hasNearby) {
+                PlayOnChipDropdown(state = state, onAddBrowser = { adding = true })
+            }
+        }
+        if (state.unreachable && hasNearby) {
             Text(
                 stringResource(R.string.play_on_home_unreachable),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.testTag(PLAY_ON_UNREACHABLE_TAG),
             )
         }
-        if (!unreachable || options.size > 1) {
-            Box {
-                TargetChip(
-                    label = stringResource(R.string.play_on_current, current.target.chipLabel(current.power)),
-                    colour = TargetColours.of(colours, current.id).asColour(),
-                    selected = true,
-                    onClick = { open = true },
-                    connection = listed.firstOrNull { it.target.id == current.id }?.connection,
-                    doing = chipStates[current.id],
-                )
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    PlayOnMenuItems(options, colours, current.id, doing) {
-                        open = false
-                        targets.choose(it)
-                    }
-                    address?.let {
-                        AddBrowserEntry({
-                            open = false
-                            adding = true
-                        })
-                    }
-                }
+        state.nearbyProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+    state.address?.takeIf { adding }?.let { AddBrowserDialog(it) { adding = false } }
+}
+
+@Composable
+private fun PlayOnChipDropdown(state: PlayOnRowState, onAddBrowser: () -> Unit) {
+    val current = PlayOn.resolve(state.selected, state.options)
+    val chipLabel = if (state.selected == null && state.nearbyConnected != null) {
+        stringResource(R.string.nearby_device_label, state.nearbyConnected)
+    } else {
+        current.target.chipLabel(current.power)
+    }
+    val doing = doingLines(state.listed)
+    val chipStates = stateLines(state.listed)
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TargetChip(
+            label = stringResource(R.string.play_on_current, chipLabel),
+            colour = TargetColours.of(state.colours, current.id).asColour(),
+            selected = true,
+            onClick = { open = true },
+            connection = state.listed.firstOrNull { it.target.id == current.id }?.connection,
+            doing = chipStates[current.id],
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            PlayOnMenuItems(
+                options = state.options,
+                colours = state.colours,
+                currentId = if (state.nearbyConnected == null) current.id else null,
+                doing = doing,
+            ) { option ->
+                open = false
+                if (option.isPhone && state.nearbyConnected != null) state.nearby?.disconnect()
+                state.targets.choose(option)
+            }
+            state.address?.let {
+                AddBrowserEntry({
+                    open = false
+                    onAddBrowser()
+                })
+            }
+            val vpnBlocking = state.nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
+            NearbyDropdownItems(
+                devices = state.nearbyDevices,
+                connectedName = state.nearbyConnected,
+                isPaired = { state.nearby?.isPaired(it) == true },
+                showDivider = true,
+                vpnBlocking = vpnBlocking,
+            ) { device ->
+                open = false
+                state.nearby?.connect(device)
             }
         }
     }
-    address?.takeIf { adding }?.let { AddBrowserDialog(it) { adding = false } }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.playback.cast.control.CastTrack
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -27,8 +28,6 @@ internal sealed interface CastEvent {
     data class Connection(val state: String) : CastEvent
     data class Tracks(val tracks: List<CastTrack>, val active: List<Int>) : CastEvent
 }
-
-internal data class CastTrack(val id: Int, val language: String?, val name: String?)
 
 @Suppress("TooManyFunctions")
 internal object CastWire {
@@ -98,8 +97,4 @@ internal object CastWire {
         put("cmd", JsonPrimitive(cmd))
         more.forEach { (key, value) -> put(key, value) }
     }.toString()
-}
-
-internal class CastReading(val positionMs: Long, val durationMs: Long?, val playing: Boolean, val atMs: Long) {
-    fun positionAt(now: Long): Long = if (playing) positionMs + (now - atMs).coerceAtLeast(0) else positionMs
 }

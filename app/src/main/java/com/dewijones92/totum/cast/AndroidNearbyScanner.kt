@@ -1,0 +1,488 @@
+package com.dewijones92.totum.cast
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.RequiresApi
+import androidx.mediarouter.media.MediaRouteSelector
+import androidx.mediarouter.media.MediaRouter
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.playback.cast.CastVpnCheck
+import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
+import com.dewijones92.totum.playback.cast.discovery.NearbyDeduplicator
+import com.dewijones92.totum.playback.cast.discovery.SsdpDiscovery
+import com.dewijones92.totum.ui.cast.needsLocalNetwork
+import com.google.android.gms.cast.CastDevice
+import com.google.android.gms.cast.CastMediaControlIntent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+
+interface NearbyScanner {
+    val devices: StateFlow<List<DiscoveredDevice>>
+    val vpnBlockingLan: StateFlow<Boolean>
+    fun selectChromecastRoute(routeId: String): Boolean
+}
+
+class EmptyNearbyScanner(
+    initial: List<DiscoveredDevice> = emptyList(),
+    initialVpnBlocking: Boolean = false,
+) : NearbyScanner {
+    val mutableDevices: MutableStateFlow<List<DiscoveredDevice>> = MutableStateFlow(initial)
+    override val devices: StateFlow<List<DiscoveredDevice>> = mutableDevices
+    val mutableVpnBlockingLan: MutableStateFlow<Boolean> = MutableStateFlow(initialVpnBlocking)
+    override val vpnBlockingLan: StateFlow<Boolean> = mutableVpnBlockingLan
+    val selectedRoutes: MutableList<String> = mutableListOf()
+
+    override fun selectChromecastRoute(routeId: String): Boolean {
+        selectedRoutes += routeId
+        return true
+    }
+}
+
+/**
+ * Lifecycle-aware Android LAN scanner combining Chromecast (`MediaRouter`), AirPlay (`NsdManager`),
+ * and DLNA (`SsdpDiscovery` under `MulticastLock`) into one deduplicated [StateFlow].
+ *
+ * Uses [SharingStarted.WhileSubscribed] so scanning starts ONLY while a picker/observer is subscribed
+ * and tears down completely when idle (zero background battery drain).
+ */
+class AndroidNearbyScanner(
+    private val context: Context,
+    homeTargets: StateFlow<List<TargetState>>,
+    atHome: StateFlow<Boolean>,
+    scope: CoroutineScope,
+    private val ssdpScan: (NetworkInterface?) -> List<DiscoveredDevice> = { iface ->
+        SsdpDiscovery.scan(bindInterface = iface)
+    },
+) : NearbyScanner {
+
+    private val appContext = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+
+    override val devices: StateFlow<List<DiscoveredDevice>> = combine(
+        chromecastFlow(),
+        airplayFlow(),
+        dlnaFlow(),
+        homeTargets,
+        atHome,
+    ) { chromecasts, airplays, dlnas, homeStates, isAtHome ->
+        val raw = chromecasts + airplays + dlnas
+        val homeHosts = if (isAtHome) {
+            homeStates.mapNotNull { it.target.host?.takeIf(String::isNotBlank) }.toSet()
+        } else {
+            emptySet()
+        }
+        val homeLabels = if (isAtHome) homeStates.map { it.target.label }.toSet() else emptySet()
+        val merged = NearbyDeduplicator.deduplicate(
+            discovered = raw,
+            configuredHomeHosts = homeHosts,
+            configuredHomeLabels = homeLabels,
+        )
+        Diag.log(
+            TAG,
+            "dewidebug nearby scan merged: raw=${raw.size} (cc=${chromecasts.size}, ap=${airplays.size}, " +
+                "dlna=${dlnas.size}) atHome=$isAtHome homeHosts=${homeHosts.size} " +
+                "homeLabels=${homeLabels.size} -> shown=${merged.size}",
+        )
+        merged
+    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    override val vpnBlockingLan: StateFlow<Boolean> = vpnBlockingFlow()
+        .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private fun vpnBlockingFlow(): Flow<Boolean> = callbackFlow {
+        fun check() {
+            trySend(runCatching { CastVpnCheck.isVpnBlockingLan(appContext) }.getOrDefault(false))
+        }
+        check()
+        val cm = appContext.getSystemService(ConnectivityManager::class.java)
+        if (cm == null) {
+            awaitClose {}
+            return@callbackFlow
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = check()
+            override fun onLost(network: Network) = check()
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check()
+        }
+        val request = NetworkRequest.Builder()
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        runCatching { cm.registerNetworkCallback(request, callback) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby VPN monitor failed: ${it.message}") }
+        awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
+    }
+
+    override fun selectChromecastRoute(routeId: String): Boolean {
+        val router = MediaRouter.getInstance(appContext)
+        val route = router.routes.firstOrNull { it.id == routeId } ?: run {
+            Diag.warn(TAG, "dewidebug nearby chromecast route $routeId no longer available")
+            return false
+        }
+        Diag.log(TAG, "dewidebug nearby selecting Chromecast route \"${route.name}\" ($routeId)")
+        main.post { router.selectRoute(route) }
+        return true
+    }
+
+    private fun chromecastFlow(): Flow<List<DiscoveredDevice>> = callbackFlow {
+        if (needsLocalNetwork(appContext)) {
+            Diag.log(TAG, "dewidebug nearby Chromecast scan skipped: local network permission needed")
+            trySend(emptyList())
+            awaitClose {}
+            return@callbackFlow
+        }
+        val selector = MediaRouteSelector.Builder()
+            .addControlCategory(
+                CastMediaControlIntent.categoryForCast(
+                    CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID,
+                ),
+            )
+            .build()
+        val emitRoutes: (MediaRouter) -> Unit = { router ->
+            val found = router.routes
+                .filter { !it.isDefault && it.matchesSelector(selector) }
+                .map { route -> route.toChromecastDevice() }
+            trySend(found)
+        }
+        val callback = object : MediaRouter.Callback() {
+            override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = emitRoutes(router)
+            override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = emitRoutes(router)
+            override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = emitRoutes(router)
+        }
+        main.post {
+            runCatching {
+                val router = MediaRouter.getInstance(appContext)
+                Diag.log(TAG, "dewidebug nearby Chromecast MediaRouter discovery started")
+                router.addCallback(selector, callback, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+                emitRoutes(router)
+            }.onFailure { err ->
+                Diag.warn(TAG, "dewidebug nearby Chromecast discovery unavailable: ${err.message}")
+                trySend(emptyList())
+            }
+        }
+        awaitClose {
+            main.post {
+                runCatching {
+                    MediaRouter.getInstance(appContext).removeCallback(callback)
+                    Diag.log(TAG, "dewidebug nearby Chromecast MediaRouter discovery stopped")
+                }
+            }
+        }
+    }
+
+    private fun airplayFlow(): Flow<List<DiscoveredDevice>> = callbackFlow {
+        if (needsLocalNetwork(appContext)) {
+            Diag.log(TAG, "dewidebug nearby AirPlay scan skipped: local network permission needed")
+            trySend(emptyList())
+            awaitClose {}
+            return@callbackFlow
+        }
+        val nsd = appContext.getSystemService(NsdManager::class.java)
+        if (nsd == null) {
+            trySend(emptyList())
+            awaitClose {}
+            return@callbackFlow
+        }
+        val resolved = ConcurrentHashMap<String, DiscoveredDevice>()
+        val closed = AtomicBoolean(false)
+        val ioExecutor = Dispatchers.IO.asExecutor()
+        val safeExecutor = Executor { runnable ->
+            if (!closed.get()) runCatching { ioExecutor.execute(runnable) }
+        }
+        val api34Callbacks = ConcurrentHashMap<String, Any>()
+
+        fun publish() {
+            if (!closed.get()) trySend(resolved.values.sortedBy { it.name.lowercase() })
+        }
+
+        val resolveContext = AirPlayResolveContext(nsd, safeExecutor, api34Callbacks, resolved, ::publish)
+
+        val discoveryListener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {
+                Diag.log(TAG, "dewidebug nearby AirPlay NSD discovery started ($serviceType)")
+                publish()
+            }
+
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (closed.get()) return
+                val serviceName = serviceInfo.serviceName ?: return
+                Diag.log(TAG, "dewidebug nearby AirPlay NSD found \"$serviceName\"")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    registerAirPlayInfoApi34(serviceInfo, serviceName, resolveContext)
+                } else {
+                    resolveAirPlayLegacy(serviceInfo, serviceName, resolveContext)
+                }
+            }
+
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                if (closed.get()) return
+                val serviceName = serviceInfo.serviceName ?: return
+                Diag.log(TAG, "dewidebug nearby AirPlay NSD lost \"$serviceName\"")
+                resolved.remove(serviceName)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    unregisterApi34Callback(nsd, api34Callbacks.remove(serviceName))
+                }
+                publish()
+            }
+
+            override fun onDiscoveryStopped(serviceType: String) {
+                Diag.log(TAG, "dewidebug nearby AirPlay NSD discovery stopped ($serviceType)")
+            }
+
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                Diag.warn(TAG, "dewidebug nearby AirPlay NSD start failed code=$errorCode")
+                trySend(emptyList())
+            }
+
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                Diag.warn(TAG, "dewidebug nearby AirPlay NSD stop failed code=$errorCode")
+            }
+        }
+
+        runCatching {
+            nsd.discoverServices(AIRPLAY_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+        }.onFailure { err ->
+            Diag.warn(TAG, "dewidebug nearby AirPlay NSD failed to start: ${err.message}", err)
+            trySend(emptyList())
+        }
+
+        awaitClose {
+            closed.set(true)
+            runCatching { nsd.stopServiceDiscovery(discoveryListener) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                api34Callbacks.values.forEach { cb -> unregisterApi34Callback(nsd, cb) }
+                api34Callbacks.clear()
+            }
+        }
+    }
+
+    private class AirPlayResolveContext(
+        val nsd: NsdManager,
+        val executor: Executor,
+        val callbacks: ConcurrentHashMap<String, Any>,
+        val resolved: ConcurrentHashMap<String, DiscoveredDevice>,
+        val onChanged: () -> Unit,
+    )
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun registerAirPlayInfoApi34(
+        serviceInfo: NsdServiceInfo,
+        serviceName: String,
+        ctx: AirPlayResolveContext,
+    ) {
+        val cb = object : NsdManager.ServiceInfoCallback {
+            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                Diag.warn(TAG, "dewidebug nearby AirPlay info callback failed for \"$serviceName\" code=$errorCode")
+            }
+
+            override fun onServiceUpdated(info: NsdServiceInfo) {
+                val host = pickBestHost(info.hostAddresses) ?: return
+                val device = airPlayDeviceFrom(serviceName, host, info.port, info.attributes)
+                if (device != null) {
+                    ctx.resolved[serviceName] = device
+                } else {
+                    ctx.resolved.remove(serviceName)
+                }
+                ctx.onChanged()
+            }
+
+            override fun onServiceLost() {
+                ctx.resolved.remove(serviceName)
+                ctx.onChanged()
+            }
+
+            override fun onServiceInfoCallbackUnregistered() = Unit
+        }
+        ctx.callbacks.put(serviceName, cb)?.let { old -> unregisterApi34Callback(ctx.nsd, old) }
+        runCatching { ctx.nsd.registerServiceInfoCallback(serviceInfo, ctx.executor, cb) }
+            .onFailure { Diag.warn(TAG, "dewidebug nearby AirPlay registerServiceInfoCallback failed: ${it.message}") }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun unregisterApi34Callback(nsd: NsdManager, callback: Any?) {
+        val typed = callback as? NsdManager.ServiceInfoCallback ?: return
+        runCatching { nsd.unregisterServiceInfoCallback(typed) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveAirPlayLegacy(
+        serviceInfo: NsdServiceInfo,
+        serviceName: String,
+        ctx: AirPlayResolveContext,
+    ) {
+        ctx.executor.execute {
+            runCatching {
+                ctx.nsd.resolveService(
+                    serviceInfo,
+                    object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                            Diag.warn(
+                                TAG,
+                                "dewidebug nearby AirPlay legacy resolve failed for \"$serviceName\" code=$errorCode",
+                            )
+                        }
+
+                        override fun onServiceResolved(info: NsdServiceInfo) {
+                            val host = info.host?.hostAddress ?: return
+                            val device = airPlayDeviceFrom(serviceName, host, info.port, info.attributes)
+                            if (device != null) {
+                                ctx.resolved[serviceName] = device
+                                ctx.onChanged()
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun dlnaFlow(): Flow<List<DiscoveredDevice>> = flow {
+        if (needsLocalNetwork(appContext)) {
+            Diag.log(TAG, "dewidebug nearby DLNA scan skipped: local network permission needed")
+            emit(emptyList())
+            return@flow
+        }
+        emit(emptyList())
+        val wifi = appContext.getSystemService(WifiManager::class.java)
+        while (currentCoroutineContext().isActive) {
+            val found = scanDlnaWithLock(wifi)
+            emit(found)
+            delay(SSDP_RESCAN_MS)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun scanDlnaWithLock(wifi: WifiManager?): List<DiscoveredDevice> {
+        val lock = runCatching {
+            wifi?.createMulticastLock(MULTICAST_LOCK_TAG)?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.onFailure { err ->
+            Diag.warn(TAG, "dewidebug nearby MulticastLock acquire failed: ${err.message}")
+        }.getOrNull()
+        val wifiIface = findActiveWifiInterface(appContext)
+        return try {
+            runCatching { ssdpScan(wifiIface) }.onFailure { err ->
+                Diag.warn(TAG, "dewidebug nearby SSDP scan threw: ${err.message}", err)
+            }.getOrDefault(emptyList())
+        } finally {
+            runCatching {
+                if (lock?.isHeld == true) lock.release()
+            }
+        }
+    }
+
+    private fun findActiveWifiInterface(context: Context): NetworkInterface? {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val wifiName = runCatching {
+            cm.allNetworks.firstNotNullOfOrNull { net ->
+                val caps = cm.getNetworkCapabilities(net)
+                val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                if (isWifi) cm.getLinkProperties(net)?.interfaceName else null
+            }
+        }.getOrNull() ?: return null
+        return runCatching { NetworkInterface.getByName(wifiName) }.getOrNull()
+    }
+
+    companion object {
+        private const val TAG = "cast-discovery"
+        private const val AIRPLAY_SERVICE_TYPE = "_airplay._tcp."
+        private const val MULTICAST_LOCK_TAG = "totum-ssdp"
+        private const val STOP_TIMEOUT_MS = 3_000L
+        private const val SSDP_RESCAN_MS = 6_000L
+        private const val CHROMECAST_PORT = 8_009
+
+        internal fun airPlayDeviceFrom(
+            serviceName: String,
+            host: String,
+            port: Int,
+            attributes: Map<String, ByteArray?>,
+        ): DiscoveredDevice? {
+            val txt = attributes.mapKeys { it.key.lowercase() }
+                .mapValues { (_, bytes) -> bytes?.toString(Charsets.UTF_8)?.trim() }
+            val features = txt["features"]
+            if (AirPlayFeatures.takesVideo(features) == false) {
+                Diag.log(
+                    TAG,
+                    "dewidebug nearby AirPlay skipped audio-only receiver \"$serviceName\" " +
+                        "(host=$host features=${features ?: "?"})",
+                )
+                return null
+            }
+            val model = txt["model"]
+            val deviceId = txt["deviceid"]
+            val flags = txt["flags"]
+            val needsPin = AirPlayFeatures.requiresPairing(flags)
+            val id = "airplay-${deviceId?.takeIf { it.isNotBlank() } ?: "$host:$port"}"
+            Diag.log(
+                TAG,
+                "dewidebug nearby AirPlay resolved \"$serviceName\" host=$host:$port model=${model ?: "?"} " +
+                    "route=${AirPlayFeatures.routeName(features)} requiresPairing=$needsPin",
+            )
+            return DiscoveredDevice(
+                id = id,
+                name = serviceName,
+                host = host,
+                port = port,
+                protocol = DiscoveredProtocol.AIRPLAY,
+                model = model,
+                features = features,
+                deviceId = deviceId,
+                requiresPairing = needsPin,
+            )
+        }
+
+        internal fun pickBestHost(addresses: List<InetAddress>): String? {
+            val ipv4 = addresses.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+            return (ipv4 ?: addresses.firstOrNull { !it.isLoopbackAddress })?.hostAddress
+        }
+
+        @Suppress("DEPRECATION")
+        private fun MediaRouter.RouteInfo.toChromecastDevice(): DiscoveredDevice {
+            val castDevice = runCatching { CastDevice.getFromBundle(extras) }.getOrNull()
+            val host = castDevice?.inetAddress?.hostAddress.orEmpty()
+            val model = castDevice?.modelName
+            return DiscoveredDevice(
+                id = "chromecast-$id",
+                name = name,
+                host = host,
+                port = CHROMECAST_PORT,
+                protocol = DiscoveredProtocol.CHROMECAST,
+                model = model,
+                routeId = id,
+            )
+        }
+    }
+}

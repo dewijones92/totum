@@ -307,11 +307,30 @@ internal class PlaybackAnalytics(
         initializationDurationMs: Long,
     ) {
         Vitals.set("playback.videoDecoder", decoderName)
-        val kind = runCatching {
-            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.firstOrNull { it.name == decoderName }
+        Diag.log(
+            "playback",
+            "video decoder $decoderName (${decoderKind(decoderName)}) ready in ${initializationDurationMs}ms"
+        )
+    }
+
+    override fun onAudioDecoderInitialized(
+        eventTime: AnalyticsListener.EventTime,
+        decoderName: String,
+        initializedTimestampMs: Long,
+        initializationDurationMs: Long,
+    ) {
+        Vitals.set("playback.audioDecoder", decoderName)
+        Diag.log(
+            "playback",
+            "dewidebug audio decoder $decoderName (${decoderKind(decoderName)}) ready in ${initializationDurationMs}ms",
+        )
+    }
+
+    private fun decoderKind(decoderName: String): String = classifyDecoderKind(decoderName) { name ->
+        runCatching {
+            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.firstOrNull { it.name == name }
                 ?.let { if (it.isHardwareAccelerated) "hardware" else "software" }
-        }.getOrNull() ?: "unknown"
-        Diag.log("playback", "video decoder $decoderName ($kind) ready in ${initializationDurationMs}ms")
+        }.getOrNull()
     }
 
     override fun onVideoDisabled(eventTime: AnalyticsListener.EventTime, decoderCounters: DecoderCounters) {

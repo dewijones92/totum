@@ -2,7 +2,7 @@
 title: Finished torrents at home are filed into Jellyfin by Haiku
 kind: adr
 status: accepted
-updated: 2026-11-01
+updated: 2026-11-29
 ---
 
 # 111. Finished torrents at home are filed into Jellyfin by Haiku
@@ -89,3 +89,5 @@ release folders. Jellyfin has online metadata off, so the names are all it has.
   roots.
 
 Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md)): a late-Tracks MKV is remuxed before filing, a folder it cannot write to is replaced by a fresh clean-named one, and a failure is a home problem rather than only a log line.
+
+Amended 2026-11-29 (report 20261129T015018-eb628f80): after filing (and on startup for already-filed downloads), `HomeFiling` pre-extracts embedded text subtitle tracks (`subrip`/`webvtt`) for TV casting in a single `ffmpeg` pass via `EmbeddedSubtitles.prepare` (sharing `PiStreams`'s `MediaTools`, serialised on `Dispatchers.IO`), so casting a downloaded film on the Pi carries captions on the very first cast without waiting.

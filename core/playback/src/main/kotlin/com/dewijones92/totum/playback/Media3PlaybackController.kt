@@ -47,6 +47,10 @@ import com.dewijones92.totum.domain.showKey
 import com.dewijones92.totum.domain.skipTargetFor
 import com.dewijones92.totum.playback.cast.CastStatus
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.NearbyCastSession
+import com.dewijones92.totum.playback.cast.NearbyCommandWire
+import com.dewijones92.totum.playback.cast.airplay.HapCredentials
+import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +113,50 @@ public class Media3PlaybackController(
     override val screens: StateFlow<ScreenTargets> = _screens
     private val _screenWantsAnItem = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val screenWantsAnItem: Flow<Unit> = _screenWantsAnItem
+
+    private val _nearbyDeviceName = MutableStateFlow<String?>(null)
+    override val nearbyDeviceName: StateFlow<String?> = _nearbyDeviceName
+    private val _nearbyProblem = MutableStateFlow<String?>(null)
+    override val nearbyProblem: StateFlow<String?> = _nearbyProblem
+
+    @Volatile
+    private var nearbyVolumePercent: Int? = null
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
+        Diag.log(
+            "nearby-cast",
+            "dewidebug connectNearby \"${device.name}\" (${device.protocol} ${device.host}:${device.port}) " +
+                "hasCreds=${credentials != null} requestItemIfIdle=$requestItemIfIdle",
+        )
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY),
+                NearbyCommandWire.toBundle(device, credentials, requestItemIfIdle),
+            )
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun disconnectNearby() {
+        Diag.log("nearby-cast", "dewidebug disconnectNearby requested")
+        withController {
+            it.sendCustomCommand(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY), Bundle.EMPTY)
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
+    override fun setNearbyVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, MAX_NEARBY_VOLUME)
+        nearbyVolumePercent = clamped
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_VOLUME, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_VOLUME_PERCENT to clamped),
+            )
+            _state.value = it.currentPlaybackState()
+        }
+    }
 
     override fun refreshScreenPage() {
         Diag.log(
@@ -684,6 +732,10 @@ public class Media3PlaybackController(
     }
 
     override fun setCastVolume(fraction: Float) {
+        if (_nearbyDeviceName.value != null) {
+            setNearbyVolume(Math.round(fraction.coerceIn(0f, 1f) * MAX_NEARBY_VOLUME))
+            return
+        }
         withController { controller ->
             val remote = controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
             val max = controller.deviceInfo.maxVolume
@@ -978,16 +1030,29 @@ public class Media3PlaybackController(
             present = screens?.keySet()?.map { ScreenTarget(it, screens.getString(it).orEmpty()) }.orEmpty(),
             pageUrl = extras.getString(CastStatus.EXTRA_SCREEN_PAGE),
         )
+        applyNearbyExtras(extras)
+        logCastStatus()
+        _state.value = controller.currentPlaybackState()
+    }
+
+    private fun applyNearbyExtras(extras: Bundle) {
+        _nearbyDeviceName.value = extras.getString(CastStatus.EXTRA_NEARBY_DEVICE)
+        _nearbyProblem.value = extras.getString(CastStatus.EXTRA_NEARBY_PROBLEM)
+        nearbyVolumePercent = extras.getInt(CastStatus.EXTRA_NEARBY_VOLUME, -1).takeIf { it >= 0 }
+    }
+
+    private fun logCastStatus() {
         Diag.log(
             "cast",
-            "cast status: device=${castDeviceName ?: "none"} refused=$castRefused sentHeights=$castSentHeights " +
+            "cast status: device=${castDeviceName ?: "none"} nearby=${_nearbyDeviceName.value ?: "none"} " +
+                "nearbyProblem=${_nearbyProblem.value ?: "none"} nearbyVol=${nearbyVolumePercent ?: "none"} " +
+                "refused=$castRefused sentHeights=$castSentHeights " +
                 "sentCodecs=$castSentCodecs droppedFrom=$castDroppedFrom codecSteps=$castCodecSteps " +
                 "problem=${castProblem ?: "none"} failure=${castFailedReason ?: "none"} fetching=$castFetchHeights " +
                 "stage=${castStage ?: "none"} ${castStagePercent?.let { "$it%" }.orEmpty()} " +
                 "for ${castStageItem ?: "-"} " +
                 "screenPage=${_screens.value.pageUrl?.substringBefore('#') ?: "none"}",
         )
-        _state.value = controller.currentPlaybackState()
     }
 
     @OptIn(UnstableApi::class)
@@ -1498,6 +1563,9 @@ public class Media3PlaybackController(
     }
 
     private fun MediaController.castVolumeOf(): CastVolume? {
+        if (_nearbyDeviceName.value != null) {
+            return nearbyVolumePercent?.let { CastVolume.of(it, MAX_NEARBY_VOLUME, muted = false) }
+        }
         if (deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) return null
         if (!isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)) return null
         return CastVolume.of(deviceVolume, deviceInfo.maxVolume, isDeviceMuted)
@@ -1554,8 +1622,9 @@ public class Media3PlaybackController(
             videoAspectRatio = videoSize.takeIf { it.width > 0 && it.height > 0 }
                 ?.let { it.width * it.pixelWidthHeightRatio / it.height },
             hasEnded = playbackState == Player.STATE_ENDED,
-            onCastDevice = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE,
-            castDeviceName = castDeviceName,
+            onCastDevice = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE ||
+                _nearbyDeviceName.value != null,
+            castDeviceName = castDeviceName ?: _nearbyDeviceName.value,
             castVideoRefused = castRefused[current.mediaId],
             castVideoHeight = castSentHeights[current.mediaId],
             castVideoCodec = castSentCodecs[current.mediaId],
@@ -1621,6 +1690,7 @@ public class Media3PlaybackController(
         const val EVENT_BUFFER = 8
         const val DUPLICATE_END_MS = 3_000L
         const val OFF_MAIN_LOG_EVERY = 50
+        const val MAX_NEARBY_VOLUME = 100
     }
 }
 

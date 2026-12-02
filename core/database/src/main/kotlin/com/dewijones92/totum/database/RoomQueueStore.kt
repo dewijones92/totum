@@ -1,5 +1,6 @@
 package com.dewijones92.totum.database
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -11,9 +12,12 @@ import java.time.Instant
 /** [QueueStore] backed by Room, reusing the shared playable-item column mapping. */
 public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
 
+    @Volatile
+    private var loaded: Boolean = false
+
     override suspend fun load(): QueueSnapshot {
         val rows = dao.all()
-        return withContext(Dispatchers.Default) { snapshotOf(rows) }
+        return withContext(Dispatchers.Default) { snapshotOf(rows) }.also { loaded = true }
     }
 
     private fun snapshotOf(rows: List<QueueEntity>): QueueSnapshot {
@@ -31,6 +35,23 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
     }
 
     override suspend fun save(snapshot: QueueSnapshot) {
+        if (!loaded) {
+            Diag.warn(
+                "queue",
+                "dewidebug refused to save queue to Room: size=${snapshot.entries.size} " +
+                    "cursor=${snapshot.currentIndex} [loaded=false]",
+            )
+            return
+        }
+        dao.replaceAll(withContext(Dispatchers.Default) { rowsOf(snapshot) })
+    }
+
+    override suspend fun replace(snapshot: QueueSnapshot) {
+        Diag.log(
+            "queue",
+            "dewidebug replacing Room queue: size=${snapshot.entries.size} " +
+                "cursor=${snapshot.currentIndex} [loaded=$loaded]",
+        )
         dao.replaceAll(withContext(Dispatchers.Default) { rowsOf(snapshot) })
     }
 

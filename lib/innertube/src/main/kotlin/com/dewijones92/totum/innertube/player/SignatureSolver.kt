@@ -8,13 +8,16 @@ public fun interface SignatureSolver {
     public suspend fun solve(challenges: List<String>, playerUrl: String): Map<String, String>
 }
 
-public suspend fun StreamingData.withSolvedSignatures(solver: SignatureSolver, playerUrl: String): StreamingData {
+public suspend fun StreamingData.withSolvedSignatures(solver: SignatureSolver, playerUrl: String): StreamingData =
+    withSolvedSignatures(solver, listOf(playerUrl))
+
+public suspend fun StreamingData.withSolvedSignatures(
+    solver: SignatureSolver,
+    playerUrls: List<String>,
+): StreamingData {
     val challenges = formats.mapNotNull { it.cipher?.signature }.distinct()
     if (challenges.isEmpty()) return this
-    val solved = runCatching { solver.solve(challenges, playerUrl) }.getOrElse { failure ->
-        Diag.warn("resolve", "could not solve ${challenges.size} signature(s)", failure)
-        emptyMap()
-    }
+    val solved = solveAcrossScripts("signature", challenges, playerUrls, solver::solve)
     val signed = formats.mapNotNull { format ->
         val cipher = format.cipher ?: return@mapNotNull format
         val answer = solved[cipher.signature] ?: return@mapNotNull null
@@ -31,8 +34,8 @@ public suspend fun StreamingData.withSolvedSignatures(solver: SignatureSolver, p
 public suspend fun StreamingData.withSolvedChallenges(
     nSolver: NSolver,
     signatureSolver: SignatureSolver,
-    playerUrl: String,
-): StreamingData = withSolvedSignatures(signatureSolver, playerUrl).withSolvedN(nSolver, playerUrl)
+    playerUrls: List<String>,
+): StreamingData = withSolvedSignatures(signatureSolver, playerUrls).withSolvedN(nSolver, playerUrls)
 
 private fun SignatureCipher.signedWith(answer: String): HttpUrl? {
     val separator = if ('?' in url.value) "&" else "?"

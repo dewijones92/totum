@@ -1,8 +1,5 @@
 package com.dewijones92.totum.cli.serve.jellyfin
 
-import com.dewijones92.totum.cli.serve.cast.RendererSnapshot
-import com.dewijones92.totum.cli.serve.cast.RendererState
-import com.dewijones92.totum.cli.serve.cast.RendererWatch
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
 import com.dewijones92.totum.cli.serve.filing.JellyfinReply
 import com.dewijones92.totum.cli.serve.targets.FoundTarget
@@ -20,6 +17,9 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.playback.cast.control.RendererSnapshot
+import com.dewijones92.totum.playback.cast.control.RendererState
+import com.dewijones92.totum.playback.cast.control.RendererWatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException

@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-11-20
+updated: 2026-11-29
 ---
 
 # 🏠 Downloads at home
@@ -69,6 +69,11 @@ the next one`) instead of letting the exception end its coroutine, which in `tot
 a test removed its temp folder while that write was still running; `HomeFilingTest`, `HomeTorrentJobsTest` and `YouTubeGateTest` now
 join their background scope before it goes.*
 
+*Embedded subtitles pre-extracted after filing (2026-11-29, report 20261129T015018-eb628f80): `HomeFiling` shares `PiStreams`'s
+`MediaTools` and pre-extracts each filed (and already-filed on startup) MKV/`.media`'s text subtitle tracks in one `ffmpeg` pass via
+`EmbeddedSubtitles.prepare` on `Dispatchers.IO` (serialised so the USB disk is not thrashed), so the first TV cast carries captions
+with no wait.*
+
 Built and unit-tested on both sides, and proven end to end on 2026-10-31 (v0.1.807 on the Pi, the emulator as the
 phone): a podcast episode sent home (8.8 MB in 2 s), announced "🏠 Ready at home" and copied over Wi-Fi through
 `HomeCopyFirst`; a YouTube video sent home as 480p handed the sign-in over, was refused by yt-dlp and fetched by the
@@ -96,4 +101,6 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **Filing**: a late-Tracks MKV is remuxed with `ffmpeg -c copy`; an unwritable target folder is skipped for a fresh
   clean-named one; either failure is a home problem on the health banner.
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
-- **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]".
+- **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
+  2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too
+  ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28 amendment).

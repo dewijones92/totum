@@ -40,7 +40,7 @@ public object Breadcrumbs {
 
     private const val KEPT_RETENTION_MS = 12 * 60 * 60 * 1_000L
 
-    private const val KEPT_MAX_ENTRIES = 1_000
+    public const val KEPT_MAX_ENTRIES: Int = 1_000
 
     public val KEPT_TAGS: Set<String> =
         setOf(
@@ -104,13 +104,18 @@ public object Breadcrumbs {
 
     public const val BEFORE_RESTART: String = "[before restart] "
 
+    private val restoredSequence = AtomicLong(Long.MIN_VALUE / 2)
+
     public fun restore(restored: List<Entry>) {
-        restored.sortedByDescending { it.atEpochMs }.forEach { entry ->
-            val marked = if (entry.message.startsWith(BEFORE_RESTART)) {
-                entry.copy(seq = sequence.incrementAndGet())
+        val carried = restored.sortedBy { it.atEpochMs }.map { entry ->
+            val seq = restoredSequence.incrementAndGet()
+            if (entry.message.startsWith(BEFORE_RESTART)) {
+                entry.copy(seq = seq)
             } else {
-                entry.copy(message = BEFORE_RESTART + entry.message, seq = sequence.incrementAndGet())
+                entry.copy(message = BEFORE_RESTART + entry.message, seq = seq)
             }
+        }
+        carried.asReversed().forEach { marked ->
             if (marked.tag in KEPT_TAGS) {
                 kept.addFirst(marked)
                 keptCount.incrementAndGet()

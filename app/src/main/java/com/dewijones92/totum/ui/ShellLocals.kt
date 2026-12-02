@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.SkipDirection
+import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.LocalScreenControl
 import com.dewijones92.totum.ui.cast.rememberCastingTo
 import com.dewijones92.totum.ui.common.LocalCastingTo
@@ -39,6 +40,7 @@ internal fun ProvideShellLocals(
         LocalVideoBounds provides videoBounds,
         LocalQueueSkip provides rememberQueueSkip(container),
         LocalScreenControl provides container.playbackController,
+        LocalNearbyDevices provides container.nearbyDevices,
         // Peeking opens the player, and the shell is what owns "open".
         LocalExpandPlayer provides openPlayer,
         LocalOpenSearch provides rememberSearchOpener(tabs, selected),

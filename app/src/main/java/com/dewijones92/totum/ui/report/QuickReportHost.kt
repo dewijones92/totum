@@ -25,6 +25,7 @@ import com.dewijones92.totum.diagnostics.quick.QuickReportState
 import com.dewijones92.totum.diagnostics.quick.captureWindow
 import com.dewijones92.totum.ui.settings.ReportDialog
 import com.dewijones92.totum.ui.settings.reportsToHome
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,12 +64,12 @@ internal fun QuickReportHost(container: AppContainer, content: @Composable () ->
     Box(
         Modifier.fillMaxSize().cornerHold(enabled, topInsetPx = topInset) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch { quick.trigger() }
+            scope.launch(Dispatchers.Main.immediate) { quick.trigger() }
         },
     ) {
         content()
     }
-    val state by quick.state.collectAsStateWithLifecycle()
+    val state by quick.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     (state as? QuickReportState.Open)?.let { open ->
         if (settings.reportsToHome()) {
             QuickReportSheet(

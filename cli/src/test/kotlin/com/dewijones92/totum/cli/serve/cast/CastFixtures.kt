@@ -1,5 +1,8 @@
 package com.dewijones92.totum.cli.serve.cast
 
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.CastTrack
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals

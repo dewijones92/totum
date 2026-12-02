@@ -88,6 +88,7 @@ public fun parseSolvedN(text: String): Map<String, String> {
         Diag.warn("resolve", "n solver returned unreadable JSON")
         return emptyMap()
     }
+    reportSolvers(obj)
     if (!obj.isOk()) {
         Diag.warn("resolve", "n solver failed: ${obj.stringOrNull("detail")}")
         return emptyMap()

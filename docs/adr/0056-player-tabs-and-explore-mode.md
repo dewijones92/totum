@@ -2,7 +2,7 @@
 title: Player tabs, and Explore mode
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 56. Player tabs, and Explore mode
@@ -72,3 +72,81 @@ entry before it, so every caller (`playAll`, Play now, Play next, add to end) la
 logs where the run landed and which place it used (`dewidebug play-all(N): run lands at #i …`), and the advance
 says when it leaves a group (`— leaves "A" for "B"`). Tests: `RemovingKeepsThePlaceTest` (`:core:data`),
 `ShufflingAnAlbumKeepsItsRunTogetherTest` (`:app`).
+
+## Amended 2026-11-28 (second): re-playing the playing item, a refused advance, and one line for every play
+
+Report 20261128T071845 (v0.1.986): the debate Dewi had queued next ("AI researchers debate whether we need to pause AI
+now") was ~84 entries behind "now" after seven videos he shared from the YouTube app landed at positions 1 to 7. The queue
+size went 6,116 to 6,123, every older entry moved down by exactly seven, and the seven are in the order they were played,
+so the first of them went to the head and became the cursor, and the other six followed it.
+
+The cause is the same fault as the first amendment, reached by a more common route. In v0.1.984 (the build running that
+morning) `QueueSnapshot.removing` dropped the place when it removed the entry the cursor was on. `playNow` removes the
+tapped item before it re-inserts it, so **playing the item that is already playing** (a share sent a second time while the
+first was still resolving, which is what a slow start invites: that morning's report 20261128T065701 has two starts of
+17 to 18 s; a tap on the playing row; a Watch/Listen switch) sent it to
+the head of the queue and made the head the place. `PlayNowKeepsThePlaceTest` plays a video, plays it again, and then
+another: on the v0.1.984 `removing` the second play lands at `#0` (`expected:<79> but was:<0>`), on main it stays at 79.
+91b8d2bc (in v0.1.986) already fixes this path. **It is the likeliest cause, not a proven one**: the events between 06:57
+and 07:12 are in neither report (see below), so no log line says the same video was played twice at 07:00.
+
+Not fixed by 91b8d2bc, and fixed here: `playAt` cleared the remembered place (`anchor = null`) and, when an automatic
+advance was refused and rolled back, restored only the cursor. From a peek (cursor -1, anchor set) a refused advance
+(offline is the ordinary trigger) therefore left no place at all, and the next play went to the head. The rollback
+restores the anchor too (`expected:<MediaItemId(value=q78)> but was:<null>`).
+
+**One line per play, saying where it went and why.** `inserted(run, action)` (Play now, a Pi target's Play now) and
+`placingNext` (Play next) log `dewidebug placed play-now <id>: N item(s) [ids] at #i of size, straight after <how> [place=#
+cursor=#]`, where `<how>` is `QueueSnapshot.placeHow`: the playing item at #n, the remembered place X at #n, "the
+remembered place X is no longer queued, so the head of the queue", or "no item is playing and no place is remembered, so the
+head of the queue". `playAll` keeps its own line and now carries the same words. `restorePlace` says when the remembered
+place is no longer in the queue or was not restored because something already held the place, and `mutate` warns when a
+change arrives before the saved queue has loaded.
+
+**The carried-over log.** The report of 07:18 had no "[before restart]" lines for 07:00 to 07:12 because `EventTail`
+carried only the last 300 lines of the old process, and the last 300 of v0.1.984's were a burst of update-download notices
+(one per percent), codec lines and 07:12:29's play. It was not an update effect: an update kills the process the same way
+any other restart does. `EventTail` now also carries every line of the long-kept lane (the `queue` tag among them, up to
+1,000 and 12 hours) beside the last 300 ordinary lines, and update progress is logged every 10 percent, not every one.
+`Breadcrumbs.restore` also gave carried lines a sequence number above the live ones, so one from the same millisecond
+sorted after the new process's first line (`EventTailTest` failed once in three runs because of it); carried lines now sort
+before live ones. Tests: `PlayNowKeepsThePlaceTest`, `PlaceHowTest`, `EventTailTest`, `UpdateNoticesLoggingTest`,
+`DiagTest`.
+
+A different hazard, noted not fixed (it needs Dewi's call, because it changes what a tap before the queue loads does): a
+play that arrives before the saved queue has loaded (a share that cold-starts the app; the load takes ~1.5 s at 6,100
+entries) makes the loaded queue be discarded and then overwrites it in the store. It did not happen in this report (the
+queue was 6,123 long), and it is now logged as `… before the saved queue has loaded: the saved queue will be discarded`.
+
+## Amended 2026-11-29: a change arriving before the saved queue loads waits for the load and never overwrites the store
+
+Closing the cold-start hazard noted above. Dewi's queue sits around 6,123 entries and takes ~1.5 s to hydrate from Room;
+a shared link, shortcut or notification intent arriving during that window used to mutate the empty snapshot, persist a
+one-item queue over all 6,123 stored rows via `RoomQueueStore.save` (`DELETE + INSERT ALL`), and discard the loaded queue
+when it arrived.
+
+- **Wait, then apply on top (`QueueLoadGuard`).** Every queue change — suspending (`playNow`, `peek`, `playInsteadOfCurrent`,
+  `step`, `jumpTo`, `adoptCrossover`, `playAt`) and non-suspending (`enqueue`, `playNext`, `enqueueAll`, `playNextAll`,
+  `playAll`, `moveUp`, `addToGroup`, `remove`, `removeAt`, `restoreAt`, `removeGroup`, `reorder`, `move`, `clear`,
+  `shuffleUpNext`, `adoptFacts`, `restorePlace`, `restoreNextStack`, and `mutate` itself) — waits for the initial
+  `store.load()` to settle and applies in FIFO arrival order on top of the loaded queue. Persistence moves off
+  `_state.drop(1)` onto an explicit conflated channel triggered only by mutations after a clean load (which also removes
+  the unnecessary 6,123-row rewrite that hydration itself used to trigger).
+- **Visible while waiting.** Play requests (`playNow`, `playAll`, `peek`, `playInsteadOfCurrent`) immediately begin a
+  `Starting` attempt so the dock shows `⏳ Starting…`; waiting also tracks under `Operations` (`OperationKind.TASK`,
+  `⏳ Loading your queue`) on the app's progress strip.
+- **Bounded wait (10 s) and fail-closed persistence.** If the load throws or does not finish within 10 s, the waiting
+  change runs against an in-memory queue so playback still works, `QueueNotice.SavePaused` tells the user why (`⚠️`), and
+  **saving to `QueueStore` stays disabled for the session** (even if the slow load finishes later after in-memory changes
+  have already diverged). Every wait and every refused save logs with `dewidebug`:
+  `dewidebug waited Nms for the queue to load before applying <action> […]` and
+  `dewidebug refused to save queue after <action>: size=… current=… [reason=…]`.
+- **Store-side guard (`RoomQueueStore`).** `RoomQueueStore` tracks `@Volatile private var loaded = false`, set only after
+  `dao.all()` + mapping completes. `RoomQueueStore.save` refuses to call `dao.replaceAll` while `!loaded` and logs
+  `dewidebug refused to save queue to Room: size=… cursor=… [loaded=false]`. Explicit backup import uses
+  `QueueStore.replace`, which overwrites Room without unlocking ordinary `save`.
+- **Tests:** `ColdStartQueueLoadGuardTest` (`:app`, 8; all 6 initial guard tests failed red against unmodified code, e.g.
+  `must not overwrite the store while loading expected:<0> but was:<1>` and
+  `expected:<[q1, q2, next, q3, q4, q5, q6, q7, q8, q9, added]> but was:<[added]>`) and `RoomQueueStoreTest`
+  (`:core:database`, 4; both pre-load / post-failure save guards failed red with `expected:<0> but was:<1>`). At Dewi's
+  scale (~6,123 items) a cold-start share waits ~1.5 s behind `⏳ Starting…`, lands at `#place + 1`, and never wipes Room.

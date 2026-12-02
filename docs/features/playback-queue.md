@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Playback queue
@@ -26,7 +26,8 @@ item is removed, or it has been dragged behind the playing item. There is no ext
   item at once, straight after what is playing.
 - **Remembered across a restart** in a small preferences value (`stack_tail`, `stack_behind` in `totum_queue_place`), and
   on a Pi target in the deck's own saved state.
-- Logged: `dewidebug play-next: N item(s) [ids] at #i of size (anchor X | head: why) [place= playing= tail=]`.
+- Logged: `dewidebug play-next: N item(s) [ids] at #i of size (anchor X | head: why) [place= via <how the place was found>
+  playing= tail=]`.
 - Tests: `PlayNextStacksInOrderTest`, `PlayNextStacksOnThePhoneTest`, `PlayNextChainSurvivesARestartTest`,
   `TargetDeckPlayNextStackTest`.
 - Seen on `totum-api35` (27 Nov 2026): three single Play nexts sent one at a time through a debug broadcast
@@ -321,6 +322,58 @@ the album already queued) lost the place in `QueueSnapshot.removing` and landed 
 that changes group says `— leaves "A" for "B"`. Tests: `RemovingKeepsThePlaceTest` (`:core:data`),
 `ShufflingAnAlbumKeepsItsRunTogetherTest` (`:app`). At Dewi's scale (6,164 queued, 38 runs) the change is one `place`
 read per removal.
+
+## The place survives every play, and every play says where it went (2026-11-28)
+
+Report 20261128T071845 (v0.1.986): seven videos Dewi shared from the YouTube app landed at positions 1 to 7 of a 6,123-item
+queue whose place was about #78, so the debate he had queued next ended ~84 entries behind "now". The likeliest cause is
+the v0.1.984 bug in `QueueSnapshot.removing` (the place was dropped when the playing item's own entry was removed): playing
+the video that is already playing, as a share sent twice while the first resolves does, moved it to the head and made the
+head the place. 91b8d2bc fixed that in v0.1.986. It is likely, not proven: the log between 06:57 and 07:12 is in neither
+report ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28 amendment).
+
+- **A refused advance from a peek keeps the place.** `playAt` now puts the remembered place back with the cursor when an
+  automatic advance is refused and rolled back (it used to restore only the cursor, so offline after a peek lost the place).
+- **One line per play**: `dewidebug placed play-now <id>: N item(s) [ids] at #i of size, straight after <how> [place=#
+  cursor=#]`, from `inserted(run, action)` (Play now, a Pi target's Play now); Play next's line (`dewidebug play-next: …`)
+  carries `via <how>` too, and `playAll`'s `lands at` line carries it. `<how>` is `QueueSnapshot.placeHow`: "the playing
+  item at #n", "the remembered place X at #n", "the remembered place X is no longer queued, so the head of the queue" or
+  "no item is playing and no place is remembered, so the head of the queue". A play that went to the head now says why.
+- `restorePlace` logs when the remembered place is not in the queue any more, or was not restored because the cursor already
+  held the place; the pre-load discard hazard noted here on 28 Nov was fixed on 29 Nov (below).
+- **The carried-over log** (`[before restart]` lines) is the last 300 ordinary lines **plus every line of the long-kept lane**
+  (the `queue` tag among them: up to 1,000 lines, 12 hours), written every 10 s; update progress is logged every 10 percent
+  instead of every one (it had filled the 300). Lines the old process wrote in its last 10 s before an update killed it are
+  still lost.
+- Tests: `PlayNowKeepsThePlaceTest` (`:app`, 8: seven plays at #78 with a restored chain, across a restart, after a restored
+  place, the playing video played again, the refused advance, and the three log lines), `PlaceHowTest` (`:core:data`),
+  `EventTailTest`, `UpdateNoticesLoggingTest`, `DiagTest`. At Dewi's scale (6,123 queued) nothing here does more than one
+  `place` read and one log line per play.
+
+## Cold-start queue-load guard (2026-11-29)
+
+A change arriving before the saved queue has finished loading (~1.5 s at Dewi's ~6,123 items, e.g. a shared link,
+notification or home-screen shortcut cold-starting the app) waits for the load instead of discarding it and overwriting
+Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendment):
+
+- **Every mutation path waits** (`QueueLoadGuard`): suspending paths (`playNow`, `peek`, `playInsteadOfCurrent`, `step`,
+  `jumpTo`, `adoptCrossover`, `playAt`) suspend on `awaitLoad`, and non-suspending paths (`enqueue`, `playNext`,
+  `enqueueAll`, `playNextAll`, `playAll`, `moveUp`, `addToGroup`, `remove`, `removeAt`, `restoreAt`, `removeGroup`,
+  `reorder`, `move`, `clear`, `shuffleUpNext`, `adoptFacts`, `restorePlace`, `restoreNextStack`, and `mutate` itself)
+  queue in FIFO arrival order and drain onto the loaded snapshot.
+- **Visible while waiting:** plays immediately publish `⏳ Starting…` through `PlaybackQueue.starting`, and the wait is
+  tracked under `Operations` (`⏳ Loading your queue`) on the progress strip.
+- **Bounded at 10 s, fail-closed persistence:** if `store.load()` throws or times out after 10 s, changes apply in memory
+  only, `QueueNotice.SavePaused` shows a `⚠️` notice explaining why, and saving to `QueueStore` stays disabled (even if
+  the slow load finishes late).
+- **Store-side guard:** `RoomQueueStore.save` refuses `dao.replaceAll` until a `load()` has succeeded on that instance
+  and logs with `dewidebug`; `BackupService` uses explicit `QueueStore.replace` for backup imports.
+- **Logged:** `dewidebug waited Nms for the queue to load before applying <action> […]`,
+  `dewidebug refused to save queue after <action>: size=… current=… [reason=…]`, and
+  `dewidebug refused to save queue to Room: size=… cursor=… [loaded=false]`.
+- **Tests:** `ColdStartQueueLoadGuardTest` (`:app`, 8) and `RoomQueueStoreTest` (`:core:database`, 4). At Dewi's scale
+  (~6,123 items), hydration no longer triggers a redundant save-on-load, and a cold-start share waits ~1.5 s behind `⏳`
+  and lands right after the loaded place with every stored entry intact.
 
 ## Up next says what will be passed over (2026-11-27)
 

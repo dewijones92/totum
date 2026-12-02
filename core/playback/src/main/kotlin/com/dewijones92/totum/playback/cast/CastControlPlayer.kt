@@ -1,0 +1,581 @@
+package com.dewijones92.totum.playback.cast
+
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.C
+import androidx.media3.common.DeviceInfo
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.common.util.UnstableApi
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.SeekSteps
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+internal data class NearbyItemMeta(
+    val mediaId: String,
+    val title: String,
+    val durationMs: Long?,
+)
+
+internal data class CastControlSnapshot<T>(
+    val items: List<T>,
+    val index: Int,
+    val playbackState: Int,
+    val playWhenReady: Boolean,
+    val durationMs: Long?,
+    val volumePercent: Int?,
+    val supportsVolume: Boolean,
+    val failed: Boolean,
+)
+
+/**
+ * Pure-Kotlin driver behind [CastControlPlayer] so all state transitions, off-main-thread
+ * command dispatch, polling, volume refusal, and ended/lost handling are JVM-testable without
+ * an Android [Looper].
+ */
+@Suppress("TooManyFunctions", "LongParameterList")
+internal class CastControlBridge<T>(
+    private val itemMeta: (T) -> NearbyItemMeta,
+    private val urlFor: (T, CastControl) -> RoutedStream?,
+    private val onStateChanged: () -> Unit,
+    private val onLost: (reason: String) -> Unit,
+    private val onVolumeChanged: (Int?) -> Unit,
+    private val onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },
+    private val now: () -> Long = System::currentTimeMillis,
+    private val io: Executor = defaultIoExecutor(),
+    private val scheduler: ScheduledExecutorService? = defaultPollScheduler(),
+    private val pollIntervalMs: Long = POLL_INTERVAL_MS,
+) {
+    private val lock = Any()
+
+    private var activeControl: CastControl? = null
+    private var items: List<T> = emptyList()
+    private var index: Int = 0
+    private var prepared: Boolean = false
+    private var wantsToPlay: Boolean = false
+    private var askedMs: Long = 0L
+    private var reading: CastReading? = null
+    private var ended: Boolean = false
+    private var failed: Boolean = false
+    private var volumePercent: Int? = null
+    private var loadGeneration: Long = 0L
+    private var pollTask: ScheduledFuture<*>? = null
+
+    fun attach(control: CastControl) {
+        val previous: CastControl?
+        val initialVolume: Int?
+        synchronized(lock) {
+            cancelPollLocked()
+            previous = activeControl.takeIf { it !== control }
+            previous?.let { clearCallbacks(it) }
+            activeControl = control
+            reading = null
+            ended = false
+            failed = false
+            initialVolume = if (control.volumeRefusal() == null) control.volumePercent() else null
+            volumePercent = initialVolume
+        }
+        if (previous != null) {
+            io.execute {
+                runCatching { previous.stop() }
+                runCatching { previous.release() }
+            }
+        }
+        control.onEnded = { didFail -> handleEnded(control, didFail) }
+        control.onLost = { reason -> handleLost(control, reason) }
+        Diag.log(
+            TAG,
+            "dewidebug CastControlBridge attached format=${control.format} model=${control.model ?: "?"} " +
+                "volume=$initialVolume volumeRefusal=${control.volumeRefusal() ?: "none"}",
+        )
+        onVolumeChanged(initialVolume)
+        onStateChanged()
+    }
+
+    fun detach(stopAndRelease: Boolean = true) {
+        val old: CastControl?
+        synchronized(lock) {
+            cancelPollLocked()
+            old = activeControl
+            activeControl = null
+            reading = null
+            ended = false
+            failed = false
+            prepared = false
+            volumePercent = null
+            loadGeneration++
+        }
+        if (old != null) {
+            clearCallbacks(old)
+            if (stopAndRelease) {
+                io.execute {
+                    runCatching { old.stop() }
+                    runCatching { old.release() }
+                }
+            }
+        }
+        onVolumeChanged(null)
+        onStateChanged()
+    }
+
+    fun setMediaItems(newItems: List<T>, startIndex: Int, startPositionMs: Long) {
+        val shouldLoad: Boolean
+        synchronized(lock) {
+            items = newItems.toList()
+            index = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            askedMs = startPositionMs.coerceAtLeast(0L)
+            reading = null
+            ended = false
+            failed = false
+            shouldLoad = prepared
+        }
+        if (shouldLoad) loadCurrent() else onStateChanged()
+    }
+
+    fun prepare() {
+        synchronized(lock) {
+            prepared = true
+            ended = false
+            failed = false
+        }
+        loadCurrent()
+    }
+
+    fun setPlayWhenReady(playWhenReady: Boolean) {
+        val controlToTell: CastControl?
+        synchronized(lock) {
+            wantsToPlay = playWhenReady
+            controlToTell = activeControl.takeIf { prepared }
+        }
+        if (controlToTell != null) {
+            io.execute {
+                Diag.log(TAG, "dewidebug nearby pause(${!playWhenReady})")
+                runCatching { controlToTell.pause(!playWhenReady) }
+                    .onFailure { Diag.warn(TAG, "dewidebug nearby pause(${!playWhenReady}) failed: ${it.message}") }
+            }
+        }
+        onStateChanged()
+    }
+
+    fun seek(mediaItemIndex: Int, positionMs: Long) {
+        val targetPos = positionMs.coerceAtLeast(0L)
+        val switchedItem: Boolean
+        val controlToSeek: CastControl?
+        synchronized(lock) {
+            askedMs = targetPos
+            reading = null
+            ended = false
+            failed = false
+            if (mediaItemIndex != index && mediaItemIndex in items.indices) {
+                index = mediaItemIndex
+                switchedItem = true
+                controlToSeek = null
+            } else {
+                switchedItem = false
+                controlToSeek = activeControl
+            }
+        }
+        if (switchedItem) {
+            loadCurrent()
+        } else if (controlToSeek != null) {
+            io.execute {
+                Diag.log(TAG, "dewidebug nearby seek(${targetPos}ms)")
+                runCatching { controlToSeek.seek(targetPos) }
+                    .onFailure { Diag.warn(TAG, "dewidebug nearby seek(${targetPos}ms) failed: ${it.message}") }
+            }
+            onStateChanged()
+        } else {
+            onStateChanged()
+        }
+    }
+
+    fun setVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, MAX_VOLUME)
+        val control = synchronized(lock) { activeControl } ?: return
+        val refusal = control.volumeRefusal()
+        if (refusal != null) {
+            Diag.log(TAG, "dewidebug nearby volume $clamped% ignored: $refusal")
+            return
+        }
+        synchronized(lock) { volumePercent = clamped }
+        onVolumeChanged(clamped)
+        onStateChanged()
+        io.execute {
+            Diag.log(TAG, "dewidebug nearby volume($clamped%)")
+            runCatching { control.volume(clamped) }
+                .onFailure { Diag.warn(TAG, "dewidebug nearby volume($clamped%) failed: ${it.message}") }
+        }
+    }
+
+    fun stop() {
+        val controlToStop: CastControl?
+        synchronized(lock) {
+            cancelPollLocked()
+            prepared = false
+            reading = null
+            ended = false
+            failed = false
+            loadGeneration++
+            controlToStop = activeControl
+        }
+        if (controlToStop != null) {
+            io.execute {
+                Diag.log(TAG, "dewidebug nearby stop()")
+                runCatching { controlToStop.stop() }
+                    .onFailure { Diag.warn(TAG, "dewidebug nearby stop() failed: ${it.message}") }
+            }
+        }
+        onStateChanged()
+    }
+
+    fun release() {
+        detach(stopAndRelease = true)
+    }
+
+    fun shutdown() {
+        detach(stopAndRelease = true)
+        scheduler?.shutdownNow()
+        (io as? ExecutorService)?.shutdownNow()
+    }
+
+    fun pollOnce() {
+        val control = synchronized(lock) {
+            if (!prepared) return
+            activeControl
+        } ?: return
+        val latest = control.reading()
+        val vol = if (control.volumeRefusal() == null) control.volumePercent() else null
+        var volumeUpdated = false
+        synchronized(lock) {
+            if (activeControl !== control || !prepared) return
+            reading = latest
+            if (vol != null && vol != volumePercent) {
+                volumePercent = vol
+                volumeUpdated = true
+            }
+        }
+        if (volumeUpdated) onVolumeChanged(vol)
+        onStateChanged()
+    }
+
+    fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
+        val current = items.getOrNull(index)
+        val state = when {
+            !prepared || current == null -> Player.STATE_IDLE
+            ended -> Player.STATE_ENDED
+            reading == null -> Player.STATE_BUFFERING
+            else -> Player.STATE_READY
+        }
+        val duration = reading?.durationMs?.takeIf { it > 0 }
+            ?: current?.let { itemMeta(it).durationMs }?.takeIf { it > 0 }
+        val control = activeControl
+        val supportsVol = control != null && control.volumeRefusal() == null && volumePercent != null
+        CastControlSnapshot(
+            items = items,
+            index = index,
+            playbackState = state,
+            playWhenReady = wantsToPlay,
+            durationMs = duration,
+            volumePercent = volumePercent,
+            supportsVolume = supportsVol,
+            failed = failed,
+        )
+    }
+
+    fun positionNow(): Long = synchronized(lock) {
+        val latest = reading ?: return askedMs
+        latest.positionAt(now()).coerceAtLeast(0L)
+    }
+
+    private fun loadCurrent() {
+        val item: T
+        val control: CastControl
+        val startAtMs: Long
+        val shouldPause: Boolean
+        val generation: Long
+        synchronized(lock) {
+            item = items.getOrNull(index) ?: return
+            control = activeControl ?: return
+            startAtMs = askedMs
+            shouldPause = !wantsToPlay
+            reading = null
+            ended = false
+            failed = false
+            generation = ++loadGeneration
+            startPollLocked()
+        }
+        val meta = itemMeta(item)
+        onStateChanged()
+        io.execute {
+            val stream = urlFor(item, control)
+            if (stream == null) {
+                Diag.warn(
+                    TAG,
+                    "dewidebug nearby load aborted for ${meta.mediaId}: no routable stream URL " +
+                        "(format=${control.format}, not on Wi-Fi or unsupported)",
+                )
+                markFailed(control, generation, meta.mediaId, "no reachable stream address")
+                return@execute
+            }
+            val mime = CastFormat.mimeOf(stream.url, control.format)
+            Diag.log(
+                TAG,
+                "dewidebug nearby load \"${meta.title}\" (${meta.mediaId}) format=${control.format} " +
+                    "mime=$mime direct=${stream.direct} startAtMs=$startAtMs wantsToPlay=${!shouldPause}",
+            )
+            val result = runCatching { control.load(stream.url, mime, meta.title, startAtMs) }
+            if (result.isFailure) {
+                val err = result.exceptionOrNull()?.message ?: "load failed"
+                Diag.warn(TAG, "dewidebug nearby load failed for ${meta.mediaId}: $err", result.exceptionOrNull())
+                markFailed(control, generation, meta.mediaId, err)
+                return@execute
+            }
+            val pauseNow = synchronized(lock) {
+                activeControl === control && loadGeneration == generation && !wantsToPlay
+            }
+            if (pauseNow) {
+                Diag.log(TAG, "dewidebug nearby pausing immediately after load (playWhenReady=false)")
+                runCatching { control.pause(true) }
+            }
+        }
+    }
+
+    private fun markFailed(control: CastControl, generation: Long, mediaId: String, reason: String) {
+        val stillCurrent = synchronized(lock) {
+            if (activeControl !== control || loadGeneration != generation) return
+            cancelPollLocked()
+            ended = true
+            failed = true
+            true
+        }
+        if (stillCurrent) {
+            onLoadFailed(mediaId, reason)
+            onStateChanged()
+        }
+    }
+
+    private fun handleEnded(control: CastControl, didFail: Boolean) {
+        val currentId: String?
+        synchronized(lock) {
+            if (activeControl !== control) return
+            cancelPollLocked()
+            ended = true
+            failed = didFail
+            currentId = items.getOrNull(index)?.let { itemMeta(it).mediaId }
+        }
+        Diag.log(TAG, "dewidebug nearby onEnded item=${currentId ?: "?"} failed=$didFail")
+        if (didFail && currentId != null) {
+            onLoadFailed(currentId, "the receiver stopped with an error")
+        }
+        onStateChanged()
+    }
+
+    private fun handleLost(control: CastControl, reason: String) {
+        synchronized(lock) {
+            if (activeControl !== control) return
+            cancelPollLocked()
+            activeControl = null
+            reading = null
+            prepared = false
+            ended = false
+            failed = false
+            volumePercent = null
+            loadGeneration++
+        }
+        clearCallbacks(control)
+        Diag.warn(TAG, "dewidebug nearby onLost: $reason")
+        onVolumeChanged(null)
+        onStateChanged()
+        onLost(reason)
+    }
+
+    private fun startPollLocked() {
+        cancelPollLocked()
+        val exec = scheduler ?: return
+        pollTask = exec.scheduleWithFixedDelay(
+            { runCatching { pollOnce() } },
+            pollIntervalMs,
+            pollIntervalMs,
+            TimeUnit.MILLISECONDS,
+        )
+    }
+
+    private fun cancelPollLocked() {
+        pollTask?.cancel(false)
+        pollTask = null
+    }
+
+    private fun clearCallbacks(control: CastControl) {
+        control.onEnded = {}
+        control.onLost = {}
+    }
+
+    companion object {
+        const val TAG: String = "nearby-cast"
+        const val POLL_INTERVAL_MS: Long = 1_000L
+        const val MAX_VOLUME: Int = 100
+
+        private fun defaultIoExecutor(): ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "nearby-cast-io").apply { isDaemon = true }
+        }
+
+        private fun defaultPollScheduler(): ScheduledExecutorService =
+            Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "nearby-cast-poll").apply { isDaemon = true }
+            }
+    }
+}
+
+/**
+ * Media3 [SimpleBasePlayer] driving ANY `:core:cast` [CastControl] (`DlnaControl`, `AirPlayControl`).
+ * Wrapped in [TimeMappedCastPlayer] by [NearbyCastSession] just like [ScreenPlayer].
+ */
+@Suppress("TooManyFunctions")
+@UnstableApi
+internal class CastControlPlayer(
+    urlFor: (MediaItem, CastControl) -> RoutedStream?,
+    onLost: (reason: String) -> Unit,
+    onVolumeChanged: (Int?) -> Unit,
+    onLoadFailed: (mediaId: String, reason: String) -> Unit = { _, _ -> },
+    now: () -> Long = System::currentTimeMillis,
+) : SimpleBasePlayer(Looper.getMainLooper()) {
+
+    private val main = Handler(Looper.getMainLooper())
+    private var parameters = PlaybackParameters.DEFAULT
+    private var tracks = TrackSelectionParameters.DEFAULT
+
+    private val bridge = CastControlBridge(
+        itemMeta = { item ->
+            NearbyItemMeta(
+                mediaId = item.mediaId.ifBlank { "nearby" },
+                title = item.mediaMetadata.title?.toString().orEmpty(),
+                durationMs = item.mediaMetadata.durationMs,
+            )
+        },
+        urlFor = urlFor,
+        onStateChanged = { main.post { invalidateState() } },
+        onLost = { reason -> main.post { onLost(reason) } },
+        onVolumeChanged = onVolumeChanged,
+        onLoadFailed = onLoadFailed,
+        now = now,
+    )
+
+    fun attach(control: CastControl) = bridge.attach(control)
+
+    fun detach(stopAndRelease: Boolean = true) = bridge.detach(stopAndRelease)
+
+    fun setVolume(percent: Int) = bridge.setVolume(percent)
+
+    fun shutdown() = bridge.shutdown()
+
+    override fun getState(): State {
+        val snap = bridge.snapshot()
+        val current = snap.items.getOrNull(snap.index)
+        val commands = nearbyCommands(snap.supportsVolume)
+        val deviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
+            .setMaxVolume(if (snap.supportsVolume) CastControlBridge.MAX_VOLUME else 0)
+            .build()
+        val builder = State.Builder()
+            .setAvailableCommands(commands)
+            .setDeviceInfo(deviceInfo)
+            .setDeviceVolume(snap.volumePercent ?: 0)
+            .setSeekBackIncrementMs(SeekSteps.BACK_MS)
+            .setSeekForwardIncrementMs(SeekSteps.FORWARD_MS)
+            .setPlayWhenReady(snap.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlaybackParameters(parameters)
+            .setTrackSelectionParameters(tracks)
+            .setPlaybackState(snap.playbackState)
+        if (current != null) {
+            builder.setPlaylist(
+                snap.items.mapIndexed { i, item ->
+                    val durMs = if (i == snap.index) snap.durationMs else item.mediaMetadata.durationMs
+                    MediaItemData.Builder(item.mediaId.ifBlank { "nearby-$i" })
+                        .setMediaItem(item)
+                        .setDurationUs(durMs?.times(MICROS_PER_MS) ?: C.TIME_UNSET)
+                        .build()
+                },
+            )
+                .setCurrentMediaItemIndex(snap.index)
+                .setContentPositionMs(PositionSupplier { bridge.positionNow() })
+        }
+        return builder.build()
+    }
+
+    override fun handleSetMediaItems(
+        mediaItems: MutableList<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<*> {
+        val pos = startPositionMs.takeIf { it != C.TIME_UNSET } ?: 0L
+        bridge.setMediaItems(mediaItems, startIndex, pos)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handlePrepare(): ListenableFuture<*> {
+        bridge.prepare()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        bridge.setPlayWhenReady(playWhenReady)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        val pos = positionMs.takeIf { it != C.TIME_UNSET } ?: 0L
+        bridge.seek(mediaItemIndex, pos)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
+        parameters = playbackParameters
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetTrackSelectionParameters(
+        trackSelectionParameters: TrackSelectionParameters,
+    ): ListenableFuture<*> {
+        tracks = trackSelectionParameters
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
+        bridge.setVolume(deviceVolume)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleStop(): ListenableFuture<*> {
+        bridge.stop()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleRelease(): ListenableFuture<*> {
+        bridge.release()
+        return Futures.immediateVoidFuture()
+    }
+
+    private companion object {
+        const val MICROS_PER_MS = 1_000L
+    }
+}
+
+@UnstableApi
+private fun nearbyCommands(supportsVolume: Boolean): Player.Commands = Player.Commands.Builder().apply {
+    SCREEN_COMMAND_IDS.forEach(::add)
+    if (supportsVolume) {
+        add(Player.COMMAND_GET_DEVICE_VOLUME)
+        add(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
+    }
+}.build()

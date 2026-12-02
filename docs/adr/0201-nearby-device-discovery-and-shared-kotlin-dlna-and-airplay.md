@@ -1,0 +1,100 @@
+---
+title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
+kind: adr
+status: accepted
+updated: 2026-12-01
+---
+
+# 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
+
+- Status: Accepted
+- Date: 2026-12-01
+- Builds on: [ADR 68](0068-cast-a-stream-the-phone-serves.md), [ADR 119](0119-cast-and-sound-code-shared-with-the-pi.md)
+  (cast and sound shared with the Pi), [ADR 156](0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md)
+  (one casting brain), [ADR 169](0169-play-on-is-a-choice-that-remembers-the-last-device.md) (Play on…),
+  [ADR 170](0170-a-browser-is-a-target-the-pi-plays-to-found-by-opening-its-address.md) (`CastControl`),
+  [ADR 174](0174-dlna-and-airplay-are-more-controls-behind-the-one-cast-player.md) (DLNA & AirPlay),
+  [ADR 175](0175-dlna-airplay-and-kodi-carry-the-picture-over-the-one-stream-servers-hls.md) (HLS video),
+  [ADR 182](0182-a-friends-chromecast-fetches-home-items-from-the-home-server-by-a-session-link.md)
+  (`/cast-out` away-from-home public route)
+
+## Context
+
+Until now, Chromecast discovery worked on any Wi-Fi network from the phone (via Android `MediaRouter`), while DLNA
+and AirPlay lived only on the home Pi behind static IP environment variables (`TOTUM_DLNA_TARGETS`,
+`TOTUM_AIRPLAY_TARGETS`) and `airplay_helper.py` (`pyatv`). Opening **Play on…** at home would not spot a new
+DLNA or AirPlay device on the Wi-Fi, and opening it at a friend's house could neither see nor drive a friend's
+AirPlay TV, Apple TV or DLNA/Kodi player.
+
+Packing `pyatv` into Chaquopy on Android was weighed and rejected: `pyatv` pulls in `cryptography` (Rust),
+`pydantic` (Rust), `miniaudio` (C), `chacha20poly1305-reuseable` (Cython), and `aiohttp` (C), whereas Totum uses
+only HAP pairing/verify, RTSP, binary plists, and AirPlay v1/v2 URL control. Meanwhile `DlnaControl` and `Upnp`
+were already pure Kotlin in `:cli` with zero CLI dependencies.
+
+## Decision
+
+- **Keep it strictly ONE BRAIN & DRY in `:core:cast` (no second implementation, zero new third-party dependencies).**
+  - Lifted `CastControl`, `CastReading`, `CastTrack`, `RendererWatch`, `Upnp`, and `DlnaControl` out of `:cli` into
+    `:core:cast` (`com.dewijones92.totum.playback.cast.control`), so phone and Pi run the exact same DLNA code.
+  - Added `DiscoveredDevice`, `DiscoveredProtocol` (`CHROMECAST`, `DLNA`, `AIRPLAY`), `AirPlayFeatures`
+    (zero-padding-safe feature word parser + HAP pairing flags check), `SsdpDiscovery` (`M-SEARCH` to
+    `239.255.255.250:1900`), and `NearbyDeduplicator` in `:core:cast` (`…cast.discovery`).
+    - When at home, `NearbyDeduplicator` excludes configured home Pi hosts and normalized home labels so the Pi's
+      targets never appear twice in **Play on…**.
+    - Multi-protocol TVs on the same IP collapse to one entry (`CHROMECAST > AIRPLAY > DLNA`).
+  - Built a pure-Kotlin AirPlay v1 + v2 + HAP client in `:core:cast` (`…cast.airplay`) using JVM 17 / Android API 33
+    standard libraries (`ChaCha20-Poly1305` JCA `Cipher`, `SHA-512`, `HmacSHA512`, `BigInteger`):
+    - `Bplist` (binary plist encoder/decoder + XML plist fallback for v1 `playback-info`).
+    - `Tlv8` (HAP TLV8 codec with >255-byte chunk splitting/reassembly).
+    - `AirPlayCrypto` (RFC 7748 X25519, RFC 8032 Ed25519, RFC 5054 3072-bit SRP-6a for `Pair-Setup`, HKDF-SHA-512,
+      8-byte/ASCII HAP nonce ChaCha20-Poly1305).
+    - `HapCredentials` using pyatv's exact 4-part colon-separated hex format (`ltpk:ltsk:atvId:clientId`),
+      redacted in `toString()`.
+    - `AirPlayPairingSession` (`/pair-pin-start` + `/pair-setup` M1–M6) and `HapTransport` + `HapEventChannel`
+      (`/pair-verify` M1–M4 + 1024-byte-chunked HAP encrypted RTSP + event channel).
+    - `AirPlayControl : CastControl` implementing both Video v2 (`SETUP` type 130 `RCS-2`, `insertPlayQueueItem`,
+      `setRate`, `playbackInfo` polling, `seek`, `itemPlayedToEnd`) and Video v1 (`/play`, `/playback-info`, `/rate`,
+      `/scrub`).
+- **One away-from-home stream route for every nearby TV.**
+  - Extended `CastOutStart` (backward-compatible default `format = "DASH"`, ADR 158) and `PublicCastRoute`
+    (`PublicCastAudience.NEARBY_TV`, explicit `CastFormat.HLS`) so home-only Jellyfin, torrent, and Pi-file items
+    played to a friend's DLNA or AirPlay TV stream straight from the Pi over `/cast-out/<token>/hls.m3u8` without
+    pulling bytes through phone mobile data (`CastStreams.urlForNearby`). YouTube, podcasts, and files on the phone
+    use the phone's `CastStreamServer` (`hls.m3u8`) with skip-silence and boost.
+- **One player adapter in `:core:playback`.**
+  - `CastControlPlayer` (`SimpleBasePlayer` wrapped in `TimeMappedCastPlayer`) and `NearbyCastSession` drive any
+    `CastControl` (`DlnaControl` or `AirPlayControl`) off the main thread in `PlaybackService`, reusing `CastStatus`,
+    `CastStrip` (including DLNA volume slider and `📱 Back to phone`), and Media3's session/notification.
+- **Smooth, battery-safe native discovery & in-app pairing in `:app`.**
+  - `AndroidNearbyScanner` scans `MediaRouter` (Chromecast), `NsdManager` (`_airplay._tcp`, API 33+
+    `ServiceInfoCallback` + DNS-SD `resolveService` fallback), and `SsdpDiscovery` (inside
+    `WifiManager.MulticastLock` ref-counted `false`, `CHANGE_WIFI_MULTICAST_STATE`) **only while collected**
+    (`SharingStarted.WhileSubscribed(3_000)`).
+  - `SharedPrefsAirPlayCredentialStore` stores `HapCredentials` privately per `deviceId` (never logged) so a TV PIN
+    is entered once via `AirPlayPinDialog`.
+  - `PlayOnRow`, `PlayOnSheetAction`, and `MoreDevices` in `TargetChips` always list **📡 Nearby on this Wi-Fi**
+    with protocol hints (`Chromecast`, `DLNA`, `AirPlay`, `AirPlay · Pair with PIN`) even when `targets.available == false`
+    or away from home when home is unreachable.
+- **Pi wake-grace retry (`server/totum-cli/airplay_helper.py`).**
+  - `PyatvDevice.open()` retries `pyatv.scan` once after 2 s when the first scan after WoL returns empty before the
+    TV's AirPlay daemon advertises.
+
+## Consequences & Verification
+
+- **Verified live against Dewi's real LG OLED65C24LA (`192.168.0.219`, 2026-12-01, volume held at 2%)**:
+  - `AirPlayControl` parsed existing `pyatv` 4-part `HapCredentials`, completed HAP `pair-verify`, opened v2 `streamID=1`,
+    played Apple fMP4 HLS (`0 → 5050 ms`, `dur=600000 ms`), paused (`playing=false pos=6133 ms`), resumed (`playing=true`),
+    sought to `120 s` (`pos=121233 ms`), and released cleanly — 100% pure Kotlin, zero Python on the phone.
+- **Automated tests**:
+  - `:core:cast` unit tests: RFC 7748 X25519 vectors, RFC 8032 Ed25519 vectors, SRP-6a + HKDF + ChaCha20-Poly1305,
+    `Bplist`, `Tlv8`, `HapCredentials`, full `AirPlayPairingSession` + `HapTransport` + `AirPlayControl` v1 & v2
+    lifecycle against in-process `FakeAirPlayServer`, `SsdpDiscovery` against loopback UDP + `FakeRenderer`,
+    `NearbyDeduplicator`, `AirPlayFeatures`, `UpnpTest`, `DlnaControlTest`, and `/cast-out` HLS in `PublicCastRouteTest`
+    & `CastOutEndToEndTest`.
+  - `:core:playback` `CastControlPlayerTest`; `:app` `NearbyDeviceControllerTest`, `AirPlayCredentialStoreTest`;
+    `server/totum-cli/airplay_helper_test.py` `WakeGraceRetryTest`.
+- **Future cleanup option**: the Pi's `airplay_helper.py` keeps working unchanged (and now has the wake-grace retry),
+  and whenever convenient the Pi's `CastDevices` can also switch to `AirPlayControl` from `:core:cast` and retire
+  `pyatv`, `srptools`, and the two upstream patches.
+- **Not yet verified on a physical Android phone**: `NsdManager` / `MulticastLock` discovery and `AirPlayPinDialog`
+  live on Pixel 7 / away at a friend's Wi-Fi (awaiting release install).

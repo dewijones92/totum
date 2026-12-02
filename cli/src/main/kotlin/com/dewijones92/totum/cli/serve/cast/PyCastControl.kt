@@ -1,40 +1,14 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.playback.cast.CastFormat
+import com.dewijones92.totum.playback.cast.control.CastControl
+import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.CastTrack
 import kotlinx.coroutines.delay
 import java.io.BufferedWriter
 import java.io.IOException
 import kotlin.concurrent.thread
-
-@Suppress("TooManyFunctions")
-internal interface CastControl {
-    fun load(url: String, contentType: String, title: String, startAtMs: Long)
-    fun pause(paused: Boolean)
-    fun seek(positionMs: Long)
-    fun volume(percent: Int)
-    fun volumeRefusal(): String? = null
-    fun volumePercent(): Int?
-    fun stop()
-    fun release()
-    fun reading(): CastReading?
-    var onEnded: (failed: Boolean) -> Unit
-    var onLost: (reason: String) -> Unit
-    suspend fun reachable(): Boolean
-    val whyUnreachable: String? get() = null
-    val model: String? get() = null
-    val screen: CastScreen? get() = null
-    val keepsAddressesPrivate: Boolean get() = false
-    val format: CastFormat get() = CastFormat.DASH
-    val showsPictures: Boolean get() = true
-    fun captions(trackId: Int?) = Unit
-    val captionTracks: List<CastTrack> get() = emptyList()
-    val activeCaption: Int? get() = null
-    var onTracks: () -> Unit
-        get() = {}
-        set(value) {}
-}
 
 @Suppress("TooManyFunctions")
 internal class PyCastControl(

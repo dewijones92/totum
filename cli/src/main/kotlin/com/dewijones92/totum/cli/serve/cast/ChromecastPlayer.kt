@@ -14,6 +14,7 @@ import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.soundOnly
 import kotlin.concurrent.thread
 

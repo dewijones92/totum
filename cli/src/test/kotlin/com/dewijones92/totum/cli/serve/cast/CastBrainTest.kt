@@ -11,6 +11,7 @@ import com.dewijones92.totum.playback.cast.DashManifest
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.StreamLayouts
 import com.dewijones92.totum.playback.cast.Upstream
+import com.dewijones92.totum.playback.cast.control.CastReading
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

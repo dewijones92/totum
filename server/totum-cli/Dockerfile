@@ -41,12 +41,14 @@ CMD ["/opt/totum/bin/totum", "ai-serve", "--port=8780"]
 FROM cli AS fetch
 
 COPY requirements.txt /tmp/requirements.txt
+COPY patches /opt/totum/patches
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv mpv bluez pulseaudio-utils systemd adb \
+ && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv mpv bluez pulseaudio-utils systemd adb patch \
  && rm -rf /var/lib/apt/lists/* \
  && python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt "yt-dlp[default]" \
+ && sh /opt/totum/patches/apply.sh /opt/venv/bin/python \
  && chown -R totum:totum /opt/venv
 
 COPY chromecast_helper.py /opt/totum/chromecast_helper.py
