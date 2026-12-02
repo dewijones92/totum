@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Testing
@@ -1304,3 +1304,18 @@ changed; none runs a second listener on `bind(0)` before the first binds.
 - **`:core:playback`**: `CastControlPlayerTest` (load, `CastReading` state/extrapolated position mapping, pause/resume, seek, DLNA volume, lost-connection recovery).
 - **`:app`**: `NearbyDeviceControllerTest` (Chromecast route selection, DLNA direct connect, paired vs unpaired AirPlay, PIN submit/retry/cancel, play item on nearby), `AirPlayCredentialStoreTest` (redacted logs, round-trip persistence).
 - **`server/totum-cli/airplay_helper_test.py`**: `WakeGraceRetryTest` (2 tests, seen red before the retry loop was added: transient empty first scan retries once and connects; persistent empty scan fails after `SCAN_ATTEMPTS`). **Not run on a physical phone**: `NsdManager`/`MulticastLock` Wi-Fi discovery and `AirPlayPinDialog` awaiting Pixel 7 install.
+
+## One safe XML parser on Android's Harmony parser (2026-12-02, ADR 201 amended)
+
+- **`:lib:common`** `SafeXmlTest` (12): an ordinary document parses on the JDK parser and on `HarmonyLikeDocumentBuilderFactory` (a test
+  fixture whose `setFeature` throws `ParserConfigurationException` and whose `setXIncludeAware` throws, installed through the
+  `javax.xml.parsers.DocumentBuilderFactory` system property, so production code needs no seam); the refused toggles are counted per
+  feature and logged once, naming the caller; a DOCTYPE or ENTITY is refused with and without the toggles; a refusal is a
+  `SAXException`; `DECLARATION_ONLY` allows Apple's bare plist DOCTYPE and refuses an ENTITY, an internal subset and
+  ELEMENT/ATTLIST/NOTATION; UTF-16 text is refused; the refusal line names caller, reason and size and never the document;
+  namespace awareness is the caller's choice.
+- **`:core:cast`** `BplistTest` (2 new) and `UpnpTest` (now on the shared fixture): an XML plist decodes on the Harmony-like parser and
+  an XML plist declaring an ENTITY is refused. Seen failing first against the old `Bplist`:
+  `javax.xml.parsers.ParserConfigurationException: http://javax.xml.XMLConstants/feature/secure-processing` (the production
+  crash of 0.1.1009) and `expected org.xml.sax.SAXException to be thrown, but nothing was thrown` (the declared entity parsed).
+  **Not run on the real Pixel 7 or the Android runtime**: the fixture imitates the two behaviours in the crash report only.
