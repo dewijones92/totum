@@ -1,0 +1,2917 @@
+{
+ "about": "Copyright-free synthetic corpus. Written by tools/formats/corpus.py; do not edit by hand.",
+ "seconds": 20,
+ "sound": "A steady tone, replaced for 200 ms at the start of every second by a tone an octave higher. Left 440 Hz, right 523 Hz (x1.5 for the Welsh track, x2 for the French one).",
+ "files": [
+  {
+   "id": "c-mp4-faststart",
+   "file": "c-mp4-faststart.mp4",
+   "group": "container",
+   "why": "An ordinary MP4: moov first, H.264 and AAC. Every phone, TV and browser plays it.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "c-mkv",
+   "file": "c-mkv.mkv",
+   "group": "container",
+   "why": "The same in Matroska, the container of most torrents.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "has_cues": true
+    }
+   }
+  },
+  {
+   "id": "c-mov",
+   "file": "c-mov.mov",
+   "group": "container",
+   "why": "QuickTime, as an iPhone or a screen recorder writes it.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "last"
+    }
+   }
+  },
+  {
+   "id": "c-ts",
+   "file": "c-ts.ts",
+   "group": "container",
+   "why": "MPEG transport stream with ADTS AAC: HLS segments, set-top box recordings.",
+   "tags": [],
+   "expect": {
+    "format": "mpegts",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-ts-cbr",
+   "file": "c-ts-cbr.ts",
+   "group": "container",
+   "why": "The same transport stream written the way a broadcast recorder does: constant bitrate with stuffing, PCR every 20 ms, PAT and PMT repeated. Tells a bad ffmpeg mux from a player that cannot read TS.",
+   "tags": [],
+   "expect": {
+    "format": "mpegts",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-ts-ac3",
+   "file": "c-ts-ac3.ts",
+   "group": "container",
+   "why": "Broadcast recording: transport stream with Dolby Digital sound.",
+   "tags": [],
+   "expect": {
+    "format": "mpegts",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-m2ts",
+   "file": "c-m2ts.m2ts",
+   "group": "container",
+   "why": "A Blu-ray stream file: 192-byte transport packets, Dolby Digital 5.1.",
+   "tags": [],
+   "expect": {
+    "format": "mpegts",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-flv",
+   "file": "c-flv.flv",
+   "group": "container",
+   "why": "Flash video, still found in old collections.",
+   "tags": [],
+   "expect": {
+    "format": "flv",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-3gp",
+   "file": "c-3gp.3gp",
+   "group": "container",
+   "why": "3GP, in the app's own list of video extensions.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "last"
+    }
+   }
+  },
+  {
+   "id": "c-avi-xvid-mp3",
+   "file": "c-avi-xvid-mp3.avi",
+   "group": "container",
+   "why": "The classic XviD + MP3 AVI (ADR 87 repaired MP3 cut across frames, but not this clean one).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "avi",
+    "duration_s": 20,
+    "video": {
+     "codec": "mpeg4",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Advanced Simple Profile"
+    },
+    "audio": [
+     {
+      "codec": "mp3",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-avi-xvid-ac3",
+   "file": "c-avi-xvid-ac3.avi",
+   "group": "container",
+   "why": "XviD with Dolby Digital 5.1 in AVI, a common early-2000s rip.",
+   "tags": [],
+   "expect": {
+    "format": "avi",
+    "duration_s": 20,
+    "video": {
+     "codec": "mpeg4",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Advanced Simple Profile"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-wmv",
+   "file": "c-wmv.wmv",
+   "group": "container",
+   "why": "Windows Media (ASF): no Media3 extractor, not in the app's video extension list.",
+   "tags": [],
+   "expect": {
+    "format": "asf",
+    "duration_s": 20,
+    "video": {
+     "codec": "wmv2",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false
+    },
+    "audio": [
+     {
+      "codec": "wmav2",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-mpg",
+   "file": "c-mpg.mpg",
+   "group": "container",
+   "why": "MPEG-2 program stream, a DVD rip or a camcorder.",
+   "tags": [],
+   "expect": {
+    "format": "mpeg",
+    "duration_s": 20,
+    "video": {
+     "codec": "mpeg2video",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "mp2",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-webm-vp9-opus",
+   "file": "c-webm-vp9-opus.webm",
+   "group": "container",
+   "why": "What YouTube serves as WebM, and what a yt-dlp download is.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska,webm",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp9",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Profile 0"
+    },
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "c-webm-vp8-vorbis",
+   "file": "c-webm-vp8-vorbis.webm",
+   "group": "container",
+   "why": "Old YouTube and WebRTC recordings.",
+   "tags": [],
+   "expect": {
+    "format": "matroska,webm",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp8",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false
+    },
+    "audio": [
+     {
+      "codec": "vorbis",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-h264-high-1080-mkv",
+   "file": "v-h264-high-1080-mkv.mkv",
+   "group": "video",
+   "why": "H.264 High 8-bit 1080p, the most common torrent and YouTube video.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-h264-high-1080-mp4",
+   "file": "v-h264-high-1080-mp4.mp4",
+   "group": "video",
+   "why": "The same in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "v-h264-hi10p-1080",
+   "file": "v-h264-hi10p-1080.mkv",
+   "group": "video",
+   "why": "H.264 High 10 (Hi10P), the 10-bit H.264 of anime releases; most phone decoders refuse it.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High 10"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-hevc-main-1080-mkv",
+   "file": "v-hevc-main-1080-mkv.mkv",
+   "group": "video",
+   "why": "HEVC Main 8-bit 1080p: x265 releases.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-hevc-main-1080-mp4",
+   "file": "v-hevc-main-1080-mp4.mp4",
+   "group": "video",
+   "why": "HEVC 8-bit in MP4 tagged hvc1, as phones and Apple tools write it.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "v-hevc-main10-1080-mkv",
+   "file": "v-hevc-main10-1080-mkv.mkv",
+   "group": "video",
+   "why": "HEVC Main10 1080p: the x265 10-bit release that fills Dewi's library.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-hevc-main10-1080-mp4",
+   "file": "v-hevc-main10-1080-mp4.mp4",
+   "group": "video",
+   "why": "HEVC Main10 in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "v-hevc-main10-hdr10-1080",
+   "file": "v-hevc-main10-hdr10-1080.mkv",
+   "group": "video",
+   "why": "HEVC Main10 with HDR10 signalling (BT.2020, PQ, mastering display, MaxCLL); not a Dolby Vision file.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main 10",
+     "transfer": "smpte2084",
+     "primaries": "bt2020"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-hevc-main10-4k-mkv",
+   "file": "v-hevc-main10-4k-mkv.mkv",
+   "group": "video",
+   "why": "HEVC Main10 3840x2160: a 4K release (10 s, to keep the file small).",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 10,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 3840,
+     "height": 2160,
+     "fps": 24.0,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-av1-1080-mp4",
+   "file": "v-av1-1080-mp4.mp4",
+   "group": "video",
+   "why": "AV1 8-bit in MP4: what YouTube serves a phone with an AV1 decoder.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "av1",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "v-av1-1080-mkv",
+   "file": "v-av1-1080-mkv.mkv",
+   "group": "video",
+   "why": "AV1 8-bit in Matroska.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "av1",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-av1-10bit-1080-mkv",
+   "file": "v-av1-10bit-1080-mkv.mkv",
+   "group": "video",
+   "why": "AV1 10-bit: recent releases and HDR on YouTube.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "av1",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-vp9-p0-1080-webm",
+   "file": "v-vp9-p0-1080-webm.webm",
+   "group": "video",
+   "why": "VP9 profile 0, 1080p: YouTube's default for most videos.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska,webm",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp9",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Profile 0"
+    },
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-vp9-p2-1080-webm",
+   "file": "v-vp9-p2-1080-webm.webm",
+   "group": "video",
+   "why": "VP9 profile 2 (10-bit): YouTube HDR.",
+   "tags": [],
+   "expect": {
+    "format": "matroska,webm",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp9",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Profile 2"
+    },
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-vp9-p0-720-mp4",
+   "file": "v-vp9-p0-720-mp4.mp4",
+   "group": "video",
+   "why": "VP9 in MP4 (vp09), which some tools and DASH muxers write.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp9",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Profile 0"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "v-vp8-720-webm",
+   "file": "v-vp8-720-webm.webm",
+   "group": "video",
+   "why": "VP8, which the cast screen model does not list at all.",
+   "tags": [],
+   "expect": {
+    "format": "matroska,webm",
+    "duration_s": 20,
+    "video": {
+     "codec": "vp8",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false
+    },
+    "audio": [
+     {
+      "codec": "vorbis",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "v-mpeg4asp-720-mkv",
+   "file": "v-mpeg4asp-720-mkv.mkv",
+   "group": "video",
+   "why": "MPEG-4 ASP (XviD) in Matroska.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "mpeg4",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Advanced Simple Profile"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-aac-lc-stereo-mp4",
+   "file": "a-aac-lc-stereo-mp4.mp4",
+   "group": "audio",
+   "why": "AAC-LC stereo.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "a-aac-51-mp4",
+   "file": "a-aac-51-mp4.mp4",
+   "group": "audio",
+   "why": "AAC 5.1 (The Apprentice, ADR 68's surround fix).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 6,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "a-ac3-20-mkv",
+   "file": "a-ac3-20-mkv.mkv",
+   "group": "audio",
+   "why": "Dolby Digital stereo.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-ac3-51-mkv",
+   "file": "a-ac3-51-mkv.mkv",
+   "group": "audio",
+   "why": "Dolby Digital 5.1 (DD5.1).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-ac3-51-mp4",
+   "file": "a-ac3-51-mp4.mp4",
+   "group": "audio",
+   "why": "Dolby Digital 5.1 in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "a-eac3-51-mkv",
+   "file": "a-eac3-51-mkv.mkv",
+   "group": "audio",
+   "why": "Dolby Digital Plus 5.1 (DDP5.1, E-AC-3): streaming-service rips; report 217.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-eac3-51-mp4",
+   "file": "a-eac3-51-mp4.mp4",
+   "group": "audio",
+   "why": "E-AC-3 5.1 in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "a-dts-51-mkv",
+   "file": "a-dts-51-mkv.mkv",
+   "group": "audio",
+   "why": "DTS core 5.1.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "dts",
+      "channels": 6,
+      "profile": "DTS"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-truehd-51-mkv",
+   "file": "a-truehd-51-mkv.mkv",
+   "group": "audio",
+   "why": "Dolby TrueHD 5.1 (a plain TrueHD stream, not Atmos).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "truehd",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-opus-2-mkv",
+   "file": "a-opus-2-mkv.mkv",
+   "group": "audio",
+   "why": "Opus stereo.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-opus-51-mkv",
+   "file": "a-opus-51-mkv.mkv",
+   "group": "audio",
+   "why": "Opus 5.1 (channel mapping family 1).",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-vorbis-mkv",
+   "file": "a-vorbis-mkv.mkv",
+   "group": "audio",
+   "why": "Vorbis.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "vorbis",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-mp3-mkv",
+   "file": "a-mp3-mkv.mkv",
+   "group": "audio",
+   "why": "MP3 in Matroska.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "mp3",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-flac-mkv",
+   "file": "a-flac-mkv.mkv",
+   "group": "audio",
+   "why": "FLAC.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "flac",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "a-pcm-mkv",
+   "file": "a-pcm-mkv.mkv",
+   "group": "audio",
+   "why": "16-bit PCM.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "pcm_s16le",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-mp3",
+   "file": "ao-mp3.mp3",
+   "group": "audio-only",
+   "why": "An MP3 song or episode.",
+   "tags": [],
+   "expect": {
+    "format": "mp3",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "mp3",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-m4a-aac",
+   "file": "ao-m4a-aac.m4a",
+   "group": "audio-only",
+   "why": "An AAC-LC M4A: a podcast.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-aac-adts",
+   "file": "ao-aac-adts.aac",
+   "group": "audio-only",
+   "why": "Raw ADTS AAC.",
+   "tags": [],
+   "expect": {
+    "format": "aac",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-ogg-vorbis",
+   "file": "ao-ogg-vorbis.ogg",
+   "group": "audio-only",
+   "why": "Ogg Vorbis.",
+   "tags": [],
+   "expect": {
+    "format": "ogg",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "vorbis",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-opus",
+   "file": "ao-opus.opus",
+   "group": "audio-only",
+   "why": "Ogg Opus.",
+   "tags": [],
+   "expect": {
+    "format": "ogg",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "opus",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-flac",
+   "file": "ao-flac.flac",
+   "group": "audio-only",
+   "why": "FLAC.",
+   "tags": [],
+   "expect": {
+    "format": "flac",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "flac",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-wav",
+   "file": "ao-wav.wav",
+   "group": "audio-only",
+   "why": "WAV.",
+   "tags": [],
+   "expect": {
+    "format": "wav",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "pcm_s16le",
+      "channels": 2
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-ac3",
+   "file": "ao-ac3.ac3",
+   "group": "audio-only",
+   "why": "A raw Dolby Digital 5.1 stream.",
+   "tags": [],
+   "expect": {
+    "format": "ac3",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-eac3",
+   "file": "ao-eac3.eac3",
+   "group": "audio-only",
+   "why": "A raw E-AC-3 5.1 stream.",
+   "tags": [],
+   "expect": {
+    "format": "eac3",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "ao-dts",
+   "file": "ao-dts.dts",
+   "group": "audio-only",
+   "why": "A raw DTS stream.",
+   "tags": [],
+   "expect": {
+    "format": "dts",
+    "duration_s": 20,
+    "audio": [
+     {
+      "codec": "dts",
+      "channels": 6,
+      "profile": "DTS"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "m-aac-eng-cym",
+   "file": "m-aac-eng-cym.mkv",
+   "group": "multi",
+   "why": "Two languages, English first and default: which does each path pick?",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "eng",
+      "default": true
+     },
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "cym",
+      "default": false
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "m-cym-first",
+   "file": "m-cym-first.mkv",
+   "group": "multi",
+   "why": "Two languages with Welsh first and default: a path that takes the first track gets Welsh.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "cym",
+      "default": true
+     },
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "eng",
+      "default": false
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "m-eac3-ac3-aac",
+   "file": "m-eac3-ac3-aac.mkv",
+   "group": "multi",
+   "why": "E-AC-3 5.1 English default, AC-3 5.1 Welsh, AAC stereo French: a typical multi-language release.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6,
+      "language": "eng",
+      "default": true
+     },
+     {
+      "codec": "ac3",
+      "channels": 6,
+      "language": "cym",
+      "default": false
+     },
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "fra",
+      "default": false
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "m-stereo-default-51-second",
+   "file": "m-stereo-default-51-second.mkv",
+   "group": "multi",
+   "why": "The track flagged default is stereo Welsh, the other is English 5.1: ffmpeg takes the most channels, mpv the flagged one, Media3 the device language.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "cym",
+      "default": true
+     },
+     {
+      "codec": "eac3",
+      "channels": 6,
+      "language": "eng",
+      "default": false
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "m-mp4-two-audio",
+   "file": "m-mp4-two-audio.mp4",
+   "group": "multi",
+   "why": "Two audio tracks in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "eng",
+      "default": true
+     },
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "cym",
+      "default": false
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "s-srt-mkv",
+   "file": "s-srt-mkv.mkv",
+   "group": "subtitles",
+   "why": "SubRip, English and Welsh, embedded in Matroska (report 188 was about these reaching the TV).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     },
+     {
+      "codec": "subrip",
+      "language": "cym",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "s-ass-mkv",
+   "file": "s-ass-mkv.mkv",
+   "group": "subtitles",
+   "why": "ASS/SSA, embedded: styled subtitles of anime releases.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "ass",
+      "language": "eng",
+      "kind": "ass",
+      "stored_as": "ass",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "s-webvtt-mkv",
+   "file": "s-webvtt-mkv.mkv",
+   "group": "subtitles",
+   "why": "WebVTT in Matroska.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "webvtt",
+      "language": "eng",
+      "kind": "webvtt",
+      "stored_as": "webvtt",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "s-mov_text-mp4",
+   "file": "s-mov_text-mp4.mp4",
+   "group": "subtitles",
+   "why": "mov_text (3GPP timed text) in MP4.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "mov_text",
+      "language": "eng",
+      "kind": "mov_text",
+      "stored_as": "mov_text",
+      "default": true
+     }
+    ],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "s-pgs-mkv",
+   "file": "s-pgs-mkv.mkv",
+   "group": "subtitles",
+   "why": "PGS bitmap subtitles of a Blu-ray rip (a striped box, no text: made by make_pgs.py).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "hdmv_pgs_subtitle",
+      "language": "eng",
+      "kind": "pgs",
+      "stored_as": "copy",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "s-sidecar",
+   "file": "s-sidecar.mkv",
+   "group": "subtitles",
+   "why": "A video with no embedded subtitles and an .srt beside it, as torrents ship them.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   },
+   "sidecars": [
+    "s-sidecar.en.srt"
+   ]
+  },
+  {
+   "id": "r-23976",
+   "file": "r-23976.mkv",
+   "group": "frame-rate",
+   "why": "23.976 fps: films. Frame gaps of 41 and 42 ms in whole-millisecond Matroska (ADR 68, ADR 139).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "r-25",
+   "file": "r-25.mkv",
+   "group": "frame-rate",
+   "why": "25 fps: PAL and UK television.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 25.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "r-2997",
+   "file": "r-2997.mkv",
+   "group": "frame-rate",
+   "why": "29.97 fps: NTSC.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 29.97,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "r-50",
+   "file": "r-50.mkv",
+   "group": "frame-rate",
+   "why": "50 fps.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 50.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "r-60",
+   "file": "r-60.mkv",
+   "group": "frame-rate",
+   "why": "60 fps: YouTube gaming.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 60.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "r-vfr",
+   "file": "r-vfr.mkv",
+   "group": "frame-rate",
+   "why": "Variable frame rate: a screen recording or a phone video; no constant rate to declare.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 60.0,
+     "variable_fps": true,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "real-hevc10-eac3-51",
+   "file": "real-hevc10-eac3-51.mkv",
+   "group": "real-world",
+   "why": "x265 10-bit 1080p23.976 with DDP5.1 and SRT subtitles: a streaming-service WEB-DL, Dewi's usual.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6,
+      "language": "eng"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "real-h264-ac3-51",
+   "file": "real-h264-ac3-51.mkv",
+   "group": "real-world",
+   "why": "x264 1080p23.976 with DD5.1: a classic Blu-ray encode.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6,
+      "language": "eng"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "real-h264-dts-51",
+   "file": "real-h264-dts-51.mkv",
+   "group": "real-world",
+   "why": "x264 1080p with DTS 5.1: a classic encode.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 1080,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "dts",
+      "channels": 6,
+      "profile": "DTS",
+      "language": "eng"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "real-hevc10-truehd-51",
+   "file": "real-hevc10-truehd-51.mkv",
+   "group": "real-world",
+   "why": "HEVC 10-bit with TrueHD 5.1 and PGS subtitles: a Blu-ray remux re-encode.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "truehd",
+      "channels": 6,
+      "language": "eng"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "hdmv_pgs_subtitle",
+      "language": "eng",
+      "kind": "pgs",
+      "stored_as": "copy",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "real-hevc10-everything",
+   "file": "real-hevc10-everything.mkv",
+   "group": "real-world",
+   "why": "Three audio tracks and three subtitle tracks (two SRT, one PGS) under HEVC 10-bit.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p10le",
+     "width": 1920,
+     "height": 1080,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "Main 10"
+    },
+    "audio": [
+     {
+      "codec": "eac3",
+      "channels": 6,
+      "language": "eng",
+      "default": true
+     },
+     {
+      "codec": "ac3",
+      "channels": 6,
+      "language": "cym"
+     },
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC",
+      "language": "fra"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     },
+     {
+      "codec": "subrip",
+      "language": "cym",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": false
+     },
+     {
+      "codec": "hdmv_pgs_subtitle",
+      "language": "eng",
+      "kind": "pgs",
+      "stored_as": "copy",
+      "default": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "real-scope-1920x800",
+   "file": "real-scope-1920x800.mkv",
+   "group": "real-world",
+   "why": "2.40:1 'scope' film cropped to 1920x800, as the Matrix was in report 20261031T070822.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p",
+     "width": 1920,
+     "height": 800,
+     "fps": 23.976,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "ac3",
+      "channels": 6,
+      "language": "eng"
+     }
+    ],
+    "subtitles": []
+   }
+  },
+  {
+   "id": "odd-mkv-tracks-after-cluster1",
+   "file": "odd-mkv-tracks-after-cluster1.mkv",
+   "group": "awkward",
+   "why": "Diagnostics 187's layout: the Tracks element comes after the first Cluster and only the SeekHead points at it (ADR 168).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     }
+    ],
+    "layout": {
+     "tracks_after_first_cluster": true,
+     "seek_head_names_tracks": true
+    }
+   }
+  },
+  {
+   "id": "odd-mkv-tracks-end",
+   "file": "odd-mkv-tracks-end.mkv",
+   "group": "awkward",
+   "why": "Tracks after every Cluster, before the Cues (ADR 164's wording of the same report).",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [
+     {
+      "codec": "subrip",
+      "language": "eng",
+      "kind": "srt",
+      "stored_as": "srt",
+      "default": true
+     }
+    ],
+    "layout": {
+     "tracks_after_last_cluster": true,
+     "seek_head_names_tracks": true
+    }
+   }
+  },
+  {
+   "id": "odd-mkv-no-cues",
+   "file": "odd-mkv-no-cues.mkv",
+   "group": "awkward",
+   "why": "A Matroska file with no Cues: it cannot be seeked by index, and cannot be cut for a TV.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "has_cues": false
+    }
+   }
+  },
+  {
+   "id": "odd-mkv-cues-front",
+   "file": "odd-mkv-cues-front.mkv",
+   "group": "awkward",
+   "why": "Cues before the first Cluster, so a streamed file seeks at once.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "has_cues": true
+    }
+   }
+  },
+  {
+   "id": "odd-mkv-unknown-size",
+   "file": "odd-mkv-unknown-size.mkv",
+   "group": "awkward",
+   "why": "A Segment of unknown size and no Cues: what a live recording or a piped encode writes.",
+   "tags": [],
+   "expect": {
+    "format": "matroska",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "segment_size_unknown": true,
+     "has_cues": false
+    }
+   }
+  },
+  {
+   "id": "odd-mp4-moov-end",
+   "file": "odd-mp4-moov-end.mp4",
+   "group": "awkward",
+   "why": "An MP4 without faststart: the moov box is at the end, so the player must read the end first.",
+   "tags": [
+    "core"
+   ],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "last"
+    }
+   }
+  },
+  {
+   "id": "odd-mp4-fragmented",
+   "file": "odd-mp4-fragmented.mp4",
+   "group": "awkward",
+   "why": "A fragmented MP4 (moof boxes): what DASH and live packagers write.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 1280,
+     "height": 720,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "fragmented": true,
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "odd-mp4-rotated-90",
+   "file": "odd-mp4-rotated-90.mp4",
+   "group": "awkward",
+   "why": "A phone video held upright: 640x360 coded, a 90 degree display matrix.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "h264",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "High",
+     "rotation": 90
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  },
+  {
+   "id": "odd-mp4-hevc-hev1",
+   "file": "odd-mp4-hevc-hev1.mp4",
+   "group": "awkward",
+   "why": "HEVC in MP4 tagged hev1 (parameter sets in-band), which some tools write.",
+   "tags": [],
+   "expect": {
+    "format": "mov,mp4",
+    "duration_s": 20,
+    "video": {
+     "codec": "hevc",
+     "pix_fmt": "yuv420p",
+     "width": 640,
+     "height": 360,
+     "fps": 30.0,
+     "variable_fps": false,
+     "profile": "Main"
+    },
+    "audio": [
+     {
+      "codec": "aac",
+      "channels": 2,
+      "profile": "LC"
+     }
+    ],
+    "subtitles": [],
+    "layout": {
+     "moov": "first"
+    }
+   }
+  }
+ ],
+ "photos": [
+  {
+   "id": "p-jpeg",
+   "file": "p-jpeg.jpg",
+   "why": "the commonest photo there is",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-jpeg-12mp",
+   "file": "p-jpeg-12mp.jpg",
+   "why": "a 12 megapixel phone photo: decode size, memory",
+   "expect": {
+    "format": "jpeg",
+    "width": 4032,
+    "height": 3024,
+    "shown_width": 4032,
+    "shown_height": 3024,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-jpeg-progressive",
+   "file": "p-jpeg-progressive.jpg",
+   "why": "a progressive JPEG, common from the web",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-jpeg-exif3",
+   "file": "p-jpeg-exif3.jpg",
+   "why": "EXIF orientation 3: stored upside down, shown upright",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 3,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-jpeg-exif6",
+   "file": "p-jpeg-exif6.jpg",
+   "why": "EXIF orientation 6: a phone held upright, the commonest rotated photo",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1200,
+    "shown_height": 1600,
+    "orientation": 6,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-jpeg-exif8",
+   "file": "p-jpeg-exif8.jpg",
+   "why": "EXIF orientation 8: a phone turned the other way",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1200,
+    "shown_height": 1600,
+    "orientation": 8,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-png",
+   "file": "p-png.png",
+   "why": "PNG with transparency (a screenshot, a sticker)",
+   "expect": {
+    "format": "png",
+    "width": 1200,
+    "height": 800,
+    "shown_width": 1200,
+    "shown_height": 800,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": true,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-webp",
+   "file": "p-webp.webp",
+   "why": "WebP still",
+   "expect": {
+    "format": "webp",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-webp-anim",
+   "file": "p-webp-anim.webp",
+   "why": "animated WebP (a sticker, a short loop)",
+   "expect": {
+    "format": "webp",
+    "width": 480,
+    "height": 320,
+    "shown_width": 480,
+    "shown_height": 320,
+    "orientation": 1,
+    "frames": 12,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-gif-anim",
+   "file": "p-gif-anim.gif",
+   "why": "animated GIF, the web's loop",
+   "expect": {
+    "format": "gif",
+    "width": 480,
+    "height": 320,
+    "shown_width": 480,
+    "shown_height": 320,
+    "orientation": 1,
+    "frames": 12,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-apng-anim",
+   "file": "p-apng-anim.png",
+   "why": "animated PNG",
+   "expect": {
+    "format": "apng",
+    "width": 480,
+    "height": 320,
+    "shown_width": 480,
+    "shown_height": 320,
+    "orientation": 1,
+    "frames": 12,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-avif",
+   "file": "p-avif.avif",
+   "why": "AVIF still (Android 12 and later decode it)",
+   "expect": {
+    "format": "avif",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-heic",
+   "file": "p-heic.heic",
+   "why": "HEIC/HEIF still: what an iPhone and many Samsungs write",
+   "expect": {
+    "format": "heic",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": false
+   }
+  },
+  {
+   "id": "p-motion",
+   "file": "p-motion.jpg",
+   "why": "a Google motion photo: a JPEG with a short MP4 inside the same file",
+   "expect": {
+    "format": "jpeg",
+    "width": 1600,
+    "height": 1200,
+    "shown_width": 1600,
+    "shown_height": 1200,
+    "orientation": 1,
+    "frames": 1,
+    "alpha": false,
+    "motion_video": true
+   }
+  }
+ ]
+}

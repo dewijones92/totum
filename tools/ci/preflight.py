@@ -146,6 +146,7 @@ PYTHON_TEST_GLOBS = [
     "**/src/test/python/*_test.py",
     "server/**/*_test.py",
     "tools/handoff/**/test_*.py",
+    "tools/formats/*_test.py",
 ]
 
 
