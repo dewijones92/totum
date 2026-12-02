@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.CastScreen
@@ -233,6 +234,7 @@ internal object NearbyCommandWire {
     private const val KEY_REQUIRES_PAIRING = "nearby_requires_pairing"
     private const val KEY_ROUTE_ID = "nearby_route_id"
 
+    @OptIn(UnstableApi::class)
     fun toBundle(
         device: DiscoveredDevice,
         credentials: HapCredentials?,
