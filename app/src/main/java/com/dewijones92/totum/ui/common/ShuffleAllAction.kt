@@ -4,17 +4,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -22,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.shuffle.ShuffleAll
@@ -70,32 +66,18 @@ fun rememberShuffleStarter(
     scope: CoroutineScope,
     chooser: PlacementChooser,
 ): (ShuffleTarget) -> Unit {
-    var asking by remember { mutableStateOf<ShuffleTarget?>(null) }
-    val start: (ShuffleTarget, Boolean) -> Unit = { target, includeShorts ->
-        asking = null
-        chooser.askToShuffle("shuffle all", target.title) { placement, startAtRandom ->
+    return { target ->
+        val hasShorts = target.sources.any { it is MediaSource.VideoChannel }
+        val begin = { placement: PlayPlacement, startAtRandom: Boolean, includeShorts: Boolean ->
             scope.launch { shuffleAll.shuffle(target, includeShorts, startAtRandom, placement = placement) }
+            Unit
+        }
+        if (hasShorts) {
+            chooser.askToShuffleWithShorts("shuffle all", target.title, go = begin)
+        } else {
+            chooser.askToShuffle("shuffle all", target.title) { placement, startAtRandom ->
+                begin(placement, startAtRandom, false)
+            }
         }
     }
-    asking?.let { target ->
-        ShortsQuestion(target.title, { asking = null }) { shorts -> start(target, shorts) }
-    }
-    return { target ->
-        if (target.sources.any { it is MediaSource.VideoChannel }) asking = target else start(target, false)
-    }
-}
-
-@Composable
-private fun ShortsQuestion(title: String, onDismiss: () -> Unit, start: (Boolean) -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.shuffle_all_shorts_title)) },
-        text = { Text(stringResource(R.string.shuffle_all_shorts_body, title)) },
-        confirmButton = {
-            TextButton(onClick = { start(true) }) { Text(stringResource(R.string.shuffle_all_with_shorts)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { start(false) }) { Text(stringResource(R.string.shuffle_all_videos_only)) }
-        },
-    )
 }

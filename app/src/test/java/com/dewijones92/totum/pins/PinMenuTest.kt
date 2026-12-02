@@ -36,6 +36,36 @@ class PinMenuTest {
     }
 
     @Test
+    fun `every pin that starts a station asks where it goes, on a tap and from the tile menu`() {
+        val discover = Pin.Discover("UCartist", "Miss Rachel", "Seed song", null)
+        listOf(radio, discover, artist).forEach { pin ->
+            assertTrue("${pin.key} tap", pin.playsARun)
+        }
+        listOf(
+            PinAction.START_RADIO,
+            PinAction.START_DISCOVER,
+            PinAction.ARTIST_RADIO,
+            PinAction.RESTART_RADIO,
+            PinAction.RESTART_DISCOVER,
+        ).forEach { action ->
+            assertTrue("$action", action.asksWhereItGoes(album))
+        }
+    }
+
+    @Test
+    fun `the actions that only navigate, save or follow never ask`() {
+        listOf(
+            PinAction.GO_TO_ALBUM,
+            PinAction.GO_TO_ARTIST,
+            PinAction.GO_TO_SEED,
+            PinAction.SAVE_ALBUM,
+            PinAction.FOLLOW_ARTIST,
+            PinAction.TOGGLE_PIN,
+            PinAction.ADD_TO_HOME,
+        ).forEach { action -> assertFalse("$action", action.asksWhereItGoes(album)) }
+    }
+
+    @Test
     fun `only a Recently tile can be removed from Recently`() {
         assertTrue(PinAction.REMOVE_FROM_RECENT in pinMenuFor(album, inRecent = true))
         assertFalse(PinAction.REMOVE_FROM_RECENT in pinMenuFor(album, inRecent = false))

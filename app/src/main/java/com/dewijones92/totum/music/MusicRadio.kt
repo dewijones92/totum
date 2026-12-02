@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.discover.DiscoverPick
 import com.dewijones92.totum.data.discover.DiscoverStep
 import com.dewijones92.totum.data.discover.DiscoverWalk
 import com.dewijones92.totum.data.notforme.NotForMe
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.MediaItemId
@@ -22,6 +23,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.RecentActions
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -45,7 +47,18 @@ class MusicRadio(
     private val notForMe: NotForMe = NotForMe(),
     private val discover: Discover? = null,
     private val operations: Operations? = null,
+    private val placementChooser: PlacementChooser? = null,
 ) {
+    private suspend fun placementFor(entryPoint: String, title: String, given: PlayPlacement?): PlayPlacement? {
+        if (given != null) return given
+        val chooser = placementChooser ?: return PlayPlacement.NOW
+        val picked = chooser.pick(entryPoint, title)
+        if (picked == null) {
+            Diag.log("radio", "dewidebug \"$title\" ($entryPoint): the question was cancelled, nothing started")
+        }
+        return picked
+    }
+
     private fun List<MusicSong>.wanted(why: String): List<MusicSong> =
         notForMe.without(this, "radio $why") { MediaItemId(it.videoId) }
 
@@ -97,9 +110,11 @@ class MusicRadio(
         }
     }
 
-    suspend fun start(seed: RadioSeed, title: String): Boolean = startCounting(seed, title) > 0
+    suspend fun start(seed: RadioSeed, title: String, placement: PlayPlacement? = null): Boolean =
+        startCounting(seed, title, placement) > 0
 
-    private suspend fun startCounting(seed: RadioSeed, title: String): Int {
+    private suspend fun startCounting(seed: RadioSeed, title: String, placement: PlayPlacement?): Int {
+        val where = placementFor("radio start", title, placement) ?: return 0
         val group = QueueGroup(id = "$RADIO_GROUP_PREFIX${seed.playlistId}", title = "Radio · $title")
         Diag.log(
             "radio",
@@ -124,7 +139,8 @@ class MusicRadio(
             "radio",
             "\"${group.title}\" started with ${batch.songs.size} songs, continuation=${batch.continuation != null}",
         )
-        queue.playAll(
+        queue.placeAll(
+            where,
             batch.songs.wanted("start").map { it.toPlayable(source) },
             group,
             reason = PlayReason.Radio(group.title),
@@ -142,7 +158,7 @@ class MusicRadio(
         return batch.songs.size
     }
 
-    suspend fun startMix(chosen: List<Pair<String, String>>): Boolean {
+    suspend fun startMix(chosen: List<Pair<String, String>>, placement: PlayPlacement? = null): Boolean {
         val seeds = chosen.distinctBy { it.first }.take(MIX_SEEDS)
         if (seeds.size < chosen.size) {
             Diag.log(
@@ -151,6 +167,7 @@ class MusicRadio(
             )
         }
         val title = mixTitle(seeds.map { it.second })
+        val where = placementFor("radio mix", title, placement) ?: return false
         val radioSeeds = seeds.map { RadioSeed.forSong(it.first) }
         Diag.log("radio", "starting a mix of ${seeds.size} song(s): ${seeds.joinToString { it.first }}")
         val results = coroutineScope { radioSeeds.map { seed -> async { catalogue.radio(seed) } }.awaitAll() }
@@ -183,7 +200,8 @@ class MusicRadio(
                 "radios (${batches.joinToString { it.size.toString() }}), tops up from the first, " +
                 "continuation=${continuation != null}; not added to Recently, where a pin replays one song's radio",
         )
-        queue.playAll(
+        queue.placeAll(
+            where,
             mixed.wanted("mix").map { it.toPlayable(MusicSources.radio(first.playlistId)) },
             group,
             reason = PlayReason.Radio(group.title),
@@ -191,7 +209,7 @@ class MusicRadio(
         return true
     }
 
-    suspend fun startDiscover(seed: DiscoverSeed): Boolean {
+    suspend fun startDiscover(seed: DiscoverSeed, placement: PlayPlacement? = null): Boolean {
         val engine = discover ?: return false.also {
             Diag.warn("discover", "no discover engine here; \"${seed.title}\" not started")
         }
@@ -200,9 +218,10 @@ class MusicRadio(
             Diag.log("discover", "\"${seed.title}\" is already being found; ignoring a second tap")
             return false
         }
+        val where = placementFor("discover start", seed.title, placement) ?: return false
         var started = false
         operations.tracking(key, OperationKind.DISCOVER, seed.title) { progress ->
-            when (val begun = beginDiscover(engine, seed, progress)) {
+            when (val begun = beginDiscover(engine, seed, progress, where)) {
                 is DiscoverStart.Started -> OperationEnd.Done(begun.count).also { started = true }
                 is DiscoverStart.RadioInstead -> OperationEnd.Done(
                     begun.count,
@@ -226,6 +245,7 @@ class MusicRadio(
         engine: Discover,
         seed: DiscoverSeed,
         progress: Operations.Progress?,
+        where: PlayPlacement,
     ): DiscoverStart {
         var resolved = engine.resolve(seed)
         if (resolved is Discover.Resolved.Unreachable) {
@@ -243,7 +263,7 @@ class MusicRadio(
         val walk = begun.walk
         val step = begun.step
         if (step.picks.isEmpty() && step.failure == null && walk.seedSimilarCount == 0) {
-            songRadioInstead(seed, artist, step)?.let { return it }
+            songRadioInstead(seed, artist, step, where)?.let { return it }
         }
         val group = QueueGroup(
             id = "$DISCOVER_GROUP_PREFIX${artist.id}",
@@ -269,7 +289,8 @@ class MusicRadio(
         )
         save()
         Diag.log("discover", "\"${group.title}\" started with ${songs.size} song(s) near ${artist.name} (${artist.id})")
-        queue.playAll(
+        queue.placeAll(
+            where,
             songs.map { it.toPlayable(MusicSources.discover(artist.id)) },
             group,
             reason = PlayReason.Radio(group.title),
@@ -331,10 +352,11 @@ class MusicRadio(
         seed: DiscoverSeed,
         artist: DiscoverArtist,
         step: DiscoverStep,
+        placement: PlayPlacement,
     ): DiscoverStart.RadioInstead? {
         val songId = seed.songId ?: return null
         val why = step.reason ?: "no similar artists for ${artist.name}"
-        val count = startCounting(RadioSeed.forSong(songId), seed.title)
+        val count = startCounting(RadioSeed.forSong(songId), seed.title, placement)
         Diag.log("discover", "\"${seed.title}\": $why; started the song's own radio instead ($count song(s))")
         return if (count > 0) DiscoverStart.RadioInstead(count, why) else null
     }

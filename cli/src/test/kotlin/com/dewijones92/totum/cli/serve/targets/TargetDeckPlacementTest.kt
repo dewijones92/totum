@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import kotlinx.coroutines.runBlocking
@@ -87,6 +88,32 @@ class TargetDeckPlacementTest {
             listOf(null, "shuffle:podcast:pod", "shuffle:podcast:pod", "shuffle:podcast:pod", null, null),
             deck.state().entries.map { it.groupId },
         )
+    }
+
+    @Test
+    fun `a deck starts a run exactly when the shared placement rule says it does`() = runBlocking {
+        PlayPlacement.entries.forEach { placement ->
+            listOf(true, false).forEach { somethingPlaying ->
+                val recording = RecordingPlayer()
+                val deck = TargetDeck(
+                    speaker(),
+                    recording,
+                    ConnectingLink(),
+                    sounds,
+                    dir.resolve("rule-$placement-$somethingPlaying.json"),
+                )
+                if (somethingPlaying) deck.send(QueueMode.REPLACE, "now", "x")
+                recording.requests.clear()
+
+                deck.send(placement.mode, "r1", "r2")
+
+                assertEquals(
+                    "$placement with somethingPlaying=$somethingPlaying",
+                    placement.startsRun(somethingPlaying),
+                    recording.requests.isNotEmpty(),
+                )
+            }
+        }
     }
 
     @Test

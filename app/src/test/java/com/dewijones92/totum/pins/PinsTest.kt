@@ -3,6 +3,7 @@ package com.dewijones92.totum.pins
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -224,6 +225,39 @@ class PinsTest {
         advanceUntilIdle()
 
         assertEquals("radio:RDAMVMr1", rig.recent.recent.value.first().key)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a radio pin played with a placement files its station there and leaves what is playing`() = runTest {
+        val catalogue = FakeYouTubeMusicCatalogue(
+            radioBatches = listOf(RadioBatch(listOf(song("r1"), song("r2")), null)),
+        )
+        val rig = Rig(this, catalogue, FakePodcastRepository())
+        rig.queue.playAll(listOf(trainVideo))
+        advanceUntilIdle()
+
+        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Good", null), from = "test", placement = PlayPlacement.END)
+        advanceUntilIdle()
+
+        assertEquals(listOf("trainVideo1", "r1", "r2"), rig.queue.state.value.entries.map { it.item.item.id.value })
+        assertEquals(0, rig.queue.state.value.currentIndex)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a radio pin played with no placement, as a home-screen shortcut does, stays now`() = runTest {
+        val catalogue = FakeYouTubeMusicCatalogue(
+            radioBatches = listOf(RadioBatch(listOf(song("r1"), song("r2")), null)),
+        )
+        val rig = Rig(this, catalogue, FakePodcastRepository())
+        rig.queue.playAll(listOf(trainVideo))
+        advanceUntilIdle()
+
+        rig.player.play(Pin.Radio("r1", "RDAMVMr1", "Feeling Good", null), from = "home-screen shortcut")
+        advanceUntilIdle()
+
+        assertEquals(1, rig.queue.state.value.currentIndex)
         rig.work.cancel()
     }
 

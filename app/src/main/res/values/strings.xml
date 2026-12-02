@@ -1142,10 +1142,7 @@
     <string name="placement_last_chosen_state">Last chosen</string>
     <string name="placement_last_chosen_hint">✅ The filled button is what you chose last time</string>
     <string name="shuffle_all_of">Shuffle all of %1$s</string>
-    <string name="shuffle_all_shorts_title">Include Shorts?</string>
-    <string name="shuffle_all_shorts_body">Shuffle everything from %1$s.</string>
-    <string name="shuffle_all_with_shorts">Include Shorts</string>
-    <string name="shuffle_all_videos_only">Videos only</string>
+    <string name="placement_include_shorts">🎬 Include Shorts</string>
     <string name="cleanup_title">Suggested clean-up</string>
     <string name="cleanup_free">🧹 Free %1$s</string>
     <string name="cleanup_review_hint">☑️ Everything is ticked. Untick anything you want to keep.</string>

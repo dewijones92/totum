@@ -2169,6 +2169,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             notForMe,
             discoverEngine(),
             operations,
+            placementChooser,
         )
     }
 

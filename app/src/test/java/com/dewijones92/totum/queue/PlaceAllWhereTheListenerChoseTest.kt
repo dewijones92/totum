@@ -165,6 +165,125 @@ class PlaceAllWhereTheListenerChoseTest {
     }
 
     @Test
+    fun `with nothing playing after this one and end of queue start the run as well`() = runTest(dispatcher) {
+        listOf(PlayPlacement.AFTER_CURRENT, PlayPlacement.END).forEach { placement ->
+            val q = queue()
+
+            q.placeAll(placement, run)
+            advanceUntilIdle()
+
+            assertEquals("$placement starts the first item of the run", "r1", q.playing())
+        }
+    }
+
+    @Test
+    fun `with nothing playing after this one files the run behind the remembered place and plays its first item`() =
+        runTest(dispatcher) {
+            val q = queue().startedWith("old", "x")
+            advanceUntilIdle()
+            controller.emitState(null)
+
+            q.placeAll(PlayPlacement.AFTER_CURRENT, run)
+            advanceUntilIdle()
+
+            assertEquals(listOf("old", "r1", "r2", "r3", "x"), q.ids())
+            assertEquals("r1", q.playing())
+        }
+
+    @Test
+    fun `with nothing playing end of queue files the run behind everything and plays its first item`() =
+        runTest(dispatcher) {
+            val q = queue().startedWith("old", "x")
+            advanceUntilIdle()
+            controller.emitState(null)
+
+            q.placeAll(PlayPlacement.END, run)
+            advanceUntilIdle()
+
+            assertEquals(listOf("old", "x", "r1", "r2", "r3"), q.ids())
+            assertEquals("r1", q.playing())
+        }
+
+    @Test
+    fun `an item that has played to its end counts as nothing playing`() = runTest(dispatcher) {
+        val q = queue().startedWith("old", "x")
+        advanceUntilIdle()
+        controller.endCurrent()
+
+        q.placeAll(PlayPlacement.AFTER_CURRENT, run)
+        advanceUntilIdle()
+
+        assertEquals("r1", q.playing())
+        assertEquals(listOf("old", "r1", "r2", "r3", "x"), q.ids())
+    }
+
+    @Test
+    fun `a paused item is still playing, so after this one and end of queue only queue the run`() =
+        runTest(dispatcher) {
+            PlayPlacement.entries.filter { it != PlayPlacement.NOW }.forEach { placement ->
+                val q = queue().startedWith("now", "x")
+                advanceUntilIdle()
+                controller.setPlaying(false)
+
+                q.placeAll(placement, run)
+                advanceUntilIdle()
+
+                assertEquals("$placement leaves the paused item current", "now", q.playing())
+                assertTrue("$placement started nothing", controller.state.value?.itemId?.value == "now")
+            }
+        }
+
+    @Test
+    fun `an empty queue with something peeked counts as nothing playing`() = runTest(dispatcher) {
+        val q = queue()
+        q.peek(podcast("peeked"))
+        advanceUntilIdle()
+
+        q.placeAll(PlayPlacement.END, run)
+        advanceUntilIdle()
+
+        assertEquals(listOf("r1", "r2", "r3"), q.ids())
+        assertEquals("r1", q.playing())
+    }
+
+    @Test
+    fun `with nothing playing the run starts at the item asked for, as now does`() = runTest(dispatcher) {
+        val q = queue()
+
+        q.placeAll(PlayPlacement.AFTER_CURRENT, run, startAt = MediaItemId("r2"))
+        advanceUntilIdle()
+
+        assertEquals("r2", q.playing())
+    }
+
+    @Test
+    fun `with nothing playing and a target chosen the phone starts nothing and the target is sent the mode`() =
+        runTest(dispatcher) {
+            val q = queue().sendingToATarget()
+
+            q.placeAll(PlayPlacement.AFTER_CURRENT, run)
+            q.placeAll(PlayPlacement.END, run)
+            advanceUntilIdle()
+
+            assertEquals(listOf("NEXT:r1+r2+r3", "END:r1+r2+r3"), sent.map { it.toString() })
+            assertNull(q.playing())
+            assertNull(controller.state.value)
+        }
+
+    @Test
+    fun `a second after this one while the first run plays only queues`() = runTest(dispatcher) {
+        val q = queue()
+        q.placeAll(PlayPlacement.AFTER_CURRENT, run)
+        advanceUntilIdle()
+
+        q.placeAll(PlayPlacement.AFTER_CURRENT, listOf(podcast("later")))
+        advanceUntilIdle()
+
+        assertEquals("r1", q.playing())
+        assertEquals(listOf("r1", "later", "r2", "r3"), q.ids())
+    }
+
+    @Test
     fun `an empty run changes nothing for any placement`() = runTest(dispatcher) {
         val q = queue().startedWith("now", "x")
         advanceUntilIdle()

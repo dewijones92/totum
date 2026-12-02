@@ -362,11 +362,22 @@ class PlaybackQueue(
         reason: PlayReason = PlayReason.Chosen(ChosenWay.TAP),
         local: Boolean = false,
     ) {
-        when (placement) {
-            PlayPlacement.NOW -> playAll(items, group, startAt = startAt, reason = reason, local = local)
-            PlayPlacement.AFTER_CURRENT -> playNextAll(items, group, local)
-            PlayPlacement.END -> enqueueAll(items, group, local)
+        val somethingPlaying = somethingIsPlaying()
+        val startsRun = placement.startsRun(somethingPlaying)
+        Diag.log(
+            "queue",
+            "dewidebug place-all ${placement.diagName} x${items.size}: ${nothingPlayingReason(somethingPlaying)} -> " +
+                if (startsRun) "the run starts" else "the run only queues",
+        )
+        val placedHere = when (placement) {
+            PlayPlacement.NOW -> {
+                playAll(items, group, startAt = startAt, reason = reason, local = local)
+                false
+            }
+            PlayPlacement.AFTER_CURRENT -> playNextRun(items, group, local)
+            PlayPlacement.END -> enqueueRun(items, group, local)
         }
+        if (placedHere && startsRun) startPlacedRun(items, startAt, reason, placement)
         val first = items.firstOrNull()?.item?.id ?: return Diag.log("queue", "dewidebug place-all: no items to place")
         val queued = _state.value.entries
         val at = queued.indexOfFirst { it.item.item.id == first }
@@ -377,6 +388,45 @@ class PlaybackQueue(
             "first item is not in this phone's queue (sent to a device, or waiting for the queue to load)"
         }
         Diag.log("queue", "dewidebug place-all ${placement.diagName} x${items.size}$label: $landed")
+    }
+
+    private fun somethingIsPlaying(): Boolean {
+        val state = controller.state.value
+        return state != null && !state.hasEnded && (_state.value.entries.isNotEmpty() || loadGuard.isLoading)
+    }
+
+    private fun nothingPlayingReason(somethingPlaying: Boolean): String {
+        if (somethingPlaying) return "something is playing on this phone"
+        val state = controller.state.value
+        return when {
+            state == null -> "nothing is playing on this phone (no player state)"
+            state.hasEnded -> "nothing is playing on this phone (the current item has ended)"
+            else -> "nothing is playing on this phone (the queue is empty)"
+        }
+    }
+
+    private fun startPlacedRun(
+        items: List<PlayableItem>,
+        startAt: MediaItemId?,
+        reason: PlayReason,
+        placement: PlayPlacement,
+    ) {
+        val run = items.filterNot { it.handle is PlayHandle.External }.distinctBy { it.item.id }
+        val start = run.firstOrNull { it.item.id == startAt } ?: run.firstOrNull() ?: return
+        val begin = {
+            val index = _state.value.entries.indexOfFirst { it.item.item.id == start.item.id }
+            Diag.log(
+                "queue",
+                "dewidebug place-all ${placement.diagName}: starting \"${start.item.title.take(TITLE_CHARS)}\" " +
+                    "at #${index + 1} of ${_state.value.entries.size} because nothing was playing",
+            )
+            scope.launch {
+                val played = playAt(index, reason = reason)
+                if (played) pictureOffers.started(start, "place all")
+            }
+            Unit
+        }
+        if (!loadGuard.deferIfLoading("place-all start ${start.item.id.value}", begin)) begin()
     }
 
     fun moveUp(item: PlayableItem): Boolean {
@@ -457,15 +507,23 @@ class PlaybackQueue(
     }
 
     fun enqueueAll(items: List<PlayableItem>, group: QueueGroup? = null, local: Boolean = false) {
-        if (items.isEmpty()) return Diag.log("queue", "add-to-end of nothing: queue left untouched")
+        enqueueRun(items, group, local)
+    }
+
+    private fun enqueueRun(items: List<PlayableItem>, group: QueueGroup?, local: Boolean): Boolean {
+        if (items.isEmpty()) {
+            Diag.log("queue", "add-to-end of nothing: queue left untouched")
+            return false
+        }
         val queueable = withoutExternal(items, "add-to-end x${items.size}")
-        if (queueable.isEmpty()) return
-        if (queueable.size != items.size) return enqueueAll(queueable, group, local)
-        if (redirected(items, QueueMode.END, group, local = local)) return
+        if (queueable.isEmpty()) return false
+        if (queueable.size != items.size) return enqueueRun(queueable, group, local)
+        if (redirected(items, QueueMode.END, group, local = local)) return false
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
         val action = "add-to-end x${items.size}$label"
-        if (loadGuard.deferIfLoading(action) { enqueueAllNow(items, group, action) }) return
+        if (loadGuard.deferIfLoading(action) { enqueueAllNow(items, group, action) }) return true
         enqueueAllNow(items, group, action)
+        return true
     }
 
     private fun enqueueAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {
@@ -511,15 +569,23 @@ class PlaybackQueue(
     }
 
     fun playNextAll(items: List<PlayableItem>, group: QueueGroup? = null, local: Boolean = false) {
-        if (items.isEmpty()) return Diag.log("queue", "play-next of nothing: queue left untouched")
+        playNextRun(items, group, local)
+    }
+
+    private fun playNextRun(items: List<PlayableItem>, group: QueueGroup?, local: Boolean): Boolean {
+        if (items.isEmpty()) {
+            Diag.log("queue", "play-next of nothing: queue left untouched")
+            return false
+        }
         val queueable = withoutExternal(items, "play-next x${items.size}")
-        if (queueable.isEmpty()) return
-        if (queueable.size != items.size) return playNextAll(queueable, group, local)
-        if (redirected(items, QueueMode.NEXT, group, local = local)) return
+        if (queueable.isEmpty()) return false
+        if (queueable.size != items.size) return playNextRun(queueable, group, local)
+        if (redirected(items, QueueMode.NEXT, group, local = local)) return false
         val label = group?.let { " as \"${it.title}\"" }.orEmpty()
         val action = "play-next x${items.size}$label"
-        if (loadGuard.deferIfLoading(action) { playNextAllNow(items, group, action) }) return
+        if (loadGuard.deferIfLoading(action) { playNextAllNow(items, group, action) }) return true
         playNextAllNow(items, group, action)
+        return true
     }
 
     private fun playNextAllNow(items: List<PlayableItem>, group: QueueGroup?, action: String) {

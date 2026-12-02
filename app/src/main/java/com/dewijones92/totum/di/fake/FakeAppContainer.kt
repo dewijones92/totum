@@ -319,6 +319,7 @@ class FakeAppContainer(
             recentActions,
             discover = discoverEngine(),
             operations = operations,
+            placementChooser = placementChooser,
         )
     }
 

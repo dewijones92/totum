@@ -3,12 +3,14 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,6 +113,96 @@ class PlacementChooserTest {
 
         assertEquals(PlayPlacement.NOW, chooser.remembered)
         collecting.cancel()
+    }
+
+    @Test
+    fun `a shuffle of a source with shorts offers the shorts choice and hands over all three answers`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+            chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+                got = Triple(placement, random, shorts)
+            }
+
+            assertTrue(shown.single().shuffles)
+            assertTrue(shown.single().offersShorts)
+            chooser.choose(shown.single(), PlayPlacement.NOW, randomStarts = false, includeShorts = true)
+
+            assertEquals(Triple(PlayPlacement.NOW, false, true), got)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `a plain ask and a shuffle without shorts do not offer the shorts choice`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+
+            chooser.ask("album play", "An album") {}
+            chooser.askToShuffle("artist shuffle", "An artist") { _, _ -> }
+
+            assertEquals(listOf(false, false), shown.map { it.offersShorts })
+            collecting.cancel()
+        }
+
+    @Test
+    fun `a shuffle with shorts that finds no chooser on screen goes as last chosen with videos only`() {
+        prefs.setPlayPlacement(PlayPlacement.AFTER_CURRENT)
+        var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+            got = Triple(placement, random, shorts)
+        }
+
+        assertEquals(Triple(PlayPlacement.AFTER_CURRENT, false, false), got)
+    }
+
+    @Test
+    fun `a station that asks waits for the pick and gets it back, remembered for next time`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            val picked = async { chooser.pick("radio", "A song") }
+
+            assertTrue(picked.isActive)
+            chooser.choose(shown.single(), PlayPlacement.END)
+
+            assertEquals(PlayPlacement.END, picked.await())
+            assertEquals(PlayPlacement.END, chooser.remembered)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `cancelling the dialog frees a waiting station with no placement`() = runTest(UnconfinedTestDispatcher()) {
+        val shown = mutableListOf<PlacementChooser.Ask>()
+        val collecting = launch { chooser.asks.toList(shown) }
+        val picked = async { chooser.pick("radio", "A song") }
+
+        chooser.dismissed(shown.single())
+
+        assertNull(picked.await())
+        collecting.cancel()
+    }
+
+    @Test
+    fun `a newer ask replacing the dialog frees the station still waiting on the old one`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            val first = async { chooser.pick("radio", "A song") }
+
+            chooser.ask("album play", "An album") {}
+
+            assertNull(first.await())
+            collecting.cancel()
+        }
+
+    @Test
+    fun `a station with no chooser on screen gets last chosen straight back`() = runTest {
+        prefs.setPlayPlacement(PlayPlacement.END)
+
+        assertEquals(PlayPlacement.END, chooser.pick("radio", "A song"))
     }
 
     @Test

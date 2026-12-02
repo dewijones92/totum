@@ -3,49 +3,98 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.settings.AppPreferences
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 class PlacementChooser(private val prefs: AppPreferences) {
+    @Suppress("LongParameterList")
     class Ask internal constructor(
         val entryPoint: String,
         val title: String,
         val count: Int?,
         val shuffles: Boolean,
+        val offersShorts: Boolean,
         val remembered: PlayPlacement,
-        internal val go: (PlayPlacement, Boolean) -> Unit,
+        internal val go: (placement: PlayPlacement, randomStarts: Boolean, includeShorts: Boolean) -> Unit,
+        internal val withdrawn: () -> Unit = {},
     )
 
     private val asking = MutableSharedFlow<Ask>(extraBufferCapacity = ASKS_HELD)
     val asks: SharedFlow<Ask> = asking.asSharedFlow()
 
+    @Volatile
+    private var open: Ask? = null
+
     val remembered: PlayPlacement get() = prefs.settings.value.playPlacement
 
     fun ask(entryPoint: String, title: String, count: Int? = null, go: (PlayPlacement) -> Unit) =
-        offer(Ask(entryPoint, title, count, shuffles = false, remembered) { placement, _ -> go(placement) })
+        offer(Ask(entryPoint, title, count, false, false, remembered, { placement, _, _ -> go(placement) }))
 
     fun askToShuffle(
         entryPoint: String,
         title: String,
         count: Int? = null,
         go: (placement: PlayPlacement, randomStarts: Boolean) -> Unit,
-    ) = offer(Ask(entryPoint, title, count, shuffles = true, remembered, go))
+    ) = offer(
+        Ask(entryPoint, title, count, true, false, remembered, go = { placement, random, _ -> go(placement, random) }),
+    )
 
-    fun choose(ask: Ask, placement: PlayPlacement, randomStarts: Boolean = false) {
+    fun askToShuffleWithShorts(
+        entryPoint: String,
+        title: String,
+        count: Int? = null,
+        go: (placement: PlayPlacement, randomStarts: Boolean, includeShorts: Boolean) -> Unit,
+    ) = offer(Ask(entryPoint, title, count, true, true, remembered, go))
+
+    suspend fun pick(entryPoint: String, title: String, count: Int? = null): PlayPlacement? =
+        suspendCancellableCoroutine { waiting ->
+            offer(
+                Ask(
+                    entryPoint,
+                    title,
+                    count,
+                    shuffles = false,
+                    offersShorts = false,
+                    remembered = remembered,
+                    go = { placement, _, _ -> waiting.answer(entryPoint, title, placement) },
+                    withdrawn = { waiting.answer(entryPoint, title, null) },
+                ),
+            )
+        }
+
+    fun choose(ask: Ask, placement: PlayPlacement, randomStarts: Boolean = false, includeShorts: Boolean = false) {
+        if (open === ask) open = null
         val changed = placement != ask.remembered
         prefs.setPlayPlacement(placement)
         Diag.log(
             TAG,
             "dewidebug placement: ${ask.entryPoint} \"${ask.title}\" ${countOf(ask.count)} -> ${placement.diagName} " +
                 "[remembered=${ask.remembered.diagName} changed=$changed shuffles=${ask.shuffles} " +
-                "randomStarts=$randomStarts]",
+                "randomStarts=$randomStarts offersShorts=${ask.offersShorts} includeShorts=$includeShorts]",
         )
-        ask.go(placement, randomStarts)
+        ask.go(placement, randomStarts, includeShorts)
     }
 
     fun dismissed(ask: Ask) {
+        if (open === ask) open = null
         Diag.log(TAG, "dewidebug placement: ${ask.entryPoint} \"${ask.title}\" was cancelled; nothing played or queued")
+        ask.withdrawn()
+    }
+
+    private fun CancellableContinuation<PlayPlacement?>.answer(
+        entryPoint: String,
+        title: String,
+        placement: PlayPlacement?,
+    ) {
+        if (isActive) {
+            resume(placement)
+        } else {
+            Diag.log(TAG, "dewidebug placement: $entryPoint \"$title\" was answered after its caller gave up; ignored")
+        }
     }
 
     private fun offer(ask: Ask) {
@@ -55,12 +104,21 @@ class PlacementChooser(private val prefs: AppPreferences) {
                 "dewidebug placement: ${ask.entryPoint} \"${ask.title}\" found no chooser on screen, so it goes " +
                     "${ask.remembered.diagName} as last chosen rather than doing nothing",
             )
-            return ask.go(ask.remembered, false)
+            return ask.go(ask.remembered, false, false)
         }
+        open?.let { replaced ->
+            Diag.log(
+                TAG,
+                "dewidebug placement: ${replaced.entryPoint} \"${replaced.title}\" was replaced on screen by " +
+                    "${ask.entryPoint} \"${ask.title}\"; nothing played or queued for it",
+            )
+            replaced.withdrawn()
+        }
+        open = ask
         Diag.log(
             TAG,
             "dewidebug placement: ${ask.entryPoint} \"${ask.title}\" ${countOf(ask.count)} asking " +
-                "[remembered=${ask.remembered.diagName} shuffles=${ask.shuffles}]",
+                "[remembered=${ask.remembered.diagName} shuffles=${ask.shuffles} offersShorts=${ask.offersShorts}]",
         )
         asking.tryEmit(ask)
     }

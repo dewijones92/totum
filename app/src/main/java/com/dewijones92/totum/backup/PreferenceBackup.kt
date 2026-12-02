@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup
 
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.sponsorblock.SkipCategory
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.decodeSourceSkips
@@ -44,6 +45,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_YOUTUBE_ALERTS to youTubeUploadAlerts.toString(),
                 KEY_PODCAST_ALERTS to podcastEpisodeAlerts.toString(),
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
+                KEY_PLAY_PLACEMENT to playPlacement.name,
             )
         }
 
@@ -88,6 +90,9 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
             values[KEY_SOURCE_SKIPS]?.let(
                 ::decodeSourceSkips
             )?.forEach { (source, skips) -> setSourceSkips(source, skips) }
+            values[KEY_PLAY_PLACEMENT]
+                ?.let { name -> PlayPlacement.entries.firstOrNull { it.name == name } }
+                ?.let(::setPlayPlacement)
         }
     }
 
@@ -113,3 +118,4 @@ private const val KEY_YOUTUBE_ALERTS = "youTubeUploadAlerts"
 private const val KEY_PODCAST_ALERTS = "podcastEpisodeAlerts"
 private const val KEY_INBOX_SOURCES = "inboxSources"
 private const val KEY_SOURCE_SKIPS = "sourceSkips"
+private const val KEY_PLAY_PLACEMENT = "playPlacement"

@@ -43,7 +43,11 @@ queue) that did not exist on every list.
 - **The last pick is remembered** in `AppPreferences.Settings.playPlacement`, stored as the enum name under `play_placement`
   (an unknown stored name reads as `NOW`). It survives restarts and is shared by every entry point.
 - **A shuffle asks once.** The old shuffle dialog's "random starting points" tick moved into the placement dialog, so a
-  shuffle is one question, not two. A channel still asks the Shorts question first (it is a different question). Shuffle plus
+  shuffle is one question, not two. **A channel is one dialog too (amended 2026-12-02):** the old "Include Shorts?" dialog is
+  gone and its answer is a 🎬 Include Shorts tick inside the Where dialog, shown only when the source has a channel
+  (`PlacementChooser.askToShuffleWithShorts`, `Ask.offersShorts`); the tick starts unticked every time, because the Shorts
+  answer was never remembered (the old dialog had no memory either), and a shuffle that finds no chooser on screen goes as
+  last chosen with Videos only. The random-starts tick keeps its own remembered default. Shuffle plus
   After or End inserts the shuffled run in its shuffled order. The queue-internal shuffles (reshuffling what is already queued)
   keep the old `ShuffleAsk`, because they place nothing.
 - **Async work still shows on the progress strip.** A shuffle that walks pages still reports through `Operations`; the
@@ -62,6 +66,23 @@ Shuffle; local playlist Play all; the Library "albums on this phone" Play; an As
 podcast feed, a source group and the Subscriptions bulk "Shuffle all of these"; a pinned row's tap and the tile menu's Play,
 Shuffle, Shuffle again and Shuffle songs for pins that play a run (album, playlist, shuffle-all, artist songs).
 
+**Radio, Mix and Discover stations ask too (amended 2026-12-02).** The question is asked once inside `MusicRadio`
+(`start`, `startMix`, `startDiscover` take an optional `PlayPlacement`; `null` means ask through `PlacementChooser.pick`, a
+suspend ask that returns the pick or `null` on Cancel), so the nine UI call sites that start a station (artist and album
+pages, the song menu, Ask cards, pins) did not each need a dialog. It asks before anything is fetched or the live station is
+replaced, so Cancel leaves the queue, the current station and the catalogue untouched; Discover asks after its "already being
+found" second-tap guard and before its progress operation begins. The station's first batch then goes in through
+`placeAll(placement, ...)`. A pin passes its placement explicitly (the pinned-row tap and the tile menu's Start radio, Start
+Discover, Artist radio, Restart radio and Restart Discover now ask, through `asksWhereItGoes`; Radio, Discover and Artist
+pins count as `playsARun`), so a Cancel there shows no failure toast; a home-screen shortcut passes nothing and stays Now.
+**Top-ups keep appending to the run and never ask again:** a station's later batches go in through
+`PlaybackQueue.addToGroup(group, ..., byYou = false)`, which places them behind the last song of that station's queue group
+wherever the group sits, and neither `placeAll` nor the chooser is involved. A station placed After or End is a live station
+that is not yet playing, and the existing rule decides when it tops up: when three or fewer of its songs are left ahead of the
+playhead (`TOP_UP_WHEN_LEFT`), and, once the playhead has reached it, not while something else is playing. So a station with a
+full first batch placed After or End waits without fetching until it is being played through. Starting a new station still replaces the live one, so an older station's songs left in the
+queue stop topping up even if the new one is placed at the end.
+
 Deliberately not asking, and why:
 
 - **Single-item plays** (a row tap, Play on an episode, history, a notification): one item, and Play next / Add to queue
@@ -70,8 +91,7 @@ Deliberately not asking, and why:
   now"; asking on every tap would be a tax.
 - **The separate "Add to end" (album), "Queue all" (Ask card), multi-select Play next / Add to queue, pin tile Play next / Add
   to queue, the torrent menu**: they already name their placement.
-- **Resumes and automatic plays**: the audiobook resume, torrent Play, `playFromHome`, the Shorts reel binding, radio, mix and
-  Discover stations.
+- **Resumes and automatic plays**: the audiobook resume, torrent Play, `playFromHome`, the Shorts reel binding.
 - **Kid TV, home-screen shortcuts, the music toggle pin**: they stay "now" (the kid lock never asks).
 - **Queue-internal shuffles**: they reorder, not place.
 
@@ -81,19 +101,37 @@ These are raised with Dewi rather than built (see the report that accompanied th
 
 - A Play or Shuffle on a list is one extra tap, which is the point; the highlighted last choice keeps repeat use to a single
   confident tap.
-- With nothing playing on the phone, After and End only queue the run (the existing `playNextAll` / `enqueueAll` behaviour);
-  an idle Pi deck starts the first item for every placement, because `TargetDeck` starts whenever it is idle.
+- **Nothing playing starts the run, on the phone as on a deck (amended 2026-12-02, Dewi's follow-up).** One rule,
+  `PlayPlacement.startsRun(somethingPlaying)` (`NOW`, or nothing playing), is used by `TargetDeck` and by
+  `PlaybackQueue.placeAll`. On the phone "nothing playing" means the queue is empty, or the player has no state, or the
+  current item has ended; a paused item with a current item counts as playing, so After and End just queue. The run is
+  placed where the placement says (behind the remembered place for After, at the end for End) and its first item (or
+  `startAt`) is then played. A run sent to a target starts nothing on the phone. Logged as `dewidebug place-all <placement>
+  xN: <why> -> the run starts | the run only queues` and `starting "<title>" at #i of M because nothing was playing`. A Pi deck
+  still treats a paused deck as idle (its existing rule); the two differ on a paused item and this is raised with Dewi, not
+  changed.
 - Adding a bulk play entry point means calling `placementChooser.ask` and `placeAll`, never `playAll` directly for a run the
   person chose.
-- The preference is not part of the backup.
+- **The remembered pick is in the backup (amended 2026-12-02).** `AppPreferences.asBackupSettings()` writes
+  `playPlacement` (the enum name) and restores it only for a known name; a backup from before it existed, or one holding a name
+  a newer build wrote, leaves the current value alone (a fresh install keeps `NOW`).
 
 ## Tests
 
-- `:core:data` `PlayPlacementTest` (16): Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
-  kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping.
-- `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement), `PlacementChooserTest` (remembers the
-  pick, cancel, no chooser on screen, shuffle tick).
-- `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck).
-- Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through),
-  `PlayPlacementPreferenceTest` (round trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest`
-  updated for the chooser, with After and End shuffles.
+- `:core:data` `PlayPlacementTest`: Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
+  kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping; `startsRun` for
+  something playing and for nothing playing.
+- `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement; nothing playing starts the run for After
+  and End, an ended item and an empty queue count as nothing playing, a paused item only queues, `startAt` honoured, a target
+  chosen means the phone starts nothing), `PlacementChooserTest` (remembers the pick, cancel, no chooser on screen, shuffle
+  tick, the Shorts offer, `pick` for a waiting station: answer, cancel, replaced, no chooser), `PreferenceBackupTest` (the
+  placement round trip, an older backup, an unknown name), `MusicRadioPlacementTest` and `MusicDiscoverTest` (a station or mix
+  or Discover goes where it was told, Cancel starts nothing and fetches nothing, a named placement is not asked, a top-up
+  keeps appending and never asks), `PinsTest` and `PinMenuTest` (a station pin honours its placement, a shortcut stays Now, which
+  actions ask).
+- `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck; the deck starts a run exactly when
+  `startsRun` says so).
+- Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through, the
+  Shorts tick shown only when offered, Now with Shorts included calls through with both), `PlayPlacementPreferenceTest` (round
+  trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest` updated for the chooser and the merged
+  Shorts tick, with After and End shuffles.

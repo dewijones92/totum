@@ -67,13 +67,16 @@ class PinPlayer(
             is Pin.Item -> playItem(pin, way, local)
             is Pin.Album -> playAlbum(pin, way, local, placement)
             is Pin.Playlist -> playPlaylist(pin, way, local, placement)
-            is Pin.Artist -> playArtist(pin)
+            is Pin.Artist -> playArtist(pin, placement)
             is Pin.Radio -> started(
-                radio.start(RadioSeed(pin.videoId, pin.playlistId, pin.params), pin.title),
+                radio.start(RadioSeed(pin.videoId, pin.playlistId, pin.params), pin.title, placement),
                 "no radio"
             )
             is Pin.Discover -> started(
-                radio.startDiscover(DiscoverSeed(pin.title, artistId = pin.artistId, artistName = pin.artistName)),
+                radio.startDiscover(
+                    DiscoverSeed(pin.title, artistId = pin.artistId, artistName = pin.artistName),
+                    placement,
+                ),
                 "nothing new found near ${pin.artistName}",
             )
             is Pin.Show -> playShow(pin, way, local)
@@ -113,11 +116,11 @@ class PinPlayer(
             is PinRun.Tracks -> playRun(run.items, run.group, way, local, placement)
         }
 
-    private suspend fun playArtist(pin: Pin.Artist): PinPlayed {
+    private suspend fun playArtist(pin: Pin.Artist, placement: PlayPlacement): PinPlayed {
         val seed = pin.browseId?.let { id -> (catalogue.artist(id) as? MusicResult.Success)?.value?.radio }
             ?: pin.radioPlaylistId?.let { RadioSeed(null, it) }
             ?: return PinPlayed.Failed("no mix for ${pin.name}")
-        return started(radio.start(seed, pin.name), "the mix did not start")
+        return started(radio.start(seed, pin.name, placement), "the mix did not start")
     }
 
     private suspend fun playShow(pin: Pin.Show, way: ChosenWay, local: Boolean): PinPlayed {

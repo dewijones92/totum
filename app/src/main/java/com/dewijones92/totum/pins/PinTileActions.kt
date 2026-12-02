@@ -53,8 +53,8 @@ class PinTileActions(
         PinAction.SHUFFLE to { pin -> shuffled(pin, placement) },
         PinAction.PLAY_NEXT to { pin -> queued(pin, next = true) },
         PinAction.ADD_TO_QUEUE to { pin -> queued(pin, next = false) },
-        PinAction.START_RADIO to ::albumRadio,
-        PinAction.START_DISCOVER to ::discoverFrom,
+        PinAction.START_RADIO to { pin -> albumRadio(pin, placement) },
+        PinAction.START_DISCOVER to { pin -> discoverFrom(pin, placement) },
         PinAction.GO_TO_ALBUM to { pin -> albumPage(pin) },
         PinAction.GO_TO_ARTIST to { pin -> artistPage(catalogue, pin) },
         PinAction.GO_TO_PLAYLIST to { pin -> playlistPage(pin) },
@@ -111,16 +111,20 @@ class PinTileActions(
         else -> null
     }
 
-    private suspend fun albumRadio(pin: Pin): PinOutcome? {
+    private suspend fun albumRadio(pin: Pin, placement: PlayPlacement): PinOutcome? {
         val album = pin as? Pin.Album ?: return null
         val seed = (catalogue.album(album.browseId) as? MusicResult.Success)?.value?.radio
             ?: return PinOutcome.Failed("the album has no radio")
-        return if (radio.start(seed, album.title)) PinOutcome.Done("radio started") else PinOutcome.Failed("no radio")
+        return if (radio.start(seed, album.title, placement)) {
+            PinOutcome.Done("radio started")
+        } else {
+            PinOutcome.Failed("no radio")
+        }
     }
 
-    private suspend fun discoverFrom(pin: Pin): PinOutcome? {
+    private suspend fun discoverFrom(pin: Pin, placement: PlayPlacement): PinOutcome? {
         val seed = discoverSeedOf(pin) ?: return null
-        return if (radio.startDiscover(seed)) {
+        return if (radio.startDiscover(seed, placement)) {
             PinOutcome.Done("discover started")
         } else {
             PinOutcome.Failed("nothing new found near ${seed.title}")

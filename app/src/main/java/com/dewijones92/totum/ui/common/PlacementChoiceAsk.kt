@@ -30,6 +30,7 @@ const val PLACEMENT_CHOICE_TAG = "placement-choice"
 const val PLACEMENT_NOW_TAG = "placement-now"
 const val PLACEMENT_AFTER_TAG = "placement-after"
 const val PLACEMENT_END_TAG = "placement-end"
+const val INCLUDE_SHORTS_TAG = "placement-include-shorts"
 
 internal fun PlayPlacement.tag(): String = when (this) {
     PlayPlacement.NOW -> PLACEMENT_NOW_TAG
@@ -67,10 +68,10 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
             asking = null
             chooser.dismissed(ask)
         },
-        onPick = { placement, randomStarts ->
+        onPick = { placement, randomStarts, includeShorts ->
             asking = null
             if (ask.shuffles) LastShuffleChoice.randomStarts = randomStarts
-            chooser.choose(ask, placement, randomStarts)
+            chooser.choose(ask, placement, randomStarts, includeShorts)
         },
     )
 }
@@ -80,9 +81,10 @@ internal fun PlacementChoiceDialog(
     ask: PlacementChooser.Ask,
     randomStartsDefault: Boolean,
     onDismiss: () -> Unit,
-    onPick: (PlayPlacement, Boolean) -> Unit,
+    onPick: (PlayPlacement, Boolean, Boolean) -> Unit,
 ) {
     var randomStarts by remember(ask) { mutableStateOf(randomStartsDefault) }
+    var includeShorts by remember(ask) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(PLACEMENT_CHOICE_TAG),
@@ -91,8 +93,11 @@ internal fun PlacementChoiceDialog(
             Column {
                 ask.count?.let { Text(pluralStringResource(R.plurals.placement_ask_count, it, it)) }
                 if (ask.shuffles) RandomStartsCheckbox(randomStarts) { randomStarts = it }
+                if (ask.offersShorts) IncludeShortsCheckbox(includeShorts) { includeShorts = it }
                 PlayPlacement.entries.forEach { placement ->
-                    PlacementButton(placement, placement == ask.remembered) { onPick(placement, randomStarts) }
+                    PlacementButton(placement, placement == ask.remembered) {
+                        onPick(placement, randomStarts, includeShorts)
+                    }
                 }
                 Text(
                     stringResource(R.string.placement_last_chosen_hint),
@@ -102,6 +107,16 @@ internal fun PlacementChoiceDialog(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun IncludeShortsCheckbox(checked: Boolean, onChange: (Boolean) -> Unit) {
+    LabelledCheckbox(
+        checked,
+        stringResource(R.string.placement_include_shorts),
+        Modifier.testTag(INCLUDE_SHORTS_TAG),
+        onChange,
     )
 }
 

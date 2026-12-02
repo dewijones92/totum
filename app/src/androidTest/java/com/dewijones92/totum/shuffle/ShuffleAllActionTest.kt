@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.innertube.channel.fake.FakeYouTubeChannel
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.INCLUDE_SHORTS_TAG
 import com.dewijones92.totum.ui.common.LastShuffleChoice
 import com.dewijones92.totum.ui.common.PLACEMENT_AFTER_TAG
 import com.dewijones92.totum.ui.common.PLACEMENT_END_TAG
@@ -89,8 +90,8 @@ class ShuffleAllActionTest {
         show(container, ShuffleTarget("channel:x", "A channel", listOf(channel)))
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
-        composeTestRule.onNodeWithText("Include Shorts?").assertExists()
-        composeTestRule.onNodeWithText("Videos only").performClick()
+        composeTestRule.onNodeWithText("Include Shorts?").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).assertExists()
         composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
@@ -109,7 +110,7 @@ class ShuffleAllActionTest {
         show(container, ShuffleTarget("channel:x", "A channel", listOf(channel)))
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
-        composeTestRule.onNodeWithText("Include Shorts").performClick()
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).performClick()
         composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
@@ -125,7 +126,7 @@ class ShuffleAllActionTest {
 
         composeTestRule.onNodeWithTag(SHUFFLE_ALL_TAG).performClick()
 
-        composeTestRule.onNodeWithText("Include Shorts?").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).assertDoesNotExist()
         composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
         composeTestRule.waitUntil(5_000) { queued(container).size == 3 }
         assertEquals(setOf("shuffle:podcast:pod"), queued(container).map { it.second }.toSet())

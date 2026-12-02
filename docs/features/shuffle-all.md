@@ -3,7 +3,7 @@ title: Shuffle all (a channel, a podcast or a group)
 kind: feature
 status: shipped
 area: queue/channel
-updated: 2026-11-20
+updated: 2026-12-02
 ---
 
 # Shuffle all
@@ -11,7 +11,9 @@ updated: 2026-11-20
 🔀 on a channel page or a podcast page, 🔀 beside every group chip on the Videos tab (2026-10-14),
 or **Shuffle all** under the feed chips when a group is selected, loads every upload of each channel (and its Shorts, if you say so) and every episode a
 podcast's feed still lists, shuffles them, puts them after what is playing as one queue group, and
-starts the first. A channel asks **Include Shorts?** first. Members-only videos are left out.
+starts the first. It asks one question, the Where dialog (▶️ Now, ⏭️ After this one, ➕ End of queue), and a channel's
+dialog also carries a **🎬 Include Shorts** tick (unticked each time, so Videos only is the default; the answer is not
+remembered). There is no separate Include Shorts? dialog since 2026-12-02. Members-only videos are left out.
 Decision and reasons: [ADR 30](../adr/0030-shuffle-all-walks-every-page-into-one-queue-group.md).
 
 ## Several at once (2026-10-22)
@@ -35,7 +37,8 @@ streams (M found), unfinished=…`. Decision: [ADR 178](../adr/0178-a-channels-p
 - `core/data/…/shuffle/WholeSource.kt`: the page walker (`SourcePages` port, `Gathered`).
 - `app/…/shuffle/ShuffleAll.kt`: `AppSourcePages` (the pillar routing) and `ShuffleAll` (shuffle, group,
   running counts).
-- `app/…/ui/common/ShuffleAllAction.kt`: the button, the Shorts question and the result toast. Placed
+- `app/…/ui/common/ShuffleAllAction.kt`: the button and the result toast (the Shorts tick lives in
+  `PlacementChoiceAsk`, via `PlacementChooser.askToShuffleWithShorts`). Placed
   through `SourceHeader`'s actions (channel, podcast) and the Videos feed header's group slot.
 
 ## Tests

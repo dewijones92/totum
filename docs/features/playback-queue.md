@@ -43,17 +43,22 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
 
 - **▶️ Now** plays the run at once (today's behaviour); **⏭️ After this one** puts it behind the playing item and any Play
   next chain (the ADR 195 rule), leaving the current item to finish; **➕ End of queue** appends it. The last pick is
-  highlighted ("Last chosen") and remembered across restarts (`AppPreferences.playPlacement`), but every choice is offered.
+  highlighted ("Last chosen") and remembered across restarts (`AppPreferences.playPlacement`) and in the settings backup
+  (`playPlacement`; an older backup without it restores fine and keeps Now), but every choice is offered.
 - **On a Pi target** the placement is sent as `QueueMode` PLAY, NEXT or END through the same redirect Play next and Add to
   queue already use; the deck applies it with the same `placingRun` the phone does. An idle deck starts the first item.
 - **A shuffle asks once**: the random-starts tick sits in the placement dialog, and a shuffled run keeps its shuffled order
-  wherever it lands. A channel still asks Include Shorts first.
+  wherever it lands. A channel's dialog also carries a 🎬 Include Shorts tick (shown only when the source has Shorts,
+  unticked each time), so a channel shuffle is still one dialog.
 - **Where it asks**: artist Play and Shuffle all songs, See all songs Play and Shuffle, album Play and Shuffle, local playlist
   Play all, Library albums on this phone, Ask card Play all, Shuffle all on a channel, podcast feed, group and the bulk
-  Subscriptions action, and pinned rows / tile menu for pins that play a run. **It does not ask** on a row tap, a single item,
-  the buttons that already name their placement (Add to end, Queue all, Play next, Add to queue), resumes, radio, Kid TV and
-  home-screen shortcuts.
-- With nothing playing on the phone, After and End only queue the run.
+  Subscriptions action, and pinned rows / tile menu for pins that play a run. **Radio, Mix and Discover stations ask too**
+  (asked inside `MusicRadio`, before anything is fetched; Cancel starts nothing), and so do the Radio, Discover and Artist
+  pins and the tile menu's radio and Discover actions. A station's top-ups keep appending to its run and never ask again.
+  **It does not ask** on a row tap, a single item, the buttons that already name their placement (Add to end, Queue all,
+  Play next, Add to queue), resumes, the Shorts reel, Kid TV, home-screen shortcuts and the music-toggle pin.
+- **With nothing playing, After and End start the run too** (queue empty, no player state, or the current item ended),
+  matching an idle Pi deck: one rule, `PlayPlacement.startsRun`. A paused item is still "playing", so they only queue.
 - Logged: `dewidebug placement: <entry point> "<title>" xN -> <placement> [remembered= changed= shuffles= randomStarts=]` and
   `dewidebug place-all <placement> xN: first item now at #i of M on this phone (playing #p)`.
 - Tests: `PlayPlacementTest` (`:core:data`), `PlaceAllWhereTheListenerChoseTest`, `PlacementChooserTest` (`:app`),

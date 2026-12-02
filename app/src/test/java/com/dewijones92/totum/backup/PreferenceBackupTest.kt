@@ -1,5 +1,6 @@
 package com.dewijones92.totum.backup
 
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.settings.InMemoryAppPreferences
@@ -46,6 +47,37 @@ class PreferenceBackupTest {
         assertEquals(setOf("travel"), other.settings.value.quietGroups)
         assertEquals(false, other.settings.value.youTubeUploadAlerts)
         assertEquals(true, other.settings.value.podcastEpisodeAlerts)
+    }
+
+    @Test
+    fun `the remembered bulk play placement reaches a backup and comes back`() {
+        PlayPlacement.entries.forEach { placement ->
+            val phone = InMemoryAppPreferences().apply { setPlayPlacement(placement) }
+            val other = InMemoryAppPreferences()
+
+            other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+            assertEquals("$placement", placement, other.settings.value.playPlacement)
+        }
+    }
+
+    @Test
+    fun `a backup from before the placement was remembered restores and leaves it at now`() {
+        val older = InMemoryAppPreferences().asBackupSettings().export() - "playPlacement"
+        val other = InMemoryAppPreferences()
+
+        other.asBackupSettings().restore(older)
+
+        assertEquals(PlayPlacement.NOW, other.settings.value.playPlacement)
+    }
+
+    @Test
+    fun `an unknown stored placement is skipped and the current one stays`() {
+        val other = InMemoryAppPreferences().apply { setPlayPlacement(PlayPlacement.END) }
+
+        other.asBackupSettings().restore(mapOf("playPlacement" to "SOMETHING_A_NEWER_BUILD_WROTE"))
+
+        assertEquals(PlayPlacement.END, other.settings.value.playPlacement)
     }
 
     @Test

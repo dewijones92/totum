@@ -6,7 +6,13 @@ import com.dewijones92.totum.data.discover.DiscoverTaste
 import com.dewijones92.totum.data.discover.DiscoverWalk
 import com.dewijones92.totum.data.discover.TasteMark
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.music.ArtistLink
 import com.dewijones92.totum.innertube.music.MusicArtist
@@ -19,7 +25,9 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.RecentActions
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.settings.InMemoryAppPreferences
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -31,6 +39,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -90,7 +99,11 @@ class MusicDiscoverTest {
         "O" to listOf("A"),
     )
 
-    private class Rig(scope: TestScope, val catalogue: FakeYouTubeMusicCatalogue) {
+    private class Rig(
+        scope: TestScope,
+        val catalogue: FakeYouTubeMusicCatalogue,
+        val chooser: PlacementChooser? = null,
+    ) {
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob())
         val controller = FakePlaybackController()
         val queue = PlaybackQueue(
@@ -113,7 +126,15 @@ class MusicDiscoverTest {
             followed = { FollowedArtists() },
         )
         val engine = Discover(catalogue, tasteSource, random = Random(11))
-        val radio = MusicRadio(catalogue, queue, work, recent, discover = engine, operations = operations)
+        val radio = MusicRadio(
+            catalogue,
+            queue,
+            work,
+            recent,
+            discover = engine,
+            operations = operations,
+            placementChooser = chooser,
+        )
 
         fun authors(): List<String> = queue.state.value.entries.filter { it.group?.id == radio.activeGroupId }
             .map { it.item.item.author.orEmpty() }
@@ -135,6 +156,56 @@ class MusicDiscoverTest {
         assertEquals("Seed song", pin.title)
         rig.work.cancel()
     }
+
+    @Test
+    fun `a Discover asks where it goes and files its group there, leaving what is playing`() = runTest {
+        val chooser = PlacementChooser(InMemoryAppPreferences())
+        val rig = Rig(this, catalogue(*wide), chooser)
+        rig.work.launch { chooser.asks.collect { chooser.choose(it, PlayPlacement.END) } }
+        runCurrent()
+        rig.queue.playNow(episode("now"))
+        rig.queue.enqueue(episode("x"))
+        advanceUntilIdle()
+
+        val started = rig.radio.startDiscover(DiscoverSeed("Seed", artistId = "S", artistName = "Artist S"))
+        advanceUntilIdle()
+
+        assertTrue(started)
+        val ids = rig.queue.state.value.entries.map { it.item.item.id.value }
+        assertEquals(listOf("now", "x"), ids.take(2))
+        assertTrue("the group is behind them: $ids", rig.authors().isNotEmpty() && ids.size > 2)
+        assertEquals(0, rig.queue.state.value.currentIndex)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `cancelling the Discover question finds nothing and starts nothing`() = runTest {
+        val chooser = PlacementChooser(InMemoryAppPreferences())
+        val rig = Rig(this, catalogue(*wide), chooser)
+        rig.work.launch { chooser.asks.collect { chooser.dismissed(it) } }
+        runCurrent()
+
+        val started = rig.radio.startDiscover(DiscoverSeed("Seed", artistId = "S", artistName = "Artist S"))
+        advanceUntilIdle()
+
+        assertFalse(started)
+        assertTrue(rig.queue.state.value.entries.isEmpty())
+        assertTrue("nothing was looked up: ${rig.catalogue.artistRequests}", rig.catalogue.artistRequests.isEmpty())
+        assertFalse(rig.radio.isActive)
+        rig.work.cancel()
+    }
+
+    private fun episode(id: String) = PlayableItem(
+        MediaItem(
+            id = MediaItemId(id),
+            sourceId = SourceId("feed"),
+            title = id,
+            publishedAt = null,
+            duration = null,
+            mediaUrl = HttpUrl.of("https://feeds.example.com/$id.mp3"),
+        ),
+        PlayHandle.Podcast(),
+    )
 
     @Test
     fun `the group tops itself up as it is played, never the same artist twice in a row`() = runTest {
