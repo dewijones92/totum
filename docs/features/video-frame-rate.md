@@ -3,7 +3,7 @@ title: Smooth video at any speed
 kind: feature
 status: shipped
 area: playback
-updated: 2026-11-09
+updated: 2026-12-02
 ---
 
 # Smooth video at any speed
@@ -20,7 +20,33 @@ frames evenly. Decision and measurements: [ADR 139](../adr/0139-the-decoder-and-
 - `lib/innertube/…/LiveDash.kt`: the live manifest's `frameRate`.
 - `app/…/ui/common/VideoSurface.kt`: the one video surface; `evenRefreshFor` picks the display mode.
 
-**Logs:** `[video] frame rate … worked out …`, `[video] frame rate not worked out …`, `[video] screen refresh
+## A frozen picture steps down (2026-12-02)
+
+**Ask (Dewi, 2 Dec 2026, "1 yes"):** a Pixel 7 report showed AV1 1080p60 at 2x with Skip silences drawing nothing (`rendered=0
+droppedLate=1430` per 30 s) while the sound played. When the picture draws nothing for about 10 s while the sound plays,
+Totum steps down itself: the same height at a lower frame rate first, then the next lower height, never below the lowest
+rung, and says so ("📉 The picture kept freezing while the sound played, so this video now plays at 1080p30"). The drop is
+for that video only: the Settings cap and a height chosen by hand are untouched, and a quality picked by hand lifts it.
+The Pi applies the same rule when casting. Decision: [ADR 204](../adr/0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md).
+
+**Seams:** `PictureStallJudge` (`:core:cast`, the one judge, phone and Pi); `PictureCeiling` and `PictureLadder.stepDown`
+(`:core:domain`, the one ceiling function); `StreamChoices.qualityFrom(offered, cap, ceiling)` and `CastRungs.choose(…,
+ceiling, …)` apply it; phone: `PictureWatch` (service, 2 s sample) to `ACTION_PICTURE_STALLED` to `PictureStallStepper` to
+`VideoPlaybackLauncher.stepPictureDown` and back with `ACTION_PICTURE_HANDLED`; Pi: `TargetDeck.watchLocked` to
+`ChromecastPlayer.stepPictureDown` to `PiStreams.stepDown` to `CastStreamServer.stepDown`. `CastStallJudge` (buffering) is
+separate.
+
+**Logs:** `dewidebug picture judge for <id> says <KIND>: …` per change of verdict, `dewidebug picture stall reported`,
+`… stepped down 1080p60 -> 1080p30 (ceiling none -> 1080p30) [offered= networkCap= remembered= pictureCeiling=]` or
+`… not stepped: …`; every stream choice line carries the same bracket. Report fields `playing.pictureCeiling`,
+`playback.videoDecoderKind`.
+
+**Tests:** `PictureCeilingTest`, `PictureStallJudgeTest`, `StreamChoicesTest`, `TheLadderKeepsTheLowerFrameRatesTest`,
+`CastLadderTest`, `CastBestRungOnlyTest`, `CastStreamServerFrameRateStepTest`, `CastLadderLinesTest`,
+`TargetDeckPictureStepDownTest`, `AStalledPictureStepsDownTest`, `PictureStallStepperTest`. Not covered: the service to
+controller command on a device, and the real AV1 case on the Pixel 7.
+
+**Logs (frame rate):** `[video] frame rate … worked out …`, `[video] frame rate not worked out …`, `[video] screen refresh
 preference …`, and the existing `[format] video … @Nfps` and `[playback] dropped N frames …` lines.
 
 **Tests:** `FrameRateFromSampleTimesTest` (including whole-millisecond WebM/MKV times, a clock that does not start at

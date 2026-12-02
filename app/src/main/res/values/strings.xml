@@ -872,6 +872,7 @@
     </plurals>
     <string name="notice_nothing_to_explore_film">📭 Nothing to explore after a film: your queue carries on</string>
     <string name="notice_nothing_to_explore">📭 Nothing to explore after this: your queue carries on</string>
+    <string name="notice_picture_stepped_down">📉 The picture kept freezing while the sound played, so this video now plays at %1$s</string>
     <string name="notice_repeat_one_off">🔁 Repeat one is off for “%1$s”, so it can play on</string>
     <string name="notice_queue_load_timed_out">⚠️ Saved queue took too long to load — changes aren\'t saved so it isn\'t overwritten</string>
     <string name="notice_queue_load_failed">⚠️ Couldn\'t load saved queue (%1$s) — changes aren\'t saved so it isn\'t overwritten</string>

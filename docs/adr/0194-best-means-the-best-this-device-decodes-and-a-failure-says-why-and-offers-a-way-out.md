@@ -2,7 +2,7 @@
 title: "Best" means the best this device decodes, and a playback failure says why and offers a way out
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # 194. "Best" means the best this device decodes, and a playback failure says why and offers a way out
@@ -26,8 +26,10 @@ Dewi's reports of 21 to 24 November (v0.1.944):
 ## Decision
 
 - **One seam for what a device decodes.** `VideoCodecSupport` answers `canDecode(codec, width, height)`; streaming's
-  withholding, `codecsToAvoid`, and now `bestHeight()` and `reach(family)` all read it (`usable`, the one predicate
-  `codecsToAvoid` already used: decodable at that height, and AV1 only in hardware). `bestHeight()` is the highest rung of
+  withholding reads it directly, while `codecsToAvoid`, and now `bestHeight()` and `reach(family)`, read `usable`, the
+  one predicate `codecsToAvoid` already used: decodable at that height, and AV1 only in hardware. *(Corrected
+  2026-12-02, ADR 204: this said streaming used `usable` too. It does not: streaming asks plain `canDecode` and only
+  ranks software AV1 last, so "AV1 only in hardware" is a rule for downloads and for `bestHeight()`.)* `bestHeight()` is the highest rung of
   a height ladder (4320 to 144) that any usable codec reaches, and null (uncapped) when the top rung is reachable or
   nothing is known.
 - **"Best" downloads are capped at that height.** `EngineDownloadStrategy` takes `bestHeight` and, with no explicit

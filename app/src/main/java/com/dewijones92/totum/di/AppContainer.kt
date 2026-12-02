@@ -310,6 +310,7 @@ import com.dewijones92.totum.queue.PlayTrail
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.PrefsTrailStore
 import com.dewijones92.totum.queue.QueueAutoDownloader
+import com.dewijones92.totum.queue.QueueNotice
 import com.dewijones92.totum.queue.QueueSkips
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.RandomStarts
@@ -378,6 +379,7 @@ import com.dewijones92.totum.video.FileLookupStore
 import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
+import com.dewijones92.totum.video.PictureStallStepper
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.PlayedByHandReporter
 import com.dewijones92.totum.video.PlayedStateRepair
@@ -1637,6 +1639,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 modes = { activeModes.value },
                 liveStreams = liveStates::diagnostics,
                 radio = { mapOf("radio.live" to musicRadio.liveSummary()) },
+                pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2463,6 +2466,12 @@ private fun followSkipRequests(c: DefaultAppContainer, context: Context) = c.app
     c.randomStarts.follow(c.playbackQueue)
     keepTheQueuesPlace(c.playbackQueue, context, c.applicationScope)
     c.queueSkips.follow(c.playbackController.skipRequests)
+    PictureStallStepper(
+        c.applicationScope,
+        stepDown = c.videoPlaybackLauncher::stepPictureDown,
+        announce = { rung -> c.playbackQueue.announce(QueueNotice.PictureSteppedDown(rung.text)) },
+        handled = c.playbackController::pictureStallHandled,
+    ).follow(c.playbackController.pictureStalls)
 }
 
 private fun startHomeAhead(c: DefaultAppContainer) {
