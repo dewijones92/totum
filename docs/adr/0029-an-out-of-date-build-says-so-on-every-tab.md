@@ -2,7 +2,7 @@
 title: An out-of-date build says so on every tab
 kind: adr
 status: accepted
-updated: 2026-10-12
+updated: 2026-12-02
 ---
 
 # 29. An out-of-date build says so on every tab
@@ -40,4 +40,7 @@ Reports from that build cost triage time on defects already fixed.
   Leaving the player shows it.
 - A release that CI publishes before Obtainium sees it makes the banner appear first; Update then
   opens Obtainium, which may need a manual refresh.
+- Since 2026-12-02 ([ADR 202](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md))
+  "Latest release" is the **stable** channel: a push publishes a prerelease, and only a build whose tests passed
+  becomes Latest. The banner therefore never warns about a newer canary.
 - One network call per half hour, from a background scope, never blocking startup.

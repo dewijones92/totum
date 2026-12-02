@@ -61,10 +61,11 @@ jobs:
   # the real end of real media exercises the composition where all three lived. A guard that
   # only runs when someone remembers to run it is not a guard.
   #
-  # Deliberately its own job, and deliberately NOT a dependency of the release. An emulator is
-  # the flakiest thing in any Android pipeline, and Dewi installs from these releases through
-  # Obtainium — blocking his APK on a flaky VM would trade a real problem for a worse one. It
-  # goes red and is seen; it does not stop a build shipping.
+  # Deliberately its own job, and deliberately NOT a dependency of the build or its release. An
+  # emulator is the flakiest thing in any Android pipeline, and Dewi installs canary builds from
+  # these releases through Obtainium — blocking his APK on a flaky VM would trade a real problem
+  # for a worse one. It goes red and is seen; it does not stop a build shipping, only that build
+  # becoming the stable Latest (the promote job, ADR 202).
   instrumented:
     name: Instrumented tests (emulator)
     runs-on: ubuntu-24.04
@@ -288,17 +289,19 @@ jobs:
           # from this APK is a wall of one-letter class names (the trace carries a map id
           # to match against). Costs nothing and is useless if fetched later.
           cp app/build/outputs/mapping/release/mapping.txt totum-mapping.txt || true
-          previous="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)"
+          echo "release notes compare against the previous release of any kind: '${previous:-none}'"
           changes=""
           if [ -n "${previous}" ]; then
             changes="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${previous}...${GITHUB_SHA}" \
               --jq '.commits[].commit.message | split("\n")[0]' 2>/dev/null | head -40 | sed 's/^/- /' || true)"
           fi
-          # Not a prerelease: it makes this the repo's "Latest release", so
-          # /releases/latest/download/totum.apk stays a stable URL without a rolling tag,
-          # and Obtainium needs nothing switched on to see it.
+          # A prerelease (canary), never Latest here: the promote job makes it Latest once this
+          # commit's emulator tests and every other job pass (ADR 202).
           {
             echo "Build of main at ${GITHUB_SHA}. Signed; safe to update over previous builds."
+            echo
+            echo "Published as a prerelease. It becomes the stable Latest release once this commit's emulator tests and every other CI job pass."
             echo
             echo "**Android** - \`totum.apk\`, or add this repo to Obtainium."
             echo
@@ -326,7 +329,10 @@ jobs:
             totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh \
             --target "${GITHUB_SHA}" \
             --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
-            --notes-file release-notes.md
+            --notes-file release-notes.md \
+            --prerelease \
+            --latest=false
+          echo "published v0.1.${GITHUB_RUN_NUMBER} as a prerelease (canary); the promote job decides on Latest"
 
       # Always, not only on failure: a passing run's HTML report is what answers "how long does
       # this take now" and "did that flaky one skip", and downloading it later is impossible.
@@ -349,3 +355,54 @@ jobs:
           path: |
             app/build/reports/
             build/reports/
+
+  promote:
+    name: Promote to Latest (stable channel)
+    needs: [verify-sponsorblock, verify-mock-youtube, instrumented, build]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci
+
+      - name: Decide whether v0.1.${{ github.run_number }} becomes Latest
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          tag="v0.1.${GITHUB_RUN_NUMBER}"
+          if latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>"${RUNNER_TEMP}/latest.err")"; then
+            echo "current Latest release: ${latest}"
+          elif grep -q 'HTTP 404' "${RUNNER_TEMP}/latest.err"; then
+            latest=""
+            echo "current Latest release: none"
+          else
+            cat "${RUNNER_TEMP}/latest.err"
+            echo "could not read the current Latest release, so Latest is left alone"
+            exit 1
+          fi
+          printf '%s' "${NEEDS_JSON}" > "${RUNNER_TEMP}/needs.json"
+          python3 tools/ci/promote-release.py --needs "${RUNNER_TEMP}/needs.json" --tag "${tag}" --latest "${latest}"
+
+      - name: Promote to Latest
+        if: ${{ steps.decide.outputs.promote == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.1.${GITHUB_RUN_NUMBER}"
+          release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq .id)"
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" \
+            -F prerelease=false -f make_latest=true \
+            --jq '"promoted: tag=\(.tag_name) prerelease=\(.prerelease) draft=\(.draft)"'
+          for attempt in 1 2 3 4 5; do
+            now="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+            echo "read back (attempt ${attempt}/5): Latest release is ${now}"
+            test "${now}" = "${tag}" && exit 0
+            sleep 4
+          done
+          echo "Latest is ${now}, expected ${tag}"
+          exit 1

@@ -3,12 +3,14 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-11-06
+updated: 2026-12-02
 ---
 
 # Out-of-date banner
 
-When the installed build is older than the newest GitHub release, every tab shows a red banner
+When the installed build is older than the newest GitHub **stable** release (the repo's Latest; a push publishes a
+prerelease canary that only becomes Latest once its tests pass, [ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),
+so a canary phone is never warned about a newer canary), every tab shows a red banner
 above its content: **Totum is out of date**, the installed and latest versions, and **⬇️ Download and install**
 with **Obtainium** (or **Release page** when Obtainium is not installed) beside it. A release with no APK, or a
 container with no installer (previews), keeps the old single **Update** button. Decisions and reasons:
