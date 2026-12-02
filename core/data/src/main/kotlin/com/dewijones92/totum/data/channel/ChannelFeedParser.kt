@@ -1,18 +1,17 @@
 package com.dewijones92.totum.data.channel
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.common.formatViewCount
 import com.dewijones92.totum.common.youTubeChannelUrl
 import com.dewijones92.totum.common.youTubeWatchUrl
 import com.dewijones92.totum.data.xml.childElements
 import com.dewijones92.totum.data.xml.firstChildElement
 import com.dewijones92.totum.data.xml.firstChildText
-import com.dewijones92.totum.data.xml.hardenedDocumentBuilderFactory
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
 import java.time.OffsetDateTime
 
 public object ChannelFeedParser {
@@ -22,9 +21,7 @@ public object ChannelFeedParser {
 
     public fun uploads(xml: String): List<MediaItem>? {
         val root = runCatching {
-            hardenedDocumentBuilderFactory().newDocumentBuilder()
-                .parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
-                .documentElement
+            SafeXml.parse("ChannelFeedParser", xml, SafeXml.Doctype.DECLARATION_ONLY).documentElement
         }.getOrNull()?.takeIf { it.tagName == "feed" } ?: return null
         val channelTitle = root.firstChildText("title")
         return root.childElements("entry").mapNotNull { it.toItem(channelTitle) }

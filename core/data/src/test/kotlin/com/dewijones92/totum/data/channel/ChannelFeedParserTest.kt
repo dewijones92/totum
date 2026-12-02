@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.channel
 
+import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -63,5 +64,15 @@ class ChannelFeedParserTest {
     fun `an error page is not a feed`() {
         assertNull(ChannelFeedParser.uploads("<html><body>404</body></html>"))
         assertNull(ChannelFeedParser.uploads("not xml"))
+    }
+
+    @Test
+    fun `a feed reads on Android's Harmony XML parser, and one declaring an entity is refused there too`() {
+        val hostile = """<?xml version="1.0"?><!DOCTYPE feed [<!ENTITY e SYSTEM "file:///etc/passwd">]><feed/>"""
+
+        HarmonyLikeDocumentBuilderFactory.installed {
+            assertEquals("giTmBaNGaHw", checkNotNull(ChannelFeedParser.latest(realFeed)).id.value)
+            assertNull(ChannelFeedParser.uploads(hostile))
+        }
     }
 }

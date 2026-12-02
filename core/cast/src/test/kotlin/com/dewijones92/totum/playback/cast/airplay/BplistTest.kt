@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback.cast.airplay
 
+import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -109,6 +110,31 @@ class BplistTest {
         val bin = Bplist.encode(mapOf("eventPort" to 7001))
         val binDecoded = Bplist.decodeAny(bin) as Map<String, Any>
         assertEquals(7001L, binDecoded["eventPort"])
+    }
+
+    @Test
+    fun `an XML plist decodes on Android's Harmony XML parser, which refuses every feature toggle`() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>rate</key><real>1.0</real><key>readyToPlay</key><true/></dict></plist>"""
+            .toByteArray(Charsets.UTF_8)
+
+        val decoded = HarmonyLikeDocumentBuilderFactory.installed { Bplist.decodeAny(xml) } as Map<*, *>
+
+        assertEquals(1.0, decoded["rate"] as Double, 1e-9)
+        assertEquals(true, decoded["readyToPlay"])
+    }
+
+    @Test
+    fun `an XML plist that declares an entity is refused rather than expanded`() {
+        val hostile = """<?xml version="1.0"?>
+            <!DOCTYPE plist [<!ENTITY e SYSTEM "file:///etc/passwd">]>
+            <plist version="1.0"><dict><key>k</key><string>&e;</string></dict></plist>""".toByteArray(Charsets.UTF_8)
+
+        assertThrows(org.xml.sax.SAXException::class.java) { Bplist.decodeAny(hostile) }
+        assertThrows(org.xml.sax.SAXException::class.java) {
+            HarmonyLikeDocumentBuilderFactory.installed { Bplist.decodeAny(hostile) }
+        }
     }
 
     @Test

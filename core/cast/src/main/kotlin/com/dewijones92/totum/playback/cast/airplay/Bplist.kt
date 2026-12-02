@@ -1,15 +1,13 @@
 package com.dewijones92.totum.playback.cast.airplay
 
+import com.dewijones92.totum.common.SafeXml
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
 @Suppress("TooManyFunctions", "MagicNumber")
 public object Bplist {
@@ -316,16 +314,7 @@ public object Bplist {
     private fun readSigned(bytes: ByteArray, offset: Int, width: Int): Long = readUnsigned(bytes, offset, width)
 
     private fun decodeXmlPlist(bytes: ByteArray): Any {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", false)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            isXIncludeAware = false
-            isExpandEntityReferences = false
-        }
-        val doc = factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
+        val doc = SafeXml.parse("Bplist", bytes, SafeXml.Doctype.DECLARATION_ONLY)
         val root = doc.documentElement
         val firstChild = elementChildren(root).firstOrNull()
             ?: throw IOException("empty XML plist")

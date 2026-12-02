@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.importexport
 
+import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -130,5 +131,19 @@ class SubscriptionImportParserTest {
     fun `an OPML with no feed URLs is a failure`() {
         val opml = "<opml version=\"2.0\"><body><outline text=\"Folder only\"/></body></opml>"
         assertTrue(parser.parse(opml) is ImportParseResult.Failure)
+    }
+
+    @Test
+    fun `an OPML reads on Android's Harmony XML parser, and one declaring an entity is refused there too`() {
+        val opml = """<?xml version="1.0"?><opml version="2.0"><body>
+            <outline type="rss" text="Show One" xmlUrl="https://feeds.example.com/one.xml"/></body></opml>"""
+        val hostile = """<?xml version="1.0"?><!DOCTYPE opml [<!ENTITY e SYSTEM "file:///etc/passwd">]>
+            <opml version="2.0"><body><outline type="rss" text="&e;" xmlUrl="https://feeds.example.com/x.xml"/>
+            </body></opml>"""
+
+        HarmonyLikeDocumentBuilderFactory.installed {
+            assertEquals("Show One", parse(opml).single().title)
+            assertTrue(parser.parse(hostile) is ImportParseResult.Failure)
+        }
     }
 }

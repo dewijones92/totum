@@ -1,15 +1,13 @@
 package com.dewijones92.totum.playback.cast.control
 
+import com.dewijones92.totum.common.SafeXml
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
 public class UpnpAnswer(public val status: Int, public val body: String)
 
@@ -94,24 +92,7 @@ public class UpnpDevice(
 }
 
 public object UpnpXml {
-    private val DOCTYPE_PATTERN = Regex("<!\\s*(?:DOCTYPE|ENTITY)\\b", RegexOption.IGNORE_CASE)
-
-    public fun parse(xml: String): Document = parse(xml, DocumentBuilderFactory.newInstance())
-
-    internal fun parse(xml: String, factory: DocumentBuilderFactory): Document {
-        if (DOCTYPE_PATTERN.containsMatchIn(xml)) {
-            throw org.xml.sax.SAXException("DOCTYPE/ENTITY declarations are refused in UPnP XML")
-        }
-        factory.isNamespaceAware = true
-        factory.isExpandEntityReferences = false
-        // Android's Apache Harmony DocumentBuilderFactoryImpl throws ParserConfigurationException
-        // on FEATURE_SECURE_PROCESSING / disallow-doctype-decl and UnsupportedOperationException
-        // on isXIncludeAware; apply them best-effort alongside the explicit DOCTYPE check above.
-        runCatching { factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
-        runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        runCatching { factory.isXIncludeAware = false }
-        return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
-    }
+    public fun parse(xml: String): Document = SafeXml.parse("UpnpXml", xml, namespaceAware = true)
 
     public fun all(from: Element, local: String): List<Element> {
         val found = from.getElementsByTagNameNS("*", local)

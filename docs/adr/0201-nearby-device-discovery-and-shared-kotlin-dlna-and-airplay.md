@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -98,3 +98,60 @@ were already pure Kotlin in `:cli` with zero CLI dependencies.
   `pyatv`, `srptools`, and the two upstream patches.
 - **Not yet verified on a physical Android phone**: `NsdManager` / `MulticastLock` discovery and `AirPlayPinDialog`
   live on Pixel 7 / away at a friend's Wi-Fi (awaiting release install).
+
+## Amendment 2026-12-02: one safe XML parser, `SafeXml` in `:lib:common`
+
+**What happened.** On 2 Dec 2026 release 0.1.1009 crashed ten times on Dewi's Pixel 7 (Android 17) with
+`ParserConfigurationException: http://javax.xml.XMLConstants/feature/secure-processing` from
+`DocumentBuilderFactoryImpl.setFeature`: Android's Harmony XML parser refuses `setFeature` for the features Xerces
+takes, and `isXIncludeAware` throws too. `e737faee` fixed `UpnpXml.parse`, but `Bplist.decodeXmlPlist` (AirPlay v1
+`playback-info`) still built its own factory with unguarded `setFeature` calls, so every XML plist would have crashed the
+same way, and the repo then held two copies of "build a safe XML parser". A JVM test cannot see it (the memory note on
+Android's XML toggles has said so since the RSS parser).
+
+**Decision.**
+- `SafeXml.parse(caller, xml | bytes, doctype, namespaceAware)` in `:lib:common` (package `…common`) is the one place that
+  builds a parser for network XML. `UpnpXml.parse` and `Bplist.decodeXmlPlist` both go through it. It lives in
+  `:lib:common`, not `:core:cast`, so that `:core:data` (feeds) can use it without depending on the cast module.
+- **A prolog check is the guard, the parser features are best-effort.** A DOCTYPE, and so every `ENTITY` declaration,
+  can only appear before the root element, so `XmlProlog` reads only that part with a small tokenizer: it skips a BOM,
+  whitespace, comments and processing instructions (each to its own terminator, so a `<![CDATA[` inside a PI hides
+  nothing), stops at the first `<` followed by a name start character, and judges any `<!DOCTYPE` it meets. It fails
+  closed: an unterminated comment, PI or DOCTYPE, a second DOCTYPE, any other `<!` construct, text before the root, or
+  NUL bytes (UTF-16, whose prolog cannot be read) is refused. Text after the root start (a CDATA description that
+  mentions `<!DOCTYPE`) is never scanned; a DOCTYPE there is not well-formed and the parser rejects it itself (checked
+  on the JDK parser only). `Doctype.REFUSE`, the default, refuses any DOCTYPE. `Doctype.DECLARATION_ONLY` allows a bare
+  `<!DOCTYPE name PUBLIC|SYSTEM "…" "…">` (quoted literals are skipped, so a `>` or `[` inside one counts for nothing)
+  and refuses an internal subset, which is the only place an `ENTITY`, `ELEMENT`, `ATTLIST` or `NOTATION` can be
+  declared. Its DTD is never loaded (empty entity resolver, `load-external-dtd` off). `Bplist` and the three feed
+  parsers use `DECLARATION_ONLY`: Apple plists and old RSS 0.91 feeds really do start with a public DOCTYPE.
+  **`UpnpXml` keeps `REFUSE`**: UPnP descriptions and SOAP answers never carry a DOCTYPE, the input is whatever sits on
+  the LAN, and refusing one costs nothing. Every platform feature (`secure-processing`, `disallow-doctype-decl` only for `REFUSE`, both
+  external-entity switches, `load-external-dtd`) and an empty-answer entity resolver are tried and any refusal is
+  swallowed, counted and logged. `isXIncludeAware` and `isExpandEntityReferences` are no longer touched: both are
+  already off by default and, with every `ENTITY` refused, there is nothing to expand.
+- **Feeds go through it too (second commit of the same day).** `RssParser`, `ChannelFeedParser` and OPML import in
+  `:core:data` had a third copy, `hardenedDocumentBuilderFactory()`, whose `disallow-doctype-decl` was swallowed on
+  Android, so a DOCTYPE or a declared ENTITY in a feed was parsed there while the Pi's JVM refused it. All three now
+  use `SafeXml` with `Doctype.DECLARATION_ONLY` (a whole-text `REFUSE` was the first cut and was replaced the same
+  day by the prolog scan above, because it would have refused feeds whose show notes mention a DOCTYPE in a CDATA, and
+  old feeds with a public DOCTYPE). What still changes for shipped feeds: on **Android**, a feed whose DOCTYPE has an
+  internal subset (so any `ENTITY`, `ELEMENT`, `ATTLIST` or `NOTATION`) is now refused instead of parsed, and so is a
+  feed with text before the root, an unterminated prolog comment or processing instruction, a second DOCTYPE, an
+  unexpected `<!` construct before the root, or NUL bytes, where the platform parser used to decide (most of these it
+  rejects anyway; not checked on real Harmony). On the **JVM (the Pi and CLI)** the change is a loosening: a feed with a
+  bare public DOCTYPE, which `disallow-doctype-decl` refused, now parses, its DTD never fetched.
+- A refusal throws `SafeXml.Refused`, a `SAXException`, so every caller that already treats bad XML as a failure keeps
+  working.
+- **Logs (`dewidebug`, tag `xml`):** a refused document says caller, reason, size and a running count (never the
+  document); a platform feature refusal says caller, feature and the running count, on the first time and then every
+  100th, never per call. `SafeXml.refusedFeatureCounts()` and `refusedDocumentCount()` hold the counters.
+- **Tests:** `SafeXmlTest` (`:lib:common`) and `BplistTest` / `UpnpTest` (`:core:cast`) run on a Harmony-like factory,
+  `HarmonyLikeDocumentBuilderFactory` in `:lib:common`'s test fixtures, installed through the standard
+  `javax.xml.parsers.DocumentBuilderFactory` system property so the production code needs no test seam.
+
+**Consequence.** Seen failing first: with the old `Bplist`, the Harmony-like parser fails with the production
+`ParserConfigurationException: …/feature/secure-processing`, and an XML plist declaring an `ENTITY` was parsed instead of
+refused. **Not run on the real Pixel 7:** the Harmony-like factory imitates the two behaviours in the crash report, not the
+whole of Android's parser.
+
