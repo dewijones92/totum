@@ -1,5 +1,8 @@
 package com.dewijones92.totum.dailyalarms
 
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,7 +14,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dewijones92.totum.theme.TotumTheme
 import org.junit.Assert.assertEquals
@@ -71,11 +73,23 @@ class NewAlarmSheetTest {
     }
 
     private fun closeTheKeyboard() {
-        val window = composeTestRule.activity.window
         val ime = WindowInsetsCompat.Type.ime()
-        composeTestRule.runOnUiThread { WindowCompat.getInsetsController(window, window.decorView).hide(ime) }
+        composeTestRule.runOnUiThread {
+            val imm = composeTestRule.activity.getSystemService(InputMethodManager::class.java)
+            WindowInspector.getGlobalWindowViews().forEach { root ->
+                root.findFocus()?.let { focused ->
+                    imm?.hideSoftInputFromWindow(focused.windowToken, 0)
+                    focused.clearFocus()
+                }
+                root.windowInsetsController?.hide(WindowInsets.Type.ime())
+            }
+        }
         composeTestRule.waitUntil(KEYBOARD_WAIT_MS) {
-            composeTestRule.runOnIdle { ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(ime) != true }
+            composeTestRule.runOnIdle {
+                WindowInspector.getGlobalWindowViews().none { root ->
+                    ViewCompat.getRootWindowInsets(root)?.isVisible(ime) == true
+                }
+            }
         }
         composeTestRule.waitForIdle()
     }
