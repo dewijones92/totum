@@ -29,11 +29,14 @@ enum class PinAction(@param:StringRes val label: Int) {
 }
 
 val Pin.playsARun: Boolean
-    get() = this is Pin.Album || this is Pin.Playlist || this is Pin.ShuffleAllOf || this is Pin.ArtistSongs
+    get() = this is Pin.Album || this is Pin.Playlist || this is Pin.ShuffleAllOf || this is Pin.ArtistSongs ||
+        this is Pin.Radio || this is Pin.Discover || this is Pin.Artist
 
 fun PinAction.asksWhereItGoes(pin: Pin): Boolean = when (this) {
     PinAction.PLAY, PinAction.SHUFFLE, PinAction.SHUFFLE_AGAIN -> pin.playsARun
     PinAction.SHUFFLE_SONGS -> pin is Pin.Artist
+    PinAction.START_RADIO, PinAction.START_DISCOVER, PinAction.ARTIST_RADIO,
+    PinAction.RESTART_RADIO, PinAction.RESTART_DISCOVER -> true
     else -> false
 }
 

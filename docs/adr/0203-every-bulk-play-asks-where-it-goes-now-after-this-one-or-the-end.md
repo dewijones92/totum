@@ -66,6 +66,23 @@ Shuffle; local playlist Play all; the Library "albums on this phone" Play; an As
 podcast feed, a source group and the Subscriptions bulk "Shuffle all of these"; a pinned row's tap and the tile menu's Play,
 Shuffle, Shuffle again and Shuffle songs for pins that play a run (album, playlist, shuffle-all, artist songs).
 
+**Radio, Mix and Discover stations ask too (amended 2026-12-02).** The question is asked once inside `MusicRadio`
+(`start`, `startMix`, `startDiscover` take an optional `PlayPlacement`; `null` means ask through `PlacementChooser.pick`, a
+suspend ask that returns the pick or `null` on Cancel), so the nine UI call sites that start a station (artist and album
+pages, the song menu, Ask cards, pins) did not each need a dialog. It asks before anything is fetched or the live station is
+replaced, so Cancel leaves the queue, the current station and the catalogue untouched; Discover asks after its "already being
+found" second-tap guard and before its progress operation begins. The station's first batch then goes in through
+`placeAll(placement, ...)`. A pin passes its placement explicitly (the pinned-row tap and the tile menu's Start radio, Start
+Discover, Artist radio, Restart radio and Restart Discover now ask, through `asksWhereItGoes`; Radio, Discover and Artist
+pins count as `playsARun`), so a Cancel there shows no failure toast; a home-screen shortcut passes nothing and stays Now.
+**Top-ups keep appending to the run and never ask again:** a station's later batches go in through
+`PlaybackQueue.addToGroup(group, ..., byYou = false)`, which places them behind the last song of that station's queue group
+wherever the group sits, and neither `placeAll` nor the chooser is involved. A station placed After or End is a live station
+that is not yet playing, and the existing rule decides when it tops up: when three or fewer of its songs are left ahead of the
+playhead (`TOP_UP_WHEN_LEFT`), and, once the playhead has reached it, not while something else is playing. So a station with a
+full first batch placed After or End waits without fetching until it is being played through. Starting a new station still replaces the live one, so an older station's songs left in the
+queue stop topping up even if the new one is placed at the end.
+
 Deliberately not asking, and why:
 
 - **Single-item plays** (a row tap, Play on an episode, history, a notification): one item, and Play next / Add to queue
@@ -74,8 +91,7 @@ Deliberately not asking, and why:
   now"; asking on every tap would be a tax.
 - **The separate "Add to end" (album), "Queue all" (Ask card), multi-select Play next / Add to queue, pin tile Play next / Add
   to queue, the torrent menu**: they already name their placement.
-- **Resumes and automatic plays**: the audiobook resume, torrent Play, `playFromHome`, the Shorts reel binding, radio, mix and
-  Discover stations.
+- **Resumes and automatic plays**: the audiobook resume, torrent Play, `playFromHome`, the Shorts reel binding.
 - **Kid TV, home-screen shortcuts, the music toggle pin**: they stay "now" (the kid lock never asks).
 - **Queue-internal shuffles**: they reorder, not place.
 
@@ -102,11 +118,20 @@ These are raised with Dewi rather than built (see the report that accompanied th
 
 ## Tests
 
-- `:core:data` `PlayPlacementTest` (16): Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
-  kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping.
-- `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement), `PlacementChooserTest` (remembers the
-  pick, cancel, no chooser on screen, shuffle tick).
-- `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck).
-- Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through),
-  `PlayPlacementPreferenceTest` (round trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest`
-  updated for the chooser, with After and End shuffles.
+- `:core:data` `PlayPlacementTest`: Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
+  kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping; `startsRun` for
+  something playing and for nothing playing.
+- `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement; nothing playing starts the run for After
+  and End, an ended item and an empty queue count as nothing playing, a paused item only queues, `startAt` honoured, a target
+  chosen means the phone starts nothing), `PlacementChooserTest` (remembers the pick, cancel, no chooser on screen, shuffle
+  tick, the Shorts offer, `pick` for a waiting station: answer, cancel, replaced, no chooser), `PreferenceBackupTest` (the
+  placement round trip, an older backup, an unknown name), `MusicRadioPlacementTest` and `MusicDiscoverTest` (a station or mix
+  or Discover goes where it was told, Cancel starts nothing and fetches nothing, a named placement is not asked, a top-up
+  keeps appending and never asks), `PinsTest` and `PinMenuTest` (a station pin honours its placement, a shortcut stays Now, which
+  actions ask).
+- `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck; the deck starts a run exactly when
+  `startsRun` says so).
+- Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through, the
+  Shorts tick shown only when offered, Now with Shorts included calls through with both), `PlayPlacementPreferenceTest` (round
+  trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest` updated for the chooser and the merged
+  Shorts tick, with After and End shuffles.

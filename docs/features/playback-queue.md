@@ -52,9 +52,11 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
   unticked each time), so a channel shuffle is still one dialog.
 - **Where it asks**: artist Play and Shuffle all songs, See all songs Play and Shuffle, album Play and Shuffle, local playlist
   Play all, Library albums on this phone, Ask card Play all, Shuffle all on a channel, podcast feed, group and the bulk
-  Subscriptions action, and pinned rows / tile menu for pins that play a run. **It does not ask** on a row tap, a single item,
-  the buttons that already name their placement (Add to end, Queue all, Play next, Add to queue), resumes, radio, Kid TV and
-  home-screen shortcuts.
+  Subscriptions action, and pinned rows / tile menu for pins that play a run. **Radio, Mix and Discover stations ask too**
+  (asked inside `MusicRadio`, before anything is fetched; Cancel starts nothing), and so do the Radio, Discover and Artist
+  pins and the tile menu's radio and Discover actions. A station's top-ups keep appending to its run and never ask again.
+  **It does not ask** on a row tap, a single item, the buttons that already name their placement (Add to end, Queue all,
+  Play next, Add to queue), resumes, the Shorts reel, Kid TV, home-screen shortcuts and the music-toggle pin.
 - **With nothing playing, After and End start the run too** (queue empty, no player state, or the current item ended),
   matching an idle Pi deck: one rule, `PlayPlacement.startsRun`. A paused item is still "playing", so they only queue.
 - Logged: `dewidebug placement: <entry point> "<title>" xN -> <placement> [remembered= changed= shuffles= randomStarts=]` and

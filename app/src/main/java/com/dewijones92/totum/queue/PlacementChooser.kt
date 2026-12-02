@@ -11,6 +11,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 class PlacementChooser(private val prefs: AppPreferences) {
+    @Suppress("LongParameterList")
     class Ask internal constructor(
         val entryPoint: String,
         val title: String,
