@@ -2,8 +2,8 @@
 title: Format support, measured
 kind: feature
 area: playback/casting
-status: measured 2026-11-28 on totum-api35 (an emulator with 38 decoders) and on the JVM, step 1 of 2: nothing is fixed here. The Pi harness is built and has NOT been run on a real device; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
-updated: 2026-11-28
+status: step 1 of 2, nothing is fixed here. Phone tables measured 2026-11-28 on totum-api35 (before ADR 200) and NOT re-run since, the emulator being down on 2026-12-02; cast-brain table measured 2026-12-02 on the JVM against main at 4730fa83. The Pi harness is built and has NOT been run on a real device; the Pixel 7 has not been measured; Google Photos is blocked on Dewi's one-off Cloud setup
+updated: 2026-12-02
 ---
 
 # Format support, measured
@@ -22,9 +22,26 @@ tools make the measurements repeatable:
 | `tools/formats/pi-sound-check.py` | the Pi's two sound paths (ffmpeg decode, mpv) on every file: which track, decodes whole and non-silent | the laptop (same ffmpeg and mpv family as the Pi image) or the Pi | `pi-sound-check.json` / `.md` |
 | `tools/formats/run-phone-matrix.sh` (runs `AFormatMatrixOnThisDeviceTest`, `:core:playback`) | the phone's own player, **direct**: tracks, decoders, first frame, sound, seek, subtitles, errors | `totum-api35`, or a real phone with `PHONE_SERIAL=` | `phone-matrix.json` / `.md` |
 | `tools/formats/run-phone-route-matrix.sh` (runs `AFormatMatrixOnThisPhoneTest`, `:app`) | the **On this phone** route: what MediaStore lists, under which tab, what the row and the photo grid, viewer and "Show on a screen" make of it | `totum-api35`, or a real phone with `PHONE_SERIAL=` | `phone-route-matrix.json`; `phone_route_report.py` joins it |
-| `FormatCorpusCastBrainTest` (`:core:cast`) | what `CastStreamServer` would send five kinds of screen, for a file on the phone or the Pi and for an address | the JVM | `cast-brain-matrix.json` |
+| `FormatCorpusCastBrainTest` (`:core:cast`) | what `CastStreamServer` would send seven screens (the LG, the Ultra, a generic Chromecast, Kodi, a PC browser, and an LG and a model-less TV reached over HLS as AirPlay and DLNA are), for a file on the phone or the Pi and for an address | the JVM | `cast-brain-matrix.json` |
 | `tools/formats/pi-cast-matrix.py` | what each real Pi target does with each file | **the Pi**, Dewi runs it | `pi-cast-matrix.json` / `.md` |
 | `tools/formats/render_results.py` | writes the tables below from the result files, so the numbers are never typed | the laptop | this file |
+
+## What the matrix covers, per target
+
+| Path or target | What stands in for it | Measured by | State |
+|---|---|---|---|
+| **The phone's own player** | `totum-api35` (38 decoders), the app's real `silenceAwareRenderers`, `playbackSources` and extractor wrappers | `AFormatMatrixOnThisDeviceTest` | measured on the emulator; **a real phone is a `PHONE_SERIAL=` run away and has not been done** |
+| **Downloads** | none: a download writes the source's bytes unchanged (yt-dlp's remux for YouTube), so a downloaded file plays or fails exactly as the same file in the player; read from code (b) | the same run, plus code | code only |
+| **📱 Files on this phone** | the corpus pushed to shared storage and scanned; the app's real `MediaStorePhoneSource`, `routeNow`, thumbnails | `AFormatMatrixOnThisPhoneTest` | measured on the emulator |
+| **🖼️ Photos** (grid, viewer, slideshow, Show on a screen) | 14 photos through the app's own Coil request, the platform `ImageDecoder` and `AndroidScreenPictures` | the same test | measured on the emulator; the slideshow is the viewer, so it is not a separate row |
+| **☁️ Google Photos** | none | none | **blocked on Dewi's one-off Cloud setup**; test list in (h) |
+| **Phone to the LG's built-in Chromecast** (`lg-tv`) | the real `CastStreamServer` with `CastScreen.of("OLED65C24LA")`, DASH | `FormatCorpusCastBrainTest`, column LG | JVM; no TV |
+| **Phone to the Chromecast Ultra** (`living-room`) | `CastScreen.of("Chromecast Ultra")`, DASH | same, column Ultra | JVM; no TV. A generic Chromecast is the column "generic" |
+| **Phone to a nearby AirPlay or DLNA TV** ([ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md)) | the same brain asked for **HLS** with the screen the device's model gives (`CastScreen.of(model)`: an LG's model gives the LG profile, a device with no model the generic one) | same, columns **LG over HLS** and **unnamed TV over HLS** | JVM; the phone-side `DlnaControl` and `AirPlayControl` were verified against the real LG on 1 Dec by ADR 201 with Apple's test stream and Totum's own AVC + AAC HLS, **not with this corpus** |
+| **Pi to the LG, the Ultra, Kodi, Kodi's DLNA, AirPlay to the LG** | `pi-cast-matrix.py` on the real Pi: one column per target, the real `/targets/queue` API | the harness | **built and dry-run against a fake Pi API; not run on the Pi** (Dewi runs it) |
+| **Pi to the Bluetooth soundbar** (`54158976cda4`) | the Pi's two sound paths, laptop ffmpeg 6.1.1 and mpv 0.37, plus a harness column | `pi-sound-check.py`, the harness | the decode is measured; the speaker is not |
+| **Kodi on the Fire Stick** | the brain's Kodi screen over HLS (what its own decoders do is not known here) | brain column Kodi; harness column `kodi` | JVM; no device |
+| **The PC screen in a browser** | the brain with the four 8-bit probes `screen.html` reports | brain column PC | JVM; **no browser was run** (so Shaka and the browser's decoders are untested) |
 
 ## The corpus
 
@@ -100,17 +117,20 @@ corpus on the device both tests skip, so CI never runs them.
 
 ## What the code does today, path by path
 
-Line numbers are for `main` at f624d5b1 (28 Nov 2026, after the MKV SeekHead, relayed-HLS captions and Jellyfin subtitle fixes) plus this change.
+Line numbers are for `main` at 4730fa83 (2 Dec 2026), which carries the 28 Nov MKV SeekHead, relayed-HLS captions and Jellyfin subtitle fixes,
+[ADR 200](../adr/0200-software-ffmpeg-audio-decoder-for-dolby-and-dts.md) (Dolby and DTS decode in software on the phone), the one-pass
+embedded-subtitle extraction in `EmbeddedSubtitles.kt` and [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) (the phone's own DLNA and AirPlay casting and
+Wi-Fi discovery), plus this change. **The phone measurements further down were taken before ADR 200 landed** (28 Nov, see the note at the top of "Results").
 
 ### (a) The phone's own player
 
 | Piece | What it is | Where |
 |---|---|---|
-| Containers | Media3 1.10.1 `DefaultExtractorsFactory` (MP4, fragmented MP4, Matroska/WebM, TS, PS, AVI, FLV, Ogg, MP3, AAC ADTS, AC-3, AC-4, AMR, FLAC, WAV, MIDI), plus `media3-exoplayer-hls` and `-dash`. No ASF/WMV extractor | `PlaybackService.kt:928` (`playbackSources`), `libs.versions.toml:61-67` |
+| Containers | Media3 1.10.1 `DefaultExtractorsFactory` (MP4, fragmented MP4, Matroska/WebM, TS, PS, AVI, FLV, Ogg, MP3, AAC ADTS, AC-3, AC-4, AMR, FLAC, WAV, MIDI), plus `media3-exoplayer-hls` and `-dash`. No ASF/WMV extractor | `PlaybackService.kt:961` (`playbackSources`), `libs.versions.toml:61-67` |
 | `totumExtractors()` | wraps **every** extractor in `StampsFrameRate` (ADR 139) and the AVI extractor in `FramedAvi` (re-frames MP3 stored as a byte stream, ADR 87) | `AviMp3Framing.kt:28`, `:50-51`, `FrameRateStamp.kt:55` |
-| Video decoders | `MediaCodecVideoRenderer` only, platform decoders, no software extension and no FFmpeg module in the build; decoder fallback is Media3's default (off); AV1 sample-dependency parsing on | `AudioChain.kt:44-67` |
-| Audio decoders | Media3's platform `MediaCodecAudioRenderer` through `DefaultAudioSink` with Totum's silence cutter and boost; **no FFmpeg audio decoder**. What a phone decodes is what its `MediaCodecList` holds; AC-3, E-AC-3, DTS and TrueHD are the usual absentees; passthrough to an HDMI/USB sink is Media3's default and depends on what that sink reports | `AudioChain.kt:29-41` |
-| Track choice | **audio: no preferred language is set anywhere** (`setPreferredAudioLanguage` appears nowhere in the code), so Media3 takes the default-flagged track, else the first it can decode; text by `applySubtitleLanguage` (on in English, off sticks, `setSelectUndeterminedTextLanguage`) | `Media3PlaybackController.kt:1059-1083` |
+| Video decoders | `MediaCodecVideoRenderer` only, platform decoders: **no software video decoder** (the FFmpeg module of ADR 200 is audio only); decoder fallback is Media3's default (off); AV1 sample-dependency parsing on | `AudioChain.kt:77-99` |
+| Audio decoders | **Since ADR 200 (29 Nov): AC-3, E-AC-3 (incl. JOC/Atmos), DTS, DTS-HD and TrueHD decode in software through `FfmpegAudioRenderer`** (the `nextlib-media3ext` FFmpeg library, 16-bit PCM into the same `HeardSilenceAudioSink` as every other track, so skip silence, boost and speed apply). `ffmpegPreferredAudioSelector` withholds those six MIME types from `MediaCodec` when FFmpeg supports them and neither a secure nor a tunnelling decoder is asked for. Everything else (AAC, Opus, MP3, Vorbis, FLAC, PCM) stays on the platform `MediaCodecAudioRenderer`, and FFmpeg is also the fallback for a format `MediaCodec` lacks. ADR 200 lists the library's decoders as `ac3 eac3 dca truehd mlp aac opus vorbis flac alac mp3`: **MP2 and WMA are not in it** (the MPEG-PS and WMV files of the corpus are the test). Passthrough to an HDMI/USB sink is Media3's default and depends on what that sink reports | `AudioChain.kt:46-75`, `AudioDecoderRouting.kt:13-47`, ADR 200 |
+| Track choice | **audio: no preferred language is set anywhere** (`setPreferredAudioLanguage` appears nowhere in the code), so Media3 takes the default-flagged track, else the first it can decode; text by `applySubtitleLanguage` (on in English, off sticks, `setSelectUndeterminedTextLanguage`) | `Media3PlaybackController.kt:1124-1148` |
 | Subtitles in the file | whatever Media3's extractors turn into cues (SRT, ASS/SSA, WebVTT, mov_text, PGS) | measured below |
 | YouTube | the resolver offers only codec families the phone's `MediaCodecList` can decode at that height, hardware first; AV1 only in hardware; 10-bit is not asked about | `PlatformVideoCodecSupport.kt:22-40`, `VideoCodecSupport.kt:52-61` |
 | What the user is told | a decoder that cannot start becomes a toast with the reason and a way out (ADR 194, `PlaybackProblem`); a file with no tracks becomes "this file's track list is at its end" (`NoTracksWatch`, ADR 164/179); a **picture with no usable sound track plays silently with no message** (measured below) | |
@@ -130,8 +150,9 @@ behaviour. `run-phone-matrix.sh` with `PHONE_SERIAL=` records all of it.
 | Filing at home | a finished torrent file is filed into Jellyfin; a late-Tracks MKV is remuxed with `ffmpeg -map 0 -c copy` and kept if it reads (ADR 168); nothing is transcoded | | `MkvRemux.kt`, `MkvLayout.kt` |
 
 A download therefore never fixes a format: the file that cannot play from the stream cannot play from the disk either.
-`EmbeddedSubtitles` copies SRT tracks out of a **downloaded** MKV with ffmpeg (ASS and image tracks are named and left)
-(`EmbeddedSubtitles.kt`, `EmbeddedSubtitleWarmer.kt`).
+`EmbeddedSubtitles` copies the **SubRip and WebVTT** tracks out of a **downloaded** MKV (or `.media`) with ffmpeg, **all in one pass** since 29 Nov
+(one `ffprobe`, then one `ffmpeg` writing every track, with a per-track fallback if that fails); ASS and image tracks (PGS, VobSub) are named in the log and
+left (`EmbeddedSubtitles.kt`, `EmbeddedSubtitleWarmer.kt`). Only an MKV is looked at (`EmbeddedSubtitles.supports`), so the `mov_text` track inside an MP4 is not extracted for a TV.
 
 ### (c) Phone to Chromecast / LG
 
@@ -165,8 +186,8 @@ the no-fallback "address" rules above are the ones that apply (a home copy that 
 |---|---|---|---|---|
 | **LG TV** (`lg-tv`, `192.168.0.219`, OLED65C24LA, built-in Chromecast) | `pychromecast`, DASH manifest | `CastScreen.of("OLED65C24LA")` matches the LG rule: AVC ≤1080p, HEVC/VP9 ≤2160p, **no AV1**. Measured 2026-10-21 through the relay: VP9 2160p plays; **AV1 errors at any size** (the TV decodes AV1 in its own apps, the Cast receiver does not, in that measurement); HEVC 1080p 8-bit plays (`hev1` and `hvc1`); **HEVC Main10 not measured** | Totum's AAC stereo 48 kHz | ADR 68, `CastScreen.kt:99-105` |
 | **Chromecast Ultra** (`living-room`, `192.168.0.13`, HDMI_3, plugged into the LG: a separate column from the LG's own) | same | `contains("chromecast ultra")`: AVC, HEVC, VP9 **to 1080p**; measured 2026-10-21: VP9 2160p and AV1 error; HEVC 1080p plays; HEVC Main10 not measured. **The model string the helper reports decides this**: ADR 179 says the phone's "Living Room TV" is a generic Chromecast (model `Chromecast`, H.264 first, no HEVC), so the first Pi run's log line `…: model=…` settles which profile `living-room` gets | same | ADR 68, ADR 179 |
-| **Kodi on the Fire Stick** (`kodi`, HDMI_1) | Kodi JSON-RPC `Player.Open` of the brain's **HLS** | the brain says AVC/HEVC/VP9 ≤2160p, AVC ≤1080p, `known = false`; **HLS narrows it to AVC and HEVC in MP4** (never VP9, WebM, AV1). What the stick's own decoders do is not known here | Totum's AAC | `KodiControl.kt:135-141`, `CastFormat.kt:15-20` |
-| **Kodi's DLNA renderer** (`kodi-dlna`), **AirPlay to the LG** (`lg-airplay`, once paired) | `CastFormat.HLS` through `DlnaControl` / `PyCastControl`; a device that lists no video gets `CastItem.soundOnly()` | as Kodi's | as above | `CastDevices.kt:205-233`, ADR 174/175 |
+| **Kodi on the Fire Stick** (`kodi`, HDMI_1) | Kodi JSON-RPC `Player.Open` of the brain's **HLS** | the brain says AVC/HEVC/VP9 ≤2160p, AVC ≤1080p, `known = false`; **HLS narrows it to AVC and HEVC in MP4** (never VP9, WebM, AV1). What the stick's own decoders do is not known here | Totum's AAC | `KodiControl.kt:139-146`, `CastFormat.kt:15-20` |
+| **Kodi's DLNA renderer** (`kodi-dlna`), **AirPlay to the LG** (`lg-airplay`, once paired) | `CastFormat.HLS` through `DlnaControl` (now in `:core:cast`, ADR 201) / `PyCastControl` (pyatv helper); a device that lists no video gets `CastItem.soundOnly()`. **The LG is AirPlay video v2 only** (ADR 174, amended 28 Nov and 1 Dec: two upstream pyatv patches; verified live on 1 Dec with Apple's fMP4 HLS and Totum's own AVC + AAC HLS) | as Kodi's | as above | `CastDevices.kt:210-233`, ADR 174/175/201 |
 | **Bluetooth soundbar** (`54158976cda4`) | `mpv --no-video` on the Pi to the BlueZ sink | none | mpv plays the address itself (ffmpeg decodes anything: DTS, TrueHD, E-AC-3, Opus), unless skip silence or boost is on, when `ffmpeg -vn -ac 2 -ar 48000` feeds mpv PCM. Two paths, one answer on the corpus: both take the track flagged default (measured on all 6 multi-track files, `pi-sound-check.py`); with no flag ffmpeg takes the most channels and mpv the first; **neither looks at language** | `MpvPlayer.kt:80-97`, `ProcessedSound.kt:104-109` |
 | A browser | DASH | as the PC screen's | as above | ADR 170 |
 
@@ -189,8 +210,8 @@ AV1 10-bit file as soon as 8-bit HEVC/AV1 says yes.
 | What is listed | MediaStore decides. `MediaStorePhoneSource` queries `Video`, `Audio` and `Images` for the folder, with the columns `MediaStoreColumns.projection` names. A file MediaStore does not index in a collection is **not reachable from the app at all**; a row with no `_data` path is dropped (`toEntry` returns null) | `MediaStorePhoneSource.kt:27-66`, `MediaStorePlan.kt:131` |
 | Which tab, which handle | the collection is the tab: a **Videos** row becomes `PlayHandle.LocalVideo(path)`, an **Audio** row `PlayHandle.Podcast(localPath = path)`, a photo is not playable. The id carries the path (`phone:<kind>:<ref>.<base64 path>`) | `PhoneMedia.kt:92-115` (`toPlayableOrNull`, `phoneHandle`) |
 | Is there a picture? | by tab, never by looking inside: a Videos row is `Picture.YES`, an Audio row `Picture.NO`. An Audio-tab row holding a video plays as sound; a Videos-tab row holding only sound is offered Watch | `Picture.kt:10-11`, `PlayRoute.kt:137-150` |
-| How it plays | `routeNow` takes the handle's own copy (`VideoFile` or `AudioFile`), and the controller builds the Media3 item from `File(path).toURI()`, **the same item the direct player matrix builds**. So once a file is listed, the player stage is the one in (a) | `PlayRoute.kt:137-150`, `Media3PlaybackController.kt:394` |
-| Casting from the phone | the item's address is `file:`, so `CastStreams.urlFor` hands the brain a `file:` address and it takes the **"file on this machine"** branch of (c): probed by bytes, repackaged with ffmpeg when unreadable, subtitles from the file's own tracks | `CastStreams.kt:81-83`, `CastStreamServer.kt:275-290` |
+| How it plays | `routeNow` takes the handle's own copy (`VideoFile` or `AudioFile`), and the controller builds the Media3 item from `File(path).toURI()`, **the same item the direct player matrix builds**. So once a file is listed, the player stage is the one in (a) | `PlayRoute.kt:137-150`, `Media3PlaybackController.kt:442` |
+| Casting from the phone | the item's address is `file:`, so `CastStreams.urlFor` hands the brain a `file:` address and it takes the **"file on this machine"** branch of (c): probed by bytes, repackaged with ffmpeg when unreadable, subtitles from the file's own tracks. To a **nearby** DLNA or AirPlay TV (ADR 201) `CastStreams.urlForNearby` asks the same brain for `CastFormat.HLS` (or, for a home-only item away from home, the Pi's `/cast-out` HLS) | `CastStreams.kt:81-83`, `:108-119`, `CastStreamServer.kt:275-290` |
 | To a Pi target | **never**: the Pi cannot reach a file only the phone holds, so Play on…, Send to… and the queue's redirect keep a phone file on the phone and say so | `TargetsRepository.kt:322-330` |
 
 ### (g) Photos on the phone
@@ -233,6 +254,17 @@ Google's to choose):
 ## Results
 
 Everything below is generated from the result files by `render_results.py`; the sentences between the tables are written by hand.
+
+**Which build each table is from.**
+
+| Table | Measured | Against |
+|---|---|---|
+| The phone's own player, and 📱 On this phone | 28 Nov 2026, `totum-api35` | `main` at f624d5b1, **before ADR 200**: the emulator's own `MediaCodecList` was the only audio decoder source |
+| What the cast brain sends | 2 Dec 2026, the JVM | `main` at 4730fa83 (after ADR 200 and 201). All 890 rows measured on 28 Nov for the first five screens came out **identical** on this tree (compared row by row), so the 28 Nov brain findings hold; the two HLS screens are new |
+
+**The phone tables could not be re-run after the merge**: `totum-api35` was not running on 2 Dec and a builder never boots it (hard stop 2). Because ADR 200 sends
+AC-3, E-AC-3, DTS, DTS-HD and TrueHD through FFmpeg, **the 11 "🖼️ picture, no sound" rows and the 3 failing audio-only Dolby/DTS rows below are expected to change**; which of
+them now play, and whether the software decoder keeps up with 5.1 and with the 4K file, is **not known**. The command that settles it is in "How to run it" (about 12 minutes).
 
 ### The phone's own player, direct
 
@@ -350,82 +382,86 @@ Totals: ✅ plays 60, ❌ fails 18, 🖼️ picture, no sound 11
 
 ### What the cast brain sends
 
+The columns are the screens the brain was asked for: **LG** (the LG's built-in Chromecast, DASH), **Ultra** (Chromecast Ultra, DASH), **generic** (any other Chromecast
+model, DASH), **Kodi** (the Fire Stick's Kodi, HLS), **PC** (a browser that reports AVC, HEVC, VP9 and AV1 profile 0, DASH), **LG/HLS** (the same LG reached by
+AirPlay or DLNA, which are fed HLS, if the device reports the model the LG does) and **TV/HLS** (an AirPlay or DLNA TV that reports no model, so the generic profile).
+
 <!-- BEGIN brain -->
 **download on this machine**: 46 of the 79 files with a picture get it on every screen; the other 33:
 
-| File | What it is | LG | Ultra | generic | Kodi | PC |
-|---|---|---|---|---|---|---|
-| `c-avi-xvid-ac3` | mpeg4 Advanced Simple Profile 1280x720 + ac3 6ch | all five: 🔈 no picture found | | | | |
-| `c-avi-xvid-mp3` | mpeg4 Advanced Simple Profile 1280x720 + mp3 2ch | all five: 🔈 no picture found | | | | |
-| `c-flv` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-m2ts` | h264 High 1280x720 + ac3 6ch | all five: 🔈 no picture found | | | | |
-| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-webm-vp8-vorbis` | vp8  1280x720 + vorbis 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ |
-| `c-webm-vp9-opus` | vp9 Profile 0 1280x720 + opus 2ch | ✅ | ✅ | ✅ | 🔈 720p · VP9 | ✅ |
-| `c-wmv` | wmv2  1280x720 + wmav2 2ch | all five: 🔈 no picture found | | | | |
-| `odd-mkv-no-cues` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ |
-| `odd-mkv-unknown-size` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ |
-| `odd-mp4-fragmented` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ |
-| `odd-mp4-hevc-hev1` | hevc Main 640x360 + aac 2ch | ✅ | ✅ | 🔈 360p · HEVC | ✅ | ✅ |
-| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | ✅ | ✅ | 🔈 800p · HEVC | ✅ | ✅ |
-| `v-av1-1080-mkv` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ |
-| `v-av1-1080-mp4` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ |
-| `v-av1-10bit-1080-mkv` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ |
-| `v-hevc-main-1080-mkv` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main-1080-mp4` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ✅ | 🔈 2160p · HEVC | 🔈 2160p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-mpeg4asp-720-mkv` | mpeg4 Advanced Simple Profile 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-vp8-720-webm` | vp8  1280x720 + vorbis 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ |
-| `v-vp9-p0-1080-webm` | vp9 Profile 0 1920x1080 + opus 2ch | ✅ | ✅ | ✅ | 🔈 1080p · VP9 | ✅ |
-| `v-vp9-p0-720-mp4` | vp9 Profile 0 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 720p · VP9 | ✅ |
-| `v-vp9-p2-1080-webm` | vp9 Profile 2 1920x1080 + opus 2ch | ✅ | ✅ | ✅ | 🔈 1080p · VP9 | ✅ |
+| File | What it is | LG | Ultra | generic | Kodi | PC | LG/HLS | TV/HLS |
+|---|---|---|---|---|---|---|---|---|
+| `c-avi-xvid-ac3` | mpeg4 Advanced Simple Profile 1280x720 + ac3 6ch | all seven: 🔈 no picture found | | | | | | |
+| `c-avi-xvid-mp3` | mpeg4 Advanced Simple Profile 1280x720 + mp3 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-flv` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-m2ts` | h264 High 1280x720 + ac3 6ch | all seven: 🔈 no picture found | | | | | | |
+| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-webm-vp8-vorbis` | vp8  1280x720 + vorbis 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ | 🔈 in a layout HLS cannot be cut from | 🔈 in a layout HLS cannot be cut from |
+| `c-webm-vp9-opus` | vp9 Profile 0 1280x720 + opus 2ch | ✅ | ✅ | ✅ | 🔈 720p · VP9 | ✅ | 🔈 720p · VP9 | 🔈 720p · VP9 |
+| `c-wmv` | wmv2  1280x720 + wmav2 2ch | all seven: 🔈 no picture found | | | | | | |
+| `odd-mkv-no-cues` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ | 🔈 in a layout HLS cannot be cut from | 🔈 in a layout HLS cannot be cut from |
+| `odd-mkv-unknown-size` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ | 🔈 in a layout HLS cannot be cut from | 🔈 in a layout HLS cannot be cut from |
+| `odd-mp4-fragmented` | h264 High 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ | 🔈 in a layout HLS cannot be cut from | 🔈 in a layout HLS cannot be cut from |
+| `odd-mp4-hevc-hev1` | hevc Main 640x360 + aac 2ch | ✅ | ✅ | 🔈 360p · HEVC | ✅ | ✅ | ✅ | 🔈 360p · HEVC |
+| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | ✅ | ✅ | 🔈 800p · HEVC | ✅ | ✅ | ✅ | 🔈 800p · HEVC |
+| `v-av1-1080-mkv` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ | 🔈 1080p · AV1 | 🔈 1080p · AV1 |
+| `v-av1-1080-mp4` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ | 🔈 1080p · AV1 | 🔈 1080p · AV1 |
+| `v-av1-10bit-1080-mkv` | av1 Main 1920x1080 + aac 2ch | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | 🔈 1080p · AV1 | ✅ | 🔈 1080p · AV1 | 🔈 1080p · AV1 |
+| `v-hevc-main-1080-mkv` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main-1080-mp4` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ✅ | 🔈 2160p · HEVC | 🔈 2160p · HEVC | ✅ | ✅ | ✅ | 🔈 2160p · HEVC |
+| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-mpeg4asp-720-mkv` | mpeg4 Advanced Simple Profile 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-vp8-720-webm` | vp8  1280x720 + vorbis 2ch | ✅ | ✅ | ✅ | 🔈 in a layout HLS cannot be cut from | ✅ | 🔈 in a layout HLS cannot be cut from | 🔈 in a layout HLS cannot be cut from |
+| `v-vp9-p0-1080-webm` | vp9 Profile 0 1920x1080 + opus 2ch | ✅ | ✅ | ✅ | 🔈 1080p · VP9 | ✅ | 🔈 1080p · VP9 | 🔈 1080p · VP9 |
+| `v-vp9-p0-720-mp4` | vp9 Profile 0 1280x720 + aac 2ch | ✅ | ✅ | ✅ | 🔈 720p · VP9 | ✅ | 🔈 720p · VP9 | 🔈 720p · VP9 |
+| `v-vp9-p2-1080-webm` | vp9 Profile 2 1920x1080 + opus 2ch | ✅ | ✅ | ✅ | 🔈 1080p · VP9 | ✅ | 🔈 1080p · VP9 | 🔈 1080p · VP9 |
 
 **at an address**: 46 of the 79 files with a picture get it on every screen; the other 33:
 
-| File | What it is | LG | Ultra | generic | Kodi | PC |
-|---|---|---|---|---|---|---|
-| `c-avi-xvid-ac3` | mpeg4 Advanced Simple Profile 1280x720 + ac3 6ch | all five: 🔈 no picture found | | | | |
-| `c-avi-xvid-mp3` | mpeg4 Advanced Simple Profile 1280x720 + mp3 2ch | all five: 🔈 no picture found | | | | |
-| `c-flv` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-m2ts` | h264 High 1280x720 + ac3 6ch | all five: 🔈 no picture found | | | | |
-| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | all five: 🔈 no picture found | | | | |
-| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | all five: 🔈 no picture found | | | | |
-| `c-webm-vp8-vorbis` | vp8  1280x720 + vorbis 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `c-webm-vp9-opus` | vp9 Profile 0 1280x720 + opus 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `c-wmv` | wmv2  1280x720 + wmav2 2ch | all five: 🔈 no picture found | | | | |
-| `odd-mkv-no-cues` | h264 High 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `odd-mkv-unknown-size` | h264 High 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `odd-mp4-fragmented` | h264 High 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `odd-mp4-hevc-hev1` | hevc Main 640x360 + aac 2ch | ✅ | ✅ | 🔈 360p · HEVC | ✅ | ✅ |
-| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | ✅ | ✅ | 🔈 800p · HEVC | ✅ | ✅ |
-| `v-av1-1080-mkv` | av1 Main 1920x1080 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-av1-1080-mp4` | av1 Main 1920x1080 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-av1-10bit-1080-mkv` | av1 Main 1920x1080 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-hevc-main-1080-mkv` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main-1080-mp4` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ✅ | 🔈 2160p · HEVC | 🔈 2160p · HEVC | ✅ | ✅ |
-| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ |
-| `v-mpeg4asp-720-mkv` | mpeg4 Advanced Simple Profile 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-vp8-720-webm` | vp8  1280x720 + vorbis 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-vp9-p0-1080-webm` | vp9 Profile 0 1920x1080 + opus 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-vp9-p0-720-mp4` | vp9 Profile 0 1280x720 + aac 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
-| `v-vp9-p2-1080-webm` | vp9 Profile 2 1920x1080 + opus 2ch | all five: 🔈 in a format Totum cannot read for a TV | | | | |
+| File | What it is | LG | Ultra | generic | Kodi | PC | LG/HLS | TV/HLS |
+|---|---|---|---|---|---|---|---|---|
+| `c-avi-xvid-ac3` | mpeg4 Advanced Simple Profile 1280x720 + ac3 6ch | all seven: 🔈 no picture found | | | | | | |
+| `c-avi-xvid-mp3` | mpeg4 Advanced Simple Profile 1280x720 + mp3 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-flv` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-m2ts` | h264 High 1280x720 + ac3 6ch | all seven: 🔈 no picture found | | | | | | |
+| `c-mpg` | mpeg2video Main 1280x720 + mp2 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts-ac3` | h264 High 1280x720 + ac3 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-ts-cbr` | h264 High 1280x720 + aac 2ch | all seven: 🔈 no picture found | | | | | | |
+| `c-webm-vp8-vorbis` | vp8  1280x720 + vorbis 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `c-webm-vp9-opus` | vp9 Profile 0 1280x720 + opus 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `c-wmv` | wmv2  1280x720 + wmav2 2ch | all seven: 🔈 no picture found | | | | | | |
+| `odd-mkv-no-cues` | h264 High 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `odd-mkv-unknown-size` | h264 High 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `odd-mp4-fragmented` | h264 High 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `odd-mp4-hevc-hev1` | hevc Main 640x360 + aac 2ch | ✅ | ✅ | 🔈 360p · HEVC | ✅ | ✅ | ✅ | 🔈 360p · HEVC |
+| `real-hevc10-eac3-51` | hevc Main 10 1920x1080 + eac3 6ch + srt | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-hevc10-everything` | hevc Main 10 1920x1080 + eac3 6ch + ac3 6ch + aac 2ch + srt + srt + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-hevc10-truehd-51` | hevc Main 10 1920x1080 + truehd 6ch + pgs | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `real-scope-1920x800` | hevc Main 1920x800 + ac3 6ch | ✅ | ✅ | 🔈 800p · HEVC | ✅ | ✅ | ✅ | 🔈 800p · HEVC |
+| `v-av1-1080-mkv` | av1 Main 1920x1080 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-av1-1080-mp4` | av1 Main 1920x1080 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-av1-10bit-1080-mkv` | av1 Main 1920x1080 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-hevc-main-1080-mkv` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main-1080-mp4` | hevc Main 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-1080-mkv` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-1080-mp4` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-hevc-main10-4k-mkv` | hevc Main 10 3840x2160 + aac 2ch | ✅ | 🔈 2160p · HEVC | 🔈 2160p · HEVC | ✅ | ✅ | ✅ | 🔈 2160p · HEVC |
+| `v-hevc-main10-hdr10-1080` | hevc Main 10 1920x1080 + aac 2ch | ✅ | ✅ | 🔈 1080p · HEVC | ✅ | ✅ | ✅ | 🔈 1080p · HEVC |
+| `v-mpeg4asp-720-mkv` | mpeg4 Advanced Simple Profile 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-vp8-720-webm` | vp8  1280x720 + vorbis 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-vp9-p0-1080-webm` | vp9 Profile 0 1920x1080 + opus 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-vp9-p0-720-mp4` | vp9 Profile 0 1280x720 + aac 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
+| `v-vp9-p2-1080-webm` | vp9 Profile 2 1920x1080 + opus 2ch | all seven: 🔈 in a format Totum cannot read for a TV | | | | | | |
 
 The ten audio-only files get sound on every screen by design and are left out.
 <!-- END brain -->
@@ -539,9 +575,9 @@ The ten audio-only files get sound on every screen by design and are left out.
 | `p-jpeg-exif8.jpg` | jpeg 1600x1200, EXIF 8, shown 1200x1600 | image/jpeg | 300x400 | 1080x1440 BitmapImage | 1200x1600 | 1200x1600 jpeg, 56635 bytes | ✅ shown |
 | `p-png.png` | png 1200x800 | image/png | 600x400 | 1080x720 BitmapImage | 1200x800 | 1200x800 jpeg, 25348 bytes | ✅ shown |
 | `p-webp.webp` | webp 1600x1200 | image/webp | 400x300 | 1080x810 BitmapImage | 1600x1200 | 1600x1200 jpeg, 44648 bytes | ✅ shown |
-| `p-webp-anim.webp` | webp 480x320, 12 frames | image/webp | 480x320 | 1080x720 BitmapImage | 480x320 animated | 480x320 jpeg, 12705 bytes | ⚠️ one still frame only: no animated decoder in the build |
-| `p-gif-anim.gif` | gif 480x320, 12 frames | image/gif | 480x320 | 1080x720 BitmapImage | 480x320 animated | 480x320 jpeg, 11331 bytes | ⚠️ one still frame only: no animated decoder in the build |
-| `p-apng-anim.png` | apng 480x320, 12 frames | image/png | 480x320 | 1080x720 BitmapImage | 480x320 | 480x320 jpeg, 11490 bytes | ⚠️ one still frame only: no animated decoder in the build; the platform decodes it still too |
+| `p-webp-anim.webp` | webp 480x320, 12 frames | image/webp | 480x320 | 1080x720 BitmapImage | 480x320 animated | 480x320 jpeg, 12705 bytes | ⚠️ one still frame only: Coil gave a BitmapImage, not an animation |
+| `p-gif-anim.gif` | gif 480x320, 12 frames | image/gif | 480x320 | 1080x720 BitmapImage | 480x320 animated | 480x320 jpeg, 11331 bytes | ⚠️ one still frame only: Coil gave a BitmapImage, not an animation |
+| `p-apng-anim.png` | apng 480x320, 12 frames | image/png | 480x320 | 1080x720 BitmapImage | 480x320 | 480x320 jpeg, 11490 bytes | ⚠️ one still frame only: Coil gave a BitmapImage, not an animation; the platform decodes it still too |
 | `p-avif.avif` | avif 1600x1200 | image/avif | 400x300 | 1080x810 BitmapImage | 1600x1200 | 1600x1200 jpeg, 48436 bytes | ✅ shown |
 | `p-heic.heic` | heic 1600x1200 | image/heic | 400x300 | 1080x810 BitmapImage | 1600x1200 | 1600x1200 jpeg, 46130 bytes | ✅ shown |
 | `p-motion.jpg` | jpeg 1600x1200 | image/jpeg | 400x300 | 1080x810 BitmapImage | 1600x1200 | 1600x1200 jpeg, 43251 bytes | ⚠️ a still: the embedded video is not offered |
@@ -551,15 +587,16 @@ The ten audio-only files get sound on every screen by design and are left out.
 
 All of this is the **emulator** (38 decoders, API 35) and the **JVM**; the Pixel 7 will differ in everything that depends on a decoder.
 
-1. **🔇 Picture, no sound, no message (phone player).** Eleven files with AC-3, E-AC-3, DTS or TrueHD sound play their picture and nothing else (`🖼️`), and the three audio-only files in those codecs fail (`ao-ac3`, `ao-eac3`, `ao-dts`): the emulator's `MediaCodecList` holds no `audio/ac3`, `audio/eac3`, `audio/vnd.dts` or `audio/true-hd` decoder. The app says nothing in the picture-plus-silence case (a toast exists only when a decoder is present and fails: ADR 194). The cast of the same files from the phone says "pick another copy" (from the code, not run: the brain test uses a fake sound engine); a Pi target plays them (the Pi's ffmpeg decodes every file: `pi-sound-check.py`). A file with an AAC track beside the Dolby one (`m-eac3-ac3-aac`, `m-stereo-default-51-second`) plays the AAC track by itself.
+1. **🔇 Picture, no sound, no message (phone player), as measured on 28 Nov, before ADR 200.** Eleven files with AC-3, E-AC-3, DTS or TrueHD sound played their picture and nothing else (`🖼️`), and the three audio-only files in those codecs failed (`ao-ac3`, `ao-eac3`, `ao-dts`): the emulator's `MediaCodecList` holds no `audio/ac3`, `audio/eac3`, `audio/vnd.dts` or `audio/true-hd` decoder. The app said nothing in the picture-plus-silence case (a toast exists only when a decoder is present and fails: ADR 194). **ADR 200 (29 Nov) changed this in the player** by decoding those types in software, so these rows are **stale until the phone matrix is re-run** (not possible on 2 Dec, see above). **What ADR 200 does not touch is the phone's own cast**: `AudioTranscode` still decodes with `MediaCodec.createDecoderByType`, so the cast of the same files from the phone, and to a nearby DLNA or AirPlay TV, still says "pick another copy" on a phone with no (or a failing) Dolby decoder (from the code, not run: the brain test uses a fake sound engine). A Pi target plays them (the Pi's ffmpeg decodes every file: `pi-sound-check.py`). A file with an AAC track beside the Dolby one (`m-eac3-ac3-aac`, `m-stereo-default-51-second`) plays the AAC track by itself.
 2. **HEVC Main 10 does not start here (seven files)**, with `EXCEEDS_CAPABILITIES` from Media3's own check and then a `CodecException`: the emulator's HEVC decoders list no Main 10 profile. **That is the emulator, not Totum**, but the table above also shows why a capability list cannot be trusted alone: H.264 High 10 and MPEG-4 ASP list **no** decoder either and both play. Only the Pixel run settles 10-bit.
 3. **A bug of ours: every MPEG-TS fails in the phone's own player.** `c-ts`, `c-ts-cbr` and `c-ts-ac3` throw `ArrayIndexOutOfBoundsException: srcPos=-157`. Three controls separate the causes (`PLAIN=… tools/formats/run-phone-matrix.sh CORPUS OUT c-ts`): **plain Media3 with none of Totum's wrappers plays all three** (`PLAIN=true`); Totum's extractor wrappers on Media3's own data source **fail again** (`PLAIN=extractors`); the stream's video codec (H.264 four ways, HEVC, MPEG-2) and the muxing (CBR with PCR every 20 ms and repeated headers) change nothing. So it is `StampsFrameRate` (ADR 139), which wraps every extractor; the arithmetic in `FrameRateStampingTrack.sampleMetadata` goes negative when a TS reader has already written a frame's bytes before its format arrives (a hypothesis from the code, to be proved by a test written first).
 4. **Matroska with Tracks at the end: the phone's player cannot, the cast brain now can.** `odd-mkv-tracks-after-cluster1` and `odd-mkv-tracks-end` give the player "no tracks" (report 187's file, on the phone itself), while the cast brain gets a picture on **all five screens, as a file and at an address**, since the 28 Nov SeekHead range fetch (the same two files were refused at an address before that merge). `odd-mkv-no-cues` and `odd-mkv-unknown-size` play on the phone; at an address the brain refuses both.
 5. **Containers Media3 does not take:** `c-m2ts` (192-byte packets: "None of the available extractors"), `c-wmv` (no ASF extractor) and raw `ao-dts`; MPEG-PS `c-mpg` has no `audio/mpeg-L2` decoder here. FLV, AVI (XviD, with MP3), 3GP, MOV, WebM, MPEG-4 ASP, AV1 and VP9 profile 2 all play.
-6. **The cast brain: 46 of the 79 files with a picture get one on every screen, as a file and at an address.** Pictures per screen, as a file: LG 66, Ultra 65, generic Chromecast 55, Kodi 57, PC 69; at an address: 57, 56, 46, 57, 57. The refusals are all one of: HEVC on a generic Chromecast (no HEVC), 4K HEVC on the Ultra (1080p cap), **AV1 on every TV** and, for an address, on the PC too; **MPEG-4 ASP on every screen**; **TS, M2TS, FLV, MPEG-PS, WMV and AVI as sound only with nothing refused** (the bytes are not Matroska or MP4, so the brain finds no picture and says nothing, and no remux is tried); at an address also **every WebM, every VP9 or AV1 MP4, the fragmented MP4, the MKV with no Cues and the MKV of unknown size**, which a file on this machine recovers by repackaging with ffmpeg; Kodi's HLS refuses what it cannot cut ("in a layout HLS cannot be cut from") and every VP9.
+6. **The cast brain: 46 of the 79 files with a picture get one on every screen, as a file and at an address.** Pictures per screen, as a file: LG 66, Ultra 65, generic Chromecast 55, Kodi 57, PC 69, **LG over HLS 57, model-less TV over HLS 46**; at an address: 57, 56, 46, 57, 57, 57, 46. The refusals are all one of: HEVC on a generic Chromecast (no HEVC), 4K HEVC on the Ultra (1080p cap), **AV1 on every TV** and, for an address, on the PC too; **MPEG-4 ASP on every screen**; **TS, M2TS, FLV, MPEG-PS, WMV and AVI as sound only with nothing refused** (the bytes are not Matroska or MP4, so the brain finds no picture and says nothing, and no remux is tried); at an address also **every WebM, every VP9 or AV1 MP4, the fragmented MP4, the MKV with no Cues and the MKV of unknown size**, which a file on this machine recovers by repackaging with ffmpeg; Kodi's HLS refuses what it cannot cut ("in a layout HLS cannot be cut from") and every VP9.
 7. **📱 On this phone (route in (f)).** MediaStore listed **102 of the 103 files**: all 79 files with a picture under **Videos**, 9 of the 10 audio-only files under **Audio**, all 14 photos under Photos. **`ao-eac3` (`.eac3`) is not indexed at all**, so On this phone cannot reach it. Every listed file is readable by its path. The route is `LocalVideo` → `VideoFile` for a video and `Podcast` → `AudioFile` for a song, so the result is the direct player's, row for row (the stage after the lookup is shared). **Eleven rows carry no duration** and many have no thumbnail: `.ac3`, `.dts`, `.avi`, `.flv`, `.wmv`, `.mpg`, a fragmented MP4, the MKV of unknown size and the two Tracks-late files, because the platform's own reader cannot open them, though most of them play.
 8. **Photos (all through the app's own code).** All 14 are listed and the platform decodes all of them, **HEIC and AVIF included**; every grid cell has a thumbnail; the viewer shows each the right way up, **EXIF 3, 6 and 8 included** (a landscape file with orientation 6 is shown 1080x1440). **An animated GIF, WebP and APNG is one still frame**: Coil returns a `BitmapImage` for each (and the platform's own decoder says the APNG is a still too); a motion photo is a still of its JPEG. **Show on a screen** makes a JPEG of every format at no more than 1920 px on its long edge (the 12-megapixel photo becomes 1920x1440, the others keep their size), so HEIC, AVIF and WebP reach a browser, and every animation arrives as one frame.
 9. **The Pi's sound paths decode all 89 files** to non-silent PCM at full length; with more than one track both take the default-flagged one and neither looks at language.
+10. **The same TV gets less over AirPlay or DLNA than over Chromecast (new 2 Dec, JVM).** ADR 201's phone-side DLNA and AirPlay (and the Pi's) are fed **HLS**, which the brain cuts only from H.264 and HEVC in an MP4-like layout. So the LG, reached as an AirPlay or DLNA target, gets a picture for **57** files, against 66 over its Chromecast, **as a file**: it loses nine files, every VP9 (four: `v-vp9-p0-1080-webm`, `v-vp9-p2-1080-webm`, `v-vp9-p0-720-mp4`, `c-webm-vp9-opus`) and every layout HLS cannot be cut from (VP8 WebM twice, the MKV with no Cues, the MKV of unknown size, the fragmented MP4). At an address the two are the same, 57. Its picture set is **identical to Kodi's** (no file differs). **A TV that reports no model is given the generic profile, which has no HEVC, so it gets a picture for 46 of 79 and sound only for all eleven HEVC files**, 10-bit or not. Whether a real LG's AirPlay and DLNA announcements carry the model the LG profile keys on is not measured here; if they do not, this is the column that applies to it.
 
 ## The Pi harness (Dewi runs it)
 
@@ -590,9 +627,14 @@ python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
 
 ## Not confirmed
 
+- **The phone tables after ADR 200.** The emulator was not running on 2 Dec and a builder never boots it, so the direct and On-this-phone matrices are from 28 Nov (before the
+  FFmpeg audio decoders). The merged tree's APKs were not rebuilt for them either. Re-run both scripts, then `render_results.py`, before believing any "no sound" row.
+- **The phone's own DLNA and AirPlay sessions with this corpus.** ADR 201's `NearbyCastSession` needs a real TV on the Wi-Fi (`NsdManager` and `MulticastLock` discovery was not verified on a phone by ADR 201 itself);
+  the brain columns LG/HLS and TV/HLS say what the stream would carry, not that a TV plays it.
+- **Which model an AirPlay or DLNA TV reports** (it decides LG/HLS against TV/HLS).
 - **The Pixel 7.** Its decoder list, its E-AC-3 behaviour (report 217), 10-bit and Hi10P, its MediaStore classification and its HEIC/AVIF decoders: not measured;
   `PHONE_SERIAL=<serial> tools/formats/run-phone-matrix.sh` and `…/run-phone-route-matrix.sh` record all of it.
-- **Every Pi target.** Nothing here was run against the LG, the Ultra, the Fire Stick's Kodi, the DLNA or AirPlay paths or the soundbar.
+- **Every Pi target.** Nothing here was run against the LG, the Ultra, the Fire Stick's Kodi, the DLNA or AirPlay paths or the soundbar. (ADR 201 and ADR 174 played Apple's test stream and Totum's own HLS on the real LG over AirPlay on 1 Dec; that is one stream, not the corpus.)
 - **Whether `living-room` is an Ultra or a generic Chromecast** (see (d)).
 - **A 5.5 GB MKV with Tracks late over a real stream.** The corpus file is 3 MB and local: it shows what the layout does to an extractor, not what reading
   most of 5.5 GB costs (ADR 164 said the same of its own test).
@@ -602,7 +644,7 @@ python3 pi-cast-matrix.py --corpus ~/format-corpus --dry-run \
   (`app/build.gradle.kts:169-171`); nobody watched the screen. A screenshot of the viewer on a GIF would settle it.
 - **The cast brain's sound.** `FormatCorpusCastBrainTest` fakes the audio engine, so a phone with no decoder for a track is read from `SoundDecoders` and not run.
 - **The player stage of the On-this-phone route was not re-run through the real queue**: the route shares the Media3 item with the direct matrix
-  (`Media3PlaybackController.kt:394`), the routing and tab are measured, and `PhoneMediaPlaybackTest` already plays a pushed MP4 and a WAV through the queue.
+  (`Media3PlaybackController.kt:442`), the routing and tab are measured, and `PhoneMediaPlaybackTest` already plays a pushed MP4 and a WAV through the queue.
 - **Google Photos**: blocked on setup, see (h).
 
 ## The direction for the fix phase
