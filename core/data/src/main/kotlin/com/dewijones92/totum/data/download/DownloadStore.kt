@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipSegment
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 /** Persistence port for download records; implemented by :core:database (Room). */
 public interface DownloadStore {
@@ -57,7 +58,12 @@ public interface DownloadStore {
 }
 
 /** One download row: what it is about, and how it is getting on. */
-public data class DownloadRecord(val item: PlayableItem, val state: DownloadState)
+public data class DownloadRecord(
+    val item: PlayableItem,
+    val state: DownloadState,
+    val queuedAt: Instant? = null,
+    val downloadedAt: Instant? = null,
+)
 
 /** A download as it was asked for: the item, and whether only its audio was wanted. */
 public data class DownloadRequest(val item: PlayableItem, val audioOnly: Boolean)

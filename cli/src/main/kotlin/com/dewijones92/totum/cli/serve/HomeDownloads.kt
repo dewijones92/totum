@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DefaultDownloadManager
+import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.DownloadStrategy
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.download.RetryPlan
@@ -239,7 +240,7 @@ internal class HomeDownloads(
     override suspend fun jobs(): HomeJobs {
         val records = manager.observeRecords().first()
         val plans = manager.retryPlans().first()
-        val jobs = records.map { it.item.toJob(it.state, plans[it.item.item.id]) }
+        val jobs = records.map { it.toJob(plans[it.item.item.id]) }
         val signedIn = account.isSignedIn()
         return HomeJobs(
             jobs,
@@ -369,8 +370,15 @@ internal class HomeDownloads(
     }
 }
 
-private fun PlayableItem.toJob(state: DownloadState, plan: RetryPlan?): HomeJob {
-    val base = HomeJob(item.id.value, toBackup(), HomeJobState.WAITING, audioOnly = false)
+internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
+    val base = HomeJob(
+        item.item.id.value,
+        item.toBackup(),
+        HomeJobState.WAITING,
+        audioOnly = false,
+        queuedAtEpochMs = queuedAt?.toEpochMilli(),
+    )
+    val state = state
     return when (state) {
         is DownloadState.Downloading -> base.copy(
             state = HomeJobState.DOWNLOADING,
@@ -382,6 +390,7 @@ private fun PlayableItem.toJob(state: DownloadState, plan: RetryPlan?): HomeJob 
             audioOnly = state.audioOnly,
             bytes = File(state.localPath).length(),
             totalBytes = File(state.localPath).length(),
+            finishedAtEpochMs = downloadedAt?.toEpochMilli() ?: modifiedAt(item.item.id.value, File(state.localPath)),
         )
         is DownloadState.Failed -> if (plan == null) {
             base.copy(state = HomeJobState.FAILED, error = state.reason)
@@ -394,6 +403,21 @@ private fun PlayableItem.toJob(state: DownloadState, plan: RetryPlan?): HomeJob 
         }
         DownloadState.NotDownloaded -> base
     }
+}
+
+private val finishedFromFile = ConcurrentHashMap.newKeySet<String>()
+
+private fun modifiedAt(id: String, file: File): Long? {
+    val modified = file.lastModified().takeIf { it > 0 }
+    if (finishedFromFile.add(id)) {
+        val outcome = if (modified == null) {
+            "its file ${file.name} cannot be seen, so none is sent"
+        } else {
+            "using its file's modification time $modified"
+        }
+        Diag.log("home", "dewidebug job $id has no recorded finish time; $outcome")
+    }
+    return modified
 }
 
 internal class Rewrites(private val pairs: List<Pair<String, String>>) {

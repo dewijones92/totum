@@ -38,6 +38,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
         val reason: String? = null,
         val downloadedAtMs: Long? = null,
         val openedAtMs: Long? = null,
+        val queuedAtMs: Long? = null,
     )
 
     private val lock = Mutex()
@@ -70,10 +71,23 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
     }
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
-        rows.map { all -> all.mapNotNull { row -> row.playable()?.let { DownloadRecord(it, row.state()) } } }
+        rows.map { all ->
+            all.mapNotNull { row ->
+                row.playable()?.let {
+                    DownloadRecord(
+                        it,
+                        row.state(),
+                        queuedAt = row.queuedAtMs?.let(Instant::ofEpochMilli),
+                        downloadedAt = row.downloadedAtMs?.let(Instant::ofEpochMilli),
+                    )
+                }
+            }
+        }
 
     override suspend fun put(item: PlayableItem, state: DownloadState, audioOnly: Boolean): Unit = change { all ->
         val earlier = all.firstOrNull { it.item.itemId == item.item.id.value }
+        val stamped = now().toEpochMilli()
+        val queuedAtMs = if (earlier == null) stamped else earlier.queuedAtMs
         val row = Row(
             item.toBackup(),
             state = state.kind(),
@@ -82,9 +96,19 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
             totalBytes = (state as? DownloadState.Downloading)?.totalBytes,
             path = (state as? DownloadState.Downloaded)?.localPath,
             reason = (state as? DownloadState.Failed)?.reason,
-            downloadedAtMs = if (state is DownloadState.Downloaded) now().toEpochMilli() else earlier?.downloadedAtMs,
+            downloadedAtMs = if (state is DownloadState.Downloaded) stamped else earlier?.downloadedAtMs,
             openedAtMs = earlier?.openedAtMs,
+            queuedAtMs = queuedAtMs,
         )
+        if (earlier == null) {
+            Diag.log("download", "dewidebug ${item.item.id.value} queued at $stamped (state ${state.kind()})")
+        }
+        if (state is DownloadState.Downloaded && earlier?.state != DOWNLOADED) {
+            Diag.log(
+                "download",
+                "dewidebug ${item.item.id.value} finished at $stamped; queued at ${queuedAtMs ?: "an unrecorded time"}",
+            )
+        }
         all.filterNot { it.item.itemId == row.item.itemId } + row
     }
 

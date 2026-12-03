@@ -47,7 +47,11 @@ public data class HomeJob(
     val totalBytes: Long? = null,
     val error: String? = null,
     val retry: HomeRetry? = null,
+    val queuedAtEpochMs: Long? = null,
+    val finishedAtEpochMs: Long? = null,
 )
+
+public val HomeJob.addedAtEpochMs: Long? get() = finishedAtEpochMs ?: queuedAtEpochMs
 
 public val HomeJob.retrying: Boolean get() = retry != null
 

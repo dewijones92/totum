@@ -10,10 +10,12 @@ import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 
 class JsonDownloadStoreTest {
 
@@ -50,6 +52,37 @@ class JsonDownloadStoreTest {
         assertEquals(DownloadState.Failed("403"), JsonDownloadStore(file).get(MediaItemId("ep-1")))
         store.remove(MediaItemId("ep-1"))
         assertEquals(DownloadState.NotDownloaded, JsonDownloadStore(file).get(MediaItemId("ep-1")))
+    }
+
+    @Test
+    fun `a job records when it was queued and when it finished, and keeps both across a restart`() = runTest {
+        var clock = Instant.parse("2026-12-01T10:00:00Z")
+        val store = JsonDownloadStore(file) { clock }
+        store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
+        clock = Instant.parse("2026-12-01T10:05:00Z")
+        store.put(item, DownloadState.Downloading(50, 100), audioOnly = false)
+        assertEquals(Instant.parse("2026-12-01T10:00:00Z"), store.observeRecords().first().single().queuedAt)
+        assertNull("not finished yet", store.observeRecords().first().single().downloadedAt)
+
+        clock = Instant.parse("2026-12-01T10:30:00Z")
+        store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+
+        val record = JsonDownloadStore(file).observeRecords().first().single()
+        assertEquals("queued stays when it was first asked for", Instant.parse("2026-12-01T10:00:00Z"), record.queuedAt)
+        assertEquals(Instant.parse("2026-12-01T10:30:00Z"), record.downloadedAt)
+    }
+
+    @Test
+    fun `a row from before queue times were kept has no queued time, rather than the time it finished`() = runTest {
+        JsonDownloadStore(file) { Instant.parse("2026-11-01T09:00:00Z") }
+            .put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+        file.writeText(file.readText().replace(Regex(""","queuedAtMs":\d+"""), ""))
+        val store = JsonDownloadStore(file) { Instant.parse("2026-12-01T10:30:00Z") }
+
+        store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+
+        val record = store.observeRecords().first().single()
+        assertNull(record.queuedAt)
     }
 
     @Test
