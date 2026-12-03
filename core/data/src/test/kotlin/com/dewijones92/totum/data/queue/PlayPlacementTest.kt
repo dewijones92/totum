@@ -189,6 +189,21 @@ class PlayPlacementTest {
     }
 
     @Test
+    fun `a current item that has not ended is loaded, playing or paused, and nothing else is`() {
+        assertEquals(true, PlayPlacement.somethingLoaded(hasCurrentItem = true, currentEnded = false))
+        assertEquals(false, PlayPlacement.somethingLoaded(hasCurrentItem = true, currentEnded = true))
+        assertEquals(false, PlayPlacement.somethingLoaded(hasCurrentItem = false, currentEnded = false))
+        assertEquals(false, PlayPlacement.somethingLoaded(hasCurrentItem = false, currentEnded = true))
+    }
+
+    @Test
+    fun `the reason names why nothing is loaded`() {
+        assertEquals("the queue is empty", PlayPlacement.loadedReason(hasCurrentItem = false, currentEnded = false))
+        assertEquals("the current item has ended", PlayPlacement.loadedReason(true, currentEnded = true))
+        assertEquals("an item is loaded, playing or paused", PlayPlacement.loadedReason(true, currentEnded = false))
+    }
+
+    @Test
     fun `a stored name reads back and anything else is now`() {
         PlayPlacement.entries.forEach { assertEquals(it, PlayPlacement.fromStored(it.name)) }
         assertEquals(PlayPlacement.NOW, PlayPlacement.fromStored(null))

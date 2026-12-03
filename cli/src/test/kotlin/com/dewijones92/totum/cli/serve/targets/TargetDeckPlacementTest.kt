@@ -2,6 +2,8 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.targets.QueueMode
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -113,6 +115,81 @@ class TargetDeckPlacementTest {
                     recording.requests.isNotEmpty(),
                 )
             }
+        }
+    }
+
+    private suspend fun pausedDeck(): TargetDeck = playingDeck().also {
+        it.control(TargetControl(TargetAction.PAUSE))
+        player.requests.clear()
+    }
+
+    @Test
+    fun `after this one on a paused deck only queues the run and the deck stays paused`() = runBlocking {
+        val deck = pausedDeck()
+
+        deck.send(QueueMode.NEXT, "r1", "r2")
+
+        assertEquals(listOf("now", "r1", "r2", "x", "y"), deck.order())
+        assertTrue("nothing new was started: ${player.requests.map { it.url }}", player.requests.isEmpty())
+        assertEquals("still paused", false, deck.state().playing)
+        assertEquals("still on the paused item", 0, deck.state().at)
+    }
+
+    @Test
+    fun `end of queue on a paused deck only queues the run and the deck stays paused`() = runBlocking {
+        val deck = pausedDeck()
+
+        deck.send(QueueMode.END, "r1", "r2")
+
+        assertEquals(listOf("now", "x", "y", "r1", "r2"), deck.order())
+        assertTrue("nothing new was started: ${player.requests.map { it.url }}", player.requests.isEmpty())
+        assertEquals("still paused", false, deck.state().playing)
+        assertEquals("still on the paused item", 0, deck.state().at)
+    }
+
+    @Test
+    fun `now on a paused deck still starts the run`() = runBlocking {
+        val deck = pausedDeck()
+
+        deck.send(QueueMode.PLAY, "r1", "r2")
+
+        assertEquals("https://sound/r1", player.requests.last().url)
+        assertEquals(true, deck.state().playing)
+    }
+
+    @Test
+    fun `a deck whose last item has ended counts as nothing loaded and starts an after or end run`() = runBlocking {
+        listOf(QueueMode.NEXT, QueueMode.END).forEach { mode ->
+            val recording = RecordingPlayer()
+            val deck = TargetDeck(speaker(), recording, ConnectingLink(), sounds, dir.resolve("ended-$mode.json"))
+            deck.send(QueueMode.REPLACE, "only")
+            deck.ended(failed = false)
+            assertEquals("$mode: the queue ran out", false, deck.state().playing)
+            recording.requests.clear()
+
+            deck.send(mode, "r1", "r2")
+
+            assertEquals("$mode after the end", "https://sound/r1", recording.requests.single().url)
+            assertEquals("$mode after the end", true, deck.state().playing)
+        }
+    }
+
+    @Test
+    fun `a paused deck follows the shared placement rule with something loaded`() = runBlocking {
+        PlayPlacement.entries.forEach { placement ->
+            val recording = RecordingPlayer()
+            val deck = TargetDeck(speaker(), recording, ConnectingLink(), sounds, dir.resolve("paused-$placement.json"))
+            deck.send(QueueMode.REPLACE, "now", "x")
+            deck.control(TargetControl(TargetAction.PAUSE))
+            recording.requests.clear()
+
+            deck.send(placement.mode, "r1", "r2")
+
+            assertEquals(
+                "$placement on a paused deck",
+                placement.startsRun(somethingPlaying = true),
+                recording.requests.isNotEmpty(),
+            )
         }
     }
 

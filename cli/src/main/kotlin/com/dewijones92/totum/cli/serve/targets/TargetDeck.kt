@@ -76,6 +76,7 @@ internal class TargetDeck(
 
     @Volatile
     private var playing = false
+    private var ended = false
     private var destination: String? = null
     private var problem: Problem? = null
     private var volumeProblem: Problem? = null
@@ -198,13 +199,15 @@ internal class TargetDeck(
         problem = null
         request.repeat?.let(::setRepeat)
         provenance.note(wanted, request.from, ownerId(), request.loop)
+        val hasCurrentItem = queue.current != null || pending != null
         queue = if (request.mode == QueueMode.REPLACE) {
             QueueSnapshot(wanted.map { QueueEntry(it, group) })
         } else {
             queue.placingRun(PlayPlacement.of(request.mode), wanted, group)
         }
+        val somethingLoaded = PlayPlacement.somethingLoaded(hasCurrentItem, currentEnded = ended)
         val starts = request.mode == QueueMode.REPLACE ||
-            PlayPlacement.of(request.mode).startsRun(somethingPlaying = playing)
+            PlayPlacement.of(request.mode).startsRun(somethingPlaying = somethingLoaded)
         Diag.log(
             "targets",
             "${target.id}: ${request.mode} ${wanted.size} item(s) group=${group?.title} shuffle=${request.shuffle} " +
@@ -212,6 +215,14 @@ internal class TargetDeck(
                 "startItem=${request.startItemId} " +
                 "startAtMs=${request.startAtMs} queue=${queue.entries.size} playing=$playing " +
                 "accepted, ${if (starts) "starting it next" else "nothing to start"}",
+        )
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: place-all ${request.mode} x${wanted.size}: " +
+                "${PlayPlacement.loadedReason(hasCurrentItem, currentEnded = ended)} " +
+                "[playing=$playing hadCurrentItem=$hasCurrentItem startWaiting=${pending != null} " +
+                "currentEnded=$ended] -> " +
+                if (starts) "the run starts" else "the run only queues",
         )
         if (starts) {
             val first = queue.entries.indexOfFirst {
@@ -550,7 +561,7 @@ internal class TargetDeck(
     private suspend fun endedTheTreat(next: Int, title: String?): Boolean {
         if (next in queue.entries.indices) return false
         val switchOff = sleep.takeTreat() ?: return false
-        finish("the treat's last item ended before its timer: $title", report = false, keepPlace = false)
+        finish("the treat's last item ended before its timer: $title", report = false, keepPlace = false, ranOut = true)
         val off = switchOff && link.canSwitchOff
         Diag.log("targets", "${target.id}: the treat ended with its film; switch off asked=$switchOff doing it=$off")
         if (off) powerOff()
@@ -561,7 +572,12 @@ internal class TargetDeck(
         if (queue.current?.itemId()?.let(sleep::endsWith) != true) return false
         val switchOff = sleep.switchesOff()
         if (next in queue.entries.indices) queue = queue.copy(currentIndex = next)
-        finish("the sleep timer stopped it after $title", report = false, keepPlace = false)
+        finish(
+            "the sleep timer stopped it after $title",
+            report = false,
+            keepPlace = false,
+            ranOut = next !in queue.entries.indices,
+        )
         if (switchOff && link.canSwitchOff) powerOff()
         return true
     }
@@ -904,6 +920,7 @@ internal class TargetDeck(
             )
             playMs += clock() - playBegan
             playing = true
+            ended = false
             lastSeenMs = null
             movedAtMs = clock()
             startedAtMs = clock()
@@ -928,7 +945,7 @@ internal class TargetDeck(
             }
             return
         }
-        finish("reached the end", report = false, keepPlace = false)
+        finish("reached the end", report = false, keepPlace = false, ranOut = true)
     }
 
     private suspend fun reportProgress(finished: Boolean) {
@@ -976,8 +993,14 @@ internal class TargetDeck(
         }
     }
 
-    private suspend fun finish(why: String, report: Boolean = true, keepPlace: Boolean = true) {
+    private suspend fun finish(
+        why: String,
+        report: Boolean = true,
+        keepPlace: Boolean = true,
+        ranOut: Boolean = false,
+    ) {
         cancelPending(why)
+        ended = ranOut
         val wasLinked = destination != null
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = 0

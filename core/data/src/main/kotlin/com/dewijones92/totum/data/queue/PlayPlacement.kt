@@ -10,9 +10,17 @@ public enum class PlayPlacement(public val diagName: String, public val mode: Qu
     ;
 
     public fun startsRun(somethingPlaying: Boolean): Boolean = this == NOW || !somethingPlaying
-
     public companion object {
         public val DEFAULT: PlayPlacement = NOW
+
+        public fun somethingLoaded(hasCurrentItem: Boolean, currentEnded: Boolean): Boolean =
+            hasCurrentItem && !currentEnded
+
+        public fun loadedReason(hasCurrentItem: Boolean, currentEnded: Boolean): String = when {
+            !hasCurrentItem -> "the queue is empty"
+            currentEnded -> "the current item has ended"
+            else -> "an item is loaded, playing or paused"
+        }
 
         public fun of(mode: QueueMode): PlayPlacement = when (mode) {
             QueueMode.PLAY, QueueMode.REPLACE -> NOW
