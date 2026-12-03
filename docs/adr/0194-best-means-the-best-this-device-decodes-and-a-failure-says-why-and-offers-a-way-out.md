@@ -2,7 +2,7 @@
 title: "Best" means the best this device decodes, and a playback failure says why and offers a way out
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # 194. "Best" means the best this device decodes, and a playback failure says why and offers a way out
@@ -50,6 +50,12 @@ Dewi's reports of 21 to 24 November (v0.1.944):
 - **A failure is told once.** `PlayAttempts.announceProblem` drops the same item's problem repeated within a second,
   and the toast collector keeps a process-wide `DuplicateTaps` guard on identical words, each saying why it dropped
   one and which collector it was, so a report settles whether it was two emissions or two collectors.
+- **A hand-picked quality may exceed the network cap, and says so** *(added 2026-12-03; the Wi-Fi and mobile caps have
+  no ADR of their own, so this is where the rule is recorded)*. The cap (`preferredMaxHeight`, which also folds in a cast
+  screen's height) limits what Totum chooses for itself. A rung the person picks in the quality sheet is deliberate, so
+  `VideoPlaybackLauncher.selectQuality` plays it whatever the cap, as before, and now logs one line when it is above it:
+  `hand-picked 1080p above the network cap 240p; allowed, a hand pick is deliberate`. Test:
+  `ChoicesSurviveTheNextVideoTest`.
 
 ## Consequences
 
