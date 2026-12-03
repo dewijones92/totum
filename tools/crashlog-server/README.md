@@ -68,7 +68,8 @@ left on the Pi from before linking are exactly this kind and are left alone. Rep
 until considered, as before.
 
 Read them: `triage.sh considered` marks a report that still has its dump with 📦; `triage.sh state <report id> [file]`
-downloads it (and prints the server's reason when there is none); `tools/emulator/load-state.sh <report id>` loads it into the
+downloads it (and prints the server's reason when there is none), with no file into `${TOTUM_STATE_DIR:-$HOME/state-dumps}`
+(mode 700, outside any repo; the file is mode 600 and the path is printed); `tools/emulator/load-state.sh <report id>` loads it into the
 emulator (ADR 159); by hand,
 `ssh "$PI" 'zcat /home/pi/crashlog-data/states/linked/<report id>.json.gz' | jq 'keys'` (`PI` is the address `triage.sh` uses).
 

@@ -7,7 +7,9 @@
 #                                                      📦 state dump still held, 📷 N screenshots, 📝 the reporter wrote a note
 #   triage.sh show <report-id> [out-dir]               the note and key facts, screenshots saved to out-dir (default ./<report-id>), where the state dump is
 #   triage.sh findings <report-id>                     one report's findings
-#   triage.sh state <report-id> [file]                 the report's state dump, gzipped (default ./<report-id>.json.gz)
+#   triage.sh state <report-id> [file]                 the report's state dump, gzipped, mode 600 (default
+#                                                      ${TOTUM_STATE_DIR:-$HOME/state-dumps}/<report-id>.json.gz, a mode 700 folder
+#                                                      outside any repo: a dump is personal and this repo is public)
 #   triage.sh add <report-id> <state> <title> [fixed_in] [note]
 #   triage.sh set <finding-id> <state> [fixed_in] [note]
 #
@@ -104,11 +106,20 @@ print("{} finding(s); triage.sh findings {}".format(b["findings"], b["id"]))
     ;;
   state)
     id=${2:?report id}
-    out=${3:-$id.json.gz}
-    call GET "/api/report/$id/state" > "$out"
+    if [ -n "${3:-}" ]; then
+      out=$3
+    else
+      dir=${TOTUM_STATE_DIR:-$HOME/state-dumps}
+      mkdir -p "$dir"
+      chmod 700 "$dir"
+      out=$dir/$id.json.gz
+    fi
+    ( umask 077; call GET "/api/report/$id/state" > "$out" )
+    chmod 600 "$out"
     if [ "$(head -c2 "$out" | od -An -tx1 | tr -d ' \n')" != 1f8b ]; then
       cat "$out" >&2
       echo >&2
+      rm -f "$out"
       echo "triage: no state dump saved for $id (see the reason above)" >&2
       exit 1
     fi
@@ -129,7 +140,7 @@ print("{} finding(s); triage.sh findings {}".format(b["findings"], b["id"]))
     echo
     ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

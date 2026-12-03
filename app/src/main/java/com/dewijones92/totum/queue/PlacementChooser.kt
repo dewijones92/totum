@@ -33,6 +33,8 @@ class PlacementChooser(private val prefs: AppPreferences) {
 
     val rememberedIncludeShorts: Boolean get() = prefs.settings.value.shuffleIncludeShorts
 
+    val rememberedRandomStarts: Boolean get() = prefs.settings.value.shuffleRandomStarts
+
     fun ask(entryPoint: String, title: String, count: Int? = null, go: (PlayPlacement) -> Unit) =
         offer(Ask(entryPoint, title, count, false, false, remembered, { placement, _, _ -> go(placement) }))
 
@@ -72,14 +74,17 @@ class PlacementChooser(private val prefs: AppPreferences) {
         if (open === ask) open = null
         val changed = placement != ask.remembered
         val shortsBefore = rememberedIncludeShorts
+        val randomBefore = rememberedRandomStarts
         prefs.setPlayPlacement(placement)
         if (ask.offersShorts) prefs.setShuffleIncludeShorts(includeShorts)
+        if (ask.shuffles) prefs.setShuffleRandomStarts(randomStarts)
         Diag.log(
             TAG,
             "dewidebug placement: ${ask.entryPoint} \"${ask.title}\" ${countOf(ask.count)} -> ${placement.diagName} " +
                 "[remembered=${ask.remembered.diagName} changed=$changed shuffles=${ask.shuffles} " +
                 "randomStarts=$randomStarts offersShorts=${ask.offersShorts} includeShorts=$includeShorts " +
-                "shortsWasRemembered=$shortsBefore shortsNowRemembered=$rememberedIncludeShorts]",
+                "shortsWasRemembered=$shortsBefore shortsNowRemembered=$rememberedIncludeShorts " +
+                "randomWasRemembered=$randomBefore randomNowRemembered=$rememberedRandomStarts]",
         )
         ask.go(placement, randomStarts, includeShorts)
     }

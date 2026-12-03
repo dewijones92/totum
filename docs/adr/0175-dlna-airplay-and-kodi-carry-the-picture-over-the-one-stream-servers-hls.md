@@ -2,7 +2,7 @@
 title: DLNA, AirPlay and Kodi carry the picture over the one stream server's HLS, and Kodi is driven by its own JSON-RPC
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-03
 ---
 
 # 175. DLNA, AirPlay and Kodi carry the picture over the one stream server's HLS
@@ -43,6 +43,10 @@ This adds the picture, and a Kodi control of its own (the Fire Stick runs Kodi 2
   - **WebM is not carried.** HLS cannot play it. A ladder is ranked for HLS with VP9 taken off the screen
     (`CastFormat.screenFor`), so a YouTube video gets its best H.264 or HEVC rung instead of a VP9 one the device would
     never be given; a WebM that still arrives is refused by name, like a codec beyond the screen is.
+    *(Amended 2026-12-03, [ADR 205](0205-kodi-gets-vp9-and-av1-pictures-over-its-hls-by-cutting-them-like-h264-and-hevc.md):
+    Kodi alone is now stated as `CastFormat.HLS_FFMPEG`, and a VP9 or AV1 **file** (a WebM or MKV, an MP4) is cut into the
+    same fMP4 playlist for it. The YouTube ladder, plain HLS, DLNA, AirPlay and every DASH target are unchanged: the
+    sentences above still hold for them.)*
 - **Format and picture are chosen per device, from what it says.** Each `CastControl` states `format` (DASH or HLS) and
   `showsPictures`:
   - Chromecast: DASH, pictures, as before.

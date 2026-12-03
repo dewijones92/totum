@@ -51,6 +51,11 @@ class Mp4RemuxTest {
         }
     }
 
+    private fun frameCount(video: RemuxedVideo, segments: List<ByteArray>): Int {
+        val timescale = video.init().let { it.u32(it.boxes("mdhd").single() + 4 + 4 + 4 + 4) }
+        return segments.sumOf { frames(it, timescale).size }
+    }
+
     private fun assertWholeFilm(video: RemuxedVideo, segments: List<ByteArray>) {
         assertTrue(video.codecs, video.codecs.startsWith("avc1."))
         assertEquals(320 to 180, video.width to video.height)
@@ -81,6 +86,32 @@ class Mp4RemuxTest {
         val (video, segments) = remux("avc-bframes-moov-end.mp4")
 
         assertWholeFilm(video, segments)
+    }
+
+    @Test
+    fun `a VP9 MP4 is remuxed with its own vpcC and every frame kept`() {
+        val (video, segments) = remux("vp9-320x180.mp4")
+
+        assertTrue(video.codecs, video.codecs.startsWith("vp09."))
+        assertEquals(320 to 180, video.width to video.height)
+        assertEquals("keyframes at 0, 1, 2 and 3 s, cut no closer than 2 s", 2, segments.size)
+        assertEquals(96, frameCount(video, segments))
+        val init = video.init()
+        assertEquals(1, init.boxes("vp09").size)
+        assertEquals(1, init.boxes("vpcC").size)
+    }
+
+    @Test
+    fun `an AV1 MP4 is remuxed with its own av1C and every frame kept`() {
+        val (video, segments) = remux("av1-320x180.mp4")
+
+        assertTrue(video.codecs, video.codecs.startsWith("av01."))
+        assertEquals(320 to 180, video.width to video.height)
+        assertEquals("keyframes at 0, 1, 2 and 3 s, cut no closer than 2 s", 2, segments.size)
+        assertEquals(96, frameCount(video, segments))
+        val init = video.init()
+        assertEquals(1, init.boxes("av01").size)
+        assertEquals(1, init.boxes("av1C").size)
     }
 
     @Test

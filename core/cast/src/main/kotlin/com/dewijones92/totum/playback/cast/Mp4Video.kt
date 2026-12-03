@@ -90,7 +90,9 @@ internal class Mp4Video private constructor(
             val stsd = Mp4Layout.child(moov, stbl, "stsd") ?: throw UnreadableLayout("MP4 video has no stsd")
             val entry = Mp4Layout.boxes(moov, stsd.dataStart + Mp4Layout.STSD_HEADER, stsd.end).firstOrNull()
                 ?: throw UnreadableLayout("MP4 stsd has no sample entry")
-            if (entry.type !in VIDEO_ENTRIES) throw UnreadableLayout("MP4 video is ${entry.type}, not H.264 or HEVC")
+            if (entry.type !in VIDEO_ENTRIES) {
+                throw UnreadableLayout("MP4 video is ${entry.type}, not H.264, HEVC, VP9 or AV1")
+            }
             val facts = Mp4Layout.sampleEntry(moov, entry)
             val shift = editShift(moov, trak)
             val samples = SampleTables.read(moov, stbl, timescale, shift)
@@ -191,7 +193,7 @@ internal class Mp4Video private constructor(
             return starts.mapIndexed { i, start -> start until (starts.getOrNull(i + 1) ?: samples.size.size) }
         }
 
-        private val VIDEO_ENTRIES = setOf("avc1", "avc3", "hvc1", "hev1")
+        private val VIDEO_ENTRIES = setOf("avc1", "avc3", "hvc1", "hev1", "vp09", "av01")
     }
 }
 

@@ -123,7 +123,35 @@ class PlacementChoiceTest {
 
         composeTestRule.waitForIdle()
         assertEquals(PlayPlacement.END to true, got)
-        LastShuffleChoice.randomStarts = false
+        assertEquals(true, prefs.settings.value.shuffleRandomStarts)
+    }
+
+    @Test
+    fun theRandomStartsTickOpensAsItWasLeft() {
+        prefs.setShuffleRandomStarts(true)
+        show()
+        var got: Pair<PlayPlacement, Boolean>? = null
+        chooser.askToShuffle("artist shuffle all songs", "An artist") { placement, random -> got = placement to random }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(PlayPlacement.NOW to true, got)
+    }
+
+    @Test
+    fun cancellingAShuffleDialogLeavesTheRememberedRandomStartsTickAlone() {
+        prefs.setShuffleRandomStarts(true)
+        show()
+        chooser.askToShuffle("artist shuffle all songs", "An artist") { _, _ -> }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(RANDOM_STARTS_TAG).performClick()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(true, prefs.settings.value.shuffleRandomStarts)
     }
 
     @Test
@@ -244,7 +272,7 @@ class PlacementChoiceTest {
 
         composeTestRule.waitForIdle()
         assertEquals(Triple(PlayPlacement.END, true, true), got)
-        LastShuffleChoice.randomStarts = false
+        assertEquals(true, prefs.settings.value.shuffleRandomStarts)
     }
 
     @Test

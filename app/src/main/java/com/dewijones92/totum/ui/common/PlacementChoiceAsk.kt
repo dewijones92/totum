@@ -63,7 +63,7 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
     val ask = asking ?: return
     PlacementChoiceDialog(
         ask = ask,
-        randomStartsDefault = LastShuffleChoice.randomStarts,
+        randomStartsDefault = chooser.rememberedRandomStarts,
         includeShortsDefault = chooser.rememberedIncludeShorts,
         onDismiss = {
             asking = null
@@ -71,7 +71,6 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
         },
         onPick = { placement, randomStarts, includeShorts ->
             asking = null
-            if (ask.shuffles) LastShuffleChoice.randomStarts = randomStarts
             chooser.choose(ask, placement, randomStarts, includeShorts)
         },
     )

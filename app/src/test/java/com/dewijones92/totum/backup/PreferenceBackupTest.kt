@@ -112,6 +112,37 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `the remembered random starts tick reaches a backup and comes back`() {
+        listOf(true, false).forEach { ticked ->
+            val phone = InMemoryAppPreferences().apply { setShuffleRandomStarts(ticked) }
+            val other = InMemoryAppPreferences().apply { setShuffleRandomStarts(!ticked) }
+
+            other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+            assertEquals("ticked=$ticked", ticked, other.settings.value.shuffleRandomStarts)
+        }
+    }
+
+    @Test
+    fun `a backup from before the random starts tick was remembered restores and leaves it unticked`() {
+        val older = InMemoryAppPreferences().asBackupSettings().export() - "shuffleRandomStarts"
+        val other = InMemoryAppPreferences()
+
+        other.asBackupSettings().restore(older)
+
+        assertEquals(false, other.settings.value.shuffleRandomStarts)
+    }
+
+    @Test
+    fun `an unreadable stored random starts tick is skipped and the current one stays`() {
+        val other = InMemoryAppPreferences().apply { setShuffleRandomStarts(true) }
+
+        other.asBackupSettings().restore(mapOf("shuffleRandomStarts" to "maybe"))
+
+        assertEquals(true, other.settings.value.shuffleRandomStarts)
+    }
+
+    @Test
     fun `clearing both halves forgets the show`() {
         val prefs = InMemoryAppPreferences()
         prefs.setSourceSkips(SourceId("show"), SourceSkips(introEndMs = 83_000))

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.video
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -14,8 +15,10 @@ import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -31,6 +34,19 @@ class ChoicesSurviveTheNextVideoTest {
 
     private val playback = FakePlaybackController()
     private val choices = StreamChoices(deviceLanguages = { listOf("en") })
+    private val lines = mutableListOf<String>()
+    private lateinit var previousSink: Diag.Sink
+
+    @Before
+    fun listen() {
+        previousSink = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
+    }
+
+    @After
+    fun stopListening() {
+        Diag.sink = previousSink
+    }
 
     private fun launcher(maxHeight: Int = Int.MAX_VALUE) = VideoPlaybackLauncher(
         resolver = VideoResolver(
@@ -121,6 +137,33 @@ class ChoicesSurviveTheNextVideoTest {
         launcher.play(listing(SECOND), watch(SECOND))
 
         assertEquals(SMALLEST, playedHeight())
+    }
+
+    @Test
+    fun `a hand pick above the network cap plays and says in the log that it is allowed`() = runTest {
+        val launcher = launcher(maxHeight = SMALLEST)
+        launcher.play(listing(FIRST), watch(FIRST))
+        assertEquals(SMALLEST, playedHeight())
+
+        launcher.selectQuality("$TALLEST")
+
+        assertEquals("a hand pick is deliberate, so it plays", TALLEST, playedHeight())
+        val said = lines.filter { "above the network cap" in it }
+        assertEquals(lines.toString(), 1, said.size)
+        assertTrue(said.single(), "hand-picked ${TALLEST}p above the network cap ${SMALLEST}p" in said.single())
+        assertTrue(said.single(), "allowed, a hand pick is deliberate" in said.single())
+    }
+
+    @Test
+    fun `a hand pick within the network cap or with no cap says nothing about a cap`() = runTest {
+        val capped = launcher(maxHeight = TALLEST)
+        capped.play(listing(FIRST), watch(FIRST))
+        capped.selectQuality("$MIDDLE")
+        val uncapped = launcher()
+        uncapped.play(listing(SECOND), watch(SECOND))
+        uncapped.selectQuality("$MIDDLE")
+
+        assertTrue(lines.toString(), lines.none { "above the network cap" in it })
     }
 
     @Test

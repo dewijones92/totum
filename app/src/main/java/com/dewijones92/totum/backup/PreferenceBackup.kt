@@ -47,6 +47,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
                 KEY_PLAY_PLACEMENT to playPlacement.name,
                 KEY_SHUFFLE_INCLUDE_SHORTS to shuffleIncludeShorts.toString(),
+                KEY_SHUFFLE_RANDOM_STARTS to shuffleRandomStarts.toString(),
             )
         }
 
@@ -95,6 +96,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 ?.let { name -> PlayPlacement.entries.firstOrNull { it.name == name } }
                 ?.let(::setPlayPlacement)
             values[KEY_SHUFFLE_INCLUDE_SHORTS]?.toBooleanStrictOrNull()?.let(::setShuffleIncludeShorts)
+            values[KEY_SHUFFLE_RANDOM_STARTS]?.toBooleanStrictOrNull()?.let(::setShuffleRandomStarts)
         }
     }
 
@@ -122,3 +124,4 @@ private const val KEY_INBOX_SOURCES = "inboxSources"
 private const val KEY_SOURCE_SKIPS = "sourceSkips"
 private const val KEY_PLAY_PLACEMENT = "playPlacement"
 private const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffleIncludeShorts"
+private const val KEY_SHUFFLE_RANDOM_STARTS = "shuffleRandomStarts"

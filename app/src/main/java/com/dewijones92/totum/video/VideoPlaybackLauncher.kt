@@ -636,6 +636,14 @@ class VideoPlaybackLauncher(
             "${resolved.item.id.value} quality picked by hand: ${quality.rung.text} " +
                 "(automatic picture ceiling ${dropped?.text ?: "none"} dropped) ${whyThisQuality(resolved)}",
         )
+        val networkCap = preferredMaxHeight()
+        if (networkCap != Int.MAX_VALUE && quality.height > networkCap) {
+            Diag.log(
+                "playback",
+                "dewidebug ${resolved.item.id.value} hand-picked ${quality.height}p above the network cap " +
+                    "${networkCap}p; allowed, a hand pick is deliberate",
+            )
+        }
         _quality.update { it.copy(selectedId = id, listening = false) }
         playQuality(resolved, quality)
     }

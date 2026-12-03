@@ -205,22 +205,72 @@ internal class MkvVideo private constructor(
                 )
             }.orEmpty()
             val private = entry[Ebml.CODEC_PRIVATE]?.let { head.copyOfRange(it.dataStart, it.dataEnd) }
-                ?: throw UnreadableLayout("MKV video track $codecId has no CodecPrivate")
             val picture = entry[Ebml.VIDEO]?.let { Ebml.fields(head, it) }.orEmpty()
             val width = picture[Ebml.PIXEL_WIDTH]?.let { Ebml.uint(head, it.dataStart, it.length).toInt() } ?: 0
             val height = picture[Ebml.PIXEL_HEIGHT]?.let { Ebml.uint(head, it.dataStart, it.length).toInt() } ?: 0
-            val (entryType, configType, codecs) = when (codecId) {
-                "V_MPEGH/ISO/HEVC" -> Triple("hev1", "hvcC", CodecStrings.hevc("hev1", private))
-                "V_MPEG4/ISO/AVC" -> Triple("avc1", "avcC", CodecStrings.avc(private))
+            fun configured(
+                type: String,
+                config: String,
+                codecs: (ByteArray) -> String?
+            ): Triple<String, ByteArray, String?> {
+                val record = private ?: throw UnreadableLayout("MKV video track $codecId has no CodecPrivate")
+                return Triple(type, Boxes.box(config, record), codecs(record))
+            }
+            val (entryType, configBox, codecs) = when (codecId) {
+                "V_MPEGH/ISO/HEVC" -> configured("hev1", "hvcC") { CodecStrings.hevc("hev1", it) }
+                "V_MPEG4/ISO/AVC" -> configured("avc1", "avcC", CodecStrings::avc)
+                "V_AV1" -> configured("av01", "av1C", CodecStrings::av1)
+                "V_VP9" -> vp9Config(head, picture, width, height).let {
+                    Triple("vp09", it, CodecStrings.vp9(it.copyOfRange(BOX_HEADER, it.size)))
+                }
                 else -> throw UnreadableLayout("MKV video codec $codecId is not one Totum remuxes for a TV")
             }
+            Diag.log(
+                "cast",
+                "dewidebug MKV video track $number is $codecId ${width}x$height, " +
+                    "sample entry $entryType, codecs=$codecs",
+            )
             return VideoTrack(
                 number = number,
                 codecs = codecs ?: throw UnreadableLayout("MKV $codecId CodecPrivate is too short"),
                 width = width,
                 height = height,
-                sampleEntry = Fmp4.visualEntry(entryType, width, height, Boxes.box(configType, private)),
+                sampleEntry = Fmp4.visualEntry(entryType, width, height, configBox),
                 defaultDurationNs = entry[DEFAULT_DURATION]?.let { Ebml.uint(head, it.dataStart, it.length) },
+            )
+        }
+
+        private fun vp9Config(head: ByteArray, picture: Map<Long, Ebml.Element>, width: Int, height: Int): ByteArray {
+            val colour = picture[COLOUR]?.let { Ebml.fields(head, it) }.orEmpty()
+            fun number(id: Long) = colour[id]?.let { Ebml.uint(head, it.dataStart, it.length).toInt() }
+            val depth = number(BITS_PER_CHANNEL)?.takeIf { it > 0 } ?: VP9_DEFAULT_DEPTH
+            val horizontal = number(CHROMA_HORIZONTAL) ?: 1
+            val vertical = number(CHROMA_VERTICAL) ?: 1
+            val subsampling = when {
+                horizontal == 1 && vertical == 1 -> VP9_CHROMA_420
+                horizontal == 1 -> VP9_CHROMA_422
+                else -> VP9_CHROMA_444
+            }
+            val profile = (if (depth > VP9_DEFAULT_DEPTH) 2 else 0) + (if (subsampling == VP9_CHROMA_420) 0 else 1)
+            val fullRange = if (number(COLOUR_RANGE) == RANGE_FULL) 1 else 0
+            val level = (VP9_LEVELS.firstOrNull { width.toLong() * height <= it.first } ?: VP9_LEVELS.last()).second
+            Diag.log(
+                "cast",
+                "dewidebug VP9 WebM has no CodecPrivate, so its vpcC is built: profile=$profile level=$level " +
+                    "bitDepth=$depth chroma=$subsampling fullRange=$fullRange colourElement=${colour.isNotEmpty()}",
+            )
+            return Boxes.full(
+                "vpcC",
+                1,
+                0,
+                byteArrayOf(
+                    profile.toByte(),
+                    level.toByte(),
+                    ((depth shl 4) or (subsampling shl 1) or fullRange).toByte(),
+                    (number(COLOUR_PRIMARIES) ?: UNSPECIFIED).toByte(),
+                    (number(COLOUR_TRANSFER) ?: UNSPECIFIED).toByte(),
+                    (number(COLOUR_MATRIX) ?: UNSPECIFIED).toByte(),
+                ) + u16(0),
             )
         }
 
@@ -252,6 +302,32 @@ internal class MkvVideo private constructor(
         private const val TYPE_VIDEO = 1L
         private const val DEFAULT_DURATION = 0x23E383L
         private const val CONTENT_ENCODINGS = 0x6D80L
+        private const val COLOUR = 0x55B0L
+        private const val COLOUR_MATRIX = 0x55B1L
+        private const val BITS_PER_CHANNEL = 0x55B2L
+        private const val CHROMA_HORIZONTAL = 0x55B3L
+        private const val CHROMA_VERTICAL = 0x55B4L
+        private const val COLOUR_RANGE = 0x55B9L
+        private const val COLOUR_TRANSFER = 0x55BAL
+        private const val COLOUR_PRIMARIES = 0x55BBL
+        private const val RANGE_FULL = 2
+        private const val UNSPECIFIED = 2
+        private const val VP9_DEFAULT_DEPTH = 8
+        private const val VP9_CHROMA_420 = 0
+        private const val VP9_CHROMA_422 = 2
+        private const val VP9_CHROMA_444 = 3
+        private const val BOX_HEADER = 8
+        private val VP9_LEVELS = listOf(
+            36_864L to 10,
+            73_728L to 11,
+            122_880L to 20,
+            245_760L to 21,
+            552_960L to 30,
+            983_040L to 31,
+            2_228_224L to 40,
+            8_912_896L to 50,
+            35_651_584L to 60,
+        )
         private const val CUE_POINT = 0xBBL
         private const val CUE_TIME = 0xB3L
         private const val CUE_TRACK_POSITIONS = 0xB7L

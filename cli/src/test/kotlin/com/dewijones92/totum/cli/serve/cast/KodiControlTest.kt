@@ -60,10 +60,14 @@ class KodiControlTest {
         assertEquals(listOf("JSONRPC.Version", "Addons.GetAddons", "Application.GetProperties"), kodi.methods())
         assertEquals("Kodi 21.3", c.model)
         assertEquals(40, c.volumePercent())
-        assertEquals(CastFormat.HLS, c.format)
+        assertEquals(CastFormat.HLS_FFMPEG, c.format)
         assertTrue(c.showsPictures)
         assertTrue(c.keepsAddressesPrivate)
-        assertTrue(c.screen!!.codecs.containsAll(listOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC)))
+        assertTrue(
+            c.screen!!.codecs.containsAll(
+                listOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            ),
+        )
         assertEquals(1080, c.screen!!.maxHeightOf(VideoCodecFamily.AVC))
     }
 
@@ -71,10 +75,10 @@ class KodiControlTest {
     fun `with inputstream adaptive present DASH is possible but HLS stays unless it is asked for`() {
         kodi.adaptive = true
 
-        assertEquals(CastFormat.HLS, ready().format)
+        assertEquals(CastFormat.HLS_FFMPEG, ready().format)
         assertEquals(CastFormat.DASH, ready(control(dash = true)).format)
         kodi.adaptive = false
-        assertEquals(CastFormat.HLS, ready(control(dash = true)).format)
+        assertEquals(CastFormat.HLS_FFMPEG, ready(control(dash = true)).format)
     }
 
     @Test

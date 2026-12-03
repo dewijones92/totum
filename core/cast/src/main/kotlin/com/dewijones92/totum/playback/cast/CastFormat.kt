@@ -10,6 +10,7 @@ public enum class CastFormat(
     public val mime: String,
     private val families: Set<VideoCodecFamily>?,
     private val containers: Set<Container>?,
+    private val extraFileFamilies: Set<VideoCodecFamily> = emptySet(),
 ) {
     DASH("manifest.mpd", Http.MPD, families = null, containers = null),
     HLS(
@@ -18,11 +19,30 @@ public enum class CastFormat(
         families = setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC),
         containers = setOf(Container.MP4),
     ),
+    HLS_FFMPEG(
+        "hls.m3u8",
+        HLS_MIME_TYPE,
+        families = setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC),
+        containers = setOf(Container.MP4),
+        extraFileFamilies = setOf(VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+    ),
     ;
 
     internal fun screenFor(screen: CastScreen?): CastScreen? = families?.let { carried ->
         (screen ?: CastScreen.of(null)).let { it.copy(codecs = it.codecs intersect carried) }
     } ?: screen
+
+    internal fun screenForFiles(screen: CastScreen?): CastScreen? =
+        if (extraFileFamilies.isEmpty() || screen == null) {
+            screenFor(screen)
+        } else {
+            screen.copy(codecs = screen.codecs intersect fileFamilies())
+        }
+
+    internal fun cutsFilesOf(family: VideoCodecFamily): Boolean =
+        family == VideoCodecFamily.AVC || family == VideoCodecFamily.HEVC || family in extraFileFamilies
+
+    private fun fileFamilies(): Set<VideoCodecFamily> = families.orEmpty() + extraFileFamilies
 
     internal fun carries(container: Container): Boolean = containers?.contains(container) ?: true
 
