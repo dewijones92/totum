@@ -42,13 +42,22 @@ down the same way, once per window, with the same guards (buffering, not watchin
 needs frame counts, so it is phone only; the Pi cannot see a slideshow. Seen on the emulator: a 4K60 VP9 video at 2x with
 Skip silences drew about 8 fps against about 50 dropped. Not confirmed on a phone: which counter Skip silences' cuts land in.
 
+**Brief buffering pauses the window (2026-12-03):** a starved pipeline goes into `BUFFERING` every 5 to 10 s, and the judge used
+to retake its baseline each time, so neither trigger could finish its 10 s (an emulator trace: about 93% dropped for 90 s and
+no step). Now time spent buffering is not counted toward the 10 s and frames counted during it are ignored; the window resumes
+when playback does. It is thrown away only for a real reason: the person pauses, the picture is not watched, a seek, a new
+item, a step just taken, a replaced decoder, or a buffering longer than 15 s (`BUFFERING_RESET_MS`). Same clock for both
+triggers and for the Pi's frozen-position rule. Not run on a phone since the change.
+
 **Logs:** `dewidebug picture judge for <id> says <KIND>: …` per change of verdict, and also on any window that dropped at
-least half its frames (`[dropRatio= limit=85% …]`), `dewidebug picture stall reported`,
+least half its frames (`[dropRatio= limit=85% …]`) and on every window event (` | window paused: …`, ` | window resumed after
+Nms of buffering …`, ` | window reset: <reason>`), `dewidebug picture window reset: a new item …` and `… a seek from Xms to Yms`,
+`dewidebug picture stall reported`,
 `… stepped down 1080p60 -> 1080p30 (ceiling none -> 1080p30) [offered= networkCap= remembered= pictureCeiling=]` or
 `… not stepped: …`; every stream choice line carries the same bracket. Report fields `playing.pictureCeiling`,
 `playback.videoDecoderKind`.
 
-**Tests:** `PictureCeilingTest`, `PictureStallJudgeTest`, `StreamChoicesTest`, `TheLadderKeepsTheLowerFrameRatesTest`,
+**Tests:** `PictureCeilingTest`, `PictureStallJudgeTest` (37), `StreamChoicesTest`, `TheLadderKeepsTheLowerFrameRatesTest`,
 `CastLadderTest`, `CastBestRungOnlyTest`, `CastStreamServerFrameRateStepTest`, `CastLadderLinesTest`,
 `TargetDeckPictureStepDownTest`, `AStalledPictureStepsDownTest`, `PictureStallStepperTest`. Not covered: the service to
 controller command on a device, and the real AV1 case on the Pixel 7.

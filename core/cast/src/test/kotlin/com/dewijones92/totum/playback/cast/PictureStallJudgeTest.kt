@@ -251,7 +251,7 @@ class PictureStallJudgeTest {
     }
 
     @Test
-    fun `buffering never counts as dropping and restarts the window`() {
+    fun `buffering pauses the window clock instead of restarting it`() {
         var rendered = 1_000
         var dropped = 0
         val verdicts = (0..9).map { i ->
@@ -262,8 +262,221 @@ class PictureStallJudgeTest {
         }
 
         assertEquals(Kind.BUFFERING, verdicts[3].kind)
-        assertTrue("the window starts again after buffering", verdicts.subList(0, 9).none { it.stepDown })
-        assertEquals("a full ten seconds after buffering", Kind.STEP_DOWN, verdicts[9].kind)
+        assertTrue("two seconds of buffering do not count", verdicts.subList(0, 6).none { it.stepDown })
+        assertEquals("ten seconds of playing time, not of wall time", Kind.STEP_DOWN, verdicts[6].kind)
+    }
+
+    private inner class Run(private val judged: PictureStallJudge = judge, private val stepMs: Long = 1_000) {
+        var at = 0L
+        var rendered = 1_000
+        var dropped = 0
+        private var burstOnResume = 0
+        val verdicts = mutableListOf<Pair<Long, PictureStallJudge.Verdict>>()
+
+        val firstStepAtMs: Long? get() = verdicts.firstOrNull { it.second.stepDown }?.first
+
+        fun play(seconds: Int, renderedPerSecond: Int = 7, droppedPerSecond: Int = 93) {
+            repeat((seconds * 1_000 / stepMs).toInt()) {
+                at += stepMs
+                rendered += (renderedPerSecond * stepMs / 1_000).toInt()
+                dropped += (droppedPerSecond * stepMs / 1_000).toInt() + burstOnResume
+                burstOnResume = 0
+                verdicts += at to judged.judge(phone(at, rendered, dropped))
+            }
+        }
+
+        fun buffer(seconds: Int, burstAfter: Int = 0) {
+            repeat((seconds * 1_000 / stepMs).toInt()) {
+                at += stepMs
+                verdicts += at to judged.judge(phone(at, rendered, dropped, playing = false, buffering = true))
+            }
+            burstOnResume = burstAfter
+        }
+
+        fun blips(
+            seconds: Int,
+            playingSeconds: Int,
+            bufferingSeconds: Int,
+            renderedPerSecond: Int,
+            droppedPerSecond: Int,
+        ) {
+            var left = seconds
+            while (left > 0) {
+                play(playingSeconds, renderedPerSecond, droppedPerSecond)
+                buffer(bufferingSeconds)
+                left -= playingSeconds + bufferingSeconds
+            }
+        }
+    }
+
+    @Test
+    fun `a 93 percent slideshow that goes into brief buffering every few seconds still steps down once`() {
+        val run = Run()
+        run.blips(seconds = 30, playingSeconds = 6, bufferingSeconds = 1, renderedPerSecond = 7, droppedPerSecond = 93)
+
+        val first = run.firstStepAtMs
+        assertTrue("it never stepped: ${run.verdicts.map { it.second.kind }}", first != null)
+        assertTrue("first step at $first ms", first!! in 10_000L..13_000L)
+        assertTrue(run.verdicts.takeWhile { it.first < first }.none { it.second.stepDown })
+    }
+
+    @Test
+    fun `the same slideshow sampled every two seconds with a buffering blip every fourth sample steps down`() {
+        val run = Run(judged = PictureStallJudge(), stepMs = 2_000)
+        run.blips(seconds = 32, playingSeconds = 6, bufferingSeconds = 2, renderedPerSecond = 7, droppedPerSecond = 93)
+
+        val first = run.firstStepAtMs
+        assertTrue("it never stepped: ${run.verdicts.map { it.second.kind }}", first != null)
+        assertEquals(14_000L, first)
+    }
+
+    @Test
+    fun `a 70 percent slideshow with brief buffering never steps, however many frames the catch-up drops`() {
+        val run = Run()
+        repeat(8) {
+            run.play(seconds = 6, renderedPerSecond = 30, droppedPerSecond = 70)
+            run.buffer(seconds = 1, burstAfter = 1_500)
+        }
+
+        assertTrue(run.verdicts.map { it.second.kind }.toString(), run.verdicts.none { it.second.stepDown })
+    }
+
+    @Test
+    fun `no frames at all with brief buffering blips still steps down on the no-frames rule`() {
+        val run = Run()
+        run.blips(seconds = 30, playingSeconds = 6, bufferingSeconds = 1, renderedPerSecond = 0, droppedPerSecond = 1)
+
+        val first = run.firstStepAtMs
+        assertTrue("it never stepped: ${run.verdicts.map { it.second.kind }}", first != null)
+        assertTrue("first step at $first ms", first!! in 10_000L..13_000L)
+        val why = run.verdicts.first { it.second.stepDown }.second.why
+        assertTrue(why, why.contains("no frame drawn"))
+    }
+
+    @Test
+    fun `a buffering of twelve seconds is under the cap, so the window picks up where it stopped`() {
+        val run = Run()
+        run.play(seconds = 5)
+        run.buffer(seconds = 12)
+        run.play(seconds = 12)
+
+        assertEquals(23_000L, run.firstStepAtMs)
+    }
+
+    @Test
+    fun `a buffering longer than fifteen seconds throws the window away and the count starts again`() {
+        val run = Run()
+        run.play(seconds = 5)
+        run.buffer(seconds = 17)
+        run.play(seconds = 12)
+
+        assertEquals(33_000L, run.firstStepAtMs)
+        val notes = run.verdicts.mapNotNull { it.second.windowNote }
+        assertTrue(notes.toString(), notes.any { it.startsWith("window paused") })
+        val cap = "window reset: buffering for 16000ms, over the 15000ms cap"
+        assertTrue(notes.toString(), notes.any { it.startsWith(cap) })
+    }
+
+    @Test
+    fun `a buffering of exactly fifteen seconds is still a pause, one more second is a reset`() {
+        val exactly = Run()
+        exactly.play(seconds = 5)
+        exactly.buffer(seconds = 15)
+        exactly.play(seconds = 12)
+        val over = Run(judged = PictureStallJudge())
+        over.play(seconds = 5)
+        over.buffer(seconds = 16)
+        over.play(seconds = 12)
+
+        assertEquals(26_000L, exactly.firstStepAtMs)
+        assertEquals(32_000L, over.firstStepAtMs)
+    }
+
+    @Test
+    fun `a pause and a resume each say so once, with the time paused and what was ignored`() {
+        val run = Run()
+        run.play(seconds = 4)
+        run.buffer(seconds = 3, burstAfter = 250)
+        run.play(seconds = 2)
+
+        val notes = run.verdicts.mapNotNull { it.second.windowNote }
+        assertEquals(notes.toString(), 2, notes.size)
+        assertTrue(notes[0], notes[0].startsWith("window paused: buffering began after 4000ms of the 10000ms window"))
+        val resumed = "window resumed after 3000ms of buffering, 3000ms paused in this window"
+        assertTrue(notes[1], notes[1].startsWith(resumed))
+        assertTrue(notes[1], notes[1].contains("droppedLate=343"))
+    }
+
+    @Test
+    fun `a seek or a new item while buffering throws the paused window away`() {
+        val run = Run()
+        run.play(seconds = 8)
+        run.buffer(seconds = 2)
+        judge.reset()
+        run.play(seconds = 12)
+
+        assertEquals("a fresh ten seconds from the first sample after the reset", 21_000L, run.firstStepAtMs)
+        assertTrue(run.verdicts.mapNotNull { it.second.windowNote }.none { it.startsWith("window resumed") })
+    }
+
+    @Test
+    fun `a user pause in the middle of the window resets it, buffering does not`() {
+        val run = Run()
+        run.play(seconds = 6)
+        val paused = judge.judge(phone(7_000, rendered = run.rendered, dropped = run.dropped, playing = false))
+        run.at = 7_000
+        run.play(seconds = 12)
+
+        assertEquals(Kind.NOT_PLAYING, paused.kind)
+        assertEquals("window reset: not playing, so nothing is expected to draw", paused.windowNote)
+        assertEquals(18_000L, run.firstStepAtMs)
+    }
+
+    @Test
+    fun `leaving the screen mid window resets it and says why once`() {
+        val run = Run()
+        run.play(seconds = 5)
+        val hidden = (1..3).map { judge.judge(phone(5_000L + it * 1_000, run.rendered, run.dropped, shown = false)) }
+
+        assertEquals(Kind.NOT_WATCHING, hidden.first().kind)
+        assertTrue(hidden.first().windowNote!!.startsWith("window reset: no picture is being watched"))
+        assertEquals(listOf(null, null), hidden.drop(1).map { it.windowNote })
+    }
+
+    @Test
+    fun `a decoder replaced while buffering restarts the window instead of judging a negative one`() {
+        val run = Run()
+        run.play(seconds = 5)
+        run.buffer(seconds = 2)
+        val resumed = judge.judge(phone(run.at + 1_000, rendered = 3, dropped = 4))
+
+        assertEquals(Kind.WAITING, resumed.kind)
+        assertEquals(0L, resumed.idleMs)
+        assertTrue(resumed.windowNote!!, resumed.windowNote!!.startsWith("window reset: the decoder was replaced"))
+    }
+
+    @Test
+    fun `buffering before the first baseline pauses nothing and says nothing`() {
+        val verdicts = (1..3).map { judge.judge(phone(it * 1_000L, 100, 10, playing = false, buffering = true)) }
+
+        assertEquals(listOf(Kind.BUFFERING, Kind.BUFFERING, Kind.BUFFERING), verdicts.map { it.kind })
+        assertTrue(verdicts.all { it.windowNote == null })
+    }
+
+    @Test
+    fun `the Pi's frozen position also pauses across buffering instead of restarting`() {
+        judge.judge(pi(0, 5_000))
+        judge.judge(pi(4_000, 5_000))
+        val buffering = judge.judge(pi(6_000, 5_000, playing = false, buffering = true))
+        val resumed = judge.judge(pi(8_000, 5_000))
+        val early = judge.judge(pi(11_000, 5_000))
+        val due = judge.judge(pi(12_000, 5_000))
+
+        assertEquals(Kind.BUFFERING, buffering.kind)
+        assertEquals(Kind.WAITING, resumed.kind)
+        assertEquals(Kind.WAITING, early.kind)
+        assertEquals(Kind.STEP_DOWN, due.kind)
+        assertEquals(10_000L, due.idleMs)
     }
 
     @Test

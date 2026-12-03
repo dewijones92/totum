@@ -32,9 +32,12 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         public val idleMs: Long,
         public val why: String,
         public val dropRatio: Double? = null,
+        public val windowNote: String? = null,
     ) {
         public val stepDown: Boolean get() = kind == Kind.STEP_DOWN
     }
+
+    private class Pause(val startedAtMs: Long, val rendered: Int?, val droppedLate: Int?, val skipped: Int?)
 
     private class DropWindow(
         val elapsedMs: Long,
@@ -63,23 +66,29 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     private var windowRendered = 0
     private var windowDropped = 0
     private var windowSkipped = 0
+    private var pause: Pause? = null
+    private var pausedInWindowMs = 0L
 
     public fun judge(sample: Sample): Verdict {
         val blocked = blockedBy(sample)
-        if (blocked != null) {
-            baselined = false
-            return Verdict(blocked.first, 0L, blocked.second)
-        }
+        if (blocked != null) return blockedVerdict(sample, blocked.first, blocked.second)
+        val resumeNote = resumeFromPause(sample)
         if (!baselined) {
             baseline(sample)
-            return Verdict(Kind.WAITING, 0L, "⏳ watching from here (${describe(sample)})")
+            return Verdict(
+                Kind.WAITING,
+                0L,
+                "⏳ watching from here (${describe(sample)})",
+                windowNote = resumeNote,
+            )
         }
-        return if (sample.rendered != null) judgeRenderer(sample) else judgePosition(sample)
+        val verdict = if (sample.rendered != null) judgeRenderer(sample) else judgePosition(sample)
+        return verdict.noted(resumeNote)
     }
 
     public fun handled(stepped: Boolean) {
         if (stepped) {
-            baselined = false
+            clearWindow()
             gaveUp = false
             gaveUpOnDrops = false
         } else {
@@ -89,17 +98,64 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     }
 
     public fun reset() {
-        baselined = false
+        clearWindow()
         gaveUp = false
         gaveUpOnDrops = false
     }
 
-    private fun blockedBy(sample: Sample): Pair<Kind, String>? = when {
-        !sample.hasVideo || !sample.shown ->
-            Kind.NOT_WATCHING to "no picture is being watched (hasVideo=${sample.hasVideo} shown=${sample.shown})"
-        sample.buffering -> Kind.BUFFERING to "buffering, so nothing is expected to draw"
-        !sample.playing -> Kind.NOT_PLAYING to "not playing, so nothing is expected to draw"
-        else -> null
+    private fun clearWindow() {
+        baselined = false
+        pause = null
+    }
+
+    private fun blockedVerdict(sample: Sample, kind: Kind, why: String): Verdict {
+        if (!baselined) return Verdict(kind, 0L, why)
+        if (kind != Kind.BUFFERING) {
+            clearWindow()
+            return Verdict(kind, 0L, why, windowNote = "window reset: $why")
+        }
+        val started = pause
+        if (started == null) {
+            pause = Pause(sample.atMs, sample.rendered, sample.droppedLate, sample.skipped)
+            return Verdict(
+                kind,
+                0L,
+                why,
+                windowNote = "window paused: buffering began after ${sample.atMs - windowAtMs}ms of the " +
+                    "${windowMs}ms window (cap ${BUFFERING_RESET_MS}ms)",
+            )
+        }
+        val bufferedMs = sample.atMs - started.startedAtMs
+        if (bufferedMs <= BUFFERING_RESET_MS) return Verdict(kind, 0L, why)
+        clearWindow()
+        return Verdict(kind, 0L, why, windowNote = capNote(bufferedMs))
+    }
+
+    private fun resumeFromPause(sample: Sample): String? {
+        val paused = pause ?: return null
+        pause = null
+        val pausedMs = sample.atMs - paused.startedAtMs
+        if (pausedMs > BUFFERING_RESET_MS) {
+            clearWindow()
+            return capNote(pausedMs)
+        }
+        val rendered = countedSince(sample.rendered, paused.rendered)
+        val dropped = countedSince(sample.droppedLate, paused.droppedLate)
+        if (rendered < 0 || dropped < 0) {
+            clearWindow()
+            return "window reset: the decoder was replaced while buffering (its counters went backwards)"
+        }
+        val skipped = countedSince(sample.skipped, paused.skipped).coerceAtLeast(0)
+        progressAtMs += pausedMs
+        windowAtMs += pausedMs
+        windowRendered += rendered
+        windowDropped += dropped
+        windowSkipped += skipped
+        lastRendered = lastRendered?.plus(rendered)
+        droppedAtProgress = droppedAtProgress?.plus(dropped)
+        pausedInWindowMs += pausedMs
+        return "window resumed after ${pausedMs}ms of buffering, ${pausedInWindowMs}ms paused in this window so far " +
+            "(ignored while buffering: rendered=$rendered droppedLate=$dropped skipped=$skipped)"
     }
 
     private fun baseline(sample: Sample) {
@@ -113,6 +169,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
 
     private fun startDropWindow(sample: Sample) {
         windowAtMs = sample.atMs
+        pausedInWindowMs = 0L
         windowRendered = sample.rendered ?: 0
         windowDropped = sample.droppedLate ?: 0
         windowSkipped = sample.skipped ?: 0
@@ -203,14 +260,32 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         gaveUp = false
     }
 
-    private fun describe(sample: Sample): String =
-        "rendered=${sample.rendered ?: "n/a"} droppedLate=${sample.droppedLate ?: "n/a"} " +
-            "positionMs=${sample.positionMs ?: "n/a"}"
-
     public companion object {
         public const val WINDOW_MS: Long = 10_000L
+        public const val BUFFERING_RESET_MS: Long = 15_000L
         public const val DROPPED_PERCENT_LIMIT: Int = 85
         public const val MIN_WINDOW_FRAMES: Int = 20
         private const val PERCENT = 100
     }
 }
+
+private fun blockedBy(sample: PictureStallJudge.Sample): Pair<PictureStallJudge.Kind, String>? = when {
+    !sample.hasVideo || !sample.shown ->
+        PictureStallJudge.Kind.NOT_WATCHING to
+            "no picture is being watched (hasVideo=${sample.hasVideo} shown=${sample.shown})"
+    sample.buffering -> PictureStallJudge.Kind.BUFFERING to "buffering, so nothing is expected to draw"
+    !sample.playing -> PictureStallJudge.Kind.NOT_PLAYING to "not playing, so nothing is expected to draw"
+    else -> null
+}
+
+private fun describe(sample: PictureStallJudge.Sample): String =
+    "rendered=${sample.rendered ?: "n/a"} droppedLate=${sample.droppedLate ?: "n/a"} " +
+        "positionMs=${sample.positionMs ?: "n/a"}"
+
+private fun capNote(bufferedMs: Long): String =
+    "window reset: buffering for ${bufferedMs}ms, over the ${PictureStallJudge.BUFFERING_RESET_MS}ms cap"
+
+private fun countedSince(now: Int?, then: Int?): Int = if (now == null || then == null) 0 else now - then
+
+private fun PictureStallJudge.Verdict.noted(note: String?): PictureStallJudge.Verdict =
+    if (note == null) this else PictureStallJudge.Verdict(kind, idleMs, why, dropRatio, note)

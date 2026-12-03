@@ -91,8 +91,9 @@ the judge said `MOVING` every time and never stepped. The second trigger, in the
   window). A window with fewer than `MIN_WINDOW_FRAMES` (20) frames is ignored, and a negative delta (a replaced decoder
   after a seek or a replay) restarts the window without judging it.
 - **Guards unchanged.** `BUFFERING`, `NOT_WATCHING`, `NOT_PLAYING` and `NOTHING_TO_DRAW` answer before the window is
-  looked at, and the window only moves while none of them blocks, so seconds spent buffering never count toward a window
-  (the baseline is retaken after any block, as the first trigger's is).
+  looked at, and seconds spent buffering never count toward a window. *(Superseded the same day: this version retaked the
+  baseline after any block, which made a brief buffering throw the window away. A brief buffering now pauses it; see
+  "Brief buffering pauses the window" below.)*
 - **One step per window, never below the lowest rung.** The no-frames trigger takes precedence when it says `STEP_DOWN` or
   `GAVE_UP`. After a drop-ratio step `handled(true)` re-baselines, so the next step needs a fresh window of the new stream;
   `handled(false)` (nothing lower) makes the next over-limit window answer `GAVE_UP` ("already at the lowest rung and the
@@ -106,6 +107,51 @@ the judge said `MOVING` every time and never stepped. The second trigger, in the
 - **Evidence.** One emulator observation (4K60 VP9, 2x, Skip silences: about 8 fps drawn against about 50 dropped, `MOVING`
   every time). The 85% limit and the 10 s window were chosen from that and from the first trigger's window, not measured on
   the Pixel 7; the real ratio on a phone, and what Skip silences does to the two counters, are open.
+
+### Brief buffering pauses the window, it does not reset it (amended 2026-12-03, after a real-device trace)
+
+**Finding.** The emulator, 3 December 2026, 05:27 to 05:29: a 4K60 VP9 video at 2x with Skip silences on. Over about 90 s
+`rendered` went 336 to 487 and `droppedLate` 4930 to 6828, so about 93% of the frames the decoder handled were dropped, well
+over the 85% limit, and the judge **never stepped**. Its verdicts cycled `WAITING`, `MOVING`, `BUFFERING`, `WAITING` every few
+seconds and `dropRatio=n/a` was logged on every line. A starved pipeline briefly enters `BUFFERING` every 5 to 10 s (the
+longest blip in that trace was about 4 s), and every `BUFFERING` verdict retook the baseline, so neither the 10 s slideshow
+window nor the 10 s no-frames count could ever finish. The Pixel 7 report (AV1 1080p60 at 2x, `rendered=0`) is the same shape
+and would flap the same way. This defeated **both** triggers, so the fix is in the judge's clock, not in either trigger.
+
+**The rule, as built.**
+
+- **Buffering pauses the clock.** While a window is running, the first `BUFFERING` sample starts a pause: the judge notes the
+  time and the `rendered`, `droppedLate` and `skipped` counters. Further `BUFFERING` samples change nothing. On the first
+  sample that is no longer blocked, the pause ends: the window's start, and the time of the last drawn frame, move later by
+  the time from the first buffering sample to this one, and the window's frame counters, the last-seen `rendered` and the
+  drops-at-last-frame move on by what the counters grew over the same stretch. Time spent buffering is therefore not counted
+  toward the 10 s, and frames counted during it (including the catch-up drops as the decoder resumes) are ignored. The window
+  then carries on from where it stopped and still needs a full 10 s of playing time. Both triggers use the same clock, so one
+  change serves both, and the Pi's position-frozen rule gets it too.
+- **Reset, never pause, for a real reason.** The window is thrown away, and the next sample that is not blocked starts a fresh
+  one needing a full 10 s, when: the person pauses (`NOT_PLAYING`), the picture is no longer watched or has no video
+  (`NOT_WATCHING`), the item changes or the person seeks (`reset()`; `PictureWatch` calls it on a new media id and on a
+  `Player.DISCONTINUITY_REASON_SEEK`), a step has just been taken (`handled(stepped = true)`, unchanged), the decoder's counters
+  went backwards across the pause (a replaced decoder), or the buffering lasts **longer than `BUFFERING_RESET_MS` = 15 s**
+  continuously. The cap is checked on every buffering sample (time since the first one) and again on the sample that ends the
+  pause, so a sparse sampler cannot sneak a long stall through. Exactly 15 s is still a pause; 15.001 s is a reset.
+- **Why 15 s.** One and a half windows. The longest blip in the trace was about 4 s, so 15 s leaves ample room for a starved
+  pipeline's blips, while a stall that long is the network (or a person who has gone away) rather than a decoder falling
+  behind, and a window stretched over more than 15 s of stall would judge two different situations as one. It is a judgement
+  from one trace, not a measurement across phones; the constant is public so a later report can move it.
+- **Unchanged.** One step per window, never below the lowest rung, `GAVE_UP` once, `NOTHING_TO_DRAW`, `MIN_WINDOW_FRAMES`, the 85%
+  compare and the 10 s window. A pause does not clear `GAVE_UP` (only `reset()` and a moving picture do, as before).
+- **`PictureWatch` passes `buffering` only when the player wants to play** (`playbackState == BUFFERING && playWhenReady`), so a
+  person who pauses while the player is buffering gets `NOT_PLAYING` (a reset) instead of a pause that could outlast them.
+- **Logs.** A `Verdict` now carries `windowNote`, and `PictureWatch` writes a line whenever it is set, appended after the
+  usual line as ` | <note>`: `window paused: buffering began after Xms of the 10000ms window (cap 15000ms)` once at the start of
+  a buffering, `window resumed after Nms of buffering, Mms paused in this window so far (ignored while buffering:
+  rendered= droppedLate= skipped=)` once at its end, and `window reset: <reason>` (not playing, not watched, buffering over the
+  cap, decoder replaced). `PictureWatch` writes `dewidebug picture window reset: a new item (<id>)` and `… a seek from Xms to
+  Yms` for the two resets the judge cannot see. These replace the `BUFFERING` and `WAITING` lines a flapping stream used to
+  write separately, so a stream that buffers every 6 s writes two lines per blip, not three, and never one per frame.
+- **Evidence and limits.** One trace, from the emulator, replayed in `PictureStallJudgeTest` as 6 s playing and 1 s buffering
+  at 93% drops (steps once, at 10 to 13 s) and 70% (never steps). Not run on a phone or the emulator since the change.
 
 ### What a report now says
 
@@ -153,3 +199,11 @@ healthy window does not; seconds spent buffering do not count toward a window; s
 in a window; one step per window; it gives up once at the lowest rung; a healthy window re-arms it; a replaced decoder
 restarts the window. The earlier test "any rendered frame in the window starts the count again" fed 500 drops against 1
 rendered frame, which this rule rightly steps on, so it now feeds light drops.
+
+The brief-buffering rule: `PictureStallJudgeTest` now has **37** tests (counted 2026-12-03; the earlier figures in this ADR
+and in `docs/tests/_index.md` were 13 for the first trigger and 23 after the drop-ratio one). Five failed against the old judge
+(a 93% slideshow with 1 s buffering blips every 6 s sampled each second, the same sampled every 2 s, no frames with blips, a 12 s
+buffering resuming the window, and "ten seconds of playing time, not of wall time"); the 70% case, the 15 s cap and the
+reset cases pass on the old judge because it already never stepped or always reset, so they guard the new one.
+The earlier test "buffering never counts as dropping and restarts the window" asserted the behaviour this amendment reverses and
+was rewritten as "buffering pauses the window clock instead of restarting it".

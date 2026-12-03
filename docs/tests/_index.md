@@ -1354,7 +1354,8 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
 ## A frozen picture steps down (2 Dec 2026, ADR 204)
 
 - **Seen red first** (against stubs that answered "no step", since new-API tests are first compile failures): `:core:domain`
-  `PictureCeilingTest` (11; failed at lines 20, 27, 34, 41, 48, 63, 75, 87, 94), `:core:cast` `PictureStallJudgeTest` (13; failed
+  `PictureCeilingTest` (11; failed at lines 20, 27, 34, 41, 48, 63, 75, 87, 94), `:core:cast` `PictureStallJudgeTest` (13 when
+  written, 23 after the drop-ratio trigger, **37 now**; failed
   at lines 57, 69, 80, 92, 111, 134, 148, 159, 182, 198, 209) and `:core:video` `StreamChoicesTest` ceiling cases (lines 120, 130,
   143, 148, including "the remembered height is unchanged").
 - **Written with or after the code, not seen red:** `TheLadderKeepsTheLowerFrameRatesTest` (5), `CastLadderTest` and
@@ -1377,3 +1378,16 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   because the new rule rightly steps on it.
 - **Not covered:** the trigger on a device (which counter Skip silences' cuts land in), and any Pi equivalent (the Pi has no frame
   counts).
+- **Brief buffering pauses the window (3 Dec 2026, ADR 204 amendment), seen red first** against the unchanged judge:
+  `:core:cast` `PictureStallJudgeTest` went from 23 to 37 tests; with the new cases added, 5 of 29 failed, at lines 266 ("ten
+  seconds of playing time, not of wall time": `expected:<STEP_DOWN> but was:<MOVING>`; this test replaces "buffering never counts
+  as dropping and restarts the window", which asserted the reversed behaviour), 318 (a 93% slideshow with 1 s buffering blips every
+  6 s: `it never stepped: [WAITING, MOVING, MOVING, MOVING, MOVING, MOVING, BUFFERING, WAITING, …]`, the verdict cycle of the
+  device trace), 329 (the same sampled every 2 s: `it never stepped: [WAITING, MOVING, MOVING, BUFFERING, WAITING, …]`), 350 (no
+  frames with blips: `it never stepped: [WAITING, WAITING, …, BUFFERING, WAITING, …]`) and 363 (a 12 s buffering under the cap:
+  `expected:<23000> but was:<28000>`). Written after the code and green on the old judge because it already never stepped or
+  always reset, so they guard the new one: the 70% slideshow with a 1,500-frame catch-up burst after every blip never steps,
+  the 15 s cap (16 s and 17 s reset, exactly 15 s pauses), a seek or new item while buffering, a user pause, leaving the screen,
+  a decoder replaced while buffering, buffering before the first baseline, the window notes (paused, resumed, reset: one each) and
+  the Pi's frozen-position rule across a buffering. `PictureWatch`'s seek listener and its log lines are not covered (they need
+  a device).

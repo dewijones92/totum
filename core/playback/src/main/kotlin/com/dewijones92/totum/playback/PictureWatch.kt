@@ -44,12 +44,30 @@ internal class PictureWatch(
         }
     }
 
+    private val seekListener = object : Player.Listener {
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+            judge.reset()
+            Diag.log(
+                "playback",
+                "dewidebug picture window reset: a seek from ${oldPosition.positionMs}ms to " +
+                    "${newPosition.positionMs}ms, so the 10 s count starts again",
+            )
+        }
+    }
+
     fun start() {
+        local()?.addListener(seekListener)
         handler.postDelayed(tick, TICK_MS)
         handler.postDelayed(sample, SAMPLE_MS)
     }
 
     fun stop() {
+        local()?.removeListener(seekListener)
         handler.removeCallbacksAndMessages(null)
     }
 
@@ -70,40 +88,49 @@ internal class PictureWatch(
             lastKind = null
             askedAtMs = null
             judge.reset()
+            Diag.log("playback", "dewidebug picture window reset: a new item ($mediaId), the 10 s count starts again")
         }
         val asked = askedAtMs
         if (asked != null && clock() - asked < ANSWER_WAIT_MS) return
-        val counts = player.videoDecoderCounters?.let(FrameCounts::of)
-        val verdict = judge.judge(
-            PictureStallJudge.Sample(
-                atMs = clock(),
-                playing = player.isPlaying,
-                buffering = player.playbackState == Player.STATE_BUFFERING,
-                positionMs = player.currentPosition,
-                hasVideo = player.videoFormat != null && counts != null,
-                shown = current() === player,
-                rendered = counts?.rendered,
-                droppedLate = counts?.droppedLate,
-                skipped = counts?.skipped,
-            ),
-        )
-        val dropRatio = verdict.dropRatio
-        val worthALine = verdict.kind != lastKind || (dropRatio != null && dropRatio >= LOG_DROP_RATIO)
-        if (worthALine) {
-            lastKind = verdict.kind
-            Diag.log(
-                "playback",
-                "dewidebug picture judge for $mediaId says ${verdict.kind}: ${verdict.why} " +
-                    "[dropRatio=${dropRatio?.let { "%.2f".format(it) } ?: "n/a"} " +
-                    "limit=${PictureStallJudge.DROPPED_PERCENT_LIMIT}% " +
-                    "speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
-                    "decoder=${player.videoFormat?.sampleMimeType ?: "none"}]",
-            )
-        }
+        val verdict = judge.judge(sampleOf(player))
+        logIfWorthIt(mediaId, player, verdict)
         if (verdict.stepDown && mediaId != null) {
             askedAtMs = clock()
             onStall(mediaId, verdict.idleMs, verdict.why)
         }
+    }
+
+    private fun sampleOf(player: ExoPlayer): PictureStallJudge.Sample {
+        val counts = player.videoDecoderCounters?.let(FrameCounts::of)
+        return PictureStallJudge.Sample(
+            atMs = clock(),
+            playing = player.isPlaying,
+            buffering = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady,
+            positionMs = player.currentPosition,
+            hasVideo = player.videoFormat != null && counts != null,
+            shown = current() === player,
+            rendered = counts?.rendered,
+            droppedLate = counts?.droppedLate,
+            skipped = counts?.skipped,
+        )
+    }
+
+    private fun logIfWorthIt(mediaId: String?, player: ExoPlayer, verdict: PictureStallJudge.Verdict) {
+        val dropRatio = verdict.dropRatio
+        val windowNote = verdict.windowNote
+        val worthALine = verdict.kind != lastKind || windowNote != null ||
+            (dropRatio != null && dropRatio >= LOG_DROP_RATIO)
+        if (!worthALine) return
+        lastKind = verdict.kind
+        Diag.log(
+            "playback",
+            "dewidebug picture judge for $mediaId says ${verdict.kind}: ${verdict.why} " +
+                "[dropRatio=${dropRatio?.let { "%.2f".format(it) } ?: "n/a"} " +
+                "limit=${PictureStallJudge.DROPPED_PERCENT_LIMIT}% " +
+                "speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
+                "decoder=${player.videoFormat?.sampleMimeType ?: "none"}]" +
+                (windowNote?.let { " | $it" } ?: ""),
+        )
     }
 
     fun afterCast() {
