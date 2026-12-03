@@ -48,7 +48,7 @@ internal class KodiControl(
 
     override val keepsAddressesPrivate: Boolean get() = true
 
-    @Volatile override var format: CastFormat = CastFormat.HLS
+    @Volatile override var format: CastFormat = CastFormat.HLS_FFMPEG
         private set
 
     @Volatile override var model: String? = null
@@ -136,10 +136,10 @@ internal class KodiControl(
         }
         val named = listOfNotNull(version["major"], version["minor"]).joinToString(".") { it.jsonPrimitive.content }
         model = "Kodi${if (named.isEmpty()) "" else " $named"}"
-        format = if (dashWhenAble && adaptive) CastFormat.DASH else CastFormat.HLS
+        format = if (dashWhenAble && adaptive) CastFormat.DASH else CastFormat.HLS_FFMPEG
         screen = CastScreen(
             model.orEmpty(),
-            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9),
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
             UHD,
             known = false,
             codecHeights = mapOf(VideoCodecFamily.AVC to FULL_HD),

@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Architecture decision records
@@ -215,3 +215,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 202 | [Two release channels: canary prereleases and a stable Latest promoted by the emulator tests](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md) | Accepted |
 | 203 | [Every bulk play asks where it goes: now, after this one, or the end of the queue](0203-every-bulk-play-asks-where-it-goes-now-after-this-one-or-the-end.md) | Accepted |
 | 204 | [A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md) | Accepted |
+| 205 | [Kodi gets VP9 and AV1 pictures over its HLS, cut from the file the way H.264 and HEVC are](0205-kodi-gets-vp9-and-av1-pictures-over-its-hls-by-cutting-them-like-h264-and-hevc.md) | Accepted |

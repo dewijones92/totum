@@ -229,6 +229,8 @@ public class CastStreamServer(
 
         private fun screen() = format.screenFor(tvScreen()?.let(refusals::appliedTo))
 
+        private fun fileScreen() = format.screenForFiles(tvScreen()?.let(refusals::appliedTo))
+
         val rungs = CastRungs(
             item.mediaId,
             onSent = { label -> if (latest[item.mediaId] === this) videos.sent(item.mediaId, label) },
@@ -334,9 +336,26 @@ public class CastStreamServer(
 
         private fun use(found: FoundVideo, file: File?) {
             when (found) {
-                is FoundVideo.Remuxed -> if (shows(found.video.codecs, found.video.height)) remuxed = found.video
-                is FoundVideo.Fragmented -> layout = found.layout.takeIf { shows(it.codecs, it.height, it.container) }
-                    ?.also { videoFile = file }
+                is FoundVideo.Remuxed -> {
+                    val family = VideoCodecFamily.of(found.video.codecs)
+                    if (family != null && !format.cutsFilesOf(family)) {
+                        throw UnreadableLayout(
+                            "${format.name} does not cut a ${family.name} file (${found.video.codecs}) into segments",
+                        )
+                    }
+                    if (shows(found.video.codecs, found.video.height, forFile = true)) {
+                        remuxed = found.video
+                        Diag.log(
+                            "cast",
+                            "dewidebug ${item.mediaId}: ${format.name} cuts this ${family?.name ?: "unknown"} file " +
+                                "(${found.video.codecs}) into segments for ${tvScreen()?.label ?: "an unknown screen"}",
+                        )
+                    }
+                }
+                is FoundVideo.Fragmented ->
+                    layout = found.layout
+                        .takeIf { shows(it.codecs, it.height, it.container, forFile = true) }
+                        ?.also { videoFile = file }
                 is FoundVideo.NoPicture -> noteNoPicture(found.why)
             }
         }
@@ -344,8 +363,13 @@ public class CastStreamServer(
         private fun noteNoPicture(why: String) =
             Diag.log("cast", "${item.mediaId}: no picture to send the TV — $why; sound only, nothing refused")
 
-        private fun shows(codecs: String, height: Int?, container: Container? = null): Boolean {
-            val screen = screen()
+        private fun shows(
+            codecs: String,
+            height: Int?,
+            container: Container? = null,
+            forFile: Boolean = false,
+        ): Boolean {
+            val screen = if (forFile) fileScreen() else screen()
             val what = height?.let { QualityLabel.of(it, codecs).text } ?: VideoCodecFamily.of(codecs)?.name ?: codecs
             if (container != null && !format.carries(container)) {
                 refuse("$what in ${container.name}", "${format.name} cannot carry a $container file")

@@ -57,6 +57,33 @@ class MkvRemuxTest {
     }
 
     @Test
+    fun `a VP9 WebM with no CodecPrivate remuxes, its sample entry carrying a vpcC the brain builds`() {
+        val (mkv, segments) = remux("vp9-320x180.webm")
+
+        assertTrue(mkv.codecs, mkv.codecs.startsWith("vp09.00."))
+        assertEquals(320 to 180, mkv.width to mkv.height)
+        assertEquals(4, segments.size)
+        assertEquals(96L, segments.sumOf { it.u32(it.boxes("trun").single() + 8) })
+        val init = mkv.init()
+        assertEquals(1, init.boxes("vp09").size)
+        assertEquals(1, init.boxes("vpcC").size)
+        assertEquals("vpcC is a full box of version 1", 1, init[init.boxes("vpcC").single() + 4].toInt())
+    }
+
+    @Test
+    fun `an AV1 MKV remuxes, its sample entry carrying the av1C the file already holds`() {
+        val (mkv, segments) = remux("av1-320x180.mkv")
+
+        assertTrue(mkv.codecs, mkv.codecs.startsWith("av01.0."))
+        assertEquals(320 to 180, mkv.width to mkv.height)
+        assertEquals(4, segments.size)
+        assertEquals(96L, segments.sumOf { it.u32(it.boxes("trun").single() + 8) })
+        val init = mkv.init()
+        assertEquals(1, init.boxes("av01").size)
+        assertEquals(1, init.boxes("av1C").size)
+    }
+
+    @Test
     fun `an AVC MKV remuxes too`() {
         val (mkv, segments) = remux("avc.mkv")
 

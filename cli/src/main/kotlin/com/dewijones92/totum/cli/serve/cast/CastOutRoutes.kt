@@ -121,7 +121,7 @@ internal class CastOutRoutes(
             durationMs = request.durationMs,
         )
         val format = request.castFormat()
-        val label = if (format == CastFormat.HLS) "a nearby TV away from home" else "a Chromecast away from home"
+        val label = if (format != CastFormat.DASH) "a nearby TV away from home" else "a Chromecast away from home"
         val tv = PiCastTv(label, screen = { null }) { request.model }
         val opened = streams.openForAnotherHost(tv, item, sound, format)
             ?: return refused(request, "the home server could not build a stream for it").also {

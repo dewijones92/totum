@@ -143,6 +143,118 @@ class CastStreamServerHlsPictureTest {
         assertEquals(404, get("$base/hls-video.m3u8").first)
     }
 
+    private fun kodi(
+        name: String,
+        saveAs: String = name,
+        format: CastFormat = CastFormat.HLS_FFMPEG,
+        id: String = "film",
+    ): Pair<String, String> {
+        tv.screen = CastScreen(
+            "Kodi",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            2160,
+            known = false,
+        )
+        val url = server.urlFor(CastItem(id, resource(name, saveAs).path, durationMs = 4_000), format)!!
+        return url.substringBeforeLast('/') to String(get(url).second)
+    }
+
+    @Test
+    fun `an ffmpeg-based HLS player is sent a VP9 WebM as a picture cut into fMP4 segments`() {
+        val (base, master) = kodi("vp9-320x180.webm", "film.webm")
+
+        assertTrue(master, master.contains("#EXT-X-STREAM-INF"))
+        assertTrue(master, master.contains("CODECS=\"vp09."))
+        assertEquals(
+            listOf("video/0.m4s", "video/1.m4s", "video/2.m4s", "video/3.m4s"),
+            lines(String(get("$base/hls-video.m3u8").second)).filter { it.startsWith("video/") && it.endsWith(".m4s") },
+        )
+        val init = get("$base/video/init.mp4").second
+        assertEquals("ftyp", String(init, 4, 4))
+        assertTrue(String(init, Charsets.ISO_8859_1).contains("vpcC"))
+        assertEquals("moof", String(get("$base/video/0.m4s").second, 4, 4))
+        assertTrue(tv.refused.toString(), tv.refused.isEmpty())
+    }
+
+    @Test
+    fun `an ffmpeg-based HLS player is sent an AV1 MKV, a VP9 MP4 and an AV1 MP4 the same way`() {
+        listOf(
+            Triple("av1-320x180.mkv", "film.mkv", "av01."),
+            Triple("vp9-320x180.mp4", "film.mp4", "vp09."),
+            Triple("av1-320x180.mp4", "film.mp4", "av01."),
+        ).forEach { (name, saveAs, codec) ->
+            val (base, master) = kodi(name, saveAs, id = name)
+
+            assertTrue("$name: $master", master.contains("CODECS=\"$codec"))
+            assertEquals(name, "moof", String(get("$base/video/0.m4s").second, 4, 4))
+            assertTrue("$name: ${tv.refused}", tv.refused.isEmpty())
+        }
+    }
+
+    @Test
+    fun `the same VP9 and AV1 files at an address stay sound only over plain HLS and DASH, for every other target`() {
+        val names = listOf("vp9-320x180.webm", "av1-320x180.mkv", "vp9-320x180.mp4", "av1-320x180.mp4")
+        val origin = RangeOrigin(names.associateWith { resource(it, "o-$it") }).also { origins += it }
+        tv.screen = CastScreen(
+            "Kodi",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            2160,
+            known = false,
+        )
+
+        names.forEach { name ->
+            listOf(CastFormat.HLS, CastFormat.DASH).forEach { format ->
+                val id = "$name-$format"
+                val url = server.urlFor(CastItem(id, origin.url(name), durationMs = 4_000), format)!!
+
+                assertFalse(
+                    "$name over $format",
+                    String(get(url).second).let { it.contains("vp09.") || it.contains("av01.") }
+                )
+                assertTrue("$name over $format: ${tv.refused}", tv.refused[id]?.isNotEmpty() == true)
+                assertEquals("$name over $format", 404, get("${url.substringBeforeLast('/')}/hls-video.m3u8").first)
+            }
+        }
+    }
+
+    @Test
+    fun `an ffmpeg-based HLS player is sent a VP9 WebM and an AV1 MKV at an address cut the same way`() {
+        val names = listOf("vp9-320x180.webm", "av1-320x180.mkv")
+        val origin = RangeOrigin(names.associateWith { resource(it, "o-$it") }).also { origins += it }
+        tv.screen = CastScreen(
+            "Kodi",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            2160,
+            known = false,
+        )
+
+        names.zip(listOf("vp09.", "av01.")).forEach { (name, codec) ->
+            val url = server.urlFor(CastItem(name, origin.url(name), durationMs = 4_000), CastFormat.HLS_FFMPEG)!!
+
+            assertTrue(name, String(get(url).second).contains("CODECS=\"$codec"))
+            assertEquals(name, "moof", String(get("${url.substringBeforeLast('/')}/video/0.m4s").second, 4, 4))
+            assertTrue("$name: ${tv.refused}", tv.refused.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a device that cannot show AV1 is still refused it over the ffmpeg HLS, and keeps VP9`() {
+        tv.screen = CastScreen("Kodi", setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9), 2160, known = false)
+        val av1 = server.urlFor(
+            CastItem("av1", resource("av1-320x180.mkv", "a.mkv").path, durationMs = 4_000),
+            CastFormat.HLS_FFMPEG,
+        )!!
+        val vp9 = server.urlFor(
+            CastItem("vp9", resource("vp9-320x180.webm", "v.webm").path, durationMs = 4_000),
+            CastFormat.HLS_FFMPEG,
+        )!!
+
+        assertFalse(String(get(av1).second).contains("#EXT-X-STREAM-INF"))
+        assertTrue(String(get(vp9).second).contains("CODECS=\"vp09."))
+        assertTrue(tv.refused.toString(), tv.refused["av1"]?.isNotEmpty() == true)
+        assertNull(tv.refused["vp9"])
+    }
+
     @Test
     fun `a device of unknown ability is assumed to take H264 only over HLS, and anything over DASH as before`() {
         tv.screen = null

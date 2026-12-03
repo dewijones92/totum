@@ -47,6 +47,46 @@ class CastFormatTest {
     }
 
     @Test
+    fun `the ffmpeg HLS judges a ladder as HLS does, so a YouTube cast to Kodi picks the same rung as before`() {
+        val kodi = CastScreen(
+            "Kodi",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            2160,
+            known = false,
+        )
+
+        assertEquals(setOf(VideoCodecFamily.AVC), CastFormat.HLS_FFMPEG.screenFor(kodi)!!.codecs)
+        assertEquals(CastFormat.HLS.screenFor(null), CastFormat.HLS_FFMPEG.screenFor(null))
+        assertTrue(CastFormat.HLS_FFMPEG.carries(Container.MP4))
+        assertFalse(CastFormat.HLS_FFMPEG.carries(Container.WEBM))
+    }
+
+    @Test
+    fun `only the ffmpeg HLS cuts a file's VP9 and AV1, and what a device cannot show is still dropped`() {
+        val kodi = CastScreen(
+            "Kodi",
+            setOf(VideoCodecFamily.AVC, VideoCodecFamily.VP9, VideoCodecFamily.AV1),
+            2160,
+            known = false,
+        )
+
+        assertEquals(kodi.codecs, CastFormat.HLS_FFMPEG.screenForFiles(kodi)!!.codecs)
+        assertEquals(setOf(VideoCodecFamily.AVC), CastFormat.HLS.screenForFiles(kodi)!!.codecs)
+        assertSame(lg, CastFormat.DASH.screenForFiles(lg))
+        assertEquals(setOf(VideoCodecFamily.AVC), CastFormat.HLS_FFMPEG.screenForFiles(null)!!.codecs)
+        VideoCodecFamily.entries.forEach { family ->
+            val cut = family in setOf(VideoCodecFamily.AVC, VideoCodecFamily.HEVC)
+            assertEquals("$family over HLS", cut, CastFormat.HLS.cutsFilesOf(family))
+            assertEquals("$family over DASH", cut, CastFormat.DASH.cutsFilesOf(family))
+            assertEquals(
+                "$family over the ffmpeg HLS",
+                cut || family == VideoCodecFamily.VP9 || family == VideoCodecFamily.AV1,
+                CastFormat.HLS_FFMPEG.cutsFilesOf(family),
+            )
+        }
+    }
+
+    @Test
     fun `the rendition playlists count as manifests with the two formats' own`() {
         assertTrue(CastFormat.isManifest("hls.m3u8"))
         assertTrue(CastFormat.isManifest("hls-video.m3u8"))
