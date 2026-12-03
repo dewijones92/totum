@@ -390,19 +390,21 @@ class PlaybackQueue(
         Diag.log("queue", "dewidebug place-all ${placement.diagName} x${items.size}$label: $landed")
     }
 
-    private fun somethingIsPlaying(): Boolean {
-        val state = controller.state.value
-        return state != null && !state.hasEnded && (_state.value.entries.isNotEmpty() || loadGuard.isLoading)
-    }
+    private fun hasCurrentItem(): Boolean =
+        controller.state.value != null && (_state.value.entries.isNotEmpty() || loadGuard.isLoading)
+
+    private fun somethingIsPlaying(): Boolean =
+        PlayPlacement.somethingLoaded(hasCurrentItem(), controller.state.value?.hasEnded == true)
 
     private fun nothingPlayingReason(somethingPlaying: Boolean): String {
-        if (somethingPlaying) return "something is playing on this phone"
         val state = controller.state.value
-        return when {
-            state == null -> "nothing is playing on this phone (no player state)"
-            state.hasEnded -> "nothing is playing on this phone (the current item has ended)"
-            else -> "nothing is playing on this phone (the queue is empty)"
+        val reason = if (state == null) {
+            "no player state"
+        } else {
+            PlayPlacement.loadedReason(hasCurrentItem(), state.hasEnded)
         }
+        val verdict = if (somethingPlaying) "something is loaded on this phone" else "nothing is loaded on this phone"
+        return "$verdict ($reason)"
     }
 
     private fun startPlacedRun(

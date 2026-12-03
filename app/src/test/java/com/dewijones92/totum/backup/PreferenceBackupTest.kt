@@ -81,6 +81,37 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `the remembered include shorts tick reaches a backup and comes back`() {
+        listOf(true, false).forEach { ticked ->
+            val phone = InMemoryAppPreferences().apply { setShuffleIncludeShorts(ticked) }
+            val other = InMemoryAppPreferences().apply { setShuffleIncludeShorts(!ticked) }
+
+            other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+            assertEquals("ticked=$ticked", ticked, other.settings.value.shuffleIncludeShorts)
+        }
+    }
+
+    @Test
+    fun `a backup from before the shorts tick was remembered restores and leaves it unticked`() {
+        val older = InMemoryAppPreferences().asBackupSettings().export() - "shuffleIncludeShorts"
+        val other = InMemoryAppPreferences()
+
+        other.asBackupSettings().restore(older)
+
+        assertEquals(false, other.settings.value.shuffleIncludeShorts)
+    }
+
+    @Test
+    fun `an unreadable stored shorts tick is skipped and the current one stays`() {
+        val other = InMemoryAppPreferences().apply { setShuffleIncludeShorts(true) }
+
+        other.asBackupSettings().restore(mapOf("shuffleIncludeShorts" to "maybe"))
+
+        assertEquals(true, other.settings.value.shuffleIncludeShorts)
+    }
+
+    @Test
     fun `clearing both halves forgets the show`() {
         val prefs = InMemoryAppPreferences()
         prefs.setSourceSkips(SourceId("show"), SourceSkips(introEndMs = 83_000))

@@ -46,6 +46,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_PODCAST_ALERTS to podcastEpisodeAlerts.toString(),
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
                 KEY_PLAY_PLACEMENT to playPlacement.name,
+                KEY_SHUFFLE_INCLUDE_SHORTS to shuffleIncludeShorts.toString(),
             )
         }
 
@@ -93,6 +94,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
             values[KEY_PLAY_PLACEMENT]
                 ?.let { name -> PlayPlacement.entries.firstOrNull { it.name == name } }
                 ?.let(::setPlayPlacement)
+            values[KEY_SHUFFLE_INCLUDE_SHORTS]?.toBooleanStrictOrNull()?.let(::setShuffleIncludeShorts)
         }
     }
 
@@ -119,3 +121,4 @@ private const val KEY_PODCAST_ALERTS = "podcastEpisodeAlerts"
 private const val KEY_INBOX_SOURCES = "inboxSources"
 private const val KEY_SOURCE_SKIPS = "sourceSkips"
 private const val KEY_PLAY_PLACEMENT = "playPlacement"
+private const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffleIncludeShorts"

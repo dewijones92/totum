@@ -3,7 +3,7 @@ title: Shuffle all (a channel, a podcast or a group)
 kind: feature
 status: shipped
 area: queue/channel
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Shuffle all
@@ -12,8 +12,9 @@ updated: 2026-12-02
 or **Shuffle all** under the feed chips when a group is selected, loads every upload of each channel (and its Shorts, if you say so) and every episode a
 podcast's feed still lists, shuffles them, puts them after what is playing as one queue group, and
 starts the first. It asks one question, the Where dialog (▶️ Now, ⏭️ After this one, ➕ End of queue), and a channel's
-dialog also carries a **🎬 Include Shorts** tick (unticked each time, so Videos only is the default; the answer is not
-remembered). There is no separate Include Shorts? dialog since 2026-12-02. Members-only videos are left out.
+dialog also carries a **🎬 Include Shorts** tick (unticked on a fresh install, so Videos only is the default, and from
+2026-12-03 it opens as you last left it: `AppPreferences.shuffleIncludeShorts`, also in the settings backup). There is no
+separate Include Shorts? dialog since 2026-12-02. Members-only videos are left out.
 Decision and reasons: [ADR 30](../adr/0030-shuffle-all-walks-every-page-into-one-queue-group.md).
 
 ## Several at once (2026-10-22)

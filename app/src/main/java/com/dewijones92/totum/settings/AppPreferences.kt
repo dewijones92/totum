@@ -88,6 +88,7 @@ interface AppPreferences {
     fun setDownloadChoice(choice: DownloadChoice?)
     fun setDownloadPlace(place: DownloadPlace?)
     fun setPlayPlacement(placement: PlayPlacement)
+    fun setShuffleIncludeShorts(include: Boolean)
     fun setCopyHomeOnWifi(enabled: Boolean)
     fun setPlaybackMode(mode: PlaybackMode)
     fun setMediaFilter(filter: MediaFilter)
@@ -168,6 +169,7 @@ interface AppPreferences {
         val downloadChoice: DownloadChoice? = null,
         val downloadPlace: DownloadPlace? = null,
         val playPlacement: PlayPlacement = PlayPlacement.DEFAULT,
+        val shuffleIncludeShorts: Boolean = false,
         val copyHomeOnWifi: Boolean = false,
         /**
          * Which items feeds show, by progress. Global rather than per-feed: "hide what I have
@@ -236,6 +238,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             downloadChoice = DownloadChoice.parse(prefs.getString(KEY_DOWNLOAD_CHOICE, null)),
             downloadPlace = DownloadPlace.parse(prefs.getString(KEY_DOWNLOAD_PLACE, null)),
             playPlacement = PlayPlacement.fromStored(prefs.getString(KEY_PLAY_PLACEMENT, null)),
+            shuffleIncludeShorts = prefs.getBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, false),
             copyHomeOnWifi = prefs.getBoolean(KEY_COPY_HOME_ON_WIFI, false),
             playbackMode = prefs.getString(KEY_PLAYBACK_MODE, null)
                 ?.let { name -> runCatching { PlaybackMode.valueOf(name) }.getOrNull() }
@@ -349,6 +352,11 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
     override fun setPlayPlacement(placement: PlayPlacement): Unit =
         change("playPlacement", placement.name, { putString(KEY_PLAY_PLACEMENT, placement.name) }) {
             it.copy(playPlacement = placement)
+        }
+
+    override fun setShuffleIncludeShorts(include: Boolean): Unit =
+        change("shuffleIncludeShorts", include, { putBoolean(KEY_SHUFFLE_INCLUDE_SHORTS, include) }) {
+            it.copy(shuffleIncludeShorts = include)
         }
 
     override fun setCopyHomeOnWifi(enabled: Boolean): Unit =
@@ -502,6 +510,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_DOWNLOAD_CHOICE = "download_choice"
         const val KEY_DOWNLOAD_PLACE = "download_place"
         const val KEY_PLAY_PLACEMENT = "play_placement"
+        const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffle_include_shorts"
         const val KEY_COPY_HOME_ON_WIFI = "copy_home_on_wifi"
         const val KEY_MEDIA_FILTER = "media_filter"
         const val KEY_SKIP_CATEGORIES = "skip_categories"
@@ -551,6 +560,8 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setDownloadChoice(choice: DownloadChoice?) = _settings.update { it.copy(downloadChoice = choice) }
     override fun setDownloadPlace(place: DownloadPlace?) = _settings.update { it.copy(downloadPlace = place) }
     override fun setPlayPlacement(placement: PlayPlacement) = _settings.update { it.copy(playPlacement = placement) }
+    override fun setShuffleIncludeShorts(include: Boolean) =
+        _settings.update { it.copy(shuffleIncludeShorts = include) }
     override fun setCopyHomeOnWifi(enabled: Boolean) = _settings.update { it.copy(copyHomeOnWifi = enabled) }
     override fun setSkipCategories(categories: Set<SkipCategory>) =
         _settings.update { it.copy(skipCategories = categories) }

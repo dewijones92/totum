@@ -19,6 +19,7 @@ class PictureStallJudgeTest {
         buffering: Boolean = false,
         hasVideo: Boolean = true,
         shown: Boolean = true,
+        skipped: Int? = null,
     ) = Sample(
         atMs = at,
         playing = playing,
@@ -28,7 +29,32 @@ class PictureStallJudgeTest {
         shown = shown,
         rendered = rendered,
         droppedLate = dropped,
+        skipped = skipped,
     )
+
+    private fun drawing(
+        seconds: Int,
+        renderedPerSample: Int,
+        droppedPerSample: Int,
+        skippedPerSample: Int = 0,
+        from: Long = 0,
+        startRendered: Int = 1_000,
+        startDropped: Int = 0,
+        startSkipped: Int = 0,
+        judged: PictureStallJudge = judge,
+    ): List<PictureStallJudge.Verdict> {
+        val samples = seconds / 2
+        return (0..samples).map { i ->
+            judged.judge(
+                phone(
+                    at = from + i * 2_000L,
+                    rendered = startRendered + i * renderedPerSample,
+                    dropped = startDropped + i * droppedPerSample,
+                    skipped = startSkipped + i * skippedPerSample,
+                ),
+            )
+        }
+    }
 
     private fun pi(at: Long, position: Long?, playing: Boolean = true, buffering: Boolean = false) =
         Sample(atMs = at, playing = playing, buffering = buffering, positionMs = position)
@@ -61,10 +87,10 @@ class PictureStallJudgeTest {
 
     @Test
     fun `any rendered frame in the window starts the count again`() {
-        starved(from = 0, to = 8_000)
+        (0L..8_000L step 2_000L).forEach { judge.judge(phone(it, rendered = 100, dropped = (it / 2_000).toInt())) }
 
-        val moved = judge.judge(phone(10_000, rendered = 101, dropped = 500))
-        val later = judge.judge(phone(18_000, rendered = 101, dropped = 900))
+        val moved = judge.judge(phone(10_000, rendered = 101, dropped = 5))
+        val later = judge.judge(phone(18_000, rendered = 101, dropped = 9))
 
         assertEquals(Kind.MOVING, moved.kind)
         assertEquals(Kind.WAITING, later.kind)
@@ -170,6 +196,190 @@ class PictureStallJudgeTest {
 
         assertEquals(Kind.WAITING, verdict.kind)
         assertEquals(0L, verdict.idleMs)
+    }
+
+    @Test
+    fun `a picture that still draws steps down when the decoder drops 90 percent of its frames for ten seconds`() {
+        val verdicts = drawing(seconds = 10, renderedPerSample = 12, droppedPerSample = 108)
+
+        assertTrue("no step before the window is up", verdicts.dropLast(1).none { it.stepDown })
+        val step = verdicts.last()
+        assertEquals(Kind.STEP_DOWN, step.kind)
+        assertEquals(10_000L, step.idleMs)
+        assertEquals(0.9, step.dropRatio!!, 0.001)
+        assertTrue(step.why, step.why.contains("90%"))
+    }
+
+    @Test
+    fun `80 percent dropped for as long as it likes does not step down`() {
+        val verdicts = drawing(seconds = 60, renderedPerSample = 24, droppedPerSample = 96)
+
+        assertTrue(verdicts.none { it.stepDown })
+        assertEquals(Kind.MOVING, verdicts.last().kind)
+        assertEquals(0.8, verdicts[5].dropRatio!!, 0.001)
+    }
+
+    @Test
+    fun `exactly 85 percent dropped does not step, only more than that does`() {
+        val exactly = drawing(seconds = 20, renderedPerSample = 18, droppedPerSample = 102)
+        val more = drawing(
+            seconds = 10,
+            renderedPerSample = 17,
+            droppedPerSample = 103,
+            judged = PictureStallJudge(),
+        )
+
+        assertTrue(exactly.none { it.stepDown })
+        assertTrue(more.last().stepDown)
+    }
+
+    @Test
+    fun `a brief burst of drops inside a healthy picture does not step down`() {
+        listOf(1, 2).forEach { burstSamples ->
+            val j = PictureStallJudge()
+            var rendered = 1_000
+            var dropped = 0
+            val verdicts = (0..15).map { i ->
+                val burst = i in 2 until 2 + burstSamples
+                rendered += if (burst) 12 else 120
+                dropped += if (burst) 108 else 0
+                j.judge(phone(i * 2_000L, rendered, dropped))
+            }
+
+            assertTrue("burst of $burstSamples sample(s)", verdicts.none { it.stepDown })
+        }
+    }
+
+    @Test
+    fun `buffering never counts as dropping and restarts the window`() {
+        var rendered = 1_000
+        var dropped = 0
+        val verdicts = (0..9).map { i ->
+            val buffering = i == 3
+            rendered += 12
+            dropped += 108
+            judge.judge(phone(i * 2_000L, rendered, dropped, playing = !buffering, buffering = buffering))
+        }
+
+        assertEquals(Kind.BUFFERING, verdicts[3].kind)
+        assertTrue("the window starts again after buffering", verdicts.subList(0, 9).none { it.stepDown })
+        assertEquals("a full ten seconds after buffering", Kind.STEP_DOWN, verdicts[9].kind)
+    }
+
+    @Test
+    fun `frames skipped by silence cuts are not drops, however many there are`() {
+        val skippingLots = drawing(seconds = 30, renderedPerSample = 12, droppedPerSample = 0, skippedPerSample = 108)
+        val withoutSkips = drawing(
+            seconds = 10,
+            renderedPerSample = 100,
+            droppedPerSample = 20,
+            judged = PictureStallJudge(),
+        )
+        val withSkips = drawing(
+            seconds = 10,
+            renderedPerSample = 100,
+            droppedPerSample = 20,
+            skippedPerSample = 1_000,
+            judged = PictureStallJudge(),
+        )
+
+        assertTrue(skippingLots.none { it.stepDown })
+        assertEquals(0.0, skippingLots[5].dropRatio!!, 0.001)
+        assertEquals(withoutSkips.last().dropRatio!!, withSkips.last().dropRatio!!, 0.0001)
+        assertEquals(20.0 / 120.0, withSkips.last().dropRatio!!, 0.0001)
+    }
+
+    @Test
+    fun `a window with too few frames to judge does not step down`() {
+        val rendered = listOf(1_000, 1_001, 1_001, 1_001, 1_001, 1_001)
+        val verdicts = rendered.mapIndexed { i, r -> judge.judge(phone(i * 2_000L, r, i * 3)) }
+
+        assertTrue(verdicts.none { it.stepDown })
+    }
+
+    @Test
+    fun `one step per window when frames still draw, then another full window before the next`() {
+        val first = drawing(seconds = 10, renderedPerSample = 12, droppedPerSample = 108)
+        judge.handled(stepped = true)
+
+        val next = drawing(
+            seconds = 10,
+            renderedPerSample = 12,
+            droppedPerSample = 108,
+            from = 12_000,
+            startRendered = 1_000 + 6 * 12,
+            startDropped = 6 * 108,
+        )
+
+        assertTrue(first.last().stepDown)
+        assertEquals(Kind.WAITING, next.first().kind)
+        assertTrue(next.dropLast(1).none { it.stepDown })
+        assertTrue(next.last().stepDown)
+    }
+
+    @Test
+    fun `with nothing lower to step to it gives up once and stays quiet while it keeps dropping`() {
+        drawing(seconds = 10, renderedPerSample = 12, droppedPerSample = 108)
+        judge.handled(stepped = false)
+
+        val dropping = drawing(
+            seconds = 30,
+            renderedPerSample = 12,
+            droppedPerSample = 108,
+            from = 12_000,
+            startRendered = 1_000 + 6 * 12,
+            startDropped = 6 * 108,
+        )
+        val windowEnds = dropping.filter { it.kind == Kind.GAVE_UP }
+
+        assertTrue(dropping.none { it.stepDown })
+        assertTrue("it said it gave up: ${dropping.map { it.kind }}", windowEnds.isNotEmpty())
+        assertTrue(windowEnds.all { it.why.contains("lowest rung") })
+    }
+
+    @Test
+    fun `a healthy window after giving up on drops lets the next bad window step again`() {
+        drawing(seconds = 10, renderedPerSample = 12, droppedPerSample = 108)
+        judge.handled(stepped = false)
+        val gaveUp = drawing(
+            seconds = 10,
+            renderedPerSample = 12,
+            droppedPerSample = 108,
+            from = 12_000,
+            startRendered = 1_000 + 6 * 12,
+            startDropped = 6 * 108,
+        )
+        val healthy = drawing(
+            seconds = 10,
+            renderedPerSample = 120,
+            droppedPerSample = 0,
+            from = 24_000,
+            startRendered = 1_000 + 12 * 12,
+            startDropped = 12 * 108,
+        )
+        val bad = drawing(
+            seconds = 20,
+            renderedPerSample = 12,
+            droppedPerSample = 108,
+            from = 36_000,
+            startRendered = 1_000 + 12 * 12 + 6 * 120,
+            startDropped = 12 * 108,
+        )
+
+        assertTrue(gaveUp.any { it.kind == Kind.GAVE_UP })
+        assertTrue(healthy.none { it.stepDown || it.kind == Kind.GAVE_UP })
+        assertTrue(bad.any { it.stepDown })
+    }
+
+    @Test
+    fun `a decoder that was replaced mid window restarts the count rather than judging a negative window`() {
+        drawing(seconds = 8, renderedPerSample = 12, droppedPerSample = 108)
+
+        val replaced = judge.judge(phone(10_000, rendered = 5, dropped = 5))
+        val soon = judge.judge(phone(12_000, rendered = 17, dropped = 113))
+
+        assertFalse(replaced.stepDown)
+        assertFalse(soon.stepDown)
     }
 
     @Test

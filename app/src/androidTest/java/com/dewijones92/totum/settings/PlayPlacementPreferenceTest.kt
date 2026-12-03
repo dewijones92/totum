@@ -41,6 +41,20 @@ class PlayPlacementPreferenceTest {
         assertEquals(PlayPlacement.NOW, preferences().settings.value.playPlacement)
     }
 
+    @Test
+    fun aFreshStoreLeavesTheShortsTickUnticked() {
+        assertEquals(false, preferences().settings.value.shuffleIncludeShorts)
+    }
+
+    @Test
+    fun theShortsTickSurvivesBeingReadBackByANewInstanceTickedOrUnticked() {
+        preferences().setShuffleIncludeShorts(true)
+        assertEquals(true, preferences().settings.value.shuffleIncludeShorts)
+
+        preferences().setShuffleIncludeShorts(false)
+        assertEquals(false, preferences().settings.value.shuffleIncludeShorts)
+    }
+
     private companion object {
         const val PREFS = "play_placement_test_settings"
     }

@@ -147,7 +147,58 @@ class PlacementChoiceTest {
     }
 
     @Test
-    fun theShortsChoiceStartsUntickedSoVideosOnlyIsWhatYouGetByDefault() {
+    fun theShortsTickOpensTickedWhenItWasLastLeftTicked() {
+        prefs.setShuffleIncludeShorts(true)
+        show()
+        var got: Triple<PlayPlacement, Boolean, Boolean>? = null
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
+            got = Triple(placement, random, shorts)
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(Triple(PlayPlacement.NOW, false, true), got)
+    }
+
+    @Test
+    fun theShortsTickIsRememberedFromOneDialogToTheNextTickedOrUnticked() {
+        show()
+        val answers = mutableListOf<Boolean>()
+        fun askAndPick(toggleShorts: Boolean) {
+            chooser.askToShuffleWithShorts("shuffle all", "A channel") { _, _, shorts -> answers += shorts }
+            composeTestRule.waitForIdle()
+            if (toggleShorts) composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).performClick()
+            composeTestRule.onNodeWithTag(PLACEMENT_NOW_TAG).performClick()
+            composeTestRule.waitForIdle()
+        }
+
+        askAndPick(toggleShorts = true)
+        askAndPick(toggleShorts = false)
+        askAndPick(toggleShorts = true)
+        askAndPick(toggleShorts = false)
+
+        assertEquals(listOf(true, true, false, false), answers)
+        assertEquals(false, prefs.settings.value.shuffleIncludeShorts)
+    }
+
+    @Test
+    fun cancellingTheShortsDialogLeavesTheRememberedTickAlone() {
+        prefs.setShuffleIncludeShorts(true)
+        show()
+        chooser.askToShuffleWithShorts("shuffle all", "A channel") { _, _, _ -> }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(INCLUDE_SHORTS_TAG).performClick()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        composeTestRule.waitForIdle()
+        assertEquals(true, prefs.settings.value.shuffleIncludeShorts)
+    }
+
+    @Test
+    fun aFreshInstallStartsTheShortsTickUnticked() {
         show()
         var got: Triple<PlayPlacement, Boolean, Boolean>? = null
         chooser.askToShuffleWithShorts("shuffle all", "A channel") { placement, random, shorts ->
