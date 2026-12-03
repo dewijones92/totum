@@ -3,7 +3,7 @@ title: Sort and filter
 kind: feature
 area: ui
 status: shipped
-updated: 2026-11-13
+updated: 2026-12-03
 ---
 
 # Sort and filter
@@ -23,7 +23,10 @@ is separate and combines with these.
 | Videos feed, podcast episodes | ✅ | ✅ | — (not offered) |
 | Channel page (videos, shorts), podcast page | ✅ | ✅ | — |
 | Account playlists | ✅ | ✅ | — |
-| Library downloads | ✅ (plus its size orders) | ✅ | `downloadedAt` |
+| Library downloads, on the phone | ✅ (plus its size orders); **opens on newest added** | ✅ | `downloadedAt` |
+| Library downloads, 🏠 On the Pi | ✅ (plus its size orders); **opens on newest added** | text filter | the job's finished time, else its queued time (`HomeJob.addedAtEpochMs`) |
+| Library downloads, in progress and failed | item orders and (in progress) size orders only; opens on newest published | text filter | — (no added order is offered) |
+| Library downloads, clean-up review | ✅ (plus its size orders); opens on newest added | text filter | `downloadedAt` |
 | Queue header (whole Up next, within each group) | ✅ changes the play order, Undo | ✅ view only | `queue_items.addedAtEpochMs` (v28) |
 | Queue group ⋮ → Sort this group… | ✅ changes the play order, Undo | — | as above |
 
@@ -40,6 +43,16 @@ is separate and combines with these.
 
 `sort` lines: the order chosen and the one it replaced, the filters set. `queue` lines: which group was sorted by what
 with the queue's size and playing item, "sort undone", or "kept: its undo was not taken".
+
+## 2026-12-03: the Downloads lists open on newest added, and nothing offers an order that does nothing
+
+Report 20261203T070300-21ee3421: sorting the Pi's downloads by newest did not put a film downloaded today near the top (a
+torrent has no publish date; the Pi sent no time; "Newest added" was offered and did nothing). Dewi's "Yes" of 3 Dec 2026: the
+phone and 🏠 sections of Downloads open on **Newest added** (every other list keeps newest published). A list that cannot say
+when anything was added (an old Pi, in progress, failed) opens on newest published as before, does not offer the two added
+orders, and does not keep one picked earlier. A person who never picked an order gets the new default; one who picked newest
+published keeps it. [ADR 66](../adr/0066-one-sort-and-filter-menu-everywhere.md), "Amended 2026-12-03". Log: `downloads`
+`dewidebug the Pi section is ordered by …`.
 
 ## 2026-11-13: more lists
 

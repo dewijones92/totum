@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-11-29
+updated: 2026-12-03
 ---
 
 # 🏠 Downloads at home
@@ -26,6 +26,11 @@ phone now, or when you turn on the setting below. ADR 110.
   139 GB free" and a meter (Totum's finished downloads, and the disk's free space, from every job-list read).
 - Library → Downloads → 🏠 On the Pi: every job as an ordinary item row (poster, ⋮ menu, tap to play from the Pi), with
   📥 Copy to 📱 Phone now, Retry, Cancel and 🗑️ Delete from Pi.
+- **The 🏠 section sorts by when a job was added** (2026-12-03, report 20261203T070300-21ee3421): it opens on Newest added, using
+  the Pi's own record of when each job was queued and finished (`HomeJob.queuedAtEpochMs`, `finishedAtEpochMs`, optional on
+  the wire, so any phone and Pi version mix works). A job the Pi finished before it recorded times takes its file's
+  modification time; one it cannot see has none and sorts last. An old Pi that sends no times gets newest published and no
+  added orders in the menu. The row shows no date of its own, as phone download rows show none. ADR 66 "Amended 2026-12-03".
 - Every delete says where from. Any item's menu, once it is on the Pi: 📥 Copy to 📱 Phone now (any network),
   🗑️ Delete from both, 🗑️ Delete from phone (keep on Pi) (it then stays there until copied again by hand),
   🗑️ Delete from Pi (keep on phone); with no Pi copy the one row is 🗑️ Delete from phone. A bulk delete asks first and

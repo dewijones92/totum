@@ -2,7 +2,7 @@
 title: One sort and filter menu everywhere; a queue sort changes the play order
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-03
 ---
 
 # 66. One sort and filter menu everywhere; a queue sort changes the play order
@@ -111,4 +111,52 @@ header stays pinned outside the list, the reorder library's edge scroll is untou
   move between them; Search never alone on a line and two lines at 411 dp; both red on the old header: row count 1 and "search is
   alone on its line"). `TheQueueTitleIsNeverSqueezedTest`, `AScreenTitleNeverBreaksAWordTest` and `QueueTitleSettlesAtAnyHeightTest`
   unchanged and green.
+
+## Amended 2026-12-03: the Downloads lists open on newest added, and no list offers an added order that does nothing
+
+Dewi's phone report 20261203T070300-21ee3421 (v0.1.1021, dictated): in Library, Downloads, 🏠 On the Pi, "newest" did not put
+a film downloaded today near the top. Three causes, all found in the code:
+
+1. `MediaSort.NEWEST` orders by `publishedAt`, and a Pi job's item for a torrent or file has none (`HomeJob.mediaItem()`), so
+   nulls sank to the bottom.
+2. The Pi section passed no `added` key, so "Newest added" and "Oldest added" were offered and silently returned the list
+   unchanged. The in-progress, failed and clean-up lists did the same: offered, did nothing.
+3. `HomeJob` carried no time at all, so the phone could not know when a Pi download was queued or finished.
+
+**Decisions**
+
+- **Dewi's decision, 3 December 2026 ("Yes", asked whether the Downloads lists should open on newest downloaded rather than
+  newest published):** the phone section and the 🏠 section of Library, Downloads open on **newest added**
+  (`DownloadSort.DEFAULT` is `ByItem(ADDED_NEWEST)`). Only the downloads lists: `MediaSort.DEFAULT` stays `NEWEST` for every
+  other list.
+- **An added order is offered only where an added time is known** (`DownloadSort.offered(addedKnown)`, over the existing
+  `MediaSort.offered`). The phone section knows it from `downloadedAt`, the clean-up review likewise, the 🏠 section from the
+  jobs it was sent, and the in-progress and failed lists never (`failedSorts()`).
+- **A list that cannot say when anything was added falls back to today's default (newest published) and keeps no added
+  order picked earlier** (`DownloadSort.effective(chosen, addedKnown)`), so it can never offer or hold an order that does
+  nothing. This is what an old Pi sending no times gets.
+- **A choice is only a choice once made.** The remembered sort in `DownloadsTools` is now nullable (`null` = never picked),
+  so a person who never touched it gets the new default, and one who picked the old default on purpose keeps it. The saver
+  still stores an index into `DownloadSort.ALL` (-1 or out of range restores as "never picked"); `ALL`'s order is unchanged, so an
+  index saved by an earlier build restores to the order it named. It only survives a configuration change or process death
+  (`rememberSaveable`), never an app update, so no migration is needed.
+- **The Pi records the times** (see [ADR 110](0110-downloads-at-home-the-pi-fetches-with-the-apps-own-code.md)):
+  `JsonDownloadStore` stamps `queuedAtMs` when a row is first created (a row from before this change keeps none rather than an
+  invented one) and already stamped `downloadedAtMs` when a download finishes; `DownloadRecord` carries both and
+  `HomeJob.queuedAtEpochMs` / `finishedAtEpochMs` send them as optional epoch-millisecond fields (default `null`, `AskJson`
+  ignores unknown keys), so a new phone reads an old Pi and an old phone a new Pi: **deploy order: any**. For a finished job
+  with no recorded finish time the Pi falls back to the downloaded file's modification time when it can see the file, and
+  sends none otherwise. The 🏠 section orders by `finishedAtEpochMs ?: queuedAtEpochMs` (`HomeJob.addedAtEpochMs`), jobs
+  with no time last.
+- **No date is added to a finished Pi row.** A phone download row shows its published date and size, not when it was
+  downloaded, so the 🏠 row stays as it was; the order is visible in the sheet only.
+
+**Logs.** The Pi logs `dewidebug` queued and finished times when it records them (`download` tag) and which job fell back to
+its file's modification time (`home` tag); the phone logs which order the 🏠 section used and how many jobs had no time
+(`downloads` tag, on change).
+
+**Tests (red first):** `HomeJobTimesTest` (`:core:data`: the JSON both ways; `:cli`: the Pi's job carries the times and the
+file fallback), `JsonDownloadStoreTest` (times recorded and kept across a restart), `DownloadSortTest` (the new default, the
+fallback, no added order offered without a time, the saver), `HomeJobsSortTest` (a film with no publish date that finished
+today comes first under newest added), `DownloadManagementTest` (the phone list opens on newest downloaded).
 
