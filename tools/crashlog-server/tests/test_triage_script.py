@@ -100,5 +100,88 @@ class TriageConsideredTest(unittest.TestCase):
         self.assertIn("PREDATES unconsidered_total", out)
 
 
+@unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
+class TriageStateTest(unittest.TestCase):
+    REPORT = "20261203T101500-abcdef12"
+    DUMP = bytes.fromhex("1f8b0800") + b"not really a dump"
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp())
+        self.home = self.work / "home"
+        self.cwd = self.work / "repo"
+        self.home.mkdir()
+        self.cwd.mkdir()
+        ssh = self.work / "ssh"
+        ssh.write_text(FAKE_SSH)
+        ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+        (self.work / "reply.bin").write_bytes(self.DUMP)
+
+    def run_state(self, *args, state_dir=None):
+        env = dict(
+            os.environ,
+            HOME=str(self.home),
+            PATH=f"{self.work}:{os.environ['PATH']}",
+            FAKE_SSH_LOG=str(self.work / "log"),
+            FAKE_SSH_REPLY=str(self.work / "reply.bin"),
+        )
+        env.pop("TOTUM_STATE_DIR", None)
+        if state_dir is not None:
+            env["TOTUM_STATE_DIR"] = str(state_dir)
+        return subprocess.run(
+            ["bash", str(SCRIPT), "state", self.REPORT, *args],
+            env=env,
+            cwd=self.cwd,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def mode(self, path):
+        return stat.S_IMODE(path.stat().st_mode)
+
+    def test_with_no_file_the_dump_goes_to_a_private_folder_and_nothing_lands_in_the_working_directory(self):
+        result = self.run_state()
+
+        saved = self.home / "state-dumps" / f"{self.REPORT}.json.gz"
+        self.assertEqual(self.DUMP, saved.read_bytes())
+        self.assertEqual([], list(self.cwd.iterdir()))
+        self.assertIn(str(saved), result.stdout)
+
+    def test_the_private_folder_is_mode_700_and_the_file_mode_600(self):
+        self.run_state()
+
+        folder = self.home / "state-dumps"
+        self.assertEqual(0o700, self.mode(folder))
+        self.assertEqual(0o600, self.mode(folder / f"{self.REPORT}.json.gz"))
+
+    def test_totum_state_dir_names_the_folder(self):
+        elsewhere = self.work / "elsewhere"
+
+        result = self.run_state(state_dir=elsewhere)
+
+        saved = elsewhere / f"{self.REPORT}.json.gz"
+        self.assertEqual(self.DUMP, saved.read_bytes())
+        self.assertEqual(0o700, self.mode(elsewhere))
+        self.assertEqual(0o600, self.mode(saved))
+        self.assertIn(str(saved), result.stdout)
+        self.assertFalse((self.home / "state-dumps").exists())
+
+    def test_an_explicit_file_is_still_written_where_it_is_asked(self):
+        target = self.work / "chosen.json.gz"
+
+        result = self.run_state(str(target))
+
+        self.assertEqual(self.DUMP, target.read_bytes())
+        self.assertEqual(0o600, self.mode(target))
+        self.assertIn(str(target), result.stdout)
+        self.assertFalse((self.home / "state-dumps").exists())
+
+    def test_a_reply_that_is_not_a_dump_saves_nothing_private_and_fails(self):
+        (self.work / "reply.bin").write_bytes(b'{"error": "considered"}')
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_state()
+
+
 if __name__ == "__main__":
     unittest.main()
