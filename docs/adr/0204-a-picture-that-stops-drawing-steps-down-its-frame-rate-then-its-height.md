@@ -2,7 +2,7 @@
 title: A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # 204. A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
@@ -70,6 +70,43 @@ itself never reaches.
 - **Not unified, on purpose:** `CastStallJudge` (the CastPlayer's buffering based judge) stays. It answers a different
   question (is the TV buffering) with different inputs.
 
+### A slideshow steps down too: the drop-ratio trigger (amended 2026-12-03, Dewi: "yes")
+
+The first trigger only fires when the picture draws **nothing**. On the emulator on 2 December a 4K60 VP9 video at 2x with
+Skip silences drew about 8 frames a second against about 50 dropped: a slideshow, which still draws a frame now and then, so
+the judge said `MOVING` every time and never stepped. The second trigger, in the same judge:
+
+- **Rule.** While playing, not buffering, with a picture shown and watched, the judge steps down when the decoder drops
+  more than **85%** of the frames it handled over a **10 s** window: `droppedLate / (rendered + droppedLate)`, from the
+  deltas between the window's first and last sample. `DROPPED_PERCENT_LIMIT` is 85 and the compare is on integers
+  (`dropped * 100 > frames * 85`), so exactly 85% does not step and 86% does.
+- **How `skipped` was separated.** Media3's `DecoderCounters` keeps `droppedBufferCount` (what `droppedLate` reads) and
+  `skippedOutputBufferCount` (what `skipped` reads) as separate counters. Only `droppedLate` is the numerator and only
+  `rendered + droppedLate` the denominator; `skipped` is never added to either, so it is excluded by construction. It is
+  carried in the sample and printed in the verdict line (`skipped=N (skipped frames are not counted as drops)`) so a report
+  shows it. **Not confirmed on a device which of the two counters Skip silences' cuts land in**; if cuts count as skipped,
+  they cannot trip this trigger, and if they count as dropped they can. The report line says which, once a phone sends one.
+- **Windows are tumbling, not sliding.** A window starts at the baseline and every time it has run for 10 s it is judged and a
+  new one starts from that sample. A brief burst inside an otherwise healthy 10 s does not step (the ratio is over the whole
+  window). A window with fewer than `MIN_WINDOW_FRAMES` (20) frames is ignored, and a negative delta (a replaced decoder
+  after a seek or a replay) restarts the window without judging it.
+- **Guards unchanged.** `BUFFERING`, `NOT_WATCHING`, `NOT_PLAYING` and `NOTHING_TO_DRAW` answer before the window is
+  looked at, and the window only moves while none of them blocks, so seconds spent buffering never count toward a window
+  (the baseline is retaken after any block, as the first trigger's is).
+- **One step per window, never below the lowest rung.** The no-frames trigger takes precedence when it says `STEP_DOWN` or
+  `GAVE_UP`. After a drop-ratio step `handled(true)` re-baselines, so the next step needs a fresh window of the new stream;
+  `handled(false)` (nothing lower) makes the next over-limit window answer `GAVE_UP` ("already at the lowest rung and the
+  decoder still drops N%"), once per run of over-limit windows, and a window back under the limit re-arms it.
+- **Phone only.** The Pi has no frame counters (its samples carry no `rendered`), so `judgePosition` is still the only rule
+  there and a slideshow on a cast target is not caught by this trigger. A Pi equivalent would need the receiver to report
+  dropped frames; not built.
+- **Logs.** `dewidebug picture judge for <id> says <KIND>: <why> [dropRatio=0.93 limit=85% speed= skipSilence= decoder=]`, now
+  also on every window that dropped at least half its frames, even when the kind has not changed, so a slideshow that stays
+  below the limit is visible in a report. `why` carries `dropped= rendered= of N frames in Mms, skipped=`.
+- **Evidence.** One emulator observation (4K60 VP9, 2x, Skip silences: about 8 fps drawn against about 50 dropped, `MOVING`
+  every time). The 85% limit and the 10 s window were chosen from that and from the first trigger's window, not measured on
+  the Pixel 7; the real ratio on a phone, and what Skip silences does to the two counters, are open.
+
 ### What a report now says
 
 - `[playback] dewidebug picture judge for <id> says <KIND>: <why> [speed= skipSilence= decoder=]` on every change of kind,
@@ -109,3 +146,10 @@ remembered height untouched), `TheLadderKeepsTheLowerFrameRatesTest`, `CastLadde
 `AStalledPictureStepsDownTest` and `PictureStallStepperTest` (`:app`). The judge, ceiling and `StreamChoices` tests were
 seen red first; the ladder, cast-server, deck and app tests were written with or after the code (see
 `docs/tests/_index.md`).
+
+The drop-ratio trigger's cases in `PictureStallJudgeTest`, seen red first against a stub that carried the new fields and
+answered as before: 90% dropped for 10 s steps; 80% does not; exactly 85% does not and 85.8% does; a brief burst inside a
+healthy window does not; seconds spent buffering do not count toward a window; skipped frames are not drops; too few frames
+in a window; one step per window; it gives up once at the lowest rung; a healthy window re-arms it; a replaced decoder
+restarts the window. The earlier test "any rendered frame in the window starts the count again" fed 500 drops against 1
+rendered frame, which this rule rightly steps on, so it now feeds light drops.

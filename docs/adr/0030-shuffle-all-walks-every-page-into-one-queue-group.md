@@ -2,7 +2,7 @@
 title: Shuffle all walks every page of a source into one queue group
 kind: adr
 status: accepted
-updated: 2026-10-23
+updated: 2026-12-03
 ---
 
 # 30. Shuffle all walks every page of a source into one queue group
@@ -28,13 +28,15 @@ time as you scrolled, and nothing could fetch the lot.
   Shorts when asked); a channel known only by its handle is resolved to its id once through yt-dlp
   and then paged the same way (yt-dlp alone stops at 20); a podcast gives its stored episodes, or a
   preview of its feed, which is whatever the RSS feed still lists.
-- `ShuffleAll` shuffles everything gathered and inserts it after what is playing as one `QueueGroup`
-  (`shuffle:<source>`), like album shuffle, so it can be collapsed, skipped or removed in one go, and
-  starts playing the first shuffled item at once (`playAll`).
+- `ShuffleAll` shuffles everything gathered and inserts it as one `QueueGroup` (`shuffle:<source>`), like
+  album shuffle, so it can be collapsed, skipped or removed in one go. Where it lands (now, after this
+  one or at the end) is the person's pick since ADR 203; the original behaviour, still the "now" choice,
+  was to insert it after what is playing and start the first shuffled item at once (`playAll`).
   Members-only videos are left out (they cannot play) and counted in the log.
 - 🔀 in the header of the channel page and the podcast page; a **Shuffle all** row under the feed
-  chips when a group is selected. "Include Shorts?" is asked whenever a channel is involved; a
-  podcast-only shuffle starts straight away. The load runs in the app scope, so leaving the page does
+  chips when a group is selected. The Shorts question is asked whenever a channel is involved (since
+  2026-12-02 as a 🎬 Include Shorts tick inside the one Where dialog, see the amendment below); a
+  podcast-only shuffle has no Shorts question. The load runs in the app scope, so leaving the page does
   not cancel it, and the button shows the running count.
 
 ## Consequences
@@ -85,6 +87,14 @@ see-all lists (or the page's own rows when there is no see-all), each album's tr
 (`walkDiscography`, `WalkDiscographyTest`). The log gives each stage: top songs, songs from N releases, failures, the
 total. The artist's id travels with the target and the pin (`Pin.ArtistSongs.artistId`); a pin saved before this has
 none, so it says "top songs only" and plays them. Every request goes through the polite YouTube gate.
+
+### Amendment (2026-12-03): the Shorts question is a tick in the Where dialog, and it is remembered
+
+The separate "Include Shorts?" dialog described above is gone. Since [ADR 203](0203-every-bulk-play-asks-where-it-goes-now-after-this-one-or-the-end.md)
+a shuffle of a source with a channel in it is one dialog: ▶️ Now, ⏭️ After this one or ➕ End of queue, with a
+🎬 Include Shorts tick inside it (shown only when the source has Shorts). The tick is remembered from 2026-12-03
+(`AppPreferences.shuffleIncludeShorts`, in the settings backup), where the old dialog and the first version of the
+tick always started unticked.
 
 ### Amendment (2026-10-23): an artist's shuffle plays at once and is kept
 

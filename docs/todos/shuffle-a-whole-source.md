@@ -5,7 +5,7 @@ status: built 2026-10-12 — see features/shuffle-all.md and ADR 30
 area: queue/channel
 priority: medium
 requested: 2026-10-12
-updated: 2026-10-12
+updated: 2026-12-03
 ---
 
 # Shuffle a whole channel or podcast
@@ -45,7 +45,9 @@ ends at the last one.
 
 ## Decided (2026-10-12, Dewi)
 
-1. **Shorts: ask each time.** When the channel has Shorts, Shuffle all pops up "Include Shorts?".
+1. **Shorts: ask each time.** When the channel has Shorts, Shuffle all asks about them. (Built first as a separate
+   "Include Shorts?" dialog. Since ADR 203, 2026-12-02, it is a 🎬 Include Shorts tick inside the one Where dialog
+   (Now, After this one, End of queue), and since 2026-12-03 the tick opens as it was last left.)
 2. **Watched items are not skipped**: everything is shuffled.
 3. **It lands as its own group**, a `QueueGroup` for the source (as album shuffle does), so it can be
    collapsed, skipped or removed as one, without disturbing the rest of the queue. Dewi floated "a
@@ -55,4 +57,4 @@ ends at the last one.
    streams in as pages load (with a visible count).
 5. Podcasts: **yes**, by the Unified rule (not answered explicitly).
 6. **Groups: yes** (Dewi). Shuffle all on a group walks every source in it (channels and podcasts), then
-   shuffles them all together into one queue group. The Shorts question is asked once for the whole group.
+   shuffles them all together into one queue group. The Shorts tick is offered once for the whole group.

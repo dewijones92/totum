@@ -3,7 +3,7 @@ title: Smooth video at any speed
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Smooth video at any speed
@@ -36,7 +36,14 @@ ceiling, …)` apply it; phone: `PictureWatch` (service, 2 s sample) to `ACTION_
 `ChromecastPlayer.stepPictureDown` to `PiStreams.stepDown` to `CastStreamServer.stepDown`. `CastStallJudge` (buffering) is
 separate.
 
-**Logs:** `dewidebug picture judge for <id> says <KIND>: …` per change of verdict, `dewidebug picture stall reported`,
+**A slideshow steps down too (2026-12-03):** a picture that still draws a frame now and then but drops more than 85% of the
+frames the decoder handles over a 10 s window (`droppedLate / (rendered + droppedLate)`, `skipped` frames not counted) steps
+down the same way, once per window, with the same guards (buffering, not watching, nothing to draw, the lowest rung). It
+needs frame counts, so it is phone only; the Pi cannot see a slideshow. Seen on the emulator: a 4K60 VP9 video at 2x with
+Skip silences drew about 8 fps against about 50 dropped. Not confirmed on a phone: which counter Skip silences' cuts land in.
+
+**Logs:** `dewidebug picture judge for <id> says <KIND>: …` per change of verdict, and also on any window that dropped at
+least half its frames (`[dropRatio= limit=85% …]`), `dewidebug picture stall reported`,
 `… stepped down 1080p60 -> 1080p30 (ceiling none -> 1080p30) [offered= networkCap= remembered= pictureCeiling=]` or
 `… not stepped: …`; every stream choice line carries the same bracket. Report fields `playing.pictureCeiling`,
 `playback.videoDecoderKind`.

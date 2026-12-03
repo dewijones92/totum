@@ -2,7 +2,7 @@
 title: Every bulk play asks where it goes: now, after this one, or the end of the queue
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # 203. Every bulk play asks where it goes: now, after this one, or the end of the queue
@@ -45,9 +45,12 @@ queue) that did not exist on every list.
 - **A shuffle asks once.** The old shuffle dialog's "random starting points" tick moved into the placement dialog, so a
   shuffle is one question, not two. **A channel is one dialog too (amended 2026-12-02):** the old "Include Shorts?" dialog is
   gone and its answer is a 🎬 Include Shorts tick inside the Where dialog, shown only when the source has a channel
-  (`PlacementChooser.askToShuffleWithShorts`, `Ask.offersShorts`); the tick starts unticked every time, because the Shorts
-  answer was never remembered (the old dialog had no memory either), and a shuffle that finds no chooser on screen goes as
-  last chosen with Videos only. The random-starts tick keeps its own remembered default. Shuffle plus
+  (`PlacementChooser.askToShuffleWithShorts`, `Ask.offersShorts`); the tick starts unticked on a fresh install and **from 2026-12-03 opens as it was last left**
+  (`AppPreferences.Settings.shuffleIncludeShorts`, stored as `shuffle_include_shorts`, in the settings backup beside
+  `playPlacement`; an older backup leaves it unticked). Only a dialog that offers the tick writes it, and Cancel writes nothing.
+  A shuffle that finds no chooser on screen goes as last chosen with Videos only. The random-starts tick is **not** in the
+  preferences: it is the in-memory `LastShuffleChoice`, kept for the session only (raised with Dewi: move it too if he wants it
+  to survive a restart and the backup). Shuffle plus
   After or End inserts the shuffled run in its shuffled order. The queue-internal shuffles (reshuffling what is already queued)
   keep the old `ShuffleAsk`, because they place nothing.
 - **Async work still shows on the progress strip.** A shuffle that walks pages still reports through `Operations`; the
@@ -107,31 +110,47 @@ These are raised with Dewi rather than built (see the report that accompanied th
   current item has ended; a paused item with a current item counts as playing, so After and End just queue. The run is
   placed where the placement says (behind the remembered place for After, at the end for End) and its first item (or
   `startAt`) is then played. A run sent to a target starts nothing on the phone. Logged as `dewidebug place-all <placement>
-  xN: <why> -> the run starts | the run only queues` and `starting "<title>" at #i of M because nothing was playing`. A Pi deck
-  still treats a paused deck as idle (its existing rule); the two differ on a paused item and this is raised with Dewi, not
-  changed.
+  xN: <why> -> the run starts | the run only queues` and `starting "<title>" at #i of M because nothing was playing`.
+- **A paused Pi deck is not idle either (amended 2026-12-03, Dewi: "yes").** The deck used to read `!playing` as idle, so After
+  and End on a paused deck started the run and jumped away from the paused item. The "is something loaded" answer now lives in
+  the same shared place as `startsRun`: `PlayPlacement.somethingLoaded(hasCurrentItem, currentEnded)` (true for an item that is
+  loaded and has not ended, playing or paused) and `PlayPlacement.loadedReason(...)`, which the phone's
+  `PlaybackQueue.somethingIsPlaying` and `TargetDeck` both call, so they cannot drift. A deck has no "ended" signal of its own
+  (a finished deck keeps its last item as `queue.current`), so `TargetDeck` records `ended` when it runs off the end of the
+  queue, finishes a treat or stops after the last item with the sleep timer, and clears it when an item plays again; the check
+  is made before the run is placed. The deck logs `dewidebug <target>: place-all <placement> xN: <why> [playing= hadCurrentItem=
+  startWaiting= currentEnded=] -> the run starts | the run only queues`. `ended` is not persisted: after a Pi restart a
+  finished deck reads as loaded and paused, so After and End queue and wait for a press of play rather than starting. The
+  phone's log line now reads `something is loaded on this phone (<why>)` instead of `something is playing on this phone`.
+  `cli/` changed, so the Pi needs a deploy for this.
 - Adding a bulk play entry point means calling `placementChooser.ask` and `placeAll`, never `playAll` directly for a run the
   person chose.
 - **The remembered pick is in the backup (amended 2026-12-02).** `AppPreferences.asBackupSettings()` writes
   `playPlacement` (the enum name) and restores it only for a known name; a backup from before it existed, or one holding a name
-  a newer build wrote, leaves the current value alone (a fresh install keeps `NOW`).
+  a newer build wrote, leaves the current value alone (a fresh install keeps `NOW`). `shuffleIncludeShorts` travels the same way (written as
+  `true` or `false`, restored only when it reads as one; an older backup leaves it unticked).
 
 ## Tests
 
 - `:core:data` `PlayPlacementTest`: Now, After and End; behind a Play-next chain; two After runs stack; shuffled order
   kept; nothing playing; an empty run; an already-queued item moves; the group travels; the mode mapping; `startsRun` for
-  something playing and for nothing playing.
+  something playing and for nothing playing; `somethingLoaded` and `loadedReason` (a paused item is loaded, an ended one and
+  an empty queue are not).
 - `:app` `PlaceAllWhereTheListenerChoseTest` (phone and target for each placement; nothing playing starts the run for After
   and End, an ended item and an empty queue count as nothing playing, a paused item only queues, `startAt` honoured, a target
   chosen means the phone starts nothing), `PlacementChooserTest` (remembers the pick, cancel, no chooser on screen, shuffle
   tick, the Shorts offer, `pick` for a waiting station: answer, cancel, replaced, no chooser), `PreferenceBackupTest` (the
-  placement round trip, an older backup, an unknown name), `MusicRadioPlacementTest` and `MusicDiscoverTest` (a station or mix
+  placement round trip, an older backup, an unknown name; the same three for the Shorts tick), `PlacementChooserTest` also
+  covers the Shorts tick remembered ticked and unticked, left alone by a dialog without the tick and by Cancel, `MusicRadioPlacementTest` and `MusicDiscoverTest` (a station or mix
   or Discover goes where it was told, Cancel starts nothing and fetches nothing, a named placement is not asked, a top-up
   keeps appending and never asks), `PinsTest` and `PinMenuTest` (a station pin honours its placement, a shortcut stays Now, which
   actions ask).
 - `:cli` `TargetDeckPlacementTest` (Now, After and End on a deck; chain; group; idle deck; the deck starts a run exactly when
-  `startsRun` says so).
+  `startsRun` says so; from 2026-12-03 a paused deck with After or End only queues and stays paused, a deck whose last item
+  ended starts the run, Now still starts, and the deck agrees with `PlayPlacement.somethingLoaded` for every combination).
+  Seen red first on the three paused-deck cases.
 - Instrumented (compiled, run in CI only): `PlacementChoiceTest` (three choices, last choice marked, picks call through, the
   Shorts tick shown only when offered, Now with Shorts included calls through with both), `PlayPlacementPreferenceTest` (round
-  trip on its own prefs file), and `ShuffleAllActionTest` / `GroupChipShuffleTest` updated for the chooser and the merged
+  trip on its own prefs file, and the Shorts tick: unticked fresh, kept ticked or unticked across instances),
+  `PlacementChoiceTest` (the Shorts tick opens as it was last left, is carried from one dialog to the next, and Cancel leaves it), and `ShuffleAllActionTest` / `GroupChipShuffleTest` updated for the chooser and the merged
   Shorts tick, with After and End shuffles.
