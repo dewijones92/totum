@@ -14,10 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-
-object LastShuffleChoice {
-    var randomStarts: Boolean = false
-}
+import com.dewijones92.totum.settings.AppPreferences
 
 @Stable
 class ShuffleAsk {
@@ -29,10 +26,10 @@ class ShuffleAsk {
 }
 
 @Composable
-fun rememberShuffleAsk(): ShuffleAsk {
+fun rememberShuffleAsk(prefs: AppPreferences): ShuffleAsk {
     val ask = remember { ShuffleAsk() }
     ask.pending?.let { go ->
-        var randomStarts by remember { mutableStateOf(LastShuffleChoice.randomStarts) }
+        var randomStarts by remember { mutableStateOf(prefs.settings.value.shuffleRandomStarts) }
         AlertDialog(
             onDismissRequest = { ask.pending = null },
             title = { Text(stringResource(R.string.shuffle_ask_title)) },
@@ -41,8 +38,12 @@ fun rememberShuffleAsk(): ShuffleAsk {
                 TextButton(
                     onClick = {
                         ask.pending = null
-                        LastShuffleChoice.randomStarts = randomStarts
-                        Diag.log("shuffle", "shuffle confirmed, random starts=$randomStarts")
+                        val before = prefs.settings.value.shuffleRandomStarts
+                        prefs.setShuffleRandomStarts(randomStarts)
+                        Diag.log(
+                            "shuffle",
+                            "dewidebug shuffle confirmed, random starts=$randomStarts [wasRemembered=$before]",
+                        )
                         go(randomStarts)
                     },
                     modifier = Modifier.testTag(SHUFFLE_ASK_GO_TAG),

@@ -16,7 +16,6 @@ import com.dewijones92.totum.innertube.channel.fake.FakeYouTubeChannel
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.INCLUDE_SHORTS_TAG
-import com.dewijones92.totum.ui.common.LastShuffleChoice
 import com.dewijones92.totum.ui.common.PLACEMENT_AFTER_TAG
 import com.dewijones92.totum.ui.common.PLACEMENT_END_TAG
 import com.dewijones92.totum.ui.common.PLACEMENT_NOW_TAG
@@ -144,7 +143,7 @@ class ShuffleAllActionTest {
 
         composeTestRule.waitUntil(5_000) { queued(container).size == 2 }
         assertTrue(episodes.all { container.randomStarts.peek(it.id) != null })
-        LastShuffleChoice.randomStarts = false
+        assertTrue(container.appPreferences.settings.value.shuffleRandomStarts)
     }
 
     @Test

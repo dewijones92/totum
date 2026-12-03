@@ -182,6 +182,55 @@ class PlacementChooserTest {
     }
 
     @Test
+    fun `the random starts tick is remembered for next time, ticked or unticked`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            assertFalse("a fresh install starts unticked", prefs.settings.value.shuffleRandomStarts)
+            chooser.askToShuffle("artist shuffle", "An artist") { _, _ -> }
+            chooser.askToShuffleWithShorts("shuffle all", "A channel") { _, _, _ -> }
+            chooser.askToShuffle("artist shuffle", "An artist") { _, _ -> }
+
+            chooser.choose(shown[0], PlayPlacement.NOW, randomStarts = true)
+            assertTrue(prefs.settings.value.shuffleRandomStarts)
+            assertTrue(chooser.rememberedRandomStarts)
+            chooser.choose(shown[1], PlayPlacement.NOW, randomStarts = false, includeShorts = false)
+            assertFalse(prefs.settings.value.shuffleRandomStarts)
+            chooser.choose(shown[2], PlayPlacement.NOW, randomStarts = true)
+
+            assertTrue(chooser.rememberedRandomStarts)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `a pick from a dialog that offers no random starts tick leaves the remembered tick alone`() =
+        runTest(UnconfinedTestDispatcher()) {
+            prefs.setShuffleRandomStarts(true)
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            chooser.ask("album play", "An album") {}
+
+            chooser.choose(shown.single(), PlayPlacement.END)
+
+            assertTrue(prefs.settings.value.shuffleRandomStarts)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `cancelling a shuffle dialog leaves the remembered random starts tick alone`() =
+        runTest(UnconfinedTestDispatcher()) {
+            prefs.setShuffleRandomStarts(true)
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            chooser.askToShuffle("artist shuffle", "An artist") { _, _ -> }
+
+            chooser.dismissed(shown.single())
+
+            assertTrue(prefs.settings.value.shuffleRandomStarts)
+            collecting.cancel()
+        }
+
+    @Test
     fun `a plain ask and a shuffle without shorts do not offer the shorts choice`() =
         runTest(UnconfinedTestDispatcher()) {
             val shown = mutableListOf<PlacementChooser.Ask>()

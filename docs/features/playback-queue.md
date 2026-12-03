@@ -51,8 +51,10 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
   wherever it lands. A channel's dialog also carries a 🎬 Include Shorts tick (shown only when the source has Shorts),
   so a channel shuffle is still one dialog. From 2026-12-03 the tick opens as it was last left
   (`AppPreferences.shuffleIncludeShorts`, in the settings backup; an older backup keeps it unticked); cancelling, or a
-  dialog that offers no Shorts tick, leaves it alone. The random-starts tick is still remembered only until the app is
-  closed (`LastShuffleChoice`, ADR 46).
+  dialog that offers no Shorts tick, leaves it alone. The 🎲 random-starts tick is remembered the same way from 2026-12-03
+  (`AppPreferences.shuffleRandomStarts`, stored as `shuffle_random_starts`, in the settings backup; an older backup keeps it
+  unticked), written only by a dialog that offers it; the session-only `LastShuffleChoice` of ADR 46 is gone, and the
+  queue's own Shuffle dialog opens on the same stored value.
 - **Where it asks**: artist Play and Shuffle all songs, See all songs Play and Shuffle, album Play and Shuffle, local playlist
   Play all, Library albums on this phone, Ask card Play all, Shuffle all on a channel, podcast feed, group and the bulk
   Subscriptions action, and pinned rows / tile menu for pins that play a run. **Radio, Mix and Discover stations ask too**

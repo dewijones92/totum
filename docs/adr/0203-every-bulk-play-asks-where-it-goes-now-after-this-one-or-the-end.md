@@ -48,11 +48,15 @@ queue) that did not exist on every list.
   (`PlacementChooser.askToShuffleWithShorts`, `Ask.offersShorts`); the tick starts unticked on a fresh install and **from 2026-12-03 opens as it was last left**
   (`AppPreferences.Settings.shuffleIncludeShorts`, stored as `shuffle_include_shorts`, in the settings backup beside
   `playPlacement`; an older backup leaves it unticked). Only a dialog that offers the tick writes it, and Cancel writes nothing.
-  A shuffle that finds no chooser on screen goes as last chosen with Videos only. The random-starts tick is **not** in the
-  preferences: it is the in-memory `LastShuffleChoice`, kept for the session only (raised with Dewi: move it too if he wants it
-  to survive a restart and the backup). Shuffle plus
+  A shuffle that finds no chooser on screen goes as last chosen with Videos only. **The 🎲 random-starts tick is remembered the same
+  way (amended 2026-12-03, Dewi's decision):** `AppPreferences.Settings.shuffleRandomStarts`, stored as
+  `shuffle_random_starts`, in the settings backup beside `playPlacement` and `shuffleIncludeShorts` (an older backup, or a value
+  that does not read as true or false, leaves it as it is, unticked on a fresh install). It is written by
+  `PlacementChooser.choose` only when the dialog offered the tick (`Ask.shuffles`; a plain ask and Cancel write nothing) and by the
+  queue-internal `ShuffleAsk` when its dialog's Shuffle is pressed; both open on the stored value. The session-only
+  `LastShuffleChoice` is gone, so there is one copy of the tick and one place that holds it. Shuffle plus
   After or End inserts the shuffled run in its shuffled order. The queue-internal shuffles (reshuffling what is already queued)
-  keep the old `ShuffleAsk`, because they place nothing.
+  keep the old `ShuffleAsk`, because they place nothing, and share the same remembered tick.
 - **Async work still shows on the progress strip.** A shuffle that walks pages still reports through `Operations`; the
   placement is applied when the items arrive, and logged then.
 - **Spoken labels carry no emoji** (ADR 43): "Play now", "Play after the current item", "Add to the end of the queue"; the

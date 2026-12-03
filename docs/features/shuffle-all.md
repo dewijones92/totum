@@ -13,8 +13,10 @@ or **Shuffle all** under the feed chips when a group is selected, loads every up
 podcast's feed still lists, shuffles them, puts them after what is playing as one queue group, and
 starts the first. It asks one question, the Where dialog (▶️ Now, ⏭️ After this one, ➕ End of queue), and a channel's
 dialog also carries a **🎬 Include Shorts** tick (unticked on a fresh install, so Videos only is the default, and from
-2026-12-03 it opens as you last left it: `AppPreferences.shuffleIncludeShorts`, also in the settings backup). There is no
-separate Include Shorts? dialog since 2026-12-02. Members-only videos are left out.
+2026-12-03 it opens as you last left it: `AppPreferences.shuffleIncludeShorts`, also in the settings backup). The 🎲 random
+starting points tick opens as you last left it too (`AppPreferences.shuffleRandomStarts`, stored as `shuffle_random_starts`,
+also in the settings backup, written only by a dialog that offers it; a backup from before it existed leaves it unticked).
+There is no separate Include Shorts? dialog since 2026-12-02. Members-only videos are left out.
 Decision and reasons: [ADR 30](../adr/0030-shuffle-all-walks-every-page-into-one-queue-group.md).
 
 ## Several at once (2026-10-22)
@@ -52,7 +54,10 @@ streams (M found), unfinished=…`. Decision: [ADR 178](../adr/0178-a-channels-p
   (observed failing first: it returned yt-dlp's 20); stored podcast episodes; a channel's live streams paged by their
   continuation, a handle resolved once for uploads and lives together, a podcast never asked for lives.
 - `ShuffleAllActionTest` (instrumented): the Shorts question and both answers; a podcast with no
-  question; everything lands in the queue as one `shuffle:` group.
+  question; everything lands in the queue as one `shuffle:` group; a ticked random-starts choice is remembered.
+- `PlacementChooserTest`, `PreferenceBackupTest` (JVM) and `PlacementChoiceTest`, `PlayPlacementPreferenceTest`
+  (instrumented): the random-starts tick is remembered, ticked or unticked, written only by a dialog that offers it
+  (Cancel and a plain ask leave it), round-trips through the backup, and an older or unreadable backup value leaves it alone.
 - `ContinuationsTest` (JVM): a channel tab pages its grid, not its sort chips (`chipBarViewModel`) or the
   header's About panel (`showEngagementPanelEndpoint`). Report `20261014T184506` (0.1.610, *"was response
   truncated??"*): Peep Show and The Darkness both stopped at 30 uploads and 48 Shorts, because page 1 now
