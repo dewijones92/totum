@@ -84,14 +84,19 @@ internal class PictureWatch(
                 shown = current() === player,
                 rendered = counts?.rendered,
                 droppedLate = counts?.droppedLate,
+                skipped = counts?.skipped,
             ),
         )
-        if (verdict.kind != lastKind) {
+        val dropRatio = verdict.dropRatio
+        val worthALine = verdict.kind != lastKind || (dropRatio != null && dropRatio >= LOG_DROP_RATIO)
+        if (worthALine) {
             lastKind = verdict.kind
             Diag.log(
                 "playback",
                 "dewidebug picture judge for $mediaId says ${verdict.kind}: ${verdict.why} " +
-                    "[speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
+                    "[dropRatio=${dropRatio?.let { "%.2f".format(it) } ?: "n/a"} " +
+                    "limit=${PictureStallJudge.DROPPED_PERCENT_LIMIT}% " +
+                    "speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
                     "decoder=${player.videoFormat?.sampleMimeType ?: "none"}]",
             )
         }
@@ -122,6 +127,7 @@ internal class PictureWatch(
         const val TICK_MS = 30_000L
         const val SAMPLE_MS = 2_000L
         const val ANSWER_WAIT_MS = 10_000L
+        const val LOG_DROP_RATIO = 0.5
         const val AFTER_CAST_MS = 5_000L
         const val MILLI = 1000
     }

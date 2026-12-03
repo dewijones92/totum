@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import kotlin.math.roundToInt
+
 public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
 
     public data class Sample(
@@ -11,6 +13,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         val shown: Boolean = true,
         val rendered: Int? = null,
         val droppedLate: Int? = null,
+        val skipped: Int? = null,
     )
 
     public enum class Kind {
@@ -24,16 +27,42 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         STEP_DOWN,
     }
 
-    public class Verdict(public val kind: Kind, public val idleMs: Long, public val why: String) {
+    public class Verdict(
+        public val kind: Kind,
+        public val idleMs: Long,
+        public val why: String,
+        public val dropRatio: Double? = null,
+    ) {
         public val stepDown: Boolean get() = kind == Kind.STEP_DOWN
+    }
+
+    private class DropWindow(
+        val elapsedMs: Long,
+        val renderedIn: Int,
+        val droppedIn: Int,
+        val skippedIn: Int?,
+    ) {
+        val frames: Int get() = renderedIn + droppedIn
+        val ratio: Double get() = droppedIn.toDouble() / frames
+        val percent: Int get() = (ratio * PERCENT).roundToInt()
+        val tooMany: Boolean get() = droppedIn.toLong() * PERCENT > frames.toLong() * DROPPED_PERCENT_LIMIT
+        val summary: String
+            get() = "dropped=$droppedIn rendered=$renderedIn of $frames frames in ${elapsedMs}ms, " +
+                "skipped=${skippedIn ?: "n/a"} (skipped frames are not counted as drops)"
     }
 
     private var baselined = false
     private var gaveUp = false
+    private var gaveUpOnDrops = false
+    private var lastStepWasDrops = false
     private var progressAtMs = 0L
     private var lastRendered: Int? = null
     private var lastPositionMs: Long? = null
     private var droppedAtProgress: Int? = null
+    private var windowAtMs = 0L
+    private var windowRendered = 0
+    private var windowDropped = 0
+    private var windowSkipped = 0
 
     public fun judge(sample: Sample): Verdict {
         val blocked = blockedBy(sample)
@@ -52,14 +81,17 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         if (stepped) {
             baselined = false
             gaveUp = false
+            gaveUpOnDrops = false
         } else {
             gaveUp = true
+            gaveUpOnDrops = lastStepWasDrops
         }
     }
 
     public fun reset() {
         baselined = false
         gaveUp = false
+        gaveUpOnDrops = false
     }
 
     private fun blockedBy(sample: Sample): Pair<Kind, String>? = when {
@@ -76,9 +108,59 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         lastRendered = sample.rendered
         lastPositionMs = sample.positionMs
         droppedAtProgress = sample.droppedLate
+        startDropWindow(sample)
+    }
+
+    private fun startDropWindow(sample: Sample) {
+        windowAtMs = sample.atMs
+        windowRendered = sample.rendered ?: 0
+        windowDropped = sample.droppedLate ?: 0
+        windowSkipped = sample.skipped ?: 0
+    }
+
+    private fun endedDropWindow(sample: Sample): DropWindow? {
+        val rendered = sample.rendered ?: return null
+        val dropped = sample.droppedLate ?: return null
+        val elapsed = sample.atMs - windowAtMs
+        if (elapsed < windowMs) return null
+        val window = DropWindow(
+            elapsedMs = elapsed,
+            renderedIn = rendered - windowRendered,
+            droppedIn = dropped - windowDropped,
+            skippedIn = sample.skipped?.let { it - windowSkipped },
+        )
+        startDropWindow(sample)
+        val newDecoder = window.renderedIn < 0 || window.droppedIn < 0
+        return window.takeUnless { newDecoder || it.frames < MIN_WINDOW_FRAMES }
     }
 
     private fun judgeRenderer(sample: Sample): Verdict {
+        val window = endedDropWindow(sample)
+        val frames = judgeFrames(sample)
+        if (window == null) return frames
+        val verdict = when {
+            frames.kind == Kind.STEP_DOWN -> frames.also { lastStepWasDrops = false }
+            frames.kind == Kind.GAVE_UP -> frames
+            !window.tooMany -> frames.also { gaveUpOnDrops = false }
+            gaveUpOnDrops -> Verdict(
+                Kind.GAVE_UP,
+                window.elapsedMs,
+                "already at the lowest rung and the decoder still drops ${window.percent}% (${window.summary})",
+            )
+            else -> {
+                lastStepWasDrops = true
+                Verdict(
+                    Kind.STEP_DOWN,
+                    window.elapsedMs,
+                    "frames draw but the decoder drops ${window.percent}% of them while sound plays " +
+                        "(${window.summary})",
+                )
+            }
+        }
+        return Verdict(verdict.kind, verdict.idleMs, verdict.why, window.ratio)
+    }
+
+    private fun judgeFrames(sample: Sample): Verdict {
         val rendered = sample.rendered ?: 0
         if (rendered != lastRendered) {
             val why = "picture moving (rendered $lastRendered -> $rendered)"
@@ -127,5 +209,8 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
 
     public companion object {
         public const val WINDOW_MS: Long = 10_000L
+        public const val DROPPED_PERCENT_LIMIT: Int = 85
+        public const val MIN_WINDOW_FRAMES: Int = 20
+        private const val PERCENT = 100
     }
 }
