@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
@@ -29,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /**
  * Managing downloads from the Library: stopping them, retrying them, seeing the failures.
@@ -228,9 +230,35 @@ class DownloadManagementTest {
     }
 
     @Test
-    fun `the default sort is the same one every other list opens with`() = runTest(dispatcher) {
-        assertEquals(DownloadSort.ByItem(MediaSort.DEFAULT), model().sortOrder.value)
+    fun `the downloads open on newest downloaded, which Dewi chose on 2026-12-03`() = runTest(dispatcher) {
+        assertEquals(DownloadSort.ByItem(MediaSort.ADDED_NEWEST), model().sortOrder.value)
     }
+
+    @Test
+    fun `an untouched list shows what was downloaded last at the top, whatever was published first`() =
+        runTest(dispatcher) {
+            val published = Instant.parse("2026-11-01T00:00:00Z")
+            val downloadedOnDay =
+                listOf("first-downloaded" to 1L, "film-downloaded-today" to 3L, "second-downloaded" to 2L)
+            downloadedOnDay.forEach { (id, day) ->
+                downloads.place(
+                    DownloadedMedia(
+                        item(id, id).let { it.copy(item = it.item.copy(publishedAt = published.plusSeconds(-day))) },
+                        "/fake/$id.media",
+                        audioOnly = false,
+                        downloadedAt = Instant.parse("2026-12-0${day}T00:00:00Z"),
+                    ),
+                )
+            }
+            val model = model()
+            backgroundScope.launch { model.downloaded.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("film-downloaded-today", "second-downloaded", "first-downloaded"),
+                model.downloaded.value.map { it.item.id.value },
+            )
+        }
 
     private companion object {
         const val SIZE = 1_000L

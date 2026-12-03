@@ -1,5 +1,7 @@
 package com.dewijones92.totum.ui.library
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
@@ -91,8 +93,77 @@ class DownloadSortTest {
     }
 
     @Test
-    fun `the default is the shared default, so downloads open like every other list`() {
-        assertEquals(DownloadSort.ByItem(MediaSort.DEFAULT), DownloadSort.DEFAULT)
+    fun `downloads open on the newest downloaded, while every other list keeps newest published`() {
+        assertEquals(DownloadSort.ByItem(MediaSort.ADDED_NEWEST), DownloadSort.DEFAULT)
+        assertEquals(MediaSort.NEWEST, MediaSort.DEFAULT)
+    }
+
+    @Test
+    fun `a downloads list that was never given a choice opens on newest downloaded when it knows when`() {
+        assertEquals(DownloadSort.ByItem(MediaSort.ADDED_NEWEST), DownloadSort.effective(null, addedKnown = true))
+    }
+
+    @Test
+    fun `a downloads list that cannot tell when anything was added opens on newest published, as before`() {
+        assertEquals(DownloadSort.ByItem(MediaSort.NEWEST), DownloadSort.effective(null, addedKnown = false))
+    }
+
+    @Test
+    fun `a chosen added order where no added time is known is not kept, so it cannot do nothing`() {
+        listOf(MediaSort.ADDED_NEWEST, MediaSort.ADDED_OLDEST).forEach { added ->
+            assertEquals(
+                "$added does nothing without an added time",
+                DownloadSort.ByItem(MediaSort.NEWEST),
+                DownloadSort.effective(DownloadSort.ByItem(added), addedKnown = false),
+            )
+        }
+    }
+
+    @Test
+    fun `a choice that is not about added time is kept, including the old default picked on purpose`() {
+        assertEquals(
+            DownloadSort.ByItem(MediaSort.NEWEST),
+            DownloadSort.effective(DownloadSort.ByItem(MediaSort.NEWEST), addedKnown = true),
+        )
+        assertEquals(DownloadSort.Largest, DownloadSort.effective(DownloadSort.Largest, addedKnown = false))
+    }
+
+    @Test
+    fun `the added orders are offered only where an added time is known`() {
+        assertEquals(DownloadSort.ALL, DownloadSort.offered(addedKnown = true))
+        val without = DownloadSort.offered(addedKnown = false)
+        assertTrue("an added order is offered with no added time: $without", without.none { it.needsAdded })
+        assertEquals(DownloadSort.ALL.size - 2, without.size)
+        assertTrue(DownloadSort.Largest in without && DownloadSort.Smallest in without)
+    }
+
+    @Test
+    fun `the failed list, which has no added time, offers only item orders that do something`() {
+        val offered = failedSorts()
+        assertTrue("an added order is offered on the failed list: $offered", offered.none { it.needsAdded })
+        assertTrue(offered.all { it is DownloadSort.ByItem })
+    }
+
+    @Test
+    fun `a saved choice is restored, and a list never given one stays unchosen`() {
+        val saver = DownloadSortSaver
+        val scope = SaverScope { true }
+
+        val never = with(saver) { scope.save(mutableStateOf<DownloadSort?>(null)) }
+        assertEquals(null, saver.restore(requireNotNull(never))?.value)
+
+        DownloadSort.ALL.forEach { picked ->
+            val saved = with(saver) { scope.save(mutableStateOf<DownloadSort?>(picked)) }
+            assertEquals(picked, saver.restore(requireNotNull(saved))?.value)
+        }
+    }
+
+    @Test
+    fun `an old saved index still restores to the order it named`() {
+        assertEquals(
+            DownloadSort.ByItem(MediaSort.NEWEST),
+            DownloadSortSaver.restore(DownloadSort.ALL.indexOf(DownloadSort.ByItem(MediaSort.NEWEST)))?.value,
+        )
     }
 
     /** Equal sizes keep source order rather than shuffling, as the shared sorts do for equal keys. */

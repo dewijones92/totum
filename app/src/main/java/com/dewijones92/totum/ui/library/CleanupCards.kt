@@ -120,8 +120,11 @@ fun CleanupReview(
         onDismissRequest = onDismiss,
         title = { Text(groupLabel(suggestion, rules)) },
         text = {
-            val tools = rememberDownloadsTools("cleanup review ${suggestion.group}")
-            val shown = tools.applyTo(listed, { it.item }, { it.sizeBytes })
+            val tools = rememberDownloadsTools(
+                "cleanup review ${suggestion.group}",
+                addedKnown = listed.any { it.media.downloadedAt != null },
+            )
+            val shown = tools.applyTo(listed, { it.item }, { it.sizeBytes }) { it.media.downloadedAt?.toEpochMilli() }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

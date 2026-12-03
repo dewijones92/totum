@@ -26,6 +26,7 @@ sealed interface DownloadSort {
     /** An order that is about the item, borrowed whole from the shared list sort. */
     data class ByItem(val order: MediaSort) : DownloadSort {
         override val labelRes: Int get() = order.labelRes
+        override val needsAdded: Boolean get() = order.needsAdded
     }
 
     /** Biggest first — what you open the list for when the phone is full. */
@@ -36,6 +37,8 @@ sealed interface DownloadSort {
     data object Smallest : DownloadSort {
         override val labelRes: Int get() = R.string.sort_smallest
     }
+
+    val needsAdded: Boolean get() = false
 
     fun <T> sortedBy(
         items: List<T>,
@@ -49,6 +52,11 @@ sealed interface DownloadSort {
     }
 
     companion object {
+        fun offered(addedKnown: Boolean): List<DownloadSort> = ALL.filter { addedKnown || !it.needsAdded }
+
+        fun effective(chosen: DownloadSort?, addedKnown: Boolean): DownloadSort =
+            (chosen ?: DEFAULT).takeIf { addedKnown || !it.needsAdded } ?: FALLBACK
+
         /**
          * Every option, in menu order: the item ones first because they are the familiar ones, then
          * the file ones.
@@ -64,6 +72,8 @@ sealed interface DownloadSort {
          */
         val ALL: List<DownloadSort> get() = MediaSort.entries.map(::ByItem) + listOf(Largest, Smallest)
 
-        val DEFAULT: DownloadSort get() = ByItem(MediaSort.DEFAULT)
+        val DEFAULT: DownloadSort get() = ByItem(MediaSort.ADDED_NEWEST)
+
+        val FALLBACK: DownloadSort get() = ByItem(MediaSort.DEFAULT)
     }
 }

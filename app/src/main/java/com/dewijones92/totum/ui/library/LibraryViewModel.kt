@@ -144,7 +144,7 @@ class LibraryViewModel(
             // Sized FIRST, then ordered: a sort by size cannot work on a list that does not know
             // its sizes yet, and doing it the other way round silently produced source order.
             val sized = items.map { Entry(it, fileSize(it.localPath)) }
-            order.sortedBy(
+            DownloadSort.effective(order, items.addedKnown { it.downloadedAt }).sortedBy(
                 sized,
                 item = { it.item },
                 size = { it.sizeBytes },

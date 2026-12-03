@@ -381,6 +381,7 @@ internal fun DownloadsContent(
     val itemFilters = rememberItemFilters("downloads")
     val shown = listFilter.filter(downloaded.filteredByItems(itemFilters.value) { it.item }, { it.item.searchableText })
     val lists = activeLists(inProgress, retryingAll, stoppedAll, home)
+    val phoneAddedKnown = downloaded.addedKnown { it.media.downloadedAt }
     Column(modifier = modifier.fillMaxSize()) {
         SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize()) {
@@ -404,8 +405,8 @@ internal fun DownloadsContent(
                                 title = stringResource(R.string.downloads_on_the_phone),
                                 filter = listFilter,
                                 total = downloaded.size,
-                                sorts = DownloadSort.ALL,
-                                current = sort,
+                                sorts = DownloadSort.offered(phoneAddedKnown),
+                                current = DownloadSort.effective(sort, phoneAddedKnown),
                                 onSelect = onSetSort,
                                 filters = itemFilters.value,
                                 onFilters = { itemFilters.value = it },

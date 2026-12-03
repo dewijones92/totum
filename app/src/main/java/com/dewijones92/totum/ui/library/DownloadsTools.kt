@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.library
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
@@ -9,9 +10,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.addedAtEpochMs
 import com.dewijones92.totum.domain.ItemFilters
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItem
@@ -26,18 +29,19 @@ import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.rememberListFilter
 
-private val DownloadSortSaver = Saver<MutableState<DownloadSort>, Int>(
+internal val DownloadSortSaver = Saver<MutableState<DownloadSort?>, Int>(
     save = { DownloadSort.ALL.indexOf(it.value) },
-    restore = { mutableStateOf(DownloadSort.ALL.getOrElse(it) { DownloadSort.DEFAULT }) },
+    restore = { mutableStateOf<DownloadSort?>(DownloadSort.ALL.getOrNull(it)) },
 )
 
 @Stable
 class DownloadsTools internal constructor(
     val filter: ListFilter,
-    private val sort: MutableState<DownloadSort>,
+    private val sort: MutableState<DownloadSort?>,
     val sorts: List<DownloadSort>,
+    private val addedKnown: Boolean = false,
 ) {
-    val current: DownloadSort get() = sort.value
+    val current: DownloadSort get() = DownloadSort.effective(sort.value, addedKnown)
 
     fun select(chosen: DownloadSort) {
         sort.value = chosen
@@ -47,18 +51,36 @@ class DownloadsTools internal constructor(
 @Composable
 internal fun rememberDownloadsTools(
     place: String,
-    sorts: List<DownloadSort> = DownloadSort.ALL,
+    addedKnown: Boolean = false,
+    sorts: List<DownloadSort> = DownloadSort.offered(addedKnown),
 ): DownloadsTools {
-    val sort = rememberSaveable(place, saver = DownloadSortSaver) { mutableStateOf(DownloadSort.DEFAULT) }
-    return DownloadsTools(rememberListFilter(place), sort, sorts)
+    val sort = rememberSaveable(place, saver = DownloadSortSaver) { mutableStateOf<DownloadSort?>(null) }
+    return DownloadsTools(rememberListFilter(place), sort, sorts, addedKnown)
 }
 
 @Composable
-internal fun <T> DownloadsTools.applyTo(items: List<T>, item: (T) -> MediaItem, size: (T) -> Long = { 0L }): List<T> =
-    filter.filter(current.sortedBy(items, item, size), fields = { item(it).searchableText })
+internal fun <T> DownloadsTools.applyTo(
+    items: List<T>,
+    item: (T) -> MediaItem,
+    size: (T) -> Long = { 0L },
+    added: ((T) -> Long?)? = null,
+): List<T> = filter.filter(current.sortedBy(items, item, size, added), fields = { item(it).searchableText })
 
 internal fun <T> DownloadsTools.alsoApply(items: List<T>, item: (T) -> MediaItem, size: (T) -> Long = { 0L }): List<T> =
     current.sortedBy(items, item, size).fuzzyFiltered(filter.query) { item(it).searchableText }
+
+internal fun <T> List<T>.addedKnown(time: (T) -> Any?): Boolean = isEmpty() || any { time(it) != null }
+
+internal fun DownloadSort.sortedHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
+    sortedBy(jobs, item = HomeJob::mediaItem, size = { it.totalBytes ?: it.bytes }, added = HomeJob::addedAtEpochMs)
+
+@Composable
+internal fun DownloadsTools.applyToHomeJobs(jobs: List<HomeJob>): List<HomeJob> =
+    filter.filter(current.sortedHomeJobs(jobs), fields = { it.mediaItem().searchableText })
+
+internal fun failedSorts(): List<DownloadSort> = DownloadSort.offered(
+    addedKnown = false
+).filterIsInstance<DownloadSort.ByItem>()
 
 internal class SectionView(val tools: DownloadsTools, val total: Int, val shown: Int, val title: String)
 
@@ -111,13 +133,21 @@ internal fun activeLists(
     home: HomeSection,
 ): ActiveLists {
     val progressTools = rememberDownloadsTools("downloads in progress")
-    val itemSorts = DownloadSort.ALL.filterIsInstance<DownloadSort.ByItem>()
-    val failedTools = rememberDownloadsTools("downloads failed", itemSorts)
-    val homeTools = rememberDownloadsTools("downloads at home")
+    val failedTools = rememberDownloadsTools("downloads failed", sorts = failedSorts())
+    val homeAddedKnown = home.jobs.addedKnown { it.addedAtEpochMs }
+    val homeTools = rememberDownloadsTools("downloads at home", addedKnown = homeAddedKnown)
     val running = progressTools.applyTo(inProgress, { it.item }, { it.state.downloadedBytes })
     val retryingShown = progressTools.alsoApply(retrying, { it.item })
     val stoppedShown = failedTools.applyTo(stopped, { it.item })
-    val jobs = homeTools.applyTo(home.jobs, { it.mediaItem() }, { it.totalBytes ?: it.bytes })
+    val jobs = homeTools.applyToHomeJobs(home.jobs)
+    val untimed = home.jobs.count { it.addedAtEpochMs == null }
+    LaunchedEffect(homeTools.current, home.jobs.size, untimed) {
+        Diag.log(
+            "downloads",
+            "dewidebug the Pi section is ordered by ${homeTools.current}; ${home.jobs.size} job(s), " +
+                "$untimed with no queued or finished time (added times known=$homeAddedKnown)",
+        )
+    }
     return ActiveLists(
         running = running,
         retrying = retryingShown,
