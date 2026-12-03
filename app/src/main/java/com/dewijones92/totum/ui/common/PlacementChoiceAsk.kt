@@ -64,6 +64,7 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
     PlacementChoiceDialog(
         ask = ask,
         randomStartsDefault = LastShuffleChoice.randomStarts,
+        includeShortsDefault = chooser.rememberedIncludeShorts,
         onDismiss = {
             asking = null
             chooser.dismissed(ask)
@@ -80,11 +81,12 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
 internal fun PlacementChoiceDialog(
     ask: PlacementChooser.Ask,
     randomStartsDefault: Boolean,
+    includeShortsDefault: Boolean,
     onDismiss: () -> Unit,
     onPick: (PlayPlacement, Boolean, Boolean) -> Unit,
 ) {
     var randomStarts by remember(ask) { mutableStateOf(randomStartsDefault) }
-    var includeShorts by remember(ask) { mutableStateOf(false) }
+    var includeShorts by remember(ask) { mutableStateOf(includeShortsDefault) }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(PLACEMENT_CHOICE_TAG),
