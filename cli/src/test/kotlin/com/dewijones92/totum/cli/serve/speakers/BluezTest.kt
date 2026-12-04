@@ -216,6 +216,34 @@ class BluezTest {
     }
 
     @Test
+    fun `a pactl that does not answer leaves a speaker switched on by hand looking as it did, never asleep`() =
+        runBlocking {
+            val shell = FakeShell(sinks = "7\tbluez_sink.54_15_89_76_CD_A4.a2dp_sink\tx\n")
+            val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0, switchedOnByHand = true)
+            shell.sinksAnswer = false
+
+            link.look()
+            assertNull("no answer yet and nothing known before, so nothing is claimed", link.power)
+
+            shell.sinksAnswer = true
+            link.look()
+            assertEquals(TargetPower.ON, link.power)
+
+            shell.sinksAnswer = false
+            link.look()
+            assertEquals("a failed pactl is not a speaker going to sleep", TargetPower.ON, link.power)
+
+            shell.sinksAnswer = true
+            shell.sinks = ""
+            link.look()
+            assertEquals(TargetPower.ASLEEP, link.power)
+
+            shell.sinksAnswer = false
+            link.look()
+            assertEquals("a failed pactl is not a speaker waking either", TargetPower.ASLEEP, link.power)
+        }
+
+    @Test
     fun `a speaker Totum can link itself never claims to be off, and does not run a shell to look`() = runBlocking {
         val shell = FakeShell()
         val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0)

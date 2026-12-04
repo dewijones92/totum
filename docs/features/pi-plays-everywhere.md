@@ -275,6 +275,12 @@ hung `pactl` does not hold the deck's lock; a look taken before a restart is not
 (`presence` is Present / Gone / Unknown(why)), `TroubleWordsParityTest` (the Pi's words equal the phone's `strings.xml` for every
 kind, and a TV's, Chromecast's and browser's are unchanged), instrumented `TargetWordsTest` (not run here).
 
+ADR 214 amendment, consistency sweep (2026-12-04): `BluezTest` ("a pactl that does not answer leaves a speaker switched on by hand
+looking as it did, never asleep"; seen failing first: "nothing is claimed expected null, but was ASLEEP"). `TargetDeckStartTest`
+was flaky under CPU load: "an unreachable target plays nothing" asserted the look-up beside the link had already run, but the link
+failed instantly and the deck cancels an early look-up that has not started, so the test now holds the link until the look-up has
+begun (seen failing 5 of 30 runs under load before, 0 of 30 after).
+
 ADR 213 amendment (2026-12-04): `TargetDeckLoadingPlaceTest` (a player double that answers 0 until it starts: a second sound change
 before it starts restarts from the first one's place, the state and the 5 s saved place and the progress report during a load hold
 that place, a seek replaces it, a start at a place keeps it, a stalled picture steps down from it, a receiver that never starts is
