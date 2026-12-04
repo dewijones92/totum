@@ -8,11 +8,13 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.google.common.util.concurrent.ListenableFuture
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -23,7 +25,20 @@ internal object BackgroundDrain {
         if (report.suppressed || report.outcome.kept == 0) DrainVerdict.DONE else DrainVerdict.RETRY
 }
 
-internal enum class ExistingDrain { NONE, WAITING, RUNNING }
+internal enum class ExistingDrain {
+    NONE,
+    WAITING,
+    RUNNING,
+    ;
+
+    companion object {
+        fun of(states: List<WorkInfo.State>): ExistingDrain = when {
+            WorkInfo.State.RUNNING in states -> RUNNING
+            states.any { it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.BLOCKED } -> WAITING
+            else -> NONE
+        }
+    }
+}
 
 internal enum class RetryDecision {
     Enqueue,
@@ -116,9 +131,28 @@ public class ReportDrainWorker(context: Context, params: WorkerParameters) : Cor
 }
 
 internal class WorkManagerReportRetry(private val context: Context) : ReportRetryScheduler {
-    override fun schedule(reason: String, delayMs: Long, replaceWaiting: Boolean) {
+    override fun schedule(reason: String, delayMs: Long, replaceWaiting: Boolean, settleBeforeReturning: Boolean) {
         val manager = WorkManager.getInstance(context)
-        val existing = existingDrain(manager)
+        val lookup = manager.getWorkInfosForUniqueWork(ReportDrainWorker.UNIQUE_NAME)
+        if (settleBeforeReturning) {
+            val existing = existingDrain(lookup, SETTLE_LOOKUP_MS)
+            val operation = enqueue(manager, existing, reason, delayMs, replaceWaiting)
+            settle(operation, reason)
+            return
+        }
+        lookup.addListener(
+            { enqueue(manager, existingDrain(lookup, waitMs = 0), reason, delayMs, replaceWaiting) },
+            Runnable::run,
+        )
+    }
+
+    private fun enqueue(
+        manager: WorkManager,
+        existing: ExistingDrain,
+        reason: String,
+        delayMs: Long,
+        replaceWaiting: Boolean,
+    ): Operation? {
         val decision = RetryDecision.of(existing, replaceWaiting)
         if (decision == RetryDecision.Skip) {
             Diag.log(
@@ -126,7 +160,7 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
                 "background drain not queued again ($reason): one is already $existing, " +
                     "and replacing it would not help",
             )
-            return
+            return null
         }
         val request = OneTimeWorkRequestBuilder<ReportDrainWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -135,25 +169,30 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
             .setInputData(Data.Builder().putString(ReportDrainWorker.REASON, reason).build())
             .build()
         val policy = if (existing == ExistingDrain.WAITING) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-        manager.enqueueUniqueWork(ReportDrainWorker.UNIQUE_NAME, policy, request)
+        val operation = runCatching { manager.enqueueUniqueWork(ReportDrainWorker.UNIQUE_NAME, policy, request) }
+            .onFailure { Diag.warn("diagnostics", "background drain could not be queued ($reason)", it) }
+            .getOrNull()
         Diag.log(
             "diagnostics",
             "background drain queued ($reason): runs when there is any network, after at least " +
                 "${delayMs / MS_PER_SECOND} s, backing off from ${BACKOFF_FROM.seconds} s if it cannot finish " +
                 "[existing=$existing policy=$policy]",
         )
+        return operation
     }
 
-    private fun existingDrain(manager: WorkManager): ExistingDrain = runCatching {
-        val states = manager.getWorkInfosForUniqueWork(
-            ReportDrainWorker.UNIQUE_NAME
-        ).get(LOOKUP_TIMEOUT_S, TimeUnit.SECONDS)
-            .map { it.state }
-        when {
-            WorkInfo.State.RUNNING in states -> ExistingDrain.RUNNING
-            states.any { it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.BLOCKED } -> ExistingDrain.WAITING
-            else -> ExistingDrain.NONE
-        }
+    private fun settle(operation: Operation?, reason: String) {
+        if (operation == null) return
+        runCatching { operation.result.get(SETTLE_ENQUEUE_MS, TimeUnit.MILLISECONDS) }
+            .onSuccess { Diag.log("diagnostics", "background drain ($reason) is stored; the process may go now") }
+            .onFailure { Diag.warn("diagnostics", "background drain ($reason) was not confirmed stored in time", it) }
+    }
+
+    private fun existingDrain(
+        lookup: ListenableFuture<List<WorkInfo>>,
+        waitMs: Long,
+    ): ExistingDrain = runCatching {
+        ExistingDrain.of(lookup.get(waitMs, TimeUnit.MILLISECONDS).map { it.state })
     }.getOrElse { error ->
         Diag.warn(
             "diagnostics",
@@ -165,7 +204,8 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
 
     private companion object {
         val BACKOFF_FROM: Duration = Duration.ofSeconds(30)
-        const val LOOKUP_TIMEOUT_S = 2L
+        const val SETTLE_LOOKUP_MS = 1_000L
+        const val SETTLE_ENQUEUE_MS = 1_000L
         const val MS_PER_SECOND = 1000L
     }
 }

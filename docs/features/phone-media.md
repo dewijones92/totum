@@ -3,7 +3,7 @@ title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
 status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; Google Photos tested only against a mock Google and waiting on Dewi's Google Cloud client; photo on a Chromecast or the Pi's targets not built
-updated: 2026-11-20
+updated: 2026-12-04
 ---
 
 # 📱 On this phone
@@ -53,6 +53,24 @@ OAuth client:
 
 The first real run (tap ➕ Pick, sign in in the browser, choose two photos and a video, come back) is the check nobody has done.
 
+### The sign-in and the browser trip (4 Dec 2026)
+
+Dewi's first real run on his Pixel ended with Chrome on `ERR_CONNECTION_REFUSED` at `127.0.0.1:<port>/?state=…&code=…`
+([ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md), the sign-in section):
+
+- **The listener now sits on `127.0.0.1`, the address Google is told to redirect to.** It used to bind whatever loopback
+  Android prefers, which is `::1` on a phone with IPv6, so Chrome's `127.0.0.1` was refused (seen on the emulator).
+- **While you pick, Totum holds the process.** From the tap until the pick ends a notification says "🔐 Signing in to Google
+  Photos…", then "🌐 Waiting for your choice in Google Photos…", then "⏳ Working with Google Photos…", with **Cancel**; Android cannot
+  freeze the listener that is waiting for Google's redirect while Chrome is in front.
+- **The wait is 10 minutes**, and the listener keeps accepting connections until it gets the real redirect, so a browser that
+  opens an empty speculative connection (or asks for the icon) no longer uses it up.
+- **If the app is killed anyway**, the tab opens next time on "❌ Sign-in didn't finish; tap to try again" (naming the step
+  that was running) with a **Try again** button, once; it is never silent.
+- **The log answers "why did it refuse?"**: port opened, browser opened, app to the background and back, each connection (path
+  and query keys only), the redirect's arrival or why none came, and the listener closing with how long it was open and why.
+  Search a report for `sign-in listener` and `google-photos`.
+
 ## Files
 
 | Piece | Where |
@@ -60,8 +78,9 @@ The first real run (tap ➕ Pick, sign in in the browser, choose two photos and 
 | Ids, entries, the playable mapping, the picture rule | `core/domain/…/PhoneMedia.kt`, `Picture.kt`, `Playable.kt` (`toPlayableOrNull`), `Following.kt` |
 | MediaStore query plan, row mapping, access state machine, paging browser, in-memory source | `core/data/…/data/phone/` (`MediaStorePlan.kt`, `PhoneMediaAccess.kt`, `PhoneMediaBrowser.kt`, `InMemoryPhoneMedia.kt`) |
 | Google Photos copies | `core/data/…/data/phone/ImportedPhoneMedia.kt` |
-| Google sign-in (PKCE + loopback), Picker API, the pick state machine | `core/data/…/data/phone/google/` (`GoogleOAuth.kt`, `PhotosPickerApi.kt`, `GooglePhotosPicker.kt`) |
+| Google sign-in (PKCE + loopback), Picker API, the pick state machine, the pick marker | `core/data/…/data/phone/google/` (`GoogleOAuth.kt`, `PhotosPickerApi.kt`, `GooglePhotosPicker.kt`, `PickMarker.kt`) |
 | ContentResolver adapter, permission state, thumbnails, Android sign-in and browser | `app/…/phonemedia/` |
+| The foreground hold while a pick runs, its notification, the marker in preferences | `app/…/phonemedia/` (`PickKeepAlive.kt`, `GooglePhotosKeepAliveService.kt`, `SharedPrefsPickMarker.kt`, `GooglePhotosPicks.kt`); `app/…/downloads/HoldBook.kt` |
 | Screens | `app/…/ui/library/` (`PhoneMediaScreen`, `PhoneMediaList`, `PhoneBrowse`, `PhotoGrid`, `PhotoViewer`, `PhotoScreens`, `GooglePhotosTab`, `PhoneMediaTile`) |
 | Photo on a screen | `core/cast/…/SharedPictures.kt`, `CastStreamServer.sharePicture`, `screen.html` (`show`), `PlaybackController.showPictureOnScreen` / `clearScreen`, `PcScreens`, `app/…/phonemedia/ScreenPictures.kt` |
 | No Pi for phone files | `TargetsRepository.take`, `SendToTarget.send`, `PlayOnSheetAction` |
@@ -69,7 +88,8 @@ The first real run (tap ➕ Pick, sign in in the browser, choose two photos and 
 ## Tests
 
 See [the coverage map](../tests/_index.md): `:core:domain` `PhoneMediaTest`; `:core:data` `MediaStorePlanTest`,
-`PhoneMediaAccessTest`, `PhoneMediaBrowserTest`, `ImportedPhoneMediaTest`, `GoogleOAuthTest`, `GooglePhotosPickerTest`; `:app`
+`PhoneMediaAccessTest`, `PhoneMediaBrowserTest`, `ImportedPhoneMediaTest`, `GoogleOAuthTest`, `GooglePhotosPickerTest`,
+`LoopbackRedirectTest`, `PickMarkerTest`; `:app` `GooglePhotosPicksTest` (the hold), `HoldBookTest`; `:app`
 `TargetsRepositoryTest` (phone files stay home), `PhoneItemsAreShownTest`, `ScreenPicturesTest`; `:core:cast` `SharedPicturesTest`, `ScreenLinkTest` (a show command); instrumented `PhoneMediaPlaybackTest` (a pushed
 video, a song, speed and place, 330 photos paged) and `PhoneMediaScreenTest` (the tabs, search, permissions in each state,
 the viewer and slideshow, Google needing setup).

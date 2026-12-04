@@ -26,7 +26,13 @@ import java.io.IOException
 import java.time.Instant
 
 @Suppress("TooManyFunctions")
-public class JsonDownloadStore(private val file: File, private val now: () -> Instant = Instant::now) : DownloadStore {
+public class JsonDownloadStore(
+    private val file: File,
+    private val keepAside: (File, String, String) -> File? = { unreadable, tag, why ->
+        unreadable.keepAsideUnreadable(tag, why)
+    },
+    private val now: () -> Instant = Instant::now,
+) : DownloadStore {
 
     @Serializable
     private data class Row(
@@ -44,6 +50,10 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
     )
 
     private val lock = Mutex()
+
+    @Volatile
+    private var onlyCopyOfUnreadable = false
+    private var writesSkipped = 0
     private val rows = MutableStateFlow(load())
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = change { all ->
@@ -148,6 +158,11 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
 
     private suspend fun change(edit: (List<Row>) -> List<Row>) = lock.withLock {
         val next = edit(rows.value)
+        if (onlyCopyOfUnreadable) skipWrite(next.size) else write(next)
+        rows.value = next
+    }
+
+    private fun write(next: List<Row>) {
         try {
             file.writeTextReplacing(JSON.encodeToString(ListSerializer(Row.serializer()), next), durable = true)
         } catch (failure: IOException) {
@@ -159,7 +174,29 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
             )
             throw failure
         }
-        rows.value = next
+    }
+
+    private fun skipWrite(rowCount: Int) {
+        writesSkipped++
+        if (writesSkipped == 1 || writesSkipped % SKIPPED_LOG_EVERY == 0) {
+            Diag.warn(
+                "download",
+                "dewidebug the download list at $file was NOT written: it is unreadable and could not be kept " +
+                    "aside, so writing would destroy the only copy. $rowCount row(s) are held in memory only " +
+                    "until the next start ($writesSkipped change(s) not written so far)",
+            )
+        }
+    }
+
+    private fun keepOrHold(why: String) {
+        if (keepAside(file, "download", why) == null && file.exists()) {
+            onlyCopyOfUnreadable = true
+            Diag.warn(
+                "download",
+                "dewidebug the download list at $file: $why, and it could not be kept aside, so it will not " +
+                    "be overwritten; changes are held in memory only until the next start",
+            )
+        }
     }
 
     private fun load(): List<Row> = if (file.exists()) loadSalvaging() else emptyList()
@@ -182,14 +219,14 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
         }
         if (salvaged.dropped.isNotEmpty()) {
             val all = salvaged.dropped.size + salvaged.rows.size
-            file.keepAsideUnreadable("download", "${salvaged.dropped.size} of $all row(s) could not be read")
+            keepOrHold("${salvaged.dropped.size} of $all row(s) could not be read")
         }
         Diag.log("download", "dewidebug the download list at $file loaded ${salvaged.rows.size} row(s)")
     }
 
     private fun startedEmptyBecause(failure: Exception): List<Row> {
         Diag.warn("download", "dewidebug the download list at $file could not be read, so it starts empty", failure)
-        file.keepAsideUnreadable("download", "the whole list could not be read")
+        keepOrHold("the whole list could not be read")
         return emptyList()
     }
 
@@ -215,6 +252,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
         const val DOWNLOADED = "downloaded"
         const val FAILED = "failed"
         const val NOT_DOWNLOADED = "none"
+        const val SKIPPED_LOG_EVERY = 100
         val JSON = Json { ignoreUnknownKeys = true }
     }
 }

@@ -2,7 +2,7 @@
 title: "📱 On this phone" is one more source behind the one player, with Google Photos picked into it
 kind: adr
 status: accepted
-updated: 2026-11-14
+updated: 2026-12-04
 ---
 
 # 176. 📱 On this phone is one more source behind the one player, with Google Photos picked into it
@@ -135,6 +135,52 @@ have no home in Totum at all.
 - **Honesty about verification.** The sign-in, the picker calls and the import are tested against a mock Google (the token
   endpoint, the three picker calls, the downloads, expiry, cancellation, a 403 naming the likely cause, a refresh that fails).
   None of it has run against the real Google, because no client exists. The first real run is the check.
+
+### The sign-in survives the browser trip (4 Dec 2026)
+
+Dewi's Pixel, 4 Dec 2026: after choosing his account Chrome showed `ERR_CONNECTION_REFUSED` on
+`http://127.0.0.1:<port>/?state=…&code=…`. Nobody answered when Google redirected. Four causes were possible, one of them
+reproduced on the emulator, and the logs of the first build could not tell them apart, so the fix removes all four and logs
+which one it was next time:
+
+0. **The listener was not on the address the redirect names (reproduced on `totum-api35`, 4 Dec 2026).** It bound
+   `InetAddress.getLoopbackAddress()`, which on Android is `::1` when the phone has IPv6; the redirect address is the literal
+   `127.0.0.1`. On the emulator `ss -ltn` showed `[::1]:39289` while the sign-in page was open, and `nc 127.0.0.1 39289` from
+   `adb shell` answered `Connection refused`, which is exactly what Chrome showed on the Pixel (the browser had the code in its
+   address bar and nobody to give it to). A desktop JVM returns `127.0.0.1`, so no JVM test could ever have seen it. The
+   listener now binds the IPv4 loopback explicitly (`LoopbackRedirect.IPV4_LOOPBACK`), logs the address it bound, and
+   the redirect address and the bound address are the same by construction.
+1. **The process was stopped while Chrome was in front.** The app had no foreground service during the pick, so Android was
+   free to freeze or kill it, and a frozen process refuses connections. A pick now holds a short-lived foreground service
+   (`GooglePhotosKeepAliveService`, `dataSync`, `START_NOT_STICKY`, the same shape as `DownloadKeepAliveService` and the shared
+   `HoldBook`, tagged `google-photos`) from the foreground tap until the pick ends in any way: "🔐 Signing in to Google
+   Photos…", then "🌐 Waiting for your choice in Google Photos…", then "⏳ Working with Google Photos…", with Cancel. It is started from the
+   tap, so Android 12+'s background-start rule is satisfied.
+2. **The wait was 5 minutes.** A person choosing an account, passing 2-step verification and reading the consent screen can
+   take longer; the wait is now 10 minutes (`SIGN_IN_TIMEOUT_MS`).
+3. **The old listener took ONE connection and answered it.** Chrome opens speculative and preconnect sockets that send
+   nothing, and a blocking `accept()` that served the first of those never saw the real request. `LoopbackRedirect` now keeps
+   accepting until its owner closes it, reads each connection on its own coroutine with a 5 s read timeout, ignores a
+   connection that sends nothing and any path without `state`, `code` or `error` (a `/favicon.ico` is a 404, not the answer),
+   and closes only when the redirect arrived, the wait timed out or was cancelled (cancelling really closes it:
+   `accept()` was not cancellable before).
+
+**If the process dies anyway** (the user swiped the app away, the OEM killed it), the pick leaves a marker
+(`PickMarker`, `SharedPrefsPickMarker`: the phase and when it began, written with `commit` before the browser opens, moved
+on at each phase, cleared on every normal end). The next launch finds it and the Google Photos tab opens on "❌ Sign-in didn't
+finish; tap to try again" (or the phase that was in progress), with a **Try again** button, and the marker is consumed so it is
+said once. It is never silent.
+
+**Logged**, every line `dewidebug`-prefixed or in the `google-photos` tag: the port opened (loopback only), the browser
+opened, the app going to the background and coming back, each connection (a path and the query KEYS, never values), a
+connection ignored and why, the redirect arriving and its kind, and the listener closing with how long it was open and why
+(redirect, timeout, cancel, failure). The `code` and `state` values are never logged.
+
+**Not proved:** a real Google sign-in cannot be completed from a test, and a Pixel that freezes a cached app cannot be made
+to on the emulator. The JVM tests pin the listener (open for the whole window, ignores an empty connection, answers the real
+request after it, cancel closes it, redirect closes it, bound to 127.0.0.1), the marker and the keep-alive calls. Cause 0 is
+the one with a direct reproduction; whether causes 1 to 3 also bit on the Pixel is settled by the first report from his phone
+after this build (search it for `sign-in listener`).
 
 ### Credentials never leave in a state dump
 

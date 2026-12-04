@@ -5,7 +5,9 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -90,6 +92,61 @@ class GzipIngestTest(unittest.TestCase):
         self.assertEqual(202, posted.status_code)
         self.assertEqual(main_limit, len(self.stored_bytes(posted.json()["id"])))
 
+    def test_a_gzip_cut_at_the_limit_is_marked_partial_and_a_whole_one_is_not(self):
+        cut = self.client.post("/ingest/gz", content=gzip.compress(b"x" * (main.MAX_BODY_BYTES + 4096))).json()["id"]
+        whole = self.client.post("/ingest/gz", content=gzip.compress(report("whole"))).json()["id"]
+
+        listed = {row["id"]: row for row in self.client.get("/api/reports").json()}
+
+        self.assertEqual(1, listed[cut]["partial"])
+        self.assertEqual(0, listed[whole]["partial"])
+
+    def test_a_plain_report_cut_at_the_limit_is_marked_partial_too(self):
+        cut = self.client.post("/ingest", content=b"y" * (main.MAX_BODY_BYTES + 10)).json()["id"]
+
+        self.assertEqual(1, {row["id"]: row for row in self.client.get("/api/reports").json()}[cut]["partial"])
+
+    def test_two_uploads_of_one_key_at_the_same_moment_are_stored_once(self):
+        slow_window = main.attachments.of
+
+        def slowly(parsed):
+            time.sleep(0.4)
+            return slow_window(parsed)
+
+        main.attachments.of = slowly
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replies = list(
+                    pool.map(lambda _: main._store_report(report("race"), "same-key"), range(2))
+                )
+        finally:
+            main.attachments.of = slow_window
+
+        self.assertEqual(1, stored_count())
+        statuses = sorted(reply.status_code for reply in replies)
+        self.assertIn(statuses, ([202, 202], [202, 503]))
+
+    def test_a_key_left_reserved_by_a_dead_upload_is_taken_over_after_a_minute(self):
+        stale = (datetime.now(timezone.utc) - timedelta(seconds=main.IN_FLIGHT_SECONDS + 5)).isoformat()
+        with sqlite3.connect(main.DB_PATH) as connection:
+            connection.execute("INSERT INTO post_keys VALUES ('report','orphan','~20200101T000000-00000000',?)", (stale,))
+
+        posted = self.client.post("/ingest", content=report("after the crash"), headers={KEY: "orphan"})
+
+        self.assertEqual(202, posted.status_code)
+        self.assertNotIn("duplicate", posted.json())
+        self.assertEqual(1, stored_count())
+
+    def test_a_key_reserved_a_moment_ago_by_a_live_upload_is_answered_busy_not_stored_twice(self):
+        now = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(main.DB_PATH) as connection:
+            connection.execute("INSERT INTO post_keys VALUES ('report','busy','~20200101T000000-00000000',?)", (now,))
+
+        posted = self.client.post("/ingest", content=report("too soon"), headers={KEY: "busy"})
+
+        self.assertEqual(503, posted.status_code)
+        self.assertEqual(0, stored_count())
+
     def test_a_repeat_with_the_same_key_gets_the_first_id_and_is_not_stored_again(self):
         body = report("twice")
 
@@ -157,6 +214,29 @@ class GzipIngestTest(unittest.TestCase):
         self.assertEqual(202, first.status_code)
         self.assertEqual(200, again.status_code)
         self.assertTrue(again.json()["duplicate"])
+
+    def test_a_linked_state_says_how_old_it_was_and_the_report_page_shows_it(self):
+        stored = self.client.post("/ingest", content=report("aged")).json()["id"]
+        words = "state captured 2 h 14 min before it was sent"
+
+        sent = self.client.post(
+            "/ingest/state", content=state_dump(), headers={"X-Totum-Report-Id": stored, "X-Totum-State-Age": words}
+        )
+
+        self.assertEqual(202, sent.status_code)
+        with sqlite3.connect(main.DB_PATH) as connection:
+            held = connection.execute("SELECT state_age FROM reports WHERE id = ?", (stored,)).fetchone()[0]
+        self.assertEqual(words, held)
+        self.assertIn(words, self.client.get(f"/report/{stored}").text)
+
+    def test_a_linked_state_with_no_age_leaves_the_report_without_one(self):
+        stored = self.client.post("/ingest", content=report("unaged")).json()["id"]
+
+        self.client.post("/ingest/state", content=state_dump(), headers={"X-Totum-Report-Id": stored})
+
+        with sqlite3.connect(main.DB_PATH) as connection:
+            held = connection.execute("SELECT state_age FROM reports WHERE id = ?", (stored,)).fetchone()[0]
+        self.assertIsNone(held)
 
 
 if __name__ == "__main__":

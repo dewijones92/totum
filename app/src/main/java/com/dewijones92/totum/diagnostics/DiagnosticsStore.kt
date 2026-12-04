@@ -19,6 +19,8 @@ internal object DiagnosticsStore {
     internal const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
     internal const val MAX_AGE_DAYS = 14L
     internal const val STATE_CACHE_NAME = "state-cache.gz"
+    internal const val REFUSED_DIR = "refused"
+    private const val MAX_REFUSED = 20
     private const val STATE_CACHE_MAX_AGE_HOURS = 24L
     private const val MS_PER_HOUR = 60L * 60 * 1000
     private const val MS_PER_DAY = 24 * MS_PER_HOUR
@@ -38,6 +40,28 @@ internal object DiagnosticsStore {
 
     fun pendingIn(dir: File): List<File> =
         dir.listFiles { f -> f.extension == "json" }?.sortedBy { it.name }.orEmpty()
+
+    fun setAside(report: File, why: String): File? {
+        val folder = File(report.parentFile, REFUSED_DIR)
+        val target = File(folder, report.name)
+        val moved = runCatching { folder.mkdirs() || folder.isDirectory }.getOrDefault(false) &&
+            runCatching { report.renameTo(target) }.getOrDefault(false)
+        if (!moved) {
+            Diag.warn("diagnostics", "report ${report.name} could not be set aside ($why); it stays where it is")
+            return null
+        }
+        Diag.warn(
+            "diagnostics",
+            "report ${report.name} (${target.length()} bytes) set aside in $REFUSED_DIR/, not sent again: $why",
+        )
+        folder.listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }
+            .dropLast(MAX_REFUSED).forEach { old ->
+                if (old.delete()) {
+                    Diag.warn("diagnostics", "refused report ${old.name} removed: more than $MAX_REFUSED set aside")
+                }
+            }
+        return target
+    }
 
     fun prune(context: Context): List<DroppedReport> = prune(dir(context), System.currentTimeMillis())
 

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -201,5 +202,57 @@ class JsonDownloadStoreTest {
         store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
 
         assertEquals(DownloadState.Downloaded("/d/a.media"), JsonDownloadStore(file).get(MediaItemId("ep-1")))
+    }
+
+    @Test
+    fun `an unreadable list that could not be kept aside is never overwritten, and the change is still held`() =
+        runTest {
+            val original = "[${rowOf("one")},{\"item\":42}]"
+            file.writeText(original)
+            val store = JsonDownloadStore(file, keepAside = { _, _, _ -> null })
+
+            store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
+
+            assertEquals("the only copy was left as it was", original, file.readText())
+            assertEquals(DownloadState.Downloading(0, null), store.get(MediaItemId("ep-1")))
+            assertEquals(
+                listOf("Episode one", "An episode"),
+                store.observeRecords().first().map { it.item.item.title },
+            )
+        }
+
+    @Test
+    fun `the refusal to overwrite is logged with the file, and said again every hundred skipped writes`() = runTest {
+        file.writeText("not json")
+        val store = JsonDownloadStore(file, keepAside = { _, _, _ -> null })
+
+        repeat(101) { index ->
+            store.put(itemNamed("n$index"), DownloadState.Downloading(0, null), audioOnly = false)
+        }
+
+        val lines = Breadcrumbs.snapshot().filter { it.tag == "download" }.map { it.message }
+            .filter { it.contains("was NOT written") && it.contains(file.path) }
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines.first(), lines.first().contains("1 change(s) not written so far"))
+        assertEquals("not json", file.readText())
+    }
+
+    @Test
+    fun `a list that was kept aside is written as usual`() = runTest {
+        file.writeText("not json")
+        val store = JsonDownloadStore(file)
+
+        store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
+
+        assertEquals(DownloadState.Downloading(0, null), JsonDownloadStore(file).get(MediaItemId("ep-1")))
+    }
+
+    @Test
+    fun `a missing list needs no copy and is written as usual`() = runTest {
+        val store = JsonDownloadStore(file, keepAside = { _, _, _ -> null })
+
+        store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
+
+        assertEquals(DownloadState.Downloading(0, null), JsonDownloadStore(file).get(MediaItemId("ep-1")))
     }
 }

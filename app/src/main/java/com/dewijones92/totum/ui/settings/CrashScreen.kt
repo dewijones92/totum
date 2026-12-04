@@ -140,16 +140,24 @@ private fun SendToPiButton(container: AppContainer) {
     var status by rememberSaveable { mutableStateOf<String?>(null) }
     val sending = stringResource(R.string.crash_sending)
     val sent = stringResource(R.string.crash_sent)
-    val kept = stringResource(
-        if (container.homeReports.retriesByItself()) R.string.crash_kept else R.string.crash_kept_by_hand,
-    )
+    val refused = stringResource(R.string.report_refused)
+    val keptText = if (container.homeReports.retriesByItself()) {
+        R.string.report_waiting_by_itself
+    } else {
+        R.string.report_waiting_by_hand
+    }
+    val kept = stringResource(keptText)
     OutlinedButton(
         enabled = status != sending,
         onClick = {
             Diag.log("diagnostics", "crash screen: Send to my Pi tapped")
             status = sending
             container.homeReports.sendPending { outcome ->
-                status = if (outcome.kept == 0 && outcome.sent > 0) sent else kept
+                status = when {
+                    outcome.refused > 0 -> refused
+                    outcome.kept == 0 && outcome.sent > 0 -> sent
+                    else -> kept
+                }
                 Diag.log("diagnostics", "crash screen: send to my Pi finished: $outcome")
             }
         },

@@ -94,8 +94,8 @@ private fun PickCard(
                 onCancel,
             )
             is PickerState.Finished -> Result(state, onDismiss)
-            is PickerState.Failed -> Failure(stringResource(R.string.google_failed, state.reason), onDismiss)
-            PickerState.Expired -> Failure(stringResource(R.string.google_expired), onDismiss)
+            is PickerState.Failed -> Failure(stringResource(R.string.google_failed, state.reason), onPick, onDismiss)
+            PickerState.Expired -> Failure(stringResource(R.string.google_expired), onPick, onDismiss)
         }
     }
 }
@@ -141,10 +141,16 @@ private fun Result(done: PickerState.Finished, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Failure(text: String, onDismiss: () -> Unit) {
+private fun Failure(text: String, onRetry: () -> Unit, onDismiss: () -> Unit) {
     Text(text, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = onDismiss) { Text(stringResource(R.string.google_dismiss)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onRetry, modifier = Modifier.testTag(GOOGLE_RETRY_TAG)) {
+            Text(stringResource(R.string.google_try_again))
+        }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.google_dismiss)) }
+    }
 }
 
 const val GOOGLE_CARD_TAG = "google-photos-card"
 const val GOOGLE_PICK_TAG = "google-photos-pick"
+const val GOOGLE_RETRY_TAG = "google-photos-retry"

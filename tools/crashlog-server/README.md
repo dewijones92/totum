@@ -96,6 +96,20 @@ gets `200` with the first file name. A linked state was already idempotent by re
 `202` to any bytes, so a gzipped body sent there would have been stored unreadable and the phone would have deleted its copy).
 An old phone against this server posts plain JSON with no key and is stored as it always was.
 
+**The key is claimed in one statement (batch C, 4 Dec 2026).** The check and the write used to be two steps, so two posts of
+one key at the same moment (a retry racing a reply that was only slow) could both be stored. A post now reserves its key with
+`INSERT OR IGNORE` and the row count decides who owns it; the reservation becomes the result when the report is stored, and
+is released if storing fails so a retry works. A post that finds a live reservation gets `503` with `Retry-After: 5` (the
+phone keeps the report and tries again); a reservation older than a minute belongs to an upload that died and is taken over,
+with a `dewidebug ingest:` line saying so.
+
+**An oversize body is marked, not silently cut.** A body past 8 MiB (plain, or what a gzip unpacks to) is still stored cut at
+the limit, but its row has `partial = 1` and the report page says so. A gzip stream that ends early is still a `400`.
+
+**A state says how old it was.** The phone reuses a saved state dump for 3 hours, so it sends `X-Totum-State-Age` ("state
+captured 2 h 14 min before it was sent", at most 120 characters) with a linked state; it is stored in `reports.state_age` and
+the report page shows it with 📦. A report with no such header (an older phone) shows nothing.
+
 ## The PC screen bookmark: one entry per phone
 
 A phone announces where it serves its PC screen page with `POST /ingest` and `{"kind":"screen","url":…,"installId":…,

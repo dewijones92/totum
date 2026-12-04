@@ -56,6 +56,10 @@
     <string name="google_state_reading">⏳ Reading your choice: %1$d so far…</string>
     <string name="google_state_importing">⬇️ Importing %1$d of %2$d: %3$s</string>
     <string name="google_cancel">✖️ Cancel</string>
+    <string name="google_hold_signing_in">🔐 Signing in to Google Photos…</string>
+    <string name="google_hold_choosing">🌐 Waiting for your choice in Google Photos…</string>
+    <string name="google_hold_working">⏳ Working with Google Photos…</string>
+    <string name="google_try_again">🔁 Try again</string>
     <string name="google_done_nothing">📭 Nothing was chosen</string>
     <plurals name="google_done_imported">
         <item quantity="one">✅ Imported %1$d item</item>

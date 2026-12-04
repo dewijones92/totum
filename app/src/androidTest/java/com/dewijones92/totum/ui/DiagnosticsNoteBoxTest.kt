@@ -133,7 +133,7 @@ class DiagnosticsNoteBoxTest {
         const val SEND = "Send diagnostics"
         const val TYPED = "tapped the WarFronts video and it jumped to another one"
         const val REPORT_WRITTEN_MS = 10_000L
-        const val SAVED = "Saved on the phone"
+        const val SAVED = "Report waiting"
         const val SENT = "Report sent"
         const val TWO_REPORTS = 2
     }

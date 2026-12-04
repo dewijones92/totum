@@ -6,6 +6,8 @@
 <p class="muted">
   {{ row['received_at'][:19] }} UTC &middot; {{ row['app_version'] or '?' }} @ <code>{{ (row['git_commit'] or '?')[:8] }}</code>
   &middot; {{ row['device'] or '?' }} / Android {{ row['android'] or '?' }} &middot; {{ row['bytes'] }} bytes
+  {% if row['state_age'] %}&middot; &#128230; {{ row['state_age'] }}{% endif %}
+  {% if row['partial'] %}&middot; &#9888;&#65039; partial: the upload was cut at the size limit{% endif %}
 </p>
 
 {% if payload is none %}

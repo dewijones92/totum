@@ -11,16 +11,20 @@ import com.dewijones92.totum.notifications.HousekeepingNotifier
 @StringRes
 internal fun ReportFate.toastText(): Int = when (this) {
     ReportFate.Sent -> R.string.report_toast_sent
-    is ReportFate.WillRetry ->
-        if (byItself) R.string.report_toast_retry else R.string.report_toast_retry_by_hand
+    is ReportFate.WillRetry -> waitingText()
+    is ReportFate.Refused -> R.string.report_refused
     ReportFate.NotWritten -> R.string.report_toast_not_saved
 }
 
 @StringRes
+private fun ReportFate.WillRetry.waitingText(): Int =
+    if (byItself) R.string.report_waiting_by_itself else R.string.report_waiting_by_hand
+
+@StringRes
 internal fun ReportFate.rowText(): Int = when (this) {
     ReportFate.Sent -> R.string.settings_diagnostics_sent_ok
-    is ReportFate.WillRetry ->
-        if (byItself) R.string.settings_diagnostics_sent else R.string.settings_diagnostics_sent_by_hand
+    is ReportFate.WillRetry -> waitingText()
+    is ReportFate.Refused -> R.string.report_refused
     ReportFate.NotWritten -> R.string.settings_diagnostics_not_saved
 }
 

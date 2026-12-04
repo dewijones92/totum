@@ -48,12 +48,15 @@ MAX_BODY_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_MB = int(os.environ.get("CRASHLOG_MAX_TOTAL_MB", "512"))
 
 STATE_REPORT_HEADER = "x-totum-report-id"
+STATE_AGE_HEADER = "x-totum-state-age"
+STATE_AGE_MAX_CHARS = 120
 
 # A phone names each post (its pending file's name) so a repeat of one whose reply was lost on a
 # bad link is answered with the id it already got, instead of being stored a second time.
 POST_KEY_HEADER = "x-totum-report-key"
 POST_KEY = re.compile(r"[A-Za-z0-9._-]{1,128}")
 POST_KEY_KEEP_DAYS = 30
+IN_FLIGHT_SECONDS = 60
 STATE_BUDGET_BYTES = states.BUDGET_BYTES
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -109,6 +112,8 @@ def _init_storage() -> None:
             ("triaged_at", "TEXT"),
             ("screenshot_count", "INTEGER"),
             ("has_note", "INTEGER"),
+            ("partial", "INTEGER NOT NULL DEFAULT 0"),
+            ("state_age", "TEXT"),
         ):
             if column not in existing:
                 connection.execute(f"ALTER TABLE reports ADD COLUMN {column} {ddl}")
@@ -156,26 +161,72 @@ def _post_key(request: Request) -> str | None:
     return value if POST_KEY.fullmatch(value) else None
 
 
-def _remembered(scope: str, key: str | None) -> str | None:
+RESERVED = "~"
+
+
+def _claim(scope: str, key: str | None, mine: str) -> tuple[str, str | None]:
     if key is None:
-        return None
+        return "owned", None
+    now = datetime.now(timezone.utc)
+    reserved = RESERVED + mine
     with closing(_connect()) as connection:
-        row = connection.execute("SELECT result FROM post_keys WHERE scope = ? AND key = ?", (scope, key)).fetchone()
-    return row["result"] if row else None
+        taken = connection.execute(
+            "INSERT OR IGNORE INTO post_keys (scope, key, result, created_at) VALUES (?,?,?,?)",
+            (scope, key, reserved, now.isoformat()),
+        ).rowcount
+        if taken:
+            connection.commit()
+            return "owned", None
+        row = connection.execute(
+            "SELECT result, created_at FROM post_keys WHERE scope = ? AND key = ?", (scope, key)
+        ).fetchone()
+        if row is None:
+            return "busy", None
+        if not row["result"].startswith(RESERVED):
+            return "duplicate", row["result"]
+        age = now.timestamp() - datetime.fromisoformat(row["created_at"]).timestamp()
+        if age < IN_FLIGHT_SECONDS:
+            return "busy", None
+        took = connection.execute(
+            "UPDATE post_keys SET result = ?, created_at = ? WHERE scope = ? AND key = ? AND result = ?",
+            (reserved, now.isoformat(), scope, key, row["result"]),
+        ).rowcount
+        connection.commit()
+        print(
+            f"dewidebug ingest: key {key} was reserved {int(age)} s ago by an upload that never finished; "
+            f"{'taking it over' if took else 'another upload took it over first'}",
+            flush=True,
+        )
+        return ("owned", None) if took else ("busy", None)
 
 
-def _remember(scope: str, key: str | None, result: str) -> None:
+def _settle(scope: str, key: str | None, mine: str, result: str) -> None:
     if key is None:
         return
     now = datetime.now(timezone.utc)
     cutoff = datetime.fromtimestamp(now.timestamp() - POST_KEY_KEEP_DAYS * 86400, timezone.utc).isoformat()
     with closing(_connect()) as connection:
         connection.execute(
-            "INSERT OR IGNORE INTO post_keys (scope, key, result, created_at) VALUES (?,?,?,?)",
-            (scope, key, result, now.isoformat()),
+            "UPDATE post_keys SET result = ? WHERE scope = ? AND key = ? AND result = ?",
+            (result, scope, key, RESERVED + mine),
         )
         connection.execute("DELETE FROM post_keys WHERE created_at < ?", (cutoff,))
         connection.commit()
+
+
+def _release(scope: str, key: str | None, mine: str) -> None:
+    if key is None:
+        return
+    with closing(_connect()) as connection:
+        connection.execute(
+            "DELETE FROM post_keys WHERE scope = ? AND key = ? AND result = ?", (scope, key, RESERVED + mine)
+        )
+        connection.commit()
+
+
+def _busy(key: str | None, what: str) -> JSONResponse:
+    print(f"dewidebug ingest: key {key} is still being stored by another upload; this {what} is told to retry", flush=True)
+    return JSONResponse({"busy": True}, status_code=503, headers={"Retry-After": "5"})
 
 
 def _dig(payload: Any, *keys: str) -> str | None:
@@ -400,9 +451,10 @@ def screen(choose: bool = Query(default=False)) -> Response:
 async def ingest(request: Request) -> JSONResponse:
     """Accept a report. Stores first, parses second — a bad payload is still kept."""
     body = await request.body()
-    if len(body) > MAX_BODY_BYTES:
+    partial = len(body) > MAX_BODY_BYTES
+    if partial:
         body = body[:MAX_BODY_BYTES]
-    return _store_report(body, _post_key(request))
+    return _store_report(body, _post_key(request), partial=partial)
 
 
 @app.post("/ingest/gz")
@@ -419,11 +471,16 @@ async def ingest_gz(request: Request) -> JSONResponse:
     if not complete:
         print(f"dewidebug ingest: refused {len(packed)} bytes at /ingest/gz: the gzip stream is cut short", flush=True)
         return JSONResponse({"refused": "gzip stream cut short"}, status_code=400)
-    print(f"dewidebug ingest: /ingest/gz unpacked {len(packed)} bytes to {len(body)}", flush=True)
-    return _store_report(body, _post_key(request))
+    partial = not unpacker.eof
+    print(
+        f"dewidebug ingest: /ingest/gz unpacked {len(packed)} bytes to {len(body)}"
+        f"{', cut at the limit: stored as partial' if partial else ''}",
+        flush=True,
+    )
+    return _store_report(body, _post_key(request), partial=partial)
 
 
-def _store_report(body: bytes, key: str | None) -> JSONResponse:
+def _store_report(body: bytes, key: str | None, partial: bool = False) -> JSONResponse:
     try:
         announced = json.loads(body.decode("utf-8", errors="replace"))
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -432,16 +489,27 @@ def _store_report(body: bytes, key: str | None) -> JSONResponse:
         kept = remember_screen(announced)
         return JSONResponse({"screen": "kept" if kept else "refused"}, status_code=202 if kept else 400)
 
-    earlier = _remembered("report", key)
-    if earlier is not None:
+    now = datetime.now(timezone.utc)
+    report_id = f"{now.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}"
+    verdict, earlier = _claim("report", key, report_id)
+    if verdict == "busy":
+        return _busy(key, f"{len(body)} byte report")
+    if verdict == "duplicate":
         print(
             f"dewidebug ingest: key {key} was already stored as {earlier}; this {len(body)} byte repeat is not stored again",
             flush=True,
         )
         return JSONResponse({"id": earlier, "duplicate": True}, status_code=202)
+    try:
+        stored = _write_report(body, report_id, now, partial)
+    except Exception:
+        _release("report", key, report_id)
+        raise
+    _settle("report", key, report_id, report_id)
+    return stored
 
-    now = datetime.now(timezone.utc)
-    report_id = f"{now.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}"
+
+def _write_report(body: bytes, report_id: str, now: datetime, partial: bool) -> JSONResponse:
     day_dir = REPORTS_DIR / now.strftime("%Y-%m-%d")
     day_dir.mkdir(parents=True, exist_ok=True)
     path = day_dir / f"{report_id}.json"
@@ -459,8 +527,8 @@ def _store_report(body: bytes, key: str | None) -> JSONResponse:
             """
             INSERT INTO reports (id, received_at, path, kind, app_version, git_commit,
                                  exception, message, device, android, install_id,
-                                 event_count, bytes, parsed, screenshot_count, has_note)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                 event_count, bytes, parsed, screenshot_count, has_note, partial)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 report_id,
@@ -479,10 +547,10 @@ def _store_report(body: bytes, key: str | None) -> JSONResponse:
                 1 if parsed is not None else 0,
                 len(attachments.of(parsed)),
                 1 if attachments.note_of(parsed) else 0,
+                1 if partial else 0,
             ),
         )
         connection.commit()
-    _remember("report", key, report_id)
     _prune()
     _sweep_states("a report arrived")
     # The app must never block or retry on our response body; a bare id is plenty.
@@ -495,18 +563,26 @@ async def ingest_state(request: Request, report: str | None = Query(default=None
     body = await request.body()
     report_id = (request.headers.get(STATE_REPORT_HEADER) or report or "").strip() or None
     if report_id is not None:
-        return _ingest_linked_state(report_id, body)
+        age = (request.headers.get(STATE_AGE_HEADER) or "").strip()[:STATE_AGE_MAX_CHARS] or None
+        return _ingest_linked_state(report_id, body, age)
     key = _post_key(request)
-    earlier = _remembered("state", key)
-    if earlier is not None:
+    mine = uuid.uuid4().hex
+    verdict, earlier = _claim("state", key, mine)
+    if verdict == "busy":
+        return _busy(key, f"{len(body)} byte state")
+    if verdict == "duplicate":
         print(f"dewidebug state: key {key} was already stored as {earlier}; this {len(body)} byte repeat is not kept", flush=True)
         return JSONResponse({"state": earlier, "duplicate": True}, status_code=200)
     try:
         saved = states.save(STATES_DIR, body, datetime.now(timezone.utc))
     except states.Refused as refusal:
+        _release("state", key, mine)
         print(f"dewidebug state: refused {len(body)} bytes: {refusal}", flush=True)
         return JSONResponse({"refused": str(refusal)}, status_code=400)
-    _remember("state", key, saved.name)
+    except Exception:
+        _release("state", key, mine)
+        raise
+    _settle("state", key, mine, saved.name)
     print(
         f"dewidebug state: kept {saved.name} ({len(body)} bytes) with no report id; "
         f"{len(states.listing(STATES_DIR))} held",
@@ -515,7 +591,7 @@ async def ingest_state(request: Request, report: str | None = Query(default=None
     return JSONResponse({"state": saved.name}, status_code=202)
 
 
-def _ingest_linked_state(report_id: str, body: bytes) -> JSONResponse:
+def _ingest_linked_state(report_id: str, body: bytes, age: str | None = None) -> JSONResponse:
     if not states.valid_report_id(report_id):
         print(f"dewidebug state: refused {len(body)} bytes: {report_id[:40]!r} is not a report id", flush=True)
         return JSONResponse({"refused": "not a report id"}, status_code=400)
@@ -545,8 +621,12 @@ def _ingest_linked_state(report_id: str, body: bytes) -> JSONResponse:
             flush=True,
         )
         return JSONResponse({"state": saved.name, "report": report_id, "duplicate": True}, status_code=200)
+    if age is not None:
+        with closing(_connect()) as connection:
+            connection.execute("UPDATE reports SET state_age = ? WHERE id = ?", (age, report_id))
+            connection.commit()
     print(
-        f"dewidebug state: kept {saved.name} ({len(body)} bytes) for unconsidered report {report_id}; "
+        f"dewidebug state: kept {saved.name} ({len(body)} bytes) for unconsidered report {report_id} [{age}]; "
         f"{len(states.linked_files(STATES_DIR))} linked dump(s), {states.linked_bytes(STATES_DIR)} bytes held",
         flush=True,
     )
