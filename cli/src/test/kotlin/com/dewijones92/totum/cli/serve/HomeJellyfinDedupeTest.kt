@@ -102,7 +102,10 @@ class HomeJellyfinDedupeTest {
         filer = filer,
         polite = Politeness(),
         transport = transport,
+        clock = { nowMs },
     )
+
+    private var nowMs = 1_000_000L
 
     private val itemId = java.util.UUID.randomUUID().toString()
 
@@ -143,7 +146,12 @@ class HomeJellyfinDedupeTest {
         JsonDownloadStore(File(data, "downloads.json")).put(item, DownloadState.Downloaded(path), audioOnly = false)
     }
 
-    private fun request(item: PlayableItem) = HomeJobRequest(item.toBackup(), audioOnly = false)
+    private fun request(item: PlayableItem, audioOnly: Boolean = false) =
+        HomeJobRequest(item.toBackup(), audioOnly = audioOnly)
+
+    private fun storedRequest(id: String) = runBlocking {
+        JsonDownloadStore(File(data, "downloads.json")).request(MediaItemId(id))
+    }
 
     private fun copiesInDownloadFolder(): List<String> =
         downloads.list().orEmpty().filter { it.endsWith(".media") }
@@ -318,20 +326,46 @@ class HomeJellyfinDedupeTest {
             home.cancel("torrent:abc:1")
 
             assertFalse(file.exists())
+            assertEquals(listOf("jellyfin:$itemId"), home.jobs().jobs.map { it.id })
+            nowMs += FORGET_AFTER_MS
             assertTrue("the pointer to a gone file is forgotten", home.jobs().jobs.isEmpty())
         }
 
     @Test
-    fun `a pointer whose library file has gone is forgotten when jobs are read`() = runBlocking {
-        val file = libraryFile()
-        jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
-        val home = home()
-        home.start(request(jellyfinFilm()))
-        file.delete()
+    fun `a pointer whose library file has stayed gone for two minutes is forgotten when jobs are read`() =
+        runBlocking {
+            val file = libraryFile()
+            jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
+            val home = home()
+            home.start(request(jellyfinFilm()))
+            file.delete()
 
-        assertTrue(home.jobs().jobs.isEmpty())
-        assertNotEquals(emptyList<String>(), said())
-    }
+            assertEquals("the first look only notes it", listOf("jellyfin:$itemId"), home.jobs().jobs.map { it.id })
+            nowMs += FORGET_AFTER_MS - 1
+            assertEquals("a second look inside the window keeps it", 1, home.jobs().jobs.size)
+            nowMs += 1
+
+            assertTrue(home.jobs().jobs.isEmpty())
+            assertNotEquals(emptyList<String>(), said())
+        }
+
+    @Test
+    fun `a library file that comes back inside the window clears the note, so a later miss starts again`() =
+        runBlocking {
+            val file = libraryFile()
+            jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
+            val home = home()
+            home.start(request(jellyfinFilm()))
+            file.delete()
+            assertEquals(1, home.jobs().jobs.size)
+            nowMs += FORGET_AFTER_MS - 1
+            file.writeText("film bytes")
+            assertEquals(1, home.jobs().jobs.size)
+            file.delete()
+            nowMs += FORGET_AFTER_MS - 1
+
+            assertEquals("the clock restarted when the file reappeared", 1, home.jobs().jobs.size)
+        }
 
     @Test
     fun `an owned Jellyfin copy in the download folder is deleted like any download`() = runBlocking {
@@ -344,8 +378,76 @@ class HomeJellyfinDedupeTest {
         assertFalse(owned.exists())
     }
 
+    @Test
+    fun `a request for an item the Pi already holds as its own copy leaves that copy tracked`() = runBlocking {
+        val owned = File(downloads, "owned.media").apply { writeText("copied bytes") }
+        seed(jellyfinFilm(), owned.path)
+        val library = libraryFile()
+        jellyfinSays("/data/movies/A Made Up Film (2026)/${library.name}")
+        val home = home()
+
+        val started = home.start(request(jellyfinFilm()))
+
+        assertEquals(Started.Accepted("jellyfin:$itemId"), started)
+        assertEquals(
+            "the record still points at the Pi's own copy, so deleting the job deletes it",
+            owned.canonicalPath,
+            home.fileOf("jellyfin:$itemId")?.canonicalPath,
+        )
+        assertEquals("nothing was fetched again", emptyList<String>(), streamed)
+        home.cancel("jellyfin:$itemId")
+        assertFalse("the Pi's own copy is gone with its job", owned.exists())
+        assertTrue("the library file is not ours", library.isFile)
+        assertTrue(said().toString(), said().any { "own copy" in it })
+    }
+
+    @Test
+    fun `a pointer at a library file records what was asked for, sound only included`() = runBlocking {
+        val file = libraryFile()
+        jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
+        val home = home()
+
+        home.start(request(jellyfinFilm(), audioOnly = true))
+
+        assertEquals(true, storedRequest("jellyfin:$itemId")?.audioOnly)
+        assertEquals(file.canonicalPath, home.fileOf("jellyfin:$itemId")?.canonicalPath)
+    }
+
+    @Test
+    fun `a library whose folder has gone for a while does not make the Pi forget what it holds`() = runBlocking {
+        val file = libraryFile()
+        jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
+        val home = home()
+        home.start(request(jellyfinFilm()))
+        assertNotNull(home.fileOf("jellyfin:$itemId"))
+        val away = File(root, "media/videos/movies-away")
+        assertTrue(movies.renameTo(away))
+
+        assertEquals(listOf("jellyfin:$itemId"), home.jobs().jobs.map { it.id })
+        assertEquals(listOf("jellyfin:$itemId"), home.jobs().jobs.map { it.id })
+
+        assertTrue(away.renameTo(movies))
+        assertEquals(file.canonicalPath, home.fileOf("jellyfin:$itemId")?.canonicalPath)
+        assertTrue(said().toString(), said().any { "not forgotten" in it && "is not a folder" in it })
+    }
+
+    @Test
+    fun `a library folder that is there but empty is an unmounted disk, not a library with nothing in it`() =
+        runBlocking {
+            val file = libraryFile()
+            jellyfinSays("/data/movies/A Made Up Film (2026)/${file.name}")
+            val home = home()
+            home.start(request(jellyfinFilm()))
+            file.parentFile.deleteRecursively()
+
+            assertEquals(listOf("jellyfin:$itemId"), home.jobs().jobs.map { it.id })
+
+            assertTrue(said().toString(), said().any { "not forgotten" in it && "is empty" in it })
+        }
+
     private companion object {
         const val WAIT_MS = 10_000L
         const val POLL_MS = 50L
+        const val FORGET_AFTER_MS = 120_000L
     }
 }

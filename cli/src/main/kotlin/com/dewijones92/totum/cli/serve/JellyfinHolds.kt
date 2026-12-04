@@ -13,21 +13,23 @@ import com.dewijones92.totum.domain.isJellyfin
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 internal class JellyfinHolds(
     private val lookup: LibraryLookup?,
     private val store: DownloadStore,
     private val downloadDir: File,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    suspend fun pointAtLibrary(item: PlayableItem): Started.Accepted? {
+    private val missingSince = ConcurrentHashMap<String, Long>()
+    private val sweepLogs = LogOnChange("home")
+
+    suspend fun pointAtLibrary(item: PlayableItem, audioOnly: Boolean): Started.Accepted? {
         val id = item.item.id
         val jellyfinId = id.jellyfinId() ?: return null
         val records = store.observeRecords().first()
         val own = records.firstOrNull { it.item.item.id == id }
-        if (own != null && own.state is DownloadState.Downloading) {
-            log("${id.value} -> a download of it is already running, not pointed at a library file")
-            return null
-        }
+        if (own != null && keepsOwn(own, audioOnly)) return null
         if (lookup == null) {
             log("${id.value} -> not checked: this Pi shares no library folder with Jellyfin")
             return null
@@ -49,21 +51,78 @@ internal class JellyfinHolds(
                 return null
             }
         }
-        store.put(item, DownloadState.Downloaded(file.path, audioOnly = false), audioOnly = false)
+        store.put(item, DownloadState.Downloaded(file.path, audioOnly = false), audioOnly = audioOnly)
         return Started.Accepted(id.value)
     }
 
+    private fun keepsOwn(own: DownloadRecord, audioOnly: Boolean): Boolean {
+        val id = own.item.item.id.value
+        val state = own.state
+        if (state is DownloadState.Downloading) {
+            log("$id -> a download of it is already running, not pointed at a library file")
+            return true
+        }
+        val file = (state as? DownloadState.Downloaded)?.localPath?.let(::File) ?: return false
+        if (!file.isInside(downloadDir) || !file.isFile) return false
+        log(
+            "$id -> kept the Pi's own copy at ${file.path} (${file.length()}B) " +
+                "instead of pointing at the library [requested audioOnly=$audioOnly]",
+        )
+        return true
+    }
+
     suspend fun forgetGone(records: List<DownloadRecord>): List<DownloadRecord> {
-        val gone = records.filter { record ->
+        val now = clock()
+        val pointers = records.filter { record ->
             val state = record.state
             record.item.item.isJellyfin && state is DownloadState.Downloaded &&
-                !File(state.localPath).isInside(downloadDir) && !File(state.localPath).isFile
+                !File(state.localPath).isInside(downloadDir)
         }
-        gone.forEach { record ->
-            store.remove(record.item.item.id)
-            log("${record.item.item.id.value} -> forgotten: the library file it pointed at has gone")
-        }
+        val missing = pointers.filter { !File((it.state as DownloadState.Downloaded).localPath).isFile }
+        missingSince.keys.retainAll(missing.map { it.item.item.id.value }.toSet())
+        val gone = missing.filter { record -> verdictOn(record, now) }
+        gone.forEach { record -> store.remove(record.item.item.id) }
         return records - gone.toSet()
+    }
+
+    private fun verdictOn(record: DownloadRecord, now: Long): Boolean {
+        val id = record.item.item.id.value
+        val file = File((record.state as DownloadState.Downloaded).localPath)
+        val rootProblem = lookup?.rootOf(file)?.let { root -> problemWith(root)?.let { root to it } }
+        if (rootProblem != null) {
+            missingSince.remove(id)
+            val (root, problem) = rootProblem
+            sweepLogs.log(
+                id,
+                "root:${root.path}:$problem",
+                "dewidebug home dedupe: $id -> not forgotten: the library folder ${root.path} $problem, " +
+                    "so ${file.path} is missing for a reason that is not the file going [pointer kept]",
+            )
+            return false
+        }
+        val first = missingSince.getOrPut(id) { now }
+        val waited = now - first
+        if (waited < FORGET_AFTER_MISSING_MS) {
+            sweepLogs.log(
+                id,
+                "waiting",
+                "dewidebug home dedupe: $id -> not forgotten yet: ${file.path} has been missing for ${waited}ms " +
+                    "of the ${FORGET_AFTER_MISSING_MS}ms it must stay missing [pointer kept]",
+            )
+            return false
+        }
+        missingSince.remove(id)
+        log("$id -> forgotten: the library file it pointed at has gone (${file.path}, missing ${waited}ms)")
+        return true
+    }
+
+    private fun problemWith(root: File): String? = when {
+        !root.isDirectory -> "is not a folder"
+        else -> when (root.list()?.size) {
+            null -> "cannot be listed"
+            0 -> "is empty"
+            else -> null
+        }
     }
 
     suspend fun ownsFile(id: MediaItemId, file: File): Boolean {
@@ -108,6 +167,7 @@ internal class JellyfinHolds(
 
     companion object {
         private const val KEY_CHARS = 16
+        private const val FORGET_AFTER_MISSING_MS = 120_000L
 
         fun fileKeyOf(path: String): String =
             MessageDigest.getInstance("SHA-256").digest(File(path).canonicalPath.toByteArray())

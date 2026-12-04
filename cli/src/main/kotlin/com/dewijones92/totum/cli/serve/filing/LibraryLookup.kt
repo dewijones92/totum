@@ -10,6 +10,8 @@ class LibraryLookup(private val jellyfin: Jellyfin, private val library: FolderL
         data class NotChecked(val why: String) : Found
     }
 
+    fun rootOf(file: File): File? = library.rootHolding(file)
+
     fun find(jellyfinId: String): Found {
         val answer = jellyfin.itemFile(jellyfinId)
             ?: return Found.NotChecked("Jellyfin did not answer, or its answer could not be read")
