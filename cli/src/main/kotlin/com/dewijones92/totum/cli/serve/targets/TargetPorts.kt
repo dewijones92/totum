@@ -22,6 +22,7 @@ internal data class PlayRequest(
     val title: String,
     val cast: CastItem? = null,
     val itemId: String? = null,
+    val still: Boolean = false,
 )
 
 internal class TargetStream(val url: String, val cast: CastItem? = null)

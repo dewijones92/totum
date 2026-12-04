@@ -4,37 +4,44 @@ kind: todo
 status: open
 priority: medium
 area: library
-updated: 2026-11-20
+updated: 2026-12-04
 ---
 
 # 📱 On this phone follow-ups
 
-What [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md) left out, with the design for each.
+What [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md) left out and
+[ADR 215](../adr/0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md)
+built, with what is still open.
 
-## 🖥️ Show a photo on a Chromecast or the Pi's targets
+## ✅ Built 2026-12-04 (ADR 215): phone files and photos on the Pi's targets, home Wi-Fi only
 
-Done 2026-11-20 for a browser on the phone's screen page (ADR 176): `sharePicture`, a `show` command in `screen.html`, a viewer
-row. What is left is the two kinds of target that are not a browser opened on the phone's address, neither built because neither
-could be proved without a TV or a Pi deploy:
+The phone serves a keyed `/p/<token>/media.<ext>` address, `TargetsRepository.queue` rewrites a phone item to carry it, the Pi
+fetches it; a photo is a still the deck understands (Chromecast and TV as `image/jpeg`, a browser target through `show`,
+a speaker refuses). Built and covered by JVM tests only.
 
-1. **The phone drives a Cast session.** `CastStreamServer` gains an image route for a keyed file (the way it serves a local
-   video file now: `LocalRanges`), and the viewer loads a Media3 `MediaItem` with `image/jpeg` through `RemoteCastPlayer`
-   (`TotumCastConverter` currently assumes every item has a processed manifest and would need an image branch). Works only
-   on the phone's Wi-Fi.
-2. **The phone uploads a downsized JPEG (about 1920 px, a few hundred KB) to the Pi**, and the Pi's deck gains an image item:
-   `pychromecast` `play_media(url, "image/jpeg")` for TVs and an `<img>` mode in the browser page for browsers. Works away
-   from home. Needs a `totum serve` deploy and a new `TargetEntry` kind.
+## 🧪 Still to prove on real devices
 
-Decide first which; option 2 also gives a slideshow on the TV by queueing several images with a dwell time.
+- A phone video and a song on a Chromecast, a Kodi or DLNA TV, a Bluetooth speaker and a browser target, at home, with the
+  phone's screen off.
+- A photo on a Chromecast and a browser target (a browser page served over https may refuse the phone's http address as mixed
+  content: if so the Pi has to relay it).
+- The phone staying awake to be fetched: play a long video, pause it for more than 10 minutes with the screen off, resume.
+- The Pi's saved queue after 6 idle hours: the keyed address 404s and the item should fail with a clear line.
+- The home VPN relay base for a media address (`CastHost.reachableBase` relays only the default port).
 
-## Phone files to the Pi's speakers, TVs and browsers
+## ❓ Open questions for Dewi
 
-Today they always play on the phone (ADR 176). To lift it: the phone's `CastStreamServer` serves the file at a keyed
-address the Pi can fetch over the LAN, and the item sent to the Pi carries that address; at home only.
+- **A photo on DLNA, Kodi or AirPlay.** Refused today ("this kind of screen cannot show a photo from Totum yet"). Kodi can
+  show a picture by `Player.Open` of an image and DLNA by a `DIDL-Lite` image item, AirPlay by a photo PUT; each is its own
+  control and wants a TV to prove. Which, if any, is worth it?
+- **An unknown home-network verdict** (the Pi's address was never learned) is allowed and logged. The alternative is refusing.
+- **Expiry and limits** (6 hours after last use, 512 media links, 10 quiet minutes before the locks drop, a 10 s dwell for a
+  queued photo).
 
 ## Smaller
 
 - Phone items in search results: a new `SearchHit` case matched in each exhaustive `when`.
 - Remove a Google Photos copy from the viewer (`ImportedPhoneMedia.remove` exists).
-- The first real Google Photos run, after Dewi creates the OAuth client (steps in [phone-media.md](../features/phone-media.md)).
+- The first real Google Photos run, after Dewi's Google Cloud client is in a build (steps in
+  [phone-media.md](../features/phone-media.md); the consent screen has been in production since 2026-12-04).
 - Play queues only the pages loaded; an "add the whole folder" action would need `WholeSource`-style walking.

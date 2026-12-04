@@ -47,6 +47,8 @@ public interface PlaybackController {
 
     public fun clearScreen(screenId: String)
 
+    public suspend fun sharePhoneFile(path: String): String? = null
+
     public val screenWantsAnItem: Flow<Unit> get() = emptyFlow()
 
     public val pictureStalls: Flow<PictureStall> get() = emptyFlow()

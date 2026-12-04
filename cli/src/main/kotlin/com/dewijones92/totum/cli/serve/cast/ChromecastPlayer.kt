@@ -7,9 +7,12 @@ import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetPlayer
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -137,6 +140,7 @@ internal class ChromecastPlayer(
         stop()
         lastRequest = request
         tv.notice = null
+        if (request.still) return@synchronized playStill(request)
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)
         val named = wanted.copy(mediaId = "$label|${wanted.mediaId}", skipsSilence = request.sound.skipSilence)
@@ -149,20 +153,36 @@ internal class ChromecastPlayer(
             control.load(manifest, CastFormat.mimeOf(manifest, format), request.title, request.startAtMs)
             watchTheCutEnd(item.mediaId)
         } else {
-            val url = streams.givenAsItIs(label, request.url)
-            if (control.keepsAddressesPrivate && url.withoutApiKeys() != url) {
-                Diag.warn(
-                    "cast-target",
-                    "$label: no manifest could be built for ${request.title} and its own address carries a key " +
-                        "(${hostOrPath(url)}); not handing it to a device that must not hold keys",
-                )
-                error("no stream could be built for $label, and the item's own address carries a key")
-            }
-            rawUrl = url.takeIf { it != request.url }
-            Diag.log("cast-target", "$label: ${request.title} loaded as it comes (${hostOrPath(url)})")
-            control.load(url, contentTypeOf(request.url, request.picture, false), request.title, request.startAtMs)
+            loadAsItComes(request)
         }
     }
+
+    private fun playStill(request: PlayRequest) {
+        Diag.log(
+            "cast-target",
+            "dewidebug $label: ${request.title} is a photo, loaded without a manifest or a start place " +
+                "[showsStills=${control.showsStills}]",
+        )
+        loadAsItComes(request.copy(startAtMs = 0))
+    }
+
+    private fun loadAsItComes(request: PlayRequest) {
+        val url = streams.givenAsItIs(label, request.url)
+        if (control.keepsAddressesPrivate && url.withoutApiKeys() != url) {
+            Diag.warn(
+                "cast-target",
+                "$label: no manifest could be built for ${request.title} and its own address carries a key " +
+                    "(${hostOrPath(url)}); not handing it to a device that must not hold keys",
+            )
+            error("no stream could be built for $label, and the item's own address carries a key")
+        }
+        rawUrl = url.takeIf { it != request.url }
+        Diag.log("cast-target", "$label: ${request.title} loaded as it comes (${hostOrPath(url)})")
+        control.load(url, contentTypeOf(request.url, request.picture, false), request.title, request.startAtMs)
+    }
+
+    override fun refuses(item: PlayableItem): String? =
+        if (item.isStill && !control.showsStills) StillPictures.NO_STILLS else super.refuses(item)
 
     private fun soundOnlyNote(request: PlayRequest) {
         if (control.showsPictures || !request.picture || !hasAPicture(request)) return
@@ -264,11 +284,20 @@ private fun watchWhileTrue(check: () -> Boolean) {
     }
 }
 
+private val STILL_TYPES = mapOf(
+    "jpg" to "image/jpeg",
+    "jpeg" to "image/jpeg",
+    "png" to "image/png",
+    "webp" to "image/webp",
+    "gif" to "image/gif",
+)
+
 internal fun contentTypeOf(url: String, picture: Boolean, processed: Boolean): String {
     if (processed) return "audio/aac"
     val mime = Regex("""[?&]mime=([^&]+)""").find(url)?.groupValues?.get(1)?.replace("%2F", "/")
     if (mime != null) return mime
     val extension = url.substringBefore('?').substringAfterLast('.', "").lowercase()
+    STILL_TYPES[extension]?.let { return it }
     return when (extension) {
         "mp3" -> "audio/mpeg"
         "m4a", "aac" -> "audio/mp4"

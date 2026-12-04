@@ -35,7 +35,7 @@
     <string name="phone_group_videos">📱 Videos on this phone</string>
     <string name="phone_group_audio">📱 Audio on this phone</string>
     <string name="phone_group_folder">📱 %1$s</string>
-    <string name="phone_play_note">ℹ️ Files on this phone play here, and are not sent to the Pi\'s speakers or TVs: only this phone can reach them.</string>
+    <string name="phone_play_note">ℹ️ Files on this phone play here. Play on… also sends them to your speakers and TVs while this phone is on your home Wi-Fi.</string>
 
     <string name="ops_import_photos">⬇️ Importing from %1$s</string>
     <plurals name="ops_import_photos_done">

@@ -55,6 +55,7 @@ import com.dewijones92.totum.playback.cast.standInScreen
 import com.google.android.gms.cast.framework.CastContext
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 
 /**
  * Foreground media service so playback continues when the app is backgrounded.
@@ -292,6 +293,7 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_PLAY_ON_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SHOW_PICTURE_ON_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_CLEAR_SCREEN, Bundle.EMPTY))
+                        .add(SessionCommand(ACTION_SHARE_FILE, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SCREEN_REFRESH, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY))
@@ -359,6 +361,7 @@ public class PlaybackService : MediaSessionService() {
             intent: Intent,
         ): Boolean = queueSkip.onMediaButton(session, controllerInfo, intent)
 
+        @Suppress("CyclomaticComplexMethod")
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -372,6 +375,12 @@ public class PlaybackService : MediaSessionService() {
             if (switchButton.handles(customCommand.customAction)) {
                 switchButton.onCommand(session, controller, customCommand.customAction, args)
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == ACTION_SHARE_FILE) {
+                val url = shareFile(args.getString(EXTRA_FILE_PATH))
+                return Futures.immediateFuture(
+                    SessionResult(SessionResult.RESULT_SUCCESS, bundleOf(EXTRA_SHARED_URL to url)),
+                )
             }
             if (appStateCommand(customCommand.customAction, args)) {
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -584,6 +593,18 @@ public class PlaybackService : MediaSessionService() {
         val provider = notificationProvider?.takeIf { it.handles(action) } ?: return false
         provider.onCommand(args)
         return true
+    }
+
+    private fun shareFile(path: String?): String? {
+        val streams = castStreams
+        if (path.isNullOrBlank() || streams == null) {
+            Diag.warn(
+                "cast",
+                "dewidebug share a file: ${if (streams == null) "the cast server is not set up" else "no path given"}",
+            )
+            return null
+        }
+        return streams.shareMedia(File(path))
     }
 
     @UnstableApi
@@ -917,6 +938,9 @@ internal const val EXTRA_SCREEN_ID: String = "screen_id"
 internal const val ACTION_SHOW_PICTURE_ON_SCREEN: String = "com.dewijones92.totum.SHOW_PICTURE_ON_SCREEN"
 internal const val ACTION_CLEAR_SCREEN: String = "com.dewijones92.totum.CLEAR_SCREEN"
 internal const val EXTRA_PICTURE_PATH: String = "picture_path"
+internal const val ACTION_SHARE_FILE: String = "com.dewijones92.totum.SHARE_FILE"
+internal const val EXTRA_FILE_PATH: String = "file_path"
+internal const val EXTRA_SHARED_URL: String = "shared_url"
 internal const val EXTRA_PICTURE_TITLE: String = "picture_title"
 internal const val ACTION_SCREEN_REFRESH: String = "com.dewijones92.totum.SCREEN_REFRESH"
 internal const val ACTION_SCREEN_WANTS_AN_ITEM: String = "com.dewijones92.totum.SCREEN_WANTS_AN_ITEM"

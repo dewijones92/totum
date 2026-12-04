@@ -54,6 +54,7 @@ import com.dewijones92.totum.playback.cast.airplay.HapCredentials
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -63,8 +64,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.MediaItem as Media3MediaItem
 
@@ -199,6 +203,39 @@ public class Media3PlaybackController(
                 bundleOf(EXTRA_SCREEN_ID to screenId, EXTRA_PICTURE_PATH to picturePath, EXTRA_PICTURE_TITLE to title)
             )
         }
+    }
+
+    override suspend fun sharePhoneFile(path: String): String? {
+        val shared = withTimeoutOrNull(SHARE_FILE_WAIT_MS) {
+            suspendCancellableCoroutine { waiting ->
+                withController { connected ->
+                    val answer = connected.sendCustomCommand(
+                        SessionCommand(ACTION_SHARE_FILE, Bundle.EMPTY),
+                        bundleOf(EXTRA_FILE_PATH to path),
+                    )
+                    answer.addListener(
+                        {
+                            val url = runCatching { answer.get().extras.getString(EXTRA_SHARED_URL) }
+                                .onFailure {
+                                    Diag.warn(
+                                        "playback",
+                                        "dewidebug share a file: no answer (${it.message})"
+                                    )
+                                }
+                                .getOrNull()
+                            if (waiting.isActive) waiting.resume(url)
+                        },
+                        MoreExecutors.directExecutor(),
+                    )
+                }
+            }
+        }
+        Diag.log(
+            "playback",
+            "dewidebug share a file: ${File(path).name} -> ${if (shared != null) "an address" else "no address"}" +
+                if (shared == null) " (waited at most ${SHARE_FILE_WAIT_MS}ms)" else "",
+        )
+        return shared
     }
 
     override fun clearScreen(screenId: String) {
@@ -1702,6 +1739,7 @@ public class Media3PlaybackController(
 
     private companion object {
         const val POSITION_TICK_MS = 500L
+        const val SHARE_FILE_WAIT_MS = 10_000L
 
         /** A minute at [POSITION_TICK_MS], so the heap trail is one line a minute while playing. */
         const val TICKS_PER_MEMORY_LOG = 120

@@ -1,7 +1,9 @@
 package com.dewijones92.totum.domain
 
+import com.dewijones92.totum.common.HttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -155,5 +157,30 @@ class PhoneMediaTest {
 
         assertTrue(route is PlayRoute.AudioFile)
         assertTrue((route as PlayRoute.AudioFile).audioOnly)
+    }
+
+    @Test
+    fun `a photo becomes a still carrying the picture file, and only a photo does`() {
+        val still = checkNotNull(entry(PhoneMediaKind.PHOTO, "9").toStillOrNull("/cache/shown.jpg"))
+
+        assertTrue(still.isStill)
+        assertTrue(still.item.isOnThisPhone)
+        assertEquals("/cache/shown.jpg", (still.handle as PlayHandle.Podcast).localPath)
+        assertNull(entry(PhoneMediaKind.VIDEO).toStillOrNull("/cache/shown.jpg"))
+        assertFalse(checkNotNull(entry(PhoneMediaKind.VIDEO).toPlayableOrNull()).isStill)
+        assertFalse(checkNotNull(entry(PhoneMediaKind.AUDIO, "7").toPlayableOrNull()).isStill)
+    }
+
+    @Test
+    fun `a video and a photo on the phone have a picture, a song does not, whatever address they travel at`() {
+        val video = checkNotNull(entry(PhoneMediaKind.VIDEO).toPlayableOrNull())
+        val song = checkNotNull(entry(PhoneMediaKind.AUDIO, "7").toPlayableOrNull())
+        val photo = checkNotNull(entry(PhoneMediaKind.PHOTO, "9").toStillOrNull("/cache/shown.jpg"))
+        val sent = video.item.copy(mediaUrl = HttpUrl.of("http://192.168.1.20:8890/p/0123456789abcdef/media.mp4"))
+
+        assertEquals(Picture.YES, video.picture)
+        assertEquals(Picture.YES, photo.picture)
+        assertEquals(Picture.YES, PlayableItem(sent, PlayHandle.Podcast(audioUrl = sent.mediaUrl)).picture)
+        assertNotEquals(Picture.YES, song.picture)
     }
 }

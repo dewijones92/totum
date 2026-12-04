@@ -60,6 +60,10 @@ public val MediaItem.isOnThisPhone: Boolean get() = id.isOnThisPhone
 
 public val MediaItem.phoneMediaKind: PhoneMediaKind? get() = PhoneMediaIds.parse(id.value)?.first
 
+public val MediaItem.isStill: Boolean get() = phoneMediaKind == PhoneMediaKind.PHOTO
+
+public val PlayableItem.isStill: Boolean get() = item.isStill
+
 public data class PhoneMediaEntry(
     public val kind: PhoneMediaKind,
     public val key: String,
@@ -103,6 +107,20 @@ public fun PhoneMediaEntry.toPlayableOrNull(): PlayableItem? {
         contentKind = contentKind,
     )
     return PlayableItem(item, phoneHandle(kind, path))
+}
+
+public fun PhoneMediaEntry.toStillOrNull(pictureFilePath: String): PlayableItem? {
+    if (kind != PhoneMediaKind.PHOTO) return null
+    val item = MediaItem(
+        id = id,
+        sourceId = PhoneMediaIds.SOURCE,
+        title = title,
+        publishedAt = takenOrAdded,
+        duration = null,
+        author = folder,
+        thumbnailUrl = PhoneMediaIds.thumbnail(kind, key),
+    )
+    return PlayableItem(item, PlayHandle.Podcast(localPath = pictureFilePath))
 }
 
 internal fun MediaItem.phonePlayableOrNull(): PlayableItem? {

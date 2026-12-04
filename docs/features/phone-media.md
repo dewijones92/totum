@@ -2,13 +2,15 @@
 title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
-status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; Google Photos tested only against a mock Google and waiting on Dewi's Google Cloud client; photo on a Chromecast or the Pi's targets not built
+status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; files and photos sent to the Pi's targets over the home Wi-Fi built 2026-12-04 (ADR 215) and covered by JVM tests only, not yet tried on a real Chromecast, TV, speaker or browser; Google Photos tested only against a mock Google, with the Google side in production since 2026-12-04; the sign-in listener's IPv6-loopback bug fixed the same day (a real sign-in on the Pixel not yet proven)
 updated: 2026-12-04
 ---
 
 # 📱 On this phone
 
-Decision and reasoning: [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md). A Library tile
+Decision and reasoning: [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-the-one-player.md), and
+[ADR 215](../adr/0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md)
+for sending them to the Pi's targets. A Library tile
 (**📱 On this phone**) opens a page with four tabs.
 
 ## What it does
@@ -22,7 +24,8 @@ Decision and reasoning: [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-t
 - **🖼️ Photos**: a grid and a viewer (swipe, pinch, double-tap, a ▶️ slideshow every 3, 5 or 10 s that keeps the screen on).
   **🖥️ Show on a screen** lists the browsers that have opened the phone's screen page (a TV's or a PC's) and mirrors the
   photo on view to the one you pick, slideshow included, until **⏹️ Stop showing** or the screen goes; with no screen open
-  the viewer says how to get one.
+  the viewer says how to get one. The same menu lists the Pi's TVs, Chromecasts and browsers (not speakers) while the phone is
+  on the home Wi-Fi, and picking one shows the photo there as a still.
 - **☁️ Google Photos**: **➕ Pick from Google Photos** opens Google's own picking page in the browser; what you choose is
   copied onto the phone (⬇️ on the progress strip, Cancel, a result) and shows in the same grid and, for videos, plays like
   any file. Until the build has a Google client it says "⚙️ Google Photos needs one-off setup" and does nothing.
@@ -30,8 +33,15 @@ Decision and reasoning: [ADR 176](../adr/0176-on-this-phone-is-a-source-behind-t
   you chose": ➕ Choose more), or refused (then ⚙️ Open Settings). Each tab is judged on its own kind.
 - **Consistent with the rest of the app:** a phone row shows no follow mark, no Download and no Add to group; a song tagged
   as music looks like music everywhere.
-- **Not sent to the Pi.** The Pi's speakers, TVs and browsers cannot reach a file only the phone holds, so a phone file
-  always plays on the phone (a note on the page says so; Play on… is not offered for it and Send to… says why on the strip).
+- **Sent to the Pi's targets, home Wi-Fi only (ADR 215).** Play on…, Send to… and a selected device take a phone video or
+  song like any other item: the phone serves the file at a private keyed address (`/p/<token>/media.<ext>`, good for 6 hours
+  after its last use) and the Pi fetches it, so the phone must stay on the home Wi-Fi and awake enough to answer; it holds its
+  wake and Wi-Fi locks while a target is fetching and lets go after 10 quiet minutes. Away from home the play is refused with
+  one line, "📱 Only while this phone is on your home Wi-Fi", and plays on the phone instead. A video to a TV keeps its picture.
+- **Photos on the Pi's screens.** A photo can be shown on a Chromecast or TV (as an image) and on a browser target (from the
+  phone's address); a speaker refuses it with a shown reason ("a photo needs a screen, and this is a speaker") and plays the
+  rest of a mixed queue. DLNA, Kodi and AirPlay refuse it ("this kind of screen cannot show a photo from Totum yet"). A photo
+  queued with another item stays up 10 seconds (it can be 10 to 15, the deck checks every 5) and the last one stays until Stop.
 
 ## Google Photos: what Dewi has to do once
 
@@ -48,8 +58,9 @@ OAuth client:
 6. In `~/.gradle/gradle.properties`: `totum.photosClientId=…` and `totum.photosClientSecret=…`; rebuild. For the released
    APK add the GitHub Actions secrets `TOTUM_PHOTOS_CLIENT_ID` and `TOTUM_PHOTOS_CLIENT_SECRET` (the release step already
    passes them). Never commit them: the repo is public.
-7. While the consent screen is in *Testing*, refresh tokens last 7 days, so Totum would ask you to sign in weekly. Publishing it
-   (*In production*) stops that; an unverified app then shows Google's warning screen to whoever signs in.
+7. Done 2026-12-04: the consent screen is **In production**, with a home page and a privacy page at
+   https://dewijones92.github.io/totum/ (the `gh-pages` branch). The app is unverified, so Google shows its warning screen
+   once when someone signs in; refresh tokens no longer expire weekly.
 
 The first real run (tap ➕ Pick, sign in in the browser, choose two photos and a video, come back) is the check nobody has done.
 
@@ -82,19 +93,21 @@ Dewi's first real run on his Pixel ended with Chrome on `ERR_CONNECTION_REFUSED`
 | ContentResolver adapter, permission state, thumbnails, Android sign-in and browser | `app/…/phonemedia/` |
 | The foreground hold while a pick runs, its notification, the marker in preferences | `app/…/phonemedia/` (`PickKeepAlive.kt`, `GooglePhotosKeepAliveService.kt`, `SharedPrefsPickMarker.kt`, `GooglePhotosPicks.kt`); `app/…/downloads/HoldBook.kt` |
 | Screens | `app/…/ui/library/` (`PhoneMediaScreen`, `PhoneMediaList`, `PhoneBrowse`, `PhotoGrid`, `PhotoViewer`, `PhotoScreens`, `GooglePhotosTab`, `PhoneMediaTile`) |
-| Photo on a screen | `core/cast/…/SharedPictures.kt`, `CastStreamServer.sharePicture`, `screen.html` (`show`), `PlaybackController.showPictureOnScreen` / `clearScreen`, `PcScreens`, `app/…/phonemedia/ScreenPictures.kt` |
-| No Pi for phone files | `TargetsRepository.take`, `SendToTarget.send`, `PlayOnSheetAction` |
+| Photo on a screen | `core/cast/…/SharedFiles.kt` (was `SharedPictures.kt`), `CastStreamServer.sharePicture`, `screen.html` (`show`, with a `direct` flag), `PlaybackController.showPictureOnScreen` / `clearScreen`, `PcScreens`, `app/…/phonemedia/ScreenPictures.kt` |
+| Phone files to the Pi | `core/data/…/data/targets/PhoneFiles.kt` (`PhoneFiles.share`, `StillPictures`), `CastStreamServer.shareMedia` and the `/p/<token>/media.<ext>` route, `PlaybackController.sharePhoneFile` (the service's `ACTION_SHARE_FILE`), `app/…/targets/PhoneFileSharing.kt` (the home Wi-Fi test), `TargetsRepository.queue` (the one rewrite), `PhotoScreens` (the viewer's Pi targets) |
+| Photos on the Pi | `PhoneMediaEntry.toStillOrNull`, `PlayRequest.still`, `TargetDeck` (`dwellLocked`, the photo refusal), `ChromecastPlayer` (`playStill`, `showsStills`), `BrowserControl.load` (an image becomes a `show`), `PyCastControl.showsStills` |
 
 ## Tests
 
 See [the coverage map](../tests/_index.md): `:core:domain` `PhoneMediaTest`; `:core:data` `MediaStorePlanTest`,
 `PhoneMediaAccessTest`, `PhoneMediaBrowserTest`, `ImportedPhoneMediaTest`, `GoogleOAuthTest`, `GooglePhotosPickerTest`,
 `LoopbackRedirectTest`, `PickMarkerTest`; `:app` `GooglePhotosPicksTest` (the hold), `HoldBookTest`; `:app`
-`TargetsRepositoryTest` (phone files stay home), `PhoneItemsAreShownTest`, `ScreenPicturesTest`; `:core:cast` `SharedPicturesTest`, `ScreenLinkTest` (a show command); instrumented `PhoneMediaPlaybackTest` (a pushed
+`TargetsRepositoryTest` (at home a phone file is sent at its keyed address, away it is refused with the one line and plays here, an unknown verdict is allowed, a failed share refuses, Play on… never falls back), `PhoneItemsAreShownTest`, `ScreenPicturesTest`; `:core:data` `PhoneFilesTest`; `:core:domain` `PhoneMediaTest` (stills); `:core:cast` `SharedPicturesTest`, `SharedMediaTest`, `SharedPortTest` (the bound-port bug, seen red first), `ScreenLinkTest` (a show command, the direct flag); `:cli` `TargetDeckStillTest`, `ChromecastPlayerTest`, `BrowserControlTest`, `SoundFilesTest`; instrumented `PhoneMediaPlaybackTest` (a pushed
 video, a song, speed and place, 330 photos paged) and `PhoneMediaScreenTest` (the tabs, search, permissions in each state,
 the viewer and slideshow, Google needing setup).
 
 ## Owed
 
-- A photo on a Chromecast or the Pi's targets, and phone files to the Pi's targets: [todo](../todos/phone-media-follow-ups.md).
+- Trying phone files and photos on a real Chromecast, TV, speaker and browser, and photos on DLNA, Kodi and AirPlay:
+  [todo](../todos/phone-media-follow-ups.md).
 - Phone items in search results; removing a Google Photos copy from the viewer.

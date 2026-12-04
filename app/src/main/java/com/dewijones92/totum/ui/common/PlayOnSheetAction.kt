@@ -29,7 +29,6 @@ import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.domain.MediaItem
-import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
@@ -151,7 +150,7 @@ private fun PlayOnHomeSheetOption(
 const val PLAY_ON_SHEET_TAG = "play-on-sheet"
 
 private fun MediaItem.canPlayOnADevice(): Boolean =
-    toPlayableOrNull() != null && !isOnThisPhone && !opensExternally
+    toPlayableOrNull() != null && !opensExternally
 
 private fun MediaItem.canPlayNearby(): Boolean =
     toPlayableOrNull() != null && !opensExternally

@@ -28,14 +28,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.targets.PlayOnOption
+import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.domain.PhoneMediaEntry
+import com.dewijones92.totum.domain.toStillOrNull
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.phonemedia.ScreenPictures
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.ScreenTarget
 import com.dewijones92.totum.playback.ScreenTargets
+import com.dewijones92.totum.targets.TargetsRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
@@ -44,22 +50,53 @@ internal class PhotoScreens(
     private val controller: PlaybackController,
     private val pictures: ScreenPictures,
     private val operations: Operations?,
+    private val devices: TargetsRepository? = null,
 ) {
     val targets: StateFlow<ScreenTargets> get() = controller.screens
+
+    val options: StateFlow<List<PlayOnOption>>? get() = devices?.options
+
+    private fun isDevice(screen: ScreenTarget): Boolean = devices?.targetOf(screen.id) != null
 
     suspend fun show(screen: ScreenTarget, entry: PhoneMediaEntry, label: String) {
         operations.showing("show-picture-on-screen", label) {
             val file = withContext(Dispatchers.IO) { pictures.forScreen(entry) }
             checkNotNull(file) { "${entry.title} could not be prepared for ${screen.name}" }
+            if (isDevice(screen)) return@showing showOnDevice(screen, entry, file.path)
             Diag.log("phone-media", "dewidebug showing ${entry.id.value} on screen ${screen.name} (${screen.id})")
             controller.showPictureOnScreen(screen.id, file.path, entry.title)
         }
     }
 
+    private suspend fun showOnDevice(screen: ScreenTarget, entry: PhoneMediaEntry, picturePath: String) {
+        val repository = checkNotNull(devices)
+        val still = checkNotNull(entry.toStillOrNull(picturePath)) { "${entry.title} is not a photo" }
+        Diag.log("phone-media", "dewidebug sending ${entry.id.value} to ${screen.name} (${screen.id}) as a photo")
+        when (val answer = repository.playOnly(screen.id, listOf(still), null, "a photo from the photo viewer")) {
+            is HomeAnswer.No -> error(answer.reason)
+            is HomeAnswer.Ok -> {
+                val state = if (answer.value.starting) repository.awaitStart(screen.id, screen.name) else answer.value
+                if (state == null || !state.playing) {
+                    error(state?.let { repository.troubleLine(it) } ?: "${screen.name} did not show it")
+                }
+            }
+        }
+    }
+
     fun stop(screen: ScreenTarget) {
         Diag.log("phone-media", "dewidebug stopped showing photos on screen ${screen.name} (${screen.id})")
-        controller.clearScreen(screen.id)
+        if (isDevice(screen)) {
+            devices?.command(screen.id, TargetAction.STOP)
+        } else {
+            controller.clearScreen(screen.id)
+        }
     }
+}
+
+internal fun screensWithDevices(screens: ScreenTargets, offered: List<PlayOnOption>): ScreenTargets {
+    val shown = offered.filter { !it.isPhone && it.target.kind.hasPicture }
+        .map { ScreenTarget(it.id, it.target.label) }
+    return screens.copy(present = screens.present + shown)
 }
 
 internal data class ScreenMirror(
@@ -75,7 +112,9 @@ internal fun rememberScreenMirror(
     pager: PagerState,
 ): ScreenMirror {
     val resources = LocalResources.current
-    val targets by screens.targets.collectAsStateWithLifecycle()
+    val ownScreens by screens.targets.collectAsStateWithLifecycle()
+    val offered by (screens.options ?: MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
+    val targets = screensWithDevices(ownScreens, offered)
     var showingId by rememberSaveable { mutableStateOf<String?>(null) }
     val showingOn = targets.present.firstOrNull { it.id == showingId }
     LaunchedEffect(showingId, showingOn == null) {

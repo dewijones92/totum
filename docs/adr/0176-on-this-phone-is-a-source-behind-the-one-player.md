@@ -53,6 +53,11 @@ have no home in Totum at all.
   menu does not offer Play on…, and Send to… says so on the progress strip. Casting from the phone itself (a Chromecast the
   phone drives) already serves a local file the way it serves a download and is unchanged. Serving the file from the phone
   to the Pi is the way to lift this and is owed (see Not built).
+  **Amended 2026-12-04 ([ADR 215](0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md)):
+  the Pi exception is lifted while the phone is on the home Wi-Fi.** The three gates (`take`, `SendToTarget.send`,
+  `PlayOnSheetAction.canPlayOnADevice`) no longer refuse a phone file; the phone serves it at a keyed address and the Pi
+  fetches it. Away from home the play is refused with "📱 Only while this phone is on your home Wi-Fi" and plays here. No
+  Download and no Add to group stand.
 
 ### Permissions: in context, never at launch
 
@@ -88,7 +93,9 @@ have no home in Totum at all.
     32.
   - *Not covered:* the Pi's browser targets and Chromecast/LG targets cannot show a photo (the Pi's page and deck have no
     picture item, and a Chromecast needs an image `MediaItem` through `TotumCastConverter`); both would need a Pi deploy and
-    a TV to prove. A TV is reached today through its own browser opening the phone's screen page.
+    a TV to prove. A TV is reached today through its own browser opening the phone's screen page. **Superseded
+    2026-12-04 by [ADR 215](0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md):**
+    the deck has a still item, a Chromecast loads it as `image/jpeg` and a browser target shows it from the phone's address.
 
 ### Google Photos: pick, then copy onto the phone
 

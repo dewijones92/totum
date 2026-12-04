@@ -211,7 +211,7 @@
     document.getElementById('wait').style.display = 'none';
     const given = new URL(command.url);
     picture.onerror = () => { lastError = 'the picture did not load'; };
-    picture.src = location.origin + given.pathname + given.search;
+    picture.src = command.direct ? command.url : location.origin + given.pathname + given.search;
     photo.classList.add('on');
     say('🖼️ ' + (command.title || 'A picture from Totum'));
   }

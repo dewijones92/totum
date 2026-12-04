@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.data.targets.StillPictures
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetCaptions
@@ -37,6 +38,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
@@ -100,6 +102,8 @@ internal class TargetDeck(
     private var captionChoice = CaptionChoice()
     private var drops = 0
     private var startedAtMs = 0L
+
+    private var stillTold = false
     private var linkMisses = 0
     private var linkUnknowns = 0
     private val unknownLooks = LogOnChange("targets")
@@ -189,7 +193,9 @@ internal class TargetDeck(
 
     private fun playableHere(request: TargetQueueRequest): Pair<List<PlayableItem>, String?> {
         val asked = request.playables(random, target.id)
-        val refusals = asked.mapNotNull { item -> player.refuses(item)?.let { item to it } }
+        val refusals = asked.mapNotNull { item ->
+            (StillPictures.refusal(target.kind, item) ?: player.refuses(item))?.let { item to it }
+        }
         if (refusals.isNotEmpty()) {
             Diag.warn(
                 "targets",
@@ -788,7 +794,10 @@ internal class TargetDeck(
         val probe = probeHeldLink()
         if (!lock.tryLock()) return
         try {
-            if (heldLinkStillThereLocked(probe)) watchLocked()
+            if (heldLinkStillThereLocked(probe)) {
+                watchLocked()
+                dwellLocked()
+            }
         } finally {
             lock.unlock()
         }
@@ -860,8 +869,34 @@ internal class TargetDeck(
         return false
     }
 
+    private suspend fun dwellLocked() {
+        if (!playing || starting) return
+        val entry = queue.current ?: return
+        if (!entry.item.isStill) return
+        val shownMs = clock() - startedAtMs
+        val hasNext = queue.currentIndex + 1 in queue.entries.indices
+        if (!hasNext) {
+            if (!stillTold) {
+                stillTold = true
+                Diag.log(
+                    "targets",
+                    "dewidebug ${target.id}: ${entry.item.item.title} is the last photo, so it stays up until " +
+                        "Stop [shownMs=$shownMs]",
+                )
+            }
+            return
+        }
+        if (shownMs < StillPictures.DWELL_MS) return
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: ${entry.item.item.title} has been up ${shownMs}ms (dwell " +
+                "${StillPictures.DWELL_MS}ms) and another item is queued, moving on",
+        )
+        endedLocked(false, true)
+    }
+
     private fun watchLocked() {
-        if (!playing || starting) {
+        if (!playing || starting || queue.current?.item?.isStill == true) {
             lastSeenMs = null
             pictureJudge.reset()
             return
@@ -1080,8 +1115,10 @@ internal class TargetDeck(
                     item.item.title,
                     stream.cast,
                     item.item.id.value,
+                    item.isStill,
                 ),
             )
+            stillTold = false
             playMs += clock() - playBegan
             playing = true
             ended = false
