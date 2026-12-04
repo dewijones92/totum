@@ -22,6 +22,7 @@ import json
 import os
 import sqlite3
 import uuid
+import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +48,12 @@ MAX_BODY_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_MB = int(os.environ.get("CRASHLOG_MAX_TOTAL_MB", "512"))
 
 STATE_REPORT_HEADER = "x-totum-report-id"
+
+# A phone names each post (its pending file's name) so a repeat of one whose reply was lost on a
+# bad link is answered with the id it already got, instead of being stored a second time.
+POST_KEY_HEADER = "x-totum-report-key"
+POST_KEY = re.compile(r"[A-Za-z0-9._-]{1,128}")
+POST_KEY_KEEP_DAYS = 30
 STATE_BUDGET_BYTES = states.BUDGET_BYTES
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -127,10 +134,48 @@ def _init_storage() -> None:
             """
         )
         connection.execute("CREATE INDEX IF NOT EXISTS findings_report ON findings(report_id)")
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS post_keys (
+                scope       TEXT NOT NULL,
+                key         TEXT NOT NULL,
+                result      TEXT NOT NULL,
+                created_at  TEXT NOT NULL,
+                PRIMARY KEY (scope, key)
+            )
+            """
+        )
         connection.commit()
 
 
 _init_storage()
+
+
+def _post_key(request: Request) -> str | None:
+    value = (request.headers.get(POST_KEY_HEADER) or "").strip()
+    return value if POST_KEY.fullmatch(value) else None
+
+
+def _remembered(scope: str, key: str | None) -> str | None:
+    if key is None:
+        return None
+    with closing(_connect()) as connection:
+        row = connection.execute("SELECT result FROM post_keys WHERE scope = ? AND key = ?", (scope, key)).fetchone()
+    return row["result"] if row else None
+
+
+def _remember(scope: str, key: str | None, result: str) -> None:
+    if key is None:
+        return
+    now = datetime.now(timezone.utc)
+    cutoff = datetime.fromtimestamp(now.timestamp() - POST_KEY_KEEP_DAYS * 86400, timezone.utc).isoformat()
+    with closing(_connect()) as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO post_keys (scope, key, result, created_at) VALUES (?,?,?,?)",
+            (scope, key, result, now.isoformat()),
+        )
+        connection.execute("DELETE FROM post_keys WHERE created_at < ?", (cutoff,))
+        connection.commit()
 
 
 def _dig(payload: Any, *keys: str) -> str | None:
@@ -357,6 +402,28 @@ async def ingest(request: Request) -> JSONResponse:
     body = await request.body()
     if len(body) > MAX_BODY_BYTES:
         body = body[:MAX_BODY_BYTES]
+    return _store_report(body, _post_key(request))
+
+
+@app.post("/ingest/gz")
+async def ingest_gz(request: Request) -> JSONResponse:
+    """The same as /ingest for a gzipped body, which is a tenth of the size on a weak link."""
+    packed = await request.body()
+    unpacker = zlib.decompressobj(wbits=31)
+    try:
+        body = unpacker.decompress(packed, MAX_BODY_BYTES)
+        complete = unpacker.eof or len(body) >= MAX_BODY_BYTES
+    except zlib.error as error:
+        print(f"dewidebug ingest: refused {len(packed)} bytes at /ingest/gz: not gzip ({error})", flush=True)
+        return JSONResponse({"refused": "not gzip"}, status_code=400)
+    if not complete:
+        print(f"dewidebug ingest: refused {len(packed)} bytes at /ingest/gz: the gzip stream is cut short", flush=True)
+        return JSONResponse({"refused": "gzip stream cut short"}, status_code=400)
+    print(f"dewidebug ingest: /ingest/gz unpacked {len(packed)} bytes to {len(body)}", flush=True)
+    return _store_report(body, _post_key(request))
+
+
+def _store_report(body: bytes, key: str | None) -> JSONResponse:
     try:
         announced = json.loads(body.decode("utf-8", errors="replace"))
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -364,6 +431,14 @@ async def ingest(request: Request) -> JSONResponse:
     if isinstance(announced, dict) and announced.get("kind") == "screen":
         kept = remember_screen(announced)
         return JSONResponse({"screen": "kept" if kept else "refused"}, status_code=202 if kept else 400)
+
+    earlier = _remembered("report", key)
+    if earlier is not None:
+        print(
+            f"dewidebug ingest: key {key} was already stored as {earlier}; this {len(body)} byte repeat is not stored again",
+            flush=True,
+        )
+        return JSONResponse({"id": earlier, "duplicate": True}, status_code=202)
 
     now = datetime.now(timezone.utc)
     report_id = f"{now.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}"
@@ -407,6 +482,7 @@ async def ingest(request: Request) -> JSONResponse:
             ),
         )
         connection.commit()
+    _remember("report", key, report_id)
     _prune()
     _sweep_states("a report arrived")
     # The app must never block or retry on our response body; a bare id is plenty.
@@ -420,11 +496,17 @@ async def ingest_state(request: Request, report: str | None = Query(default=None
     report_id = (request.headers.get(STATE_REPORT_HEADER) or report or "").strip() or None
     if report_id is not None:
         return _ingest_linked_state(report_id, body)
+    key = _post_key(request)
+    earlier = _remembered("state", key)
+    if earlier is not None:
+        print(f"dewidebug state: key {key} was already stored as {earlier}; this {len(body)} byte repeat is not kept", flush=True)
+        return JSONResponse({"state": earlier, "duplicate": True}, status_code=200)
     try:
         saved = states.save(STATES_DIR, body, datetime.now(timezone.utc))
     except states.Refused as refusal:
         print(f"dewidebug state: refused {len(body)} bytes: {refusal}", flush=True)
         return JSONResponse({"refused": str(refusal)}, status_code=400)
+    _remember("state", key, saved.name)
     print(
         f"dewidebug state: kept {saved.name} ({len(body)} bytes) with no report id; "
         f"{len(states.listing(STATES_DIR))} held",
