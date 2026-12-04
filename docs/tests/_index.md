@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Testing
@@ -169,6 +169,7 @@ named in the todos.
 | yt-dlp `BridgeJson` | JVM unit | `:lib:ytdlp` — the parser is platform-neutral and lives beside the API, not with the Chaquopy engine (this row said `:lib:ytdlp-chaquopy` until 2026-08-19) |
 | yt-dlp's notes reaching EVERY front end | JVM unit | `:lib:ytdlp` `EveryFrontEndHearsTheNotesTest` — reported where the contract is parsed, so the CLI cannot silently lose them |
 | The bridge's JSON envelope, success and failure | python | `lib/ytdlp-chaquopy/src/test/python` `FailedExtractionNotesTest` — imports the real bridge against a stub yt-dlp; a failed extraction used to bin the warnings explaining it |
+| A cleared cache directory or a Python error never crashes the app (report 20261203T212037, ADR 189 amendment) | python + JVM unit | `lib/ytdlp-chaquopy/src/test/python` `TempDirTest` (the bridge re-creates `TMPDIR` before all eight entry points, also when `tempfile` had cached it; one log line per occurrence, to the sink or stderr; an unmakeable directory is logged and never raised; seen failing with `FileNotFoundError: No usable temporary directory found`); `:lib:ytdlp-chaquopy` `FaultSafeBridgeTest` (a `PyException` becomes a failure value and a `dewidebug` warning; a Kotlin bug and a cancellation still escape); `:lib:ytdlp` `BridgeFaultTest` (the envelope reads as a failed download, extraction, search, channel, solve and warm-up, survives quotes and newlines, is cut, and is worded so it is retried); `:core:data` `EngineDownloadStrategyTest` (an engine that throws ends the download `Failed` with an emoji-led reason, keeps earlier progress, leaves no work directory, is retryable, and a cancellation stays one; seen failing with the exception escaping). Not run on a phone: the `BridgeLog` callback across Chaquopy's proxying |
 | Ending playback in a test fake is never a silent no-op | JVM unit | `:core:playback` `EndingNothingIsATestBugTest` — a swallowed signal is indistinguishable from a product bug |
 | The `/player` ladder keeping your audio track | JVM unit | `:app` `ASecondOpinionRungKeepsYourTrackTest` — the rule lived on the yt-dlp ladder only, so the degraded path served the wrong language |
 | Room DAOs / stores | instrumented | `:core:database` |

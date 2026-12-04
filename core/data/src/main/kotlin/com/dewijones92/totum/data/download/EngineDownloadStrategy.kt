@@ -6,8 +6,11 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.YtDlpEngine
+import com.dewijones92.totum.ytdlp.bridge.faultSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
@@ -68,7 +71,11 @@ public class EngineDownloadStrategy(
                 formatId = selector,
                 sponsorBlockCategories = sponsorBlockCategories,
             )
-            engine.download(request).collect { event ->
+            var fault: Throwable? = null
+            engine.download(request).catch { error ->
+                if (error is CancellationException) throw error
+                fault = error
+            }.collect { event ->
                 when (event) {
                     is DownloadEvent.Started -> emit(DownloadState.Downloading(0, null))
                     is DownloadEvent.Progress -> emit(progress(event))
@@ -90,10 +97,23 @@ public class EngineDownloadStrategy(
                     is DownloadEvent.Failed -> emit(DownloadState.Failed(event.reason.toString()))
                 }
             }
+            fault?.let { error ->
+                Diag.warn(
+                    "download",
+                    "dewidebug ${item.item.id.value} the yt-dlp engine threw instead of reporting a failure, " +
+                        "so the download is marked failed [audioOnly=$audioOnly maxHeight=$maxHeight]",
+                    error,
+                )
+                emit(DownloadState.Failed(faultReason(error)))
+            }
         } finally {
             work.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun faultReason(error: Throwable): String =
+        "❌ The downloader hit an internal error and stopped this download (${faultSummary(error)})"
+            .take(FAULT_REASON_CHARS)
 
     private fun progress(event: DownloadEvent.Progress): DownloadState.Downloading {
         // yt-dlp's total can lag behind bytes for estimates; drop it rather than
@@ -129,5 +149,6 @@ public class EngineDownloadStrategy(
     public companion object {
         /** Best audio-only stream, no merge needed — small and quick. */
         private const val BEST_AUDIO = "ba/b"
+        private const val FAULT_REASON_CHARS = 300
     }
 }

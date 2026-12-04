@@ -2,7 +2,7 @@
 title: An adapter owns transport only; policy is shared and pinned by the contract suite
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-04
 ---
 
 # 189. An adapter owns transport only; policy is shared and pinned by the contract suite
@@ -124,6 +124,37 @@ On a laptop one warm solve is 255 ms: 25 ms to read the preprocessed player, 16 
 210 ms for node to start, parse the 4.4 MB player and run. yt-dlp's node provider starts a new node per solve, so this
 stays. The phone's equivalent (a kept V8 isolate, ADR 12) has no Pi counterpart yet; a persistent node solver would
 remove it, and is a separate decision.
+
+## Amendment, 4 Dec 2026: the temp directory and Python faults
+
+Report `20261203T212037-3f4ae8cd` (Dewi's phone, 3 Dec ~19:00, busy downloading): the app died on an uncaught
+`PyException`. yt-dlp's `_check_formats` called `tempfile.NamedTemporaryFile`, `tempfile.gettempdir` found no usable
+directory because Chaquopy's `cache/chaquopy/tmp` (its `TMPDIR`) was gone, the exception left `download` through
+`PyObject.callAttr`, and nothing between there and the coroutine's job caught it. Android may empty an app's cache at
+any time, and on Android nothing else (`/tmp`, the working directory) is usable. Three layers, each one place:
+
+1. **Policy, in the bridge.** `ensure_temp_dir()` in `totum_ytdlp.py` makes sure `tempfile.tempdir` (when `tempfile` has
+   already cached one) or `TMPDIR` exists, and the `_entry` decorator runs it before `extract`, `search`, `channel`,
+   `download`, `solve_n`, `solve_sig`, `prepare_player` and `warm_up`, so the phone, the Pi's workers and the CLI all
+   get it. It logs `dewidebug tempdir missing, re-created <path>` once per occurrence, and, if the directory cannot be
+   made, `dewidebug tempdir missing and could not be re-created …` (the first time, then every 50th). The line goes to
+   the adapter's `BridgeLog` (the phone writes it to `Diag`, so it is in the report) or to stderr where there is none.
+2. **One shared wrapper in the adapter.** Every `callAttr` that returns an answer in `ChaquopyYtDlpEngine` goes through
+   `FaultSafeBridge`; a `PyException` is logged (`dewidebug python error in <function> …`, counted as
+   `engine.pythonErrors`) and handed back as the bridge's own failure envelope (`bridgeFaultJson`, `:lib:ytdlp`), so a
+   download is `Failed`, an extraction a failure, a solve an empty answer, never a thrown exception. The one-off
+   `configure_*` and bootstrap calls inside the lazy set-up are not wrapped: they run once, and a failure there should
+   throw and be retried by the next call rather than leave the engine looking configured.
+3. **The consumer never trusts an engine not to throw.** `EngineDownloadStrategy` ends the download with
+   `DownloadState.Failed("❌ The downloader hit an internal error and stopped this download (<Class>: <message>)")` for
+   any exception from `engine.download` (not a cancellation), and logs it. The text names none of the words
+   `isPermanent` or `isRefusal` match, so the transient-retry path tries it again.
+
+`YtDlpEngineContract` is not extended: its engines are real, and no request makes a real engine raise a Python error
+on demand. The guard is a unit test at each layer instead: `TempDirTest` (the bridge, seen failing with the report's own
+`FileNotFoundError: No usable temporary directory found`), `FaultSafeBridgeTest` and `BridgeFaultTest` (the envelope and
+its parsers), and `EngineDownloadStrategyTest` (an engine that throws, seen failing with the exception escaping).
+Not run on a phone: the log sink crossing Chaquopy's Java proxying (`BridgeLog`, kept in `consumer-rules.pro` for R8).
 
 ## Consequences
 
