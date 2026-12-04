@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-11-06
+updated: 2026-12-04
 ---
 
 # Download notifications
@@ -33,6 +33,12 @@ Each notification now says what moves and where, with the same words as every ro
 "⬇️ Web → 📱 Phone · 45% · 90 MB of 158.2 MB", or "📥 🏠 Pi → 📱 Phone · …" when the copy comes from the Pi (decided
 by whether the Pi has a finished job for it); the summary titles say "⬇️ Downloading 3 items to 📱 Phone" and
 "✅ Downloaded to 📱 Phone". See [downloads at home](downloads-at-home.md).
+
+## A paused download says why (2026-12-04)
+
+A download waiting for signal or Wi-Fi, or for its next attempt, stays a running notification with the same wording as its
+row ("⏸️ Waiting for signal · 40 MB kept", "📶 Waiting for Wi-Fi", "⏳ Trying again in 4 minutes") and is never posted as
+failed; a network failure is a pause, not a result. ADR 212.
 
 ## The one design decision worth defending
 
