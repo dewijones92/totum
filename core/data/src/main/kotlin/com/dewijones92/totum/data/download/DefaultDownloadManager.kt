@@ -10,33 +10,23 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.cause
-import com.dewijones92.totum.domain.isPaused
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -62,21 +52,13 @@ public class DefaultDownloadManager(
     private val clockMs: () -> Long = System::currentTimeMillis,
 ) : DownloadManager {
 
-    private val slots = Semaphore(MAX_AT_ONCE)
-
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
 
-    private val policy = RetryPolicy()
-
-    private val phases = MutableStateFlow<Map<MediaItemId, DownloadPhase>>(emptyMap())
-
-    private val plans = MutableStateFlow<Map<MediaItemId, RetryPlan>>(emptyMap())
-
-    private val waitingForSlot = LinkedHashMap<MediaItemId, Long>()
+    private val phases = DownloadPhases(clockMs)
 
     private val markedAutomatic: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
 
-    override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = plans.asStateFlow()
+    override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = phases.plans
 
     override fun markAutomatic(id: MediaItemId) {
         markedAutomatic += id
@@ -90,11 +72,7 @@ public class DefaultDownloadManager(
 
     override fun events(): Flow<DownloadEvent> = _events.asSharedFlow()
 
-    private sealed interface Attempt {
-        data object Finished : Attempt
-
-        data class Failed(val failure: DownloadState.Failed, val bytesKept: Long, val totalBytes: Long?) : Attempt
-    }
+    private val retryLoop = DownloadRetryLoop(phases, connectivity, automaticMayUse, clockMs) { _events.tryEmit(it) }
 
     private suspend fun fetchIn(
         item: PlayableItem,
@@ -113,7 +91,7 @@ public class DefaultDownloadManager(
             if (state is DownloadState.Downloading) {
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
-                if (state.downloadedBytes > 0) clearPhase(media.id)
+                if (state.downloadedBytes > 0) phases.clear(media.id)
                 val now = nowMs()
                 if (lastProgressAt != Long.MIN_VALUE && now - lastProgressAt < PROGRESS_WRITE_EVERY_MS) {
                     heldBack++
@@ -179,14 +157,14 @@ public class DefaultDownloadManager(
     }
 
     override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> =
-        combine(store.observeAll(), phases) { states, phase ->
+        combine(store.observeAll(), phases.byItem) { states, phase ->
             if (phase.isEmpty()) states else states.mapValues { (id, state) -> state.withPhase(phase[id]) }
         }
 
     override fun observeDownloaded(): Flow<List<DownloadedMedia>> = store.observeDownloaded()
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
-        combine(store.observeRecords(), phases) { rows, phase ->
+        combine(store.observeRecords(), phases.byItem) { rows, phase ->
             if (phase.isEmpty()) rows else rows.map { it.copy(state = it.state.withPhase(phase[it.item.item.id])) }
         }
 
@@ -195,12 +173,6 @@ public class DefaultDownloadManager(
 
     private fun DownloadState.withPhase(phase: DownloadPhase?): DownloadState =
         if (this is DownloadState.Downloading && phase != null) copy(phase = phase) else this
-
-    private fun setPhase(id: MediaItemId, phase: DownloadPhase) = phases.update { it + (id to phase) }
-
-    private fun clearPhase(id: MediaItemId) {
-        if (id in phases.value) phases.update { it - id }
-    }
 
     /**
      * The coroutine fetching each item, so it can be stopped.
@@ -359,15 +331,15 @@ public class DefaultDownloadManager(
             "start audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"} ${media.title}" +
                 (kept?.let { " (replacing the ${it.word} copy, kept until this lands)" } ?: ""),
         )
-        setPhase(media.id, DownloadPhase.LookingUp(clockMs()))
+        phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
         val job = scope.launch {
             try {
                 carryOn(item, media, target, audioOnly, maxHeight, origin)
             } finally {
                 withContext(NonCancellable) {
-                    dequeue(media.id)
-                    clearPhase(media.id)
-                    if (media.id in plans.value) plans.update { it - media.id }
+                    phases.dequeue(media.id)
+                    phases.clear(media.id)
+                    phases.dropPlan(media.id)
                 }
             }
         }
@@ -390,96 +362,11 @@ public class DefaultDownloadManager(
         maxHeight: Int?,
         origin: DownloadOrigin,
     ) {
-        val tally = AttemptTally()
-        var kept = 0L
-        var first = true
-        while (true) {
-            if (!first || origin == DownloadOrigin.AUTOMATIC) awaitUsable(media, origin, kept)
-            first = false
-            val attempt = withSlot(media) { fetchIn(item, media, target, audioOnly, maxHeight) }
-            val failed = attempt as? Attempt.Failed ?: return landed(media, tally)
-            kept = failed.bytesKept
-            when (val next = policy.decide(failed.failure, connectivity.now().online, tally)) {
-                is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
-                is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
-                is RetryDecision.GiveUp -> return giveUp(item, media, audioOnly, failed, tally, next)
-            }
-        }
+        val failed = retryLoop.run(media, origin) { fetchIn(item, media, target, audioOnly, maxHeight) } ?: return
+        giveUp(item, media, audioOnly, failed)
     }
 
-    private fun landed(media: MediaItem, tally: AttemptTally) {
-        if (tally.withNetwork + tally.other + tally.pausedForSignal > 0) {
-            Diag.log(
-                "download",
-                "dewidebug \"${media.title}\" landed after ${describe(tally)}",
-            )
-        }
-    }
-
-    private fun describe(tally: AttemptTally): String =
-        "${tally.withNetwork} network-trouble retries and ${tally.other} other retries made with a connection, " +
-            "${tally.pausedForSignal} pauses with no signal (those do not count)"
-
-    private fun announce(media: MediaItem, kept: Long, total: Long?, phase: DownloadPhase) {
-        _events.tryEmit(
-            DownloadEvent(media, DownloadState.Downloading(kept, total?.takeIf { it >= kept }, phase)),
-        )
-    }
-
-    private fun pausedForSignal(
-        media: MediaItem,
-        failed: Attempt.Failed,
-        tally: AttemptTally,
-        next: RetryDecision.PauseForSignal,
-    ) {
-        Diag.log(
-            "download",
-            "dewidebug \"${media.title}\" paused, not failed: there is no usable connection " +
-                "(pause ${next.pauses}; cause=${failed.failure.cause}; holding ${failed.bytesKept}B of " +
-                "${failed.totalBytes ?: "an unknown total"}; ${describe(tally)}; " +
-                "reason ${failed.failure.reason.take(REASON_CHARS)})",
-        )
-        val phase = DownloadPhase.WaitingForSignal(clockMs(), failed.bytesKept)
-        setPhase(media.id, phase)
-        announce(media, failed.bytesKept, failed.totalBytes, phase)
-    }
-
-    private suspend fun waitThenRetry(
-        media: MediaItem,
-        failed: Attempt.Failed,
-        tally: AttemptTally,
-        next: RetryDecision.WaitThenRetry,
-    ) {
-        val atMs = clockMs() + next.delayMs
-        Diag.log(
-            "download",
-            "dewidebug \"${media.title}\" will retry in ${next.delayMs / MS_PER_S}s " +
-                "(try ${next.attempt} of ${next.of} before the long wait; cause=${failed.failure.cause}; " +
-                "holding ${failed.bytesKept}B of ${failed.totalBytes ?: "an unknown total"}; ${describe(tally)}; " +
-                "reason ${failed.failure.reason.take(REASON_CHARS)})",
-        )
-        val phase = DownloadPhase.RetryingIn(next.attempt, atMs, failed.bytesKept, failed.failure.reason)
-        setPhase(media.id, phase)
-        plans.update { it + (media.id to RetryPlan(next.attempt, next.of, atMs)) }
-        announce(media, failed.bytesKept, failed.totalBytes, phase)
-        delay(next.delayMs)
-        plans.update { it - media.id }
-    }
-
-    @Suppress("LongParameterList")
-    private suspend fun giveUp(
-        item: PlayableItem,
-        media: MediaItem,
-        audioOnly: Boolean,
-        failed: Attempt.Failed,
-        tally: AttemptTally,
-        next: RetryDecision.GiveUp,
-    ) {
-        Diag.warn(
-            "download",
-            "dewidebug \"${media.title}\" failed for good: ${next.why} (cause=${failed.failure.cause}; " +
-                "holding ${failed.bytesKept}B; ${describe(tally)}; reason ${failed.failure.reason.take(REASON_CHARS)})",
-        )
+    private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
         if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
             File(downloadDir, media.id.fileName()).let {
                 it.partialDownload().delete()
@@ -488,81 +375,6 @@ public class DefaultDownloadManager(
         }
         store.put(item, failed.failure, audioOnly)
         _events.tryEmit(DownloadEvent(media, failed.failure))
-    }
-
-    private suspend fun <T> withSlot(media: MediaItem, block: suspend () -> T): T {
-        val queued = slots.availablePermits == 0
-        if (queued) {
-            val ahead = enqueue(media.id)
-            Diag.log(
-                "download",
-                "waiting for a free slot: ${media.title} ($ahead ahead of it; at most $MAX_AT_ONCE at once)",
-            )
-        }
-        try {
-            return slots.withPermit {
-                dequeue(media.id)
-                setPhase(media.id, DownloadPhase.LookingUp(clockMs()))
-                block()
-            }
-        } finally {
-            dequeue(media.id)
-        }
-    }
-
-    private fun enqueue(id: MediaItemId): Int = synchronized(waitingForSlot) {
-        waitingForSlot[id] = clockMs()
-        publishQueue()
-        waitingForSlot.size - 1
-    }
-
-    private fun dequeue(id: MediaItemId) = synchronized(waitingForSlot) {
-        if (waitingForSlot.remove(id) != null) publishQueue()
-    }
-
-    private fun publishQueue() {
-        val queue = waitingForSlot.entries.withIndex().associate { (index, entry) ->
-            entry.key to DownloadPhase.WaitingForSlot(index, entry.value)
-        }
-        phases.update { current -> current.filterValues { it !is DownloadPhase.WaitingForSlot } + queue }
-    }
-
-    private suspend fun awaitUsable(media: MediaItem, origin: DownloadOrigin, kept: Long) {
-        val since = clockMs()
-        var announced: DownloadPhase? = null
-        while (true) {
-            val signal = connectivity.now()
-            val phase = when {
-                !signal.online -> DownloadPhase.WaitingForSignal(since, kept)
-                origin == DownloadOrigin.AUTOMATIC && !automaticMayUse(signal) ->
-                    DownloadPhase.WaitingForWifi(since, kept)
-                else -> break
-            }
-            if (phase != announced) {
-                announced = phase
-                setPhase(media.id, phase)
-                val waitingFor = if (phase is DownloadPhase.WaitingForWifi) {
-                    "Wi-Fi (automatic download, Wi-Fi only is on)"
-                } else {
-                    "signal"
-                }
-                Diag.log(
-                    "download",
-                    "dewidebug \"${media.title}\" is waiting for $waitingFor" +
-                        " [online=${signal.online} metered=${signal.metered} origin=$origin holding ${kept}B]",
-                )
-            }
-            withTimeoutOrNull(RECHECK_MS) { connectivity.changes().firstOrNull { it != signal } ?: awaitCancellation() }
-        }
-        if (announced != null) {
-            Diag.log(
-                "download",
-                "dewidebug \"${media.title}\" can go on: a usable connection is back after " +
-                    "${(clockMs() - since) / MS_PER_S}s, " +
-                    "resuming from ${kept}B",
-            )
-            delay(RESUME_SETTLE_MS)
-        }
     }
 
     private fun settledUpgrade(media: MediaItem, state: DownloadState): Pair<DownloadState, Boolean?> {
@@ -670,7 +482,7 @@ public class DefaultDownloadManager(
             "download",
             "retry audioOnly=${request.audioOnly} maxHeight=${height ?: "best"} ${request.item.item.title}"
         )
-        if (phases.value[id]?.isPaused == true) stopWaiting(id)
+        if (phases.isPaused(id)) stopWaiting(id)
         // Cleared first, or `download` sees a record and decides the request is already satisfied.
         store.remove(id)
         download(request.item, request.audioOnly, height)
@@ -801,11 +613,6 @@ public enum class Adopted { STORED, BUSY, FULLER_COPY_KEPT }
 
 private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
 private const val PROGRESS_WRITE_EVERY_MS = 1_000L
-private const val RECHECK_MS = 30_000L
-private const val RESUME_SETTLE_MS = 2_000L
-private const val MS_PER_S = 1_000L
-private const val REASON_CHARS = 120
-private const val MAX_AT_ONCE = 4
 private const val MAX_RESUMES = 2
 private const val UPGRADE_SUFFIX = ".upgrade.media"
 private const val INCOMING_SUFFIX = ".incoming.part"
