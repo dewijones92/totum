@@ -108,6 +108,14 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   inaudible sound to its sink about once a minute while nothing plays (`TOTUM_SPEAKERS_KEEP_AWAKE_SIGNAL=silence|noise`).
   The remote panel says "🟢 Kept awake", "⏳ … reconnecting…" or "💤 … outside its hours". Unnamed speakers, the soundbar
   included, are untouched. Built and unit-tested 2026-11-13; **not yet seen on the real Soundmic**.
+- **A speaker's sink is checked before it plays and while it plays** ([ADR 214](../adr/0214-a-speaker-play-checks-its-sink-first-and-a-sink-that-goes-is-a-lost-speaker.md),
+  2026-12-04, built and unit-tested, **not yet seen on the real LG bar**). A PLAY, skip or jump on a speaker the deck holds
+  first asks whether the pulse sink (`bluez_sink.<MAC>.a2dp_sink`) is still there; if the bar slept and dropped it, the deck
+  relinks, waits for the sink and starts mpv at the saved place instead of unpausing a player that writes into nothing. A
+  playing speaker whose sink is missing on two looks in a row (5 s apart) is shown as lost ("🔌 … was switched off or went
+  out of range"), never as playing. If mpv cannot open the audio output within 15 s of a start, the deck relinks and starts
+  the item once more. Logs: `[targets] dewidebug … is GONE (no sink)`, `… the link's sink is not there [missing looks …]`,
+  `… could not open its audio output … starting it once more`; mpv's end line carries `audioOutputFailed=`.
 - **A sleep timer on a target** ([ADR 166](../adr/0166-the-sleep-timer-fades-by-how-loud-it-sounds-on-the-phone-and-on-a-target.md)).
   On a selected target's page, beside Repeat, the same sleep tile as the player's: after this item, the end of the group,
   or 5 to 60 minutes; tapping it while armed cancels. The timer runs on the Pi (it survives the phone going to sleep): it
@@ -243,6 +251,12 @@ not either); playback speed on a target; the phone's silence mode and speech gat
 Not seen on a real TV or speaker yet: the manifest, the relayed picture, the Pi's segments, live on a TV and on mpv.
 
 ## Tests
+
+ADR 214 (2026-12-04): `TargetDeckSpeakerLinkTest` (a link double that says connected while its sink is missing: a play after a
+pause relinks and restarts at the place, leaves a present sink alone, says not connected when the speaker will not return; a
+sink missing twice while playing is lost, once is not; the audio-output retry happens once, not for another failure, not long
+after the start), `MpvPlayerTest` (`audioOutputFailed` only for the audio-driver error), `BluezTest` (`present` is the sink);
+the deck tests and the audio-output flag were seen failing against the old code.
 
 ADR 213 (2026-12-04): `TargetDeckResilienceTest` (an item ending when the next start throws, a throwing `onEnded`, `onLost` or look-ahead
 leaving the server scope alive, a sound change from the saved place, a cancelled start staying a cancellation) and the kept-aside
