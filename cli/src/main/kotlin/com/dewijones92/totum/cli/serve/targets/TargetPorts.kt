@@ -60,6 +60,12 @@ internal interface TargetPlayer {
     fun refuses(item: PlayableItem): String? = plays.refusal(item)
 }
 
+internal sealed interface LinkPresence {
+    data object Present : LinkPresence
+    data object Gone : LinkPresence
+    data class Unknown(val why: String) : LinkPresence
+}
+
 internal interface TargetLink {
     suspend fun connect(): String?
     suspend fun release()
@@ -76,7 +82,7 @@ internal interface TargetLink {
 
     suspend fun look() = Unit
 
-    suspend fun present(): Boolean = true
+    suspend fun presence(): LinkPresence = LinkPresence.Present
 }
 
 internal fun interface TargetSounds {
@@ -163,11 +169,11 @@ internal object TroubleWords {
         title: String?,
         kind: TargetKind? = null,
     ): String = when (trouble.kind) {
-        TroubleKind.NOT_CONNECTED -> "📶 Couldn't reach $label: it isn't connected (off or out of range)"
+        TroubleKind.NOT_CONNECTED -> notConnected(label, kind)
         TroubleKind.SWITCH_ON -> "🔌 Switch $label on, then try again"
         TroubleKind.SWITCHED_OFF -> when (kind) {
             TargetKind.BROWSER -> "🖥️ $label was closed"
-            TargetKind.SPEAKER -> "🔌 $label was switched off or went out of range"
+            TargetKind.SPEAKER -> speakerUnreachable(label)
             else -> "📺 $label was switched off"
         }
         TroubleKind.WONT_WAKE -> wontWake(label, trouble)
@@ -176,6 +182,18 @@ internal object TroubleWords {
             "⏳ YouTube is refusing the Pi for now; try again around ${clockOf(trouble.untilMs)}"
         TroubleKind.STALLED -> "⚠️ ${title ?: "It"} has stopped moving on $label"
     }
+
+    fun lostWhilePlaying(kind: TargetKind): TroubleKind =
+        if (kind == TargetKind.SPEAKER) TroubleKind.NOT_CONNECTED else TroubleKind.SWITCHED_OFF
+
+    private fun notConnected(label: String, kind: TargetKind?): String =
+        if (kind == TargetKind.SPEAKER) {
+            speakerUnreachable(label)
+        } else {
+            "📶 Couldn't reach $label: it isn't connected (off or out of range)"
+        }
+
+    private fun speakerUnreachable(label: String): String = "📶 Couldn't reach $label: it's off or out of range"
 
     private fun wontWake(label: String, trouble: TargetTrouble): String =
         trouble.reason ?: "❌ $label didn't wake: check 'Turn on via Wi-Fi' in its settings"

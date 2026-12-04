@@ -250,13 +250,13 @@ class UrlsTest(unittest.TestCase):
         slow["starting"] = True
         totum.queue_answer = slow
         failed = target(SOUNDBAR, [{"item": JAZZ["item"], "addedBy": HA}], 0, False,
-                        problem="📶 Couldn't reach soundbar: it isn't connected (off or out of range)")
+                        problem="📶 Couldn't reach soundbar: it's off or out of range")
         totum.after_queue = targets(failed, target(SOUNDMIC))
 
         adapter.handle("/play/jazz", {})
         adapter.run_pending()
 
-        self.assertIn("isn't connected", adapter.last_error)
+        self.assertIn("off or out of range", adapter.last_error)
 
     def test_a_second_show_tap_while_starting_is_ignored(self):
         adapter, totum = self.adapter(target(SOUNDBAR))

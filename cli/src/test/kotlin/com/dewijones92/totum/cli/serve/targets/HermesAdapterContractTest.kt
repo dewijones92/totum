@@ -132,7 +132,7 @@ class HermesAdapterContractTest {
         val state = TargetsJson.decodeFromString(TargetState.serializer(), text)
         assertEquals(false, state.playing)
         assertEquals(TroubleKind.NOT_CONNECTED, state.trouble?.kind)
-        assertTrue(state.problem!!, state.problem!!.contains("isn't connected"))
+        assertTrue(state.problem!!, state.problem!!.contains("off or out of range"))
         assertEquals("station:jazz", state.entries.single().item.itemId)
         assertTrue(soundmicPlayer.requests.isEmpty())
         checkAgainstFixture("targets-jazz-speaker-unreachable.json", call("GET", "/targets").second)

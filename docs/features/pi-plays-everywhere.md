@@ -112,10 +112,15 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   2026-12-04, built and unit-tested, **not yet seen on the real LG bar**). A PLAY, skip or jump on a speaker the deck holds
   first asks whether the pulse sink (`bluez_sink.<MAC>.a2dp_sink`) is still there; if the bar slept and dropped it, the deck
   relinks, waits for the sink and starts mpv at the saved place instead of unpausing a player that writes into nothing. A
-  playing speaker whose sink is missing on two looks in a row (5 s apart) is shown as lost ("🔌 … was switched off or went
-  out of range"), never as playing. If mpv cannot open the audio output within 15 s of a start, the deck relinks and starts
-  the item once more. Logs: `[targets] dewidebug … is GONE (no sink)`, `… the link's sink is not there [missing looks …]`,
-  `… could not open its audio output … starting it once more`; mpv's end line carries `audioOutputFailed=`.
+  playing speaker whose sink is missing on two looks in a row (5 s apart) is shown as lost, never as playing, with the same
+  state and words as a speaker that never linked: "📶 Couldn't reach … it's off or out of range" (Dewi chose one sentence
+  for both, 2026-12-04; a TV, Chromecast and browser keep theirs). If mpv cannot open the audio output within 15 s of a
+  start, the deck relinks and starts the item once more. **Only a sink `pactl` lists as missing counts as gone**: a `pactl`
+  that times out or fails is `Unknown`, logged with its reason and never tears down a playing speaker (it was one failed call
+  = a relink before), and the watcher's probe runs outside the deck's lock so a hung `pactl` cannot block the target.
+  Logs: `[targets] dewidebug … is GONE (no sink)`, `… could not tell whether the link it holds is still there: <why>`,
+  `… the link's sink is not there [missing looks …]`, `… could not open its audio output … starting it once more`; mpv's end
+  line carries `audioOutputFailed=`.
 - **A sleep timer on a target** ([ADR 166](../adr/0166-the-sleep-timer-fades-by-how-loud-it-sounds-on-the-phone-and-on-a-target.md)).
   On a selected target's page, beside Repeat, the same sleep tile as the player's: after this item, the end of the group,
   or 5 to 60 minutes; tapping it while armed cancels. The timer runs on the Pi (it survives the phone going to sleep): it
@@ -135,8 +140,8 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   accepted at once; a speaker that takes 15 s to link, a TV that is waking or a slow lookup show as "⏳ Starting on …" on
   the strip (the state says `starting`) and the phone watches until the Pi has played it or said why not. Only then, if it
   did not, does the phone play the items itself, taking them off the Pi by id. A target that cannot be reached is not asked
-  for a stream first, and its problem is shown in the phone's own words ("📶 Couldn't reach … it isn't connected (off or out
-  of range)", "🔌 Switch … on, then try again", "🔑 Sign in to the home server again", "⏳ YouTube is refusing the Pi for
+  for a stream first, and its problem is shown in the phone's own words ("📶 Couldn't reach … it's off or out of range" for a speaker, "… it isn't connected (off or out
+  of range)" for a TV, "🔌 Switch … on, then try again", "🔑 Sign in to the home server again", "⏳ YouTube is refusing the Pi for
   now; try again around 14:30").
 - **A TV switched off mid-item stops the deck and keeps its place.** The deck shows it asleep with "📺 LG TV was switched
   off"; Play wakes it and resumes at the saved second (a live item at the edge). STOP then Play, and a Pi restart then Play,
@@ -257,6 +262,12 @@ pause relinks and restarts at the place, leaves a present sink alone, says not c
 sink missing twice while playing is lost, once is not; the audio-output retry happens once, not for another failure, not long
 after the start), `MpvPlayerTest` (`audioOutputFailed` only for the audio-driver error), `BluezTest` (`present` is the sink);
 the deck tests and the audio-output flag were seen failing against the old code.
+
+ADR 214 amendment (2026-12-04): `TargetDeckSinkProbeTest` (a real `BluezLink` over a `pactl` double: a `pactl` that fails does not
+relink before a play and is not a missing sink however often it fails on the watch; a sink `pactl` lists as missing still is gone; a
+hung `pactl` does not hold the deck's lock; a look taken before a restart is not counted against the new start), `BluezTest`
+(`presence` is Present / Gone / Unknown(why)), `TroubleWordsParityTest` (the Pi's words equal the phone's `strings.xml` for every
+kind, and a TV's, Chromecast's and browser's are unchanged), instrumented `TargetWordsTest` (not run here).
 
 ADR 213 (2026-12-04): `TargetDeckResilienceTest` (an item ending when the next start throws, a throwing `onEnded`, `onLost` or look-ahead
 leaving the server scope alive, a sound change from the saved place, a cancelled start staying a cancellation) and the kept-aside

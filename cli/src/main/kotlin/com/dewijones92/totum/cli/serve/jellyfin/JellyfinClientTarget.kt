@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.jellyfin
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
 import com.dewijones92.totum.cli.serve.filing.JellyfinReply
 import com.dewijones92.totum.cli.serve.targets.FoundTarget
+import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.cli.serve.targets.TargetKit
 import com.dewijones92.totum.cli.serve.targets.TargetLink
@@ -230,7 +231,7 @@ internal class JellyfinClientLink(
         }
     }
 
-    override suspend fun present(): Boolean = openNow()
+    override suspend fun presence(): LinkPresence = if (openNow()) LinkPresence.Present else LinkPresence.Gone
 
     private companion object {
         const val LOOK_FRESH_MS = 5_000L

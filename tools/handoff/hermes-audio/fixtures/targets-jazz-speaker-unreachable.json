@@ -81,7 +81,7 @@
             "volumeMode": null,
             "keepAwake": null,
             "linked": false,
-            "problem": "📶 Couldn't reach dprofy Soundmic: it isn't connected (off or out of range)",
+            "problem": "📶 Couldn't reach dprofy Soundmic: it's off or out of range",
             "sound": {
                 "skipSilence": false,
                 "boost": "OFF"

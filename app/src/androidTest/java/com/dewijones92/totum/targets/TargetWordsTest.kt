@@ -37,9 +37,15 @@ class TargetWordsTest {
     }
 
     @Test
-    fun aSpeakerSwitchedOffMidQueueSaysItWasSwitchedOffOrOutOfRange() {
+    fun aSpeakerThatNeverLinkedAndOneLostMidQueueSayTheSameThing() {
+        val sentence = "📶 Couldn't reach Soundmic: it's off or out of range"
+
         assertEquals(
-            "🔌 Soundmic was switched off or went out of range",
+            sentence,
+            words.trouble("Soundmic", TargetTrouble(TroubleKind.NOT_CONNECTED), null, TargetKind.SPEAKER),
+        )
+        assertEquals(
+            sentence,
             words.trouble("Soundmic", TargetTrouble(TroubleKind.SWITCHED_OFF), "Bluey", TargetKind.SPEAKER),
         )
     }

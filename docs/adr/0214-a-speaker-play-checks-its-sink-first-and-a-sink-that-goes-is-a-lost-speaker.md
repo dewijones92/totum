@@ -56,6 +56,30 @@ the answer: a start that loses its sink straight away relinks and starts once mo
   at <place>ms [link= held=]; checking the link and starting it once more` and the `NOT retrying: <why>` form; mpv's own
   end line now carries `audioOutputFailed=`.
 
+## Amendment, 2026-12-04 (end-of-batch review): "pactl failed" is not "the sink is gone", and a lost speaker says what a never-linked one says
+
+- **Presence is a three-way answer.** `TargetLink.present(): Boolean` became `presence(): LinkPresence` (`Present`, `Gone`,
+  `Unknown(why)`). `BluezLink` reads the sink list with `Shell.runKeepingFailure`: a list that ran and has no sink is `Gone`; a
+  `pactl` that timed out (25 s), exited non-zero or could not start is `Unknown` with its failure text. Before this, `Shell.run`
+  returned null for both, so one failed `pactl` call read as "sink gone": `heldLinkIsGone` (before every start) tore down a
+  playing mpv and relinked on ONE look, and logged "GONE (no sink)" for a timeout, while the watcher's two-looks rule did not
+  protect the starts. The deck acts only on `Gone`. `Unknown` before a start, and on an item ending, keeps the held link and
+  carries on (logged with the reason, as `dewidebug ... could not tell whether the link it holds is still there`); the audio-output
+  retry above is the net if the sink was in fact gone. `Unknown` on the watch counts as neither a missing look nor a good one
+  (the count is kept), and is logged by `LogOnChange`, so a broken `pactl` is one line, not one per 5 s.
+- **The probe runs outside the deck's lock.** `watch()` used to hold the lock across `link.present()`, so a hung `pactl` (up to
+  25 s) blocked every action on that target. It now probes first (only when it is playing and not starting, and the lock is
+  free), then takes the lock and applies the answer only if the same start is still current (`startedAtMs` unchanged and still
+  playing); an answer that has gone stale is dropped and logged. `heldLinkIsGone` already probed outside the lock.
+- **One sentence for a speaker out of reach** (Dewi, 2026-12-04, K5). A speaker whose sink went while playing used to be
+  `SWITCHED_OFF` ("🔌 X was switched off or went out of range") while one that never linked was `NOT_CONNECTED` ("📶 Couldn't
+  reach X: it isn't connected (off or out of range)"). Dewi chose one: **"📶 Couldn't reach X: it's off or out of range"**, from
+  the same state, `NOT_CONNECTED`, in both cases (`TroubleWords.lostWhilePlaying(kind)`). A TV, a Chromecast and a browser keep
+  their words. The sentence is written in two places because the phone composes its lines from string resources and the Pi from
+  Kotlin (ADR 158): `TroubleWords` in the cli and `target_trouble_speaker_unreachable` in `strings.xml`, kept identical by
+  `TroubleWordsParityTest`, which reads the phone's `strings.xml` and compares every kind. The phone and Pi still map a
+  `SWITCHED_OFF` on a speaker to the same sentence, for an older Pi.
+
 ## Consequences
 
 - A resume after the bar slept costs one `pactl` call (tens of ms) when the sink is there, and a relink (up to 15 s, shown as

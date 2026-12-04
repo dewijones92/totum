@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.speakers
 
 import com.dewijones92.totum.cli.serve.LogOnChange
 import com.dewijones92.totum.cli.serve.targets.FoundTarget
+import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.cli.serve.targets.TargetKit
 import com.dewijones92.totum.cli.serve.targets.TargetLink
 import com.dewijones92.totum.cli.serve.targets.TargetSource
@@ -133,7 +134,11 @@ internal class BluezLink(
 
     override suspend fun linked(): Boolean = sinkIndex() != null
 
-    override suspend fun present(): Boolean = sinkIndex() != null
+    override suspend fun presence(): LinkPresence = when (val look = lookForSink()) {
+        is SinkLook.Found -> LinkPresence.Present
+        SinkLook.Missing -> LinkPresence.Gone
+        is SinkLook.Unknown -> LinkPresence.Unknown(look.why)
+    }
 
     override suspend fun reconnect(): Reconnect {
         if (sinkIndex() != null) return Reconnect.LINKED
@@ -156,10 +161,25 @@ internal class BluezLink(
         ),
     ) != null
 
-    private suspend fun sinkIndex(): String? = shell.run(listOf("pactl", "list", "short", "sinks")).orEmpty().lines()
-        .map { it.split('\t') }.firstOrNull { it.getOrNull(1) == sink }?.firstOrNull()
+    private sealed interface SinkLook {
+        data class Found(val index: String) : SinkLook
+        data object Missing : SinkLook
+        data class Unknown(val why: String) : SinkLook
+    }
+
+    private suspend fun lookForSink(): SinkLook {
+        val outcome = shell.runKeepingFailure(listOf("pactl", "list", "short", "sinks"))
+        val listed = outcome.out
+            ?: return SinkLook.Unknown(outcome.failure?.trim()?.takeLast(WHY_CHARS)?.ifEmpty { null } ?: NO_ANSWER)
+        val index = listed.lines().map { it.split('\t') }.firstOrNull { it.getOrNull(1) == sink }?.firstOrNull()
+        return if (index == null) SinkLook.Missing else SinkLook.Found(index)
+    }
+
+    private suspend fun sinkIndex(): String? = (lookForSink() as? SinkLook.Found)?.index
 
     private companion object {
+        const val WHY_CHARS = 200
+        const val NO_ANSWER = "pactl gave no answer"
         const val POLL_MS = 1_000L
         const val TRIES = 15
         const val KEEP_TRIES = 5
