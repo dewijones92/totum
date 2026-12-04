@@ -4,14 +4,64 @@ Contract: every function returns a JSON string; expected failures are values
 ({"ok": false, "kind": ...}), never exceptions. Keeping the boundary
 string-typed avoids leaking PyObject lifetimes into Kotlin.
 """
+import functools
 import json
 import os
 import platform
 import re
+import sys
+import tempfile
 import threading
 import time
 
 import yt_dlp
+
+_LOG_SINK = None
+_TEMP_LOCK = threading.Lock()
+_TEMP_FAILURES = 0
+_TEMP_FAILURE_LOG_EVERY = 50
+
+
+def configure_log_sink(sink):
+    global _LOG_SINK
+    _LOG_SINK = sink
+
+
+def _say(line):
+    sink = _LOG_SINK
+    if sink is not None:
+        try:
+            sink.log(line)
+            return
+        except Exception:  # noqa: BLE001
+            pass
+    print(line, file=sys.stderr, flush=True)
+
+
+def ensure_temp_dir():
+    global _TEMP_FAILURES
+    with _TEMP_LOCK:
+        wanted = tempfile.tempdir or os.environ.get("TMPDIR")
+        if not wanted or os.path.isdir(wanted):
+            return
+        try:
+            os.makedirs(wanted, exist_ok=True)
+        except OSError as error:
+            _TEMP_FAILURES += 1
+            if _TEMP_FAILURES == 1 or _TEMP_FAILURES % _TEMP_FAILURE_LOG_EVERY == 0:
+                _say("dewidebug tempdir missing and could not be re-created {} (failure {}): {}: {}".format(
+                    wanted, _TEMP_FAILURES, type(error).__name__, error))
+            return
+        _say("dewidebug tempdir missing, re-created {}".format(wanted))
+
+
+def _entry(function):
+    @functools.wraps(function)
+    def with_temp_dir(*args, **kwargs):
+        ensure_temp_dir()
+        return function(*args, **kwargs)
+
+    return with_temp_dir
 
 
 def versions():
@@ -290,6 +340,7 @@ def _is_bot_check(error):
     return "not a bot" in text
 
 
+@_entry
 def extract(url, po_token=None):
     logger = _CollectingLogger()
     _enable_solver_player_cache()
@@ -431,6 +482,7 @@ def _network_state():
 _WARM = False
 
 
+@_entry
 def warm_up():
     import time
 
@@ -452,6 +504,7 @@ def warm_up():
 _WARM_CHALLENGE = "totum-warm-challenge-0123456789"
 
 
+@_entry
 def prepare_player(player_url):
     import time
 
@@ -858,11 +911,13 @@ def _n_solver():
     return _N_SOLVER
 
 
+@_entry
 def solve_sig(challenges, player_url):
     """As solve_n, for the `s` of a signatureCipher (ADR 49); the same V8/QuickJS providers answer both."""
     return _solve_challenges("sig", challenges, player_url)
 
 
+@_entry
 def solve_n(challenges, player_url):
     """Deobfuscate YouTube `n` throttling parameters using the bundled QuickJS.
 
@@ -930,6 +985,7 @@ def _solve_challenges(kind, challenges, player_url):
         _ATTEMPTS.log = None
 
 
+@_entry
 def search(query, max_results):
     logger = _CollectingLogger()
     options = {
@@ -991,6 +1047,7 @@ def _uploads_tab_url(url):
     return trimmed + "/videos"
 
 
+@_entry
 def channel(url, max_videos):
     options = {
         "quiet": True,
@@ -1059,6 +1116,7 @@ def _bad_link_options():
     }
 
 
+@_entry
 def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock_categories, po_token=None):
     def hook(d):
         if d.get("status") == "downloading":

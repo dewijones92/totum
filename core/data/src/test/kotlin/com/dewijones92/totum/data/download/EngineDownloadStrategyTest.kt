@@ -7,7 +7,15 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.isPermanent
+import com.dewijones92.totum.domain.isRefusal
+import com.dewijones92.totum.ytdlp.DownloadEvent
+import com.dewijones92.totum.ytdlp.DownloadRequest
+import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -91,6 +99,77 @@ class EngineDownloadStrategyTest {
             .toList()
 
         assertEquals("bv*[height<=720]+ba/b[height<=720]/bv*+ba/b", engine.lastRequest?.formatId)
+    }
+
+    private class ThrowingEngine(
+        private val error: Throwable,
+        private val before: List<DownloadEvent> = emptyList(),
+    ) : YtDlpEngine by FakeYtDlpEngine() {
+        override fun download(request: DownloadRequest): Flow<DownloadEvent> = flow {
+            before.forEach { emit(it) }
+            throw error
+        }
+    }
+
+    private val noSuchTempDir = IllegalStateException(
+        "PyException: FileNotFoundError: No usable temporary directory found in ['/data/cache/chaquopy/tmp']",
+    )
+
+    @Test
+    fun `an engine that throws mid-download ends the download Failed instead of escaping`() = runTest {
+        val target = temp.newFile("x.media")
+
+        val states = EngineDownloadStrategy(ThrowingEngine(noSuchTempDir, listOf(DownloadEvent.Started(watchUrl))))
+            .download(videoItem(), target, audioOnly = false).toList()
+
+        val failed = states.last() as DownloadState.Failed
+        assertTrue("the reason must lead with its emoji: ${failed.reason}", failed.reason.startsWith("❌"))
+        assertTrue("the reason names what threw: ${failed.reason}", "IllegalStateException" in failed.reason)
+        assertTrue(
+            "the reason carries the Python error: ${failed.reason}",
+            "No usable temporary directory" in failed.reason
+        )
+        assertEquals("nothing is emitted after the failure", 1, states.count { it is DownloadState.Failed })
+    }
+
+    @Test
+    fun `progress already reported is kept when the engine then throws`() = runTest {
+        val states = EngineDownloadStrategy(
+            ThrowingEngine(
+                noSuchTempDir,
+                listOf(DownloadEvent.Started(watchUrl), DownloadEvent.Progress(10, 100, 5)),
+            ),
+        ).download(videoItem(), temp.newFile("p.media"), audioOnly = false).toList()
+
+        assertEquals(DownloadState.Downloading(10, 100), states[1])
+        assertTrue(states.last() is DownloadState.Failed)
+    }
+
+    @Test
+    fun `a throwing engine leaves no work directory behind`() = runTest {
+        EngineDownloadStrategy(ThrowingEngine(noSuchTempDir))
+            .download(videoItem(), temp.newFile("w.media"), audioOnly = false).toList()
+
+        assertFalse(temp.root.resolve("w.part").exists())
+    }
+
+    @Test
+    fun `an engine that cancels is a cancellation and not a failed download`() = runTest {
+        val outcome = runCatching {
+            EngineDownloadStrategy(ThrowingEngine(CancellationException("stopped")))
+                .download(videoItem(), temp.newFile("c.media"), audioOnly = false).toList()
+        }
+
+        assertTrue("a cancellation must stay one: $outcome", outcome.exceptionOrNull() is CancellationException)
+    }
+
+    @Test
+    fun `an engine fault is not mistaken for a permanent failure so it is tried again`() = runTest {
+        val failed = EngineDownloadStrategy(ThrowingEngine(noSuchTempDir))
+            .download(videoItem(), temp.newFile("t.media"), audioOnly = false).toList().last() as DownloadState.Failed
+
+        assertFalse("a bridge fault says nothing about the video: ${failed.reason}", failed.isPermanent)
+        assertFalse(failed.isRefusal)
     }
 
     @Test

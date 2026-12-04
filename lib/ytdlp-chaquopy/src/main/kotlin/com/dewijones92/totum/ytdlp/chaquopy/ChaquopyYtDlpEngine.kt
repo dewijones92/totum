@@ -62,8 +62,18 @@ public class ChaquopyYtDlpEngine(
         val wheel = updateCache?.activeWheelPath()
         val used = python.getModule("totum_bootstrap").callAttr("activate", wheel).toString()
         if (wheel != null && used != "true") updateCache?.delete(wheel)
-        python.getModule("totum_ytdlp")
+        python.getModule("totum_ytdlp").also { module ->
+            runCatching { module.callAttr("configure_log_sink", bridgeLog) }
+                .onFailure { Diag.warn("engine", "dewidebug the bridge could not be given its log sink", it) }
+        }
     }
+
+    private val bridgeLog = object : BridgeLog {
+        override fun log(line: String) = Diag.log("engine", line)
+    }
+
+    @Suppress("SpreadOperator")
+    private val calls = FaultSafeBridge { function, args -> bridge.callAttr(function, *args)?.toString() }
 
     /** Directory yt-dlp is pointed at for ffmpeg; null if not bundled for this ABI. */
     private val ffmpegLocation: String? by lazy { FfmpegBinary.locationDir(appContext) }
@@ -93,40 +103,40 @@ public class ChaquopyYtDlpEngine(
     override suspend fun warmUp(): Unit = withContext(dispatcher) {
         timed("warm up") {
             check(jsRuntimeConfigured)
-            Diag.log("engine", "warmed: ${bridge.callAttr("warm_up")}")
+            Diag.log("engine", "warmed: ${calls.call("warm_up")}")
         }
     }
 
     override suspend fun warmPlayer(playerUrl: String): PlayerWarmth = withContext(dispatcher) {
         check(jsRuntimeConfigured)
-        timed("warm player") { parsePlayerWarmth(bridge.callAttr("prepare_player", playerUrl).toString()) }
+        timed("warm player") { parsePlayerWarmth(calls.call("prepare_player", playerUrl)) }
     }
 
     override suspend fun engineState(): EngineState = withContext(dispatcher) {
         check(jsRuntimeConfigured)
-        parseEngineState(bridge.callAttr("engine_state").toString())
+        parseEngineState(calls.call("engine_state"))
     }
 
     override suspend fun versions(): EngineVersions = withContext(dispatcher) {
-        parseVersions(bridge.callAttr("versions").toString())
+        parseVersions(calls.call("versions"))
     }
 
     override suspend fun extract(url: HttpUrl): ExtractionResult = withContext(dispatcher) {
         check(jsRuntimeConfigured)
         timed("extract ${url.value}") {
-            parseExtraction(url, bridge.callAttr("extract", url.value).toString())
+            parseExtraction(url, calls.call("extract", url.value))
         }
     }
 
     override suspend fun searchVideos(query: String, maxResults: Int): VideoSearchResult =
         withContext(dispatcher) {
-            timed("search \"$query\"") { parseSearch(bridge.callAttr("search", query, maxResults).toString()) }
+            timed("search \"$query\"") { parseSearch(calls.call("search", query, maxResults)) }
         }
 
     override suspend fun fetchChannel(url: HttpUrl, maxVideos: Int): ChannelResult =
         withContext(dispatcher) {
             timed("channel ${url.value}") {
-                parseChannel(url, bridge.callAttr("channel", url.value, maxVideos).toString())
+                parseChannel(url, calls.call("channel", url.value, maxVideos))
             }
         }
 
@@ -134,7 +144,7 @@ public class ChaquopyYtDlpEngine(
         withContext(dispatcher) {
             check(jsRuntimeConfigured)
             timed("solve ${challenges.size} n parameter(s)") {
-                parseSolvedN(bridge.callAttr("solve_n", challenges.toTypedArray(), playerUrl).toString())
+                parseSolvedN(calls.call("solve_n", challenges.toTypedArray(), playerUrl))
             }
         }
 
@@ -147,7 +157,7 @@ public class ChaquopyYtDlpEngine(
         withContext(dispatcher) {
             check(jsRuntimeConfigured)
             timed("solve ${challenges.size} signature(s)") {
-                parseSolvedN(bridge.callAttr("solve_sig", challenges.toTypedArray(), playerUrl).toString())
+                parseSolvedN(calls.call("solve_sig", challenges.toTypedArray(), playerUrl))
             }
         }
 
@@ -201,7 +211,7 @@ public class ChaquopyYtDlpEngine(
         // extract_info inside the download, so a report showed two ~12s extractions per
         // queued play with nothing to say the second was the downloader's.
         Diag.log("download", "extracting for download: ${request.url.value.takeLast(ID_CHARS)}")
-        val resultJson = bridge.callAttr(
+        val resultJson = calls.call(
             "download",
             request.url.value,
             request.targetDirectory.absolutePath,
@@ -209,7 +219,7 @@ public class ChaquopyYtDlpEngine(
             listener,
             ffmpegLocation,
             request.sponsorBlockCategories.joinToString(","),
-        ).toString()
+        )
         trySend(parseDownloadCompletion(request.url, resultJson) { File(it) })
     }.buffer(Channel.UNLIMITED).flowOn(dispatcher)
 }

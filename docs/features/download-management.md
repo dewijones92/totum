@@ -22,6 +22,17 @@ updated: 2026-12-04
 > replace it. On the Pi that is `/var/lib/totum-fetch/home/.totum/`. Nothing deletes those copies. The write itself is the
 > shared `writeTextReplacing`, which now forces the temp file to disk before moving it into place.
 
+> 🐛 **A Python error inside a download could crash the app. Fixed 2026-12-04.** Report `20261203T212037-3f4ae8cd`: Android had
+> emptied the app's cache while the phone was downloading, Chaquopy's `TMPDIR` (`cache/chaquopy/tmp`) was gone, yt-dlp's
+> `tempfile.NamedTemporaryFile` raised `No usable temporary directory found`, and the `PyException` escaped `download` and
+> killed the process. The bridge now re-creates the directory before every call (`dewidebug tempdir missing, re-created
+> <path>` in the report says how often Android does it), a `PyException` is turned into the bridge's failure value by one
+> wrapper, and `EngineDownloadStrategy` ends any download whose engine throws as
+> `❌ The downloader hit an internal error and stopped this download (<Class>: <message>)`, which is not a permanent or refused
+> failure and so is retried. See the amendment to [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
+> Tests: `TempDirTest` (python), `FaultSafeBridgeTest`, `BridgeFaultTest`, `EngineDownloadStrategyTest`. At Dewi's scale (509
+> downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app.
+
 > 🐛 **A download that ended at once could crash the app. Fixed 2026-10-31.** CI run of e294d360 crashed with
 > `ForegroundServiceDidNotStartInTimeException` in `DownloadKeepAliveService`: `hold(true)` asks Android to start a
 > foreground service and `hold(false)` stopped it, and when a download started and ended (or failed) within moments,

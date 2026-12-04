@@ -693,5 +693,175 @@ class SolverPlayerCacheTest(unittest.TestCase):
             self.assertFalse(any("oldest" in n for n in names), names)
             self.assertTrue(all(any(b in n for n in names) for b in ("newest", "second", "third")), names)
 
+class TempDirTest(unittest.TestCase):
+    """
+    Android may empty an app's cache directory at any time, and Chaquopy's TMPDIR lives in it.
+
+    Report 20261203T212037-3f4ae8cd (0.1.10xx, a phone busy downloading): `tempfile.NamedTemporaryFile`
+    inside yt-dlp's `_check_formats` raised "No usable temporary directory found" because
+    `cache/chaquopy/tmp` was gone, `PyException` escaped `download`, and the app died. On Android nothing
+    else (/tmp, /var/tmp, the working directory) is usable, so a missing TMPDIR is fatal to any call that
+    touches tempfile. These tests simulate exactly that: the directory removed, and no fallback.
+    """
+
+    URL = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+
+    def setUp(self):
+        import os
+        import shutil
+        import tempfile
+        from unittest import mock
+
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        self.missing = os.path.join(root, "cache", "chaquopy", "tmp")
+        saved_dir, saved_env = tempfile.tempdir, os.environ.get("TMPDIR")
+
+        def restore():
+            tempfile.tempdir = saved_dir
+            if saved_env is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = saved_env
+
+        self.addCleanup(restore)
+        os.environ["TMPDIR"] = self.missing
+        tempfile.tempdir = None
+        patcher = mock.patch.object(tempfile, "_candidate_tempdir_list", lambda: [os.environ["TMPDIR"]])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.os, self.tempfile = os, tempfile
+
+    def _uses_a_temp_file(self, stub):
+        tempfile = self.tempfile
+
+        def extract_info(ydl, url, download=False):
+            with tempfile.NamedTemporaryFile():
+                pass
+            return {"id": "jNQXAC9IVRw", "requested_downloads": [{"filepath": "/data/x.webm"}]}
+
+        stub.YoutubeDL.extract_info = extract_info
+
+    class _Listener:
+        def onProgress(self, done, total, eta):
+            pass
+
+    def test_a_download_survives_the_temp_directory_having_been_removed(self):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        self._uses_a_temp_file(stub)
+
+        result = json.loads(module.download(self.URL, "/data", None, self._Listener(), None, ""))
+
+        self.assertTrue(result["ok"], f"a missing temp directory must not fail the download: {result}")
+        self.assertTrue(self.os.path.isdir(self.missing), "the directory has to be back for the next caller too")
+
+    def test_an_extraction_survives_the_temp_directory_having_been_removed(self):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        self._uses_a_temp_file(stub)
+
+        result = json.loads(module.extract(self.URL))
+
+        self.assertTrue(result["ok"], result)
+
+    def test_a_directory_removed_after_tempfile_cached_it_is_recreated_too(self):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        self._uses_a_temp_file(stub)
+        self.os.makedirs(self.missing)
+        self.assertEqual(self.missing, self.tempfile.gettempdir())
+        self.os.rmdir(self.missing)
+
+        result = json.loads(module.download(self.URL, "/data", None, self._Listener(), None, ""))
+
+        self.assertTrue(result["ok"], result)
+
+    def test_every_entry_point_puts_the_directory_back_before_it_does_anything_else(self):
+        module, _ = _bridge_with_stubbed_ytdlp()
+        unreachable = "http://127.0.0.1:9/s/player/abcd1234/player_ias.vflset/en_US/base.js"
+        calls = {
+            "extract": (self.URL,),
+            "search": ("jazz", 3),
+            "channel": ("https://www.youtube.com/@someone", 3),
+            "download": (self.URL, "/data", None, self._Listener(), None, ""),
+            "solve_n": (["challenge"], unreachable),
+            "solve_sig": (["challenge"], unreachable),
+            "prepare_player": (unreachable,),
+            "warm_up": (),
+        }
+        for name, args in calls.items():
+            with self.subTest(entry_point=name):
+                self.tempfile.tempdir = None
+                if self.os.path.isdir(self.missing):
+                    self.os.rmdir(self.missing)
+                try:
+                    getattr(module, name)(*args)
+                except Exception:  # noqa: BLE001 - what the stub does next is not the point
+                    pass
+                self.assertTrue(
+                    self.os.path.isdir(self.missing),
+                    f"{name} ran with no temp directory; Android clears it at any time",
+                )
+
+    def test_each_recreation_is_logged_once_with_the_path(self):
+        module, _ = _bridge_with_stubbed_ytdlp()
+        lines = []
+        module.configure_log_sink(type("Sink", (), {"log": lambda self, line: lines.append(line)})())
+
+        module.ensure_temp_dir()
+        module.ensure_temp_dir()
+        self.os.rmdir(self.missing)
+        module.ensure_temp_dir()
+
+        expected = f"dewidebug tempdir missing, re-created {self.missing}"
+        self.assertEqual([expected, expected], lines, "once per occurrence, and silent when nothing was missing")
+
+    def test_a_directory_that_is_already_there_is_left_alone_and_unlogged(self):
+        module, _ = _bridge_with_stubbed_ytdlp()
+        self.os.makedirs(self.missing)
+        lines = []
+        module.configure_log_sink(type("Sink", (), {"log": lambda self, line: lines.append(line)})())
+
+        module.ensure_temp_dir()
+
+        self.assertEqual([], lines)
+
+    def test_without_a_sink_the_line_goes_to_stderr_for_the_pi_and_the_cli(self):
+        import contextlib
+        import io
+
+        module, _ = _bridge_with_stubbed_ytdlp()
+        captured = io.StringIO()
+        with contextlib.redirect_stderr(captured):
+            module.ensure_temp_dir()
+
+        self.assertIn(f"dewidebug tempdir missing, re-created {self.missing}", captured.getvalue())
+
+    def test_a_directory_that_cannot_be_recreated_is_reported_and_never_raised(self):
+        module, _ = _bridge_with_stubbed_ytdlp()
+        blocker = self.missing + "-file"
+        self.os.makedirs(self.os.path.dirname(blocker), exist_ok=True)
+        with open(blocker, "w") as handle:
+            handle.write("a file where a directory is wanted")
+        self.os.environ["TMPDIR"] = self.os.path.join(blocker, "tmp")
+        lines = []
+        module.configure_log_sink(type("Sink", (), {"log": lambda self, line: lines.append(line)})())
+
+        module.ensure_temp_dir()
+
+        self.assertEqual(1, len(lines), lines)
+        self.assertIn("dewidebug tempdir missing and could not be re-created", lines[0])
+
+    def test_a_broken_sink_does_not_stop_the_call(self):
+        module, _ = _bridge_with_stubbed_ytdlp()
+
+        def explode(self, line):
+            raise RuntimeError("the Kotlin side is gone")
+
+        module.configure_log_sink(type("Sink", (), {"log": explode})())
+
+        module.ensure_temp_dir()
+
+        self.assertTrue(self.os.path.isdir(self.missing))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
