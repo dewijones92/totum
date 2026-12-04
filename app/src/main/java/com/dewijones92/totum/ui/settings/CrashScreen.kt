@@ -140,7 +140,9 @@ private fun SendToPiButton(container: AppContainer) {
     var status by rememberSaveable { mutableStateOf<String?>(null) }
     val sending = stringResource(R.string.crash_sending)
     val sent = stringResource(R.string.crash_sent)
-    val kept = stringResource(R.string.crash_kept)
+    val kept = stringResource(
+        if (container.homeReports.retriesByItself()) R.string.crash_kept else R.string.crash_kept_by_hand,
+    )
     OutlinedButton(
         enabled = status != sending,
         onClick = {

@@ -34,6 +34,7 @@ public class CrashReporter internal constructor(
     private val context: Context,
     private val stateProviders: () -> Map<String, String> = { emptyMap() },
     private val records: CrashRecords = CrashRecords.of(context),
+    private val onReportWritten: (kind: String) -> Unit = {},
 ) {
     /**
      * Held so an OutOfMemoryError can be reported at all.
@@ -77,13 +78,19 @@ public class CrashReporter internal constructor(
     /** Writes a report for something that was handled but shouldn't have happened. */
     public fun reportNonFatal(error: Throwable, note: String? = null) {
         runCatching { writeReport(kind = "non-fatal", error = error, note = note) }
+            .onSuccess { tellWritten("non-fatal") }
+    }
+
+    private fun tellWritten(kind: String) {
+        runCatching { onReportWritten(kind) }
+            .onFailure { Diag.warn("diagnostics", "a $kind report was written but could not be queued to send", it) }
     }
 
     /** Writes a report with no error at all — "something felt wrong", from Settings. */
     public fun reportDiagnostics(note: String? = null, screenshots: List<EncodedScreenshot> = emptyList()): File? =
         runCatching {
             writeReport(kind = "diagnostics", error = null, note = note, screenshots = screenshots)
-        }.getOrNull()
+        }.getOrNull()?.also { tellWritten("diagnostics") }
 
     private fun writeReport(
         kind: String,

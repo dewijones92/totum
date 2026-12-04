@@ -3,6 +3,7 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.common.HomeServerAuth
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -11,6 +12,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Duration
+import java.util.zip.GZIPInputStream
 
 class ReportSinkTest {
     private val server = MockWebServer()
@@ -22,14 +25,30 @@ class ReportSinkTest {
         HomeServerAuth.use({ null }, { "" })
     }
 
-    private fun sink(endpoint: () -> String?) = ReportSink(OkHttpClient(), endpoint)
+    private fun sink(
+        now: () -> Long = System::currentTimeMillis,
+        endpoint: () -> String? = { server.url("/ingest").toString() },
+    ) = ReportSink(OkHttpClient(), endpoint, SendBudget.DEFAULT, now)
+
+    private fun signedIn() = HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
+
+    private fun acceptGz(id: String = ID) = server.enqueue(
+        MockResponse.Builder().code(202).body("""{"id":"$id"}""").build(),
+    )
+
+    private fun answer(code: Int, body: String = "") = server.enqueue(
+        MockResponse.Builder().code(code).body(body).build()
+    )
+
+    private fun RecordedRequest.unzipped(): String =
+        GZIPInputStream(requireNotNull(body).toByteArray().inputStream()).bufferedReader().use { it.readText() }
 
     @Test
     fun `a report carries the token to the sink of the configured home server`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
-        server.enqueue(MockResponse.Builder().code(200).build())
+        signedIn()
+        acceptGz()
 
-        val sent = sink { server.url("/ingest").toString() }.post("{}", "diagnostics")
+        val sent = sink().post("{}", "diagnostics")
 
         assertTrue(sent)
         assertEquals("device-token", server.takeRequest().headers[HomeServerAuth.HEADER])
@@ -39,7 +58,7 @@ class ReportSinkTest {
     fun `an endpoint that is not the configured sink gets nothing, not even the token`() {
         HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { "crashlog.home.test" })
 
-        val sent = sink { server.url("/ingest").toString() }.post("{}", "diagnostics")
+        val sent = sink().post("{}", "diagnostics")
 
         assertFalse(sent)
         assertEquals(0, server.requestCount)
@@ -49,33 +68,35 @@ class ReportSinkTest {
     fun `signed out sends nothing`() {
         HomeServerAuth.use({ "totum.home.test" }, { "" }, { server.hostName })
 
-        val sent = sink { server.url("/ingest").toString() }.post("{}", "diagnostics")
+        val sent = sink().post("{}", "diagnostics")
 
         assertFalse(sent)
         assertEquals(0, server.requestCount)
     }
 
     @Test
-    fun `the body goes as JSON by POST and a sink that refuses it is a failure, not a success`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
-        server.enqueue(MockResponse.Builder().code(500).build())
+    fun `a report goes gzipped to the gz path by POST, and a sink that refuses it is a failure, not a success`() {
+        signedIn()
+        answer(500)
 
-        val sent = sink { server.url("/ingest").toString() }.post("""{"a":1}""", "diagnostics")
+        val sent = sink().post("""{"a":1}""", "diagnostics")
 
         assertFalse(sent)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
-        assertEquals("""{"a":1}""", request.body?.utf8())
-        assertTrue(request.headers["Content-Type"].orEmpty().startsWith("application/json"))
+        assertEquals("/ingest/gz", request.url.encodedPath)
+        assertEquals("""{"a":1}""", request.unzipped())
+        assertTrue(request.headers["Content-Type"].orEmpty().startsWith("application/gzip"))
+        assertEquals(1, server.requestCount)
     }
 
     @Test
     fun `a sink that cannot be reached is a failure and does not throw`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
+        signedIn()
         val address = server.url("/ingest").toString()
         server.close()
 
-        assertFalse(sink { address }.post("{}", "diagnostics"))
+        assertFalse(sink(endpoint = { address }).post("{}", "diagnostics"))
     }
 
     @Test
@@ -89,10 +110,10 @@ class ReportSinkTest {
 
     @Test
     fun `a report that is accepted hands back the sink's reply, id included`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
-        server.enqueue(MockResponse.Builder().code(202).body("""{"id":"20261114T120000-abcd1234"}""").build())
+        signedIn()
+        acceptGz("20261114T120000-abcd1234")
 
-        val reply = sink { server.url("/ingest").toString() }.postReport("{}", "diagnostics")
+        val reply = sink().postReport("{}", "diagnostics")
 
         assertTrue(reply.accepted)
         assertEquals(202, reply.code)
@@ -100,7 +121,97 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a reply that is not a report id reads as none`() {
+    fun `a report names itself with its key, so a repeat of it can be recognised`() {
+        signedIn()
+        acceptGz()
+
+        sink().postReport("{}", "diagnostics", key = "1764750801334-abc.json")
+
+        assertEquals("1764750801334-abc.json", server.takeRequest().headers[ReportSink.REPORT_KEY_HEADER])
+    }
+
+    @Test
+    fun `a sink that has no gz path gets the plain JSON instead, and the refusal is remembered`() {
+        signedIn()
+        answer(404)
+        answer(202)
+        answer(202)
+        val sink = sink()
+
+        val first = sink.postReport("""{"a":1}""", "diagnostics", key = "k1")
+        val second = sink.postReport("""{"b":2}""", "diagnostics", key = "k2")
+
+        assertTrue(first.accepted)
+        assertTrue(second.accepted)
+        val (gz, plain, laterPlain) = List(3) { server.takeRequest() }
+        assertEquals("/ingest/gz", gz.url.encodedPath)
+        assertEquals("/ingest", plain.url.encodedPath)
+        assertEquals("""{"a":1}""", plain.body?.utf8())
+        assertTrue(plain.headers["Content-Type"].orEmpty().startsWith("application/json"))
+        assertEquals("k1", plain.headers[ReportSink.REPORT_KEY_HEADER])
+        assertEquals("/ingest", laterPlain.url.encodedPath)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `a gz path that is answered with something other than a report id is not trusted`() {
+        signedIn()
+        answer(200, "<html>sign in</html>")
+        answer(202)
+
+        val reply = sink().postReport("{}", "diagnostics")
+
+        assertTrue(reply.accepted)
+        assertEquals("/ingest/gz", server.takeRequest().url.encodedPath)
+        assertEquals("/ingest", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
+    fun `a redirect from the gz path is not followed, and the plain JSON goes instead`() {
+        signedIn()
+        server.enqueue(
+            MockResponse.Builder().code(302).addHeader("Location", server.url("/login").toString()).build(),
+        )
+        answer(202)
+
+        val reply = sink().postReport("{}", "diagnostics")
+
+        assertTrue(reply.accepted)
+        assertEquals("/ingest/gz", server.takeRequest().url.encodedPath)
+        assertEquals("/ingest", server.takeRequest().url.encodedPath)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `a gz path that is down or full is not mistaken for one that does not exist`() {
+        signedIn()
+        answer(503)
+        answer(413)
+
+        assertEquals(503, sink().postReport("{}", "diagnostics").code)
+        assertEquals(413, sink().postReport("{}", "diagnostics").code)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `a sink that lacked the gz path is asked again an hour later`() {
+        signedIn()
+        var clock = 1_000_000L
+        answer(404)
+        answer(202)
+        answer(202, """{"id":"$ID"}""")
+        val sink = sink(now = { clock })
+
+        sink.postReport("{}", "diagnostics")
+        clock += Duration.ofMinutes(61).toMillis()
+        val later = sink.postReport("{}", "diagnostics")
+
+        assertEquals(ID, later.reportId())
+        assertEquals(listOf("/ingest/gz", "/ingest", "/ingest/gz"), List(3) { server.takeRequest().url.encodedPath })
+    }
+
+    @Test
+    fun `a reply with no report id reads as none`() {
         assertNull(SinkReply(202, "").reportId())
         assertNull(SinkReply(202, null).reportId())
         assertNull(SinkReply(202, """{"id":"../../etc"}""").reportId())
@@ -121,10 +232,10 @@ class ReportSinkTest {
 
     @Test
     fun `a state names its report in a header when it has one, and sends no header when it has not`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
-        server.enqueue(MockResponse.Builder().code(202).build())
-        server.enqueue(MockResponse.Builder().code(202).build())
-        val state = sink { server.url("/ingest").toString() }
+        signedIn()
+        answer(202)
+        answer(202)
+        val state = sink()
 
         state.postState(byteArrayOf(0x1f, 0x8b.toByte()), "state", "20261114T120000-abcd1234")
         state.postState(byteArrayOf(0x1f, 0x8b.toByte()), "state", null)
@@ -134,11 +245,21 @@ class ReportSinkTest {
     }
 
     @Test
-    fun `a state that is refused hands back its code`() {
-        HomeServerAuth.use({ "totum.home.test" }, { "device-token" }, { server.hostName })
-        server.enqueue(MockResponse.Builder().code(413).build())
+    fun `a state carries its key too`() {
+        signedIn()
+        answer(202)
 
-        val reply = sink { server.url("/ingest").toString() }.postState(byteArrayOf(1), "state", null)
+        sink().postState(byteArrayOf(1), "state", null, key = "1764-abc.json.state")
+
+        assertEquals("1764-abc.json.state", server.takeRequest().headers[ReportSink.REPORT_KEY_HEADER])
+    }
+
+    @Test
+    fun `a state that is refused hands back its code`() {
+        signedIn()
+        answer(413)
+
+        val reply = sink().postState(byteArrayOf(1), "state", null)
 
         assertFalse(reply.accepted)
         assertEquals(413, reply.code)
@@ -149,5 +270,22 @@ class ReportSinkTest {
         HomeServerAuth.use({ null }, { "device-token" })
 
         assertNull(ReportSink(OkHttpClient()).postState(byteArrayOf(1), "state", null).code)
+    }
+
+    @Test
+    fun `the time allowed grows with the body, from a floor to a ceiling`() {
+        val small = SendBudget.DEFAULT.forBytes(2_000)
+        val report = SendBudget.DEFAULT.forBytes(250_000)
+        val state = SendBudget.DEFAULT.forBytes(1_500_000)
+        val huge = SendBudget.DEFAULT.forBytes(40_000_000)
+
+        assertEquals(Duration.ofSeconds(45), small)
+        assertTrue(report > small)
+        assertTrue(state > report)
+        assertEquals(Duration.ofSeconds(360), huge)
+    }
+
+    private companion object {
+        const val ID = "20261114T120000-abcd1234"
     }
 }

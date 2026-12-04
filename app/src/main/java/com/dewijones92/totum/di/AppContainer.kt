@@ -130,14 +130,18 @@ import com.dewijones92.totum.diagnostics.CrashReporter
 import com.dewijones92.totum.diagnostics.DiagnosticSnapshot
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
 import com.dewijones92.totum.diagnostics.DiagnosticsUploader
+import com.dewijones92.totum.diagnostics.DrainTrigger
 import com.dewijones92.totum.diagnostics.EncodedScreenshot
 import com.dewijones92.totum.diagnostics.HomeReports
 import com.dewijones92.totum.diagnostics.InstallId
+import com.dewijones92.totum.diagnostics.NetworkReturnNudge
 import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.ReportSink
 import com.dewijones92.totum.diagnostics.ReportSubmitter
 import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.UploaderHomeReports
+import com.dewijones92.totum.diagnostics.WorkManagerReportRetry
+import com.dewijones92.totum.diagnostics.announceDeliveredReports
 import com.dewijones92.totum.diagnostics.announceReport
 import com.dewijones92.totum.diagnostics.fate
 import com.dewijones92.totum.diagnostics.featureDiagnostics
@@ -1414,7 +1418,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val queueStore: QueueStore by lazy { RoomQueueStore(database.queueDao()) }
 
-    private val crashReporter by lazy { CrashReporter(context, stateProviders = ::diagnosticState) }
+    private val crashReporter by lazy {
+        CrashReporter(
+            context,
+            stateProviders = ::diagnosticState,
+            onReportWritten = { kind -> diagnosticsUploader.reportWritten(kind) },
+        )
+    }
 
     override fun startDownloadNotifications() {
         DownloadNotifier(context, downloadManager, applicationScope) { id ->
@@ -1596,6 +1606,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // global BusyBar, so the launch after any crash flashed a loading bar for a background
         // upload nobody asked for. `transferClient` exists for exactly this.
         diagnosticsUploader.uploadPending()
+        startReportNetworkWatch()
         // Kept current so [diagnosticState] can answer "was it downloaded?" without blocking.
         downloadManager.observeDownloads()
             .onEach { latestDownloadStates = it }
@@ -1671,11 +1682,30 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val diagnosticsUploader by lazy {
         DiagnosticsUploader(
             pending = { DiagnosticsStore.pending(context) },
+            tidy = { DiagnosticsStore.prune(context) },
             client = transferClient,
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
             dump = { stateDumps.gzipped() },
+            hasNetwork = networkStatus::isOnline,
+            stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
+            scheduler = WorkManagerReportRetry(context),
+            announceDelivery = { count -> announceDeliveredReports(context, count) },
         )
+    }
+
+    private fun startReportNetworkWatch() {
+        val nudge = NetworkReturnNudge(
+            waiting = {
+                diagnosticsUploader.refreshWaiting()
+                diagnosticsUploader.waiting.value
+            },
+            now = System::currentTimeMillis,
+            drain = { diagnosticsUploader.drainNow(DrainTrigger.NETWORK_BACK) },
+        )
+        networkStatus.onlineChanges()
+            .onEach { online -> kotlinx.coroutines.withContext(Dispatchers.IO) { nudge.onOnline(online) } }
+            .launchIn(applicationScope)
     }
 
     private val stateDumps by lazy {
@@ -2567,7 +2597,7 @@ private fun sendDiagnostics(
     // suppression does not apply — an emulator is where this app gets debugged, and a button
     // that silently did nothing while the UI said so would be worse than the noise it avoided.
     // A test run is still suppressed either way; the flood came through this exact path.
-    uploader.sendDiagnosticsNow { outcome -> onDone(outcome.fate()) }
+    uploader.sendDiagnosticsNow { outcome -> onDone(outcome.fate(byItself = uploader.retriesByItself())) }
 }
 
 private const val TEST_HOLDS_PREFS = "totum_test_holds"
