@@ -98,5 +98,11 @@ sending is on, and says it stays on the phone until the next hand send when it i
 - Dewi's real scale: a state is about 1.5 MB gzipped and 25 to 30 s to build; with 6 pending reports the first pass sends six
   gzipped reports (about 150 to 300 KB each) before the state is even built, and the state is built once for all six.
 - The sink gained `/ingest/gz`, the key table and a README section; **deploy order is any**.
+- Instrumented tests after the change (CI run 47346542521 went red on three, 4 Dec 2026): none was a product bug. The
+  uploader's log wording moved from "uploading N pending report(s)" to "uploading N item(s)", so
+  `EmulatorsDoNotUploadTest` now waits for the sink's own line for the file it wrote (`report <file> kind=`), which only
+  a post that was tried can produce and no "suppressed" line can contain. `DiagnosticsNoteBoxTest` waits for the row's
+  honest text under a test run ("Saved on the phone", sending by itself being off) and asserts "Report sent" is NOT shown
+  while a report is only waiting: "Report sent" appears only when nothing is left on the phone.
 - Not covered: WorkManager's real scheduling on a device (the scheduler is a fake in the JVM tests; the unique-work policy is
   not exercised), and a real weak link.

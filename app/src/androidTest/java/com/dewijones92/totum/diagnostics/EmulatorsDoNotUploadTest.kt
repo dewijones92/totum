@@ -61,6 +61,8 @@ class EmulatorsDoNotUploadTest {
             true
         } == true
 
+    private fun attemptedPost(report: File): String = "report ${report.name} kind="
+
     /**
      * Defaults are the PRODUCTION detectors, named explicitly rather than left implicit — a case
      * that means to exercise the real one must not be able to lose it to a later refactor.
@@ -123,7 +125,7 @@ class EmulatorsDoNotUploadTest {
 
         assertTrue(
             "nothing tried to upload, so the guard has disabled the pipeline rather than narrowed it",
-            awaitTrail("pending report"),
+            awaitTrail(attemptedPost(written.last())),
         )
     }
 
@@ -136,7 +138,7 @@ class EmulatorsDoNotUploadTest {
 
         assertTrue(
             "the Settings button did nothing on an emulator, while the UI says Sent",
-            awaitTrail("pending report"),
+            awaitTrail(attemptedPost(written.last())),
         )
     }
 
