@@ -19,6 +19,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.ui.common.ItemCopyActions
 import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.homeJobOf
@@ -34,14 +35,8 @@ val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
 internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instant? = null) {
     val item = LocalPlayingItem.current?.takeIf { it.id == state.itemId }
     val offline = downloadStateOf(state.itemId)
-    val facts = itemFacts(
-        item,
-        state,
-        offline,
-        rememberCopyBytes(offline),
-        pagePublished,
-        homeJobOf(state.itemId),
-    )
+    val home = homeJobOf(state.itemId)
+    val facts = itemFacts(item, state, offline, rememberCopyBytes(offline), pagePublished, home)
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
     if (facts.isEmpty()) return
     Spacer(Modifier.height(24.dp))
@@ -68,6 +63,7 @@ internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instan
                     )
                 }
             }
+            ItemCopyActions(state.itemId, item, offline, home)
         }
     }
 }

@@ -1372,6 +1372,7 @@
     <string name="home_delete_home_only">🗑️ Delete from Pi (keep on phone)</string>
     <string name="home_delete_at_home">🗑️ Delete from Pi</string>
     <string name="home_delete_both">🗑️ Delete from both</string>
+    <string name="item_copy_download_again">🔁 Download again…</string>
     <string name="torrent_at_home">✅ On 🏠 Pi · 📥 copy to 📱 Phone</string>
     <string name="settings_copy_home">🏠 Copy Pi downloads to the phone</string>
     <string name="settings_copy_home_summary">On: on Wi-Fi, by itself. Off (the default): they stay on the Pi until you choose 📥 Copy to 📱 Phone now.</string>
