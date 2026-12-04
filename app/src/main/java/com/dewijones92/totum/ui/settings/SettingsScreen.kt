@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,8 @@ import com.dewijones92.totum.bedtime.BedtimeScreen
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmsScreen
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.diagnostics.WaitingLine
+import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.diagnostics.diagnosticsNote
 import com.dewijones92.totum.diagnostics.rowText
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
@@ -47,6 +51,8 @@ import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.importexport.ImportExportScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.workapps.WorkAppsQuietScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** One selectable video-quality cap for the per-network preference. */
 private data class QualityOption(val label: String, val height: Int)
@@ -324,6 +330,9 @@ private fun DiagnosticsRow(container: AppContainer) {
     val fallback = stringResource(R.string.settings_diagnostics_note)
     val appSettings by container.appPreferences.settings.collectAsStateWithLifecycle()
     val toGitHub = !appSettings.reportsToHome()
+    val homeReports = container.homeReports
+    val waiting by homeReports.waiting.collectAsStateWithLifecycle()
+    LaunchedEffect(completed, saving) { withContext(Dispatchers.IO) { homeReports.refreshWaiting() } }
 
     if (asking) {
         ReportDialog(
@@ -366,8 +375,31 @@ private fun DiagnosticsRow(container: AppContainer) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (!toGitHub) {
+                waiting.line()?.let { line ->
+                    Text(
+                        text = waitingText(line, waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag(WAITING_REPORTS_TAG),
+                    )
+                }
+            }
         }
     }
+}
+
+internal const val WAITING_REPORTS_TAG = "diagnostics-waiting"
+
+@Composable
+private fun waitingText(line: WaitingLine, waiting: WaitingReports): String = when (line) {
+    WaitingLine.REPORTS_BY_ITSELF ->
+        pluralStringResource(R.plurals.settings_waiting_reports_by_itself, waiting.reports, waiting.reports, waiting.kb)
+    WaitingLine.REPORTS_BY_HAND ->
+        pluralStringResource(R.plurals.settings_waiting_reports_by_hand, waiting.reports, waiting.reports, waiting.kb)
+    WaitingLine.STATES_BY_ITSELF ->
+        pluralStringResource(R.plurals.settings_waiting_states_by_itself, waiting.statesOnly, waiting.statesOnly)
+    WaitingLine.STATES_BY_HAND ->
+        pluralStringResource(R.plurals.settings_waiting_states_by_hand, waiting.statesOnly, waiting.statesOnly)
 }
 
 @Composable

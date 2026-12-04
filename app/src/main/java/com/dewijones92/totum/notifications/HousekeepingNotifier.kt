@@ -69,6 +69,7 @@ class HousekeepingNotifier(private val context: Context) {
         const val TIDY_ID = 4301
         const val BACKUP_CHECK_ID = 4302
         const val MORNING_ID = 4303
+        const val REPORTS_DELIVERED_ID = 4304
         private const val CHANNEL_ID = "housekeeping"
     }
 }

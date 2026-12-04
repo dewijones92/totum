@@ -36,7 +36,8 @@
     <string name="crash_send_pi">🏠 Send to my Pi</string>
     <string name="crash_sending">⏳ Sending to your Pi…</string>
     <string name="crash_sent">✅ Sent to your Pi</string>
-    <string name="crash_kept">⚠️ Kept on the phone: your Pi did not take it. It goes at the next launch.</string>
+    <string name="crash_kept">⚠️ Kept on the phone: your Pi did not take it. It goes by itself when there is signal.</string>
+    <string name="crash_kept_by_hand">⚠️ Kept on the phone: your Pi did not take it. Sending by itself is off, so tap Send again when you have signal.</string>
     <string name="crash_continue">Continue to Totum</string>
     <string name="settings_send_reports_home">🏠 Send diagnostics and crash reports to my home server</string>
     <string name="settings_send_reports_home_summary">On: reports reach your Pi by themselves. Off: nothing goes to it unless you tap send, and Report on GitHub is offered instead.</string>
@@ -49,7 +50,30 @@
     <string name="settings_send_state_refused">❌ Your Pi did not take the state. Try again.</string>
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
     <string name="report_toast_sent">📨 Report sent</string>
-    <string name="report_toast_retry">❌ Couldn\'t send, will retry</string>
+    <string name="report_toast_retry">⏳ Couldn\'t send yet, it goes by itself when there is signal</string>
+    <string name="report_toast_retry_by_hand">⚠️ Couldn\'t send, kept on the phone. Tap send again when you have signal</string>
+    <string name="settings_diagnostics_sent_by_hand">📤 Saved on the phone. Sending by itself is off, so tap send when you have signal</string>
+    <plurals name="settings_waiting_reports_by_itself">
+        <item quantity="one">📤 %1$d report waiting (%2$d KB), will send when there\'s signal</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d KB), will send when there\'s signal</item>
+    </plurals>
+    <plurals name="settings_waiting_reports_by_hand">
+        <item quantity="one">📤 %1$d report waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
+    </plurals>
+    <plurals name="settings_waiting_states_by_itself">
+        <item quantity="one">📤 %1$d report is still waiting to send its state, will send when there\'s signal</item>
+        <item quantity="other">📤 %1$d reports are still waiting to send their state, will send when there\'s signal</item>
+    </plurals>
+    <plurals name="settings_waiting_states_by_hand">
+        <item quantity="one">📤 %1$d report is still waiting to send its state. Sending by itself is off, so tap send when you have signal</item>
+        <item quantity="other">📤 %1$d reports are still waiting to send their state. Sending by itself is off, so tap send when you have signal</item>
+    </plurals>
+    <string name="report_delivered_title">✅ Diagnostics reached your Pi</string>
+    <plurals name="report_delivered_text">
+        <item quantity="one">✅ %1$d report reached your Pi</item>
+        <item quantity="other">✅ %1$d reports reached your Pi</item>
+    </plurals>
     <string name="report_toast_not_saved">❌ Couldn\'t save the report</string>
     <string name="settings_diagnostics_sent_ok">📨 Report sent</string>
     <string name="settings_diagnostics_not_saved">❌ Couldn\'t save the report</string>

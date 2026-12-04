@@ -216,6 +216,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 203 | [Every bulk play asks where it goes: now, after this one, or the end of the queue](0203-every-bulk-play-asks-where-it-goes-now-after-this-one-or-the-end.md) | Accepted |
 | 204 | [A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md) | Accepted |
 | 205 | [Kodi gets VP9 and AV1 pictures over its HLS, cut from the file the way H.264 and HEVC are](0205-kodi-gets-vp9-and-av1-pictures-over-its-hls-by-cutting-them-like-h264-and-hevc.md) | Accepted |
+| 206 | [Diagnostics reach the Pi on their own when there is signal: one drain, gzip, keys and a saved state](0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md) | Accepted |
 | 208 | [A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row](0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md) | Accepted |
 | 209 | [Every row and the item page say where copies are, what they are and where the sound plays from](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md) | Accepted |
 | 210 | [A rescue that comes back late is dropped when you have moved on](0210-a-rescue-that-comes-back-late-is-dropped-when-you-have-moved-on.md) | Accepted |

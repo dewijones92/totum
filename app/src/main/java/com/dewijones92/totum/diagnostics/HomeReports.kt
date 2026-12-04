@@ -1,11 +1,22 @@
 package com.dewijones92.totum.diagnostics
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
 interface HomeReports {
     fun sendPending(onDone: (UploadOutcome) -> Unit)
 
     fun sendState(onDone: (StateSend) -> Unit)
 
     suspend fun stateDump(): ByteArray?
+
+    val waiting: StateFlow<WaitingReports>
+
+    fun refreshWaiting()
+
+    fun retriesByItself(): Boolean
+
+    suspend fun drainInBackground(): DrainVerdict
 }
 
 internal class UploaderHomeReports(
@@ -17,6 +28,15 @@ internal class UploaderHomeReports(
     override fun sendState(onDone: (StateSend) -> Unit) = uploader.sendStateNow(onDone)
 
     override suspend fun stateDump(): ByteArray? = dumps.gzipped()
+
+    override val waiting: StateFlow<WaitingReports> get() = uploader.waiting
+
+    override fun refreshWaiting() = uploader.refreshWaiting()
+
+    override fun retriesByItself(): Boolean = uploader.retriesByItself()
+
+    override suspend fun drainInBackground(): DrainVerdict =
+        BackgroundDrain.verdictOf(uploader.drain(DrainTrigger.BACKGROUND))
 }
 
 object NoHomeReports : HomeReports {
@@ -25,4 +45,12 @@ object NoHomeReports : HomeReports {
     override fun sendState(onDone: (StateSend) -> Unit) = onDone(StateSend.NotSignedIn)
 
     override suspend fun stateDump(): ByteArray? = null
+
+    override val waiting: StateFlow<WaitingReports> = MutableStateFlow(WaitingReports.NONE)
+
+    override fun refreshWaiting() = Unit
+
+    override fun retriesByItself(): Boolean = false
+
+    override suspend fun drainInBackground(): DrainVerdict = DrainVerdict.DONE
 }

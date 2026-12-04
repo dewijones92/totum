@@ -2,6 +2,7 @@ package com.dewijones92.totum.diagnostics
 
 import android.content.Context
 import androidx.core.content.edit
+import com.dewijones92.totum.common.Diag
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -14,9 +15,16 @@ import java.util.UUID
  */
 internal object DiagnosticsStore {
 
-    private const val MAX_PENDING = 50
+    internal const val MAX_PENDING = 50
+    internal const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
+    internal const val MAX_AGE_DAYS = 14L
+    internal const val STATE_CACHE_NAME = "state-cache.gz"
+    private const val STATE_CACHE_MAX_AGE_HOURS = 24L
+    private const val MS_PER_HOUR = 60L * 60 * 1000
+    private const val MS_PER_DAY = 24 * MS_PER_HOUR
+    private const val BYTES_PER_MB = 1024L * 1024
 
-    private fun dir(context: Context): File =
+    fun dir(context: Context): File =
         File(context.filesDir, "diagnostics").apply { mkdirs() }
 
     fun write(context: Context, report: JSONObject): File {
@@ -26,18 +34,63 @@ internal object DiagnosticsStore {
         return file
     }
 
-    fun pending(context: Context): List<File> =
-        dir(context).listFiles { f -> f.extension == "json" }?.sortedBy { it.name }.orEmpty()
+    fun pending(context: Context): List<File> = pendingIn(dir(context))
 
-    /** Keeps the newest; a device offline for weeks shouldn't hoard reports forever. */
-    private fun prune(context: Context) {
-        val files = pending(context)
-        files.take((files.size - MAX_PENDING).coerceAtLeast(0)).forEach {
-            it.delete()
-            ReportReceipt(it).delete()
+    fun pendingIn(dir: File): List<File> =
+        dir.listFiles { f -> f.extension == "json" }?.sortedBy { it.name }.orEmpty()
+
+    fun prune(context: Context): List<DroppedReport> = prune(dir(context), System.currentTimeMillis())
+
+    /**
+     * Keeps the newest. A phone offline for weeks must not hoard reports for ever, and a drop is
+     * said in the log with its reason so "where did my report go" has an answer.
+     */
+    fun prune(dir: File, now: Long): List<DroppedReport> {
+        val dropped = mutableListOf<DroppedReport>()
+        var files = pendingIn(dir)
+        fun drop(file: File, reason: String) {
+            val bytes = file.length()
+            file.delete()
+            ReportReceipt(file).delete()
+            dropped += DroppedReport(file.name, bytes, reason)
+            Diag.warn("diagnostics", "dropped report ${file.name} ($bytes bytes) without sending it: $reason")
+        }
+        files.filter { now - it.lastModified() > MAX_AGE_DAYS * MS_PER_DAY }.forEach {
+            drop(it, "older than $MAX_AGE_DAYS days")
+        }
+        files = pendingIn(dir)
+        files.take(
+            (files.size - MAX_PENDING).coerceAtLeast(0)
+        ).forEach { drop(it, "more than $MAX_PENDING reports waiting") }
+        files = pendingIn(dir)
+        var total = files.sumOf { it.length() }
+        for (file in files.dropLast(1)) {
+            if (total <= MAX_TOTAL_BYTES) break
+            total -= file.length()
+            drop(file, "waiting reports came to more than ${MAX_TOTAL_BYTES / BYTES_PER_MB} MB")
+        }
+        sweepStrays(dir, now)
+        return dropped
+    }
+
+    private fun sweepStrays(dir: File, now: Long) {
+        dir.listFiles { f -> f.name.endsWith(".json.receipt") }.orEmpty().forEach { receipt ->
+            val report = File(dir, receipt.name.removeSuffix(".receipt"))
+            if (!report.exists() && receipt.delete()) {
+                Diag.log("diagnostics", "receipt ${receipt.name} removed: its report has gone")
+            }
+        }
+        val cache = File(dir, STATE_CACHE_NAME)
+        if (cache.exists() && now - cache.lastModified() > STATE_CACHE_MAX_AGE_HOURS * MS_PER_HOUR && cache.delete()) {
+            Diag.log(
+                "diagnostics",
+                "saved state $STATE_CACHE_NAME removed: it was more than $STATE_CACHE_MAX_AGE_HOURS hours old"
+            )
         }
     }
 }
+
+internal data class DroppedReport(val name: String, val bytes: Long, val reason: String)
 
 /** A stable per-install id, so reports from one device can be grouped. */
 internal object InstallId {

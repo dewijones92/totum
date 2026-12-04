@@ -23,11 +23,12 @@ import kotlin.coroutines.resume
 
 public sealed interface ReportFate {
     public data object Sent : ReportFate
-    public data class WillRetry(val waiting: Int) : ReportFate
+    public data class WillRetry(val waiting: Int, val byItself: Boolean = true) : ReportFate
     public data object NotWritten : ReportFate
 }
 
-public fun UploadOutcome.fate(): ReportFate = if (kept == 0) ReportFate.Sent else ReportFate.WillRetry(kept)
+public fun UploadOutcome.fate(byItself: Boolean = true): ReportFate =
+    if (kept == 0) ReportFate.Sent else ReportFate.WillRetry(kept, byItself)
 
 public class ReportSubmitter(
     private val scope: CoroutineScope,

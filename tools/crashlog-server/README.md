@@ -19,6 +19,7 @@ container on the Pi, reached through the existing nginx at
 | Route | Purpose |
 |---|---|
 | `POST /ingest` | What the app posts to. **Unauthenticated** (see below). Returns `202` with an id |
+| `POST /ingest/gz` | The same report, gzipped (about a tenth of the size on a weak link). Unpacked here, capped at 8 MB unpacked, then stored exactly as `/ingest` stores it. `400` when it is not gzip or is cut short. Added 4 Dec 2026 ([ADR 206](../../docs/adr/0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md)) |
 | `POST /ingest/state` | A whole-app **state dump** (gzipped JSON) from a signed-in phone. With `X-Totum-Report-Id` (or `?report=`) it is linked to that report and kept while the report is unconsidered; with none, only the newest 5 such are kept (see below). `202` with its file name (`202` and discarded for an already-considered report, `200` when the report already has its dump), `400` when it is not a dump or the id is malformed, `404` for a report the server never had |
 | `GET /api/report/{id}/brief` | A report's note, key facts, its screenshots (number, name, size), whether its state dump is held, and whether it is considered |
 | `GET /api/report/{id}/screenshot/{n}` | Screenshot `n` (1-based) as the JPEG that was attached; `404` past the last |
@@ -80,6 +81,20 @@ a request header, which nginx forwards by default, so linking needs no nginx cha
 
 **Deploy order:** this server first, then the app. A new app against the old server sends a header the old server ignores
 (its dump is kept as an unlinked one); an old app against this server sends no id (unlinked).
+
+## A repeat of a post is answered, not stored again (4 Dec 2026)
+
+On a bad link a post can reach the server while its reply is lost, so the phone posts it again: on 3 Dec one report was
+stored twice, byte-identical (1,707,789 bytes each). The phone now names every post with `X-Totum-Report-Key` (the pending
+file's name; `<name>.state` for its state). The server remembers each key for 30 days (`post_keys`: scope, key, result):
+a repeat of a report gets `202` with the first id (`"duplicate": true`) and nothing is stored; a repeat of an unlinked state
+gets `200` with the first file name. A linked state was already idempotent by report id. A key must match
+`[A-Za-z0-9._-]{1,128}`, otherwise it is ignored and the post is stored as before.
+
+**Deploy order is any.** A new phone against an old server: the old server ignores the header, and answers `404` to
+`/ingest/gz`, so the phone falls back to the plain JSON at `/ingest` (it does NOT rely on a `415`: the old `/ingest` answers
+`202` to any bytes, so a gzipped body sent there would have been stored unreadable and the phone would have deleted its copy).
+An old phone against this server posts plain JSON with no key and is stored as it always was.
 
 ## The PC screen bookmark: one entry per phone
 
