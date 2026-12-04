@@ -3,7 +3,7 @@ title: Views and dates everywhere — including the video page
 kind: feature
 status: shipped
 area: video/search/playback
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # Views and dates everywhere
@@ -61,7 +61,6 @@ line is before you read it.
 | 🏷️ | The publisher | The network behind a show, under its name — a label rather than a second mic, since two mics read as one fact repeated |
 | 👁️ | Views | Dewi named this one |
 | 📅 | Published | Dewi named this one |
-| 💾 | Size on disk | The Library's extra line |
 | ⚠️ | Not playable | A queue row that will be passed over |
 | 🎵 | Songs | The search page's YouTube Music section |
 

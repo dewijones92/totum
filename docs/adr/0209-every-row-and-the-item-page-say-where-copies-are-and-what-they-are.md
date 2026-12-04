@@ -50,6 +50,23 @@ from a long-press menu.
   `ItemActions.chooseDownload(…, askAnyway = true)` (`DownloadChooser`, ADR 77). `copyOffers` decides which are offered
   and which words they use.
 
+## Amended 2026-12-04: a copy's size is said once, inside its copy line
+
+The Library's Downloads row added its own `💾 9.4 MB` line (from `LibraryViewModel.Entry.sizeBytes`) under the copy line
+that already said `📱 Sound · 9.4 MB`, so the same size showed twice. Dewi approved dropping the separate fact: the copy
+line is the one place a copy's size is written, because it also says what kind of copy it is. The `💾` line and
+`FactEmoji.ON_DISK` are gone. Every other list already showed the size only through `CopyLines`, so every list now reads
+the same.
+
+- One copy: the size once, inside the copy line. Two copies (phone and Pi): each line keeps its own size; there was never
+  a summed total (the old `💾` line was the phone file's size only), so nothing is lost.
+- A size that is not known is left out of the copy line, as before (`📱 Sound`, no placeholder); the `💾` line used to
+  say `0 B` for a file that could not be measured, which was noise. No copy: no copy line, unchanged.
+- The Library's storage summary (`💾 Using 5 MB`) is a total for the whole list, not a row fact, and stays.
+- Tests: `AFinishedDownloadSaysItsSizeOnceTest` (instrumented, the Library's Downloads list: the copy line says the size
+  once and no `💾 <size>` line exists; seen red against the old row at the `💾 5 MB` assertion), and `ItemCopiesTest`
+  (unknown size, each copy's own size, no copy).
+
 ## Consequences
 
 - At Dewi's scale (509 to 779 downloads) a row costs one `File.length()` on the IO dispatcher, only for rows that are

@@ -58,6 +58,32 @@ class ItemCopiesTest {
     }
 
     @Test
+    fun `a copy whose size is not known leaves the size out without a placeholder`() {
+        val phone = itemCopies(DownloadState.Downloaded("/x", audioOnly = true), null, null)
+        val pi = itemCopies(DownloadState.NotDownloaded, null, job(audioOnly = true, bytes = 0))
+
+        assertEquals(listOf("📱 Sound"), phone.map { it.rowText() })
+        assertEquals(listOf("🏠 On the Pi · Sound"), pi.map { it.rowText() })
+    }
+
+    @Test
+    fun `each copy carries its own size`() {
+        val copies = itemCopies(
+            DownloadState.Downloaded("/x", audioOnly = true),
+            9 * MB,
+            job(audioOnly = true, bytes = 40 * MB),
+        )
+
+        assertEquals(listOf("📱 Sound · 9 MB", "🏠 On the Pi · Sound · 40 MB"), copies.map { it.rowText() })
+    }
+
+    @Test
+    fun `an item with no copy anywhere has no copy lines`() {
+        assertEquals(emptyList<ItemFact.Copy>(), itemCopies(DownloadState.NotDownloaded, null, null))
+        assertEquals(emptyList<ItemFact.Copy>(), itemCopies(DownloadState.Downloading(1, 2), null, null))
+    }
+
+    @Test
     fun `an older copy with no recorded height says nothing about quality`() {
         val copies = itemCopies(DownloadState.Downloaded("/x"), null, null)
 

@@ -89,9 +89,6 @@ object FactEmoji {
     const val VIEWS: String = "👁️"
     const val PUBLISHED: String = "📅"
 
-    /** What a downloaded copy costs on the disk — the Library's extra line. */
-    const val ON_DISK: String = "💾"
-
     /** A queue row that cannot be played right now. */
 
     /** YouTube Music, which is its own kind of hit on the search page. */

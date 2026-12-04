@@ -67,7 +67,6 @@ import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.account.AccountScreen
 import com.dewijones92.totum.ui.common.BackHeader
-import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -436,12 +435,7 @@ private fun FinishedRow(
 ) {
     MediaItemRow(
         item = entry.item,
-        // The size sits with the item it belongs to; a total alone cannot
-        // tell you which download is the one worth deleting. Its own line, like
-        // every other fact — it used to be glued onto the end of the subtitle,
-        // which is precisely where an ellipsis reached it first.
         subtitleLines = rowFacts(entry.item, entry.media.pillar) +
-            "${FactEmoji.ON_DISK} ${formatBytes(entry.sizeBytes)}" +
             listOfNotNull(
                 stringResource(R.string.download_locked_row)
                     .takeIf { isDownloadLocked(entry.item.id) },
