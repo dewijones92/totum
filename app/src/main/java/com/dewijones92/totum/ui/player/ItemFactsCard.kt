@@ -27,6 +27,7 @@ import com.dewijones92.totum.ui.common.liveTagFor
 import com.dewijones92.totum.ui.common.liveTagLabel
 import com.dewijones92.totum.ui.common.publishedDateAndAge
 import com.dewijones92.totum.ui.common.rememberCopyBytes
+import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.video.LiveTag
 
 val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
@@ -68,6 +69,7 @@ internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instan
     }
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = when (fact) {
     is ItemFact.Published -> stringResource(R.string.item_fact_published) to publishedValue(fact)
@@ -82,6 +84,7 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")
     is ItemFact.Skips -> stringResource(R.string.item_fact_skips) to fact.count.toString()
     is ItemFact.Copy -> fact.placeLabel() to fact.what()
+    is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
 }
 

@@ -37,11 +37,13 @@ public data class OfflineReadiness(
      * no audio-only fetch — so the alternative is quietly pulling a 1.7GB film per queue entry.
      */
     public val notAutomatic: Int = 0,
+    /** Started, then stopped for want of any connection; they go on by themselves when it returns. */
+    public val pausedForSignal: Int = 0,
 ) {
-    public val total: Int get() = ready + downloading + waiting + unavailableOffline + notAutomatic
+    public val total: Int get() = ready + downloading + pausedForSignal + waiting + unavailableOffline + notAutomatic
 
     /** Nothing left to wait for: everything is either here or never coming. */
-    public val settled: Boolean get() = downloading == 0 && waiting == 0
+    public val settled: Boolean get() = downloading == 0 && pausedForSignal == 0 && waiting == 0
 
     /** True when every item that CAN be offline is, which is the honest definition of done. */
     public val complete: Boolean get() = settled && ready > 0
@@ -56,13 +58,15 @@ public data class OfflineReadiness(
         ): OfflineReadiness {
             var ready = 0
             var downloading = 0
+            var pausedForSignal = 0
             var waiting = 0
             var unavailable = 0
             var notAutomatic = 0
             items.forEach { id ->
                 when (val state = stateOf(id)) {
                     is DownloadState.Downloaded -> ready++
-                    is DownloadState.Downloading -> downloading++
+                    is DownloadState.Downloading ->
+                        if (state.phase is DownloadPhase.WaitingForSignal) pausedForSignal++ else downloading++
                     // A failure that could succeed later is still "waiting" to a person: the app
                     // retries it, so telling them it failed would ask for a decision they do not
                     // need to make.
@@ -72,7 +76,7 @@ public data class OfflineReadiness(
                     DownloadState.NotDownloaded -> if (fetchedAutomatically(id)) waiting++ else notAutomatic++
                 }
             }
-            return OfflineReadiness(ready, downloading, waiting, unavailable, notAutomatic)
+            return OfflineReadiness(ready, downloading, waiting, unavailable, notAutomatic, pausedForSignal)
         }
     }
 }

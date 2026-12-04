@@ -5,6 +5,7 @@ import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.percentOf
 
 /** What the shade should currently say about downloads. Rendered by [DownloadNotifier]. */
@@ -14,10 +15,14 @@ internal data class DownloadNotice(
     val percent: Int? = null,
     val running: List<RunningDownload> = emptyList(),
     val waiting: Int = 0,
+    val paused: Int = 0,
+    val movingOrStarting: Int = 0,
     val completed: List<MediaItem> = emptyList(),
     val failed: List<FailedDownload> = emptyList(),
 ) {
     val isIdle: Boolean get() = active.isEmpty() && completed.isEmpty() && failed.isEmpty()
+
+    val keepsProcessAlive: Boolean get() = movingOrStarting > 0
 }
 
 internal data class FailedDownload(val item: MediaItem, val reason: String)
@@ -88,9 +93,10 @@ internal class DownloadNoticeTracker {
 
     private fun notice(): DownloadNotice {
         val known = active.values.mapNotNull { it.second.fraction?.let { f -> (f * PERCENT).toInt() } }
-        val (started, queued) = active.values.partition { (_, state) ->
-            state.downloadedBytes > 0 || state.totalBytes != null
+        val (started, notStarted) = active.values.partition { (_, state) ->
+            state.downloadedBytes > 0 || state.totalBytes != null || state.phase is DownloadPhase.LookingUp
         }
+        val (paused, queued) = notStarted.partition { (_, state) -> state.phase.isPaused }
         return DownloadNotice(
             active = active.values.map { it.first },
             percent = known.takeIf { it.size == active.size && it.isNotEmpty() }?.average()?.toInt(),
@@ -98,6 +104,8 @@ internal class DownloadNoticeTracker {
                 RunningDownload(item, state.downloadedBytes, state.totalBytes, state.phase)
             },
             waiting = queued.size,
+            paused = paused.size,
+            movingOrStarting = active.values.count { (_, state) -> !state.phase.isPaused },
             completed = completed.values.toList(),
             failed = failed.values.toList(),
         )

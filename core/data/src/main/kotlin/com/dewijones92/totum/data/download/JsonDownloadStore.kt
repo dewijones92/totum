@@ -68,6 +68,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
                 done.audioOnly,
                 downloadedAt = row.downloadedAtMs?.let(Instant::ofEpochMilli),
                 openedAt = row.openedAtMs?.let(Instant::ofEpochMilli),
+                height = done.height,
             )
         }
     }

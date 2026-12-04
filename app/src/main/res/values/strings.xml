@@ -212,6 +212,10 @@
         <item quantity="one">⏳ %1$d waiting for a free slot</item>
         <item quantity="other">⏳ %1$d waiting for a free slot</item>
     </plurals>
+    <plurals name="download_paused_line">
+        <item quantity="one">⏸️ %1$d paused until signal, Wi-Fi or its retry time</item>
+        <item quantity="other">⏸️ %1$d paused until signal, Wi-Fi or their retry time</item>
+    </plurals>
     <string name="download_bytes_so_far">%1$s so far</string>
     <string name="download_bytes_of">%1$s of %2$s</string>
     <string name="downloads_section_in_progress">⬇️ In progress (%1$d)</string>
@@ -313,6 +317,7 @@
     <string name="item_fact_subtitles">💬 Subtitles</string>
     <string name="item_fact_skips">⏭️ Parts skipped</string>
     <string name="item_fact_source">🔗 From</string>
+    <string name="item_fact_download">⬇️ Downloading</string>
     <string name="item_kind_song">🎵 Song</string>
     <string name="item_kind_live">🔴 Live</string>
     <string name="item_kind_was_live">⏺️ Was live</string>
@@ -789,6 +794,10 @@
         <item quantity="one">⬇️ %1$d of %2$d ready offline · 1 still to fetch</item>
         <item quantity="other">⬇️ %1$d of %2$d ready offline · %3$d still to fetch</item>
     </plurals>
+    <plurals name="queue_offline_paused_signal">
+        <item quantity="one">⏸️ Waiting for signal · %1$d of %2$d ready offline · 1 download paused</item>
+        <item quantity="other">⏸️ Waiting for signal · %1$d of %2$d ready offline · %3$d downloads paused</item>
+    </plurals>
     <plurals name="queue_offline_waiting_wifi">
         <item quantity="one">📶 Waiting for Wi-Fi to download 1 item</item>
         <item quantity="other">📶 Waiting for Wi-Fi to download %1$d items</item>
@@ -823,8 +832,8 @@
     <string name="transfer_signal_kept">%1$s · ⏸️ Waiting for signal · %2$s kept</string>
     <string name="transfer_wifi">%1$s · 📶 Waiting for Wi-Fi</string>
     <string name="transfer_wifi_kept">%1$s · 📶 Waiting for Wi-Fi · %2$s kept</string>
-    <string name="transfer_retry_in">%1$s · ⏳ Trying again in %2$s</string>
-    <string name="transfer_retry_in_kept">%1$s · ⏳ Trying again in %2$s · %3$s kept</string>
+    <string name="transfer_retry_at">%1$s · 🔁 Retrying at %2$s</string>
+    <string name="transfer_retry_at_kept">%1$s · 🔁 Retrying at %2$s · %3$s kept</string>
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>
     <string name="transfer_failed">❌ %1$s · failed: %2$s</string>

@@ -93,6 +93,7 @@ public class RoomDownloadStore(
             decodeSkipSegments(skipSegments),
             downloadedAtEpochMs?.let(Instant::ofEpochMilli),
             openedAtEpochMs?.let(Instant::ofEpochMilli),
+            videoHeight?.takeIf { it > 0 }.takeUnless { audioOnly },
         )
     }
 

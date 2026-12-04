@@ -440,7 +440,11 @@ private fun FinishedRow(
                 stringResource(R.string.download_locked_row)
                     .takeIf { isDownloadLocked(entry.item.id) },
             ),
-        downloadState = DownloadState.Downloaded(entry.media.localPath, entry.media.audioOnly),
+        downloadState = DownloadState.Downloaded(
+            entry.media.localPath,
+            entry.media.audioOnly,
+            height = entry.media.height,
+        ),
         pillar = entry.media.pillar,
         onPlay = { onPlay(entry) },
         onDownload = { },

@@ -59,13 +59,22 @@ internal fun OfflineSummary(
             Icons.Filled.Wifi to
                 pluralStringResource(R.plurals.queue_offline_waiting_wifi, readiness.waiting, readiness.waiting)
 
-        readiness.downloading > 0 || readiness.waiting > 0 -> Icons.Filled.Downloading to pluralStringResource(
-            R.plurals.queue_offline_in_progress,
-            readiness.downloading + readiness.waiting,
+        readiness.pausedForSignal > 0 && readiness.downloading == 0 -> Icons.Filled.CloudOff to pluralStringResource(
+            R.plurals.queue_offline_paused_signal,
+            readiness.pausedForSignal,
             readiness.ready,
             readiness.total,
-            readiness.downloading + readiness.waiting,
+            readiness.pausedForSignal,
         )
+
+        readiness.downloading > 0 || readiness.waiting > 0 || readiness.pausedForSignal > 0 ->
+            Icons.Filled.Downloading to pluralStringResource(
+                R.plurals.queue_offline_in_progress,
+                readiness.downloading + readiness.waiting + readiness.pausedForSignal,
+                readiness.ready,
+                readiness.total,
+                readiness.downloading + readiness.waiting + readiness.pausedForSignal,
+            )
 
         // Downloadable, but only if asked — a film, which nothing fetches on your behalf. Said
         // before the "can't be downloaded" line because the two are different answers and this one

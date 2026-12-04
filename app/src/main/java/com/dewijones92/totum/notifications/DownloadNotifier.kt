@@ -54,7 +54,7 @@ internal class DownloadNotifier(
     private fun render(notice: DownloadNotice) {
         // BEFORE the permission check, deliberately: whether the process stays alive to finish a
         // download has nothing to do with whether it is allowed to draw a notification about it.
-        keepAlive(notice.active.isNotEmpty())
+        keepAlive(notice.keepsProcessAlive)
         // The permission check is inline, not extracted: lint's dataflow can't see
         // through a helper, and suppressing MissingPermission would hide the real thing
         // it guards against.
@@ -90,6 +90,8 @@ internal class DownloadNotifier(
             listOfNotNull(
                 context.resources.getQuantityString(R.plurals.download_waiting_line, notice.waiting, notice.waiting)
                     .takeIf { notice.waiting > 0 },
+                context.resources.getQuantityString(R.plurals.download_paused_line, notice.paused, notice.paused)
+                    .takeIf { notice.paused > 0 },
             )
         return base()
             .setContentTitle(context.resources.getQuantityString(R.plurals.download_progress_title, count, count))

@@ -69,6 +69,19 @@ class TransferTextTest {
     }
 
     @Test
+    fun aRetryNamesTheClockTimeItWillTryAtSoTheLineNeverGoesStale() {
+        val atMs = System.currentTimeMillis() + 4 * 60_000L
+        val clock = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, resources.configuration.locales[0])
+            .format(java.util.Date(atMs))
+
+        val text = held(DownloadPhase.RetryingIn(attempt = 1, atMs = atMs, bytesKept = 0))
+        val kept = held(DownloadPhase.RetryingIn(attempt = 1, atMs = atMs, bytesKept = 2_500_000))
+
+        assertEquals("⬇️ Web → 📱 Phone · 🔁 Retrying at $clock", text)
+        assertTrue(kept, kept.startsWith("⬇️ Web → 📱 Phone · 🔁 Retrying at $clock · ") && kept.endsWith("kept"))
+    }
+
+    @Test
     fun aDownloadOfUnknownSizeSaysHowManyBytesHaveArrived() {
         val text = transferText(
             resources,

@@ -7,8 +7,10 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.picture
+import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import java.time.Instant
 
@@ -25,6 +27,7 @@ sealed interface ItemFact {
     data class Subtitles(val languages: List<String>) : ItemFact
     data class Skips(val count: Int) : ItemFact
     data class Copy(val place: CopyPlace, val audioOnly: Boolean, val height: Int?, val bytes: Long?) : ItemFact
+    data class Downloading(val transfer: Transfer) : ItemFact
     data class Source(val host: String) : ItemFact
 }
 
@@ -77,7 +80,12 @@ fun itemFacts(
     pagePublished: java.time.Instant? = null,
     home: HomeJob? = null,
 ): List<ItemFact> = whenAndHowLong(item, state, pagePublished) + whoAndWhat(item, state) +
-    whatPlaybackKnows(item, state, itemCopies(offline, bytes, home))
+    whatPlaybackKnows(item, state, inFlight(offline, home) + itemCopies(offline, bytes, home))
+
+fun inFlight(phone: DownloadState, home: HomeJob?): List<ItemFact.Downloading> =
+    (phone as? DownloadState.Downloading)?.let {
+        listOf(ItemFact.Downloading(it.transfer(fromPi = home?.state == HomeJobState.DONE)))
+    }.orEmpty()
 
 private fun whenAndHowLong(
     item: MediaItem?,
@@ -105,7 +113,7 @@ private fun whoAndWhat(item: MediaItem?, state: PlaybackState): List<ItemFact> =
 private fun whatPlaybackKnows(
     item: MediaItem?,
     state: PlaybackState,
-    copies: List<ItemFact.Copy>,
+    copies: List<ItemFact>,
 ): List<ItemFact> = buildList {
     state.chapters.size.takeIf { it > 0 }?.let { add(ItemFact.Chapters(it)) }
     state.subtitleChoices.map { it.label }.distinct().takeIf { it.isNotEmpty() }?.let { add(ItemFact.Subtitles(it)) }
