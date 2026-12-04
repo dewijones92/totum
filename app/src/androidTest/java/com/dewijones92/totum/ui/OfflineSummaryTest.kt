@@ -63,6 +63,14 @@ class OfflineSummaryTest {
         composeTestRule.onNodeWithText("⬇️ 60 of 77 ready offline · 17 still to fetch").assertIsDisplayed()
     }
 
+    @Test
+    fun downloadsPausedForSignalAreNamedNotCountedAsFetching() {
+        show(OfflineReadiness(ready = 60, downloading = 0, waiting = 0, unavailableOffline = 0, pausedForSignal = 3))
+
+        composeTestRule.onNodeWithText("⏸️ Waiting for signal · 60 of 63 ready offline · 3 downloads paused")
+            .assertIsDisplayed()
+    }
+
     /**
      * The state that was completely invisible before, and the reason the default changed.
      * Waiting for Wi-Fi used to look identical to nothing happening at all.

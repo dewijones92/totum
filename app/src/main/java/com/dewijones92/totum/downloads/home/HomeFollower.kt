@@ -108,7 +108,11 @@ internal class HomeFollower(
             .filter { job -> !sameFileAlreadyOnPhone(job, all, local) }
             .forEach { job ->
                 val item = job.item.toPlayable() ?: return@forEach
-                Diag.log(TAG, "\"${job.item.title}\": copying from home to the phone (unmetered)")
+                Diag.log(
+                    TAG,
+                    "\"${job.item.title}\": copying from home to the phone (unmetered; Wi-Fi only if it retries)"
+                )
+                downloads.markWifiOnly(item.item.id)
                 downloads.download(item, audioOnly = job.audioOnly)
             }
     }

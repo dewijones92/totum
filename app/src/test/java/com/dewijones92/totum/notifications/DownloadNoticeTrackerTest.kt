@@ -166,4 +166,72 @@ class DownloadNoticeTrackerTest {
         assertTrue(notice.failed.isEmpty())
         assertEquals(1, notice.active.size)
     }
+
+    private fun inPhase(id: String, phase: DownloadPhase) =
+        tracker.onEvent(DownloadEvent(item(id), DownloadState.Downloading(40, 100, phase)))
+
+    private fun noBytesIn(id: String, phase: DownloadPhase) =
+        tracker.onEvent(DownloadEvent(item(id), DownloadState.Downloading(0, null, phase)))
+
+    @Test
+    fun `the process is held for a download moving bytes`() {
+        val notice = inPhase("a", DownloadPhase.Receiving)
+
+        assertTrue(notice.keepsProcessAlive)
+    }
+
+    @Test
+    fun `the process is held while a download looks up its stream or waits for a slot`() {
+        assertTrue(inPhase("a", DownloadPhase.LookingUp(sinceMs = 0)).keepsProcessAlive)
+        assertTrue(inPhase("b", DownloadPhase.WaitingForSlot(ahead = 2, sinceMs = 0)).keepsProcessAlive)
+    }
+
+    @Test
+    fun `the process is not held when every download is paused, waiting for signal, Wi-Fi or a retry`() {
+        inPhase("a", DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 40))
+        inPhase("b", DownloadPhase.WaitingForWifi(sinceMs = 0, bytesKept = 0))
+        val notice = inPhase("c", DownloadPhase.RetryingIn(attempt = 1, atMs = 60_000, bytesKept = 0))
+
+        assertEquals(3, notice.active.size)
+        assertEquals(false, notice.keepsProcessAlive)
+    }
+
+    @Test
+    fun `a paused download with no bytes yet is counted as paused, never as waiting for a free slot`() {
+        noBytesIn("a", DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 0))
+        noBytesIn("b", DownloadPhase.WaitingForWifi(sinceMs = 0, bytesKept = 0))
+        val notice = tracker.onEvent(DownloadEvent(item("c"), DownloadState.Downloading(0, null)))
+
+        assertEquals("only the one that has not started is waiting for a slot", 1, notice.waiting)
+        assertEquals("the two paused ones are said to be paused", 2, notice.paused)
+    }
+
+    @Test
+    fun `a download looking up its stream is shown as running with its words, not as waiting for a slot`() {
+        val notice = tracker.onEvent(
+            DownloadEvent(item("a"), DownloadState.Downloading(0, null, DownloadPhase.LookingUp(sinceMs = 0))),
+        )
+
+        assertEquals(0, notice.waiting)
+        assertEquals(listOf(DownloadPhase.LookingUp(sinceMs = 0)), notice.running.map { it.phase })
+    }
+
+    @Test
+    fun `one download moving bytes among paused ones holds the process`() {
+        inPhase("a", DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 40))
+        val notice = inPhase("b", DownloadPhase.Receiving)
+
+        assertTrue(notice.keepsProcessAlive)
+    }
+
+    @Test
+    fun `the hold is released once the last moving download finishes, leaving only paused ones`() {
+        inPhase("a", DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 40))
+        inPhase("b", DownloadPhase.Receiving)
+
+        val notice = downloaded("b")
+
+        assertEquals(false, notice.keepsProcessAlive)
+        assertEquals(1, notice.active.size)
+    }
 }

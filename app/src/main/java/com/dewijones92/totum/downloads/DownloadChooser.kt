@@ -35,6 +35,7 @@ class DownloadChooser(
         val askWhat: Boolean = true,
         val askWhere: Boolean = false,
         val suggestedPlace: DownloadPlace = DownloadPlace.PHONE,
+        val replacing: Boolean = false,
     )
 
     fun qualityFor(item: MediaItem, maxHeight: Int?): QualityLabel? {
@@ -69,7 +70,17 @@ class DownloadChooser(
             val fixed = DownloadChoice.Sound.takeIf { song }
             if (askWhere) {
                 Diag.log(TAG, "\"${item.title}\": no sound-or-video choice; asking only where (suggested $place)")
-                asking.tryEmit(Ask(item, pillar, videoOnly, askWhat = false, askWhere = true, suggestedPlace = place))
+                asking.tryEmit(
+                    Ask(
+                        item,
+                        pillar,
+                        videoOnly,
+                        askWhat = false,
+                        askWhere = true,
+                        suggestedPlace = place,
+                        replacing = askAnyway
+                    ),
+                )
                 return
             }
             Diag.log(
@@ -77,7 +88,7 @@ class DownloadChooser(
                 "\"${item.title}\" has no sound-or-video choice; downloading " +
                     (if (song) "its sound, as every song is" else "the whole file") + " ${place.where()}",
             )
-            start(item, fixed, place)
+            start(item, fixed, place, replacing = askAnyway)
             return
         }
         val remembered = prefs.settings.value.downloadChoice?.takeIf { !videoOnly || it is DownloadChoice.Video }
@@ -91,7 +102,17 @@ class DownloadChooser(
             "\"${item.title}\": asking (askAnyway=$askAnyway videoOnly=$videoOnly askWhere=$askWhere " +
                 "remembered=${prefs.settings.value.downloadChoice?.stored ?: "none"} suggested=$place)",
         )
-        asking.tryEmit(Ask(item, pillar, videoOnly, askWhat = true, askWhere = askWhere, suggestedPlace = place))
+        asking.tryEmit(
+            Ask(
+                item,
+                pillar,
+                videoOnly,
+                askWhat = true,
+                askWhere = askWhere,
+                suggestedPlace = place,
+                replacing = askAnyway
+            ),
+        )
     }
 
     fun requestAllRemembered(items: List<MediaItem>): Boolean {
@@ -113,20 +134,26 @@ class DownloadChooser(
                 if (remember) ", remembered" else "",
         )
         val song = ask.item.contentKind == MediaContentKind.MUSIC
-        start(ask.item, choice ?: DownloadChoice.Sound.takeIf { song }, place)
+        start(ask.item, choice ?: DownloadChoice.Sound.takeIf { song }, place, ask.replacing)
     }
 
-    private fun start(item: MediaItem, choice: DownloadChoice?, place: DownloadPlace) {
+    private fun start(item: MediaItem, choice: DownloadChoice?, place: DownloadPlace, replacing: Boolean = false) {
         val atHome = home?.takeIf { place == DownloadPlace.HOME && it.available }
         if (atHome != null) {
             atHome.start(item.asPlayable(), choice)
             return
         }
+        val audioOnly = choice == DownloadChoice.Sound
+        val maxHeight = (choice as? DownloadChoice.Video)?.maxHeight
         scope.launch {
-            when (choice) {
-                DownloadChoice.Sound -> downloads.download(item, audioOnly = true)
-                is DownloadChoice.Video -> downloads.download(item, audioOnly = false, maxHeight = choice.maxHeight)
-                null -> downloads.download(item, audioOnly = false)
+            if (replacing) {
+                Diag.log(
+                    TAG,
+                    "\"${item.title}\": asked for again on purpose; replacing the copy held (audioOnly=$audioOnly)"
+                )
+                downloads.replace(item.asPlayable(), audioOnly = audioOnly, maxHeight = maxHeight)
+            } else {
+                downloads.download(item, audioOnly = audioOnly, maxHeight = maxHeight)
             }
         }
     }

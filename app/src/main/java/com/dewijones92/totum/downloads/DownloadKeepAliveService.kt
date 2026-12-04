@@ -53,6 +53,18 @@ internal class DownloadKeepAliveService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Diag.warn(
+            "downloads",
+            "dewidebug Android ended the dataSync hold for downloads (its daily allowance ran out: startId=$startId " +
+                "fgsType=$fgsType); letting go rather than being stopped for not stopping. Downloads carry on for as " +
+                "long as the process lives",
+        )
+        holdingProcess = false
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        stopSelf()
+    }
+
     private fun arrived() {
         if (book.arrived()) {
             Diag.log("downloads", "the hold was released before the service started; letting go now it has")
@@ -63,7 +75,11 @@ internal class DownloadKeepAliveService : Service() {
 
     override fun onDestroy() {
         holdingProcess = false
-        Diag.log("downloads", "no downloads left in flight — letting the process go")
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH) }
+        Diag.log(
+            "downloads",
+            "no download is moving bytes now: letting the process go; the shade keeps saying what waits"
+        )
         super.onDestroy()
     }
 

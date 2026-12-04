@@ -56,12 +56,16 @@ public class DefaultDownloadManager(
 
     private val phases = DownloadPhases(clockMs)
 
-    private val markedAutomatic: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
+    private val marked = ConcurrentHashMap<MediaItemId, DownloadOrigin>()
 
     override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = phases.plans
 
     override fun markAutomatic(id: MediaItemId) {
-        markedAutomatic += id
+        marked.merge(id, DownloadOrigin.AUTOMATIC) { old, new -> if (old == DownloadOrigin.WIFI_ONLY) old else new }
+    }
+
+    override fun markWifiOnly(id: MediaItemId) {
+        marked[id] = DownloadOrigin.WIFI_ONLY
     }
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = store.learnFacts(resolved)
@@ -72,7 +76,12 @@ public class DefaultDownloadManager(
 
     override fun events(): Flow<DownloadEvent> = _events.asSharedFlow()
 
-    private val retryLoop = DownloadRetryLoop(phases, connectivity, automaticMayUse, clockMs) { _events.tryEmit(it) }
+    private val retryLoop = DownloadRetryLoop(
+        phases,
+        SharedConnectivity.of(connectivity, scope),
+        automaticMayUse,
+        clockMs,
+    ) { _events.tryEmit(it) }
 
     private suspend fun fetchIn(
         item: PlayableItem,
@@ -84,11 +93,13 @@ public class DefaultDownloadManager(
         var lastProgressAt = Long.MIN_VALUE
         var heldBack = 0
         var bytesKept = 0L
+        val moved = BytesMovedInThisAttempt(media.id)
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         strategy.download(item, target, audioOnly, maxHeight).flowOn(PoliteGate.background()).collect { emitted ->
             val state = emitted.measured(media)
             if (state is DownloadState.Downloading) {
+                moved.seen(state.downloadedBytes)
                 bytesKept = maxOf(bytesKept, state.downloadedBytes)
                 totalBytes = state.totalBytes ?: totalBytes
                 if (state.downloadedBytes > 0) phases.clear(media.id)
@@ -115,6 +126,23 @@ public class DefaultDownloadManager(
         return retryable?.let { Attempt.Failed(it, bytesKept, totalBytes) } ?: Attempt.Finished
     }
 
+    private inner class BytesMovedInThisAttempt(private val id: MediaItemId) {
+        private var first: Long? = null
+        private var noted = false
+
+        fun seen(bytes: Long) {
+            val started = first ?: bytes.also { first = it }
+            if (noted || bytes <= started) return
+            noted = true
+            notes.madeProgress(id)
+            Diag.log(
+                "download",
+                "dewidebug ${id.value} moved bytes in this attempt ($started -> $bytes); " +
+                    "its count of restarts that moved nothing starts again from zero",
+            )
+        }
+    }
+
     private suspend fun reportOutcome(item: PlayableItem, media: MediaItem, target: File, state: DownloadState) {
         when (state) {
             is DownloadState.Failed -> {
@@ -131,7 +159,7 @@ public class DefaultDownloadManager(
                 // a download that has already finished.
                 target.partialDownload().delete()
                 target.engineWorkDir().deleteRecursively()
-                notes.settled(media.id)
+                notes.madeProgress(media.id)
                 Diag.log("download", "done ${media.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
                 onDownloaded(item)
             }
@@ -275,19 +303,35 @@ public class DefaultDownloadManager(
                 "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
         )
         store.remove(id)
-        if (notes.wasAutomatic(id)) markedAutomatic += id
+        notes.originOf(id).takeIf { it != DownloadOrigin.HAND }?.let { marked[id] = it }
         download(request.item, request.audioOnly, height)
         return true
     }
 
-    override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+    override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
+        start(item, audioOnly, maxHeight, replacing = false)
+
+    override suspend fun replace(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
+        start(item, audioOnly, maxHeight, replacing = true)
+
+    private suspend fun start(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, replacing: Boolean) {
         val media = item.item
         val held = store.get(media.id)
-        if (held.satisfies(audioOnly)) {
+        val coveredByHeld = held.satisfies(audioOnly) && !(replacing && held is DownloadState.Downloaded)
+        if (coveredByHeld) {
             val where = if (held is DownloadState.Downloading) "already being downloaded" else "already on the phone"
             Diag.log("download", "\"${media.title}\": $where as asked (audioOnly=$audioOnly); not fetched again")
-            markedAutomatic -= media.id
+            marked.remove(media.id)
             return
+        }
+        if (replacing && held is DownloadState.Downloaded) {
+            Diag.log(
+                "download",
+                "dewidebug \"${media.title}\": asked again on purpose, so the ${held.height?.let { "${it}p " } ?: ""}" +
+                    "${if (held.audioOnly) "sound" else "video"} copy already held is fetched afresh at " +
+                    "audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"}; " +
+                    "the held copy stays until the new one lands",
+            )
         }
         // What is already being fetched is answered from MEMORY, under the lock, never from the
         // store. The store is Room: its first Downloading row lands milliseconds after it is
@@ -300,12 +344,12 @@ public class DefaultDownloadManager(
         runningLock.withLock {
             if (running.containsKey(media.id)) {
                 Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
-                markedAutomatic -= media.id
+                marked.remove(media.id)
                 return
             }
             notes.asked(media.id, maxHeight)
-            val origin = if (markedAutomatic.remove(media.id)) DownloadOrigin.AUTOMATIC else DownloadOrigin.HAND
-            notes.origin(media.id, origin == DownloadOrigin.AUTOMATIC)
+            val origin = marked.remove(media.id) ?: DownloadOrigin.HAND
+            notes.origin(media.id, origin)
             running[media.id] = fetch(item, audioOnly, maxHeight, origin)
         }
     }
@@ -418,7 +462,7 @@ public class DefaultDownloadManager(
     }
 
     override suspend fun cancel(id: MediaItemId) {
-        markedAutomatic -= id
+        marked.remove(id)
         val job = takeRunning(id)
         try {
             cancelStopped(id, job)
@@ -510,7 +554,7 @@ public class DefaultDownloadManager(
     }
 
     override suspend fun delete(id: MediaItemId) {
-        markedAutomatic -= id
+        marked.remove(id)
         val job = takeRunning(id)
         try {
             deleteStopped(id, job)
@@ -565,7 +609,7 @@ public class DefaultDownloadManager(
         val state = DownloadState.Downloaded(final.path, audioOnly).measured(media)
         store.put(item, state, audioOnly)
         _events.tryEmit(DownloadEvent(media, state))
-        notes.settled(media.id)
+        notes.madeProgress(media.id)
         Diag.log("download", "adopted a file sent in for \"${media.title}\": ${final.length()}B audioOnly=$audioOnly")
         onDownloaded(item)
         return Adopted.STORED

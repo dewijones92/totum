@@ -234,6 +234,7 @@ internal class DiagnosticSnapshot(
         )
         put("downloads.queueReady", readiness.ready.toString())
         put("downloads.queueDownloading", readiness.downloading.toString())
+        put("downloads.queuePausedForSignal", readiness.pausedForSignal.toString())
         put("downloads.queueWaiting", readiness.waiting.toString())
         put("downloads.queueUnavailableOffline", readiness.unavailableOffline.toString())
         put("downloads.queueNotAutomatic", readiness.notAutomatic.toString())

@@ -77,13 +77,28 @@ public class LockingDownloadManager(
         inner.download(item, audioOnly, maxHeight)
     }
 
+    override suspend fun replace(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+        val id = item.item.id
+        if (lockedCopy(id)) {
+            Diag.log(
+                "download",
+                "kept ${id.value} as it is: the download is locked, so downloading it again " +
+                    "(audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"}) would replace it; " +
+                    "asking whether to unlock it",
+            )
+            refused.emit(LockRefusal.Replace(item, audioOnly, maxHeight))
+            return
+        }
+        inner.replace(item, audioOnly, maxHeight)
+    }
+
     override suspend fun download(item: MediaItem, audioOnly: Boolean, maxHeight: Int?): Unit =
         download(item.asPlayable(), audioOnly, maxHeight)
 
     public suspend fun unlockAndDownload(item: PlayableItem, audioOnly: Boolean, maxHeight: Int? = null) {
         locks.set(item.item.id, false)
         Diag.log("download", "unlocked ${item.item.id.value} by hand to download it again (audioOnly=$audioOnly)")
-        inner.download(item, audioOnly, maxHeight)
+        inner.replace(item, audioOnly, maxHeight)
     }
 
     private suspend fun lockedCopy(id: MediaItemId): Boolean =

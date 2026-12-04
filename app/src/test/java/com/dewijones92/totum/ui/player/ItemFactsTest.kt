@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.AlbumRef
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -9,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -61,6 +63,40 @@ class ItemFactsTest {
             ),
             facts,
         )
+    }
+
+    @Test
+    fun `a download in flight is on the page, in the same words as its row`() {
+        val idle = itemFacts(listed, state, DownloadState.NotDownloaded, null)
+        val running = DownloadState.Downloading(2_000, 10_000)
+        val paused = DownloadState.Downloading(
+            2_000,
+            10_000,
+            DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 2_000)
+        )
+
+        val whileRunning = itemFacts(listed, state, running, null)
+        val whilePaused = itemFacts(listed, state, paused, null)
+
+        assertEquals("a running download adds one fact", idle.size + 1, whileRunning.size)
+        assertEquals("a paused download adds one fact", idle.size + 1, whilePaused.size)
+        assertEquals(
+            ItemFact.Downloading(running.transfer(fromPi = false)),
+            whileRunning.single { it is ItemFact.Downloading },
+        )
+        assertEquals(
+            DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 2_000),
+            (whilePaused.single { it is ItemFact.Downloading } as ItemFact.Downloading).transfer.hold,
+        )
+    }
+
+    @Test
+    fun `a finished or absent download adds no in-flight fact`() {
+        val finished = itemFacts(listed, state, DownloadState.Downloaded("/x/v1.media"), 1_000)
+        val none = itemFacts(listed, state, DownloadState.NotDownloaded, null)
+
+        assertEquals(emptyList<ItemFact>(), finished.filterIsInstance<ItemFact.Downloading>())
+        assertEquals(emptyList<ItemFact>(), none.filterIsInstance<ItemFact.Downloading>())
     }
 
     @Test

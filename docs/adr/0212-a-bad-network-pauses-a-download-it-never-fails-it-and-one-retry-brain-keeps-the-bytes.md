@@ -85,10 +85,73 @@ stuck on "⬇️ Web → 📱 Phone · starting…". The reports and the code ga
   In progress row.
 - Held bytes can sit on disk for up to 7 days after an abandoned download; cleanup (`downloads-cleanup`) is the place to
   surface them if that becomes a complaint.
-- **Dewi's real state as a lens** (about 509 downloads, 5,857 queue items): the auto-downloader still starts one item at a
-  time through the four slots, so a bad connection pauses at most four rows, not the queue; the rest wait as
-  "Waiting for a slot" and the phase overlay is a map keyed by those few ids, so nothing scales with the queue.
+- **Dewi's real state as a lens** (about 509 downloads, 5,857 queue items): see "Amended 2026-12-04, review round"
+  below. The first version of this paragraph claimed a bad connection pauses at most four rows. That was wrong, and it was
+  the cause of a crash.
 - Not changed, and worth a decision: the signed-in fallback route restarts from zero after a failure.
+
+## Amended 2026-12-04, review round: one watch, a bounded walker, and the rest of the review's findings
+
+The end-of-batch review found that the lens paragraph above was false, and a series of smaller gaps. Each was confirmed in
+the code before it was fixed.
+
+- **Why "at most four rows" was wrong.** The four slots (`MAX_AT_ONCE`) cap rows that are *fetching*, not rows that are
+  *waiting*: `awaitUsable` runs before `withSlot`. And `QueueAutoDownloader` let a paused row free its lane (`isPaused`
+  counted `WaitingForSignal`), so with no signal it asked for item after item, every one parked. Each parked row opened its
+  own `ConnectivityManager` callback (`NetworkStatus.signalChanges` was a cold `callbackFlow`, collected by `awaitUsable`),
+  Android allows about 100 per app and throws `TooManyRequestsException`, and `applicationScope` had no handler, so the
+  throw killed the process. With Dewi's 5,857-item queue offline on a train that is minutes away, not hours.
+- **One shared connectivity watch.** `SharedConnectivity` (`:core:data`) wraps any `Connectivity` with
+  `shareIn(WhileSubscribed(5 s), replay = 1)`, so any number of waiters cost one upstream collector. The phone has one
+  process-wide instance in `NetworkStatus` (its own scope, with a logging `CoroutineExceptionHandler`), used by
+  `onlineChanges()` and `signalChanges()`; `DefaultDownloadManager` wraps what it is given again, which is free when it is
+  already shared. The change is logged once per signal change (`dewidebug shared network watch: …`), not once per waiter. A
+  refused registration is caught and logged and the waiters fall back to their 30 s re-read. `awaitOnline()` (playback)
+  still registers its own callback per wait; that is one at a time per stalled player, so it stays.
+- **The walker holds the lane while a row waits for the network.** `QueueAutoDownloader` frees a lane for a row paused on a
+  timed retry (`RetryingIn`: its wait is its own and others can use the slot) but **not** for `WaitingForSignal` or
+  `WaitingForWifi`: with no usable network every other row would park too. So offline, three rows are parked (one per
+  lane), not the queue; they all go on when the signal returns, the lanes then walk the rest.
+- **A timed retry holds a lane, but only so many.** Retrying rows free their lane, so on a link that fails everywhere the
+  walker could still start the whole queue. `QueueAutoDownloader` now allows `maxParked` (8) rows parked in a retry wait
+  at once and waits for room before starting another, logging the wait (once per ten minutes, with the count).
+- **`applicationScope` has a handler.** An uncaught coroutine failure is logged (`Diag.warn`) and the app carries on, rather
+  than the process dying with a stack the person never sees.
+- **Restarts count only when nothing moved (I2).** `MAX_RESUMES = 2` was a lifetime allowance across app restarts: a long
+  download that the app lost three times, each after receiving hundreds of megabytes, ended Failed. `DownloadNotes`
+  now clears a row's restart count whenever its bytes advance within an attempt (`madeProgress`), so only restarts that
+  moved nothing count toward the two.
+- **The keep-alive service holds the process only while bytes can move (I3).** `DownloadNotice.keepsProcessAlive` is true
+  when an active row is receiving, looking up its stream or waiting for a slot, and false when every active row is paused
+  (signal, Wi-Fi or a timed retry). A paused row leaving its pause announces `LookingUp` at once, so the hold is taken again
+  before the lookup, not after the first bytes. The dataSync service overrides `onTimeout(startId, fgsType)`: Android 15
+  gives dataSync about six hours a day, and the override logs and stops the service instead of letting the system raise
+  `ForegroundServiceDidNotStopInTimeException`.
+- **A Pi copy and a trip fetch stay Wi-Fi only through their retries (I4).** `HomeFollower` and `TripMode` check for an
+  unmetered network when they start, then the copy ran as a `HAND` download and its retries went on over mobile data.
+  `DownloadOrigin.WIFI_ONLY` (`markWifiOnly`, persisted in `DownloadNotes`, restored after a restart) makes `awaitUsable`
+  wait with **📶 Waiting for Wi-Fi** whenever the connection is metered, independent of the Wi-Fi only setting. This
+  corrects the Decision above, which said Trip Mode's fills were `AUTOMATIC`: they were not marked at all.
+- **"Download again" replaces (I1).** `download` dedupes on the held copy's kind only (a video request is satisfied by any
+  video), which is right for the queue and the bulk paths and wrong for a person asking again. `DownloadManager.replace`
+  skips the dedupe and goes through the existing keep-the-old-copy-until-the-new-one-lands path; `LockingDownloadManager`
+  refuses it for a locked copy exactly as it refuses `download` (ADR 75), and `unlockAndDownload` uses it. `DownloadChooser`
+  sets `Ask.replacing` when the person asked explicitly (`askAnyway`), so the item page's **🔁 Download again…** reaches
+  the engine at the height they picked. A download already running is still not started twice.
+- **A paused row is counted as paused (K2).** `OfflineReadiness.pausedForSignal` counts `Downloading` rows whose phase is
+  `WaitingForSignal`, apart from `downloading`; the queue summary says **⏸️ Waiting for signal · X of Y ready offline · N downloads
+  paused** (`queue_offline_paused_signal`), and `settled` is false while any are paused. In the shade, paused rows that have no bytes yet
+  are no longer worded "waiting for a free slot": they are one bounded summary line (**⏸️ N paused until signal, Wi-Fi or
+  retry time**, `download_paused_line`), and "⏳ N waiting for a free slot" counts only rows that are actually waiting for a
+  slot. A row looking up its stream counts as running. The diagnostics report carries `downloads.queuePausedForSignal`.
+- **The retry line shows a clock time (S1).** `RetryingIn` computed "in 4 minutes" when the text was built and never
+  ticked, so it read as stale within seconds (ADR 61 forbids a per-tick redraw to fix it). It now says **🔁 Retrying at
+  14:32**, which is true however long the row sits on screen.
+- **Tests:** `ManyWaitingDownloadsShareOneWatchTest` (150 waiting downloads, one watch; seen red at "150 were open at
+  once (1650 opened in all)"), `AnOfflineQueueDoesNotParkEveryItemTest` (offline walker parks three; a failing link parks a
+  bounded few; the queue lands when the signal returns), `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest`,
+  `DownloadAgainAtAnotherHeightTest`, `AHomeCopyStopsRetryingOnMobileDataTest`, `DownloadNoticeTrackerTest` (keep-alive),
+  `OfflineReadinessPausedTest`, `AFinishedCopyListedForTheLibraryKnowsItsHeightTest`.
 
 ## Tests
 

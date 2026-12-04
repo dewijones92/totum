@@ -312,6 +312,86 @@ class ABadConnectionPausesADownloadTest {
     }
 
     @Test
+    fun `a Wi-Fi only download keeps to Wi-Fi through its retries whatever the setting says`() = runTest {
+        val connectivity = ControllableConnectivity(Signal(online = true, metered = false))
+        var calls = 0
+        val strategy = DownloadStrategy { _, target, _ ->
+            calls++
+            if (calls == 1) {
+                connectivity.comeBack(metered = true)
+                flowOf(DownloadState.Failed("Read timed out"))
+            } else {
+                flowOf(DownloadState.Downloaded(target.absolutePath))
+            }
+        }
+        val manager = manager(strategy, connectivity)
+
+        manager.markWifiOnly(item.id)
+        manager.download(item)
+        runCurrent()
+        advanceTimeBy(firstWaitMs + 1_000)
+        runCurrent()
+
+        assertEquals("it must not retry over mobile data", 1, calls)
+        assertTrue(manager.phaseOf(item.id) is DownloadPhase.WaitingForWifi)
+
+        connectivity.comeBack(metered = false)
+        advanceTimeBy(RESUME_MS)
+        runCurrent()
+
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `a hand-started download still retries over mobile data`() = runTest {
+        val connectivity = ControllableConnectivity(Signal(online = true, metered = false))
+        var calls = 0
+        val strategy = DownloadStrategy { _, target, _ ->
+            calls++
+            if (calls == 1) {
+                connectivity.comeBack(metered = true)
+                flowOf(DownloadState.Failed("Read timed out"))
+            } else {
+                flowOf(DownloadState.Downloaded(target.absolutePath))
+            }
+        }
+        val manager = manager(strategy, connectivity)
+
+        manager.download(item)
+        runCurrent()
+        advanceTimeBy(firstWaitMs + RESUME_MS)
+        runCurrent()
+
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `a download leaving a pause announces that it is looking up again, so the process hold is retaken`() = runTest {
+        val connectivity = ControllableConnectivity(Signal(online = false, metered = true))
+        val (strategy, _) = scripted(lands)
+        val manager = manager(strategy, connectivity)
+        val phases = mutableListOf<DownloadPhase>()
+        backgroundScope.launch {
+            manager.events().collect { event ->
+                (event.state as? DownloadState.Downloading)?.let { phases += it.phase }
+            }
+        }
+        runCurrent()
+
+        manager.markAutomatic(item.id)
+        manager.download(item)
+        runCurrent()
+        connectivity.comeBack(metered = false)
+        advanceTimeBy(RESUME_MS)
+        runCurrent()
+
+        val paused = phases.indexOfFirst { it is DownloadPhase.WaitingForSignal }
+        val lookingUp = phases.indexOfFirst { it is DownloadPhase.LookingUp }
+        assertTrue("the pause was announced: $phases", paused >= 0)
+        assertTrue("looking up again was announced after the pause: $phases", lookingUp > paused)
+    }
+
+    @Test
     fun `a download that is waiting for a slot says how many are ahead, then that it is looking up`() = runTest {
         val strategy = DownloadStrategy { _, _, _ -> flow { awaitCancellation() } }
         val manager = manager(strategy)

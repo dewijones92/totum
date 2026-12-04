@@ -176,13 +176,20 @@ class HomeDownloads(
 
     val copiesByItself: Boolean get() = phone.copyOnWifi()
 
-    fun copyNow(id: MediaItemId) {
+    fun copyNow(id: MediaItemId, wifiOnly: Boolean = false) {
         val job = known.value[id]?.takeIf { it.state == HomeJobState.DONE } ?: return
         val item = job.item.toPlayable() ?: return
         if (!roomOnPhoneFor(job)) return
         phone.kept.release(id.value)
-        Diag.log(TAG, "\"${job.item.title}\": copy to the phone now (asked; whatever the network)")
-        scope.launch { phoneDownloads.download(item, audioOnly = job.audioOnly) }
+        Diag.log(
+            TAG,
+            "\"${job.item.title}\": copy to the phone now (" +
+                if (wifiOnly) "asked by trip mode; Wi-Fi only, retries included)" else "asked; whatever the network)",
+        )
+        scope.launch {
+            if (wifiOnly) phoneDownloads.markWifiOnly(id)
+            phoneDownloads.download(item, audioOnly = job.audioOnly)
+        }
     }
 
     private fun roomOnPhoneFor(job: HomeJob): Boolean {

@@ -10,6 +10,8 @@ import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.formatBytes
+import java.text.DateFormat
+import java.util.Date
 
 @StringRes
 internal fun placeWords(place: TransferPlace): Int = when (place) {
@@ -69,14 +71,17 @@ private fun heldText(resources: Resources, route: String, hold: DownloadPhase): 
     is DownloadPhase.WaitingForWifi ->
         keptText(resources, route, hold.bytesKept, R.string.transfer_wifi, R.string.transfer_wifi_kept)
     is DownloadPhase.RetryingIn -> {
-        val wait = retryWait(resources, ((hold.atMs - System.currentTimeMillis()) / MS_PER_S).coerceAtLeast(0))
+        val at = clockTime(resources, hold.atMs)
         if (hold.bytesKept > 0) {
-            resources.getString(R.string.transfer_retry_in_kept, route, wait, formatBytes(hold.bytesKept))
+            resources.getString(R.string.transfer_retry_at_kept, route, at, formatBytes(hold.bytesKept))
         } else {
-            resources.getString(R.string.transfer_retry_in, route, wait)
+            resources.getString(R.string.transfer_retry_at, route, at)
         }
     }
 }
+
+private fun clockTime(resources: Resources, epochMs: Long): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT, resources.configuration.locales[0]).format(Date(epochMs))
 
 private fun keptText(
     resources: Resources,
@@ -89,8 +94,6 @@ private fun keptText(
 } else {
     resources.getString(plain, route)
 }
-
-private const val MS_PER_S = 1_000L
 
 @Composable
 internal fun transferText(transfer: Transfer): String = transferText(LocalResources.current, transfer)
