@@ -2,7 +2,7 @@
 title: Every state string starts with an emoji, and nothing spoken carries one
 kind: adr
 status: accepted
-updated: 2026-10-31
+updated: 2026-12-04
 ---
 
 # 43. Every state string starts with an emoji, and nothing spoken carries one
@@ -56,3 +56,12 @@ states, and 52 notification texts; 20 already had an emoji and 35 were spoken or
   (🔴 Live, 🎧 Book chapter), as YouTube draws them; "Show more", "Show all N" and "⬇️ Show N more" are different
   affordances (more of a list, the whole list, the next page of results).
 
+
+## Amended 2026-12-04: one emoji, never two, when a line wraps a reason
+
+- A line that wraps a reason it was handed (a Google Photos failure card, `google_failed` = "❌ %1$s") prefixes its own emoji
+  only when the reason carries none: the reasons come from several places and some already start with one ("🚫 Google sign-in
+  came back with the wrong state; try again"), which showed as "❌ 🚫 …". `reasonWithOneEmoji` (`ui/common/LeadingEmoji.kt`)
+  is the one place that decides; `LeadingEmojiTest` and the instrumented `RetryClockScreensTest` cover it. Other strings that
+  wrap a free-text reason (`recorder_failed_text`, `airplay_pin_failed`) are the same shape and use it when a reason of theirs
+  is found to carry an emoji.

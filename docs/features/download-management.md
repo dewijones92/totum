@@ -129,7 +129,10 @@ Nine findings, each confirmed in the code first:
 - **The Library's Downloads list shows each copy's height** (`DownloadedMedia.height`), like every other list.
 - **Paused rows are called paused** in the queue summary ("⏸️ Waiting for signal · N paused") and in the shade, with the words
   the row uses. The item page shows an in-flight or paused download's line (the same `TransferText`).
-- **"Trying again in 4 minutes" is now "🔁 Retrying at 14:32"**, so it does not go stale on screen.
+- **"Trying again in 4 minutes" is now "🔁 Retrying at 14:32"**, so it does not go stale on screen. Every retry line says it
+  the same way, through the one `clockTime` helper (`ui/common/ClockTime.kt`): the Transfer row, the Downloads page's
+  "Retrying by themselves" rows ("🔁 Retry 2 of 5 at 14:32 — reason"), the operations strip ("⏳ Retrying 2 of 5 at 14:32:
+  reason") and a Pi copy's retry line. The countdown helper (`retryWait`) and its plurals are gone.
 
 Tests: `ManyWaitingDownloadsShareOneWatchTest`, `AnOfflineQueueDoesNotParkEveryItemTest`,
 `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest`, `DownloadAgainAtAnotherHeightTest`,

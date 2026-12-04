@@ -67,7 +67,7 @@ class TargetDeckStartTest {
     }
 
     private class Link(var sink: String? = "bar-sink") : TargetLink {
-        var connects = 0
+        @Volatile var connects = 0
         var gate: CompletableDeferred<Unit>? = null
         var releases = 0
         var present = true
@@ -84,7 +84,7 @@ class TargetDeckStartTest {
     }
 
     private class Sounds : TargetSounds {
-        val asked = mutableListOf<String>()
+        val asked: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         var backOffUntil: Long? = null
         var refuse: Set<String> = emptySet()
         var fail = false
@@ -171,15 +171,15 @@ class TargetDeckStartTest {
     fun `the look-up runs while the link is still coming up, and is not asked twice`() = runBlocking {
         val deck = deck()
         val start = startWaitingOnTheLink(deck, "a")
-        repeat(100) { if (sounds.asked.isEmpty()) Thread.sleep(20) }
+        awaitTheLookUp()
 
-        assertEquals("the look-up waited for the link", listOf("a"), sounds.asked)
+        assertEquals("the look-up waited for the link", listOf("a"), sounds.asked.toList())
         assertTrue("nothing plays before the link arrives", player.requests.isEmpty())
 
         finishLinking(start)
 
         assertEquals(1, player.requests.size)
-        assertEquals("the look-up was repeated after the link", listOf("a"), sounds.asked)
+        assertEquals("the look-up was repeated after the link", listOf("a"), sounds.asked.toList())
     }
 
     @Test
@@ -202,6 +202,11 @@ class TargetDeckStartTest {
         repeat(100) { if (link.connects == 0) Thread.sleep(20) }
         assertEquals("the start never reached the link", 1, link.connects)
         return start
+    }
+
+    private fun awaitTheLookUp() {
+        repeat(LOOK_UP_POLLS) { if (sounds.asked.isEmpty()) Thread.sleep(LOOK_UP_POLL_MS) }
+        assertTrue("the look-up beside the link never began", sounds.asked.isNotEmpty())
     }
 
     private suspend fun finishLinking(start: Deferred<Unit>) {
@@ -343,10 +348,12 @@ class TargetDeckStartTest {
     fun `an unreachable target plays nothing, though its stream was looked up beside the link`() = runBlocking {
         link.sink = null
         val deck = deck()
+        val start = startWaitingOnTheLink(deck, "a", "b")
+        awaitTheLookUp()
 
-        deck.enqueue(send("a", "b"))
+        finishLinking(start)
 
-        assertEquals("looked up once, beside the link, and not again", listOf("a"), sounds.asked)
+        assertEquals("looked up once, beside the link, and not again", listOf("a"), sounds.asked.toList())
         assertTrue(player.requests.isEmpty())
         assertEquals(TroubleKind.NOT_CONNECTED, deck.state().trouble?.kind)
         assertEquals("📶 Couldn't reach LG soundbar: it's off or out of range", deck.state().problem)
@@ -749,5 +756,10 @@ class TargetDeckStartTest {
         }
 
         assertTrue(lines.toString(), lines.any { "connection drops while playing: 1" in it })
+    }
+
+    private companion object {
+        const val LOOK_UP_POLLS = 100
+        const val LOOK_UP_POLL_MS = 20L
     }
 }

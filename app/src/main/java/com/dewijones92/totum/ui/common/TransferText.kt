@@ -10,8 +10,6 @@ import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.formatBytes
-import java.text.DateFormat
-import java.util.Date
 
 @StringRes
 internal fun placeWords(place: TransferPlace): Int = when (place) {
@@ -79,9 +77,6 @@ private fun heldText(resources: Resources, route: String, hold: DownloadPhase): 
         }
     }
 }
-
-private fun clockTime(resources: Resources, epochMs: Long): String =
-    DateFormat.getTimeInstance(DateFormat.SHORT, resources.configuration.locales[0]).format(Date(epochMs))
 
 private fun keptText(
     resources: Resources,

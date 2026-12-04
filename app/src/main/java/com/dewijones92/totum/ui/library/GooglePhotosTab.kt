@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +27,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.phone.google.PickerState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PhoneMediaKind
+import com.dewijones92.totum.ui.common.reasonWithOneEmoji
 
 @Composable
 internal fun GooglePhotosTab(container: AppContainer, onOpenPhoto: (PhotoViewing) -> Unit) {
@@ -63,7 +65,7 @@ internal fun GooglePhotosTab(container: AppContainer, onOpenPhoto: (PhotoViewing
 }
 
 @Composable
-private fun PickCard(
+internal fun PickCard(
     state: PickerState,
     onPick: () -> Unit,
     onCancel: () -> Unit,
@@ -94,7 +96,11 @@ private fun PickCard(
                 onCancel,
             )
             is PickerState.Finished -> Result(state, onDismiss)
-            is PickerState.Failed -> Failure(stringResource(R.string.google_failed, state.reason), onPick, onDismiss)
+            is PickerState.Failed -> {
+                val resources = LocalResources.current
+                val text = reasonWithOneEmoji(state.reason) { resources.getString(R.string.google_failed, it) }
+                Failure(text, onPick, onDismiss)
+            }
             PickerState.Expired -> Failure(stringResource(R.string.google_expired), onPick, onDismiss)
         }
     }

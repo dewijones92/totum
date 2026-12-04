@@ -59,6 +59,7 @@ internal class BluezLink(
 ) : TargetLink, KeepAwakeTransport {
     private val sink = "bluez_sink.${mac.replace(':', '_')}.a2dp_sink"
     private var connectedHere = false
+    private val lookChanges = LogOnChange("speakers")
 
     @Volatile override var unreachable: TargetTrouble? = null
         private set
@@ -73,7 +74,18 @@ internal class BluezLink(
 
     override suspend fun look() {
         if (!switchedOnByHand) return
-        val now = if (sinkIndex() != null) TargetPower.ON else TargetPower.ASLEEP
+        val now = when (val look = lookForSink()) {
+            is SinkLook.Found -> TargetPower.ON
+            SinkLook.Missing -> TargetPower.ASLEEP
+            is SinkLook.Unknown -> {
+                lookChanges.log(
+                    "look-unknown:$mac",
+                    "dewidebug $mac is switched on by hand and could not be looked at: ${look.why}; " +
+                        "it keeps looking ${power?.name ?: "unknown"}",
+                )
+                return
+            }
+        }
         if (now != power) Diag.log("speakers", "$mac is switched on by hand and now looks ${now.name}")
         power = now
     }

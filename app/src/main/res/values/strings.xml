@@ -222,21 +222,13 @@
     <string name="downloads_section_failed">❌ Failed (%1$d)</string>
     <string name="downloads_section_on_the_phone">📥 On the phone (%1$d)</string>
     <string name="downloads_retrying_section">🔁 Retrying by themselves (%1$d)</string>
-    <string name="downloads_retrying_row">🔁 Retry %1$d/%2$d · in %3$s — %4$s</string>
+    <string name="downloads_retrying_row">🔁 Retry %1$d of %2$d at %3$s — %4$s</string>
     <string name="downloads_retry_now">Try again now</string>
     <string name="downloads_retry_all">🔁 Try all again (%1$d)</string>
     <string name="downloads_clear_failed">🧹 Clear all</string>
     <plurals name="downloads_batch_paused">
         <item quantity="one">⏸️ %1$d waiting for signal</item>
         <item quantity="other">⏸️ %1$d waiting for signal</item>
-    </plurals>
-    <plurals name="downloads_wait_seconds">
-        <item quantity="one">%1$d second</item>
-        <item quantity="other">%1$d seconds</item>
-    </plurals>
-    <plurals name="downloads_wait_minutes">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="downloads_none_running">📭 Nothing downloading</string>
     <string name="downloads_none_failed">✅ Nothing failed</string>
@@ -836,7 +828,7 @@
     <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>
     <string name="transfer_failed">❌ %1$s · failed: %2$s</string>
-    <string name="transfer_retrying">⏳ %1$s · retrying %2$d of %3$d in %4$s: %5$s</string>
+    <string name="transfer_retrying">⏳ %1$s · retrying %2$d of %3$d at %4$s: %5$s</string>
     <string name="status_online_only">☁️ Online only</string>
     <plurals name="filter_hint_count">
         <item quantity="one">Filter %1$d item</item>
@@ -1406,7 +1398,7 @@
     <string name="share_no_link">⚠️ No link in what was shared</string>
     <string name="home_notice_no_room">⚠️ Not enough space on the phone (needs %1$s, has %2$s) · %3$s</string>
     <string name="ops_home_percent">⏳ %1$d%%</string>
-    <string name="ops_retrying">⏳ Retrying %1$d of %2$d in %3$s: %4$s</string>
+    <string name="ops_retrying">⏳ Retrying %1$d of %2$d at %3$s: %4$s</string>
     <plurals name="ops_home_done">
         <item quantity="one">✅ On 🏠 Pi · %2$s</item>
         <item quantity="other">✅ On 🏠 Pi · %2$s</item>

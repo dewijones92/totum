@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -237,3 +237,9 @@ Recorded exception from Jellyfin apps as targets ([ADR 187](0187-a-running-jelly
   films and episodes only", the Pi refuses anything else with a reason, and `TargetsRepository.take` plays a batch with anything
   else in it on the phone. Everything else about the target (queue, volume, sleep timer, problems, colour) is the deck's, as for
   every other target.
+
+Consistency sweep, 2026-12-04: **a download card's thumbnail wears the show's artwork like every other row.** `DownloadCardHeader`
+read `item.thumbnailUrl` bare while `MediaItemRow`, Carry on and Up next read it through `withArtworkFrom(LocalSourceArtwork.current)`,
+so an item stored before its show had artwork lacked it on the Downloads, Library and Retrying cards only. It now uses the same call,
+and `ItemThumbnailsCarrySourceArtworkTest` fails on any other UI file that reads a `MediaItem`'s `thumbnailUrl` bare (a phone
+album's cover is the one recorded exception: a file on the phone has no show).

@@ -211,7 +211,7 @@ private fun detailOf(operation: Operation): List<String> = buildList {
                 R.string.ops_retrying,
                 retry.attempt,
                 retry.of,
-                retryWait(((retry.atMs - System.currentTimeMillis()) / MS_PER_S).coerceAtLeast(0)),
+                clockTime(retry.atMs),
                 retry.reason,
             ),
         )
@@ -288,7 +288,6 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
 }
 
 private const val SHOW_AFTER_MS = 1_000L
-private const val MS_PER_S = 1_000L
 private const val GROUP_FROM = 2
 private const val PERCENT = 100
 private const val SHOW_TICK_MS = 500L

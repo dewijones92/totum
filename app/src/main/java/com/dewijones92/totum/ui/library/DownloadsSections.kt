@@ -24,11 +24,13 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.ui.common.LengthChipStyle
+import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.clockTime
 import com.dewijones92.totum.ui.common.lengthChipLabel
-import com.dewijones92.totum.ui.common.retryWait
 import com.dewijones92.totum.ui.common.rowCard
 import com.dewijones92.totum.ui.common.rowFace
 
@@ -66,7 +68,7 @@ internal fun LazyListScope.inProgressBody(
     val (waiting, running) = inProgress.partition { it.isWaiting() }
     runningSection(running, onCancel, onCancelAll, onRetry)
     waitingSection(waiting, onCancel)
-    retryingSection(retrying, System.currentTimeMillis()) { onRetry(it.id) }
+    retryingSection(retrying) { onRetry(it.id) }
 }
 
 internal fun LazyListScope.failedBody(
@@ -172,14 +174,12 @@ internal fun SectionChips(
 
 internal fun LazyListScope.retryingSection(
     retrying: List<LibraryViewModel.Failed>,
-    nowMs: Long,
     onRetryNow: (LibraryViewModel.Failed) -> Unit,
 ) {
     if (retrying.isEmpty()) return
     item { SectionTitle(stringResource(R.string.downloads_retrying_section, retrying.size)) }
     items(retrying, key = { "retrying-${it.id.value}" }) { entry ->
         val plan = entry.retry ?: return@items
-        val inSeconds = ((plan.atMs - nowMs) / MS_PER_S).coerceAtLeast(0)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -192,7 +192,7 @@ internal fun LazyListScope.retryingSection(
                     R.string.downloads_retrying_row,
                     plan.attempt,
                     plan.of,
-                    retryWait(inSeconds),
+                    clockTime(plan.atMs),
                     entry.reason
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -244,14 +244,13 @@ private fun SectionTitle(text: String) {
 internal const val DOWNLOADS_SECTIONS_TAG = "downloads-sections"
 internal const val DOWNLOADS_RETRY_ALL_TAG = "downloads-retry-all"
 internal const val DOWNLOADS_CLEAR_FAILED_TAG = "downloads-clear-failed"
-private const val MS_PER_S = 1_000L
 
 @Composable
 internal fun DownloadCardHeader(item: MediaItem, trailing: @Composable RowScope.() -> Unit = {}) {
     val face = item.rowFace()
     Row(verticalAlignment = Alignment.CenterVertically) {
         MediaThumbnail(
-            url = item.thumbnailUrl,
+            url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
             contentDescription = null,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.size(DOWNLOAD_THUMB_WIDTH, DOWNLOAD_THUMB_HEIGHT),

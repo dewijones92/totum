@@ -91,3 +91,10 @@ the answer: a start that loses its sink straight away relinks and starts once mo
   the sink is missing, not by a run against the hardware.
 - Dewi's real state at scale: nothing here depends on queue size; the check runs per start and per 5 s watch, and a queue of
   5,857 items is not read.
+
+## Amendment, 2026-12-04 (consistency sweep): `look()` takes the same three-way answer
+
+`BluezLink.look()`, which tells the picker whether a speaker switched on by hand is on, still read a failed or timed-out `pactl`
+as "no sink", so one failed call showed the speaker as 🔌 asleep. It now asks `lookForSink()` like `presence()`: a failed `pactl` is
+unknown, so the previous answer is kept (nothing is claimed if there was none) and the reason is logged once per change
+(`dewidebug ... could not look at <mac>: <why>; it keeps looking <state>`). Seen red in `BluezTest`.
