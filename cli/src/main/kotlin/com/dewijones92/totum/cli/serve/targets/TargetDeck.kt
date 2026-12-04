@@ -111,6 +111,7 @@ internal class TargetDeck(
     private var audioRetriedAtMs = 0L
     private val provenance = Provenances()
     private var reachedAhead: String? = null
+    private val loadingPlace = LoadingPlace(target.id, clock)
     private val sleep = DeckSleep(
         label = target.label,
         scope = scope,
@@ -120,7 +121,7 @@ internal class TargetDeck(
         playback = {
             SleepPlayback(
                 queue.current?.itemId(),
-                player.positionMs,
+                playerPlace(),
                 player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds,
                 isLive(),
             )
@@ -168,7 +169,9 @@ internal class TargetDeck(
         nextStack = queue.nextStack?.toTarget(),
     )
 
-    private fun positionNow(): Long = (if (queue.current != null) player.positionMs else null) ?: placeMs
+    private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
+
+    private fun playerPlace(): Long? = loadingPlace.place(player.positionMs, playing)
 
     private fun volumeNow(): Int? = volumeControl?.percent ?: player.volumePercent
 
@@ -421,6 +424,7 @@ internal class TargetDeck(
             TargetAction.SEEK -> control.positionMs?.let {
                 player.seek(it)
                 placeMs = it
+                if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
                 lastSeenMs = null
             }
             TargetAction.VOLUME -> Unit
@@ -711,6 +715,7 @@ internal class TargetDeck(
                 "dewidebug ${target.id}: before $because the link it holds ($destination) is GONE (no sink) " +
                     "[playing=$playing place=${placeMs}ms]; stopping the player and linking again",
             )
+            loadingPlace.clear("the link it held is gone")
             player.stop()
             playing = false
             destination = null
@@ -944,7 +949,8 @@ internal class TargetDeck(
             )
         }
         if (!verdict.stepDown) return
-        val note = player.stepPictureDown()
+        val from = positionNow()
+        val note = player.stepPictureDown(from)
         pictureJudge.handled(stepped = note != null)
         Diag.warn(
             "targets",
@@ -952,6 +958,7 @@ internal class TargetDeck(
                 "after ${verdict.idleMs}ms with the position stuck at ${position}ms",
         )
         if (note != null) {
+            loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
             lastSeenMs = null
             movedAtMs = clock()
         }
@@ -983,6 +990,7 @@ internal class TargetDeck(
             entry?.item?.item?.title,
             target.kind,
         )
+        loadingPlace.clear("connection lost: $reason")
         player.stop()
         destination = null
         sleep.release("connection lost: $reason")
@@ -992,14 +1000,19 @@ internal class TargetDeck(
     private fun captureThePlace() {
         val current = queue.current ?: return
         if (isLive() || current.item.item.contentKind == MediaContentKind.LIVE) return
-        player.positionMs?.let { placeMs = it }
+        playerPlace()?.let { placeMs = it }
+    }
+
+    private fun forgetPlace() {
+        placeMs = 0
+        loadingPlace.clear("the place was forgotten")
     }
 
     private suspend fun moveTo(index: Int) {
         cancelPending("moved to item $index")
         problem = null
         if (playing) reportProgress(finished = false)
-        placeMs = 0
+        forgetPlace()
         startAt(index)
     }
 
@@ -1120,6 +1133,7 @@ internal class TargetDeck(
             )
             stillTold = false
             playMs += clock() - playBegan
+            loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")
             playing = true
             ended = false
             lastSeenMs = null
@@ -1153,7 +1167,7 @@ internal class TargetDeck(
         val index = queue.currentIndex
         val entry = state().entries.getOrNull(index) ?: return
         val duration = if (isLive()) null else player.durationMs ?: entry.item.durationMs
-        val position = if (finished && duration != null) duration else (player.positionMs ?: 0)
+        val position = if (finished && duration != null) duration else positionNow()
         val videoId = TargetReporting.videoIdToReport(entry, signedIn = true)
         Diag.log(
             "targets",
@@ -1168,7 +1182,7 @@ internal class TargetDeck(
         val wasCurrent = index == queue.currentIndex
         queue = queue.removingAt(index)
         dropPendingIfGone()
-        if (wasCurrent) placeMs = 0
+        if (wasCurrent) forgetPlace()
         if (wasCurrent && playing) startAt(index)
     }
 
@@ -1184,7 +1198,7 @@ internal class TargetDeck(
             "${target.id}: removed ${before - queue.entries.size} of ${ids.size} named item(s) " +
                 "wasCurrent=$wasCurrent playing=$playing stopIfCurrent=$stopIfCurrent",
         )
-        if (wasCurrent) placeMs = 0
+        if (wasCurrent) forgetPlace()
         if (wasCurrent && playing) {
             if (stopIfCurrent) {
                 finish("the sent item was withdrawn", report = false, keepPlace = false)
@@ -1205,6 +1219,7 @@ internal class TargetDeck(
         val wasLinked = destination != null
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = 0
+        loadingPlace.clear("playback stopped: $why")
         player.stop()
         playing = false
         sleep.release("playback stopped: $why")

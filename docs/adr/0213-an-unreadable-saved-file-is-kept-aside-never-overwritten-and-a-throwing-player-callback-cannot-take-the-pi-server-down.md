@@ -55,6 +55,55 @@ and the orchestrator confirmed the first two in the code:
   pending-start path and the item-ended path both use it.
 - The position a deck restarts from, on a sound change, is the same `positionNow()` that `state()` reports.
 
+## Amendment, 2026-12-04: while an item loads, the place is the one it was asked to start from
+
+Report 20261204T204927 (finding 291, Pi 0.1.1036, a downloaded film on the LG TV over Chromecast). Playing at 118 s, Dewi
+tapped Boost: `sound -> boost=OFF, current item restarts at 117997ms`, a new load `from=117997ms`. About ten seconds later,
+with the TV still loading (`picture judge says WAITING ... positionMs=0`), he tapped Boost again: `current item restarts at
+0ms`, a load `from=0ms`, and the film began again from the start.
+
+The cause is in the line this ADR left in place: `positionNow()` was `player.positionMs ?: placeMs`, and a Chromecast that has
+been sent a new load answers `0` (not `null`) until the new session runs, so "the player cannot say where it is" was never the
+case; it said 0. Every reader of the player's position had the same blind spot, not only the sound change:
+
+- `captureThePlace()` (pause, a lost connection, a stop, the 5-second `tick()` and so the saved place in `target-<id>.json`)
+  overwrote the held place with 0, so a tick during a load lost the place for a restart of the Pi too;
+- `reportProgress()` used `player.positionMs ?: 0`, so a pause or a tick during a load sent `at=0ms` to the YouTube history of
+  an item the owner had queued;
+- `state().positionMs` told the phone 0, and the phone's seek buttons work from what `state()` says (`RemoteQueue`,
+  `TargetNowPlayingBar`: `positionMs + delta`), so a "forward 30 s" during a load seeked to 30 s;
+- `ChromecastPlayer.stepPictureDown()` restarted the picture from `positionMs ?: startAtMs`, so a stalled load that stepped
+  down was restarted from 0.
+
+Decision:
+
+- **One place decides, in the deck: `LoadingPlace` (`cli/.../targets/LoadingPlace.kt`).** `TargetDeck.startAt` calls
+  `begin(startAtMs)` after every `player.play`, and every read of the player's position goes through
+  `TargetDeck.playerPlace()` = `loadingPlace.place(player.positionMs, playing)`: `positionNow()` (so `state()`, a sound change and
+  the saved place), `captureThePlace()`, `reportProgress()` and the sleep timer's view of the playing item. It works the same
+  for every `TargetPlayer` (Chromecast, Kodi, DLNA, the Pi's mpv, a browser, Jellyfin); no player carries its own copy.
+- **While it loads, the place is the asked-for one.** The receiver is believed again once it reports a position within 5 s
+  before the asked-for one or later; a reading of 0 or unreadable never counts as having arrived unless the asked-for place is
+  itself 0 (so a load at 3 s still holds 3 s against a 0). A paused deck holds the asked-for place for as long as it is
+  paused. A deck that is playing believes the receiver again after 2 minutes, with a warning, so a receiver that ignores the
+  start offset cannot freeze the place for ever. A seek while it loads becomes the new asked-for place. A stop, a lost
+  connection, a link that is gone, a removed current item and a move to another item end the hold.
+- **A reload the deck did not ask for is still a load.** `TargetPlayer.stepPictureDown(fromMs)` is given the deck's place (the
+  one above), and the deck begins a load from it after a step-down.
+- **Logs** (all `dewidebug`, `[targets]`): `loading from <ms>ms (<why>) [receiver says <ms>ms right now]`, once per load
+  `position while loading: using the asked-for <ms>ms, the receiver says <ms>ms (not started) [waited=<ms>ms]`, and
+  `no longer loading from <ms>ms (<why>) [asked-for place used N time(s) while it loaded]`, which counts the reads instead of
+  logging each one; a warning when the 2-minute hold gives up; the Chromecast's step-down line names the deck's place next to
+  the receiver's.
+- The phone does not keep a place of its own for a target item (it shows `state().positionMs` and sends seeks), so nothing on
+  the phone needed to change; the fix on the Pi is what stops it showing and seeking from 0.
+
+Not done: a receiver that ignores the start offset and plays from 0 shows the asked-for place for up to 2 minutes of playing
+before its own word is believed; recognising that from the position moving was left out because `CastReading.positionAt`
+extrapolates with the clock whenever a reading says `playing`, so a moving position alone cannot tell a running receiver from
+a stale reading (not checked against a real receiver). Not seen on the real LG: the unit tests use a player double that
+answers 0 until it starts, which is what the report's log shows the Chromecast doing.
+
 ## Consequences
 
 - A corrupt or incompatible download list costs one row, or at worst a kept-aside copy to read by hand, instead of every

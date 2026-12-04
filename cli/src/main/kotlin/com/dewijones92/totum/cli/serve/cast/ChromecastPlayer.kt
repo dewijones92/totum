@@ -116,7 +116,7 @@ internal class ChromecastPlayer(
             lostHandler = value
         }
 
-    override fun stepPictureDown(): String? = synchronized(itemLock) {
+    override fun stepPictureDown(fromMs: Long?): String? = synchronized(itemLock) {
         val id = mediaId
         val request = lastRequest
         if (id == null || request == null) {
@@ -124,11 +124,12 @@ internal class ChromecastPlayer(
             return null
         }
         val step = streams.stepDown(id) ?: return null
-        val at = positionMs ?: request.startAtMs
+        val at = fromMs ?: positionMs ?: request.startAtMs
         Diag.warn(
             "cast-target",
             "$label: the picture of ${request.title} stalled; sending ${step.toText} instead, from ${at}ms " +
-                "(was told to start at ${request.startAtMs}ms)",
+                "(the deck's place=${fromMs ?: "not given"}, the receiver says ${positionMs ?: "unreadable"}ms, " +
+                "was told to start at ${request.startAtMs}ms)",
         )
         play(request.copy(startAtMs = at))
         val note = "📉 $label's picture kept stalling, so it is now sent at ${step.toText}"
