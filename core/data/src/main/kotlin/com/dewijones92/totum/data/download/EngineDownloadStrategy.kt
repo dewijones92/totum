@@ -1,8 +1,10 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.ytdlp.DownloadEvent
 import com.dewijones92.totum.ytdlp.DownloadRequest
 import com.dewijones92.totum.ytdlp.YtDlpEngine
@@ -35,6 +37,7 @@ public class EngineDownloadStrategy(
     private val preferredAudioLanguages: () -> List<String> = { emptyList() },
     private val videoCodecsToAvoid: (maxHeight: Int?) -> List<String> = { emptyList() },
     private val bestHeight: () -> Int? = { null },
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) : DownloadStrategy {
 
     override fun download(item: PlayableItem, target: File, audioOnly: Boolean): Flow<DownloadState> =
@@ -51,16 +54,16 @@ public class EngineDownloadStrategy(
             emit(DownloadState.Failed("Nothing to download"))
             return@flow
         }
-        val work = File(target.parentFile, "${target.nameWithoutExtension}.part").apply {
-            deleteRecursively()
-            mkdirs()
-        }
+        val work = target.engineWorkDir()
+        dropIfStale(item, work)
+        work.mkdirs()
+        var keep = true
         try {
             val selector = selectorFor(audioOnly, maxHeight)
             Diag.log(
                 "download",
                 "${item.item.id.value} yt-dlp selector $selector [audioOnly=$audioOnly maxHeight=$maxHeight " +
-                    "deviceBestHeight=${bestHeight() ?: "uncapped"}]",
+                    "deviceBestHeight=${bestHeight() ?: "uncapped"} heldFromBefore=${work.sizeOfTree()}B]",
             )
             val request = DownloadRequest(
                 url = url,
@@ -73,6 +76,7 @@ public class EngineDownloadStrategy(
                     is DownloadEvent.Started -> emit(DownloadState.Downloading(0, null))
                     is DownloadEvent.Progress -> emit(progress(event))
                     is DownloadEvent.Completed -> {
+                        keep = false
                         target.delete()
                         // Same filesystem (temp dir is under target's parent), so a
                         // rename is instant; copy only if the platform refuses it.
@@ -87,13 +91,42 @@ public class EngineDownloadStrategy(
                             ),
                         )
                     }
-                    is DownloadEvent.Failed -> emit(DownloadState.Failed(event.reason.toString()))
+                    is DownloadEvent.Failed -> {
+                        val failed = DownloadState.Failed(event.reason.toString())
+                        keep = failed.cause !in CAUSES_THAT_KEEP_NOTHING
+                        Diag.log(
+                            "download",
+                            "${item.item.id.value} yt-dlp attempt failed cause=${failed.cause} " +
+                                "${if (keep) "keeping" else "dropping"} ${work.sizeOfTree()}B in ${work.name}",
+                        )
+                        emit(failed)
+                    }
                 }
             }
         } finally {
-            work.deleteRecursively()
+            if (!keep) work.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun dropIfStale(item: PlayableItem, work: File) {
+        if (!work.exists()) return
+        val size = work.sizeOfTree()
+        val idleMs = clockMs() - work.newestModifiedMs()
+        if (idleMs > STALE_AFTER_MS || size > MAX_KEPT_BYTES) {
+            Diag.warn(
+                "download",
+                "${item.item.id.value} dropping ${size}B kept from an earlier attempt: untouched for " +
+                    "${idleMs / MS_PER_HOUR}h (limit ${STALE_AFTER_MS / MS_PER_HOUR}h), cap ${MAX_KEPT_BYTES}B",
+            )
+            work.deleteRecursively()
+        } else {
+            Diag.log(
+                "download",
+                "${item.item.id.value} resuming from ${size}B kept by an earlier attempt, " +
+                    "untouched for ${idleMs / MS_PER_MINUTE} min",
+            )
+        }
+    }
 
     private fun progress(event: DownloadEvent.Progress): DownloadState.Downloading {
         // yt-dlp's total can lag behind bytes for estimates; drop it rather than
@@ -129,5 +162,10 @@ public class EngineDownloadStrategy(
     public companion object {
         /** Best audio-only stream, no merge needed — small and quick. */
         private const val BEST_AUDIO = "ba/b"
+        private const val MS_PER_MINUTE = 60_000L
+        private const val MS_PER_HOUR = 3_600_000L
+        private const val STALE_AFTER_MS = 7 * 24 * MS_PER_HOUR
+        private const val MAX_KEPT_BYTES = 8L * 1024 * 1024 * 1024
+        private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
     }
 }

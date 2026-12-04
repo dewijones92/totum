@@ -3,7 +3,9 @@ package com.dewijones92.totum.diagnostics
 import com.dewijones92.totum.common.Busy
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackVitals
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -126,10 +128,12 @@ internal class ActivitySnapshotter(
     }
 
     /** Percent where the total is known, bytes where it isn't — yt-dlp often omits it. */
-    private fun DownloadState.Downloading.percent(): String =
-        totalBytes?.takeIf { it > 0 }
+    private fun DownloadState.Downloading.percent(): String {
+        val amount = totalBytes?.takeIf { it > 0 }
             ?.let { "${downloadedBytes * PERCENT / it}%" }
             ?: "${downloadedBytes / BYTES_PER_MB}MB"
+        return if (phase == DownloadPhase.Receiving) amount else "$amount ${phase.diagnosticName}"
+    }
 
     private companion object {
         const val SNAPSHOT_INTERVAL_MS = 30_000L

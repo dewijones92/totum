@@ -2,12 +2,14 @@ package com.dewijones92.totum.diagnostics
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.describe
+import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.domain.playsWithNoSignal
 import com.dewijones92.totum.downloads.DownloadKeepAliveService
 import com.dewijones92.totum.playback.ActiveMode
@@ -267,7 +269,8 @@ internal class DiagnosticSnapshot(
     private fun DownloadState?.forDiagnostics(): String = when (this) {
         null, DownloadState.NotDownloaded -> "-"
         is DownloadState.Downloaded -> if (audioOnly) "audio" else "full"
-        is DownloadState.Downloading -> "fetching${fraction?.let { " ${(it * PERCENT).toInt()}%" } ?: ""}"
+        is DownloadState.Downloading -> "fetching${fraction?.let { " ${(it * PERCENT).toInt()}%" } ?: ""}" +
+            if (phase == DownloadPhase.Receiving) "" else " ${phase.diagnosticName}"
         is DownloadState.Failed -> "failed(${reason.take(DIAG_FAILURE_CHARS)})"
     }
 

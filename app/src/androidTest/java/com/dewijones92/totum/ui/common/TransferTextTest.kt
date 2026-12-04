@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
@@ -45,6 +46,36 @@ class TransferTextTest {
             "📤 📱 Phone → 🏠 Pi · starting…",
             transferText(resources, Transfer.running(TransferPlace.PHONE, TransferPlace.PI, null)),
         )
+    }
+
+    private fun held(phase: DownloadPhase, bytes: Long? = null) = transferText(
+        resources,
+        Transfer.running(TransferPlace.WEB, TransferPlace.PHONE, null).copy(hold = phase, bytes = bytes),
+    )
+
+    @Test
+    fun aHeldDownloadSaysWhatItIsWaitingFor() {
+        assertEquals("⬇️ Web → 📱 Phone · 🔍 Looking up the stream…", held(DownloadPhase.LookingUp(0)))
+        assertEquals("⬇️ Web → 📱 Phone · ⏳ Waiting for a slot (next up)", held(DownloadPhase.WaitingForSlot(0, 0)))
+        assertEquals("⬇️ Web → 📱 Phone · ⏳ Waiting for a slot (2 ahead)", held(DownloadPhase.WaitingForSlot(2, 0)))
+        assertEquals("⬇️ Web → 📱 Phone · ⏸️ Waiting for signal", held(DownloadPhase.WaitingForSignal(0, 0)))
+        assertEquals("⬇️ Web → 📱 Phone · 📶 Waiting for Wi-Fi", held(DownloadPhase.WaitingForWifi(0, 0)))
+    }
+
+    @Test
+    fun aHeldDownloadSaysHowMuchItIsKeeping() {
+        assertTrue(held(DownloadPhase.WaitingForSignal(0, 2_500_000)).contains("kept"))
+        assertTrue(held(DownloadPhase.WaitingForWifi(0, 2_500_000)).contains("kept"))
+    }
+
+    @Test
+    fun aDownloadOfUnknownSizeSaysHowManyBytesHaveArrived() {
+        val text = transferText(
+            resources,
+            Transfer.running(TransferPlace.WEB, TransferPlace.PHONE, null).copy(bytes = 3_500_000),
+        )
+
+        assertTrue(text, text.startsWith("⬇️ Web → 📱 Phone · ⬇️ ") && "received" in text)
     }
 
     @Test

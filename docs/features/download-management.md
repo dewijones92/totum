@@ -81,6 +81,27 @@ download states its own `audioOnly` but a failed row did not, so a retry of one 
 audio-only downloads would quietly have fetched the whole video, spending several times the data on
 a connection the person had already been careful about.
 
+## A bad network pauses a download, it never fails it (2026-12-04)
+
+Dewi's train-day reports of 3 Dec ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)):
+failures on a poor connection, retries that restarted from zero, and rows stuck on "starting…".
+
+- **One retry brain.** `DefaultDownloadManager` decides every retry through `RetryPolicy`; the old `TransientRetries` and the
+  auto-downloader's "retry N of 3" loop are gone. A failure carries a `DownloadFailureCause`.
+- **No signal is a pause.** The row stays In progress as "⏸️ Waiting for signal · N MB kept" and goes on by itself when a
+  usable connection returns; those attempts are not counted. With a connection a network failure retries at 15 s, 1, 4, 15
+  and 30 minutes and then every 30 minutes for ever. Other failures give up after 30 s, 2, 8 and 32 minutes. Removed,
+  members-only and out-of-space fail at once, with the reason, and drop the held bytes. **Try again now** on a paused row
+  starts it at once.
+- **The bytes are kept** across failures (the yt-dlp work directory) and dropped on success, cancel, a permanent failure,
+  or when untouched for 7 days or over 8 GiB.
+- **Mobile data is allowed, with no daily cap.** Only the **Wi-Fi only** setting gates automatic downloads, shown as
+  "📶 Waiting for Wi-Fi"; a download started by hand, and its retries, use any network.
+- **"starting…" says which**: "⏳ Waiting for a slot (2 ahead)", "🔍 Looking up the stream…", the bytes so far when the
+  total is unknown, or the percent. A batch's strip says how many are waiting for signal.
+- **Diagnostics**: each pause, resume and give-up logs `dewidebug` lines with the cause, the bytes held and the attempts made
+  with and without a network.
+
 ## Seeing what failed
 
 The Library listed finished downloads and in-flight ones. A failure simply vanished from the UI while

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.notifications
 
 import com.dewijones92.totum.data.download.DownloadEvent
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -21,7 +22,12 @@ internal data class DownloadNotice(
 
 internal data class FailedDownload(val item: MediaItem, val reason: String)
 
-internal data class RunningDownload(val item: MediaItem, val downloadedBytes: Long, val totalBytes: Long?) {
+internal data class RunningDownload(
+    val item: MediaItem,
+    val downloadedBytes: Long,
+    val totalBytes: Long?,
+    val phase: DownloadPhase = DownloadPhase.Receiving,
+) {
     val percent: Int? get() = percentOf(downloadedBytes, totalBytes)
 }
 
@@ -88,7 +94,9 @@ internal class DownloadNoticeTracker {
         return DownloadNotice(
             active = active.values.map { it.first },
             percent = known.takeIf { it.size == active.size && it.isNotEmpty() }?.average()?.toInt(),
-            running = started.map { (item, state) -> RunningDownload(item, state.downloadedBytes, state.totalBytes) },
+            running = started.map { (item, state) ->
+                RunningDownload(item, state.downloadedBytes, state.totalBytes, state.phase)
+            },
             waiting = queued.size,
             completed = completed.values.toList(),
             failed = failed.values.toList(),

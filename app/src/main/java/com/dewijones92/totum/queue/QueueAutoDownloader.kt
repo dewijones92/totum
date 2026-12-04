@@ -10,11 +10,11 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.isPermanent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -91,7 +91,6 @@ class QueueAutoDownloader(
     private val groupAllows: (String) -> Boolean = { true },
     private val atHome: (PlayableItem) -> Boolean = { false },
     private val groupChoicesChanged: Flow<Any?> = emptyFlow(),
-    private val maxAttempts: Int = MAX_ATTEMPTS,
     /**
      * How many downloads may be in flight at once.
      *
@@ -101,15 +100,13 @@ class QueueAutoDownloader(
     private val maxParallel: Int = MAX_PARALLEL,
     /** How long one download may hold the queue before the next starts anyway. */
     private val settleTimeoutMs: Long = SETTLE_TIMEOUT_MS,
-    /** Multiplied by the retry number, so the second waits twice as long as the first. */
-    private val retryBackoffMs: Long = RETRY_BACKOFF_MS,
 ) {
     /**
-     * Transient attempts per item this session, so a flaky connection gets a few more goes
-     * and a broken item does not get infinite ones. Not persisted: a fresh launch is a fair
-     * reason to try again, and a permanent failure is refused on its reason regardless.
+     * Items asked for again this session after the download manager gave up on them. The manager
+     * owns every retry; this is only the one fresh ask a new launch deserves, and not persisted
+     * for that reason.
      */
-    private val attempts = ConcurrentHashMap<MediaItemId, Int>()
+    private val askedAgainThisSession: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var streaming: MediaItemId? = null
@@ -297,50 +294,41 @@ class QueueAutoDownloader(
         skipped: SkipTally,
     ): Boolean {
         val item = entry.item.item
-        var state = states[item.id]
-        while (true) {
-            if (state is DownloadState.Failed && refused()) return false
-            val skip = skipReason(entry, state)
-            if (skip != null) {
-                // Said ONCE per item, not on every queue change. Three permanently-failed
-                // members-only videos repeated their reason on every pass and took 14% of a
-                // 387-event report (0.1.229) saying nothing new — and the report buffer is
-                // bounded, so noise like that is evidence thrown away.
-                skipped.add(skip.label)
-                val heldGroup = entry.group?.takeIf { skip.say != null && !groupAllows(it.id) }
-                if (heldGroup != null) {
-                    heldThisPass.merge(heldGroup.title, 1, Int::plus)
-                } else if (skip.say != null && explained.add(item.id)) {
-                    Diag.log("download", "not fetching \"${item.title}\": ${skip.say}")
-                }
-                return true
+        val state = states[item.id]
+        if (state is DownloadState.Failed && refused()) return false
+        val skip = skipReason(entry, state)
+        if (skip != null) {
+            // Said ONCE per item, not on every queue change. Three permanently-failed
+            // members-only videos repeated their reason on every pass and took 14% of a
+            // 387-event report (0.1.229) saying nothing new — and the report buffer is
+            // bounded, so noise like that is evidence thrown away.
+            skipped.add(skip.label)
+            val heldGroup = entry.group?.takeIf { skip.say != null && !groupAllows(it.id) }
+            if (heldGroup != null) {
+                heldThisPass.merge(heldGroup.title, 1, Int::plus)
+            } else if (skip.say != null && explained.add(item.id)) {
+                Diag.log("download", "not fetching \"${item.title}\": ${skip.say}")
             }
-            // Asked before EVERY fetch, not once at the top of the pass: read once, a queue that
-            // started on Wi-Fi carried on over mobile data for the rest of the pass, and switching
-            // the setting off only took effect on the next one.
-            if (refused()) return false
-            started.incrementAndGet()
-            // Reaching here with a failure in hand means skipReason has just decided this one is
-            // worth another go, and counted it. The retry number and the reason both go in the
-            // trail, because "it downloaded" and "it downloaded on the third go, 30 seconds late"
-            // are otherwise the same line — and the delay was the whole complaint.
-            (state as? DownloadState.Failed)?.let { failure ->
-                val retry = attempts.getOrDefault(item.id, 1)
-                Diag.warn(
-                    "download",
-                    "retrying \"${item.title}\" (retry $retry of $maxAttempts) " +
-                        "after ${failure.reason.take(REASON_CHARS)}",
-                )
-                // A retry with no gap is not a retry: a signed URL that has just answered 403
-                // answers 403 again immediately. His successful attempt came six seconds later.
-                delay(retryBackoffMs * retry)
-            }
-            announceBeside(item)
-            // The whole entry, handle included, so the video route gets its watch URL.
-            downloads.download(entry.item, audioOnly = true)
-            state = awaitSettled(item.id) ?: return true
-            if (state !is DownloadState.Failed) return true
+            return true
         }
+        // Asked before EVERY fetch, not once at the top of the pass: read once, a queue that
+        // started on Wi-Fi carried on over mobile data for the rest of the pass, and switching
+        // the setting off only took effect on the next one.
+        if (refused()) return false
+        started.incrementAndGet()
+        (state as? DownloadState.Failed)?.let { failure ->
+            Diag.warn(
+                "download",
+                "dewidebug asking again for \"${item.title}\", which the download manager gave up on " +
+                    "earlier (this session's one fresh try): ${failure.reason.take(REASON_CHARS)}",
+            )
+        }
+        announceBeside(item)
+        downloads.markAutomatic(item.id)
+        // The whole entry, handle included, so the video route gets its watch URL.
+        downloads.download(entry.item, audioOnly = true)
+        awaitSettled(item.id)
+        return true
     }
 
     private fun announceBeside(item: MediaItem) {
@@ -369,9 +357,9 @@ class QueueAutoDownloader(
      * Only the AUTOMATIC path waits. A download somebody asked for by tapping still starts
      * immediately rather than queueing behind seventy of these.
      */
-    private suspend fun awaitSettled(id: MediaItemId): DownloadState? {
+    private suspend fun awaitSettled(id: MediaItemId) {
         val settled = withTimeoutOrNull(settleTimeoutMs) {
-            downloads.observeDownloads().first { states -> states[id] !is DownloadState.Downloading }
+            downloads.observeDownloads().first { states -> states[id].letsTheLaneGo() }
         }
         if (settled == null) {
             // BOUNDED, because waiting is now the thing that could break this. A download whose
@@ -379,11 +367,17 @@ class QueueAutoDownloader(
             // the process — every remaining item stuck behind one, which is strictly worse than
             // the unbounded parallelism this replaced. Move on and say so.
             Diag.warn("download", "gave up waiting for $id after ${settleTimeoutMs}ms; moving on")
+        } else if (settled[id] is DownloadState.Downloading) {
+            Diag.log(
+                "download",
+                "dewidebug ${id.value} is paused (${(settled[id] as DownloadState.Downloading).phase}); " +
+                    "its lane goes on to the next item and the download manager resumes it by itself",
+            )
         }
-        // Null means "I do not know how it ended", which is not the same as a failure and must
-        // never be retried on: a wedged download retried is two wedged downloads.
-        return settled?.get(id)
     }
+
+    private fun DownloadState?.letsTheLaneGo(): Boolean =
+        this !is DownloadState.Downloading || phase.isPaused
 
     /** Items whose skip reason has already been logged; it does not change between passes. */
     private val explained: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
@@ -443,21 +437,14 @@ class QueueAutoDownloader(
             "failed for good",
             "asking again cannot help — ${state.reason.take(REASON_CHARS)}",
         )
-        else -> {
-            val used = attempts.getOrDefault(id, 0)
-            if (used >= maxAttempts) {
-                Skip("gave up after retries", "gave up after $used attempts")
-            } else {
-                attempts[id] = used + 1
-                null
-            }
-        }
+        !askedAgainThisSession.add(id) -> Skip(
+            "gave up for this session",
+            "the download manager gave up on it, and asking again this session did not help either",
+        )
+        else -> null
     }
 
     internal companion object {
-        /** Transient retries per item per session — enough for a blip, not a loop. */
-        const val MAX_ATTEMPTS = 3
-
         /**
          * Downloads in flight at once.
          *
@@ -473,13 +460,6 @@ class QueueAutoDownloader(
          * one costs minutes rather than the session.
          */
         const val SETTLE_TIMEOUT_MS = 10 * 60 * 1000L
-
-        /**
-         * Long enough for the retry to have a real chance, short enough that a failing item does
-         * not hold a long queue for minutes. Multiplied by the retry number: 5s, then 10s, 15s.
-         * His successful retry landed six seconds after the 403.
-         */
-        const val RETRY_BACKOFF_MS = 5_000L
 
         /**
          * Extractor errors are long; this is enough to recognise one in the trail — and enough to

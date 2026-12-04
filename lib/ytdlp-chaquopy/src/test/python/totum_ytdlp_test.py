@@ -461,6 +461,62 @@ class PoTokenPassThroughTest(unittest.TestCase):
         )
 
 
+class BadLinkDownloadOptionsTest(unittest.TestCase):
+    """
+    A download is tuned for a link that keeps dropping (Dewi, 3 Dec 2026, a day on a train).
+
+    Report 0.1.1026 shows yt-dlp dying on `HTTPSConnectionPool(...): Read timed out` and
+    `BrokenPipeError` with every retry option at yt-dlp's default. Asserted against the options handed
+    to YoutubeDL, because the policy lives here in the bridge and is shared by the phone and the Pi
+    (ADR 189).
+    """
+
+    def _download_options(self):
+        module, stub = _bridge_with_stubbed_ytdlp()
+        seen = {}
+
+        class Recording(stub.YoutubeDL):
+            def __init__(self, options):
+                seen.update(options)
+                super().__init__(options)
+
+            def extract_info(self, url, download=False):
+                return {"id": "x", "requested_downloads": [{"filepath": "/tmp/x.webm"}]}
+
+        stub.YoutubeDL = Recording
+
+        class Listener:
+            def onProgress(self, done, total, eta):
+                pass
+
+        module.download("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp", None, Listener(), None, "")
+        return seen
+
+    def test_a_dropped_connection_is_retried_inside_yt_dlp_before_the_app_hears_of_it(self):
+        options = self._download_options()
+
+        self.assertEqual(20, options["retries"])
+        self.assertEqual(20, options["fragment_retries"])
+        self.assertEqual(5, options["extractor_retries"])
+        self.assertEqual(3, options["file_access_retries"])
+
+    def test_a_slow_read_is_given_longer_than_yt_dlps_own_twenty_seconds(self):
+        self.assertEqual(45, self._download_options()["socket_timeout"])
+
+    def test_a_part_file_is_continued_and_a_drop_loses_one_chunk_not_the_file(self):
+        options = self._download_options()
+
+        self.assertIs(True, options["continuedl"])
+        self.assertEqual(2 * 1024 * 1024, options["http_chunk_size"])
+
+    def test_the_wait_between_retries_grows_and_is_capped(self):
+        sleeps = self._download_options()["retry_sleep_functions"]
+
+        for kind in ("http", "fragment", "extractor"):
+            waits = [sleeps[kind](n) for n in range(0, 8)]
+            self.assertEqual(sorted(waits), waits, f"{kind} back-off must not shrink: {waits}")
+            self.assertEqual(30, max(waits), f"{kind} back-off is capped at 30 s: {waits}")
+            self.assertLess(waits[0], 5, f"{kind} first retry is quick: {waits}")
 
 
 PLAYABLE = {"id": "v", "formats": [{"url": "https://rr.test/videoplayback?n=x", "vcodec": "avc1", "acodec": "mp4a"}]}

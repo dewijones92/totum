@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -17,7 +18,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -42,8 +45,19 @@ class StrandedDownloadsTest {
 
     private val store = InMemoryDownloadStore()
 
-    private fun manager(strategy: DownloadStrategy, scope: CoroutineScope, mayResumeNow: () -> Boolean = { true }) =
-        DefaultDownloadManager(tempFolder.root, store, strategy, scope, mayResumeNow = mayResumeNow)
+    private fun manager(
+        strategy: DownloadStrategy,
+        scope: CoroutineScope,
+        connectivity: Connectivity = Connectivity.ALWAYS_ONLINE,
+        automaticMayUse: (Signal) -> Boolean = { true },
+    ) = DefaultDownloadManager(
+        tempFolder.root,
+        store,
+        strategy,
+        scope,
+        connectivity = connectivity,
+        automaticMayUse = automaticMayUse,
+    )
 
     @Test
     fun `a downloading row with nothing running it is started again, as it was asked for`() = runTest {
@@ -139,16 +153,53 @@ class StrandedDownloadsTest {
     }
 
     @Test
-    fun `a metered network leaves a stranded download failed for Retry`() = runTest {
+    fun `a download started by hand goes on over mobile data after the app stopped`() = runTest {
         var starts = 0
-        val strategy = DownloadStrategy { _, _, _ -> flowOf<DownloadState>().also { starts++ } }
-        val manager = manager(strategy, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), { false })
+        val strategy = DownloadStrategy { _, target, _ ->
+            starts++
+            flowOf(DownloadState.Downloaded(target.absolutePath))
+        }
+        val onMobileData = ControllableConnectivity(Signal(online = true, metered = true))
+        val manager = manager(
+            strategy,
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+            onMobileData,
+        ) { !it.metered }
         store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
 
         val found = manager.recoverStranded()
+        advanceUntilIdle()
 
-        assertEquals(listOf(item.id), found.failed)
+        assertEquals(listOf(item.id), found.restarted)
+        assertEquals(1, starts)
+        assertTrue(store.get(item.id) is DownloadState.Downloaded)
+    }
+
+    @Test
+    fun `an automatic download waits for Wi-Fi when only Wi-Fi is allowed, then goes on by itself`() = runTest {
+        var starts = 0
+        val strategy = DownloadStrategy { _, target, _ ->
+            starts++
+            flowOf(DownloadState.Downloaded(target.absolutePath))
+        }
+        DownloadNotes(java.io.File(tempFolder.root, "download-notes.txt")).origin(item.id, isAutomatic = true)
+        val connectivity = ControllableConnectivity(Signal(online = true, metered = true))
+        val manager = manager(strategy, backgroundScope, connectivity) { !it.metered }
+        store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)
+
+        val found = manager.recoverStranded()
+        runCurrent()
+
+        assertEquals(listOf(item.id), found.restarted)
         assertEquals(0, starts)
-        assertTrue(store.get(item.id) is DownloadState.Failed)
+        val waiting = (manager.observe(item.id).first() as DownloadState.Downloading).phase
+        assertTrue("expected WaitingForWifi but was $waiting", waiting is DownloadPhase.WaitingForWifi)
+
+        connectivity.comeBack(metered = false)
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        assertEquals(1, starts)
+        assertTrue(store.get(item.id) is DownloadState.Downloaded)
     }
 }

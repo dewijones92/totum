@@ -2,7 +2,7 @@
 title: A stalled torrent holds its place, and downloads retry themselves
 kind: adr
 status: accepted
-updated: 2026-10-31
+updated: 2026-12-04
 ---
 
 # 103. A stalled torrent holds its place, and downloads retry themselves
@@ -27,7 +27,9 @@ just crack on" — these are Claude's.
 - **A torrent never moves on mid-item.** `StallWatchdog(holdsItsPlace)`: once its rescues are spent,
   an item whose id starts `torrent:` keeps replaying from where it stopped (about every 20 s while
   playback is wanted) and logs "it holds its place … try N". Other streams keep ADR-era behaviour.
-- **Downloads retry themselves.** `TransientRetries` in `DefaultDownloadManager`: a failure that is not
+- **Downloads retry themselves.** *(Amended 2026-12-04: the retry is now one `RetryPolicy` with a pause for no signal and a
+  ladder per failure cause, and `TransientRetries` is gone: [ADR 212](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md).)*
+  `TransientRetries` in `DefaultDownloadManager`: a failure that is not
   permanent (`isPermanent`) is retried after 30 s, 2, 8 and 32 minutes (four retries), each resuming
   from the bytes kept, waiting for a usable network; a success resets the count, a cancel or delete
   stops it, and the plans are exposed (`retryPlans()`) for the Downloads page.

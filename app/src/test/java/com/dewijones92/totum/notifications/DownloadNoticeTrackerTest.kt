@@ -1,6 +1,7 @@
 package com.dewijones92.totum.notifications
 
 import com.dewijones92.totum.data.download.DownloadEvent
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -154,5 +155,15 @@ class DownloadNoticeTrackerTest {
 
         assertEquals(1, notice.active.size)
         assertEquals(90, notice.percent)
+    }
+
+    @Test
+    fun `a download paused for signal stays running, carries why, and is never reported failed`() {
+        val paused = DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 40)
+        val notice = tracker.onEvent(DownloadEvent(item("a"), DownloadState.Downloading(40, 100, paused)))
+
+        assertEquals(listOf(paused), notice.running.map { it.phase })
+        assertTrue(notice.failed.isEmpty())
+        assertEquals(1, notice.active.size)
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.downloads.DownloadsSection
@@ -61,7 +62,7 @@ internal fun LazyListScope.inProgressBody(
     onRetry: (MediaItemId) -> Unit,
 ) {
     val (waiting, running) = inProgress.partition { it.isWaiting() }
-    runningSection(running, onCancel, onCancelAll)
+    runningSection(running, onCancel, onCancelAll, onRetry)
     waitingSection(waiting, onCancel)
     retryingSection(retrying, System.currentTimeMillis()) { onRetry(it.id) }
 }
@@ -128,8 +129,15 @@ internal fun defaultSection(running: Int, failed: Int, onThePhone: Int): Downloa
     else -> DownloadsSection.ON_THE_PHONE
 }
 
-internal fun LibraryViewModel.InProgress.isWaiting(): Boolean =
-    state.downloadedBytes == 0L && state.totalBytes == null
+internal fun LibraryViewModel.InProgress.isWaiting(): Boolean = when (state.phase) {
+    DownloadPhase.Receiving -> state.downloadedBytes == 0L && state.totalBytes == null
+    is DownloadPhase.WaitingForSlot -> true
+    is DownloadPhase.LookingUp,
+    is DownloadPhase.WaitingForSignal,
+    is DownloadPhase.WaitingForWifi,
+    is DownloadPhase.RetryingIn,
+    -> false
+}
 
 @Composable
 internal fun SectionChips(

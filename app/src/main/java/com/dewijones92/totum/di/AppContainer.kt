@@ -341,6 +341,7 @@ import com.dewijones92.totum.screens.ScreenReadiness
 import com.dewijones92.totum.screens.startScreenReady
 import com.dewijones92.totum.search.SharedPrefsSearchHistoryStore
 import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.settings.NetworkConnectivity
 import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.settings.SharedPrefsAppPreferences
@@ -1286,8 +1287,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
-            mayResumeNow = { !networkStatus.isMetered() },
             heightOf = { file -> withContext(Dispatchers.IO) { videoHeightProbe.heightOf(file) } },
+            connectivity = NetworkConnectivity(networkStatus),
+            automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
         )
     }
 
@@ -1975,8 +1977,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * explains why nothing is downloading, and a second copy of this rule would eventually
      * explain the wrong reason.
      */
-    override fun autoDownloadAllowedNow(): Boolean =
-        !appPreferences.settings.value.autoDownloadWifiOnly || !networkStatus.isMetered()
+    override fun autoDownloadAllowedNow(): Boolean = autoDownloadAllowedOn(metered = networkStatus.isMetered())
+
+    private fun autoDownloadAllowedOn(metered: Boolean): Boolean =
+        !appPreferences.settings.value.autoDownloadWifiOnly || !metered
 
     private val dataSaverNotifier by lazy { DataSaverNotifier(context) }
 
@@ -2251,7 +2255,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val episodeDownloads: EpisodeDownloads by lazy {
-        EpisodeDownloads(downloadManager, applicationScope, operations, homeDownloads)
+        EpisodeDownloads(
+            downloadManager,
+            applicationScope,
+            operations,
+            homeDownloads,
+            pausedNote = { n -> context.resources.getQuantityString(R.plurals.downloads_batch_paused, n, n) },
+        )
     }
 
     override val audiobookSearchSource: SearchSource by lazy { ArchiveBookSearchSource(textFetcher) }

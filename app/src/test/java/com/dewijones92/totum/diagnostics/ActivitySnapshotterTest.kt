@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -60,6 +61,24 @@ class ActivitySnapshotterTest {
         val line = snapshots().firstOrNull()?.message
         assertTrue("expected a snapshot naming the download, got: $line", line?.contains("downloading=1") == true)
         assertTrue("expected its progress, got: $line", line?.contains("40%") == true)
+    }
+
+    @Test
+    fun `a download paused for signal is recorded as paused, with the bytes it holds`() = runTest {
+        val queue = PlaybackQueue(controller, launcher(), backgroundScope)
+        downloads.setDownloading(
+            MediaItemId("ep-1"),
+            downloadedBytes = 4_000_000,
+            totalBytes = 10_000_000,
+            phase = DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 4_000_000),
+        )
+        ActivitySnapshotter(controller, downloads, queue, backgroundScope, INTERVAL).start()
+
+        advanceTimeBy(INTERVAL + 1)
+
+        val line = snapshots().firstOrNull()?.message
+        val named = line?.contains("40% waiting-for-signal(4000000B kept)") == true
+        assertTrue("expected the pause named, got: $line", named)
     }
 
     /**

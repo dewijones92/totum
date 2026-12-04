@@ -10,6 +10,8 @@ public data class Transfer(
     val phase: TransferPhase,
     val percent: Int? = null,
     val reason: String? = null,
+    val hold: DownloadPhase? = null,
+    val bytes: Long? = null,
 ) {
     init {
         require(from != to) { "a transfer goes somewhere: $from -> $to" }
@@ -37,6 +39,9 @@ public fun DownloadState.Downloading.transfer(fromPi: Boolean): Transfer = Trans
     if (fromPi) TransferPlace.PI else TransferPlace.WEB,
     TransferPlace.PHONE,
     percentOf(downloadedBytes, totalBytes),
+).copy(
+    hold = phase.takeUnless { it == DownloadPhase.Receiving },
+    bytes = downloadedBytes.takeIf { it > 0 && percentOf(it, totalBytes) == null },
 )
 
 private const val PERCENT = 100

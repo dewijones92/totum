@@ -1030,6 +1030,35 @@ def channel(url, max_videos):
         return json.dumps({"ok": False, "kind": kind, "detail": str(e)})
 
 
+_DOWNLOAD_RETRIES = 20
+_EXTRACTOR_RETRIES = 5
+_FILE_ACCESS_RETRIES = 3
+_DOWNLOAD_SOCKET_TIMEOUT_SECONDS = 45
+_DOWNLOAD_CHUNK_BYTES = 2 * 1024 * 1024
+_RETRY_SLEEP_CAP_SECONDS = 30
+
+
+def _retry_sleep(attempt):
+    return min(2 ** attempt, _RETRY_SLEEP_CAP_SECONDS)
+
+
+def _bad_link_options():
+    return {
+        "retries": _DOWNLOAD_RETRIES,
+        "fragment_retries": _DOWNLOAD_RETRIES,
+        "extractor_retries": _EXTRACTOR_RETRIES,
+        "file_access_retries": _FILE_ACCESS_RETRIES,
+        "socket_timeout": _DOWNLOAD_SOCKET_TIMEOUT_SECONDS,
+        "continuedl": True,
+        "http_chunk_size": _DOWNLOAD_CHUNK_BYTES,
+        "retry_sleep_functions": {
+            "http": _retry_sleep,
+            "fragment": _retry_sleep,
+            "extractor": _retry_sleep,
+        },
+    }
+
+
 def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock_categories, po_token=None):
     def hook(d):
         if d.get("status") == "downloading":
@@ -1066,6 +1095,7 @@ def download(url, target_dir, format_id, listener, ffmpeg_location, sponsorblock
         "external_downloader": "native",
         "extractor_args": _extractor_args(po_token),
         "js_runtimes": _js_runtimes(),
+        **_bad_link_options(),
     }
     if format_id:
         options["format"] = format_id

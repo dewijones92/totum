@@ -7,6 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
@@ -47,7 +48,8 @@ internal class RunningDownloadNotifications(
             if (fromHome(download.item.id)) TransferPlace.PI else TransferPlace.WEB,
             TransferPlace.PHONE,
             download.percent,
-        )
+        ).copy(hold = download.phase.takeUnless { it == DownloadPhase.Receiving })
+        if (transfer.hold != null) return transferText(resources, transfer)
         val head = when (download.percent) {
             null -> transferRoute(resources, transfer)
             else -> transferText(resources, transfer)
