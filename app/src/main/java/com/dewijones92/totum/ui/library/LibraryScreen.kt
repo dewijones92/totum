@@ -313,7 +313,7 @@ private fun DownloadsScreen(
     val sort by viewModel.sortOrder.collectAsStateWithLifecycle()
     val cleanup by viewModel.cleanup.collectAsStateWithLifecycle()
     val addToPlaylist = rememberPlaylistAdder(container)
-    val homeJobs by container.homeDownloads.jobs.collectAsStateWithLifecycle()
+    val homeJobs by container.homeDownloads.rows.collectAsStateWithLifecycle()
     val homeStorage by container.homeDownloads.storage.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.homeDownloads.refresh("the Downloads page opened") }
 
@@ -337,7 +337,7 @@ private fun DownloadsScreen(
         sections = Sections(section, onSection, viewModel::retryAll, viewModel::clearFailed),
         home = HomeSection(
             available = container.homeDownloads.available,
-            jobs = homeJobs.values.sortedBy { it.state.ordinal },
+            jobs = homeJobs.sortedBy { it.state.ordinal },
             onCancel = container.homeDownloads::cancel,
             onRetry = container.homeDownloads::retry,
             onCopy = container.homeDownloads::copyNow,

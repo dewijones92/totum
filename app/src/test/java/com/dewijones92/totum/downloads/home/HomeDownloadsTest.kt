@@ -2,6 +2,7 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
@@ -408,5 +409,83 @@ class HomeDownloadsTest {
 
         assertTrue(api.cancelled.isEmpty())
         copy.delete()
+    }
+
+    private fun sharedFile(id: String, title: String, author: String?, thumbnail: String? = null) = HomeJob(
+        id,
+        PlayableItem(
+            MediaItem(
+                MediaItemId(id),
+                SourceId("s"),
+                title,
+                publishedAt = null,
+                duration = null,
+                author = author,
+                thumbnailUrl = thumbnail?.let(HttpUrl::of),
+            ),
+            PlayHandle.Podcast(),
+        ).toBackup(),
+        HomeJobState.DONE,
+        audioOnly = false,
+        bytes = 1_780_000_000,
+        totalBytes = 1_780_000_000,
+        fileKey = "one-file",
+    )
+
+    private val torrentJob = sharedFile("torrent:abc:1", "A.Made.Up.Film.2026.1080p", "A.Made.Up.Film.2026.1080p")
+    private val jellyfinJob = sharedFile("jellyfin:0a1b2c3d", "A Made Up Film", null)
+
+    @Test
+    fun `two jobs for one file are one row under the nicer title, and each item still finds its own job`() = runTest {
+        api.listed = listOf(torrentJob, jellyfinJob)
+        val home = home(backgroundScope)
+
+        home.refresh("both read")
+
+        assertEquals(listOf("torrent:abc:1"), home.rows.value.map { it.id })
+        assertEquals("A Made Up Film", home.rows.value.single().item.title)
+        assertEquals(listOf("torrent:abc:1"), home.rowsRead.value.orEmpty().map { it.id })
+        assertEquals(
+            "a lookup by item id still answers for both",
+            setOf(MediaItemId("torrent:abc:1"), MediaItemId("jellyfin:0a1b2c3d")),
+            home.jobs.value.keys,
+        )
+    }
+
+    @Test
+    fun `the space used at home counts a shared file once`() = runTest {
+        api.listed = listOf(torrentJob, jellyfinJob)
+        val home = home(backgroundScope)
+
+        home.refresh("both read")
+
+        assertEquals(1, home.storage.value?.itemCount)
+        assertEquals(1_780_000_000L, home.storage.value?.usedBytes)
+    }
+
+    @Test
+    fun `copying home's files to the phone by itself copies a shared file once`() = runTest {
+        unmetered = true
+        api.listed = listOf(torrentJob, jellyfinJob)
+        val home = home(this)
+
+        home.refresh("both read")
+        advanceUntilIdle()
+
+        assertEquals(listOf(MediaItemId("torrent:abc:1") to false), local.requested)
+    }
+
+    @Test
+    fun `a shared file already on the phone under its other name is not copied again`() = runTest {
+        unmetered = true
+        val onPhone = jellyfinJob.item.toPlayable()!!
+        local.place(DownloadedMedia(onPhone, "/phone/film.mkv", audioOnly = false))
+        api.listed = listOf(torrentJob, jellyfinJob)
+        val home = home(this)
+
+        home.refresh("both read")
+        advanceUntilIdle()
+
+        assertTrue("nothing copied: ${local.requested}", local.requested.isEmpty())
     }
 }

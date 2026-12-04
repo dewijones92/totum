@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobFolds
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsApi
@@ -88,6 +89,11 @@ class HomeDownloads(
     val jobs: StateFlow<Map<MediaItemId, HomeJob>> = known.asStateFlow()
     private val read = MutableStateFlow<Map<MediaItemId, HomeJob>?>(null)
     val jobsRead: StateFlow<Map<MediaItemId, HomeJob>?> = read.asStateFlow()
+    private val shown = MutableStateFlow<List<HomeJob>>(emptyList())
+    val rows: StateFlow<List<HomeJob>> = shown.asStateFlow()
+    private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
+    val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
+    private var lastFold: String? = null
     private val status = HomeStatus(notices)
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
@@ -255,16 +261,27 @@ class HomeDownloads(
             is HomeAnswer.No -> Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
             is HomeAnswer.Ok -> {
                 val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
+                val oneRowPerFile = HomeJobFolds.rows(now.values)
                 jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
+                logFold(now.values)
                 known.value = now
                 read.value = now
+                shown.value = oneRowPerFile
+                shownRead.value = oneRowPerFile
                 uploadLimitBytes = answer.value.uploadLimitBytes
-                status.read(answer.value)
+                status.read(answer.value.copy(jobs = oneRowPerFile))
                 moves.finish(now)
                 phoneMoves.settle(now, phoneDownloads.observeDownloads().first())
-                follower.followAll(now.values)
+                follower.followAll(now.values, oneRowPerFile)
             }
         }
+    }
+
+    private fun logFold(jobs: Collection<HomeJob>) {
+        val now = HomeJobFolds.describe(jobs)
+        if (now == lastFold) return
+        lastFold = now
+        Diag.log(TAG, "dewidebug home dedupe: ${now ?: "no two jobs share a file, so every job is its own row"}")
     }
 
     private fun act(what: String, id: MediaItemId, call: suspend (String) -> HomeAnswer<Unit>?) {

@@ -2215,11 +2215,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             onPhone = { downloadManager.observeDownloaded().first() },
             atHome = homeDownloads.takeIf { it.available }?.let { home ->
                 {
-                    val jobs = home.jobsRead.value ?: run {
+                    val rows = home.rowsRead.value ?: run {
                         home.refresh("search")
-                        home.jobsRead.value
+                        home.rowsRead.value
                     }
-                    jobs?.let { HomeHoldings.Read(it.values.toList()) } ?: HomeHoldings.NotRead
+                    rows?.let { HomeHoldings.Read(it) } ?: HomeHoldings.NotRead
                 }
             },
             jellyfin = jellyfin,
