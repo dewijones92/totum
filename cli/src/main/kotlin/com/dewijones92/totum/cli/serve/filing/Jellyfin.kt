@@ -1,9 +1,18 @@
 package com.dewijones92.totum.cli.serve.filing
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,6 +27,8 @@ class JellyfinReply(val code: Int, val body: String) {
         const val OK_TO = 299
     }
 }
+
+class JellyfinFile(val path: String?, val sizeBytes: Long?)
 
 class Jellyfin(
     private val http: OkHttpClient,
@@ -67,6 +78,26 @@ class Jellyfin(
             null
         }
     }
+
+    fun itemFile(id: String): JellyfinFile? {
+        if (!JELLYFIN_ID.matches(id)) return null
+        val body = get("/Items?Ids=$id&Fields=Path,MediaSources") ?: return null
+        return runCatching {
+            val item = Json.parseToJsonElement(body).jsonObject["Items"]?.jsonArray?.firstOrNull() as? JsonObject
+            val source = item?.get("MediaSources")?.jsonArray?.firstOrNull() as? JsonObject
+            val path = (item?.get("Path") ?: source?.get("Path"))?.textOrNull()
+            JellyfinFile(path, source?.get("Size")?.jsonPrimitive?.longOrNull)
+        }.onFailure { Diag.warn("jellyfin", "dewidebug the file Jellyfin names for $id could not be read", it) }
+            .getOrNull()
+    }
+
+    fun shelfOf(path: String): Pair<Shelf, String>? = libraryPaths.entries.firstNotNullOfOrNull { (shelf, root) ->
+        val prefix = root.trimEnd('/') + "/"
+        path.takeIf { it.startsWith(prefix) }?.let { shelf to it.removePrefix(prefix) }
+    }
+
+    private fun JsonElement.textOrNull(): String? =
+        (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.ifBlank { null }
 
     fun streamUrl(id: String): String = "${base.trimEnd('/')}/Videos/$id/stream?static=true&api_key=$key"
 

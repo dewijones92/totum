@@ -287,6 +287,48 @@ class DefaultDownloadManagerTest {
     }
 
     @Test
+    fun `delete forgets the record but keeps a file the owner says is not ours to delete`() = runTest {
+        val file = tempFolder.newFile("library.mkv").apply { writeText("data") }
+        store.put(item.asPlayable(), DownloadState.Downloaded(file.absolutePath), audioOnly = false)
+        val asked = mutableListOf<Pair<MediaItemId, String>>()
+        val manager = DefaultDownloadManager(
+            tempFolder.root,
+            store,
+            DownloadStrategy { _, _, _ -> flowOf() },
+            backgroundScope,
+            mayDelete = { id, path ->
+                asked += id to path.name
+                false
+            },
+        )
+
+        manager.delete(item.id)
+
+        assertTrue("the file is still there", file.exists())
+        assertEquals("data", file.readText())
+        assertEquals(DownloadState.NotDownloaded, store.get(item.id))
+        assertEquals(listOf(item.id to "library.mkv"), asked)
+    }
+
+    @Test
+    fun `an unreadable download keeps a file the owner says is not ours to delete`() = runTest {
+        val file = tempFolder.newFile("library.mkv").apply { writeText("data") }
+        store.put(item.asPlayable(), DownloadState.Downloaded(file.absolutePath), audioOnly = false)
+        val manager = DefaultDownloadManager(
+            tempFolder.root,
+            store,
+            DownloadStrategy { _, _, _ -> flowOf() },
+            backgroundScope,
+            mayDelete = { _, _ -> false },
+        )
+
+        manager.markUnreadable(item.id, "cannot be read")
+
+        assertTrue(file.exists())
+        assertTrue(store.get(item.id) is DownloadState.Failed)
+    }
+
+    @Test
     fun `an audio-only download does not satisfy a later request for the full media`() = runTest {
         val requested = mutableListOf<Boolean>()
         val manager = manager(

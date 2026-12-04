@@ -19,6 +19,8 @@ class LibraryFiler(
         data class Left(val why: String) : Outcome
     }
 
+    fun lookup(): LibraryLookup? = jellyfin?.let { LibraryLookup(it, library) }
+
     suspend fun file(source: File, name: String, from: String?): Outcome {
         val unfit = when {
             name.substringAfterLast('.', "").lowercase() !in FileCheck.VIDEO -> "not a video file"

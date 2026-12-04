@@ -49,6 +49,7 @@ public data class HomeJob(
     val retry: HomeRetry? = null,
     val queuedAtEpochMs: Long? = null,
     val finishedAtEpochMs: Long? = null,
+    val fileKey: String? = null,
 )
 
 public val HomeJob.addedAtEpochMs: Long? get() = finishedAtEpochMs ?: queuedAtEpochMs

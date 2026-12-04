@@ -42,7 +42,7 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
 
 private fun piFilesReady(c: AppContainer): List<PiFile> {
     val kept = c.homeDownloads.kept.value
-    return c.homeDownloads.jobs.value.values
+    return c.homeDownloads.rows.value
         .filter { it.state == HomeJobState.DONE && it.id !in kept }
         .map { PiFile(MediaItemId(it.id), it.item.title, it.totalBytes ?: it.bytes) }
 }

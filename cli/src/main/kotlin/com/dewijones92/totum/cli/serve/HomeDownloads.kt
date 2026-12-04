@@ -140,6 +140,8 @@ internal class HomeDownloads(
 
     private val store = JsonDownloadStore(File(dataDir, "downloads.json"))
 
+    private val holds = JellyfinHolds(filer?.lookup(), store, downloadDir)
+
     private val manager: DefaultDownloadManager = DefaultDownloadManager(
         downloadDir = downloadDir,
         store = store,
@@ -151,6 +153,7 @@ internal class HomeDownloads(
                 strategyFor(item).download(item.fetchedAt(), target, audioOnly, maxHeight)
         },
         scope = scope,
+        mayDelete = holds::ownsFile,
     )
 
     private val posters = PosterRepair(store, posterFor)
@@ -223,8 +226,9 @@ internal class HomeDownloads(
     fun free(): Long = downloadDir.apply { mkdirs() }.usableSpace
 
     override suspend fun start(request: HomeJobRequest): Started {
-        if (free() < freeFloorBytes) return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
         val item = request.item.toPlayable() ?: return Started.Refused("❌ That item can't be downloaded")
+        holds.pointAtLibrary(item)?.let { return it }
+        if (free() < freeFloorBytes) return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
         decodersOf[item.item.id.value] = request.decoders
         saveDecoders(decodersFile, decodersOf)
         Diag.log(
@@ -238,7 +242,7 @@ internal class HomeDownloads(
     }
 
     override suspend fun jobs(): HomeJobs {
-        val records = manager.observeRecords().first()
+        val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
         val jobs = records.map { it.toJob(plans[it.item.item.id]) }
         val signedIn = account.isSignedIn()
@@ -391,6 +395,7 @@ internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
             bytes = File(state.localPath).length(),
             totalBytes = File(state.localPath).length(),
             finishedAtEpochMs = downloadedAt?.toEpochMilli() ?: modifiedAt(item.item.id.value, File(state.localPath)),
+            fileKey = JellyfinHolds.fileKeyOf(state.localPath),
         )
         is DownloadState.Failed -> if (plan == null) {
             base.copy(state = HomeJobState.FAILED, error = state.reason)

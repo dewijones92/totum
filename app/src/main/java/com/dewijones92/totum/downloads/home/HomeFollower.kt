@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobFolds
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.domain.DownloadState
@@ -40,7 +41,7 @@ internal class HomeFollower(
     private val seenBusy = ConcurrentHashMap.newKeySet<String>()
     private val announced = ConcurrentHashMap.newKeySet<String>()
 
-    suspend fun followAll(jobs: Collection<HomeJob>) {
+    suspend fun followAll(jobs: Collection<HomeJob>, rows: Collection<HomeJob> = jobs) {
         jobs.forEach { job ->
             if (job.busy) {
                 seenBusy.add(job.id)
@@ -50,7 +51,7 @@ internal class HomeFollower(
                 reporting.notices.ready(ItemShields.titleOf(job.item))
             }
         }
-        copyWhatIsReady()
+        copyWhatIsReady(rows)
     }
 
     private fun strip(job: HomeJob) = scope.launch {
@@ -89,8 +90,8 @@ internal class HomeFollower(
         else -> null
     }
 
-    private suspend fun copyWhatIsReady() {
-        val ready = known.value.values.filter { it.state == HomeJobState.DONE }
+    private suspend fun copyWhatIsReady(rows: Collection<HomeJob>) {
+        val ready = rows.filter { it.state == HomeJobState.DONE }
         if (ready.isEmpty()) return
         if (!phone.copyOnWifi()) {
             Diag.log(TAG, "${ready.size} ready at home; copying to the phone by itself is off")
@@ -102,12 +103,30 @@ internal class HomeFollower(
         }
         val local = downloads.observeDownloads().first()
         val kept = phone.kept.ids.value
+        val all = known.value.values
         ready.filter { job -> job.id !in kept && wanted(job, local[MediaItemId(job.id)]) }
+            .filter { job -> !sameFileAlreadyOnPhone(job, all, local) }
             .forEach { job ->
                 val item = job.item.toPlayable() ?: return@forEach
                 Diag.log(TAG, "\"${job.item.title}\": copying from home to the phone (unmetered)")
                 downloads.download(item, audioOnly = job.audioOnly)
             }
+    }
+
+    private fun sameFileAlreadyOnPhone(
+        job: HomeJob,
+        all: Collection<HomeJob>,
+        local: Map<MediaItemId, DownloadState>,
+    ): Boolean {
+        val twin = HomeJobFolds.siblingsOf(job, all).firstOrNull { sibling ->
+            local[MediaItemId(sibling.id)].let { it is DownloadState.Downloaded || it is DownloadState.Downloading }
+        } ?: return false
+        Diag.log(
+            TAG,
+            "dewidebug home dedupe: \"${job.item.title}\" (${job.id}) is not copied to the phone, " +
+                "its file is already there as ${twin.id}",
+        )
+        return true
     }
 
     private fun wanted(job: HomeJob, onPhone: DownloadState?): Boolean = when (onPhone) {
