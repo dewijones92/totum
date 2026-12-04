@@ -43,6 +43,7 @@ public class DefaultDownloadManager(
     private val onDownloaded: suspend (PlayableItem) -> Unit = {},
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
     private val mayResumeNow: () -> Boolean = { true },
+    private val mayDelete: suspend (MediaItemId, File) -> Boolean = { _, _ -> true },
 ) : DownloadManager {
 
     private val slots = Semaphore(MAX_AT_ONCE)
@@ -433,7 +434,7 @@ public class DefaultDownloadManager(
         // wrote its next progress update straight back, so the row reappeared seconds later and the
         // bytes kept arriving — a deletion that undid itself.
         job?.cancelAndJoin()
-        (store.get(id) as? DownloadState.Downloaded)?.let { File(it.localPath).delete() }
+        (store.get(id) as? DownloadState.Downloaded)?.let { deleteIfOurs(id, File(it.localPath)) }
         // Also whatever a cancelled-mid-flight download left behind, which has no record naming it —
         // including the part-fetched file, which would otherwise be resumed by a later download of
         // the same item long after this one was deleted.
@@ -444,6 +445,10 @@ public class DefaultDownloadManager(
         }
         store.remove(id)
         notes.forget(id)
+    }
+
+    private suspend fun deleteIfOurs(id: MediaItemId, file: File) {
+        if (mayDelete(id, file)) file.delete()
     }
 
     public fun incomingFile(id: MediaItemId): File = File(downloadDir.apply { mkdirs() }, id.incomingFileName())
@@ -462,7 +467,8 @@ public class DefaultDownloadManager(
             return Adopted.FULLER_COPY_KEPT
         }
         val final = File(downloadDir, media.id.fileName())
-        existing?.let { File(it.localPath).takeIf { old -> old.path != final.path }?.delete() }
+        existing?.let { File(it.localPath) }?.takeIf { old -> old.path != final.path }
+            ?.let { old -> deleteIfOurs(media.id, old) }
         final.delete()
         if (!received.renameTo(final)) received.copyTo(final, overwrite = true).also { received.delete() }
         val state = DownloadState.Downloaded(final.path, audioOnly)
@@ -484,7 +490,7 @@ public class DefaultDownloadManager(
             ?: return Diag.warn("download", "${id.value} unreadable, but there is no record")
         val file = (store.get(id) as? DownloadState.Downloaded)?.localPath?.let(::File)
         val bytes = file?.length() ?: 0L
-        file?.delete()
+        file?.let { deleteIfOurs(id, it) }
         store.put(request.item, DownloadState.Failed(why), request.audioOnly)
         Diag.warn(
             "download",
