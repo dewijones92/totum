@@ -2,7 +2,7 @@
 title: A download asks sound or video, and which quality
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # 77. A download asks sound or video, and which quality
@@ -55,3 +55,10 @@ only costs space.
   not play (report 20261123T094934). It is now capped at `bestHeight()`, the highest height any codec the device
   decodes reaches, through the same capped selector an explicit height builds; an explicit height still wins. See
   [ADR 194](0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
+
+## Amended 2026-12-04 (the item page asks too, and a finished copy says what it is)
+
+- The About card offers 🔁 Download again through the same `DownloadChooser` (`chooseDownload(…, askAnyway = true)`), so the
+  question is the one a long-press on ⬇️ asks. A finished video copy now records the height it was measured at (ffprobe),
+  so a row or the card can say `720p` rather than only "video". See
+  [ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md).

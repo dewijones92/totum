@@ -2,7 +2,7 @@
 title: The player says everything about the item
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # 65. The player says everything about the item
@@ -57,3 +57,10 @@ only when nothing else knows the date (`ItemFactsTest`).
 relative wording and the view count together (`RelatedResult` carries all four), and the card's views and date come from
 the playing item, which now has views whichever way it was resolved. A date that is only a day reads "Today",
 "Yesterday" or in whole days ("5 days ago"), never hours. See [ADR 192](0192-one-watch-page-parse-fills-views-everywhere.md).
+
+## Amended 2026-12-04: copies are one fact per place
+
+The single "copy on disk" fact (`ItemFact.Offline`) became `ItemFact.Copy`, one per place a copy lives (📱 phone, 🏠 Pi),
+each saying sound or video, the height when it was measured, and the size; `itemFacts` takes the Pi's `HomeJob` for it.
+The same `itemCopies` also feeds every row's status line. See
+[ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md).

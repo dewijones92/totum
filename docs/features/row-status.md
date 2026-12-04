@@ -3,7 +3,7 @@ title: Row status — pillar, played, offline
 kind: feature
 status: shipped
 area: ui
-updated: 2026-09-21
+updated: 2026-12-04
 ---
 
 # Every row says what it is
@@ -160,3 +160,11 @@ green queue-row tests over rows that rendered solid red, cbf9916). Mutation-prov
 `.background(...)` fails both themes at the "should differ" assertion, and the unplayed control
 reads the surface colour exactly, so "everything is tinted" and "nothing is" are distinguishable
 outcomes rather than one indistinguishable pass.
+
+## Where the copies are, and what they are (2026-12-04, report #278, ADR 209)
+
+Under the icon row every row carries one line per copy, from the one seam `itemCopies` (`ui/player/ItemFact.kt`): `📱 Video ·
+720p · 412 MB` for the phone's file, `🏠 On the Pi · Video · 1.8 GB` for a finished Pi job. Sound-only copies say `Sound`
+and never a height; a height or size that is not known is left out. The Pi's own running, waiting or failed job still
+shows its words beside a phone copy (`homeTransferShown`; it used to be hidden); a DONE job is the 🏠 line instead of the
+old "✅ On Phone and Pi". The size is one `File.length()` on the IO dispatcher for a composed row only. Tests: `ItemCopiesTest`.

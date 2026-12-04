@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # Managing downloads
@@ -285,3 +285,13 @@ reachable, so a Pixel is unchanged), and the yt-dlp selector takes the capped fo
 selector log carries `deviceBestHeight=`. The same code runs for "At home" through `PhoneCodecs`. A refused home
 download logs that nothing falls back to the phone by itself. [ADR 194](../adr/0194-best-means-the-best-this-device-decodes-and-a-failure-says-why-and-offers-a-way-out.md).
 Test: `ABestDownloadIsTheBestThisDeviceDecodesTest`.
+
+## A finished video remembers its height (2026-12-04, report #278, ADR 209)
+
+When `DefaultDownloadManager` records a finished video copy it asks one shared `VideoHeightProbe` (`:core:cast`, ffprobe on the
+first video stream) for the file's real height and stores it in `DownloadState.Downloaded.height`: the phone's Room column
+`downloads.videoHeight` (schema 30, nullable), the Pi's JSON store, and the optional `HomeJob.height`. A sound-only copy never
+has one; a copy made before this change, or a file ffprobe could not read, says nothing about quality rather than guess (logged
+`dewidebug … height probe failed`). Rows and the About card show it (`📱 Video · 720p · 412 MB`), and the item page can
+remove a copy or download again. Tests: `ADownloadedVideoRemembersItsHeightTest`, `JsonDownloadStoreTest`, `VideoHeightProbeTest`,
+instrumented `RoomDownloadStoreTest`.

@@ -109,3 +109,8 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
   2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too
   ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), second 2026-11-28 amendment).
+- **Height of a finished video** (2026-12-04, [ADR 209](../adr/0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)):
+  `HomeJob.height` is the ffprobe height of the finished copy, optional both ways, so a phone and a Pi on different builds
+  still talk (an old Pi's job reads as no height; a new Pi's extra field is ignored by an old phone: deploy order any).
+  The row says `🏠 On the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
+  beside a phone copy. Tests: `HomeJobHeightTest`, `HomeJobCopyHeightTest`.
