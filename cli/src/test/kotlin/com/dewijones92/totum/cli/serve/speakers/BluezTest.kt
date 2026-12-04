@@ -56,6 +56,20 @@ class BluezTest {
     }
 
     @Test
+    fun `a speaker link is one the deck checks while it holds it, and present means the pulse sink exists`() =
+        runBlocking {
+            val shell = FakeShell()
+            val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0)
+
+            assertTrue(link.checkedWhileHeld)
+            assertFalse("bluez may say connected but there is no sink", link.present())
+            link.connect()
+            assertTrue(link.present())
+            shell.sinks = ""
+            assertFalse("the sink going is the link going", link.present())
+        }
+
+    @Test
     fun `a speaker already linked is used and left linked, and one that never links says so`() = runBlocking {
         val shell = FakeShell(sinks = "7\tbluez_sink.54_15_89_76_CD_A4.a2dp_sink\tx\n")
         val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0)

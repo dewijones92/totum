@@ -43,6 +43,7 @@ internal interface TargetPlayer {
         get() = {}
         set(value) {}
     val failure: String? get() = null
+    val audioOutputFailed: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false
     val power: TargetPower get() = TargetPower.ON
@@ -64,6 +65,7 @@ internal interface TargetLink {
     suspend fun release()
     val unreachable: TargetTrouble? get() = null
     val sinkWaitMs: Long get() = 0
+    val checkedWhileHeld: Boolean get() = false
     val switchedOnByHand: Boolean get() = false
     val power: TargetPower? get() = null
     val startsApp: Boolean get() = false
