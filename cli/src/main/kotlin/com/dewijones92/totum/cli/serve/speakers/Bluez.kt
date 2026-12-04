@@ -65,6 +65,8 @@ internal class BluezLink(
     @Volatile override var sinkWaitMs: Long = 0
         private set
 
+    override val checkedWhileHeld: Boolean get() = true
+
     @Volatile override var power: TargetPower? = null
         private set
 

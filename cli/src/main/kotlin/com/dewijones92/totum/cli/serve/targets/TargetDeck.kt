@@ -99,6 +99,9 @@ internal class TargetDeck(
     private var captionChoice = CaptionChoice()
     private var drops = 0
     private var startedAtMs = 0L
+    private var linkMisses = 0
+    private var audioRetriedItem: String? = null
+    private var audioRetriedAtMs = 0L
     private val provenance = Provenances()
     private var reachedAhead: String? = null
     private val sleep = DeckSleep(
@@ -242,7 +245,7 @@ internal class TargetDeck(
     suspend fun startPending() {
         val wanted = lock.withLock { pending } ?: return
         beginLookUpBesideTheLink(wanted)
-        reachingFirst(needsLink = true) {
+        reachingFirst(needsLink = true, because = "the waiting start of ${wanted.itemId}") {
             if (pending === wanted) startPendingLocked() else startCalledOff(wanted)
         }
     }
@@ -363,7 +366,9 @@ internal class TargetDeck(
         if (control.action == TargetAction.VOLUME) {
             volumeChanged(control)
         } else {
-            reachingFirst(needsLink = control.action in STARTING_ACTIONS) { controlLocked(control) }
+            reachingFirst(needsLink = control.action in STARTING_ACTIONS, because = "${control.action}") {
+                controlLocked(control)
+            }
         }
 
     private suspend fun volumeChanged(control: TargetControl): TargetState {
@@ -525,8 +530,43 @@ internal class TargetDeck(
     }
 
     suspend fun ended(failed: Boolean) {
+        if (lock.withLock { audioRetryDue(failed) }) {
+            reachingFirst(needsLink = true, because = "retrying the start after the audio output failed") {
+                startGuarded(queue.currentIndex, placeMs, "the retry after the audio output failed")
+            }
+            return
+        }
         val there = !playing || link.present()
-        reachingFirst(needsLink = false) { endedLocked(failed, there) }
+        reachingFirst(needsLink = false, because = "the player ending") { endedLocked(failed, there) }
+    }
+
+    private fun audioRetryDue(failed: Boolean): Boolean {
+        if (!failed || !playing || !player.audioOutputFailed) return false
+        val itemId = queue.current?.itemId() ?: return false
+        val playedMs = clock() - startedAtMs
+        val sinceRetryMs = clock() - audioRetriedAtMs
+        val why = when {
+            playedMs > AUDIO_RETRY_WITHIN_MS -> "it had played ${playedMs}ms, so it is a link that dropped, not a start"
+            audioRetriedItem == itemId && sinceRetryMs < AUDIO_RETRY_COOLDOWN_MS ->
+                "it was already retried ${sinceRetryMs}ms ago and failed again"
+            else -> null
+        }
+        if (why != null) {
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: the player could not open its audio output, NOT retrying: $why",
+            )
+            return false
+        }
+        audioRetriedItem = itemId
+        audioRetriedAtMs = clock()
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the player could not open its audio output ${playedMs}ms after starting " +
+                "$itemId at ${placeMs}ms [link=${link.javaClass.simpleName} held=${destination ?: "no"}]; " +
+                "checking the link and starting it once more",
+        )
+        return true
     }
 
     private suspend fun endedLocked(failed: Boolean, there: Boolean) {
@@ -648,8 +688,30 @@ internal class TargetDeck(
         repeat = wanted
     }
 
-    private suspend fun <T> reachingFirst(needsLink: Boolean, block: suspend () -> T): T {
-        val linked = lock.withLock { destination != null }
+    private suspend fun heldLinkIsGone(because: String): Boolean {
+        if (!link.checkedWhileHeld) return false
+        val seen = link.present()
+        if (seen) {
+            Diag.log("targets", "${target.id}: before $because the link it holds was checked and is still there")
+            return false
+        }
+        lock.withLock {
+            captureThePlace()
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: before $because the link it holds ($destination) is GONE (no sink) " +
+                    "[playing=$playing place=${placeMs}ms]; stopping the player and linking again",
+            )
+            player.stop()
+            playing = false
+            destination = null
+        }
+        return true
+    }
+
+    private suspend fun <T> reachingFirst(needsLink: Boolean, because: String, block: suspend () -> T): T {
+        val held = lock.withLock { destination != null }
+        val linked = held && !(needsLink && heldLinkIsGone(because))
         val began = clock()
         val ahead = if (linked || !needsLink) null else link.connect()
         val connectedFor = clock() - began
@@ -705,10 +767,33 @@ internal class TargetDeck(
     suspend fun watch() {
         if (!lock.tryLock()) return
         try {
-            watchLocked()
+            if (heldLinkStillThereLocked()) watchLocked()
         } finally {
             lock.unlock()
         }
+    }
+
+    private suspend fun heldLinkStillThereLocked(): Boolean {
+        if (!link.checkedWhileHeld || !playing || starting) {
+            linkMisses = 0
+            return true
+        }
+        if (link.present()) {
+            if (linkMisses > 0) {
+                Diag.log("targets", "${target.id}: the link's sink is back after $linkMisses missing look(s)")
+            }
+            linkMisses = 0
+            return true
+        }
+        linkMisses++
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: playing, but the link's sink is not there [missing looks in a row=$linkMisses " +
+                "of $LINK_MISSES_TO_LOSE position=${player.positionMs}ms]",
+        )
+        if (linkMisses < LINK_MISSES_TO_LOSE) return true
+        lostLocked("the speaker's sink has been missing for $linkMisses looks in a row while it was playing")
+        return false
     }
 
     private fun watchLocked() {
@@ -789,6 +874,7 @@ internal class TargetDeck(
                 "${entry?.item?.item?.title}; stopping and keeping the place at ${placeMs}ms",
         )
         drops++
+        linkMisses = 0
         playing = false
         starting = false
         problem = TroubleWords.problem(
@@ -1064,6 +1150,12 @@ private const val MAX_VOLUME = 100
 private const val MIN_REPEAT_PLAY_MS = 2_000L
 
 private const val STALL_MS = 20_000L
+
+private const val LINK_MISSES_TO_LOSE = 2
+
+private const val AUDIO_RETRY_WITHIN_MS = 15_000L
+
+private const val AUDIO_RETRY_COOLDOWN_MS = 60_000L
 
 private val REACH_TROUBLES = setOf(
     TroubleKind.NOT_CONNECTED,

@@ -67,6 +67,10 @@ internal class MpvPlayer(
     override var failure: String? = null
         private set
 
+    @Volatile
+    override var audioOutputFailed: Boolean = false
+        private set
+
     override fun play(request: PlayRequest) {
         stop()
         dir.mkdirs()
@@ -85,6 +89,7 @@ internal class MpvPlayer(
         process = started
         pipelineFailed = false
         failure = null
+        audioOutputFailed = false
         offsetMs = request.startAtMs
         sourceLengthMs = null
         underruns.reset()
@@ -108,22 +113,26 @@ internal class MpvPlayer(
         )
         thread(name = "mpv-$id", isDaemon = true) {
             val code = started.waitFor()
-            if (process === started) {
-                process = null
-                pipeline?.stop()
-                pipeline = null
-                val tail = runCatching { log.readLines().takeLast(LOG_LINES).joinToString(" | ") }.getOrDefault("")
-                    .withoutApiKeys()
-                val failed = code != 0 || pipelineFailed
-                failure = if (failed) failureOf(code, pipelineFailed, tail) else null
-                Diag.log(
-                    "speakers",
-                    "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed" +
-                        if (failed) ": $tail" else ""
-                )
-                onEnded(failed)
-            }
+            if (process === started) ended(started, log, code)
         }
+    }
+
+    private fun ended(started: Process, log: File, code: Int) {
+        process = null
+        pipeline?.stop()
+        pipeline = null
+        val tail = runCatching { log.readLines().takeLast(LOG_LINES).joinToString(" | ") }.getOrDefault("")
+            .withoutApiKeys()
+        val failed = code != 0 || pipelineFailed
+        failure = if (failed) failureOf(code, pipelineFailed, tail) else null
+        audioOutputFailed = failed && AUDIO_OUTPUT_FAILED in tail
+        Diag.log(
+            "speakers",
+            "$id: mpv ${started.pid()} ended, exit $code pipelineFailed=$pipelineFailed " +
+                "audioOutputFailed=$audioOutputFailed" +
+                if (failed) ": $tail" else ""
+        )
+        onEnded(failed)
     }
 
     private fun learnLength(started: Process, address: String, piped: Boolean, live: Boolean) {
@@ -245,5 +254,6 @@ internal class MpvPlayer(
         const val BUFFER = 4_096
         const val LOG_LINES = 4
         const val FAILURE_CHARS = 300
+        const val AUDIO_OUTPUT_FAILED = "Failed to initialize audio driver"
     }
 }

@@ -222,6 +222,23 @@ class MpvPlayerTest {
     }
 
     @Test
+    fun `mpv failing to open the audio output says so, and any other failure does not`() {
+        val p = mpv(
+            """echo "[ao] Failed to initialize audio driver 'pulse'"; """ +
+                """echo "This audio driver/device was forced with the --audio-device option."; exit 2"""
+        )
+        p.play(request())
+        assertTrue(latch.await(WAIT_S, TimeUnit.SECONDS))
+        assertTrue(p.audioOutputFailed)
+
+        val other = mpv("""echo "could not open https://jf/stream"; exit 2""")
+        assertFalse(other.audioOutputFailed)
+        other.play(request())
+        waitFor { other.failure != null }
+        assertFalse(other.audioOutputFailed)
+    }
+
+    @Test
     fun `mpv prints its warnings and errors, and what it said is in the failure`() {
         val p = mpv("""echo "[ffmpeg/demuxer] dash: Error when loading first fragment"; exit 2""")
 
