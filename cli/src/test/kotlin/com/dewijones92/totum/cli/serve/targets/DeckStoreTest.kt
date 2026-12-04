@@ -41,6 +41,20 @@ class DeckStoreTest {
     }
 
     @Test
+    fun `an unreadable queue is kept aside, so the next save does not overwrite the only copy of it`() {
+        val corrupt = tmp.newFile("target-bar.json").apply { writeText("{") }
+        val store = DeckStore(corrupt)
+
+        assertNull(store.restore("bar"))
+        store.save(state, "bar")
+
+        val kept = tmp.root.listFiles { f -> f.name.startsWith("target-bar.json.unreadable-") }.orEmpty()
+        assertEquals("copies kept aside: ${kept.toList()}", 1, kept.size)
+        assertEquals("{", kept.single().readText())
+        assertEquals(state, store.restore("bar"))
+    }
+
+    @Test
     fun `a queue that cannot be written does not stop the deck`() {
         DeckStore(File(tmp.root, "no/such/dir/x.json")).save(state, "bar")
     }

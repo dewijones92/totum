@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -176,6 +176,17 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   target, the cut-end race, the hand-back remembered across a restart (`handback-<id>.json`),
   `TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND` for speakers that must be switched on by hand.
 
+- **A failure in a player callback cannot stop the server, and a saved queue that cannot be read is kept (2026-12-04,
+  [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).**
+  `TargetDecks` runs `onEnded`, `onLost`, the look-ahead and the decks' sleep and early-lookup work in a guarded child scope
+  of the server's (its own `SupervisorJob`, a handler that logs `dewidebug … threw and was caught`), so one throw no longer
+  cancels downloads, targets and file serving. `TargetDeck.startGuarded` is the one catch-and-warn start: the pending-start
+  path and the item-ended path both use it, a throw becomes the target's "couldn't play" problem, and a cancellation is
+  rethrown. A sound change restarts from `positionNow()`, the place `state()` reports, instead of from 0 when the player
+  cannot say where it is. `DeckStore.restore` copies a queue file it cannot read to
+  `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
+  stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
+
 ## Browsers (ADR 170)
 
 - **Open the Pi's address in any browser.** `http://<the Pi's LAN address>:8771` (the address is `TOTUM_CAST_BASE` without its
@@ -232,6 +243,10 @@ not either); playback speed on a target; the phone's silence mode and speech gat
 Not seen on a real TV or speaker yet: the manifest, the relayed picture, the Pi's segments, live on a TV and on mpv.
 
 ## Tests
+
+ADR 213 (2026-12-04): `TargetDeckResilienceTest` (an item ending when the next start throws, a throwing `onEnded`, `onLost` or look-ahead
+leaving the server scope alive, a sound change from the saved place, a cancelled start staying a cancellation) and the kept-aside
+case in `DeckStoreTest`; each seen failing before the fix except the cancellation guard.
 
 ADR 158 (2026-11-13): `TargetDeckStartTest`, `TargetRoutesSlowStartTest`, `TargetDecksTest`, `SoundFilesTest`,
 `TargetStreamsTest`, `BluezTest`, `CastBrainTest`, `CastControlTest`, `CastWireTest`, `WakeThenPlayTest` (cli),

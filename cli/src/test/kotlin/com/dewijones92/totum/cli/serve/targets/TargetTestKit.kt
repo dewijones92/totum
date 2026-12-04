@@ -32,10 +32,12 @@ internal class RecordingPlayer : TargetPlayer {
         volume = percent
     }
     override val volumePercent: Int? get() = volume
+    var stopFails = false
     override fun stop() {
+        check(!stopFails) { "the player could not be stopped" }
         stopped = true
     }
-    override val positionMs: Long? = 1_000
+    override var positionMs: Long? = 1_000
     override val durationMs: Long? = 60_000
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}

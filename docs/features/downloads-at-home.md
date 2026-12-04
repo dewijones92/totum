@@ -72,6 +72,14 @@ phone now, or when you turn on the setting below. ADR 110.
 - One authed call shell for every Pi call: `HomePiCall`; the upload body is `HomeUploadBody`/`HomeUploadFrame`; the phone side
   is `PhoneUploads`.
 
+## Saved files on the Pi (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md))
+
+The Pi's `downloads.json` is read row by row and kept aside (`downloads.json.unreadable-<UTC time>`) when anything in it
+cannot be read, so a bad shutdown or one incompatible row no longer forgets every job
+([download management](download-management.md) has the detail). `youtube.json`, the Pi's YouTube sign-in, is now replaced
+atomically by the same helper and stays `rw-------`; a read failure of it is logged by class only, because the parser's
+message quotes the token. Still a plain `writeText`: `decoders.json` in `HomeDownloads`.
+
 ## Status
 
 *Status correction (2026-11-14): the frontmatter said `refining` although this section had described a built, proven feature since

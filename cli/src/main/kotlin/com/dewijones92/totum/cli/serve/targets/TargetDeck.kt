@@ -129,7 +129,7 @@ internal class TargetDeck(
         entries = queue.entries.map { provenance.stamp(it.toTargetEntry()) },
         at = queue.currentIndex,
         playing = playing,
-        positionMs = (if (queue.current != null) player.positionMs else null) ?: placeMs,
+        positionMs = positionNow(),
         durationMs = queue.current?.takeUnless { isLive() }
             ?.let { player.durationMs ?: it.item.item.duration?.inWholeMilliseconds },
         volume = volumeNow(),
@@ -157,6 +157,8 @@ internal class TargetDeck(
         ),
         nextStack = queue.nextStack?.toTarget(),
     )
+
+    private fun positionNow(): Long = (if (queue.current != null) player.positionMs else null) ?: placeMs
 
     private fun volumeNow(): Int? = volumeControl?.percent ?: player.volumePercent
 
@@ -298,6 +300,28 @@ internal class TargetDeck(
     }
 
     @Suppress("TooGenericExceptionCaught")
+    private suspend fun startGuarded(index: Int, asked: Long?, because: String) {
+        try {
+            startAt(index, asked)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: starting item $index ($because) threw and was caught; the deck stays up " +
+                    "and shows it as a problem",
+                e,
+            )
+            val entry = queue.entries.getOrNull(index)
+            problem = TroubleWords.problem(
+                target.label,
+                TargetTrouble(TroubleKind.COULD_NOT_PLAY, entry?.itemId(), "${e.message}"),
+                entry?.item?.item?.title,
+            )
+            playing = false
+        }
+    }
+
     private suspend fun startPendingLocked() {
         val start = pending ?: return
         pending = null
@@ -318,18 +342,7 @@ internal class TargetDeck(
         resolveWaitedMs = 0
         playMs = 0
         try {
-            startAt(index, start.startAtMs)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Diag.warn("targets", "${target.id}: starting item $index failed", e)
-            val entry = queue.entries.getOrNull(index)
-            problem = TroubleWords.problem(
-                target.label,
-                TargetTrouble(TroubleKind.COULD_NOT_PLAY, entry?.itemId(), "${e.message}"),
-                entry?.item?.item?.title,
-            )
-            playing = false
+            startGuarded(index, start.startAtMs, "the waiting start")
         } finally {
             starting = pending != null
             early?.result?.cancel()
@@ -555,7 +568,7 @@ internal class TargetDeck(
             reportProgress(finished = true)
         }
         if (stoppedBySleepTimer(next, title) || endedTheTreat(next, title)) return
-        startAt(next)
+        startGuarded(next, 0, "the item that ended was followed by this one")
     }
 
     private suspend fun endedTheTreat(next: Int, title: String?): Boolean {
@@ -828,7 +841,7 @@ internal class TargetDeck(
 
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
-        val where = player.positionMs ?: 0
+        val where = positionNow()
         sound = wanted
         Diag.log(
             "targets",
