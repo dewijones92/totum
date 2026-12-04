@@ -64,6 +64,7 @@ internal fun ProvidePlayStates(
         LocalSetPlayed provides setPlayed,
         LocalSourceArtwork provides artwork,
         LocalAlbumYears provides container.albumYears,
+        LocalLengthBackfill provides container.lengthBackfill,
     ) {
         ProvideSpoilerShield(container) {
             ProvideFollowing(container) { ProvideItemActions(container, onOpenSource, content) }

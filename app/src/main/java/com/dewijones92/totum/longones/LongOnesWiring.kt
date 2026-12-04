@@ -1,32 +1,28 @@
 package com.dewijones92.totum.longones
 
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.youTubeChannelId
+import com.dewijones92.totum.durations.VideoLengths
+import com.dewijones92.totum.durations.freeLength
 import com.dewijones92.totum.innertube.feeds.AccountFeed
 import com.dewijones92.totum.ui.videos.FeedChoice
 import com.dewijones92.totum.ui.videos.cacheKey
-import com.dewijones92.totum.video.LengthCheck
 import com.dewijones92.totum.video.LiveTag
 import com.dewijones92.totum.video.liveTagOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import kotlin.time.Duration
 
 fun longOnesOf(
     c: AppContainer,
     filesDir: File,
     unmetered: () -> Boolean,
     playStates: () -> Map<MediaItemId, PlayState>,
+    lengths: VideoLengths,
 ): LongOnes {
-    val lengths = VideoLengths(File(filesDir, "video_lengths.json"), ask = { item -> askLength(c, item) })
     val sources = LongOnesSources(
         pool = { longOnesPoolOf(c) },
         playStates = { playStates() },
@@ -40,17 +36,6 @@ fun longOnesOf(
         freeLength = { item -> freeLength(c, item) },
     )
     return LongOnes(sources, lengths, KnownStreams(File(filesDir, "known_streams.json")), unmetered)
-}
-
-private suspend fun askLength(c: AppContainer, item: MediaItem): LengthCheck {
-    val watch = item.mediaUrl?.takeIf { it.youTubeVideoId() == item.id.value }
-        ?: return LengthCheck.SaysNone("not a YouTube video")
-    return c.videoResolver.lengthCheck(watch)
-}
-
-private suspend fun freeLength(c: AppContainer, item: MediaItem): Duration? {
-    val watch = item.mediaUrl?.takeIf { it.youTubeVideoId() == item.id.value } ?: return null
-    return withContext(Dispatchers.IO) { c.videoResolver.knownLength(watch) }
 }
 
 private suspend fun longOnesPoolOf(c: AppContainer): LongOnesPool {

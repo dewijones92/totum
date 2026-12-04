@@ -1405,3 +1405,25 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   a decoder replaced while buffering, buffering before the first baseline, the window notes (paused, resumed, reset: one each) and
   the Pi's frozen-position rule across a buffering. `PictureWatch`'s seek listener and its log lines are not covered (they need
   a device).
+
+## Every video row gets a length (4 Dec 2026, ADR 211)
+
+- **Seen red first** (the bug fixes): `:lib:innertube` `VideoTileParserTest`, with the old first-overlay-with-any-text rule put
+  back, failed two of its three new cases: `the length is read from the overlay that carries a clock, not only the first with any
+  text` (`expected:<1590> but was:<null>`) and `a zero length is no length` (`expected null, but was:<0>`); `:app`
+  `LengthBackfillTest` `the repairer and a row asking about one video at once share one ask` failed with
+  `expected:<[vid00000001]> but was:<[vid00000001, vid00000001]>` before `find` kept one in-flight answer per id.
+- **Written with the code, not seen red:** `:core:domain` `LengthWantedTest` (5: wants one, already has one, live, a link that is
+  not its own watch page, `withLength` fills only silence); `:app` `LengthBackfillTest` (16: the write-back, every ask inside the
+  gate's context, never more than four in flight of twelve rows, newest rows first, a row gone before the 400 ms settle is never
+  asked, the 60 per window cap on Wi-Fi and the 10 on mobile data and the next window, a free or kept length costs no ask, a length
+  is fetched once, a live stream and a row with a length are never asked, a live-now answer writes nothing, a failing write-back
+  keeps the length, the player's length is written once and never overwrites, the summary counts rows shown since launch),
+  `LengthsFromPlaybackTest` (5), `VideoLengthsTest` (6, moved from `longones/`), `SharedMetadataRepairLengthTest` (3: a queued row
+  with a date and views but no length learns it through the repairer; **5,857 queue rows plus one running download ask only the
+  36 rows near the playhead and that download**; a length that cannot be learned now is retried later), `:core:data`
+  `RssParserTest` (every `itunes:duration` format: seconds, `MM:SS`, `HH:MM:SS`, a decimal, padded; `0`, empty and prose are none).
+- **Seen on the emulator** (signed in, rows seeded with no length): the repairer filled the near-window rows, the back-fill filled
+  a row 100 places away, one ask each, and the Queue drew the lengths (ADR 211, Evidence).
+- **Not covered:** `rowFace()` and `shownLength` (Compose; looked at on the emulator only), New uploads and Carry on rows with no
+  length, and the phone itself.

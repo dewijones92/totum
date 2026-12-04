@@ -3,7 +3,7 @@ title: Shared links recover their titles after an offline arrival
 kind: feature
 status: shipped
 area: queue/downloads
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # Shared-link metadata
@@ -42,3 +42,10 @@ date (`factsOf` replaced `dateOf`), so a row lacking both costs one request. A d
 is not a song; views only when it has none. It is ADR 171's repair: batches of 20, a second apart, off the main thread, two
 tries. On a 5,857-row queue it asks for 36 rows, not 5,857 (`SharedMetadataRepairTest`). The `pass:` line adds
 `watch page gave dates=N views=N`.
+
+## 2026-12-04: rows with no length learn it too ([ADR 211](../adr/0211-every-shown-or-queued-video-gets-a-length-from-one-back-fill-that-reuses-the-long-ones-look-up.md))
+
+`SharedMetadataRepair` has a sixth need, `LENGTH`: a YouTube video row near what plays (5 before, 30 after) or a download that
+is running, with no length and not live, asked through `LengthBackfill.lengthOf` (the kept lengths, the lookup store, then the
+polite gate), the same source the rows on screen use. Same batches, gaps and two tries; the `pass:` line counts `length`. On a
+5,857-row queue it asks for 36 rows plus the running downloads (`SharedMetadataRepairTest`). See [video-lengths.md](video-lengths.md).

@@ -187,7 +187,7 @@ fun MediaItemRow(
         downloadVideo, sheetDownload, sheetDeleteDownload, onGoToSource, onSetPlayed, onMoveToTop, onMoveToBottom,
     ).isNotEmpty()
     val id = item.id.value
-    val face = item.face()
+    val face = item.rowFace()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier

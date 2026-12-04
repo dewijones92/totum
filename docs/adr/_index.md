@@ -220,6 +220,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 208 | [A Jellyfin item whose file is already on the Pi's disk is never downloaded again, and two jobs for one file are one row](0208-a-jellyfin-item-already-on-the-pis-disk-is-never-downloaded-again.md) | Accepted |
 | 209 | [Every row and the item page say where copies are, what they are and where the sound plays from](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md) | Accepted |
 | 210 | [A rescue that comes back late is dropped when you have moved on](0210-a-rescue-that-comes-back-late-is-dropped-when-you-have-moved-on.md) | Accepted |
+| 211 | [Every shown or queued video gets a length from one back-fill that reuses the Long ones look-up](0211-every-shown-or-queued-video-gets-a-length-from-one-back-fill-that-reuses-the-long-ones-look-up.md) | Accepted |
 | 212 | [A bad network pauses a download and never fails it, and one retry brain keeps the bytes](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) | Accepted |
 | 213 | [An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down](0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md) | Accepted |
 | 214 | [A speaker's play checks its Bluetooth sink first, and a sink that goes is a lost speaker](0214-a-speaker-play-checks-its-sink-first-and-a-sink-that-goes-is-a-lost-speaker.md) | Accepted |

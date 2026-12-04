@@ -192,6 +192,9 @@ import com.dewijones92.totum.downloads.home.Pacing
 import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.durations.LengthBackfill
+import com.dewijones92.totum.durations.lengthBackfillOf
+import com.dewijones92.totum.durations.startLearningLengthsFromPlayback
 import com.dewijones92.totum.exsurge.ExsurgeController
 import com.dewijones92.totum.exsurge.ExsurgeLiveUpdate
 import com.dewijones92.totum.exsurge.ExsurgeState
@@ -510,6 +513,7 @@ interface AppContainer {
     val treat: Treat? get() = null
     val tripMode: TripMode? get() = null
     val longOnes: LongOnes? get() = null
+    val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
     val placementChooser: PlacementChooser
 
@@ -1245,7 +1249,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             context.filesDir,
             unmetered = { !networkStatus.isMetered() },
             playStates = { playStatesNow.value },
+            lengths = lengthBackfill.lengths,
         )
+    }
+
+    override val lengthBackfill: LengthBackfill by lazy {
+        lengthBackfillOf(this, context.filesDir, unmetered = { !networkStatus.isMetered() }, scope = applicationScope)
     }
 
     override val downloadChooser: DownloadChooser by lazy {
@@ -1762,8 +1771,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             downloadManager,
             networkStatus,
             applicationScope,
-            MetadataLookups(videoPlaybackLauncher, youTubeRelated, musicCatalogue) { homeTorrentServer },
+            MetadataLookups(
+                videoPlaybackLauncher,
+                youTubeRelated,
+                musicCatalogue,
+                lengthBackfill
+            ) { homeTorrentServer },
         )
+        startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)
         startHomeAhead(this)
         trail.start()
