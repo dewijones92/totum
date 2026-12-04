@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -85,6 +86,7 @@ class DiagnosticsNoteBoxTest {
         compose.waitUntil(REPORT_WRITTEN_MS) {
             compose.onAllNodesWithText(SAVED, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onAllNodesWithText(SENT, substring = true).assertCountEquals(0)
 
         val written = DiagnosticsStore.pending(context).firstOrNull { it !in before }
         assertTrue("tapping Send wrote no report", written != null)
@@ -131,7 +133,8 @@ class DiagnosticsNoteBoxTest {
         const val SEND = "Send diagnostics"
         const val TYPED = "tapped the WarFronts video and it jumped to another one"
         const val REPORT_WRITTEN_MS = 10_000L
-        const val SAVED = "Diagnostics saved"
+        const val SAVED = "Saved on the phone"
+        const val SENT = "Report sent"
         const val TWO_REPORTS = 2
     }
 }
