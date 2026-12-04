@@ -54,12 +54,10 @@ private fun retryingText(job: HomeJob): String? {
         route,
         retry.attempt,
         retry.of,
-        retryWait(((retry.atEpochMs - System.currentTimeMillis()) / MS_PER_S).coerceAtLeast(0)),
+        clockTime(retry.atEpochMs),
         job.error.orEmpty(),
     )
 }
-
-private const val MS_PER_S = 1_000L
 
 @Composable
 private fun copiesItself(id: MediaItemId): Boolean {

@@ -3,16 +3,16 @@ package com.dewijones92.totum.ui.common
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
-import com.dewijones92.totum.R
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
-internal fun retryWait(seconds: Long): String = retryWait(LocalResources.current, seconds)
+internal fun clockTime(epochMs: Long): String = clockTime(LocalResources.current, epochMs)
 
-internal fun retryWait(resources: Resources, seconds: Long): String = if (seconds < SECONDS_A_MINUTE) {
-    resources.getQuantityString(R.plurals.downloads_wait_seconds, seconds.toInt(), seconds)
-} else {
-    val minutes = (seconds + SECONDS_A_MINUTE - 1) / SECONDS_A_MINUTE
-    resources.getQuantityString(R.plurals.downloads_wait_minutes, minutes.toInt(), minutes)
-}
+internal fun clockTime(resources: Resources, epochMs: Long): String =
+    clockTime(resources.configuration.locales[0], epochMs)
 
-private const val SECONDS_A_MINUTE = 60L
+internal fun clockTime(locale: Locale, epochMs: Long, zone: TimeZone = TimeZone.getDefault()): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT, locale).apply { timeZone = zone }.format(Date(epochMs))

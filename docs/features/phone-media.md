@@ -77,7 +77,9 @@ Dewi's first real run on his Pixel ended with Chrome on `ERR_CONNECTION_REFUSED`
 - **The wait is 10 minutes**, and the listener keeps accepting connections until it gets the real redirect, so a browser that
   opens an empty speculative connection (or asks for the icon) no longer uses it up.
 - **If the app is killed anyway**, the tab opens next time on "❌ Sign-in didn't finish; tap to try again" (naming the step
-  that was running) with a **Try again** button, once; it is never silent.
+  that was running) with a **Try again** button, once; it is never silent. A failure card shows ONE emoji: "❌ " is added only to
+  a reason that carries none ("🚫 Google sign-in came back with the wrong state; try again" was drawn as "❌ 🚫 …";
+  `reasonWithOneEmoji`, ADR 43).
 - **The log answers "why did it refuse?"**: port opened, browser opened, app to the background and back, each connection (path
   and query keys only), the redirect's arrival or why none came, and the listener closing with how long it was open and why.
   Search a report for `sign-in listener` and `google-photos`.

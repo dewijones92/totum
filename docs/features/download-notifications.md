@@ -37,7 +37,7 @@ by whether the Pi has a finished job for it); the summary titles say "⬇️ Dow
 ## A paused download says why (2026-12-04)
 
 A download waiting for signal or Wi-Fi, or for its next attempt, stays a running notification with the same wording as its
-row ("⏸️ Waiting for signal · 40 MB kept", "📶 Waiting for Wi-Fi", "⏳ Trying again in 4 minutes") and is never posted as
+row ("⏸️ Waiting for signal · 40 MB kept", "📶 Waiting for Wi-Fi", "🔁 Retrying at 14:32") and is never posted as
 failed; a network failure is a pause, not a result. ADR 212.
 
 ## The one design decision worth defending

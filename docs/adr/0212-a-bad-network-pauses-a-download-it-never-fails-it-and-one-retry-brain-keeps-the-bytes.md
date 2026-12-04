@@ -65,7 +65,7 @@ stuck on "⬇️ Web → 📱 Phone · starting…". The reports and the code ga
 - **"starting…" says which.** `DownloadPhase` is `Receiving`, `WaitingForSlot(ahead)`, `LookingUp`,
   `WaitingForSignal(bytesKept)`, `WaitingForWifi(bytesKept)` and `RetryingIn(attempt, atMs, bytesKept)`. The row and the
   notification read "⏳ Waiting for a slot (2 ahead)", "🔍 Looking up the stream…", "⏸️ Waiting for signal · 40 MB kept",
-  "📶 Waiting for Wi-Fi", "⏳ Trying again in 4 minutes", or the bytes so far when no total is known. A paused row has
+  "📶 Waiting for Wi-Fi", "🔁 Retrying at 14:32", or the bytes so far when no total is known. A paused row has
   **Try again now**, and a batch's strip says how many are waiting for signal. The Pi's job list maps a retrying
   row to WAITING with its plan.
 - **yt-dlp is tuned for a bad link in the bridge, not in an adapter** (ADR 189): `totum_ytdlp.py` sets `retries=20`,
@@ -146,7 +146,10 @@ the code before it was fixed.
   slot. A row looking up its stream counts as running. The diagnostics report carries `downloads.queuePausedForSignal`.
 - **The retry line shows a clock time (S1).** `RetryingIn` computed "in 4 minutes" when the text was built and never
   ticked, so it read as stale within seconds (ADR 61 forbids a per-tick redraw to fix it). It now says **🔁 Retrying at
-  14:32**, which is true however long the row sits on screen.
+  14:32**, which is true however long the row sits on screen. A later sweep (2026-12-04) found the same built-once
+  countdown in three more places, the Downloads page's retry rows, the operations strip and a Pi copy's retry line; all
+  four now use the one `clockTime` helper, and `retryWait` and its plurals are deleted. `RetryClockWordingTest` fails
+  if any retry string goes back to "in <wait>".
 - **Tests:** `ManyWaitingDownloadsShareOneWatchTest` (150 waiting downloads, one watch; seen red at "150 were open at
   once (1650 opened in all)"), `AnOfflineQueueDoesNotParkEveryItemTest` (offline walker parks three; a failing link parks a
   bounded few; the queue lands when the signal returns), `ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest`,
