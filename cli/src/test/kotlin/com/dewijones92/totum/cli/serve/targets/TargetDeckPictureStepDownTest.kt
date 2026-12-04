@@ -26,7 +26,7 @@ class TargetDeckPictureStepDownTest {
         var steps = 0
         var stepNote: String? = "📉 The picture is now sent at 1080p30"
         var requests = 0
-        override fun stepPictureDown(): String? {
+        override fun stepPictureDown(fromMs: Long?): String? {
             steps++
             return stepNote
         }

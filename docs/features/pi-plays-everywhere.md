@@ -196,7 +196,13 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   cancels downloads, targets and file serving. `TargetDeck.startGuarded` is the one catch-and-warn start: the pending-start
   path and the item-ended path both use it, a throw becomes the target's "couldn't play" problem, and a cancellation is
   rethrown. A sound change restarts from `positionNow()`, the place `state()` reports, instead of from 0 when the player
-  cannot say where it is. `DeckStore.restore` copies a queue file it cannot read to
+  cannot say where it is. **While an item loads the place is the asked-for one (amended 2026-12-04):** a receiver that has
+  just been sent a load answers 0 until it runs, so a second Boost tap during a TV load restarted the film from 0. `LoadingPlace`
+  holds the place the load was asked to start from; `positionNow()`, the 5 s saved place, progress reports to YouTube, the
+  sleep timer and a picture step-down all read the player through it, for every kind of target. It lets go when the receiver
+  reports within 5 s before that place or later (never on a 0 for a later place), when a playing deck has waited 2 minutes, or
+  when playback stops; a paused deck keeps it and a seek during the load replaces it. Look for `dewidebug <id>: loading
+  from`, `position while loading: using the asked-for` and `no longer loading from` in a report. `DeckStore.restore` copies a queue file it cannot read to
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
   stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
 
@@ -268,6 +274,13 @@ relink before a play and is not a missing sink however often it fails on the wat
 hung `pactl` does not hold the deck's lock; a look taken before a restart is not counted against the new start), `BluezTest`
 (`presence` is Present / Gone / Unknown(why)), `TroubleWordsParityTest` (the Pi's words equal the phone's `strings.xml` for every
 kind, and a TV's, Chromecast's and browser's are unchanged), instrumented `TargetWordsTest` (not run here).
+
+ADR 213 amendment (2026-12-04): `TargetDeckLoadingPlaceTest` (a player double that answers 0 until it starts: a second sound change
+before it starts restarts from the first one's place, the state and the 5 s saved place and the progress report during a load hold
+that place, a seek replaces it, a start at a place keeps it, a stalled picture steps down from it, a receiver that never starts is
+believed again after 2 minutes) and `LoadingPlaceTest` (the 5 s slack, a 0 never reaching a later place, a paused deck, the hold's
+end); eight of the nine deck cases seen failing first (the ninth, "a receiver that cannot say where it is", already held). Not covered:
+`ChromecastPlayer.stepPictureDown(fromMs)` preferring the deck's place (the double stands in for it), a real Chromecast.
 
 ADR 213 (2026-12-04): `TargetDeckResilienceTest` (an item ending when the next start throws, a throwing `onEnded`, `onLost` or look-ahead
 leaving the server scope alive, a sound change from the saved place, a cancelled start staying a cancellation) and the kept-aside

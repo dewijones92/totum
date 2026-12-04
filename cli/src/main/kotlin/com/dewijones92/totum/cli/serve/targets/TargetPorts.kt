@@ -53,7 +53,7 @@ internal interface TargetPlayer {
 
     fun showCaptions(language: String?) = Unit
 
-    fun stepPictureDown(): String? = null
+    fun stepPictureDown(fromMs: Long? = null): String? = null
 
     fun linkReport(): String? = null
 
