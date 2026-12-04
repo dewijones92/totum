@@ -39,9 +39,11 @@ public sealed interface DownloadState {
         val localPath: String,
         val audioOnly: Boolean = false,
         val sponsorSegmentsCut: Boolean = false,
+        val height: Int? = null,
     ) : DownloadState {
         init {
             require(localPath.isNotBlank()) { "localPath must not be blank" }
+            require(height == null || height > 0) { "height must be positive when known" }
         }
     }
 

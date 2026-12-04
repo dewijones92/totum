@@ -72,6 +72,7 @@ public data class DownloadEntity(
     val skipSegments: String? = null,
     val downloadedAtEpochMs: Long? = null,
     val openedAtEpochMs: Long? = null,
+    val videoHeight: Int? = null,
 ) : PlaylistItemColumns
 
 /**

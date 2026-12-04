@@ -43,6 +43,7 @@ public class DefaultDownloadManager(
     private val onDownloaded: suspend (PlayableItem) -> Unit = {},
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
     private val mayResumeNow: () -> Boolean = { true },
+    private val heightOf: suspend (File) -> Int? = { null },
 ) : DownloadManager {
 
     private val slots = Semaphore(MAX_AT_ONCE)
@@ -75,7 +76,8 @@ public class DefaultDownloadManager(
     ) {
         var lastProgressAt = Long.MIN_VALUE
         var heldBack = 0
-        strategy.download(item, target, audioOnly, maxHeight).flowOn(PoliteGate.background()).collect { state ->
+        strategy.download(item, target, audioOnly, maxHeight).flowOn(PoliteGate.background()).collect { emitted ->
+            val state = emitted.measured(media)
             if (state is DownloadState.Downloading) {
                 val now = nowMs()
                 if (lastProgressAt != Long.MIN_VALUE && now - lastProgressAt < PROGRESS_WRITE_EVERY_MS) {
@@ -117,6 +119,20 @@ public class DefaultDownloadManager(
                 else -> Unit
             }
         }
+    }
+
+    private suspend fun DownloadState.measured(media: MediaItem): DownloadState {
+        if (this !is DownloadState.Downloaded || audioOnly || height != null) return this
+        val file = File(localPath)
+        val found = runCatching { heightOf(file) }
+            .onFailure { Diag.warn("download", "dewidebug ${media.id.value} height probe failed", it) }
+            .getOrNull()
+        Diag.log(
+            "download",
+            "dewidebug ${media.id.value} video copy measured: ${found?.let { "${it}p" } ?: "height not readable"} " +
+                "[file=${file.name} bytes=${file.length()} audioOnly=$audioOnly]",
+        )
+        return found?.takeIf { it > 0 }?.let { copy(height = it) } ?: this
     }
 
     override fun observeDownloads(): Flow<Map<MediaItemId, DownloadState>> = store.observeAll()
@@ -465,7 +481,7 @@ public class DefaultDownloadManager(
         existing?.let { File(it.localPath).takeIf { old -> old.path != final.path }?.delete() }
         final.delete()
         if (!received.renameTo(final)) received.copyTo(final, overwrite = true).also { received.delete() }
-        val state = DownloadState.Downloaded(final.path, audioOnly)
+        val state = DownloadState.Downloaded(final.path, audioOnly).measured(media)
         store.put(item, state, audioOnly)
         _events.tryEmit(DownloadEvent(media, state))
         notes.settled(media.id)

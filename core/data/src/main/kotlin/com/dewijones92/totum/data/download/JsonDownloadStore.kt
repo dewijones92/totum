@@ -39,6 +39,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
         val downloadedAtMs: Long? = null,
         val openedAtMs: Long? = null,
         val queuedAtMs: Long? = null,
+        val height: Int? = null,
     )
 
     private val lock = Mutex()
@@ -99,6 +100,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
             downloadedAtMs = if (state is DownloadState.Downloaded) stamped else earlier?.downloadedAtMs,
             openedAtMs = earlier?.openedAtMs,
             queuedAtMs = queuedAtMs,
+            height = (state as? DownloadState.Downloaded)?.height,
         )
         if (earlier == null) {
             Diag.log("download", "dewidebug ${item.item.id.value} queued at $stamped (state ${state.kind()})")
@@ -171,7 +173,8 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
 
     private fun Row.state(): DownloadState = when (state) {
         DOWNLOADING -> DownloadState.Downloading(bytes, totalBytes?.takeIf { it >= bytes })
-        DOWNLOADED -> path?.let { DownloadState.Downloaded(it, audioOnly) } ?: DownloadState.Failed("no file recorded")
+        DOWNLOADED -> path?.let { DownloadState.Downloaded(it, audioOnly, height = height.takeUnless { audioOnly }) }
+            ?: DownloadState.Failed("no file recorded")
         FAILED -> DownloadState.Failed(reason ?: "failed")
         else -> DownloadState.NotDownloaded
     }
