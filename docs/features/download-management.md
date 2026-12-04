@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # Managing downloads
@@ -13,6 +13,14 @@ updated: 2026-11-27
 > restart. It now writes first, publishes only on success, logs the failure (`dewidebug the download list … could not be
 > written`) and rethrows it to the caller. See also [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md):
 > a playing YouTube audio stream is its own download, so the audio is no longer fetched twice.
+
+> 🗂️ **A download list that cannot be read is kept, not forgotten (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).**
+> `JsonDownloadStore` used to treat an unreadable `downloads.json` as empty and the first new job wrote `[]` over it. It now
+> reads the list row by row: a row that cannot be decoded is dropped and logged with its index and reason
+> (`dewidebug … row N could not be read`), the others load, and whenever anything was lost (a bad row, or the whole file)
+> the original is copied to `downloads.json.unreadable-<UTC time>` beside it, once per distinct content, before any write can
+> replace it. On the Pi that is `/var/lib/totum-fetch/home/.totum/`. Nothing deletes those copies. The write itself is the
+> shared `writeTextReplacing`, which now forces the temp file to disk before moving it into place.
 
 > 🐛 **A download that ended at once could crash the app. Fixed 2026-10-31.** CI run of e294d360 crashed with
 > `ForegroundServiceDidNotStartInTimeException` in `DownloadKeepAliveService`: `hold(true)` asks Android to start a

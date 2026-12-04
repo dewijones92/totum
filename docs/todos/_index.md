@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Backlog
@@ -11,6 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | open 2026-12-04 (confirmed in the code for ADR 213; Pause, Stop and Next wait behind a slow lookup; the fix is a restructure of `startAt`, not built) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; fixes not started; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |
 | [📋 Other devices' queues match the phone's](other-devices-queues-match-the-phones.md) | queue/casting | medium | open 2026-12-03 (Dewi's request; for refining, not built; the 🎯 jump is done, ADR 180; reorder, move to top/bottom, shuffle, clear, sort, filter, select several and Undo are not) |
 | [🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi](playlists-from-phone-files-and-totum-items.md) | library/pi | medium | open 2026-12-03 (Dewi's request; for refining, not built; decided: copies also go into the Pi's Jellyfin music library; ten questions open) |

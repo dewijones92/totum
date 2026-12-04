@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # 🏠 Downloads at home
@@ -60,6 +60,14 @@ phone now, or when you turn on the setting below. ADR 110.
 - Home: `totum serve` (`HomeDownloads`, `HomeRoutes` in the CLI, `receive` for uploads), `server/totum-fetch`.
 - One authed call shell for every Pi call: `HomePiCall`; the upload body is `HomeUploadBody`/`HomeUploadFrame`; the phone side
   is `PhoneUploads`.
+
+## Saved files on the Pi (2026-12-04, [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md))
+
+The Pi's `downloads.json` is read row by row and kept aside (`downloads.json.unreadable-<UTC time>`) when anything in it
+cannot be read, so a bad shutdown or one incompatible row no longer forgets every job
+([download management](download-management.md) has the detail). `youtube.json`, the Pi's YouTube sign-in, is now replaced
+atomically by the same helper and stays `rw-------`; a read failure of it is logged by class only, because the parser's
+message quotes the token. Still a plain `writeText`: `decoders.json` in `HomeDownloads`.
 
 ## Status
 
