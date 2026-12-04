@@ -128,6 +128,15 @@ class RoomDownloadStoreTest {
     }
 
     @Test
+    fun aVideoCopyKeepsItsHeightAndASoundCopyNeverHasOne() = runTest {
+        store.put(video, DownloadState.Downloaded("/data/vid.media", height = 720), audioOnly = false)
+        assertEquals(DownloadState.Downloaded("/data/vid.media", height = 720), store.get(video.item.id))
+
+        store.put(video, DownloadState.Downloaded("/data/vid.media", audioOnly = true, height = 720), audioOnly = true)
+        assertEquals(DownloadState.Downloaded("/data/vid.media", audioOnly = true), store.get(video.item.id))
+    }
+
+    @Test
     fun aFinishedDownloadKeepsTheItemAndItsPillar() = runTest {
         store.put(video, DownloadState.Downloaded("/data/vid.media", audioOnly = true), audioOnly = true)
         store.put(episode, DownloadState.Downloaded("/data/ep1.media"), audioOnly = false)

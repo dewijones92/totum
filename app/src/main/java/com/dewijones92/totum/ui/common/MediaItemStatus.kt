@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.isPermanent
 import com.dewijones92.totum.domain.transfer
+import com.dewijones92.totum.ui.player.homeTransferShown
 
 /**
  * The one status line every row shows: which pillar the item is, whether it's held
@@ -49,10 +51,17 @@ internal fun MediaItemStatus(
     modifier: Modifier = Modifier,
     home: HomeJob? = null,
 ) {
+    Column(modifier) {
+        StatusSignals(shown, playState, downloadState, home)
+        CopyLines(downloadState, home)
+    }
+}
+
+@Composable
+private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: DownloadState, home: HomeJob?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier,
     ) {
         StatusIcon(
             icon = shown.icon,
@@ -250,11 +259,9 @@ const val HOME_STATUS_TAG = "home-status"
 
 @Composable
 private fun HomeStatus(home: HomeJob?, downloadState: DownloadState) {
-    if (home == null || downloadState is DownloadState.Downloading) return
-    val alsoHere = downloadState is DownloadState.Downloaded
-    if (alsoHere && home.state != HomeJobState.DONE) return
+    if (home == null || !homeTransferShown(home, downloadState)) return
     Text(
-        text = if (alsoHere) stringResource(R.string.home_state_done_on_phone) else homeStateText(home),
+        text = homeStateText(home),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.testTag(HOME_STATUS_TAG),

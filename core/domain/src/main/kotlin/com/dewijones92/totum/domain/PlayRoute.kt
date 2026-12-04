@@ -81,11 +81,21 @@ public sealed interface PlayRoute {
     public data class AudioStream(
         public val playable: PlayableItem,
         public val viaAudioOnlyUrl: Boolean,
+        public val fromHome: Boolean = false,
     ) : PlayRoute
 
     public data class External(public val playable: PlayableItem, public val url: HttpUrl) : PlayRoute
 
     public data class Refused(public val reason: Refusal) : PlayRoute
+}
+
+public enum class PlayedFrom { PHONE, PI, STREAM }
+
+public fun PlayRoute.playedFrom(): PlayedFrom? = when (this) {
+    is PlayRoute.File -> PlayedFrom.PHONE
+    is PlayRoute.AudioStream -> if (fromHome) PlayedFrom.PI else PlayedFrom.STREAM
+    is PlayRoute.VideoStream -> PlayedFrom.STREAM
+    is PlayRoute.External, is PlayRoute.Refused -> null
 }
 
 /**
@@ -120,7 +130,7 @@ private fun PlayableItem.routeHere(
     return when {
         usable != null -> fileRoute(usable, audioPreferred)
         atHome != null && !offline && !streamRefused ->
-            PlayRoute.AudioStream(playedFromHome(atHome), viaAudioOnlyUrl = false)
+            PlayRoute.AudioStream(playedFromHome(atHome), viaAudioOnlyUrl = false, fromHome = true)
         // Checked before the network, because "there is nothing to play" is true either way and
         // is the more useful thing to be told.
         !hasStream -> PlayRoute.Refused(Refusal.NothingToPlay)

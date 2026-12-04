@@ -56,7 +56,7 @@ class ItemFactsTest {
                 ItemFact.By("Channel 4 Comedy"),
                 ItemFact.Publisher("Channel 4"),
                 ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true),
-                ItemFact.Offline(audioOnly = true, bytes = 48_000_000),
+                ItemFact.Copy(CopyPlace.PHONE, audioOnly = true, height = null, bytes = 48_000_000),
                 ItemFact.Source("www.youtube.com"),
             ),
             facts,
@@ -77,7 +77,7 @@ class ItemFactsTest {
         assertEquals(ItemFact.Album("Romero Plays Rodrigo"), facts.single { it is ItemFact.Album })
         assertEquals(ItemFact.Kind(MediaContentKind.MUSIC, isVideo = true), facts.single { it is ItemFact.Kind })
         assertEquals(ItemFact.Skips(1), facts.single { it is ItemFact.Skips })
-        assertEquals(emptyList<ItemFact>(), facts.filterIsInstance<ItemFact.Offline>())
+        assertEquals(emptyList<ItemFact>(), facts.filterIsInstance<ItemFact.Copy>())
     }
 
     @Test

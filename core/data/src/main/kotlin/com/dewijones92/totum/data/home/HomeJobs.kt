@@ -50,6 +50,7 @@ public data class HomeJob(
     val queuedAtEpochMs: Long? = null,
     val finishedAtEpochMs: Long? = null,
     val fileKey: String? = null,
+    val height: Int? = null,
 )
 
 public val HomeJob.addedAtEpochMs: Long? get() = finishedAtEpochMs ?: queuedAtEpochMs

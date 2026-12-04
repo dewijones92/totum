@@ -1,10 +1,13 @@
 package com.dewijones92.totum.ui.player
 
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.Picture
+import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.PlaybackState
 import java.time.Instant
@@ -21,9 +24,50 @@ sealed interface ItemFact {
     data class Chapters(val count: Int) : ItemFact
     data class Subtitles(val languages: List<String>) : ItemFact
     data class Skips(val count: Int) : ItemFact
-    data class Offline(val audioOnly: Boolean, val bytes: Long?) : ItemFact
+    data class Copy(val place: CopyPlace, val audioOnly: Boolean, val height: Int?, val bytes: Long?) : ItemFact
     data class Source(val host: String) : ItemFact
 }
+
+enum class CopyPlace { PHONE, PI }
+
+fun itemCopies(phone: DownloadState, phoneBytes: Long?, home: HomeJob?): List<ItemFact.Copy> = buildList {
+    (phone as? DownloadState.Downloaded)?.let {
+        add(ItemFact.Copy(CopyPlace.PHONE, it.audioOnly, it.height.takeUnless { _ -> it.audioOnly }, phoneBytes))
+    }
+    home?.takeIf { it.state == HomeJobState.DONE }?.let {
+        add(
+            ItemFact.Copy(
+                CopyPlace.PI,
+                it.audioOnly,
+                it.height.takeUnless { _ -> it.audioOnly },
+                it.bytes.takeIf { bytes -> bytes > 0 },
+            ),
+        )
+    }
+}
+
+fun ItemFact.Copy.what(): String = listOfNotNull(
+    if (audioOnly) COPY_SOUND else COPY_VIDEO,
+    height?.let { "${it}p" },
+    bytes?.let(::formatBytes),
+).joinToString(SEPARATOR)
+
+fun ItemFact.Copy.placeLabel(): String = when (place) {
+    CopyPlace.PHONE -> "📱 On the phone"
+    CopyPlace.PI -> "🏠 On the Pi"
+}
+
+fun ItemFact.Copy.rowText(): String = when (place) {
+    CopyPlace.PHONE -> "📱 ${what()}"
+    CopyPlace.PI -> "🏠 On the Pi$SEPARATOR${what()}"
+}
+
+fun homeTransferShown(home: HomeJob?, phone: DownloadState): Boolean =
+    home != null && home.state != HomeJobState.DONE && phone !is DownloadState.Downloading
+
+private const val COPY_SOUND = "Sound"
+private const val COPY_VIDEO = "Video"
+private const val SEPARATOR = " · "
 
 fun itemFacts(
     item: MediaItem?,
@@ -31,8 +75,9 @@ fun itemFacts(
     offline: DownloadState,
     bytes: Long?,
     pagePublished: java.time.Instant? = null,
+    home: HomeJob? = null,
 ): List<ItemFact> = whenAndHowLong(item, state, pagePublished) + whoAndWhat(item, state) +
-    whatPlaybackKnows(item, state, offline, bytes)
+    whatPlaybackKnows(item, state, itemCopies(offline, bytes, home))
 
 private fun whenAndHowLong(
     item: MediaItem?,
@@ -60,13 +105,12 @@ private fun whoAndWhat(item: MediaItem?, state: PlaybackState): List<ItemFact> =
 private fun whatPlaybackKnows(
     item: MediaItem?,
     state: PlaybackState,
-    offline: DownloadState,
-    bytes: Long?,
+    copies: List<ItemFact.Copy>,
 ): List<ItemFact> = buildList {
     state.chapters.size.takeIf { it > 0 }?.let { add(ItemFact.Chapters(it)) }
     state.subtitleChoices.map { it.label }.distinct().takeIf { it.isNotEmpty() }?.let { add(ItemFact.Subtitles(it)) }
     state.skipSegments.size.takeIf { it > 0 }?.let { add(ItemFact.Skips(it)) }
-    if (offline is DownloadState.Downloaded) add(ItemFact.Offline(offline.audioOnly, bytes))
+    addAll(copies)
     (item?.sourceUrl ?: item?.mediaUrl)?.let { url -> runCatching { java.net.URI(url.value).host }.getOrNull() }
         ?.let { add(ItemFact.Source(it)) }
 }

@@ -1,0 +1,63 @@
+---
+title: Every row and the item page say where copies are, what they are and where the sound plays from
+kind: adr
+status: accepted
+updated: 2026-12-04
+---
+
+# 209. Every row and the item page say where copies are, what they are and where the sound plays from
+
+- Status: Accepted
+- Date: 2026-12-04
+
+## Context
+
+Report #278, design approved 2026-12-04. A row said "downloaded" without saying where (phone or Pi) or what (sound or
+video, and at what quality), the Pi's finished copy hid behind a bare "✅ On Phone and Pi", and the player never said
+whether it was playing the phone's file, the Pi's file or a stream. Removing or re-fetching a copy was reachable only
+from a long-press menu.
+
+## Decision
+
+- **One facts seam.** `itemCopies` (`ui/player/ItemFact.kt`) turns the phone's `DownloadState` and the Pi's `HomeJob` into
+  `ItemFact.Copy` values (place, sound or video, height, bytes), and `rowText` / `what` / `placeLabel` are the only
+  places the words are made: `📱 Video · 720p · 412 MB`, `🏠 On the Pi · Video · 1.8 GB`. The row status
+  (`MediaItemStatus`, through `CopyLines`) and the About card (`itemFacts`) both read it, so every list shows the same
+  facts (ADRs 65, 108). A fact that is not known (a copy made before this change has no height, a Pi job reports no size)
+  is left out, never guessed. A sound copy never carries a height.
+- **The height is measured once, where a copy lands.** `DefaultDownloadManager` runs one shared `VideoHeightProbe`
+  (`:core:cast`, ffprobe on the first video stream) when it records `Downloaded` for a video copy, for every route (yt-dlp,
+  signed-in, HTTP, torrent, a Pi copy fetched to the phone). It is stored in `DownloadState.Downloaded.height`: on the
+  phone in a new nullable `downloads.videoHeight` column (Room 29 to 30, `ALTER TABLE … ADD COLUMN`, `RollBack.kt`
+  updated), on the Pi in its JSON store, and sent as the optional `HomeJob.height`. A probe that fails or finds nothing
+  leaves the height null and the download lands anyway (logged `dewidebug … height probe failed`).
+  `DownloadNotes` was rejected: it holds only the height ceiling that was asked for, not the one the file has, and it is
+  internal to the manager, so the Pi's job could not be built from it.
+- **Deploy order: any.** `HomeJob.height` is `Int? = null`; `AskJson` ignores unknown keys and omits nulls, so a new Pi's
+  field is ignored by an old phone and an old Pi's job reads as no height on a new phone, which then says nothing about
+  quality (`HomeJobHeightTest` pins both directions). The Room column is the phone's own.
+- **A Pi transfer stays visible beside a phone copy.** `MediaItemStatus` used to return early when the phone had a copy and
+  the Pi's job was not DONE, hiding a running or failed Pi job. `homeTransferShown` replaces that rule: the job's own
+  state shows unless it is DONE (then the copy line says it) or the phone is itself downloading (one progress at a time).
+- **Where the sound plays from.** `routeNow` stays the one place a route is decided. `PlayRoute.playedFrom()` maps it to
+  `PlayedFrom` (PHONE for any file, PI for the stream of a finished Pi copy, STREAM for the rest, none for External and
+  Refused); `PlayRoute.AudioStream` gained `fromHome`, set only where `routeNow` takes the Pi's copy. `PlaybackQueue.route`
+  publishes the result for the item it just started (`playedFrom`) and logs it; the player's title block shows
+  `📱 Playing from this phone's copy`, `🏠 Playing from the Pi` or `🌐 Streaming`.
+- **Item-page actions reuse the existing seams.** The About card offers 🗑️ remove for each copy that exists and
+  🔁 download again: a phone removal goes through `ItemActions.deleteDownload` (`LockingDownloadManager`, ADR 75), or
+  `HomeDownloads.deleteOnPhoneOnly` when the Pi also holds one; a Pi removal is `HomeDownloads.cancel`; downloading is
+  `ItemActions.chooseDownload(…, askAnyway = true)` (`DownloadChooser`, ADR 77). `copyOffers` decides which are offered
+  and which words they use.
+
+## Consequences
+
+- At Dewi's scale (509 to 779 downloads) a row costs one `File.length()` on the IO dispatcher, only for rows that are
+  composed, and ffprobe runs once per finished video download, never per row.
+- Tests: `ItemCopiesTest`, `ItemFactsTest`, `CopyOffersTest`, `PlayedFromWordsTest` (`:app`); `PlayRouteTest`
+  (`:core:domain`); `ADownloadedVideoRemembersItsHeightTest`, `HomeJobHeightTest`, `JsonDownloadStoreTest`
+  (`:core:data`); `VideoHeightProbeTest` (`:core:cast`); `HomeJobCopyHeightTest` (`:cli`);
+  `RoomDownloadStoreTest.aVideoCopyKeepsItsHeightAndASoundCopyNeverHasOne` (`:core:database`, instrumented; not run on the
+  signed-in emulator, hard stop 1).
+- Not covered: a cast or Pi-target play is routed by the phone but plays on the target; the title block says what the
+  phone decided, not where the target pulls from.

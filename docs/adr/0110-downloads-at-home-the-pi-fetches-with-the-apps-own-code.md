@@ -2,7 +2,7 @@
 title: Downloads at home — the Pi fetches with the app's own code
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # 110. Downloads at home: the Pi fetches with the app's own code
@@ -105,3 +105,7 @@ Amended 2026-12-03 ([ADR 66](0066-one-sort-and-filter-menu-everywhere.md), "Amen
 `queuedAtEpochMs` and `finishedAtEpochMs`, so the 🏠 section can order by when a job was added.
 
 Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md)): a job keeps the phone's own item address (the rewrite is applied only to fetch), and a failure with a retry planned is reported as waiting with its plan.
+
+Amended 2026-12-04 ([ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)): `HomeJob`
+carries an optional `height`, the height of the finished video copy measured by ffprobe, and the phone no longer hides a
+running or failed Pi job just because it holds its own copy. Both sides tolerate the field's absence, so deploy order is any.

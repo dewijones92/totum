@@ -11,26 +11,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
-import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.ui.common.ItemCopyActions
 import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.downloadStateOf
+import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.liveTagFor
 import com.dewijones92.totum.ui.common.liveTagLabel
 import com.dewijones92.totum.ui.common.publishedDateAndAge
+import com.dewijones92.totum.ui.common.rememberCopyBytes
 import com.dewijones92.totum.video.LiveTag
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 
 val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
 
@@ -38,12 +35,8 @@ val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
 internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instant? = null) {
     val item = LocalPlayingItem.current?.takeIf { it.id == state.itemId }
     val offline = downloadStateOf(state.itemId)
-    val bytes by produceState<Long?>(null, offline) {
-        value = (offline as? DownloadState.Downloaded)?.let {
-            withContext(Dispatchers.IO) { File(it.localPath).length() }
-        }
-    }
-    val facts = itemFacts(item, state, offline, bytes, pagePublished)
+    val home = homeJobOf(state.itemId)
+    val facts = itemFacts(item, state, offline, rememberCopyBytes(offline), pagePublished, home)
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
     if (facts.isEmpty()) return
     Spacer(Modifier.height(24.dp))
@@ -70,6 +63,7 @@ internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instan
                     )
                 }
             }
+            ItemCopyActions(state.itemId, item, offline, home)
         }
     }
 }
@@ -87,7 +81,7 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Chapters -> stringResource(R.string.item_fact_chapters) to fact.count.toString()
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")
     is ItemFact.Skips -> stringResource(R.string.item_fact_skips) to fact.count.toString()
-    is ItemFact.Offline -> stringResource(R.string.item_fact_offline) to offlineValue(fact)
+    is ItemFact.Copy -> fact.placeLabel() to fact.what()
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
 }
 
@@ -99,15 +93,6 @@ private fun kindValue(fact: ItemFact.Kind, liveTag: LiveTag?): String =
 private fun publishedValue(fact: ItemFact.Published): String {
     val at = fact.at ?: return fact.text.orEmpty()
     return publishedDateAndAge(at, LocalNow.current)
-}
-
-@Composable
-private fun offlineValue(fact: ItemFact.Offline): String {
-    val what = stringResource(
-        if (fact.audioOnly) R.string.item_fact_offline_sound else R.string.item_fact_offline_video
-    )
-    val size = fact.bytes?.let { "%.1f MB".format(it / BYTES_PER_MB) }
-    return listOfNotNull(what, size).joinToString(" · ")
 }
 
 private fun kindLabel(fact: ItemFact.Kind): Int = when (fact.kind) {
@@ -122,4 +107,3 @@ private fun kindLabel(fact: ItemFact.Kind): Int = when (fact.kind) {
 internal const val ITEM_FACTS_TAG = "item-facts"
 private const val LABEL_WEIGHT = 0.4f
 private const val VALUE_WEIGHT = 0.6f
-private const val BYTES_PER_MB = 1_000_000.0

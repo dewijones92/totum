@@ -3,7 +3,7 @@ title: The player screen — tinted by what is playing
 kind: feature
 status: shipped
 area: player
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # The player screen
@@ -154,3 +154,13 @@ consumed every vertical drag. The stage is now capped at half the window's heigh
 letterboxed and centred, logged under `[fullscreen]`), and `rememberStageDragDismiss` claims downward drags only, so
 an upward swipe on the stage scrolls the page ([ADR 9](../adr/0009-rotation-follows-video-fullscreen.md)). Tests:
 `LandscapeStageCapTest`, instrumented `StageDragLetsUpwardSwipesScrollTest`.
+
+## Where it is playing from, and the item page's copies (2026-12-04, report #278, ADR 209)
+
+The title block says where the sound is coming from: `📱 Playing from this phone's copy`, `🏠 Playing from the Pi` or
+`🌐 Streaming`. It is the answer the queue already gave when it chose the route (`PlaybackQueue.route` through
+`routeNow`), published as `PlaybackQueue.playedFrom` and mapped by `PlayRoute.playedFrom()`; nothing re-decides the route,
+and the line is logged (`dewidebug … playing from …`). The ℹ️ About card lists each copy (`📱 On the phone`, `🏠 On the
+Pi`: sound or video, height, size) and offers 🗑️ remove for each copy that exists and 🔁 Download again, through the same
+seams as the long-press menu (`deleteDownload`, `deleteOnPhoneOnly`, `HomeDownloads.cancel`, `DownloadChooser`). Tests:
+`ItemFactsTest`, `ItemCopiesTest`, `CopyOffersTest`, `PlayedFromWordsTest`, `PlayRouteTest`.

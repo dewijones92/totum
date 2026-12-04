@@ -71,7 +71,12 @@ public class RoomDownloadStore(
 
     private fun DownloadEntity.toState(): DownloadState = when (status) {
         STATUS_DOWNLOADING -> DownloadState.Downloading(downloadedBytes, totalBytes)
-        STATUS_DOWNLOADED -> DownloadState.Downloaded(localPath.orEmpty(), audioOnly, sponsorSegmentsCut)
+        STATUS_DOWNLOADED -> DownloadState.Downloaded(
+            localPath.orEmpty(),
+            audioOnly,
+            sponsorSegmentsCut,
+            videoHeight?.takeIf { it > 0 }.takeUnless { audioOnly },
+        )
         STATUS_FAILED -> DownloadState.Failed(failureReason.orEmpty())
         else -> DownloadState.NotDownloaded
     }
@@ -107,6 +112,7 @@ public class RoomDownloadStore(
             audioOnly = (this as? DownloadState.Downloaded)?.audioOnly ?: requestedAudioOnly,
             sponsorSegmentsCut = (this as? DownloadState.Downloaded)?.sponsorSegmentsCut ?: false,
             downloadedAtEpochMs = (this as? DownloadState.Downloaded)?.let { clock().toEpochMilli() },
+            videoHeight = (this as? DownloadState.Downloaded)?.height,
             title = media.title,
             author = media.author,
             publisher = media.publisher,

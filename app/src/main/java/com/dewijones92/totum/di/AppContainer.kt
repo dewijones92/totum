@@ -294,6 +294,8 @@ import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.VideoHeightProbe
+import com.dewijones92.totum.playback.cast.castTools
 import com.dewijones92.totum.playback.exploreModeFor
 import com.dewijones92.totum.playback.handOverFinishedDownloads
 import com.dewijones92.totum.playback.preloadableUrl
@@ -1281,8 +1283,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
             mayResumeNow = { !networkStatus.isMetered() },
+            heightOf = { file -> withContext(Dispatchers.IO) { videoHeightProbe.heightOf(file) } },
         )
     }
+
+    private val videoHeightProbe: VideoHeightProbe by lazy { VideoHeightProbe(context.castTools()) }
 
     override val feedCache: FeedCache by lazy { RoomFeedCache(database.cachedFeedDao()) }
 

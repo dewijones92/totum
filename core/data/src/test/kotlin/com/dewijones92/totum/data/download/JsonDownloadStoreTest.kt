@@ -44,6 +44,16 @@ class JsonDownloadStoreTest {
     }
 
     @Test
+    fun `a video copy keeps its height across a restart, and a file written before heights reads none`() = runTest {
+        JsonDownloadStore(file).put(item, DownloadState.Downloaded("/d/a.media", height = 720), audioOnly = false)
+
+        assertEquals(720, (JsonDownloadStore(file).get(MediaItemId("ep-1")) as DownloadState.Downloaded).height)
+
+        file.writeText(file.readText().replace(Regex(",?\"height\":720"), ""))
+        assertNull((JsonDownloadStore(file).get(MediaItemId("ep-1")) as DownloadState.Downloaded).height)
+    }
+
+    @Test
     fun `progress and failures are kept, and removing forgets`() = runTest {
         val store = JsonDownloadStore(file)
         store.put(item, DownloadState.Downloading(10, 100), audioOnly = false)

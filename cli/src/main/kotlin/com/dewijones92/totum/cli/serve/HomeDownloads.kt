@@ -47,6 +47,7 @@ import com.dewijones92.totum.playback.cast.CastRung
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.MediaTools
 import com.dewijones92.totum.playback.cast.TvSubtitles
+import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.video.EmbeddedPlayer
 import com.dewijones92.totum.video.FileLookupStore
@@ -63,9 +64,11 @@ import com.dewijones92.totum.video.videoAndPodcastDownloads
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.process.ProcessYtDlpEngine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -154,6 +157,7 @@ internal class HomeDownloads(
         },
         scope = scope,
         mayDelete = holds::ownsFile,
+        heightOf = { file -> mediaTools?.let { withContext(Dispatchers.IO) { VideoHeightProbe(it).heightOf(file) } } },
     )
 
     private val posters = PosterRepair(store, posterFor)
@@ -392,6 +396,7 @@ internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
         is DownloadState.Downloaded -> base.copy(
             state = HomeJobState.DONE,
             audioOnly = state.audioOnly,
+            height = state.height,
             bytes = File(state.localPath).length(),
             totalBytes = File(state.localPath).length(),
             finishedAtEpochMs = downloadedAt?.toEpochMilli() ?: modifiedAt(item.item.id.value, File(state.localPath)),

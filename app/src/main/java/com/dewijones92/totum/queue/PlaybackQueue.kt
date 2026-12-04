@@ -35,12 +35,14 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayRoute
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.PlayedFrom
 import com.dewijones92.totum.domain.Refusal
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.pictureForSwitching
+import com.dewijones92.totum.domain.playedFrom
 import com.dewijones92.totum.domain.routeNow
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.music.labelledForPlay
@@ -189,6 +191,10 @@ class PlaybackQueue(
      * is the cursor" are different questions and now have different answers.
      */
     val nowPlaying: StateFlow<PlayableItem?> = _nowPlaying.asStateFlow()
+
+    private val _playedFrom = MutableStateFlow<Pair<MediaItemId, PlayedFrom>?>(null)
+
+    val playedFrom: StateFlow<Pair<MediaItemId, PlayedFrom>?> = _playedFrom.asStateFlow()
 
     /**
      * The item the RUNGS act on — what is playing, falling back to the cursor.
@@ -1606,6 +1612,8 @@ class PlaybackQueue(
         Diag.log("playback", routeLine)
         recentRoutes.remember(routeLine)
         lastRoute = queued.item.id to route
+        _playedFrom.value = route.playedFrom()?.let { queued.item.id to it }
+        Diag.log("playback", "dewidebug ${queued.item.id.value} playing from ${route.playedFrom() ?: "nowhere"}")
         val streams = route is PlayRoute.VideoStream || route is PlayRoute.AudioStream
         if (streams) {
             PlayRoutes.forget(queued.item.id.value)
