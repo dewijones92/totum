@@ -23,6 +23,7 @@ internal class TargetDecks(
     private val warmDecks: Boolean = false,
     private val keepAwakeEveryMs: Long = KEEP_AWAKE_EVERY_MS,
 ) {
+    private val guarded = scope.guarded("targets", "a target callback")
     private val decks = ConcurrentHashMap<String, TargetDeck>()
     private val lock = Mutex()
     private var known: List<FoundTarget> = emptyList()
@@ -129,7 +130,7 @@ internal class TargetDecks(
             sounds,
             File(dir, "target-${found.target.id}.json"),
             lookAhead = { next ->
-                scope.launch {
+                guarded.launch {
                     Diag.log("targets", "${found.target.id}: looking up ${next.item.id.value} ahead")
                     sounds.urlFor(next, found.target.kind.hasPicture)
                 }
@@ -138,10 +139,10 @@ internal class TargetDecks(
             ownerId = ownerId,
             volumeControl = kit.volume,
             keeper = kit.keeper,
-            scope = scope,
+            scope = guarded,
         ).also { deck ->
-            kit.player.onEnded = { failed -> scope.launch { deck.ended(failed) } }
-            kit.player.onLost = { reason -> scope.launch { deck.lost(reason) } }
+            kit.player.onEnded = { failed -> guarded.launch { deck.ended(failed) } }
+            kit.player.onLost = { reason -> guarded.launch { deck.lost(reason) } }
         }
     }
 
