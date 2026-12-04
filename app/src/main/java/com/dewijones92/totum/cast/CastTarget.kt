@@ -252,7 +252,7 @@ private class CastMoves(private val container: AppContainer, private val moving:
                 "${before?.positionMs}ms before the move, the new player at ${state.positionMs}ms); " +
                 "replaying with streams for $where (${CastTarget.screen?.label ?: "this phone"})",
         )
-        val replayed = container.playbackQueue.replayCurrent(positionMs)
+        val replayed = container.playbackQueue.replayCurrent(positionMs, expected = state.itemId, askedBy = "cast-move")
         val resume = before?.wantsToPlay == true
         Diag.log(
             "cast",

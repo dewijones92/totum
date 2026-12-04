@@ -1476,7 +1476,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      */
     private suspend fun playRelatedNext() {
         val playing = playbackQueue.nowPlaying.value ?: return
+        val askedAtPlay = playbackQueue.plays
         val related = youTubeRelated.relatedTo(playing.item.id.value)
+        if (playbackQueue.plays != askedAtPlay) {
+            Diag.log(
+                "advance",
+                "dewidebug related-after-queue for ${playing.item.id.value} dropped: " +
+                    "${playbackQueue.nowPlaying.value?.item?.id?.value} started while the related list was fetched " +
+                    "(play #$askedAtPlay then #${playbackQueue.plays})",
+            )
+            return
+        }
         if (related !is RelatedResult.Success) {
             Diag.warn("advance", "no related videos to fall back on")
             return
@@ -1545,7 +1555,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 // The real "listen only" mode, not a private one — so the player's own toggle is
                 // the undo, and the choice survives to the next item as the person would expect.
                 appPreferences.setPlaybackMode(PlaybackMode.AUDIO)
-                playbackQueue.replayCurrent(playbackController.state.value?.positionMs ?: 0L)
+                val state = playbackController.state.value
+                playbackQueue.replayCurrent(state?.positionMs ?: 0L, expected = state?.itemId, askedBy = "data-saver")
             },
             announce = { id ->
                 dataSaverNotifier.switchedToAudio(
@@ -1563,7 +1574,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             advance = { playbackQueue.playNextInQueue() },
             // The same recovery ExpiredStreamRecovery uses. A hung request raises no error, so
             // that watcher never fires for it — this one has to reach the same rescue itself.
-            replay = { positionMs -> playbackQueue.replayCurrent(positionMs) },
+            replay = { id, positionMs -> playbackQueue.replayCurrent(positionMs, expected = id, askedBy = "stall") },
             isEnabled = autoPlayNextEnabled,
             scope = applicationScope,
             holdsItsPlace = { id -> id.value.startsWith(TorrentProgress.ITEM_PREFIX) },
