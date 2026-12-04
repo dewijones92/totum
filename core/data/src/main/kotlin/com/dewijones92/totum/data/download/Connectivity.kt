@@ -20,4 +20,4 @@ public interface Connectivity {
     }
 }
 
-public enum class DownloadOrigin { HAND, AUTOMATIC }
+public enum class DownloadOrigin { HAND, AUTOMATIC, WIFI_ONLY }

@@ -7,13 +7,19 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.core.content.getSystemService
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.download.Connectivity
+import com.dewijones92.totum.data.download.SharedConnectivity
 import com.dewijones92.totum.data.download.Signal
 import com.dewijones92.totum.playback.activeNetworkIsMetered
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -44,13 +50,12 @@ class NetworkStatus(private val context: Context) {
      * portal or a still-associating Wi-Fi is technically "connected" but cannot carry a
      * byte, and resuming into that just fails again and spends a retry.
      */
-    fun onlineChanges(): Flow<Boolean> = watch(::isOnline)
-        .onEach { Diag.log("network", "online=$it, as the queue sees it") }
+    fun onlineChanges(): Flow<Boolean> = sharedWatch(context).changes().map { it.online }.distinctUntilChanged()
 
-    fun signalChanges(): Flow<Signal> = watch { Signal(online = isOnline(), metered = isMetered()) }
-        .onEach { Diag.log("network", "downloads see $it") }
+    fun signalChanges(): Flow<Signal> = sharedWatch(context).changes()
 
-    private fun <T> watch(read: () -> T): Flow<T> = callbackFlow {
+    private fun systemSignals(): Flow<Signal> = callbackFlow {
+        val read = { Signal(online = isOnline(), metered = isMetered()) }
         val cm = context.getSystemService<ConnectivityManager>()
         if (cm == null) {
             send(read())
@@ -71,9 +76,43 @@ class NetworkStatus(private val context: Context) {
             }
         }
         send(read())
-        cm.registerDefaultNetworkCallback(callback)
-        awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
+        val registered = runCatching { cm.registerDefaultNetworkCallback(callback) }
+            .onFailure {
+                Diag.warn(
+                    "network",
+                    "dewidebug the system refused the network callback; waiters fall back to re-reading the " +
+                        "connection every 30 s",
+                    it,
+                )
+            }
+            .isSuccess
+        awaitClose { if (registered) runCatching { cm.unregisterNetworkCallback(callback) } }
     }.distinctUntilChanged()
+
+    private companion object {
+        private val lock = Any()
+
+        @Volatile
+        private var watch: Connectivity? = null
+
+        private val watchScope = CoroutineScope(
+            SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, error ->
+                    Diag.warn("network", "the shared network watch failed", error)
+                },
+        )
+
+        fun sharedWatch(context: Context): Connectivity = watch ?: synchronized(lock) {
+            watch ?: SharedConnectivity(SystemConnectivity(NetworkStatus(context.applicationContext)), watchScope)
+                .also { watch = it }
+        }
+    }
+
+    private class SystemConnectivity(private val status: NetworkStatus) : Connectivity {
+        override fun now(): Signal = Signal(online = status.isOnline(), metered = status.isMetered())
+
+        override fun changes(): Flow<Signal> = status.systemSignals()
+    }
 
     suspend fun awaitOnline() {
         if (isOnline()) return

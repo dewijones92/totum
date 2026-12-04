@@ -5,11 +5,13 @@ import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.StrandedDownloads
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.isPermanent
 import kotlinx.coroutines.CoroutineScope
@@ -100,6 +102,14 @@ class QueueAutoDownloader(
     private val maxParallel: Int = MAX_PARALLEL,
     /** How long one download may hold the queue before the next starts anyway. */
     private val settleTimeoutMs: Long = SETTLE_TIMEOUT_MS,
+    /**
+     * How many downloads may sit waiting out a retry before no new item is started.
+     *
+     * A retrying download frees its lane so the rest of the queue is not stuck behind one slow item, which
+     * on a link that is failing everywhere would park the whole queue (5,857 items on Dewi's phone) one by
+     * one. This is the ceiling on that.
+     */
+    private val maxParked: Int = MAX_PARKED,
 ) {
     /**
      * Items asked for again this session after the download manager gave up on them. The manager
@@ -315,6 +325,7 @@ class QueueAutoDownloader(
         // started on Wi-Fi carried on over mobile data for the rest of the pass, and switching
         // the setting off only took effect on the next one.
         if (refused()) return false
+        waitForRoomToPark(item.title)
         started.incrementAndGet()
         (state as? DownloadState.Failed)?.let { failure ->
             Diag.warn(
@@ -358,26 +369,54 @@ class QueueAutoDownloader(
      * immediately rather than queueing behind seventy of these.
      */
     private suspend fun awaitSettled(id: MediaItemId) {
-        val settled = withTimeoutOrNull(settleTimeoutMs) {
-            downloads.observeDownloads().first { states -> states[id].letsTheLaneGo() }
-        }
-        if (settled == null) {
-            // BOUNDED, because waiting is now the thing that could break this. A download whose
-            // flow never reaches a terminal state would otherwise hold the queue for the life of
-            // the process — every remaining item stuck behind one, which is strictly worse than
-            // the unbounded parallelism this replaced. Move on and say so.
-            Diag.warn("download", "gave up waiting for $id after ${settleTimeoutMs}ms; moving on")
-        } else if (settled[id] is DownloadState.Downloading) {
+        var heldForNetwork = 0
+        while (true) {
+            val settled = withTimeoutOrNull(settleTimeoutMs) {
+                downloads.observeDownloads().first { states -> states[id].letsTheLaneGo() }
+            }
+            if (settled != null) {
+                (settled[id] as? DownloadState.Downloading)?.let { paused ->
+                    Diag.log(
+                        "download",
+                        "dewidebug ${id.value} is paused (${paused.phase.diagnosticName}); its lane goes on to the " +
+                            "next item and the download manager resumes it by itself " +
+                            "(at most $maxParked such items are held at once)",
+                    )
+                }
+                return
+            }
+            val waiting = downloads.observeDownloads().first()[id]
+            if (!waiting.isWaitingOnTheNetwork()) {
+                // BOUNDED, because waiting is now the thing that could break this. A download whose
+                // flow never reaches a terminal state would otherwise hold the queue for the life of
+                // the process — every remaining item stuck behind one, which is strictly worse than
+                // the unbounded parallelism this replaced. Move on and say so.
+                Diag.warn("download", "gave up waiting for $id after ${settleTimeoutMs}ms; moving on")
+                return
+            }
+            heldForNetwork++
             Diag.log(
                 "download",
-                "dewidebug ${id.value} is paused (${(settled[id] as DownloadState.Downloading).phase}); " +
-                    "its lane goes on to the next item and the download manager resumes it by itself",
+                "dewidebug ${id.value}: still ${(waiting as DownloadState.Downloading).phase.diagnosticName} after " +
+                    "${heldForNetwork * settleTimeoutMs / MS_PER_MINUTE} min; its lane waits with it rather than " +
+                    "parking the next queued item behind the same missing network",
             )
         }
     }
 
-    private fun DownloadState?.letsTheLaneGo(): Boolean =
-        this !is DownloadState.Downloading || phase.isPaused
+    private suspend fun waitForRoomToPark(title: String) {
+        val parked = { states: Map<*, DownloadState> ->
+            states.values.count { it is DownloadState.Downloading && it.phase is DownloadPhase.RetryingIn }
+        }
+        val now = parked(downloads.observeDownloads().first())
+        if (now < maxParked) return
+        Diag.log(
+            "download",
+            "dewidebug not starting \"$title\" yet: $now downloads are already waiting out a retry " +
+                "(at most $maxParked held); it starts when one of them lands or fails",
+        )
+        downloads.observeDownloads().first { parked(it) < maxParked }
+    }
 
     /** Items whose skip reason has already been logged; it does not change between passes. */
     private val explained: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
@@ -455,6 +494,10 @@ class QueueAutoDownloader(
          */
         const val MAX_PARALLEL = 3
 
+        const val MAX_PARKED = 8
+
+        const val MS_PER_MINUTE = 60_000L
+
         /**
          * Long enough for a real audio fetch on a poor connection, short enough that a wedged
          * one costs minutes rather than the session.
@@ -475,6 +518,15 @@ class QueueAutoDownloader(
 }
 
 data class BesideStream(val id: MediaItemId, val why: String)
+
+private fun DownloadState?.letsTheLaneGo(): Boolean =
+    this !is DownloadState.Downloading || (phase.isPaused && !phase.isWaitingOnTheNetwork)
+
+private fun DownloadState?.isWaitingOnTheNetwork(): Boolean =
+    this is DownloadState.Downloading && phase.isWaitingOnTheNetwork
+
+private val DownloadPhase.isWaitingOnTheNetwork: Boolean
+    get() = this is DownloadPhase.WaitingForSignal || this is DownloadPhase.WaitingForWifi
 
 private data class Skip(val label: String, val say: String? = null)
 

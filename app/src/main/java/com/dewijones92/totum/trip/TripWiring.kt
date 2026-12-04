@@ -30,9 +30,16 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
         atHome = { c.homeDownloads.atHome(it) != null },
         choice = { c.appPreferences.settings.value.downloadChoice ?: DownloadChoice.Sound },
         piFiles = { piFilesReady(c) },
-        copyFromPi = c.homeDownloads::copyNow,
+        copyFromPi = { c.homeDownloads.copyNow(it, wifiOnly = true) },
         freeBytes = c::freeDownloadSpaceBytes,
-        fetch = { batchTitle, items, choice -> c.episodeDownloads.fetchBatch(batchTitle, items, choice) },
+        fetch = { batchTitle, items, choice ->
+            c.episodeDownloads.fetchBatch(
+                batchTitle,
+                items,
+                choice,
+                wifiOnly = true
+            )
+        },
         batchRunning = { c.operations.isRunning(EpisodeDownloads.batchKey(title)) },
         batchCancelled = c.operations.ended.filter { it.isCancelledBatch(title) }.map { },
         batchTitle = title,

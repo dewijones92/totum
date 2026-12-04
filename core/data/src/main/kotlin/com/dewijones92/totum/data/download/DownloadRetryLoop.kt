@@ -33,16 +33,21 @@ internal class DownloadRetryLoop(
     suspend fun run(media: MediaItem, origin: DownloadOrigin, fetch: suspend () -> Attempt): Attempt.Failed? {
         val tally = AttemptTally()
         var kept = 0L
+        var total: Long? = null
         var first = true
         while (true) {
-            if (!first || origin == DownloadOrigin.AUTOMATIC) awaitUsable(media, origin, kept)
+            val waited = (!first || origin != DownloadOrigin.HAND) && awaitUsable(media, origin, kept)
+            val resuming = waited || !first
             first = false
-            val failed = withSlot(media) { fetch() } as? Attempt.Failed
+            val failed = withSlot(media, onStart = { if (resuming) announceLookup(media, kept, total) }) {
+                fetch()
+            } as? Attempt.Failed
             if (failed == null) {
                 landed(media, tally)
                 return null
             }
             kept = failed.bytesKept
+            total = failed.totalBytes
             when (val next = policy.decide(failed.failure, connectivity.now().online, tally)) {
                 is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
                 is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
@@ -124,7 +129,17 @@ internal class DownloadRetryLoop(
         )
     }
 
-    private suspend fun <T> withSlot(media: MediaItem, block: suspend () -> T): T {
+    private fun announceLookup(media: MediaItem, kept: Long, total: Long?) {
+        Diag.log(
+            "download",
+            "dewidebug \"${media.title}\" is looking up its stream again after a pause; " +
+                "announcing it so the download hold is taken again before any byte moves " +
+                "(holding ${kept}B of ${total ?: "an unknown total"})",
+        )
+        announce(media, kept, total, DownloadPhase.LookingUp(clockMs()))
+    }
+
+    private suspend fun <T> withSlot(media: MediaItem, onStart: () -> Unit, block: suspend () -> T): T {
         val queued = slots.availablePermits == 0
         if (queued) {
             val ahead = phases.enqueue(media.id)
@@ -137,6 +152,7 @@ internal class DownloadRetryLoop(
             return slots.withPermit {
                 phases.dequeue(media.id)
                 phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
+                onStart()
                 block()
             }
         } finally {
@@ -144,32 +160,47 @@ internal class DownloadRetryLoop(
         }
     }
 
-    private suspend fun awaitUsable(media: MediaItem, origin: DownloadOrigin, kept: Long) {
+    private fun announceWaiting(
+        media: MediaItem,
+        phase: DownloadPhase,
+        signal: Signal,
+        origin: DownloadOrigin,
+        kept: Long,
+    ) {
+        phases.set(media.id, phase)
+        announce(media, kept, null, phase)
+        val waitingFor = when {
+            phase !is DownloadPhase.WaitingForWifi -> "signal"
+            origin == DownloadOrigin.WIFI_ONLY ->
+                "Wi-Fi (a copy from the Pi or a trip fetch keeps to Wi-Fi whatever the setting says)"
+            else -> "Wi-Fi (automatic download, Wi-Fi only is on)"
+        }
+        Diag.log(
+            "download",
+            "dewidebug \"${media.title}\" is waiting for $waitingFor" +
+                " [online=${signal.online} metered=${signal.metered} origin=$origin holding ${kept}B]",
+        )
+    }
+
+    private suspend fun awaitUsable(media: MediaItem, origin: DownloadOrigin, kept: Long): Boolean {
         val since = clockMs()
         var announced: DownloadPhase? = null
         while (true) {
             val signal = connectivity.now()
             val phase = when {
                 !signal.online -> DownloadPhase.WaitingForSignal(since, kept)
+                origin == DownloadOrigin.WIFI_ONLY && signal.metered -> DownloadPhase.WaitingForWifi(since, kept)
                 origin == DownloadOrigin.AUTOMATIC && !automaticMayUse(signal) ->
                     DownloadPhase.WaitingForWifi(since, kept)
                 else -> break
             }
             if (phase != announced) {
                 announced = phase
-                phases.set(media.id, phase)
-                val waitingFor = if (phase is DownloadPhase.WaitingForWifi) {
-                    "Wi-Fi (automatic download, Wi-Fi only is on)"
-                } else {
-                    "signal"
-                }
-                Diag.log(
-                    "download",
-                    "dewidebug \"${media.title}\" is waiting for $waitingFor" +
-                        " [online=${signal.online} metered=${signal.metered} origin=$origin holding ${kept}B]",
-                )
+                announceWaiting(media, phase, signal, origin, kept)
             }
-            withTimeoutOrNull(RECHECK_MS) { connectivity.changes().firstOrNull { it != signal } ?: awaitCancellation() }
+            withTimeoutOrNull(RECHECK_MS) {
+                connectivity.changes().firstOrNull { it != signal && it == connectivity.now() } ?: awaitCancellation()
+            }
         }
         if (announced != null) {
             Diag.log(
@@ -180,6 +211,7 @@ internal class DownloadRetryLoop(
             )
             delay(RESUME_SETTLE_MS)
         }
+        return announced != null
     }
 }
 

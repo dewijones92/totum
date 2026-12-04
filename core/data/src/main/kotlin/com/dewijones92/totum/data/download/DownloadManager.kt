@@ -56,6 +56,13 @@ public interface DownloadManager {
     public suspend fun download(item: PlayableItem, audioOnly: Boolean = false, maxHeight: Int? = null)
 
     /**
+     * Fetches [item] again even though a copy that would satisfy [download] is held: what a person
+     * asking for another height or kind is asking for. The held copy stays until the new one lands.
+     * A download already running for the item is still not started twice.
+     */
+    public suspend fun replace(item: PlayableItem, audioOnly: Boolean = false, maxHeight: Int? = null)
+
+    /**
      * For callers holding only a feed item, whose pillar is inferred from its URL. A
      * caller that already knows how the item plays should pass the [PlayableItem] — the
      * handle carries a video's stable watch URL, which is the only thing the engine can
@@ -98,6 +105,13 @@ public interface DownloadManager {
     public fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = flowOf(emptyMap())
 
     public fun markAutomatic(id: MediaItemId): Unit = Unit
+
+    /**
+     * The next [download] of [id] keeps to an unmetered network for the whole of its life, retries
+     * included, whatever the Wi-Fi only setting says: a copy from the Pi or a trip fetch, which the
+     * caller already decided is for Wi-Fi.
+     */
+    public fun markWifiOnly(id: MediaItemId): Unit = Unit
 
     public suspend fun recoverStranded(): StrandedDownloads
 }

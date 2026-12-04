@@ -411,6 +411,7 @@ import com.dewijones92.totum.ytdlp.InteractiveFirstEngine
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.chaquopy.ChaquopyYtDlpEngine
 import com.dewijones92.totum.ytdlp.chaquopy.YtDlpUpdater
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -827,7 +828,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         }
     }
 
-    override val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    override val applicationScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main +
+            CoroutineExceptionHandler { _, error ->
+                Diag.warn("app", "dewidebug an application-scope coroutine failed; the app carries on", error)
+            },
+    )
 
     override val playbackProgressStore: PlaybackProgressStore by lazy {
         RoomPlaybackProgressStore(database.playbackProgressDao())

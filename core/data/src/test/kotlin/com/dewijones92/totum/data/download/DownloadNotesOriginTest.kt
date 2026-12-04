@@ -1,0 +1,55 @@
+package com.dewijones92.totum.data.download
+
+import com.dewijones92.totum.domain.MediaItemId
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DownloadNotesOriginTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val id = MediaItemId("ep-1")
+
+    private fun notes() = DownloadNotes(File(tempFolder.root, "download-notes.txt"))
+
+    @Test
+    fun `a Wi-Fi only origin survives the app stopping`() {
+        notes().origin(id, DownloadOrigin.WIFI_ONLY)
+
+        assertEquals(DownloadOrigin.WIFI_ONLY, notes().originOf(id))
+    }
+
+    @Test
+    fun `an automatic origin still survives the app stopping`() {
+        notes().origin(id, DownloadOrigin.AUTOMATIC)
+
+        assertEquals(DownloadOrigin.AUTOMATIC, notes().originOf(id))
+    }
+
+    @Test
+    fun `an item has one origin, the latest, and a hand start clears the rest`() {
+        val first = notes()
+        first.origin(id, DownloadOrigin.AUTOMATIC)
+        first.origin(id, DownloadOrigin.WIFI_ONLY)
+        assertEquals(DownloadOrigin.WIFI_ONLY, notes().originOf(id))
+
+        first.origin(id, DownloadOrigin.HAND)
+
+        assertEquals(DownloadOrigin.HAND, notes().originOf(id))
+    }
+
+    @Test
+    fun `restarts that moved bytes are forgotten, so only fruitless restarts count`() {
+        val first = notes()
+        first.resumedOnceMore(id)
+        first.resumedOnceMore(id)
+
+        first.madeProgress(id)
+
+        assertEquals(1, notes().resumedOnceMore(id))
+    }
+}

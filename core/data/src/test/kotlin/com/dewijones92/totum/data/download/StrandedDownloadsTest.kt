@@ -182,7 +182,7 @@ class StrandedDownloadsTest {
             starts++
             flowOf(DownloadState.Downloaded(target.absolutePath))
         }
-        DownloadNotes(java.io.File(tempFolder.root, "download-notes.txt")).origin(item.id, isAutomatic = true)
+        DownloadNotes(java.io.File(tempFolder.root, "download-notes.txt")).origin(item.id, DownloadOrigin.AUTOMATIC)
         val connectivity = ControllableConnectivity(Signal(online = true, metered = true))
         val manager = manager(strategy, backgroundScope, connectivity) { !it.metered }
         store.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = true)

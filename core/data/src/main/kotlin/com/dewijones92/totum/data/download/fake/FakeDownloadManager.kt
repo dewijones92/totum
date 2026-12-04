@@ -148,6 +148,11 @@ public class FakeDownloadManager : DownloadManager {
         _events.tryEmit(DownloadEvent(media, DownloadState.Downloaded(path, audioOnly)))
     }
 
+    override suspend fun replace(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+        replaced.add(item.item.id to audioOnly)
+        download(item, audioOnly, maxHeight)
+    }
+
     public fun place(copy: DownloadedMedia) {
         known.update { it + (copy.item.id to copy.playable) }
         downloads.update { it + (copy.item.id to DownloadState.Downloaded(copy.localPath, copy.audioOnly)) }
@@ -168,6 +173,8 @@ public class FakeDownloadManager : DownloadManager {
     /** Every item asked for, in order, with the variant requested — for assertions. */
     public val requested: MutableList<Pair<MediaItemId, Boolean>> = mutableListOf()
 
+    public val replaced: MutableList<Pair<MediaItemId, Boolean>> = mutableListOf()
+
     /** Every id a caller asked to stop, in order — so a test can assert the tap reached the seam. */
     public val cancelled: MutableList<MediaItemId> = mutableListOf()
 
@@ -182,6 +189,12 @@ public class FakeDownloadManager : DownloadManager {
 
     override fun markAutomatic(id: MediaItemId) {
         automatic += id
+    }
+
+    public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
+
+    override fun markWifiOnly(id: MediaItemId) {
+        wifiOnly += id
     }
 
     override suspend fun cancel(id: MediaItemId) {

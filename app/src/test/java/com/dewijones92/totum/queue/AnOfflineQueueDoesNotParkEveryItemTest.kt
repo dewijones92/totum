@@ -1,0 +1,186 @@
+package com.dewijones92.totum.queue
+
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.download.Connectivity
+import com.dewijones92.totum.data.download.DefaultDownloadManager
+import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadStrategy
+import com.dewijones92.totum.data.download.JsonDownloadStore
+import com.dewijones92.totum.data.download.Signal
+import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.DownloadPhase
+import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.util.concurrent.atomic.AtomicInteger
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AnOfflineQueueDoesNotParkEveryItemTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val dispatcher = StandardTestDispatcher()
+    private val queue = MutableStateFlow(QueueSnapshot())
+
+    private class WatchedConnectivity(initial: Signal) : Connectivity {
+        private val signal = MutableStateFlow(initial)
+        private val open = AtomicInteger()
+        var peakOpen = 0
+            private set
+
+        fun comeBack() {
+            signal.value = Signal(online = true, metered = false)
+        }
+
+        override fun now(): Signal = signal.value
+
+        override fun changes(): Flow<Signal> = signal
+            .onStart { peakOpen = maxOf(peakOpen, open.incrementAndGet()) }
+            .onCompletion { open.decrementAndGet() }
+    }
+
+    private class Counted(val real: DownloadManager) : DownloadManager by real {
+        var asks = 0
+
+        override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+            asks++
+            real.download(item, audioOnly, maxHeight)
+        }
+    }
+
+    private fun entry(n: Int) = QueueEntry(
+        PlayableItem(
+            MediaItem(
+                id = MediaItemId("ep-$n"),
+                sourceId = SourceId("feed"),
+                title = "Episode $n",
+                publishedAt = null,
+                duration = null,
+                mediaUrl = HttpUrl.of("https://example.test/$n.mp3"),
+            ),
+            PlayHandle.Podcast(),
+        ),
+    )
+
+    private val lands = DownloadStrategy { _, target, _ -> flowOf(DownloadState.Downloaded(target.absolutePath)) }
+
+    private val timesOut = DownloadStrategy { _, _, _ ->
+        flowOf(DownloadState.Downloading(1_700, 4_000), DownloadState.Failed("Read timed out"))
+    }
+
+    private fun TestScope.manager(strategy: DownloadStrategy, connectivity: Connectivity) = Counted(
+        DefaultDownloadManager(
+            temp.newFolder(),
+            JsonDownloadStore(temp.newFile()),
+            strategy,
+            backgroundScope,
+            connectivity = connectivity,
+            clockMs = { testScheduler.currentTime },
+        ),
+    )
+
+    private fun TestScope.downloader(downloads: DownloadManager, maxParked: Int = 8) = QueueAutoDownloader(
+        queue = queue,
+        downloads = downloads,
+        scope = backgroundScope,
+        isEnabled = { true },
+        isAllowedOnThisNetwork = { true },
+        maxParallel = LANES,
+        maxParked = maxParked,
+    )
+
+    private fun fill() {
+        queue.value = QueueSnapshot((1..QUEUED).map(::entry))
+    }
+
+    @Test
+    fun `with no signal the walker holds a lane per waiting item and does not park the whole queue`() =
+        runTest(dispatcher) {
+            val connectivity = WatchedConnectivity(Signal(online = false, metered = true))
+            val downloads = manager(lands, connectivity)
+            downloader(downloads).start()
+
+            fill()
+            runCurrent()
+            advanceTimeBy(THIRTY_MINUTES_MS)
+            runCurrent()
+
+            assertEquals(
+                "offline, only one item per lane may be parked behind the missing signal, not all $QUEUED",
+                LANES,
+                downloads.asks,
+            )
+            assertTrue(
+                "the system allows about 100 network callbacks per app; ${connectivity.peakOpen} were open at once",
+                connectivity.peakOpen <= 1,
+            )
+        }
+
+    @Test
+    fun `when the signal returns the whole queue is fetched`() = runTest(dispatcher) {
+        val connectivity = WatchedConnectivity(Signal(online = false, metered = true))
+        val downloads = manager(lands, connectivity)
+        downloader(downloads).start()
+        fill()
+        runCurrent()
+        advanceTimeBy(THIRTY_MINUTES_MS)
+
+        connectivity.comeBack()
+        advanceTimeBy(TEN_MINUTES_MS)
+        advanceUntilIdle()
+
+        val states = downloads.observeDownloads().first()
+        assertEquals(QUEUED, states.values.count { it is DownloadState.Downloaded })
+    }
+
+    @Test
+    fun `a link failing everywhere parks only a few retries, not the whole queue`() = runTest(dispatcher) {
+        val downloads = manager(timesOut, Connectivity.ALWAYS_ONLINE)
+        downloader(downloads, maxParked = PARKED).start()
+
+        fill()
+        runCurrent()
+        advanceTimeBy(THIRTY_SECONDS_MS)
+        runCurrent()
+
+        val retrying = downloads.observeDownloads().first().values
+            .count { it is DownloadState.Downloading && it.phase is DownloadPhase.RetryingIn }
+        assertTrue("at most $PARKED + $LANES may be retrying, but $retrying are of $QUEUED", retrying <= PARKED + LANES)
+        assertTrue(
+            "it must not start more than that, but asked for ${downloads.asks}",
+            downloads.asks <= PARKED + LANES
+        )
+    }
+
+    private companion object {
+        const val QUEUED = 150
+        const val LANES = 3
+        const val PARKED = 5
+        const val THIRTY_MINUTES_MS = 30 * 60_000L
+        const val TEN_MINUTES_MS = 10 * 60_000L
+        const val THIRTY_SECONDS_MS = 30_000L
+    }
+}

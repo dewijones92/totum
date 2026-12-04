@@ -100,11 +100,11 @@ class EpisodeDownloads(
         fetchBatch(ask.title, picked, choice)
     }
 
-    fun fetchBatch(title: String, picked: List<PlayableItem>, choice: DownloadChoice) {
+    fun fetchBatch(title: String, picked: List<PlayableItem>, choice: DownloadChoice, wifiOnly: Boolean = false) {
         scope.launch {
             operations.tracking(batchKey(title), OperationKind.DOWNLOAD_BATCH, title) { progress ->
                 progress?.report(step = 0, steps = picked.size)
-                enqueue(picked, choice)
+                enqueue(picked, choice, wifiOnly)
                 followToTheEnd(picked.map { it.item.id }.toSet(), progress)
             }
         }
@@ -140,8 +140,9 @@ class EpisodeDownloads(
 
     private fun DownloadState?.isGone() = this == null || this is DownloadState.NotDownloaded
 
-    private suspend fun enqueue(picked: List<PlayableItem>, choice: DownloadChoice) {
+    private suspend fun enqueue(picked: List<PlayableItem>, choice: DownloadChoice, wifiOnly: Boolean) {
         picked.forEach { item ->
+            if (wifiOnly) downloads.markWifiOnly(item.item.id)
             val asSound = item.handle is PlayHandle.Video && (item.isSong || choice == DownloadChoice.Sound)
             val picture = item.handle is PlayHandle.Video && !asSound
             val height = (choice as? DownloadChoice.Video)?.maxHeight?.takeIf { picture }

@@ -8,6 +8,7 @@ internal class DownloadNotes(private val file: File?) {
     private val heights = mutableMapOf<String, Int>()
     private val resumes = mutableMapOf<String, Int>()
     private val automatic = mutableSetOf<String>()
+    private val wifiOnly = mutableSetOf<String>()
 
     init {
         runCatching {
@@ -18,6 +19,7 @@ internal class DownloadNotes(private val file: File?) {
                     HEIGHT -> heights[parts[1]] = value
                     RESUMES -> resumes[parts[1]] = value
                     AUTOMATIC -> automatic += parts[1]
+                    WIFI_ONLY -> wifiOnly += parts[1]
                 }
             }
         }.onFailure { Diag.warn("download", "download notes unreadable, starting afresh: $it") }
@@ -33,12 +35,29 @@ internal class DownloadNotes(private val file: File?) {
     }
 
     @Synchronized
-    fun wasAutomatic(id: MediaItemId): Boolean = id.value in automatic
+    fun originOf(id: MediaItemId): DownloadOrigin = when {
+        id.value in wifiOnly -> DownloadOrigin.WIFI_ONLY
+        id.value in automatic -> DownloadOrigin.AUTOMATIC
+        else -> DownloadOrigin.HAND
+    }
 
     @Synchronized
-    fun origin(id: MediaItemId, isAutomatic: Boolean) {
-        val changed = if (isAutomatic) automatic.add(id.value) else automatic.remove(id.value)
-        if (changed) save()
+    fun origin(id: MediaItemId, origin: DownloadOrigin) {
+        val automaticChanged = if (origin == DownloadOrigin.AUTOMATIC) {
+            automatic.add(
+                id.value
+            )
+        } else {
+            automatic.remove(id.value)
+        }
+        val wifiOnlyChanged = if (origin == DownloadOrigin.WIFI_ONLY) {
+            wifiOnly.add(
+                id.value
+            )
+        } else {
+            wifiOnly.remove(id.value)
+        }
+        if (automaticChanged || wifiOnlyChanged) save()
     }
 
     @Synchronized
@@ -48,7 +67,7 @@ internal class DownloadNotes(private val file: File?) {
     }
 
     @Synchronized
-    fun settled(id: MediaItemId) {
+    fun madeProgress(id: MediaItemId) {
         if (resumes.remove(id.value) != null) save()
     }
 
@@ -56,7 +75,7 @@ internal class DownloadNotes(private val file: File?) {
     fun forget(id: MediaItemId) {
         val hadHeight = heights.remove(id.value) != null
         val hadResumes = resumes.remove(id.value) != null
-        val hadOrigin = automatic.remove(id.value)
+        val hadOrigin = automatic.remove(id.value) or wifiOnly.remove(id.value)
         if (hadHeight || hadResumes || hadOrigin) save()
     }
 
@@ -67,7 +86,8 @@ internal class DownloadNotes(private val file: File?) {
             target.writeText(
                 heights.entries.joinToString("") { (id, h) -> "$HEIGHT\t$id\t$h\n" } +
                     resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" } +
-                    automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" },
+                    automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" } +
+                    wifiOnly.joinToString("") { id -> "$WIFI_ONLY\t$id\t1\n" },
             )
         }.onFailure { Diag.warn("download", "download notes not saved: $it") }
     }
@@ -76,5 +96,6 @@ internal class DownloadNotes(private val file: File?) {
         const val HEIGHT = "height"
         const val RESUMES = "resumes"
         const val AUTOMATIC = "automatic"
+        const val WIFI_ONLY = "wifionly"
     }
 }
