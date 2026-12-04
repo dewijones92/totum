@@ -2,7 +2,7 @@
 title: One casting brain, the Pi casts with the phone's own code
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-04
 ---
 
 # 156. One casting brain, the Pi casts with the phone's own code
@@ -133,6 +133,63 @@ wrong for this one; the phone's `TotumCastConverter` had the same fallback and t
 - **Not proven:** it has been run only against a fake upstream (`CastStreamServerHlsRelayTest`, `ChromecastHlsOnlyTest`). Whether
   the LG's receiver plays YouTube's MPEG-TS HLS through this relay, whether `manifest.googlevideo.com` answers the JVM's default
   agent, and live `hls_variant` playlists are for the first run on the real TV.
+
+## Amended 2026-12-04: a film's sound is made once and kept on the Pi's disk, so a skip is served from the keep
+
+Report finding 294 (Pi 0.1.1038, a film downloaded on the Pi and cast to the LG): a 30 s skip took seconds to start. Log of
+the skip: after the seek, each audio segment took about 1.5 s to come (`audio <id> produced segments ...`), against 0 to 1 ms in
+steady play.
+
+Measured (generated copyright-free media only: a 320x180 test-pattern video, and for the heaviest case a noise video, plus
+5.1 pink noise as E-AC-3, 600 s, x264 ultrafast; nothing from the library):
+
+- A fresh `ffmpeg -ss <t>` run starts fast: the first segment is ready about 230 ms after the request, so a per-segment spawn is
+  not the cost.
+- The cost is the rate. On the Pi 4 (container `totum-fetch:0.1.1038`, ffmpeg at `nice -n 15` beside the live stack) decoding
+  and encoding AAC is 3 to 5 times real time cold (4.3 times for 60 s of a heavy 5.1 file, 7 to 8 times warm or with a small
+  picture; `-aac_coder fast` gave no reliable gain and was not adopted). A TV that wants about three segments (12 s of sound)
+  before it plays waits 3 to 4 s of pure encoding after a jump, and every later segment arrives no faster than 4 s of sound per
+  1 s of work while the TV, once playing, takes 4 s of sound per 4 s. Throttling the run to a few segments ahead
+  (`AHEAD = 4`, ADR 156's design) made every jump pay that start again.
+- The same measurement on the laptop: first segment 177 to 299 ms, 15 segments in 1.8 to 2.2 s (27 to 33 times real time), the
+  same with the boost off or auto. So the Pi's rate, not the code path, is what a skip waits on.
+
+Decision:
+
+- **`AudioEngine.keep: SegmentKeep?`** (`:core:cast`, default `null`: the phone's engine is unchanged). A `SegmentKeep` stores
+  finished segments by number (`read`, `write` returning whether it took it, `release`). `ProcessedAudio` uses one when the sound
+  is not silence-cut (a cut changes the timeline, so a cut run's segments are not the film's).
+- **With a keep, the producer is not throttled and makes the whole track.** The run started by the first segment the TV asks for
+  goes to the end of the source without waiting for the TV; when it ends it goes back to the first segment not yet kept and
+  makes up to the next kept one, until all are kept. A jump to a segment that is not kept and is farther ahead than the running
+  run will reach soon starts a run there (the old rule), which also ends where it meets a kept segment, and the gap behind is
+  then filled. No segment is written twice (`MadeSegments`, the bookkeeping the producer and the reader share).
+- **A skip to a kept segment is served from the keep with no new run.** The in-memory window of the old design is only used
+  when the keep refuses a write (the disk is short or the cap is reached): the producer then goes back to being throttled and
+  serving a short window, as before.
+- **The Pi's keep is a bounded folder of files** (`SegmentCache`, `cli/.../cast/`): one folder per cast session under
+  `<TOTUM_DATA>/audio-cache` (`TOTUM_AUDIO_CACHE_DIR` moves it, for example onto the media disk), segments written to a temp
+  name and moved into place, a total cap of 1 GiB across every session (`TOTUM_AUDIO_CACHE_MB`, `0` switches the cache off) and
+  a refusal whenever the disk would be left with less than 2 GiB free (`TOTUM_AUDIO_CACHE_FREE_MB`). A 2 hour film at 192 kbit/s
+  is about 175 MB. The folder is removed when the session ends (the item is replaced, or the server's session limit evicts
+  it), and a start-up sweep removes folders an earlier run left behind (only folders named `<number>-...`).
+- **The Pi runs ffmpeg for a cast at `nice -n 5`** (`TOTUM_FFMPEG_NICE` changes it, `off` removes it; only when `nice` is
+  there), so the whole-track run does not take the CPU from the live stack.
+- **Every seek is logged** (`dewidebug`, `[cast]`): `audio <id>/<token> seek served in <ms>ms (audio from cache|fresh run):
+  asked segment <n>, <ms>ms into the track, after segment <m> [kept=<n> producingFrom=<n> produced=<n> keep=on|full|none]`. A
+  seek is a request more than 3 segments ahead of the last one or before it. Also `the whole track is kept, N segments in
+  <ms>ms over R run(s)`, `making the first segment not yet kept, <n>`, `the keep refused segment <n> ...` and the cache's own
+  `opened`, `full`, `refusing` and `released` lines.
+
+Measured after (laptop, the same code through `CastSeekFromCacheTest`, a generated 240 s tone; the Pi was not re-measured after
+the change, see below): without the keep a skip of seven segments is a fresh run, 271 ms to the first segment; with the keep
+the whole 240 s film is kept within a few seconds and a skip forward or back is served in 1 to 2 ms from it.
+
+Not done, and not verified: the Pi's own after-numbers (the change reaches the Pi in the next release; on a Pi 4 the
+whole-track run costs about 1/4 to 1/8 of the film's length in niced CPU, and the keep sits on the SD card's volume unless
+`TOTUM_AUDIO_CACHE_DIR` moves it); a skip to a segment the run has not reached yet, early in a film, still waits for the run,
+which now races ahead of play at 3 to 8 times real time instead of being held back; the video side of a seek (a relayed range,
+ADR 186) is a separate cost not touched here.
 
 ## Consequences
 

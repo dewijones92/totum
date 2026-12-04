@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # Casting
@@ -422,4 +422,28 @@ Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:co
   (`HLS relay was asked for "<path>" …`). Test: `HlsRelayUnlistedNameTest`.
 
 Not seen on a real TV: all four (fixed against fakes, a hand-made MKV and a fake Jellyfin).
+
+## A skip on a film the Pi casts is served from a kept copy of its sound (2026-12-04, [ADR 156](../adr/0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md) amended)
+
+Finding 294 (Pi 0.1.1038, a downloaded film on the LG): a 30 s skip took seconds, each audio segment about 1.5 s after the seek. A Pi 4
+encodes AAC at 3 to 5 times real time, so a run started by a jump could not get ahead of a TV that wants about three segments, and the
+old run was throttled to four segments ahead so every jump paid that again. Now the Pi keeps the film's processed sound on its disk:
+
+- The first segment the TV asks for starts one run that goes to the end of the source without waiting for the TV; when it ends it fills
+  whatever is missing behind. A skip to a kept segment, forward or back, is served from the keep with no new run (1 to 2 ms on the laptop,
+  against 271 ms for a fresh run's first segment there and about 1.5 s per segment on the Pi).
+- Only a sound that is not silence-cut is kept (a cut changes the timeline). The phone's own cast is unchanged: its engine has no keep.
+- The keep is `SegmentCache` on the Pi: `<TOTUM_DATA>/audio-cache`, or `TOTUM_AUDIO_CACHE_DIR` (put it on the media disk to spare the SD
+  card), a 1 GiB cap over every session (`TOTUM_AUDIO_CACHE_MB`, `0` = off), and no write that would leave under 2 GiB free
+  (`TOTUM_AUDIO_CACHE_FREE_MB`). When it is full the run drops back to the old short, throttled window. A session's folder goes when
+  the session ends; a start-up sweep removes what a crash left. A 2 hour film is about 175 MB.
+- The Pi's ffmpeg for a cast runs at `nice -n 5` (`TOTUM_FFMPEG_NICE`, `off`).
+
+Logs to look for in a report (`[cast]`, `dewidebug`): `audio <id>/<token> seek served in <ms>ms (audio from cache|fresh run): asked
+segment <n>, <ms>ms into the track, after segment <m> [kept=… producingFrom=… produced=… keep=on|full|none]` for every skip;
+`the whole track is kept, N segments in <ms>ms over R run(s)`; `making the first segment not yet kept, <n>`; `the keep refused segment
+<n>`; `audio cache: opened|released|full|refusing`. A skip that says `fresh run` with `keep=on` is a jump past what the run had reached.
+
+Not seen on the Pi or the LG after the change; before-numbers on the Pi are in the ADR. Tests: `ProcessedAudioKeepTest` (`:core:cast`),
+`SegmentCacheTest` and `CastSeekFromCacheTest` (`:cli`, a real ffmpeg on a generated tone).
 

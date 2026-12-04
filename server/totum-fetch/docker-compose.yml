@@ -26,6 +26,7 @@ services:
       - "8771:8771"
     networks:
       - bin_private
+    stop_grace_period: 20s
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8770/health"]

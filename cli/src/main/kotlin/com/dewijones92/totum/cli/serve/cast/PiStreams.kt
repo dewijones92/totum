@@ -19,6 +19,7 @@ import com.dewijones92.totum.playback.cast.PatientUpstream
 import com.dewijones92.totum.playback.cast.ScreenLink
 import com.dewijones92.totum.playback.cast.UpstreamReply
 import com.dewijones92.totum.polite.Politeness
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 internal class PiStreams(
@@ -29,6 +30,7 @@ internal class PiStreams(
     tools: MediaTools? = null,
     private val liveHls: LiveHls? = null,
     upstream: (String, String?) -> UpstreamReply = PatientUpstream()::get,
+    private val audioCache: SegmentCache? = null,
 ) {
     private class Playing(val sound: SoundSettings, val durationUs: Long?)
 
@@ -45,6 +47,7 @@ internal class PiStreams(
                 (now?.sound ?: SoundSettings()).copy(skipSilence = request.cuts),
                 now?.durationUs,
                 processed,
+                if (request.cuts) null else audioCache?.open(request.label),
             ) { withdraw(source) }
         },
         skipSilence = { false },
@@ -166,6 +169,7 @@ internal fun piStreamsFromEnv(
     mediaTools: MediaTools,
     polite: Politeness,
     defaultPort: Int,
+    audioCacheDir: File? = null,
 ): PiStreams = PiStreams(
     ProcessedSound(),
     System.getenv("TOTUM_CAST_BASE"),
@@ -177,4 +181,5 @@ internal fun piStreamsFromEnv(
         polite.gate,
         polite.botBackOff,
     ),
+    audioCache = audioCacheDir?.let(SegmentCache::fromEnv),
 )

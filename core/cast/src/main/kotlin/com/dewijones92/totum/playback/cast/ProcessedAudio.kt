@@ -13,7 +13,7 @@ internal class ProcessedAudio(
     private var silence: ByteArray? = null
     private var lastReal = Int.MAX_VALUE
     private val lock = Object()
-    private val segments = HashMap<Int, ByteArray>()
+    private val store = MadeSegments(label, if (cuts) null else engine.keep)
     private var producer: Thread? = null
     private var producingFrom = -1
     private var produced = -1
@@ -22,6 +22,7 @@ internal class ProcessedAudio(
     private var failure: Throwable? = null
 
     private val earlyEnds = EarlyEnds()
+    private var lastAsked = -1
 
     @Volatile
     private var generation: Any? = null
@@ -54,27 +55,19 @@ internal class ProcessedAudio(
     fun init(): ByteArray = Fmp4Aac.init(format)
 
     fun segment(n: Int): ByteArray = synchronized(lock) {
+        val askedAt = System.nanoTime()
         wantedUpTo = maxOf(wantedUpTo, n + AHEAD)
-        segments[n]?.let { return it }
-        if (n > lastReal) return silentSegment(n)
-        val running = producer?.isAlive == true
-        if (!running || n !in producingFrom..produced + RESTART_GAP || n <= produced) {
-            Diag.log(
-                "cast",
-                "audio $label segment $n asked; producing from it " +
-                    "(was from=$producingFrom produced=$produced running=$running)",
-            )
-            start(n)
+        val before = lastAsked
+        lastAsked = n
+        val jumped = before >= 0 && n !in (before - 1)..(before + SEQUENTIAL_SLACK)
+        val already = store.get(n)
+        val bytes = when {
+            already != null -> already
+            n > lastReal -> silentSegment(n)
+            else -> awaited(n)
         }
-        lock.notifyAll()
-        val deadline = System.currentTimeMillis() + WAIT_MS
-        while (segments[n] == null) {
-            failure?.let { throw IllegalStateException("audio $label failed: ${it.message}", it) }
-            val left = deadline - System.currentTimeMillis()
-            check(left > 0) { "audio $label segment $n not ready in ${WAIT_MS}ms (produced=$produced)" }
-            lock.wait(left)
-        }
-        segments.getValue(n)
+        if (jumped) logSeek(n, before, already != null, (System.nanoTime() - askedAt) / NANOS_PER_MILLI)
+        bytes
     }
 
     fun close() {
@@ -85,6 +78,40 @@ internal class ProcessedAudio(
             lock.notifyAll()
         }
         engine.close()
+        store.release()
+    }
+
+    private fun awaited(n: Int): ByteArray {
+        val running = producer?.isAlive == true
+        if (!running || n !in producingFrom..produced + RESTART_GAP || n <= produced) {
+            Diag.log(
+                "cast",
+                "audio $label segment $n asked; producing from it " +
+                    "(was from=$producingFrom produced=$produced running=$running kept=${store.keptCount})",
+            )
+            start(n)
+        }
+        lock.notifyAll()
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        var found = store.get(n)
+        while (found == null) {
+            failure?.let { throw IllegalStateException("audio $label failed: ${it.message}", it) }
+            val left = deadline - System.currentTimeMillis()
+            check(left > 0) { "audio $label segment $n not ready in ${WAIT_MS}ms (produced=$produced)" }
+            lock.wait(left)
+            found = store.get(n)
+        }
+        return found
+    }
+
+    private fun logSeek(n: Int, before: Int, fromCache: Boolean, ms: Long) {
+        Diag.log(
+            "cast",
+            "dewidebug audio $label seek served in ${ms}ms (audio from ${if (fromCache) "cache" else "fresh run"}): " +
+                "asked segment $n, ${n * segmentSamples * MILLI / format.sampleRate}ms into the track, after " +
+                "segment $before [kept=${store.keptCount} producingFrom=$producingFrom produced=$produced " +
+                "keep=${store.state}]",
+        )
     }
 
     private fun start(n: Int) {
@@ -93,7 +120,7 @@ internal class ProcessedAudio(
         producingFrom = n
         produced = n - 1
         lastReal = Int.MAX_VALUE
-        segments.keys.retainAll { it in n - KEEP_BEHIND..n + AHEAD }
+        store.retainWindow { it in n - KEEP_BEHIND..n + AHEAD }
         wantedUpTo = n + AHEAD
         val mine = Any()
         generation = mine
@@ -110,18 +137,25 @@ internal class ProcessedAudio(
     }
 
     private fun sinkFor(mine: Any) = object : TranscodeSink {
-        override fun stale() = generation !== mine || closed
+        @Volatile
+        private var metKept = false
+
+        override fun stale() = generation !== mine || closed || metKept
 
         override fun waitWhileAhead(segment: Int) = synchronized(lock) {
-            while (segment > wantedUpTo && !stale()) lock.wait(IDLE_WAIT_MS)
+            while (!store.keeping && segment > wantedUpTo && !stale()) lock.wait(IDLE_WAIT_MS)
         }
 
         override fun publish(segment: Int, bytes: ByteArray, tvEndUs: Long, sourceEndUs: Long) = synchronized(lock) {
             if (stale()) return@synchronized
+            if (store.isKept(segment)) {
+                metKept = true
+                return@synchronized
+            }
             timeline.anchor(tvEndUs, sourceEndUs)
-            segments[segment] = bytes
+            store.put(segment, bytes)
+            store.retainWindow { it >= wantedUpTo - AHEAD - KEEP_BEHIND }
             produced = segment
-            segments.keys.retainAll { it >= wantedUpTo - AHEAD - KEEP_BEHIND }
             lock.notifyAll()
         }
 
@@ -140,6 +174,49 @@ internal class ProcessedAudio(
     }
 
     private fun produce(first: Int, sourceUs: Long, mine: Any) {
+        var from = first
+        var fromUs = sourceUs
+        var runs = 0
+        val started = System.currentTimeMillis()
+        while (true) {
+            runs++
+            runOnce(from, fromUs, mine)
+            val next = synchronized(lock) {
+                val live = generation === mine && !closed && failure == null
+                val segmentUs = segmentSamples * MICROS / format.sampleRate
+                val total = if (durationUs == UNKNOWN_US) {
+                    Int.MAX_VALUE
+                } else {
+                    ((durationUs + segmentUs - 1) / segmentUs).toInt()
+                }
+                if (live && store.keeping) store.nextToMake(from, lastReal, total) else null
+            }
+            if (next == null) {
+                val whole = synchronized(lock) { store.keeping && generation === mine && failure == null }
+                if (whole) {
+                    Diag.log(
+                        "cast",
+                        "dewidebug audio $label: the whole track is kept, ${synchronized(lock) { store.keptCount }} " +
+                            "segments in ${System.currentTimeMillis() - started}ms over $runs run(s)",
+                    )
+                }
+                break
+            }
+            from = next
+            fromUs = from * segmentSamples * MICROS / format.sampleRate
+            synchronized(lock) {
+                producingFrom = from
+                produced = from - 1
+            }
+            Diag.log(
+                "cast",
+                "dewidebug audio $label: making the first segment not yet kept, $from " +
+                    "(run $runs, ${synchronized(lock) { store.keptCount }} kept so far)",
+            )
+        }
+    }
+
+    private fun runOnce(first: Int, sourceUs: Long, mine: Any) {
         val started = System.currentTimeMillis()
         val sink = sinkFor(mine)
         try {
@@ -191,6 +268,8 @@ internal class ProcessedAudio(
         const val AHEAD = 4
         const val KEEP_BEHIND = 3
         const val RESTART_GAP = 3
+        const val SEQUENTIAL_SLACK = 3
+        const val NANOS_PER_MILLI = 1_000_000L
         const val WAIT_MS = 45_000L
         const val IDLE_WAIT_MS = 1_000L
         const val MILLI = 1000

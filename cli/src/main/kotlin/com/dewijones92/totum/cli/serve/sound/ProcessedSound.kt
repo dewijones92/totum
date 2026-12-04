@@ -90,6 +90,7 @@ internal class Pipeline(
 internal class ProcessedSound(
     private val ffmpeg: String = System.getenv("TOTUM_FFMPEG") ?: "ffmpeg",
     private val ffprobe: String = System.getenv("TOTUM_FFPROBE") ?: "ffprobe",
+    private val niceness: Int? = nicenessFromEnv(),
     private val weights: () -> SpeechWeights? = ::bundledWeights,
 ) {
 
@@ -154,9 +155,12 @@ internal class ProcessedSound(
         return pipeline
     }
 
+    fun niced(command: List<String>): List<String> =
+        if (niceness == null) command else listOf("nice", "-n", "$niceness") + command
+
     fun toAac(job: SoundJob): Pipeline {
-        val decoder = start(decodeCommand(job.url, job.startAtMs))
-        val encoder = start(encodeCommand())
+        val decoder = start(niced(decodeCommand(job.url, job.startAtMs)))
+        val encoder = start(niced(encodeCommand()))
         val pump = PcmPump(chainFor(job.sound), SOUND_CHANNELS, SOUND_RATE)
         val pipeline = Pipeline(encoder.inputStream, listOf(decoder, encoder), pump, job.label)
         Diag.log("sound", "${job.label}: decoding ${job.startAtMs}ms in, sound=${job.sound}, processing to AAC")
@@ -179,6 +183,16 @@ internal class ProcessedSound(
         }
         return process
     }
+}
+
+private const val DEFAULT_NICENESS = 5
+
+internal fun nicenessFromEnv(
+    env: String? = System.getenv("TOTUM_FFMPEG_NICE"),
+    hasNice: Boolean = listOf("/usr/bin/nice", "/bin/nice").any { java.io.File(it).canExecute() },
+): Int? {
+    if (env.equals("off", ignoreCase = true)) return null
+    return (env?.toIntOrNull() ?: DEFAULT_NICENESS).takeIf { hasNice }
 }
 
 internal data class SoundJob(val label: String, val url: String, val sound: SoundSettings, val startAtMs: Long)

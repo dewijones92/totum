@@ -31,7 +31,14 @@ public interface TranscodeSink {
     public fun ended(tvEndUs: Long)
 }
 
+public interface SegmentKeep {
+    public fun read(segment: Int): ByteArray?
+    public fun write(segment: Int, bytes: ByteArray): Boolean
+    public fun release()
+}
+
 public interface AudioEngine {
+    public val keep: SegmentKeep? get() = null
     public val summary: String
     public fun probe(): AudioProbe
     public fun transcode(plan: TranscodePlan, sink: TranscodeSink)
