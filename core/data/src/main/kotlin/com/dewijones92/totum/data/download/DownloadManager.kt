@@ -97,5 +97,7 @@ public interface DownloadManager {
 
     public fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = flowOf(emptyMap())
 
+    public fun markAutomatic(id: MediaItemId): Unit = Unit
+
     public suspend fun recoverStranded(): StrandedDownloads
 }

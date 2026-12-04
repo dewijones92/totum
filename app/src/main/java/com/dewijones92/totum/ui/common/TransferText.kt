@@ -5,9 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPhase
 import com.dewijones92.totum.domain.TransferPlace
+import com.dewijones92.totum.domain.formatBytes
 
 @StringRes
 internal fun placeWords(place: TransferPlace): Int = when (place) {
@@ -37,16 +39,58 @@ internal fun transferTitled(resources: Resources, transfer: Transfer, subject: S
 
 internal fun transferText(resources: Resources, transfer: Transfer): String = when (transfer.phase) {
     TransferPhase.WAITING -> resources.getString(R.string.transfer_waiting, transferRoute(resources, transfer))
-    TransferPhase.RUNNING ->
-        transfer.percent
-            ?.let { resources.getString(R.string.transfer_percent, transferRoute(resources, transfer), it) }
-            ?: resources.getString(R.string.transfer_starting, transferRoute(resources, transfer))
+    TransferPhase.RUNNING -> runningText(resources, transfer)
     TransferPhase.FAILED -> resources.getString(
         R.string.transfer_failed,
         transferRoute(resources, transfer),
         transfer.reason.orEmpty(),
     )
 }
+
+private fun runningText(resources: Resources, transfer: Transfer): String {
+    val route = transferRoute(resources, transfer)
+    return transfer.hold?.let { heldText(resources, route, it) }
+        ?: transfer.percent?.let { resources.getString(R.string.transfer_percent, route, it) }
+        ?: transfer.bytes?.let { resources.getString(R.string.transfer_received, route, formatBytes(it)) }
+        ?: resources.getString(R.string.transfer_starting, route)
+}
+
+private fun heldText(resources: Resources, route: String, hold: DownloadPhase): String = when (hold) {
+    DownloadPhase.Receiving -> resources.getString(R.string.transfer_starting, route)
+    is DownloadPhase.LookingUp -> resources.getString(R.string.transfer_looking_up, route)
+    is DownloadPhase.WaitingForSlot ->
+        if (hold.ahead == 0) {
+            resources.getString(R.string.transfer_slot_next, route)
+        } else {
+            resources.getQuantityString(R.plurals.transfer_slot_ahead, hold.ahead, route, hold.ahead)
+        }
+    is DownloadPhase.WaitingForSignal ->
+        keptText(resources, route, hold.bytesKept, R.string.transfer_signal, R.string.transfer_signal_kept)
+    is DownloadPhase.WaitingForWifi ->
+        keptText(resources, route, hold.bytesKept, R.string.transfer_wifi, R.string.transfer_wifi_kept)
+    is DownloadPhase.RetryingIn -> {
+        val wait = retryWait(resources, ((hold.atMs - System.currentTimeMillis()) / MS_PER_S).coerceAtLeast(0))
+        if (hold.bytesKept > 0) {
+            resources.getString(R.string.transfer_retry_in_kept, route, wait, formatBytes(hold.bytesKept))
+        } else {
+            resources.getString(R.string.transfer_retry_in, route, wait)
+        }
+    }
+}
+
+private fun keptText(
+    resources: Resources,
+    route: String,
+    bytesKept: Long,
+    @StringRes plain: Int,
+    @StringRes withBytes: Int,
+): String = if (bytesKept > 0) {
+    resources.getString(withBytes, route, formatBytes(bytesKept))
+} else {
+    resources.getString(plain, route)
+}
+
+private const val MS_PER_S = 1_000L
 
 @Composable
 internal fun transferText(transfer: Transfer): String = transferText(LocalResources.current, transfer)

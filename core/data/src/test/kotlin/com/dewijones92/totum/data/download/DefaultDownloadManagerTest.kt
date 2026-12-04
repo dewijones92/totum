@@ -129,7 +129,7 @@ class DefaultDownloadManagerTest {
         }
 
         manager(strategy, backgroundScope).download(item)
-        advanceTimeBy(TransientRetries.FIRST_WAIT_MS + 1_000)
+        advanceTimeBy(RetryPolicy.NETWORK_LADDER_MS.first() + 1_000)
 
         assertEquals(2, calls)
         assertTrue(store.observeAll().first()[item.id] is DownloadState.Downloaded)
@@ -144,7 +144,7 @@ class DefaultDownloadManagerTest {
         }
 
         manager(strategy, backgroundScope).download(item)
-        advanceTimeBy(10 * TransientRetries.FIRST_WAIT_MS)
+        advanceTimeBy(10 * RetryPolicy.NETWORK_LADDER_MS.first())
 
         assertEquals(1, calls)
     }
@@ -200,24 +200,6 @@ class DefaultDownloadManagerTest {
 
         assertEquals(listOf(true to 720), asked)
         assertTrue(store.get(item.id) is DownloadState.Downloaded)
-    }
-
-    @Test
-    fun `an interrupted download is not started again on a metered network`() = runTest {
-        var asked = 0
-        store.put(item.asPlayable(), DownloadState.Downloading(500, 1000), audioOnly = true)
-
-        DefaultDownloadManager(
-            tempFolder.root,
-            store,
-            DownloadStrategy { _, _, _ -> flowOf<DownloadState>().also { asked++ } },
-            CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            mayResumeNow = { false },
-        )
-        advanceUntilIdle()
-
-        assertEquals(0, asked)
-        assertTrue(store.get(item.id) is DownloadState.Failed)
     }
 
     @Test

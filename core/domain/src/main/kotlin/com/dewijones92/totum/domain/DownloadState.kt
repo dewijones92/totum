@@ -12,6 +12,7 @@ public sealed interface DownloadState {
     public data class Downloading(
         val downloadedBytes: Long,
         val totalBytes: Long?,
+        val phase: DownloadPhase = DownloadPhase.Receiving,
     ) : DownloadState {
         init {
             require(downloadedBytes >= 0) { "downloadedBytes must not be negative" }
@@ -111,6 +112,60 @@ private val REFUSAL_MARKERS = listOf(
  */
 public val DownloadState.Failed.deservesAnotherRoute: Boolean
     get() = isPermanent || isRefusal
+
+public enum class DownloadFailureCause {
+    PERMANENT,
+    OUT_OF_SPACE,
+    REFUSED,
+    NETWORK,
+    OTHER,
+}
+
+public val DownloadState.Failed.cause: DownloadFailureCause
+    get() {
+        val text = reason.lowercase()
+        return when {
+            isPermanent -> DownloadFailureCause.PERMANENT
+            OUT_OF_SPACE_MARKERS.any { it in text } -> DownloadFailureCause.OUT_OF_SPACE
+            isRefusal -> DownloadFailureCause.REFUSED
+            NETWORK_MARKERS.any { it in text } || SERVER_ERROR.containsMatchIn(text) -> DownloadFailureCause.NETWORK
+            else -> DownloadFailureCause.OTHER
+        }
+    }
+
+private val OUT_OF_SPACE_MARKERS = listOf("no space left on device", "enospc", "disk full", "not enough space")
+
+private val SERVER_ERROR = Regex("""\bhttp(?: error)? (?:5\d\d|429)\b""")
+
+private val NETWORK_MARKERS = listOf(
+    "timed out",
+    "timeout",
+    "connection reset",
+    "connection aborted",
+    "connection abort",
+    "connection refused",
+    "connection broken",
+    "connectionpool",
+    "broken pipe",
+    "brokenpipe",
+    "name or service not known",
+    "temporary failure in name resolution",
+    "unable to resolve host",
+    "unknownhost",
+    "failed to establish a new connection",
+    "no route to host",
+    "network is unreachable",
+    "no address associated with hostname",
+    "remote end closed",
+    "incomplete read",
+    "incompleteread",
+    "unexpected end of stream",
+    "eof occurred",
+    "sslerror",
+    "ssl handshake",
+    "too many requests",
+    "no network",
+)
 
 /**
  * Phrases meaning "asking again cannot help", as the extractor words them.

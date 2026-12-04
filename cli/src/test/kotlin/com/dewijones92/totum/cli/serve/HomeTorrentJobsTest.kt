@@ -119,7 +119,7 @@ class HomeTorrentJobsTest {
         val job = home.job("torrent:abc123:1")!!
         assertEquals(HomeJobState.WAITING, job.state)
         assertEquals(1, job.retry!!.attempt)
-        assertEquals(4, job.retry!!.of)
+        assertEquals(5, job.retry!!.of)
         assertTrue("it is planned in the future", job.retry!!.atEpochMs > System.currentTimeMillis())
         assertTrue("it still says why: ${job.error}", job.error.orEmpty().contains("503"))
     }

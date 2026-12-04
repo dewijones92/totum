@@ -82,4 +82,41 @@ class TransferTest {
 
         assertNull(state.transfer(fromPi = false).percent)
     }
+
+    @Test
+    fun `a download of unknown size that has bytes says how many, so it is never just starting`() {
+        val state = DownloadState.Downloading(downloadedBytes = 250, totalBytes = null)
+
+        assertEquals(250L, state.transfer(fromPi = false).bytes)
+        assertNull(state.transfer(fromPi = false).hold)
+    }
+
+    @Test
+    fun `a download with a known size reports a percent and no byte count`() {
+        val state = DownloadState.Downloading(downloadedBytes = 250, totalBytes = 1_000)
+
+        assertNull(state.transfer(fromPi = false).bytes)
+    }
+
+    @Test
+    fun `a download that is held says why it is not moving`() {
+        listOf(
+            DownloadPhase.WaitingForSlot(ahead = 2, sinceMs = 0),
+            DownloadPhase.LookingUp(sinceMs = 0),
+            DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 1_700),
+            DownloadPhase.WaitingForWifi(sinceMs = 0, bytesKept = 1_700),
+            DownloadPhase.RetryingIn(attempt = 1, atMs = 15_000, bytesKept = 1_700),
+        ).forEach { phase ->
+            val state = DownloadState.Downloading(downloadedBytes = 1_700, totalBytes = 4_000, phase = phase)
+
+            assertEquals(phase.toString(), phase, state.transfer(fromPi = false).hold)
+        }
+    }
+
+    @Test
+    fun `bytes arriving is not a hold`() {
+        val state = DownloadState.Downloading(250, 1_000, DownloadPhase.Receiving)
+
+        assertNull(state.transfer(fromPi = false).hold)
+    }
 }

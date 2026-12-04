@@ -22,6 +22,7 @@ import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -380,11 +381,24 @@ internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
     )
     val state = state
     return when (state) {
-        is DownloadState.Downloading -> base.copy(
-            state = HomeJobState.DOWNLOADING,
-            bytes = state.downloadedBytes,
-            totalBytes = state.totalBytes,
-        )
+        is DownloadState.Downloading -> {
+            val phase = state.phase
+            if (plan != null && phase is DownloadPhase.RetryingIn) {
+                base.copy(
+                    state = HomeJobState.WAITING,
+                    bytes = state.downloadedBytes,
+                    totalBytes = state.totalBytes,
+                    error = phase.reason.takeIf { it.isNotBlank() },
+                    retry = HomeRetry(plan.attempt, plan.of, plan.atMs),
+                )
+            } else {
+                base.copy(
+                    state = HomeJobState.DOWNLOADING,
+                    bytes = state.downloadedBytes,
+                    totalBytes = state.totalBytes,
+                )
+            }
+        }
         is DownloadState.Downloaded -> base.copy(
             state = HomeJobState.DONE,
             audioOnly = state.audioOnly,

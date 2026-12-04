@@ -7,6 +7,7 @@ import java.io.File
 internal class DownloadNotes(private val file: File?) {
     private val heights = mutableMapOf<String, Int>()
     private val resumes = mutableMapOf<String, Int>()
+    private val automatic = mutableSetOf<String>()
 
     init {
         runCatching {
@@ -16,6 +17,7 @@ internal class DownloadNotes(private val file: File?) {
                 when (parts[0]) {
                     HEIGHT -> heights[parts[1]] = value
                     RESUMES -> resumes[parts[1]] = value
+                    AUTOMATIC -> automatic += parts[1]
                 }
             }
         }.onFailure { Diag.warn("download", "download notes unreadable, starting afresh: $it") }
@@ -28,6 +30,15 @@ internal class DownloadNotes(private val file: File?) {
     fun asked(id: MediaItemId, maxHeight: Int?) {
         if (maxHeight == null) heights.remove(id.value) else heights[id.value] = maxHeight
         save()
+    }
+
+    @Synchronized
+    fun wasAutomatic(id: MediaItemId): Boolean = id.value in automatic
+
+    @Synchronized
+    fun origin(id: MediaItemId, isAutomatic: Boolean) {
+        val changed = if (isAutomatic) automatic.add(id.value) else automatic.remove(id.value)
+        if (changed) save()
     }
 
     @Synchronized
@@ -45,7 +56,8 @@ internal class DownloadNotes(private val file: File?) {
     fun forget(id: MediaItemId) {
         val hadHeight = heights.remove(id.value) != null
         val hadResumes = resumes.remove(id.value) != null
-        if (hadHeight || hadResumes) save()
+        val hadOrigin = automatic.remove(id.value)
+        if (hadHeight || hadResumes || hadOrigin) save()
     }
 
     private fun save() {
@@ -54,7 +66,8 @@ internal class DownloadNotes(private val file: File?) {
             target.parentFile?.mkdirs()
             target.writeText(
                 heights.entries.joinToString("") { (id, h) -> "$HEIGHT\t$id\t$h\n" } +
-                    resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" },
+                    resumes.entries.joinToString("") { (id, n) -> "$RESUMES\t$id\t$n\n" } +
+                    automatic.joinToString("") { id -> "$AUTOMATIC\t$id\t1\n" },
             )
         }.onFailure { Diag.warn("download", "download notes not saved: $it") }
     }
@@ -62,5 +75,6 @@ internal class DownloadNotes(private val file: File?) {
     private companion object {
         const val HEIGHT = "height"
         const val RESUMES = "resumes"
+        const val AUTOMATIC = "automatic"
     }
 }

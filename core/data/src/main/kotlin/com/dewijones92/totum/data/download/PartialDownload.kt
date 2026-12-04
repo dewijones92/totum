@@ -11,3 +11,10 @@ import java.io.File
  * ever show it or remove it, and it would be resumed by a download that had moved on.
  */
 internal fun File.partialDownload(): File = File("$path.part")
+
+internal fun File.engineWorkDir(): File = File(parentFile, "$nameWithoutExtension.part")
+
+internal fun File.newestModifiedMs(): Long =
+    if (!exists()) 0L else walkTopDown().filter { it.isFile }.maxOfOrNull { it.lastModified() } ?: lastModified()
+
+internal fun File.sizeOfTree(): Long = if (!exists()) 0L else walkTopDown().filter { it.isFile }.sumOf { it.length() }

@@ -58,6 +58,7 @@ import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.domain.carryOn
 import com.dewijones92.totum.domain.formatBytes
+import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
@@ -565,7 +566,7 @@ private fun FailedRow(entry: LibraryViewModel.Failed, onRetry: () -> Unit, onDis
  * length, rather than a bar frozen at zero pretending to be stuck.
  */
 @Composable
-private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> Unit) {
+private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> Unit, onRetryNow: () -> Unit) {
     val fraction = active.state.fraction
     Column(
         modifier = Modifier
@@ -596,6 +597,9 @@ private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> 
         } else {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
+        if (active.state.phase.isPaused) {
+            TextButton(onClick = onRetryNow) { Text(stringResource(R.string.downloads_retry_now)) }
+        }
     }
 }
 
@@ -612,6 +616,7 @@ internal fun LazyListScope.runningSection(
     inProgress: List<LibraryViewModel.InProgress>,
     onCancel: (MediaItemId) -> Unit,
     onCancelAll: () -> Unit,
+    onRetryNow: (MediaItemId) -> Unit = {},
 ) {
     if (inProgress.isNotEmpty()) {
         item {
@@ -638,7 +643,7 @@ internal fun LazyListScope.runningSection(
             }
         }
         items(inProgress, key = { "downloading-${it.id.value}" }) { active ->
-            DownloadingRow(active, onCancel = { onCancel(active.id) })
+            DownloadingRow(active, onCancel = { onCancel(active.id) }, onRetryNow = { onRetryNow(active.id) })
         }
     }
 }

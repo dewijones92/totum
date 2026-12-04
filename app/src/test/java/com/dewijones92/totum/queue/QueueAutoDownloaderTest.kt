@@ -46,7 +46,6 @@ class QueueAutoDownloaderTest {
     private fun downloader(
         enabled: Boolean = true,
         allowedOnNetwork: Boolean = true,
-        maxAttempts: Int = 3,
         settleTimeoutMs: Long = 10_000L,
         fetchesAudioOnly: (PlayableItem) -> Boolean = { true },
     ) = QueueAutoDownloader(
@@ -56,7 +55,6 @@ class QueueAutoDownloaderTest {
         isEnabled = { enabled },
         isAllowedOnThisNetwork = { allowedOnNetwork },
         fetchesAudioOnly = fetchesAudioOnly,
-        maxAttempts = maxAttempts,
         settleTimeoutMs = settleTimeoutMs,
     )
 
@@ -94,6 +92,16 @@ class QueueAutoDownloaderTest {
 
         assertEquals(listOf("single", "t1", "t2"), downloads.requested.map { it.first.value })
     }
+
+    @Test
+    fun `what the queue fetches is marked automatic, so the Wi-Fi only setting applies to its retries`() =
+        runTest(dispatcher) {
+            downloader().start()
+            queue.value = QueueSnapshot(listOf(entry("a"), entry("b")))
+            advanceUntilIdle()
+
+            assertEquals(listOf("a", "b"), downloads.automatic.map { it.value })
+        }
 
     @Test
     fun `it asks for audio only, never the full media`() = runTest(dispatcher) {
@@ -205,18 +213,18 @@ class QueueAutoDownloaderTest {
         assertEquals(listOf("a"), downloads.requested.map { it.first.value })
     }
 
-    /** A flaky connection gets a few more goes; a broken item does not get infinite ones. */
     @Test
-    fun `transient retries stop at the attempt limit`() = runTest(dispatcher) {
-        downloader(maxAttempts = 2).start()
-        repeat(5) { round ->
-            downloads.setFailed(MediaItemId("a"), "Unable to connect: timeout")
-            queue.value = QueueSnapshot(listOf(entry("a"), entry("pad$round")))
-            advanceUntilIdle()
-        }
+    fun `an item the download manager gave up on is asked for once more this session, and no more`() =
+        runTest(dispatcher) {
+            downloader().start()
+            repeat(5) { round ->
+                downloads.setFailed(MediaItemId("a"), "Unable to connect: timeout")
+                queue.value = QueueSnapshot(listOf(entry("a"), entry("pad$round")))
+                advanceUntilIdle()
+            }
 
-        assertEquals(2, downloads.requested.count { it.first.value == "a" })
-    }
+            assertEquals(1, downloads.requested.count { it.first.value == "a" })
+        }
 
     @Test
     fun `a failed item waiting on a disallowed network keeps its retries`() = runTest(dispatcher) {
@@ -231,7 +239,6 @@ class QueueAutoDownloaderTest {
             scope = CoroutineScope(dispatcher),
             isEnabled = { true },
             isAllowedOnThisNetwork = { !dropsAfterTheFirstQuestion || asked++ % 2 == 0 },
-            maxAttempts = 2,
             maxParallel = 1,
         ).start()
         repeat(3) { round ->

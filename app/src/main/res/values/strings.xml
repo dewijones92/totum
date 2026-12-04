@@ -222,6 +222,10 @@
     <string name="downloads_retry_now">Try again now</string>
     <string name="downloads_retry_all">🔁 Try all again (%1$d)</string>
     <string name="downloads_clear_failed">🧹 Clear all</string>
+    <plurals name="downloads_batch_paused">
+        <item quantity="one">⏸️ %1$d waiting for signal</item>
+        <item quantity="other">⏸️ %1$d waiting for signal</item>
+    </plurals>
     <plurals name="downloads_wait_seconds">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
@@ -812,6 +816,19 @@
     <string name="transfer_titled">%1$s · %2$s</string>
     <string name="transfer_percent">%1$s · %2$d%%</string>
     <string name="transfer_starting">%1$s · starting…</string>
+    <string name="transfer_looking_up">%1$s · 🔍 Looking up the stream…</string>
+    <string name="transfer_slot_next">%1$s · ⏳ Waiting for a slot (next up)</string>
+    <plurals name="transfer_slot_ahead">
+        <item quantity="one">%1$s · ⏳ Waiting for a slot (%2$d ahead)</item>
+        <item quantity="other">%1$s · ⏳ Waiting for a slot (%2$d ahead)</item>
+    </plurals>
+    <string name="transfer_signal">%1$s · ⏸️ Waiting for signal</string>
+    <string name="transfer_signal_kept">%1$s · ⏸️ Waiting for signal · %2$s kept</string>
+    <string name="transfer_wifi">%1$s · 📶 Waiting for Wi-Fi</string>
+    <string name="transfer_wifi_kept">%1$s · 📶 Waiting for Wi-Fi · %2$s kept</string>
+    <string name="transfer_retry_in">%1$s · ⏳ Trying again in %2$s</string>
+    <string name="transfer_retry_in_kept">%1$s · ⏳ Trying again in %2$s · %3$s kept</string>
+    <string name="transfer_received">%1$s · ⬇️ %2$s received</string>
     <string name="transfer_waiting">⏳ %1$s · waiting</string>
     <string name="transfer_failed">❌ %1$s · failed: %2$s</string>
     <string name="transfer_retrying">⏳ %1$s · retrying %2$d of %3$d in %4$s: %5$s</string>

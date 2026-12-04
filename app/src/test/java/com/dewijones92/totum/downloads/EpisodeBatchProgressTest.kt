@@ -3,6 +3,7 @@ package com.dewijones92.totum.downloads
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -13,9 +14,12 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.DownloadChoice
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +54,36 @@ class EpisodeBatchProgressTest {
         assertEquals(OperationKind.DOWNLOAD_BATCH, ended.single().kind)
         assertEquals(OperationEnd.Done(2), ended.single().end)
         collector.cancel()
+    }
+
+    @Test
+    fun `the strip says how many episodes are waiting for signal, and stops saying so when they go on`() = runTest {
+        val fake = FakeDownloadManager()
+        val held = object : DownloadManager by fake {
+            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) =
+                fake.setDownloading(
+                    item.item.id,
+                    0,
+                    null,
+                    DownloadPhase.WaitingForSignal(sinceMs = 0, bytesKept = 0),
+                )
+        }
+        val operations = Operations(clock = { 0L })
+        val batchScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        EpisodeDownloads(held, batchScope, operations, pausedNote = { "⏸️ $it paused" }).start(
+            ask,
+            everything,
+            DownloadChoice.Sound,
+        )
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("⏸️ 2 paused", operations.running.value.single().detail)
+
+        fake.setDownloading(MediaItemId("aaaaaaaaaaa"), 10, 100)
+        fake.setDownloading(MediaItemId("bbbbbbbbbbb"), 10, 100)
+        testScheduler.advanceUntilIdle()
+
+        assertNull(operations.running.value.single().detail)
     }
 
     @Test

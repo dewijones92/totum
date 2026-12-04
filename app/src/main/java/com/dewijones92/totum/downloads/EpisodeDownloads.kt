@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.downloads.home.HomeDownloads
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -36,6 +37,7 @@ class EpisodeDownloads(
     private val scope: CoroutineScope,
     private val operations: Operations? = null,
     private val home: HomeDownloads? = null,
+    private val pausedNote: (Int) -> String? = { null },
 ) {
     val homeAvailable: Boolean get() = home?.available == true
 
@@ -115,6 +117,8 @@ class EpisodeDownloads(
                 .onEach { now ->
                     started += now.filterValues { it is DownloadState.Downloading }.keys
                     progress?.report(step = now.values.count { it is DownloadState.Downloaded })
+                    val paused = now.values.count { it is DownloadState.Downloading && it.phase.isPaused }
+                    progress?.detail(pausedNote(paused).takeIf { paused > 0 })
                 }
                 .first { now -> now.all { (id, state) -> state.isSettled() || (id in started && state.isGone()) } }
             val done = settled.values.count { it is DownloadState.Downloaded }

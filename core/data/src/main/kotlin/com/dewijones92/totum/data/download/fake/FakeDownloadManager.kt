@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.StrandedDownloads
+import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
@@ -55,9 +56,14 @@ public class FakeDownloadManager : DownloadManager {
      * tests want, but anything that observes work *in progress* needs a download that
      * stays in progress.
      */
-    public fun setDownloading(id: MediaItemId, downloadedBytes: Long, totalBytes: Long?) {
+    public fun setDownloading(
+        id: MediaItemId,
+        downloadedBytes: Long,
+        totalBytes: Long?,
+        phase: DownloadPhase = DownloadPhase.Receiving,
+    ) {
         stranded -= id
-        downloads.update { it + (id to DownloadState.Downloading(downloadedBytes, totalBytes)) }
+        downloads.update { it + (id to DownloadState.Downloading(downloadedBytes, totalBytes, phase)) }
     }
 
     private val stranded = mutableSetOf<MediaItemId>()
@@ -171,6 +177,12 @@ public class FakeDownloadManager : DownloadManager {
     public val plans: MutableStateFlow<Map<MediaItemId, RetryPlan>> = MutableStateFlow(emptyMap())
 
     override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = plans
+
+    public val automatic: MutableList<MediaItemId> = mutableListOf()
+
+    override fun markAutomatic(id: MediaItemId) {
+        automatic += id
+    }
 
     override suspend fun cancel(id: MediaItemId) {
         cancelled += id
