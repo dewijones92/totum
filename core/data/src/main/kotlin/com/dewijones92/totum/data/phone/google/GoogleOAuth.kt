@@ -2,8 +2,13 @@ package com.dewijones92.totum.data.phone.google
 
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,12 +18,15 @@ import okhttp3.Request
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 public data class GooglePhotosConfig(val clientId: String, val clientSecret: String) {
     public val isSetUp: Boolean get() = clientId.isNotBlank()
@@ -106,56 +114,152 @@ public sealed interface AuthRedirect {
 
 public class LoopbackRedirect(private val expectedState: String) : AutoCloseable {
 
-    private val socket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    private val socket = ServerSocket(0, BACKLOG, IPV4_LOOPBACK)
+    private val openedAtNs = System.nanoTime()
+    private val closed = AtomicBoolean(false)
+    private val clients = ConcurrentHashMap.newKeySet<Socket>()
+
+    @Volatile
+    private var endedBecause = "closed by its owner"
+
+    init {
+        Diag.log(
+            "google-photos",
+            "dewidebug sign-in listener: listening on ${socket.inetAddress.hostAddress}:${socket.localPort}, " +
+                "loopback only; the redirect address is $redirectUri",
+        )
+    }
+
+    internal val boundTo: String get() = socket.inetAddress.hostAddress.orEmpty()
 
     public val redirectUri: String get() = "http://127.0.0.1:${socket.localPort}/"
 
-    @Suppress("TooGenericExceptionCaught")
-    public suspend fun await(timeoutMs: Long): AuthRedirect = withContext(Dispatchers.IO) {
-        socket.soTimeout = timeoutMs.toInt()
+    public suspend fun await(timeoutMs: Long): AuthRedirect = coroutineScope {
+        val result = CompletableDeferred<AuthRedirect>()
+        val acceptor = launch(Dispatchers.IO) { acceptUntilClosed(result) }
         try {
-            socket.accept().use { client ->
-                val request = client.getInputStream().bufferedReader().readLine().orEmpty()
-                val query = request.substringAfter('?', "").substringBefore(' ')
-                val params = query.split('&').filter { it.contains('=') }
-                    .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
-                val outcome = when {
-                    params["state"] != expectedState -> AuthRedirect.WrongState
-                    params["error"] != null -> AuthRedirect.Refused(params.getValue("error"))
-                    params["code"] != null -> AuthRedirect.Code(params.getValue("code"))
-                    else -> AuthRedirect.Refused("no code in the redirect")
-                }
-                val page = if (outcome is AuthRedirect.Code) PAGE_OK else PAGE_FAILED
-                val body = page.toByteArray(Charsets.UTF_8)
-                client.getOutputStream().apply {
-                    write(
-                        (
-                            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
-                                "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
-                            ).toByteArray(),
-                    )
-                    write(body)
-                    flush()
-                }
-                Diag.log("google-photos", "the sign-in redirect arrived: ${outcome::class.simpleName}")
+            val outcome = withTimeoutOrNull(timeoutMs) { result.await() }
+            if (outcome == null) {
+                endedBecause = "no redirect arrived within ${timeoutMs}ms"
+                Diag.warn("google-photos", "dewidebug sign-in listener: $endedBecause")
+                AuthRedirect.TimedOut
+            } else {
+                endedBecause = "redirect handled: ${outcome::class.simpleName}"
                 outcome
             }
-        } catch (_: SocketTimeoutException) {
-            Diag.warn("google-photos", "no sign-in redirect arrived within ${timeoutMs}ms")
-            AuthRedirect.TimedOut
         } catch (cancelled: CancellationException) {
+            endedBecause = "the wait was cancelled"
             throw cancelled
+        } finally {
+            close()
+            acceptor.cancel()
+        }
+    }
+
+    private fun CoroutineScope.acceptUntilClosed(result: CompletableDeferred<AuthRedirect>) {
+        while (!closed.get()) {
+            val client = try {
+                socket.accept()
+            } catch (failure: IOException) {
+                if (!closed.get()) {
+                    Diag.warn("google-photos", "dewidebug sign-in listener failed while waiting", failure)
+                    endedBecause = "the listener failed: ${failure.message}"
+                    result.complete(AuthRedirect.Refused(failure.message ?: "listener failed"))
+                }
+                return
+            }
+            launch(Dispatchers.IO) { handle(client, result) }
+        }
+    }
+
+    private fun handle(client: Socket, result: CompletableDeferred<AuthRedirect>) {
+        clients += client
+        try {
+            client.use {
+                val request = readRequest(client)
+                if (request == null) {
+                    Diag.log("google-photos", "sign-in listener: a browser connection sent nothing; ignored")
+                    return
+                }
+                val path = request.substringAfter(' ').substringBefore(' ').substringBefore('?')
+                val params = paramsOf(request)
+                Diag.log(
+                    "google-photos",
+                    "sign-in listener: a request for $path arrived with query keys ${params.keys.sorted()}",
+                )
+                if (params.keys.none { it in OAUTH_KEYS }) {
+                    respond(client, "404 Not Found", "text/plain; charset=utf-8", "Not found")
+                    Diag.log("google-photos", "sign-in listener: $path is not the sign-in redirect; ignored")
+                    return
+                }
+                val outcome = outcomeOf(params)
+                respond(
+                    client,
+                    "200 OK",
+                    "text/html; charset=utf-8",
+                    if (outcome is AuthRedirect.Code) PAGE_OK else PAGE_FAILED
+                )
+                Diag.log("google-photos", "the sign-in redirect arrived: ${outcome::class.simpleName}")
+                result.complete(outcome)
+            }
         } catch (failure: IOException) {
-            Diag.warn("google-photos", "the sign-in redirect listener failed", failure)
-            AuthRedirect.Refused(failure.message ?: "listener failed")
+            if (!closed.get()) Diag.log("google-photos", "sign-in listener: a connection broke: ${failure.message}")
+        } finally {
+            clients -= client
+        }
+    }
+
+    private fun readRequest(client: Socket): String? {
+        client.soTimeout = READ_TIMEOUT_MS
+        return try {
+            val reader = client.getInputStream().bufferedReader()
+            val line = reader.readLine()?.takeIf { it.isNotBlank() } ?: return null
+            reader.lineSequence().takeWhile { it.isNotEmpty() }.count()
+            line
+        } catch (_: SocketTimeoutException) {
+            null
+        }
+    }
+
+    private fun paramsOf(request: String): Map<String, String> =
+        request.substringAfter('?', "").substringBefore(' ').split('&').filter { it.contains('=') }
+            .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
+
+    private fun outcomeOf(params: Map<String, String>): AuthRedirect = when {
+        params["state"] != expectedState -> AuthRedirect.WrongState
+        params["error"] != null -> AuthRedirect.Refused(params.getValue("error"))
+        params["code"] != null -> AuthRedirect.Code(params.getValue("code"))
+        else -> AuthRedirect.Refused("no code in the redirect")
+    }
+
+    private fun respond(client: Socket, status: String, type: String, text: String) {
+        val body = text.toByteArray(Charsets.UTF_8)
+        client.getOutputStream().apply {
+            write(
+                (
+                    "HTTP/1.1 $status\r\nContent-Type: $type\r\n" +
+                        "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                    ).toByteArray(),
+            )
+            write(body)
+            flush()
         }
     }
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         runCatching { socket.close() }
+        clients.forEach { runCatching { it.close() } }
+        val openMs = (System.nanoTime() - openedAtNs) / NS_PER_MS
+        Diag.log("google-photos", "dewidebug sign-in listener closed after ${openMs}ms: $endedBecause")
     }
 
     private companion object {
+        const val BACKLOG = 50
+        val IPV4_LOOPBACK: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        const val READ_TIMEOUT_MS = 5_000
+        const val NS_PER_MS = 1_000_000L
+        val OAUTH_KEYS = setOf("state", "code", "error")
         const val PAGE_OK = "<html><body style=\"font-family:sans-serif\"><h2>✅ Signed in to Google Photos</h2>" +
             "<p>You can go back to Totum now.</p></body></html>"
         const val PAGE_FAILED = "<html><body style=\"font-family:sans-serif\"><h2>❌ Sign-in did not finish</h2>" +

@@ -22,7 +22,7 @@ import java.time.Instant
  * Catches crashes, writes a verbose report to disk, and lets [DiagnosticsUploader] send
  * it. Disk first, always: a crash is often the last thing the process does, so a report
  * that only existed in memory (or was mid-upload) would be lost. Anything left on disk
- * is sent on the next launch.
+ * is sent on the next launch, and the handler also queues the background drain so it need not wait for one.
  *
  * **Collection policy:** verbose by explicit instruction (Dewi, 2026-07-25 — "forget
  * about PII or data sensitivity … prioritise collecting data"). Titles, URLs, ids,
@@ -70,6 +70,7 @@ public class CrashReporter internal constructor(
             runCatching {
                 records.write(CrashRecords.recordOf(error, thread.name, reportName, System.currentTimeMillis()))
             }.onFailure { Diag.warn("diagnostics", "could not record the crash for the crash screen", it) }
+            written.handOff(::tellWritten)
             previous?.uncaughtException(thread, error)
         }
         Diag.log("diagnostics", "crash reporter installed")
@@ -267,4 +268,11 @@ private fun List<EncodedScreenshot>.toJson(): JSONArray = JSONArray().also { arr
                 .put("base64", shot.base64),
         )
     }
+}
+
+internal fun Result<File>.handOff(tell: (kind: String) -> Unit): Boolean {
+    val report = getOrNull() ?: return false
+    Diag.log("diagnostics", "crash report ${report.name} written; asking for it to be sent before the next launch")
+    tell(DiagnosticsUploader.CRASH_KIND)
+    return true
 }

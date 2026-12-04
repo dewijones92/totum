@@ -27,6 +27,7 @@ import java.time.Duration
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
+@Suppress("LargeClass")
 class DiagnosticsUploaderTest {
     private val server = MockWebServer()
 
@@ -39,11 +40,16 @@ class DiagnosticsUploaderTest {
     private val scheduled = mutableListOf<Scheduled>()
     private val announced = mutableListOf<Int>()
 
-    private data class Scheduled(val reason: String, val delayMs: Long, val replaceWaiting: Boolean)
+    private data class Scheduled(
+        val reason: String,
+        val delayMs: Long,
+        val replaceWaiting: Boolean,
+        val settle: Boolean = false,
+    )
 
     private val scheduler = object : ReportRetryScheduler {
-        override fun schedule(reason: String, delayMs: Long, replaceWaiting: Boolean) {
-            scheduled += Scheduled(reason, delayMs, replaceWaiting)
+        override fun schedule(reason: String, delayMs: Long, replaceWaiting: Boolean, settleBeforeReturning: Boolean) {
+            scheduled += Scheduled(reason, delayMs, replaceWaiting, settleBeforeReturning)
         }
     }
 
@@ -746,6 +752,79 @@ class DiagnosticsUploaderTest {
         assertEquals(StateSend.NotGathered, uploader(emptyList(), dump = { error("boom") }).sendState())
         answer(503)
         assertEquals(StateSend.Refused, uploader(emptyList()).sendState())
+    }
+
+    @Test
+    fun `a report the sink refuses as unacceptable is set aside once, never deleted and never posted again`() =
+        runBlocking {
+            answer(413)
+            val file = report("crash")
+            val name = file.name
+
+            val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+
+            assertFalse("the refused report left the pending folder", file.exists())
+            val aside = File(file.parentFile, "refused/$name")
+            assertTrue("the refused report was kept, not deleted", aside.exists())
+            assertEquals(1, outcome.refused)
+            assertEquals(0, outcome.kept)
+            assertEquals(ReportFate.Refused(1), outcome.fate())
+            assertTrue(logged.any { "set aside" in it && name in it && "413" in it })
+            uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+            assertEquals(1, server.requestCount)
+        }
+
+    @Test
+    fun `a refusal about who is asking, not about the report, keeps it to be retried`() = runBlocking {
+        answer(403)
+        answer(403)
+        val file = report("crash")
+
+        val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+
+        assertTrue("a 403 is fixed by signing in again, so the report stays", file.exists())
+        assertFalse(File(file.parentFile, "refused/${file.name}").exists())
+        assertEquals(0, outcome.refused)
+        assertEquals(1, outcome.kept)
+    }
+
+    @Test
+    fun `a crash report asks for its background drain to be stored before the process can die`() {
+        val uploader = uploader(emptyList())
+
+        uploader.reportWritten("crash")
+        uploader.reportWritten("non-fatal")
+
+        assertEquals(listOf(true, false), scheduled.map { it.settle })
+    }
+
+    @Test
+    fun `the state says how old it was, fresh or reused from the saved copy`() = runBlocking {
+        val clock = 10_000_000_000L
+        val saved = folder.newFile("state-cache.gz").also {
+            it.writeBytes(dumpBytes)
+            it.setLastModified(clock - (2 * 60 + 14) * 60_000L)
+        }
+        acceptReport()
+        answer(202)
+
+        uploader(listOf(report("diagnostics")), stateCacheFile = saved, now = { clock })
+            .upload(becauseSomeoneAsked = false)
+
+        val (_, state) = requests(2)
+        assertEquals("state captured 2 h 14 min before it was sent", state.headers[ReportSink.STATE_AGE_HEADER])
+        assertTrue(logged.any { "state captured 2 h 14 min before it was sent" in it && "reused=true" in it })
+    }
+
+    @Test
+    fun `a state built just now says so`() = runBlocking {
+        acceptReport()
+        answer(202)
+
+        uploader(listOf(report("diagnostics"))).upload(becauseSomeoneAsked = false)
+
+        val (_, state) = requests(2)
+        assertEquals("state captured just now", state.headers[ReportSink.STATE_AGE_HEADER])
     }
 
     private companion object {

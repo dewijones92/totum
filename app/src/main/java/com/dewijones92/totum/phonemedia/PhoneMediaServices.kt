@@ -12,6 +12,7 @@ import com.dewijones92.totum.data.phone.google.GoogleSignInPort
 import com.dewijones92.totum.data.phone.google.GoogleTokenStore
 import com.dewijones92.totum.data.phone.google.InMemoryGoogleTokenStore
 import com.dewijones92.totum.data.phone.google.PhotosPickerApi
+import com.dewijones92.totum.data.phone.google.PickMarker
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -43,12 +44,13 @@ class PhoneMediaServices(
                 http,
                 imports,
                 browser,
+                SharedPrefsPickMarker(context),
             )
             return PhoneMediaServices(
                 device = MediaStorePhoneSource(context),
                 imports = imports,
                 permissions = PhoneMediaPermissionState.of(context),
-                picks = GooglePhotosPicks(picker, operations, scope),
+                picks = GooglePhotosPicks(picker, operations, scope, keepAlive = AndroidPickKeepAlive(context)),
                 screenPictures = AndroidScreenPictures(context),
             )
         }
@@ -86,9 +88,10 @@ class PhoneMediaServices(
             http: OkHttpClient,
             imports: ImportedPhoneMedia,
             browser: BrowserOpener,
+            marker: PickMarker = PickMarker.NONE,
         ): GooglePhotosPicker {
             val api = PhotosPickerApi(http, token = { oauth.accessToken() }, refreshToken = { oauth.forceRefresh() })
-            return GooglePhotosPicker(config, oauth, signIn, api, imports, browser)
+            return GooglePhotosPicker(config, oauth, signIn, api, imports, browser, marker = marker)
         }
     }
 }

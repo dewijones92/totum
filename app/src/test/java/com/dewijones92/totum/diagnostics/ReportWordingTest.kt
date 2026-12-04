@@ -1,0 +1,70 @@
+package com.dewijones92.totum.diagnostics
+
+import androidx.work.WorkInfo
+import com.dewijones92.totum.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+
+class ReportWordingTest {
+
+    @Test
+    fun `a report kept on the phone is worded the same in the toast and the Settings row`() {
+        val byItself = ReportFate.WillRetry(waiting = 2, byItself = true)
+        val byHand = ReportFate.WillRetry(waiting = 2, byItself = false)
+
+        assertEquals(R.string.report_waiting_by_itself, byItself.toastText())
+        assertEquals(byItself.toastText(), byItself.rowText())
+        assertEquals(R.string.report_waiting_by_hand, byHand.toastText())
+        assertEquals(byHand.toastText(), byHand.rowText())
+        assertNotEquals(byItself.toastText(), byHand.toastText())
+    }
+
+    @Test
+    fun `a refused report has its own wording, never the waiting one`() {
+        val refused = ReportFate.Refused(setAside = 1)
+
+        assertEquals(R.string.report_refused, refused.toastText())
+        assertEquals(R.string.report_refused, refused.rowText())
+    }
+
+    @Test
+    fun `an outcome that set a report aside is a refusal even when nothing is left waiting`() {
+        assertEquals(ReportFate.Refused(1), UploadOutcome(sent = 0, kept = 0, refused = 1).fate())
+        assertEquals(ReportFate.Sent, UploadOutcome(sent = 1, kept = 0).fate())
+        assertEquals(ReportFate.WillRetry(2, byItself = false), UploadOutcome(sent = 0, kept = 2).fate(false))
+    }
+
+    @Test
+    fun `the age of a state is said in words`() {
+        assertEquals("state captured just now", StateAge.words(0))
+        assertEquals("state captured just now", StateAge.words(59_000))
+        assertEquals("state captured 14 min before it was sent", StateAge.words(14 * 60_000L))
+        assertEquals("state captured 3 h before it was sent", StateAge.words(3 * 60 * 60_000L))
+        assertEquals("state captured 2 h 14 min before it was sent", StateAge.words((2 * 60 + 14) * 60_000L))
+        assertEquals("state captured just now", StateAge.words(-5_000))
+    }
+
+    @Test
+    fun `a crash report written asks for a drain, a failed write asks for nothing`() {
+        val asked = mutableListOf<String>()
+
+        assertTrue(Result.success(File("a.json")).handOff { asked += it })
+        assertFalse(Result.failure<File>(IOException("disk full")).handOff { asked += it })
+
+        assertEquals(listOf("crash"), asked)
+    }
+
+    @Test
+    fun `a drain already running or waiting is read from WorkManager's states`() {
+        assertEquals(ExistingDrain.NONE, ExistingDrain.of(emptyList()))
+        assertEquals(ExistingDrain.NONE, ExistingDrain.of(listOf(WorkInfo.State.SUCCEEDED, WorkInfo.State.FAILED)))
+        assertEquals(ExistingDrain.WAITING, ExistingDrain.of(listOf(WorkInfo.State.ENQUEUED)))
+        assertEquals(ExistingDrain.WAITING, ExistingDrain.of(listOf(WorkInfo.State.BLOCKED)))
+        assertEquals(ExistingDrain.RUNNING, ExistingDrain.of(listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING)))
+    }
+}

@@ -39,8 +39,8 @@ Nothing was lost: a report stays on the phone until the sink accepts it. But six
 
 **A background drain.** `ReportDrainWorker` (WorkManager, unique work `report-drain`, constraint `CONNECTED` only, so mobile data
 counts: Dewi said yes, 4 Dec; exponential back-off from 30 s) runs `DiagnosticsUploader.drain(DrainTrigger.BACKGROUND)`. It is
-enqueued when a non-fatal report is written, when a send fails, and when a launch finds no network (a fatal crash's handler only
-writes the file, because the process is dying: the launch after it drains, and queues the work if there is no signal). It survives the app
+enqueued when any report is written (a fatal crash's handler too, since the follow-up below), when a send fails, and when a
+launch finds no network. It survives the app
 being closed and the phone restarting. It returns `retry()` while anything is left, so WorkManager's back-off keeps trying. A
 `NetworkStatus.onlineChanges()` collector in the app process brings a drain forward the moment a validated network returns, so a
 long back-off never holds reports back once the signal is back. Every trigger goes through one method, so there is ONE drain:
@@ -89,6 +89,33 @@ timeout was the wrong size for a big body on a bad link.
 it says so and what to do). When a drain that was not a person's tap delivers, a quiet notification says "✅ 3 reports reached
 your Pi". The toast, the Settings row and the crash screen now say what really happens: it retries by itself when automatic
 sending is on, and says it stays on the phone until the next hand send when it is off.
+
+## Follow-up, 4 Dec 2026 (batch C): one wording, a crash queues its own retry, a refusal is not a retry
+
+- **One family of words** for "kept on the phone, will send when there is signal". The toast, the Settings row after a send, the
+  crash screen, the Settings count and the report announcement all use the same two strings (`report_waiting_by_itself`:
+  "📤 … waiting, will send when there's signal"; `report_waiting_by_hand`: the same fact when sending by itself is off, ending
+  "tap send") and the new `report_refused`. `ReportWordingTest` pins that no screen carries a wording of its own and that
+  the "Report sent" text appears only when nothing is left. The 📦 Send-my-state tile keeps its own wording on purpose: it
+  sends a dump, not a report, and has no waiting state (a question for Dewi in the batch report).
+- **A crash queues the drain too.** The handler used to write the file and die, so after a crash on a train the report waited
+  for the next launch. It now also enqueues the unique `report-drain` work (`settleBeforeReturning`: it waits at most 1 s for
+  WorkManager to confirm the enqueue, inside `runCatching`, because the process is dying). Unique work, so a second crash
+  does not stack. The earlier text "a fatal crash's handler only writes the file" no longer holds.
+- **`existingDrain` no longer blocks the caller.** It used `.get(2 s)` on a ListenableFuture; it now answers through a
+  listener and only the crash path waits, bounded.
+- **A refusal is set aside, not retried for ever.** A 4xx other than 401, 403, 404, 405, 408 and 429 (a 413 "too large", a 400
+  "not a report") means the sink will refuse the same bytes again. The report moves once to `diagnostics/refused/` (newest 20
+  kept), is logged with its status and size, and the row says "❌ … refused by your Pi, set aside". 401, 403, 404 and 405 stay
+  pending because a sign-in, a proxy or an old sink can cause them and the next try may succeed. Nothing is silently deleted.
+- **The report says how old its state was.** The state dump is reused for 3 hours, so a report made at 09:35 can carry a dump
+  from 07:20. The sink receives `X-Totum-State-Age` ("state captured 2 h 14 min before it was sent", or "just now") and the report
+  page shows it with 📦, so a reader does not take a stale dump for the moment of the fault.
+- **Sink hardening.** The `X-Totum-Report-Key` check and write are one atomic claim (`INSERT OR IGNORE`, then the row count
+  decides), so two concurrent posts of one key store one report; a claim that fails is released so a retry works, and a post
+  that races an in-flight one gets a `503` with `Retry-After: 5`. A body past the 8 MiB limit (plain, or what a gzip body unpacks to) used to be
+  cut with no trace; it is still cut, but stored with `partial` set and the report page says so. A gzip stream that ends early is
+  still refused with a 400.
 
 ## Consequences
 

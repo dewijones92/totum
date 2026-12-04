@@ -70,6 +70,7 @@ class LoopbackGoogleSignIn(
         return LoopbackRedirect(state).use { redirect ->
             val url = GoogleAuthRequest.url(config, redirect.redirectUri, state, Pkce.challengeOf(verifier))
             if (!browser.open(url)) return GoogleSignIn.Failed("🌐 No browser could open Google's sign-in page")
+            Diag.log("google-photos", "dewidebug waiting up to ${SIGN_IN_TIMEOUT_MS / MS_PER_SECOND}s for the redirect")
             when (val back = redirect.await(SIGN_IN_TIMEOUT_MS)) {
                 is AuthRedirect.Code -> oauth.exchange(back.code, verifier, redirect.redirectUri)
                 is AuthRedirect.Refused -> GoogleSignIn.Failed("🚫 Google sign-in was refused: ${back.error}")
@@ -82,6 +83,7 @@ class LoopbackGoogleSignIn(
     }
 
     private companion object {
-        const val SIGN_IN_TIMEOUT_MS = 5 * 60_000L
+        const val SIGN_IN_TIMEOUT_MS = 10 * 60_000L
+        const val MS_PER_SECOND = 1_000L
     }
 }

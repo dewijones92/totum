@@ -52,6 +52,7 @@ public fun interface PickProgress {
     public fun report(found: Int?, step: Int?, steps: Int?)
 }
 
+@Suppress("TooManyFunctions")
 public class GooglePhotosPicker(
     private val config: GooglePhotosConfig,
     private val oauth: GoogleOAuthClient,
@@ -61,10 +62,23 @@ public class GooglePhotosPicker(
     private val browser: BrowserOpener,
     private val clock: () -> Long = System::currentTimeMillis,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val marker: PickMarker = PickMarker.NONE,
 ) {
     private val importer = PickedImporter(api, imports, clock)
-    private val mutable = MutableStateFlow<PickerState>(initial())
+    private val mutable = MutableStateFlow(leftByAProcessThatDied() ?: initial())
     public val state: StateFlow<PickerState> = mutable.asStateFlow()
+    private var markedPhase: String? = null
+
+    private fun leftByAProcessThatDied(): PickerState? {
+        val left = marker.takeLeftBehind() ?: return null
+        val sinceMs = clock() - left.startedAtMs
+        Diag.warn(
+            "google-photos",
+            "dewidebug a pick was left behind by a process that died: it was in ${left.phase}, " +
+                "started ${sinceMs}ms ago; showing it as not finished",
+        )
+        return PickerState.Failed(DID_NOT_FINISH[left.phase] ?: DID_NOT_FINISH_FALLBACK)
+    }
 
     private fun initial(): PickerState = when {
         !config.isSetUp -> PickerState.NeedsSetup
@@ -93,6 +107,17 @@ public class GooglePhotosPicker(
     private fun set(next: PickerState) {
         Diag.log("google-photos", "state ${mutable.value::class.simpleName} -> $next")
         mutable.value = next
+        val phase = next::class.simpleName
+        if (next.busy && phase != null && phase != markedPhase) {
+            markedPhase = phase
+            marker.phase(phase)
+        }
+    }
+
+    private fun endMarker(why: String) {
+        markedPhase = null
+        marker.end()
+        Diag.log("google-photos", "the pick marker was cleared: $why")
     }
 
     private fun finish(end: PickerState): PickerState {
@@ -104,6 +129,8 @@ public class GooglePhotosPicker(
     public suspend fun pick(progress: PickProgress? = null): PickerState {
         refusalToStart()?.let { return it }
         var session: PickerSession? = null
+        marker.begin(STARTING, clock())
+        markedPhase = STARTING
         try {
             signInIfNeeded()?.let { return finish(it) }
             set(PickerState.CreatingSession)
@@ -121,6 +148,7 @@ public class GooglePhotosPicker(
             return finish(PickerState.Failed("❌ ${failure.message ?: failure.javaClass.simpleName}"))
         } finally {
             session?.let { endQuietly(it.id) }
+            endMarker("the pick ended as ${mutable.value::class.simpleName}")
         }
     }
 
@@ -213,7 +241,17 @@ public class GooglePhotosPicker(
         const val DEFAULT_POLL_MS = 3_000L
         const val ID_SHOWN = 8
         const val MAX_POLL_FAILURES = 3
+        const val STARTING = "Starting"
+        const val DID_NOT_FINISH_FALLBACK = "The last Google Photos pick didn't finish; tap to try again"
         val FINAL_CODES = setOf(401, 403)
+        val DID_NOT_FINISH = mapOf(
+            STARTING to "Sign-in didn't finish; tap to try again",
+            "SigningIn" to "Sign-in didn't finish; tap to try again",
+            "CreatingSession" to "Asking Google Photos didn't finish; tap to try again",
+            "WaitingForPick" to "Choosing in Google Photos didn't finish; tap to try again",
+            "ReadingPicks" to "Reading your choice didn't finish; tap to try again",
+            "Importing" to "Importing didn't finish; tap to try again. Photos already copied are kept",
+        )
     }
 }
 

@@ -24,11 +24,15 @@ import kotlin.coroutines.resume
 public sealed interface ReportFate {
     public data object Sent : ReportFate
     public data class WillRetry(val waiting: Int, val byItself: Boolean = true) : ReportFate
+    public data class Refused(val setAside: Int) : ReportFate
     public data object NotWritten : ReportFate
 }
 
-public fun UploadOutcome.fate(byItself: Boolean = true): ReportFate =
-    if (kept == 0) ReportFate.Sent else ReportFate.WillRetry(kept, byItself)
+public fun UploadOutcome.fate(byItself: Boolean = true): ReportFate = when {
+    refused > 0 -> ReportFate.Refused(refused)
+    kept == 0 -> ReportFate.Sent
+    else -> ReportFate.WillRetry(kept, byItself)
+}
 
 public class ReportSubmitter(
     private val scope: CoroutineScope,
@@ -81,6 +85,7 @@ public class ReportSubmitter(
             when (val done = fate) {
                 ReportFate.Sent -> OperationEnd.Done(1)
                 is ReportFate.WillRetry -> OperationEnd.Failed("will retry (${done.waiting} waiting)")
+                is ReportFate.Refused -> OperationEnd.Failed("refused by your Pi, set aside")
                 ReportFate.NotWritten -> OperationEnd.Failed("not saved")
             }
         }

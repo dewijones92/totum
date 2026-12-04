@@ -80,6 +80,10 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
+            android:name=".phonemedia.GooglePhotosKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
             android:name=".recorder.RecorderService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone|camera" />

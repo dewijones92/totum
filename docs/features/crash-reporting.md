@@ -637,3 +637,25 @@ tried), so no state is built or sent this pass`, `this pass used up its time bud
 Never a report body or a token.
 Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
 `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
+
+### One wording, a crash queues its drain, a refusal is set aside (batch C, 2026-12-04)
+
+- **One family of words.** Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
+  `report_waiting_by_itself` "📤 Report waiting, will send when there's signal", `report_waiting_by_hand` when sending by
+  itself is off, `report_refused`): the toast, the Settings row after a send, the crash screen, the Settings count and the
+  announcement. `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
+  dump, not a report).
+- **The crash handler enqueues the unique `report-drain` work** (`CrashReporter` → `handOff`, `settleBeforeReturning`, at most
+  1 s, `runCatching`), so a crash on a train does not wait for the next launch to be queued. `WorkManagerReportRetry.existingDrain`
+  no longer blocks the caller for 2 s.
+- **A refused report is set aside** (`DiagnosticsStore.setAside` → `diagnostics/refused/`, newest 20 kept) after one refusal
+  with a 4xx the sink would repeat (`SinkReply.refusesThisReport`: not 401, 403, 404, 405, 408, 429), logged with status and
+  size; the row says "❌ … set aside". `ReportFate.Refused`.
+- **A state's age is stated.** `StateAge.words` ("state captured 2 h 14 min before it was sent") goes in `X-Totum-State-Age`
+  and the sink report page shows it with 📦; the `dewidebug report <name>: <age> (reused=…, ageMs=…)` line is in the log.
+- **Storage hardening on the Pi's sink:** atomic post-key claim (`503` busy while another upload holds it), oversize bodies
+  marked `partial`; see the sink README.
+- **Not covered:** the crash-time WorkManager enqueue on a real device (the scheduler is a fake in the JVM tests), a real 4xx
+  from the real sink, and `CrashReporter.reportNonFatal`, which still has no callers (reported to Dewi as a question).
+Tests: `ReportWordingTest`, `DiagnosticsUploaderTest` (set-aside, 403 kept, crash settle, state age), `ReportDrainTest`,
+`DiagnosticsNoteBoxTest` (instrumented), `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.

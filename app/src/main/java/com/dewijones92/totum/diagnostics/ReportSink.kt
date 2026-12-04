@@ -46,8 +46,13 @@ internal class ReportSink(
         return sendPlain(body, what, key)
     }
 
-    fun postState(gzipped: ByteArray, what: String, reportId: String?, key: String? = null): SinkReply =
-        send(gzipped.toRequestBody(GZIP), what, STATE_PATH, reportId, key)
+    fun postState(
+        gzipped: ByteArray,
+        what: String,
+        reportId: String?,
+        key: String? = null,
+        age: String? = null,
+    ): SinkReply = send(gzipped.toRequestBody(GZIP), what, STATE_PATH, reportId, key, age)
 
     private fun sendPlain(body: String, what: String, key: String?): SinkReply =
         send(body.toRequestBody(JSON), what, "", reportId = null, key = key)
@@ -69,6 +74,7 @@ internal class ReportSink(
         path: String,
         reportId: String?,
         key: String?,
+        age: String? = null,
     ): SinkReply {
         val url = endpoint()?.let { it + path }?.toHttpUrlOrNull()
         if (url == null) {
@@ -89,6 +95,7 @@ internal class ReportSink(
             .apply { headers.forEach { (name, value) -> header(name, value) } }
             .apply { reportId?.let { header(REPORT_ID_HEADER, it) } }
             .apply { key?.let { header(REPORT_KEY_HEADER, it) } }
+            .apply { age?.let { header(STATE_AGE_HEADER, it) } }
             .post(body)
             .build()
         val started = now()
@@ -122,6 +129,7 @@ internal class ReportSink(
     companion object {
         const val REPORT_ID_HEADER = "X-Totum-Report-Id"
         const val REPORT_KEY_HEADER = "X-Totum-Report-Key"
+        const val STATE_AGE_HEADER = "X-Totum-State-Age"
         private val JSON = "application/json".toMediaType()
         private val GZIP = "application/gzip".toMediaType()
         private const val STATE_PATH = "/state"
@@ -139,6 +147,9 @@ internal data class SinkReply(val code: Int?, val body: String?) {
         get() = code == null || code >= HTTP_SERVER_ERROR ||
             code == HTTP_REQUEST_TIMEOUT || code == HTTP_TOO_MANY_REQUESTS
 
+    val refusesThisReport: Boolean
+        get() = code != null && code in HTTP_CLIENT_ERROR && code !in NOT_ABOUT_THE_REPORT
+
     fun reportId(): String? = body?.let { REPORT_ID_IN_REPLY.find(it)?.groupValues?.get(1) }
 
     fun takenByTheGzipPath(): Boolean = accepted && reportId() != null
@@ -148,6 +159,8 @@ internal data class SinkReply(val code: Int?, val body: String?) {
     companion object {
         val NOT_POSTED = SinkReply(null, null)
         private val HTTP_OK_RANGE = 200..299
+        private val HTTP_CLIENT_ERROR = 400..499
+        private val NOT_ABOUT_THE_REPORT = setOf(401, 403, 404, 405, 408, 429)
         private const val HTTP_SERVER_ERROR = 500
         private const val HTTP_REQUEST_TIMEOUT = 408
         private const val HTTP_TOO_MANY_REQUESTS = 429

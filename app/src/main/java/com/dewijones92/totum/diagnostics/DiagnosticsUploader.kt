@@ -87,7 +87,12 @@ public class DiagnosticsUploader(
                 Diag.log("diagnostics", "a $kind report was written; sending by itself is off, so nothing is queued")
                 return
             }
-            scheduler.schedule("a $kind report was written", delayMs = 0, replaceWaiting = true)
+            scheduler.schedule(
+                "a $kind report was written",
+                delayMs = 0,
+                replaceWaiting = true,
+                settleBeforeReturning = kind == CRASH_KIND,
+            )
         }.warnOnFailure("a $kind report was written but could not be queued to send")
     }
 
@@ -170,11 +175,11 @@ public class DiagnosticsUploader(
         sendOwedStates(pass)
         val left = pending()
         if (left.none { ReportReceipt(it).read() != null }) stateCache.clear()
-        val outcome = UploadOutcome(sent = pass.settled, kept = left.size)
+        val outcome = UploadOutcome(sent = pass.settled, kept = left.size, refused = pass.refused)
         Diag.log(
             "diagnostics",
             "${trigger.label}: pass over, ${pass.delivered} report(s) newly accepted, ${pass.settled} settled, " +
-                "${left.size} still waiting, ${now() - pass.startedMs} ms",
+                "${pass.refused} refused and set aside, ${left.size} still waiting, ${now() - pass.startedMs} ms",
         )
         if (pass.delivered > 0 && trigger != DrainTrigger.TAP) {
             runCatching { announceDelivery(pass.delivered) }.onFailure { error ->
@@ -248,6 +253,7 @@ public class DiagnosticsUploader(
         var delivered = 0
         var attempted = 0
         var answered = 0
+        var refused = 0
     }
 
     private fun outOfTime(pass: Pass, handled: Set<String>): Boolean {
@@ -287,7 +293,13 @@ public class DiagnosticsUploader(
             "report ${file.name} kind=$kind $bytes bytes sent=${reply.accepted} http=${reply.code}" +
                 if (reply.accepted) "" else "; kept on the phone, goes again with the same key",
         )
-        if (!reply.accepted) return false
+        if (!reply.accepted) {
+            if (reply.refusesThisReport) {
+                val why = "the sink refused it with HTTP ${reply.code}, which it would refuse again"
+                if (DiagnosticsStore.setAside(file, why) != null) pass.refused++
+            }
+            return false
+        }
         pass.delivered++
         if (kind !in STATE_KINDS) {
             file.delete()
@@ -427,7 +439,11 @@ public class DiagnosticsUploader(
                 "state too large, ${bytes.size} bytes against the limit of $stateLimitBytes bytes, not sent",
             )
         }
-        val reply = runCatching { sink.postState(bytes, "state", reportId, key = file.name + STATE_KEY_SUFFIX) }
+        val age = StateAge.words(held.ageMs)
+        Diag.log("diagnostics", "dewidebug report ${file.name}: $age (reused=${held.reused}, ageMs=${held.ageMs})")
+        val reply = runCatching {
+            sink.postState(bytes, "state", reportId, key = file.name + STATE_KEY_SUFFIX, age = age)
+        }
             .getOrElse { error ->
                 Diag.warn("diagnostics", "state upload failed", error)
                 SinkReply.NOT_POSTED
@@ -500,9 +516,10 @@ public class DiagnosticsUploader(
         const val BYTES_PER_KB = 1024L
         const val KIND_SEARCH_CHARS = 512
         const val HAND_SENT_KIND = "diagnostics"
+        const val CRASH_KIND = "crash"
         const val STATE_KEY_SUFFIX = ".state"
         val KIND = Regex("\"kind\"\\s*:\\s*\"([a-z-]+)\"")
-        val STATE_KINDS = setOf("crash", "diagnostics")
+        val STATE_KINDS = setOf(CRASH_KIND, "diagnostics")
     }
 }
 
@@ -519,7 +536,7 @@ public enum class DrainTrigger(val label: String) {
 
 internal data class DrainReport(val outcome: UploadOutcome, val delivered: Int, val suppressed: Boolean)
 
-public data class UploadOutcome(val sent: Int, val kept: Int)
+public data class UploadOutcome(val sent: Int, val kept: Int, val refused: Int = 0)
 
 public sealed interface StateSend {
     public data class Sent(val bytes: Int) : StateSend
