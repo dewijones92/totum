@@ -273,7 +273,8 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     ).also { it.warmUp() }
     val targetsDir = File(home.dataDir, "targets")
     val shell = SystemShell()
-    val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT)
+    val audioCacheDir = System.getenv("TOTUM_AUDIO_CACHE_DIR")?.let(::File) ?: File(dataDir, "audio-cache")
+    val streams = piStreamsFromEnv(mediaTools, polite, DEFAULT_CAST_PORT, audioCacheDir)
     val keepAwake = keepAwakeFromEnv()
     val browsers = BrowserScreens()
     val browserPage = streams.serveScreens(browsers.link)
@@ -298,6 +299,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         ownerId = home::youTubeOwnerId,
         warmDecks = keepAwake.any,
     )
+    targets.saveOnShutdown()
     browsers.onEvicted = { screenId -> targets.forget(BrowserSource.idOf(screenId)) }
     browsers.keepWatching(this, targets::sourcesChanged)
     val states = AskStates().also { sweepEvery(it) }

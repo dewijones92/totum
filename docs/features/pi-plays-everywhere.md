@@ -202,7 +202,12 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   sleep timer and a picture step-down all read the player through it, for every kind of target. It lets go when the receiver
   reports within 5 s before that place or later (never on a 0 for a later place), when a playing deck has waited 2 minutes, or
   when playback stops; a paused deck keeps it and a seek during the load replaces it. Look for `dewidebug <id>: loading
-  from`, `position while loading: using the asked-for` and `no longer loading from` in a report. `DeckStore.restore` copies a queue file it cannot read to
+  from`, `position while loading: using the asked-for` and `no longer loading from` in a report. **A restart keeps the place
+  (ADR 213, second amendment, 2026-12-04):** a receiver that is idle or asleep answers 0, so `playerPlace()` ignores a 0 while
+  the deck holds a later place (`the receiver reads 0ms but the held place is ...` in a report, counted: the first and every
+  60th), the watch tick refreshes the place every 5 s, and `TargetDecks.saveOnShutdown()` saves every deck when the JVM gets
+  SIGTERM (`saving for shutdown`, then `saving N deck(s) before the process ends`). A seek the deck is asked for is logged
+  (`seek to <ms>ms asked`). A power cut still loses up to 5 s. `DeckStore.restore` copies a queue file it cannot read to
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
   stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
 
@@ -287,6 +292,12 @@ that place, a seek replaces it, a start at a place keeps it, a stalled picture s
 believed again after 2 minutes) and `LoadingPlaceTest` (the 5 s slack, a 0 never reaching a later place, a paused deck, the hold's
 end); eight of the nine deck cases seen failing first (the ninth, "a receiver that cannot say where it is", already held). Not covered:
 `ChromecastPlayer.stepPictureDown(fromMs)` preferring the deck's place (the double stands in for it), a real Chromecast.
+
+ADR 213 second amendment (2026-12-04): `TargetDeckRestartPlaceTest` (a paused film whose TV then reads 0 keeps its place, a lost
+link with the receiver at 0 keeps the last 5 s place, a restart resumes from the saved place, a seek back to the start is
+honoured, and a shutdown saves through `TargetDecks.saveAll` so a deck made after it resumes from the place); the first three
+seen failing first (`expected:<2150000> but was:<0>`), the last needs `saveAll`, which did not exist. Not covered: a real
+SIGTERM to a real JVM (the hook is registered, not fired), a real Chromecast's 0.
 
 ADR 213 (2026-12-04): `TargetDeckResilienceTest` (an item ending when the next start throws, a throwing `onEnded`, `onLost` or look-ahead
 leaving the server scope alive, a sound change from the saved place, a cancelled start staying a cancellation) and the kept-aside

@@ -7,8 +7,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -69,6 +71,25 @@ internal class TargetDecks(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    fun saveOnShutdown(): Thread = Thread(
+        { runBlocking { withTimeoutOrNull(SHUTDOWN_SAVE_MS) { saveAll("the JVM is shutting down") } } },
+        "totum-save-decks",
+    ).also {
+        Runtime.getRuntime().addShutdownHook(it)
+        Diag.log("targets", "dewidebug a shutdown hook will save every held deck's place (limit ${SHUTDOWN_SAVE_MS}ms)")
+    }
+
+    suspend fun saveAll(why: String) {
+        val held = decks.values.toList()
+        Diag.log("targets", "dewidebug saving ${held.size} deck(s) before the process ends ($why)")
+        held.forEach { deck ->
+            runCatching { deck.saveForShutdown(why) }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Diag.warn("targets", "saving a deck for shutdown failed", e)
             }
         }
     }
@@ -151,5 +172,6 @@ internal class TargetDecks(
         const val REPORT_EVERY_MS = 30_000L
         const val WATCH_EVERY_MS = 5_000L
         const val KEEP_AWAKE_EVERY_MS = 10_000L
+        const val SHUTDOWN_SAVE_MS = 8_000L
     }
 }

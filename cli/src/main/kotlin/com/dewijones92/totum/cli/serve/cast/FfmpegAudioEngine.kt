@@ -11,6 +11,7 @@ import com.dewijones92.totum.playback.cast.AacFormat
 import com.dewijones92.totum.playback.cast.AudioEngine
 import com.dewijones92.totum.playback.cast.AudioProbe
 import com.dewijones92.totum.playback.cast.Fmp4Aac
+import com.dewijones92.totum.playback.cast.SegmentKeep
 import com.dewijones92.totum.playback.cast.TranscodePlan
 import com.dewijones92.totum.playback.cast.TranscodeSink
 import com.dewijones92.totum.playback.cast.UNKNOWN_US
@@ -22,6 +23,7 @@ internal class FfmpegAudioEngine(
     private val sound: SoundSettings,
     private val knownDurationUs: Long?,
     private val processed: ProcessedSound,
+    override val keep: SegmentKeep? = null,
     private val onClose: () -> Unit = {},
 ) : AudioEngine {
 

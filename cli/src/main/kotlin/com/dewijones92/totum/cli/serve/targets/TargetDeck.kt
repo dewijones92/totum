@@ -51,6 +51,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.math.abs
 import kotlin.random.Random
@@ -171,7 +172,28 @@ internal class TargetDeck(
 
     private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
 
-    private fun playerPlace(): Long? = loadingPlace.place(player.positionMs, playing)
+    private fun playerPlace(): Long? {
+        val wasLoading = loadingPlace.isLoading
+        val place = loadingPlace.place(player.positionMs, playing)
+        val holdJustEnded = wasLoading && !loadingPlace.isLoading
+        if (place != 0L || placeMs <= 0L || holdJustEnded) {
+            zeroReadsIgnored = 0
+            return place
+        }
+        zeroReadsIgnored++
+        if (zeroReadsIgnored == 1 || zeroReadsIgnored % ZERO_READ_LOG_EVERY == 0) {
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: the receiver reads 0ms but the held place is ${placeMs}ms " +
+                    "[playing=$playing starting=$starting loading=${loadingPlace.isLoading}]; a receiver that is " +
+                    "idle or asleep reads 0, so keeping ${placeMs}ms (ignored $zeroReadsIgnored time(s) in a row)",
+            )
+        }
+        return null
+    }
+
+    @Volatile
+    private var zeroReadsIgnored = 0
 
     private fun volumeNow(): Int? = volumeControl?.percent ?: player.volumePercent
 
@@ -422,6 +444,7 @@ internal class TargetDeck(
             TargetAction.PREVIOUS -> moveTo((queue.place - 1).coerceAtLeast(0))
             TargetAction.JUMP -> index?.let { moveTo(it) }
             TargetAction.SEEK -> control.positionMs?.let {
+                Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
                 player.seek(it)
                 placeMs = it
                 if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
@@ -908,6 +931,7 @@ internal class TargetDeck(
         }
         val position = player.positionMs
         val now = clock()
+        captureThePlace()
         askAboutThePicture(now, position)
         if (position == null || position != lastSeenMs) {
             lastSeenMs = position
@@ -995,6 +1019,25 @@ internal class TargetDeck(
         destination = null
         sleep.release("connection lost: $reason")
         save()
+    }
+
+    suspend fun saveForShutdown(why: String) {
+        val held = withTimeoutOrNull(SHUTDOWN_LOCK_MS) {
+            lock.lock()
+            true
+        } ?: false
+        try {
+            if (queue.current != null) captureThePlace()
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: saving for shutdown ($why) at ${placeMs}ms " +
+                    "[item=${queue.current?.itemId()} playing=$playing " +
+                    "lock=${if (held) "held" else "busy, saving anyway"}]",
+            )
+            save()
+        } finally {
+            if (held) lock.unlock()
+        }
     }
 
     private fun captureThePlace() {
@@ -1267,6 +1310,10 @@ private const val MAX_VOLUME = 100
 private const val MIN_REPEAT_PLAY_MS = 2_000L
 
 private const val STALL_MS = 20_000L
+
+private const val ZERO_READ_LOG_EVERY = 60
+
+private const val SHUTDOWN_LOCK_MS = 3_000L
 
 private const val LINK_MISSES_TO_LOSE = 2
 

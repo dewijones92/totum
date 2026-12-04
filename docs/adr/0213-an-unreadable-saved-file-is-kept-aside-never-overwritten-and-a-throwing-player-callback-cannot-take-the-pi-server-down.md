@@ -104,6 +104,49 @@ extrapolates with the clock whenever a reading says `playing`, so a moving posit
 a stale reading (not checked against a real receiver). Not seen on the real LG: the unit tests use a player double that
 answers 0 until it starts, which is what the report's log shows the Chromecast doing.
 
+## Amendment (second), 2026-12-04: a receiver that reads 0 is not a place, and the Pi saves the place when it is stopped
+
+Report finding 293 (Pi 0.1.1038, a downloaded film on the LG): the Pi was restarted while the TV was asleep or idle, and the
+film began again from 0. Reconstructed from the report's Pi log (the old container's own log was gone with the container):
+the deck had been paused with the TV asleep for about 30 minutes, the log of the restart says `restored 40 item(s), paused at
+<n>` and the first play after it began at 0.
+
+The cause is the same blind spot as finding 291, on the other side of the load: **a Chromecast that is idle, asleep or
+newly disconnected answers `0`, not `null`, and every reader trusted it.** `TargetDeck.playerPlace()`
+(`loadingPlace.place(player.positionMs, playing)`) returned 0 when no load was being held, and then:
+
+- `captureThePlace()` (pause, a lost link, a stop, the 30 s `tick()`) overwrote the held place with 0, and
+- `save()` writes `state().positionMs`, which is `positionNow()`, which is the same 0,
+
+so any save after the TV went quiet, including the save `lostLocked` does when the link drops, wrote `positionMs: 0` into
+`target-<id>.json`, and the next start restored 0. (The 30 s save while playing already existed; what it saved was the
+receiver's word, 0 included. This is stated as the most likely cause from the code and the report: the evidence of the
+write itself, a `target-<id>.json` with a 0 after a nonzero one, was not kept.) Nothing saved on shutdown, and a Pi started
+by `docker compose up -d --build` is a stop (SIGTERM, then SIGKILL after the grace period) of a JVM that is PID 1.
+
+Decision:
+
+- **A 0 from the receiver is ignored while the deck holds a later place** (`playerPlace()`): the deck keeps the held place
+  and logs `dewidebug <id>: the receiver reads 0ms but the held place is <ms>ms ... keeping <ms>ms (ignored N time(s) in
+  a row)`, the first time and then every 60th, so a report says how long a receiver was silent. A genuine return to the start
+  is still honoured: a seek to 0 sets the held place to 0 first, and a held place of 0 trusts the receiver.
+- **The place is refreshed every watch tick** (5 s), not every report tick (30 s): `watchLocked()` calls
+  `captureThePlace()` while playing, so a link that drops between two saves loses at most 5 s, not 30 s.
+- **A shutdown saves every deck**: `TargetDecks.saveOnShutdown()` registers a JVM shutdown hook (`totum-save-decks`, called in
+  `serveAsk`) that runs `saveAll`, which gives each deck 3 s to hand over its lock, captures the place through the guard above
+  and writes the file (saving anyway, with a log line, if the lock is busy), all inside 8 s. SIGTERM reaches the JVM because
+  the image's `CMD` ends in `exec /opt/totum/bin/totum serve`, which replaces the `sh` (the `pip install` before it runs under
+  `sh` as PID 1, where SIGTERM is ignored, but nothing is playing then). The compose file's `stop_grace_period` is now 20 s
+  (the default 10 s was enough for the 8 s budget; the margin is for several decks).
+- **The deck logs the seek it was asked for** (`dewidebug <id>: seek to <ms>ms asked, held place was <ms>ms`).
+- Restore needed no change: `restore()` sets the held place from the saved position and the first PLAY starts there (pinned by
+  a test).
+
+Not done: right after a seek the receiver can still report its old position for a few hundred milliseconds, and the save that
+every control call ends with writes that reading; the next 5 s watch tick corrects it. It is a pre-existing window, narrower
+than this fault, and closing it needs a per-seek hold that `LoadingPlace` does not have for a backward seek (it treats a
+position "at or after the asked place" as arrived). A Pi killed with SIGKILL (power cut) still loses up to 5 s.
+
 ## Consequences
 
 - A corrupt or incompatible download list costs one row, or at worst a kept-aside copy to read by hand, instead of every

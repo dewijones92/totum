@@ -119,6 +119,19 @@ The watchdog's and the warmer's units are symlinked from here into `/etc/systemd
 
 Moved here from `dot-files` on 2026-10-23 ([ADR 85](../docs/adr/0085-the-pi-back-end-lives-in-this-repo.md)).
 
+## Restarts keep the TV's place, and a film's sound is kept on disk (2026-12-04)
+
+- **Stopping the container saves every target's place.** The JVM is PID 1 (`exec` in the image's `CMD`) and gets SIGTERM; a
+  shutdown hook writes each deck's `target-<id>.json` within 8 s, and the compose file gives it `stop_grace_period: 20s`. A
+  receiver that reads 0 (idle or asleep) no longer overwrites the place. Look for `saving for shutdown` in `docker logs
+  totum-fetch` after a restart. A power cut still loses up to 5 s ([ADR 213](../docs/adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md)).
+- **A film cast to a TV has its sound kept in `/var/lib/totum-fetch/home/.totum/audio-cache`** (one folder per cast session,
+  about 175 MB for 2 hours, removed when the session ends and swept at start). Set `TOTUM_AUDIO_CACHE_DIR=/media/totum-audio-cache`
+  in `fetch.env` to put it on the media disk instead of the SD card; `TOTUM_AUDIO_CACHE_MB` (default 1024, `0` switches it off)
+  and `TOTUM_AUDIO_CACHE_FREE_MB` (default 2048, the free space it must leave) bound it. ffmpeg for a cast runs at `nice -n 5`
+  (`TOTUM_FFMPEG_NICE`, `off` to remove). Needs a rebuild with a release that contains it
+  ([ADR 156](../docs/adr/0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md)).
+
 ## A pinned ARP entry for each wake-on-LAN TV (2026-11-27)
 
 A sleeping TV does not answer ARP, and the wake packet a container sends never leaves Docker, so a cold wake needs a
