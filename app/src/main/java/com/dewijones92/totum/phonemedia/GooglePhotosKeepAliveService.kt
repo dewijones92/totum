@@ -1,5 +1,6 @@
 package com.dewijones92.totum.phonemedia
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.app.Notification
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.os.IBinder
@@ -116,6 +118,12 @@ internal class GooglePhotosKeepAliveService : Service() {
 
         fun update(context: Context, next: PickPhase) {
             phase = next
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                Diag.log(TAG, "the sign-in notification was not updated to $next: notifications are not allowed")
+                return
+            }
             runCatching {
                 NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notificationFor(context, next))
             }.onFailure { Diag.log(TAG, "the sign-in notification could not be updated to $next: ${it.message}") }
