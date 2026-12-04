@@ -1,0 +1,281 @@
+package com.dewijones92.totum.ui
+
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetsAnswer
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.ItemFace
+import com.dewijones92.totum.domain.ItemShield
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.durations.LengthBackfill
+import com.dewijones92.totum.durations.VideoLengths
+import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.targets.ContextTargetWords
+import com.dewijones92.totum.targets.InMemoryTargetColours
+import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.LocalLengthBackfill
+import com.dewijones92.totum.ui.common.LocalPins
+import com.dewijones92.totum.ui.common.MiniPlayerBar
+import com.dewijones92.totum.ui.common.PinActions
+import com.dewijones92.totum.ui.common.ProvidePlayStates
+import com.dewijones92.totum.ui.common.pinnedSection
+import com.dewijones92.totum.ui.library.DownloadCardHeader
+import com.dewijones92.totum.ui.player.UpNextSection
+import com.dewijones92.totum.ui.queue.SelectedRemote
+import com.dewijones92.totum.ui.queue.TargetNowPlayingBar
+import com.dewijones92.totum.video.LengthCheck
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
+
+class CompactThumbnailLengthTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val scope = mainThreadScope()
+    private val container = FakeAppContainer()
+
+    @After
+    fun stop() = scope.cancel()
+
+    private val hidingShield = object : ItemShield {
+        override fun face(item: MediaItem) = ItemFace(
+            "🙈 Title hidden",
+            item.thumbnailUrl,
+            duration = null,
+            blurThumbnail = true,
+            shielded = true,
+        )
+    }
+
+    private fun item(id: String, lengthSeconds: Long? = null) = MediaItem(
+        id = MediaItemId(id),
+        sourceId = SourceId("s"),
+        title = "Tennis rally $id",
+        publishedAt = null,
+        duration = lengthSeconds?.seconds,
+        mediaUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id"),
+    )
+
+    private fun playable(item: MediaItem) = PlayableItem(item, PlayHandle.Video(item.mediaUrl!!))
+
+    private fun backfillAnswering(lengthSeconds: Long): LengthBackfill = LengthBackfill(
+        lengths = VideoLengths(
+            File(context.cacheDir, "compact-chip-${System.nanoTime()}.json"),
+            ask = { LengthCheck.Known(lengthSeconds, wasLive = false, via = "test") },
+        ),
+        free = { null },
+        unmetered = { true },
+        onLearned = {},
+        scope = scope,
+    )
+
+    private fun shown(
+        shield: ItemShield? = null,
+        backfill: LengthBackfill? = null,
+        content: @Composable () -> Unit,
+    ) = compose.setContent {
+        TotumTheme {
+            ProvidePlayStates(container, onOpenSource = {}) {
+                CompositionLocalProvider(
+                    LocalLengthBackfill provides backfill,
+                    LocalItemShield provides (shield ?: LocalItemShield.current),
+                ) { content() }
+            }
+        }
+    }
+
+    @Test
+    fun aDownloadCardsThumbnailSaysTheVideosLength() {
+        shown { DownloadCardHeader(item("dl000000001", lengthSeconds = 888)) }
+
+        compose.onNodeWithText("14:48").assertExists()
+    }
+
+    @Test
+    fun aDownloadCardsThumbnailGetsALengthTheBackFillLearns() {
+        shown(backfill = backfillAnswering(888)) { DownloadCardHeader(item("dl000000002")) }
+
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTextCount("14:48") == 1 }
+    }
+
+    @Test
+    fun aShieldedDownloadCardHidesTheLengthJustAsARowDoes() {
+        shown(shield = hidingShield) { DownloadCardHeader(item("dl000000003", lengthSeconds = 888)) }
+
+        compose.onNodeWithText("14:48").assertDoesNotExist()
+    }
+
+    @Test
+    fun anUpNextThumbnailSaysTheVideosLength() {
+        container.playbackQueue.playAll(
+            listOf(playable(item("first000001")), playable(item("up000000001", 888)), playable(item("up000000002", 185))),
+        )
+        shown { UpNextContent() }
+
+        compose.onNodeWithText("14:48").assertExists()
+        compose.onNodeWithText("3:05").assertExists()
+    }
+
+    @Test
+    fun anUpNextThumbnailGetsALengthTheBackFillLearns() {
+        container.playbackQueue.playAll(listOf(playable(item("first000002")), playable(item("up000000003"))))
+        shown(backfill = backfillAnswering(888)) { UpNextContent() }
+
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTextCount("14:48") == 1 }
+    }
+
+    @Test
+    fun aShieldedUpNextRowHidesTheLength() {
+        container.playbackQueue.playAll(listOf(playable(item("first000003")), playable(item("up000000004", 888))))
+        shown(shield = hidingShield) { UpNextContent() }
+
+        compose.onNodeWithText("14:48").assertDoesNotExist()
+    }
+
+    @Test
+    fun theMiniPlayersThumbnailSaysTheLengthThePlayerReports() {
+        shown { MiniPlayerBar(playing(durationMs = 888_000), onTogglePlayPause = {}, onExpand = {}) }
+
+        compose.onNodeWithText("14:48").assertExists()
+    }
+
+    @Test
+    fun aShieldedMiniPlayerHidesTheLength() {
+        shown { MiniPlayerBar(playing(888_000).copy(shielded = true), onTogglePlayPause = {}, onExpand = {}) }
+
+        compose.onNodeWithText("14:48").assertDoesNotExist()
+    }
+
+    @Test
+    fun aLiveMiniPlayerShowsNoLengthChip() {
+        shown { MiniPlayerBar(playing(888_000).copy(live = true), onTogglePlayPause = {}, onExpand = {}) }
+
+        compose.onNodeWithText("14:48").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPinnedVideosThumbnailSaysItsLength() {
+        val pin = Pin.Item(backupItem("pin00000001", durationMs = 888_000))
+        shown { PinsRow(pin) }
+
+        compose.onNodeWithText("14:48").assertExists()
+    }
+
+    @Test
+    fun aShieldedPinHidesTheLength() {
+        val pin = Pin.Item(backupItem("pin00000002", durationMs = 888_000))
+        shown(shield = hidingShield) { PinsRow(pin) }
+
+        compose.onNodeWithText("14:48").assertDoesNotExist()
+    }
+
+    @Test
+    fun theTargetBarsThumbnailSaysTheLengthTheDeviceReports() {
+        val tv = TargetState(
+            Target("lg-tv", "LG TV", TargetKind.TV),
+            entries = listOf(TargetEntry(backupItem("tv000000001"))),
+            at = 0,
+            playing = true,
+            positionMs = 1_000,
+            durationMs = 888_000,
+        )
+        val repo = TargetsRepository(
+            object : TargetsApi {
+                override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+                override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
+                    HomeAnswer.No("unused")
+                override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
+                    HomeAnswer.No("unused")
+            },
+            { Requester("me", "My phone") },
+            InMemoryTargetColours(),
+            scope,
+            words = ContextTargetWords(context),
+        )
+        runBlocking { repo.refresh("test") }
+        shown { TargetNowPlayingBar(repo, SelectedRemote(tv, Color.Cyan), onOpen = {}) }
+
+        compose.onNodeWithText("14:48").assertExists()
+    }
+
+    @Composable
+    private fun UpNextContent() {
+        val queue by container.playbackQueue.state.collectAsState()
+        UpNextSection(upNextControls(container.playbackQueue, queue.upNext))
+    }
+
+    @Composable
+    private fun PinsRow(pin: Pin) {
+        val actions = object : PinActions {
+            override val pinned = listOf(pin)
+            override fun toggle(pin: Pin) = Unit
+            override fun addToHomeScreen(pin: Pin, lockOnOpen: Boolean) = Unit
+            override fun play(pin: Pin) = Unit
+        }
+        CompositionLocalProvider(LocalPins provides actions) { LazyColumn { pinnedSection() } }
+    }
+
+    private fun backupItem(id: String, durationMs: Long? = null) = BackupItem(
+        id,
+        "feed",
+        "Tennis rally $id",
+        mediaUrl = "https://www.youtube.com/watch?v=$id",
+        contentKind = "STANDARD",
+        playbackType = "VIDEO",
+        handle = "https://www.youtube.com/watch?v=$id",
+        durationMs = durationMs,
+    )
+
+    private fun playing(durationMs: Long) = PlaybackState(
+        itemId = MediaItemId("mini0000001"),
+        title = "Tennis rally",
+        artist = null,
+        artworkUrl = null,
+        isPlaying = true,
+        positionMs = 1_000,
+        durationMs = durationMs,
+        speed = 1f,
+        hasVideo = true,
+    )
+
+    private fun ComposeContentTestRule.onAllNodesWithTextCount(text: String): Int =
+        onAllNodesWithText(text).fetchSemanticsNodes().size
+
+    private companion object {
+        const val WAIT_MS = 10_000L
+    }
+}
