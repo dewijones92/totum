@@ -57,7 +57,7 @@ internal class StallWatchdog(
      * Re-resolves the current item and plays it again from the given position — the rescue for a
      * stall that is NOT at the end, and the thing Dewi had to do by hand for 2m16s.
      */
-    private val replay: suspend (Long) -> Boolean,
+    private val replay: suspend (MediaItemId, Long) -> Boolean,
     private val isEnabled: () -> Boolean,
     private val scope: CoroutineScope,
     private val checkEveryMs: Long = CHECK_MS,
@@ -243,7 +243,7 @@ internal class StallWatchdog(
                 "${state.itemId.value} stalled again at ${state.positionMs}ms — $diagnosis; it holds its place " +
                     "(a torrent waits for its peers rather than skipping the film): replaying from there, try $rescues",
             )
-            Diag.log("advance", "${state.itemId.value} held-place replay=${replay(state.positionMs)}")
+            Diag.log("advance", "${state.itemId.value} held-place replay=${replay(state.itemId, state.positionMs)}")
             return
         }
         if (rescues >= MAX_RESCUES) {
@@ -276,7 +276,7 @@ internal class StallWatchdog(
                 "${remainingMs}ms left — replaying it from there with a fresh stream " +
                 "(rescue $rescues of $MAX_RESCUES)",
         )
-        Diag.log("advance", "${state.itemId.value} stall replay=${replay(state.positionMs)}")
+        Diag.log("advance", "${state.itemId.value} stall replay=${replay(state.itemId, state.positionMs)}")
     }
 
     /** At its end and frozen: whatever the player believes, this item is over. */

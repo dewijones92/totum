@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # Knowing when to stop asking
@@ -305,3 +305,35 @@ FLAC and video stay on `MediaCodec` ([ADR 200](../adr/0200-software-ffmpeg-audio
 `core/playback/consumer-rules.pro` keeps `FfmpegAudioDecoder.growOutputBuffer` under R8, and
 `PlaybackAnalytics.onAudioDecoderInitialized` logs the chosen audio decoder and publishes `playback.audioDecoder` in
 `Vitals`. Tests: `AudioDecoderRoutingTest`.
+
+## A rescue that comes back late is dropped when you have moved on (2026-12-04)
+
+Reports `20261203T212039` and `20261203T212046` (`0.1.1026`, a train with very bad signal): video B stalled at 3 s and its
+rescue hung on the bad link for ten minutes; at 19:00 he went back to video A, and at 19:07 the rescue returned and replayed
+B over A (`item-end A reason=replaced`). A torrent item's rescue did the same to video C at 19:34.
+
+The queue's existing guard (`not playing B: something newer started while its route was decided`) only covers the window
+after `becameCurrent`; a rescue spends its slow time before that, in `replayCurrent`'s `decide` and `refresh`, and then
+`play(retry = true)` made the stale item current again and took a new `plays` number, which dropped A's own route.
+
+Now every rescue, which already passes `RescueIntent.keeping`, is for ONE item:
+
+- a fresh start of a different item (`becameCurrent(fresh = true)` calls `RescueIntent.freshPlay`) marks the running rescue
+  superseded and cancels its work, so a hung `refresh` or extraction ends at once and the stall watchdog's loop is free again
+  to look at A;
+- `play(retry = true)` asks `RescueIntent.stillWanted` first, so a rescue whose work could not be cancelled still cannot
+  make the old item current;
+- `replayCurrent(positionMs, expected, askedBy)` takes the item the caller decided about (the stall watchdog, the data-saver
+  switch and the cast move pass it), and drops before it starts if another item is current;
+- a dropped rescue answers `true`, so no caller treats the item as unplayable and skips ahead;
+- a fresh start of the SAME item does not drop the rescue (the pause-during-rescue fix still holds);
+- `playRelatedNext` captures `PlaybackQueue.plays` before its network call and drops its play if one began meanwhile.
+
+Logged: `dewidebug <stall|data-saver|cast-move|replay> rescue for <B> dropped: <A> is playing now (asked at HH:mm:ss.SSS)`.
+Not covered: a stop (not a fresh start) while a rescue is hung. The full list of late actions swept is in
+[ADR 210](../adr/0210-a-rescue-that-comes-back-late-is-dropped-when-you-have-moved-on.md).
+
+Files: `app/…/queue/RescueIntent.kt`, `PlaybackQueue.replayCurrent` / `play`, `StallWatchdog.replay`, `AppContainer`, `CastTarget`.
+Tests: `AStaleRescueDoesNotReplayAnItemYouLeftTest` (4, three seen red on the old code), `StallWatchdogTest` (asks for the stalled item).
+
+A direct stream also drops itself if a newer play began while its sidecar subtitles were fetched (`VideoPlaybackLauncher.playStream` now takes `route`'s request token); test `ASlowSubtitleFetchDoesNotStartTheStreamOverANewerPlayTest` (seen red: `[pod, film]`).

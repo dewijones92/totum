@@ -32,6 +32,7 @@ class StallWatchdogTest {
     private var advanced = 0
     private var enabled = true
     private val replayedAt = mutableListOf<Long>()
+    private val replayedItems = mutableListOf<MediaItemId>()
 
     private fun TestScope.watchdog() = StallWatchdog(
         states = states,
@@ -39,13 +40,23 @@ class StallWatchdogTest {
             advanced++
             true
         },
-        replay = { positionMs ->
+        replay = { id, positionMs ->
+            replayedItems += id
             replayedAt += positionMs
             true
         },
         isEnabled = { enabled },
         scope = backgroundScope,
     ).also { it.start() }
+
+    @Test
+    fun `a rescue is asked for the item that stalled`() = runTest {
+        watchdog()
+        states.value = state(positionMs = 3_013, buffering = true, id = "video-b")
+        advanceTimeBy(26_000)
+
+        assertEquals(listOf(MediaItemId("video-b")), replayedItems)
+    }
 
     @Test
     fun `the real report — frozen seven seconds from the end — advances`() = runTest {
@@ -288,7 +299,7 @@ class StallWatchdogTest {
                 advanced++
                 true
             },
-            replay = { positionMs ->
+            replay = { _, positionMs ->
                 replayedAt += positionMs
                 true
             },

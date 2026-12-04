@@ -173,6 +173,7 @@ class VideoPlaybackLauncher(
         queued: PlayableItem,
         startPositionMs: Long,
         listening: Boolean,
+        request: Long,
     ) {
         val item = route.playable.item
         val picture = queued.pictureForSwitching
@@ -186,6 +187,14 @@ class VideoPlaybackLauncher(
                 "pictureTrackOff=$withoutPicture]",
         )
         val subtitles = if (withoutPicture) emptyList() else sidecarSubtitles(item)
+        if (request != latestRequest.get()) {
+            Diag.log(
+                "playback",
+                "dewidebug dropping the stream of ${item.id.value} — ${latestRequest.get() - request} newer " +
+                    "request(s) arrived while its subtitles were fetched",
+            )
+            return
+        }
         playback.play(
             item,
             queued.pillar,

@@ -4,22 +4,90 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
-internal class RescueIntent(private val controller: PlaybackController) {
+internal class RescueIntent(
+    private val controller: PlaybackController,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     private val guards = mutableMapOf<MediaItemId, Int>()
     private val overridden = mutableSetOf<MediaItemId>()
+    private val running = mutableSetOf<Rescue>()
+    private var lastFreshStart: FreshStart? = null
+
+    private class FreshStart(val id: MediaItemId, val atMs: Long)
+
+    private class Rescue(val id: MediaItemId, val askedBy: String) : AbstractCoroutineContextElement(Key) {
+        @Volatile
+        var supersededBy: FreshStart? = null
+
+        @Volatile
+        var work: Job? = null
+
+        companion object Key : CoroutineContext.Key<Rescue>
+    }
 
     fun freshPlay(id: MediaItemId) {
-        val rescuing = synchronized(guards) { (id in guards).also { if (it) overridden += id } }
+        val start = FreshStart(id, clock())
+        val (stale, rescuing) = synchronized(guards) {
+            lastFreshStart = start
+            val others = running.filter { it.id != id }
+            others.forEach { it.supersededBy = start }
+            others to (id in guards).also { if (it) overridden += id }
+        }
+        stale.forEach { it.work?.cancel() }
         if (!rescuing) return
         Diag.log("playback", "${id.value} was asked to play afresh during its rescue; the rescue's hold is dropped")
         controller.holdPausedForNextPlay(null)
     }
 
-    suspend fun <T> keeping(id: MediaItemId, rescue: String, block: suspend () -> T): T {
-        synchronized(guards) { guards[id] = (guards[id] ?: 0) + 1 }
+    fun dropped(askedBy: String, rescued: MediaItemId, playing: MediaItemId) {
+        val askedAtMs = synchronized(guards) { lastFreshStart?.takeIf { it.id == playing }?.atMs } ?: clock()
+        logDropped(askedBy, rescued, playing, askedAtMs)
+    }
+
+    suspend fun stillWanted(rescued: MediaItemId, playing: MediaItemId?): Boolean {
+        val rescue = currentCoroutineContext()[Rescue]
+        val newer = rescue?.supersededBy
+        if (newer != null) {
+            logDropped(rescue.askedBy, rescued, newer.id, newer.atMs)
+            return false
+        }
+        if (playing == null || playing == rescued) return true
+        dropped(rescue?.askedBy ?: UNKNOWN_ASKER, rescued, playing)
+        return false
+    }
+
+    private fun logDropped(askedBy: String, rescued: MediaItemId, playing: MediaItemId, askedAtMs: Long) {
+        Diag.log(
+            "playback",
+            "dewidebug $askedBy rescue for ${rescued.value} dropped: ${playing.value} is playing now " +
+                "(asked at ${TIME.format(Instant.ofEpochMilli(askedAtMs))})",
+        )
+    }
+
+    suspend fun keeping(
+        id: MediaItemId,
+        rescue: String,
+        askedBy: String = rescue,
+        block: suspend () -> Boolean,
+    ): Boolean {
+        val current = Rescue(id, askedBy)
+        synchronized(guards) {
+            guards[id] = (guards[id] ?: 0) + 1
+            running += current
+        }
         var holding: Boolean? = null
         fun observe(state: PlaybackState?) {
             if (state?.itemId != id) return
@@ -44,10 +112,19 @@ internal class RescueIntent(private val controller: PlaybackController) {
         observe(controller.state.value)
         return coroutineScope {
             val watcher = launch { controller.state.collect(::observe) }
+            val work = async(current) { block() }
+            current.work = work
+            if (current.supersededBy != null) work.cancel()
             try {
-                block()
+                work.await()
+            } catch (cancelled: CancellationException) {
+                val newer = current.supersededBy
+                if (newer == null || !isActive) throw cancelled
+                logDropped(askedBy, id, newer.id, newer.atMs)
+                true
             } finally {
                 watcher.cancel()
+                synchronized(guards) { running -= current }
                 if (release(id)) controller.holdPausedForNextPlay(null)
             }
         }
@@ -62,5 +139,10 @@ internal class RescueIntent(private val controller: PlaybackController) {
             guards[id] = left
         }
         left <= 0
+    }
+
+    private companion object {
+        const val UNKNOWN_ASKER = "replay"
+        val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
     }
 }

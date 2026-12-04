@@ -50,6 +50,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.video.VideoPlaybackLauncher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -205,7 +206,7 @@ class PlaybackQueue(
     private val playingNow: PlayableItem?
         get() = _nowPlaying.value ?: _state.value.current?.item
 
-    private val rescueIntent = RescueIntent(controller)
+    private val rescueIntent = RescueIntent(controller, clock)
 
     private val streamingIntent = StreamingIntent(controller.state.map(::playingWantedId).distinctUntilChanged())
 
@@ -1213,8 +1214,21 @@ class PlaybackQueue(
      * routing is what re-resolves the URL: the queue holds the stable watch URL, never the
      * signed one that died.
      */
-    suspend fun replayCurrent(positionMs: Long, reason: PlayReason? = null): Boolean {
+    suspend fun replayCurrent(
+        positionMs: Long,
+        reason: PlayReason? = null,
+        expected: MediaItemId? = null,
+        askedBy: String = "replay",
+    ): Boolean {
         val item = playingNow ?: return false
+        if (expected != null && item.item.id != expected) {
+            rescueIntent.dropped(askedBy, expected, item.item.id)
+            return true
+        }
+        return rescueIntent.keeping(item.item.id, "replay", askedBy) { replayNow(item, positionMs, reason) }
+    }
+
+    private suspend fun replayNow(item: PlayableItem, positionMs: Long, reason: PlayReason?): Boolean {
         if (decide(item).route.isFromDisk()) {
             forgetResolved(item.item.id)
             Diag.log(
@@ -1222,9 +1236,7 @@ class PlaybackQueue(
                 "replaying ${item.item.id.value} from the copy on disk at ${positionMs}ms — no fresh stream " +
                     "needed, so no extraction first",
             )
-            return rescueIntent.keeping(item.item.id, "replay") {
-                play(item, positionMs, retry = true, reason = reason)
-            }
+            return play(item, positionMs, retry = true, reason = reason)
         }
         // Recovery is the only caller, and it exists to get a FRESH stream — so the cached
         // resolution has to go first. Without this the replay hits the resolver cache and asks
@@ -1240,11 +1252,11 @@ class PlaybackQueue(
         // re-requested the identical address. A fresh connection sometimes helps; a source that has
         // been asked to produce the stream again helps more, and it is the only second thing there
         // is to try. Found by writing the stall tests on 2026-08-03, not by a report.
-        return rescueIntent.keeping(item.item.id, "replay") {
-            runCatching { refresh(item) }
-                .onFailure { Diag.warn("playback", "could not refresh ${item.item.id.value} before replaying", it) }
-            play(item, positionMs, retry = true, reason = reason)
+        runCatching { refresh(item) }.onFailure {
+            if (it is CancellationException) throw it
+            Diag.warn("playback", "could not refresh ${item.item.id.value} before replaying", it)
         }
+        return play(item, positionMs, retry = true, reason = reason)
     }
 
     /**
@@ -1285,12 +1297,14 @@ class PlaybackQueue(
         forceAudio: Boolean = false,
         reason: PlayReason? = null,
     ): Boolean {
+        if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
         // Recorded before routing, so a peek and a queued play are equally "playing".
         becameCurrent(queued, fresh = !retry, reason = reason)
         return route(queued, startPositionMs, streamRefused, forceAudio)
     }
 
-    private var plays = 0L
+    internal var plays = 0L
+        private set
     private var armedAtPlay: Long? = null
 
     private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
@@ -1659,7 +1673,7 @@ class PlaybackQueue(
                     forceVideo = forceVideo,
                 )
             is PlayRoute.AudioStream -> {
-                launcher.playStream(route, queued, startPositionMs, listening = audioNow)
+                launcher.playStream(route, queued, startPositionMs, listening = audioNow, request = request)
                 true
             }
             is PlayRoute.External -> openInTheirOwnApp(route.playable, "route")

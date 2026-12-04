@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Testing
@@ -522,6 +522,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | Torrent results carry trust chips (uploader standing from apibay merged by info hash, YTS official, release group, health, red flags), flagged ones sorted down before the cap, and a program among prepared files is named | `TorrentTrustTest` (9), `ApibayTest` (4), `HttpHomeTorrentServerTest` (merge), `TorrentSearchSourceTest` (2); device: `TorrentTrustChipsTest` | every commit |
 | A torrent result shows what you watched (by hash, or another copy by name), a tap resumes at the file in progress or the next unwatched, the episode picker marks files, a quality chip is read from the name | `TorrentProgressTest` (10), `TorrentsSeenTest` (3), `TorrentTrustTest` (quality, and title words raising nothing), `PlaybackQueueTest` (start part-way); device: `TorrentTrustChipsTest` (2) | every commit |
 | A stalled torrent holds its place; a transient download failure retries itself (30 s ×4 backoff, resuming); an HLS playlist is never held by the preloader; the stall watch reports it is alive | `StallWatchdogTest`, `TransientRetriesTest` (3), `DefaultDownloadManagerTest` (2), `PreloadUrlTest` (2), `MainThreadStallsTest` | every commit |
+| A rescue for B that is still waiting on a bad link never replays B after you went back to A (ADR 210): the hung refresh is cancelled, a refresh that ignores the cancel is still refused at `play`, a rescue asked about an item that is no longer current is dropped before it asks the source to refresh, and a rescue for the item still playing replays it as before | `AStaleRescueDoesNotReplayAnItemYouLeftTest` (4); `APauseDuringARescueSurvivesItTest` (8), `ReplayRefreshesTheSourceTest` (3) and `StallWatchdogTest` still hold; a torrent stream still fetching subtitles never starts over a podcast tapped after it: `ASlowSubtitleFetchDoesNotStartTheStreamOverANewerPlayTest` (2) | every commit |
 | The Downloads page shows one section at a time (In progress with waiting and retrying, Failed with Retry all / Clear all, On the phone) and opens at the section a notification names; each running download has its own notification | `DownloadNoticeTrackerTest`, `DownloadManagementTest` (retry all, clear all); device: `DownloadsSectionsTest` (2) | every commit |
 | A group page shows its last list at once while it refreshes, the load finishes even if the page closes, and a reopen joins it | `GroupFeedTest` (2) | every commit |
 | Torrent results filter by resolution and trusted uploaders, and "play the best copy" picks an unflagged, seeded copy preferring 1080p and trust | `TorrentPicksTest` (3); device: `TorrentControlsTest` | every commit |
