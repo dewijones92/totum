@@ -308,9 +308,6 @@
     <string name="item_fact_chapters">📑 Chapters</string>
     <string name="item_fact_subtitles">💬 Subtitles</string>
     <string name="item_fact_skips">⏭️ Parts skipped</string>
-    <string name="item_fact_offline">📥 On the phone</string>
-    <string name="item_fact_offline_sound">Sound only</string>
-    <string name="item_fact_offline_video">Video and sound</string>
     <string name="item_fact_source">🔗 From</string>
     <string name="item_kind_song">🎵 Song</string>
     <string name="item_kind_live">🔴 Live</string>
