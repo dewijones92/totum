@@ -94,7 +94,7 @@ class RealTargetsAnswerTest(unittest.TestCase):
         self.assertEqual("stopped", status["state"])
         self.assertIsNone(status["want"])
         self.assertEqual("jazz", status["media"]["station"])
-        self.assertIn("isn't connected", status["last_error"])
+        self.assertIn("off or out of range", status["last_error"])
         self.assertFalse(status["link"])
 
     def test_the_other_speaker_playing_our_sound_is_reported_even_when_a_different_one_is_selected(self):

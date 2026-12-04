@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.cli.serve.LogOnChange
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
@@ -100,6 +101,8 @@ internal class TargetDeck(
     private var drops = 0
     private var startedAtMs = 0L
     private var linkMisses = 0
+    private var linkUnknowns = 0
+    private val unknownLooks = LogOnChange("targets")
     private var audioRetriedItem: String? = null
     private var audioRetriedAtMs = 0L
     private val provenance = Provenances()
@@ -536,7 +539,7 @@ internal class TargetDeck(
             }
             return
         }
-        val there = !playing || link.present()
+        val there = !playing || looked("the player ending") != LinkPresence.Gone
         reachingFirst(needsLink = false, because = "the player ending") { endedLocked(failed, there) }
     }
 
@@ -645,7 +648,11 @@ internal class TargetDeck(
     }
 
     private fun unreachableProblem(): Problem =
-        TroubleWords.problem(target.label, link.unreachable ?: TargetTrouble(TroubleKind.NOT_CONNECTED))
+        TroubleWords.problem(
+            target.label,
+            link.unreachable ?: TargetTrouble(TroubleKind.NOT_CONNECTED),
+            kind = target.kind,
+        )
 
     private suspend fun woken() {
         if (destination != null) {
@@ -690,11 +697,7 @@ internal class TargetDeck(
 
     private suspend fun heldLinkIsGone(because: String): Boolean {
         if (!link.checkedWhileHeld) return false
-        val seen = link.present()
-        if (seen) {
-            Diag.log("targets", "${target.id}: before $because the link it holds was checked and is still there")
-            return false
-        }
+        if (looked(because) != LinkPresence.Gone) return false
         lock.withLock {
             captureThePlace()
             Diag.warn(
@@ -707,6 +710,22 @@ internal class TargetDeck(
             destination = null
         }
         return true
+    }
+
+    private suspend fun looked(because: String): LinkPresence {
+        val seen = link.presence()
+        when (seen) {
+            LinkPresence.Present -> if (link.checkedWhileHeld) {
+                Diag.log("targets", "${target.id}: before $because the link it holds was checked and is still there")
+            }
+            is LinkPresence.Unknown -> Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: before $because it could not be told whether the link it holds is still " +
+                    "there (${seen.why}); not treating that as gone, carrying on with the link it holds",
+            )
+            LinkPresence.Gone -> Unit
+        }
+        return seen
     }
 
     private suspend fun <T> reachingFirst(needsLink: Boolean, because: String, block: suspend () -> T): T {
@@ -765,26 +784,71 @@ internal class TargetDeck(
     }
 
     suspend fun watch() {
+        if (lock.isLocked) return
+        val probe = probeHeldLink()
         if (!lock.tryLock()) return
         try {
-            if (heldLinkStillThereLocked()) watchLocked()
+            if (heldLinkStillThereLocked(probe)) watchLocked()
         } finally {
             lock.unlock()
         }
     }
 
-    private suspend fun heldLinkStillThereLocked(): Boolean {
+    private suspend fun probeHeldLink(): HeldProbe? {
+        if (!link.checkedWhileHeld || !playing || starting) return null
+        val startedAt = startedAtMs
+        return HeldProbe(link.presence(), startedAt)
+    }
+
+    private suspend fun heldLinkStillThereLocked(probe: HeldProbe?): Boolean {
         if (!link.checkedWhileHeld || !playing || starting) {
             linkMisses = 0
+            linkUnknowns = 0
             return true
         }
-        if (link.present()) {
-            if (linkMisses > 0) {
-                Diag.log("targets", "${target.id}: the link's sink is back after $linkMisses missing look(s)")
-            }
-            linkMisses = 0
+        if (probe == null || probe.startedAtMs != startedAtMs) {
+            Diag.log(
+                "targets",
+                "${target.id}: the look at the link's sink ${if (probe == null) "was not taken" else "is stale"} " +
+                    "(the item was restarted or started playing meanwhile), so it counts for nothing",
+            )
             return true
         }
+        return when (val seen = probe.presence) {
+            LinkPresence.Present -> sinkStillThere()
+            is LinkPresence.Unknown -> sinkUnknown(seen.why)
+            LinkPresence.Gone -> sinkMissing()
+        }
+    }
+
+    private fun sinkStillThere(): Boolean {
+        if (linkMisses > 0) {
+            Diag.log("targets", "${target.id}: the link's sink is back after $linkMisses missing look(s)")
+        }
+        if (linkUnknowns > 0) {
+            Diag.log(
+                "targets",
+                "${target.id}: the link's sink can be read again after $linkUnknowns unreadable look(s)",
+            )
+        }
+        linkMisses = 0
+        linkUnknowns = 0
+        return true
+    }
+
+    private fun sinkUnknown(why: String): Boolean {
+        linkUnknowns++
+        unknownLooks.log(
+            target.id,
+            why,
+            "dewidebug ${target.id}: playing, but the link's sink could not be read ($why) [unreadable looks " +
+                "since the last good one=$linkUnknowns, missing looks in a row kept at $linkMisses, " +
+                "position=${player.positionMs}ms]; not treating it as gone",
+        )
+        return true
+    }
+
+    private suspend fun sinkMissing(): Boolean {
         linkMisses++
         Diag.warn(
             "targets",
@@ -875,11 +939,12 @@ internal class TargetDeck(
         )
         drops++
         linkMisses = 0
+        linkUnknowns = 0
         playing = false
         starting = false
         problem = TroubleWords.problem(
             target.label,
-            TargetTrouble(TroubleKind.SWITCHED_OFF, entry?.itemId()),
+            TargetTrouble(TroubleWords.lostWhilePlaying(target.kind), entry?.itemId()),
             entry?.item?.item?.title,
             target.kind,
         )
@@ -1165,6 +1230,8 @@ private val REACH_TROUBLES = setOf(
 )
 
 private fun QueueEntry.itemId(): String = item.item.id.value
+
+private class HeldProbe(val presence: LinkPresence, val startedAtMs: Long)
 
 private class PendingStart(val itemId: String, val index: Int, val startAtMs: Long?, val acceptedAtMs: Long)
 

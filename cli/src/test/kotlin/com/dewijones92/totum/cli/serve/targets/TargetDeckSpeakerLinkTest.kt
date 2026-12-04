@@ -30,7 +30,7 @@ class TargetDeckSpeakerLinkTest {
             sinkUp = false
         }
 
-        override suspend fun present(): Boolean = sinkUp
+        override suspend fun presence(): LinkPresence = if (sinkUp) LinkPresence.Present else LinkPresence.Gone
 
         fun drop() {
             sinkUp = false
@@ -112,7 +112,8 @@ class TargetDeckSpeakerLinkTest {
 
         val state = deck.state()
         assertFalse(state.playing)
-        assertEquals(TroubleKind.SWITCHED_OFF, state.trouble?.kind)
+        assertEquals(TroubleKind.NOT_CONNECTED, state.trouble?.kind)
+        assertEquals("📶 Couldn't reach LG soundbar: it's off or out of range", state.problem)
         assertTrue(player.stopped)
         assertEquals(5_000L, state.positionMs)
     }
@@ -164,7 +165,7 @@ class TargetDeckSpeakerLinkTest {
         val state = deck.state()
         assertEquals(2, player.requests.size)
         assertFalse(state.playing)
-        assertEquals(TroubleKind.SWITCHED_OFF, state.trouble?.kind)
+        assertEquals(TroubleKind.NOT_CONNECTED, state.trouble?.kind)
     }
 
     @Test

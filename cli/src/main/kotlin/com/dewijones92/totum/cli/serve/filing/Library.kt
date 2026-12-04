@@ -22,6 +22,11 @@ class FolderLibrary(private val roots: Map<Shelf, File>) : LibraryView {
     override fun exists(shelf: Shelf, path: String): Boolean = at(shelf, path).isDirectory
 
     fun root(shelf: Shelf): File = roots.getValue(shelf)
+
+    fun rootHolding(file: File): File? {
+        val path = file.canonicalPath
+        return roots.values.firstOrNull { path.startsWith(it.canonicalPath + File.separator) }
+    }
 }
 
 class ListedLibrary(private val paths: List<String>, hidden: Set<String> = emptySet()) : LibraryView {

@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.jellyfin
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
 import com.dewijones92.totum.cli.serve.jellyfin.FakeJellyfinSessions.Companion.list
 import com.dewijones92.totum.cli.serve.jellyfin.FakeJellyfinSessions.Companion.session
+import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
@@ -78,7 +79,7 @@ class JellyfinClientTargetTest {
         assertEquals(TroubleKind.SWITCH_ON, link.unreachable?.kind)
         assertTrue(link.switchedOnByHand)
         assertEquals(TargetPower.ASLEEP, link.power)
-        assertFalse(link.present())
+        assertEquals(LinkPresence.Gone, link.presence())
     }
 
     @Test
@@ -89,7 +90,7 @@ class JellyfinClientTargetTest {
 
         assertNull(link.unreachable)
         assertEquals(TargetPower.ON, link.power)
-        assertTrue(link.present())
+        assertEquals(LinkPresence.Present, link.presence())
     }
 
     @Test

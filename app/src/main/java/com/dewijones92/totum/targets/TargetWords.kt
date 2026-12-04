@@ -27,7 +27,7 @@ internal class ContextTargetWords(private val context: Context) : TargetWords {
         title: String?,
         kind: TargetKind,
     ): String = when (trouble.kind) {
-        TroubleKind.NOT_CONNECTED -> context.getString(R.string.target_trouble_not_connected, label)
+        TroubleKind.NOT_CONNECTED -> context.getString(notConnected(kind), label)
         TroubleKind.SWITCH_ON -> context.getString(R.string.target_trouble_switch_on, label)
         TroubleKind.SWITCHED_OFF -> context.getString(switchedOff(kind), label)
         TroubleKind.WONT_WAKE -> trouble.reason ?: context.getString(R.string.target_trouble_wont_wake, label)
@@ -48,9 +48,14 @@ internal class ContextTargetWords(private val context: Context) : TargetWords {
         )
     }
 
+    private fun notConnected(kind: TargetKind): Int = when (kind) {
+        TargetKind.SPEAKER -> R.string.target_trouble_speaker_unreachable
+        else -> R.string.target_trouble_not_connected
+    }
+
     private fun switchedOff(kind: TargetKind): Int = when (kind) {
         TargetKind.BROWSER -> R.string.target_trouble_closed
-        TargetKind.SPEAKER -> R.string.target_trouble_speaker_gone
+        TargetKind.SPEAKER -> R.string.target_trouble_speaker_unreachable
         else -> R.string.target_trouble_switched_off
     }
 

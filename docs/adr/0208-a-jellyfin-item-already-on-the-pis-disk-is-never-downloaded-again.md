@@ -64,6 +64,28 @@ its own id) and `rows` / `rowsRead` (one per file), and the Library's 🏠 secti
 follower does not copy a second name for a file whose other name is already on the phone. The fold is logged
 (`dewidebug home dedupe: 2 job(s) shown as 1 row(s); one file each: ...`) only when it changes.
 
+## Amendment, 2026-12-04 (end-of-batch review): a library that is briefly away, and the Pi's own copy
+
+- **A pointer is forgotten only when its library is really there and the file has been gone for 2 minutes.** `forgetGone` ran on
+  every `jobs()` read and dropped any pointer whose file was not a file, so a library disk that was briefly unmounted (a USB
+  re-enumeration, a NAS spinning up) made the Pi forget every pointer, and the next request for each film downloaded a duplicate,
+  the outcome this ADR exists to prevent. Now `JellyfinHolds.forgetGone` first checks the library root a pointer sits in
+  (`LibraryLookup.rootOf`): a root that is not a folder, cannot be listed or is EMPTY (an unmounted disk leaves its empty mount
+  point behind) skips that pointer and says why (`... not forgotten: the library folder <root> is empty`); and a file that is
+  missing under a healthy root is noted with the time it was first missed and forgotten only after `FORGET_AFTER_MISSING_MS`
+  (2 minutes) of reads that still miss it. A file that comes back clears the note. A film deleted on purpose therefore stays
+  listed for up to 2 minutes (a request for its bytes answers 404 meanwhile). An emptied library keeps its stale pointers until a
+  file appears there again; the log line says so each time it changes.
+- **A request for an item the Pi already holds as its own copy leaves that copy alone.** `HomeDownloads.start` calls
+  `pointAtLibrary` first for every request, and only a `Downloading` record was protected, so asking again for a `jellyfin:` item
+  whose own `<n>.media` copy was already `Downloaded` replaced the record with a library pointer: the copy stayed on disk with
+  nothing tracking it, so it was never deleted (a disk leak). A `Downloaded` record whose file is in the download folder now
+  returns without touching it, and the download manager decides (it does nothing when the copy already covers the request, and
+  fetches when it does not, for example a sound-only copy and a request for the picture).
+- **A pointer records what was asked for.** `store.put`'s third argument is the request's `audioOnly` ("what was ASKED FOR"); the
+  pointer wrote `false` whatever was asked. The pointer's own state stays `audioOnly = false`, which is true of the file (the whole
+  film) and means it covers every later request.
+
 ## The reverse case: a torrent finishing for a film whose Jellyfin item is already downloaded
 
 **Not merged by this change, on purpose.** The torrent is a request for new bytes, and the Pi cannot know the file is the same

@@ -80,7 +80,7 @@ class TargetDeckStartTest {
         override suspend fun release() {
             releases++
         }
-        override suspend fun present(): Boolean = present
+        override suspend fun presence(): LinkPresence = if (present) LinkPresence.Present else LinkPresence.Gone
     }
 
     private class Sounds : TargetSounds {
@@ -322,9 +322,9 @@ class TargetDeckStartTest {
         assertFalse(state.playing)
         assertEquals("it keeps its place on a", 0, state.at)
         assertEquals(31_000, state.positionMs)
-        assertEquals(TroubleKind.SWITCHED_OFF, state.trouble?.kind)
+        assertEquals(TroubleKind.NOT_CONNECTED, state.trouble?.kind)
         assertEquals("a", state.trouble?.itemId)
-        assertEquals("🔌 LG soundbar was switched off or went out of range", state.problem)
+        assertEquals("📶 Couldn't reach LG soundbar: it's off or out of range", state.problem)
     }
 
     @Test
@@ -349,7 +349,7 @@ class TargetDeckStartTest {
         assertEquals("looked up once, beside the link, and not again", listOf("a"), sounds.asked)
         assertTrue(player.requests.isEmpty())
         assertEquals(TroubleKind.NOT_CONNECTED, deck.state().trouble?.kind)
-        assertEquals("📶 Couldn't reach LG soundbar: it isn't connected (off or out of range)", deck.state().problem)
+        assertEquals("📶 Couldn't reach LG soundbar: it's off or out of range", deck.state().problem)
         assertFalse(deck.state().playing)
         assertFalse(deck.state().starting)
         assertEquals(0, deck.state().at)

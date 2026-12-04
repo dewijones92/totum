@@ -118,6 +118,7 @@ internal class HomeDownloads(
     readTimeoutS: Long = READ_TIMEOUT_S,
     private val torrentReadTimeoutS: Long = TORRENT_READ_TIMEOUT_S,
     private val mediaTools: MediaTools? = null,
+    clock: () -> Long = System::currentTimeMillis,
 ) : Home {
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
         .apply { transport?.let(::addInterceptor) }.build()
@@ -144,7 +145,7 @@ internal class HomeDownloads(
 
     private val store = JsonDownloadStore(File(dataDir, "downloads.json"))
 
-    private val holds = JellyfinHolds(filer?.lookup(), store, downloadDir)
+    private val holds = JellyfinHolds(filer?.lookup(), store, downloadDir, clock)
 
     private val manager: DefaultDownloadManager = DefaultDownloadManager(
         downloadDir = downloadDir,
@@ -232,7 +233,7 @@ internal class HomeDownloads(
 
     override suspend fun start(request: HomeJobRequest): Started {
         val item = request.item.toPlayable() ?: return Started.Refused("❌ That item can't be downloaded")
-        holds.pointAtLibrary(item)?.let { return it }
+        holds.pointAtLibrary(item, request.audioOnly)?.let { return it }
         if (free() < freeFloorBytes) return Started.Refused("❌ Not enough space on the Pi (${free() / GB} GB free)")
         decodersOf[item.item.id.value] = request.decoders
         saveDecoders(decodersFile, decodersOf)

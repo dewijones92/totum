@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.speakers
 
+import com.dewijones92.totum.cli.serve.targets.LinkPresence
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TroubleKind
@@ -15,6 +16,7 @@ class BluezTest {
     private class FakeShell(var sinks: String = "", var inputs: String = "") : Shell {
         val ran = mutableListOf<String>()
         var linksOnConnect = true
+        var sinksAnswer = true
         override suspend fun run(args: List<String>): String? {
             val line = args.joinToString(" ")
             ran += line
@@ -28,7 +30,7 @@ class BluezTest {
                     if (linksOnConnect) sinks = "7\tbluez_sink.54_15_89_76_CD_A4.a2dp_sink\tmodule-bluez5-device.c\n"
                     "Connection successful"
                 }
-                line == "pactl list short sinks" -> sinks
+                line == "pactl list short sinks" -> sinks.takeIf { sinksAnswer }
                 line == "pactl list short sink-inputs" -> inputs
                 else -> ""
             }
@@ -62,12 +64,30 @@ class BluezTest {
             val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0)
 
             assertTrue(link.checkedWhileHeld)
-            assertFalse("bluez may say connected but there is no sink", link.present())
+            assertEquals(
+                "bluez may say connected but there is no sink",
+                LinkPresence.Gone,
+                link.presence(),
+            )
             link.connect()
-            assertTrue(link.present())
+            assertEquals(LinkPresence.Present, link.presence())
             shell.sinks = ""
-            assertFalse("the sink going is the link going", link.present())
+            assertEquals("the sink going is the link going", LinkPresence.Gone, link.presence())
         }
+
+    @Test
+    fun `a pactl that does not answer is an unknown presence, never a gone one`() = runBlocking {
+        val shell = FakeShell(sinks = "7\tbluez_sink.54_15_89_76_CD_A4.a2dp_sink\tx\n")
+        val link = BluezLink("54:15:89:76:CD:A4", shell, pollMs = 0)
+        shell.sinksAnswer = false
+
+        val presence = link.presence()
+
+        assertTrue(presence.toString(), presence is LinkPresence.Unknown)
+        assertTrue((presence as LinkPresence.Unknown).why.isNotBlank())
+        shell.sinksAnswer = true
+        assertEquals(LinkPresence.Present, link.presence())
+    }
 
     @Test
     fun `a speaker already linked is used and left linked, and one that never links says so`() = runBlocking {

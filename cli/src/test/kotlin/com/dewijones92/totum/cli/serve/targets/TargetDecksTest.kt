@@ -123,7 +123,7 @@ class TargetDecksTest {
         bar.onLost("the connection was LOST")
         repeat(100) { if (decks.all().single().trouble == null) Thread.sleep(50) }
 
-        assertEquals(TroubleKind.SWITCHED_OFF, decks.all().single().trouble?.kind)
+        assertEquals(TroubleKind.NOT_CONNECTED, decks.all().single().trouble?.kind)
         assertEquals(false, decks.all().single().playing)
     }
 

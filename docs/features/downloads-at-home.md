@@ -57,7 +57,11 @@ phone now, or when you turn on the setting below. ADR 110.
   and auto-copy copies it once. Deleting that Jellyfin job only forgets it; the film stays in the library. A file the Pi
   cannot see on its own disk, or a Jellyfin that does not answer, downloads as before, and the Pi's log says why
   (`home dedupe: ...`). The other way round (a torrent finishing for a film whose Jellyfin item is already downloaded) is
-  not merged: the file is filed beside the other as a second version.
+  not merged: the file is filed beside the other as a second version. Three guards were added the same day after review: a
+  pointer is forgotten only when the library folder it sits in is really there (a folder that is missing, unreadable or EMPTY,
+  as an unmounted disk's mount point is, forgets nothing and the log says why) and its file has been missing for 2 minutes of
+  reads; asking again for an item the Pi already holds as its own copy leaves that copy tracked, so deleting the job still
+  deletes it; and a pointer records whether sound only was asked for.
 
 ## Seams
 
