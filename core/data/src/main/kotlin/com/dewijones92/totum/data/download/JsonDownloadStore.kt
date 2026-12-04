@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.keepAsideUnreadable
 import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
@@ -146,7 +147,7 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
     private suspend fun change(edit: (List<Row>) -> List<Row>) = lock.withLock {
         val next = edit(rows.value)
         try {
-            file.writeTextReplacing(JSON.encodeToString(ListSerializer(Row.serializer()), next))
+            file.writeTextReplacing(JSON.encodeToString(ListSerializer(Row.serializer()), next), durable = true)
         } catch (failure: IOException) {
             Diag.warn(
                 "download",
@@ -159,12 +160,35 @@ public class JsonDownloadStore(private val file: File, private val now: () -> In
         rows.value = next
     }
 
-    private fun load(): List<Row> = if (!file.exists()) {
-        emptyList()
-    } else {
-        runCatching { JSON.decodeFromString(ListSerializer(Row.serializer()), file.readText()) }
-            .onFailure { Diag.warn("download", "the download list at $file could not be read; starting empty", it) }
-            .getOrDefault(emptyList())
+    private fun load(): List<Row> = if (file.exists()) loadSalvaging() else emptyList()
+
+    private fun loadSalvaging(): List<Row> = try {
+        salvageRows(JSON, Row.serializer(), file.readText()).also(::reportLoad).rows
+    } catch (failure: IOException) {
+        startedEmptyBecause(failure)
+    } catch (failure: IllegalArgumentException) {
+        startedEmptyBecause(failure)
+    }
+
+    private fun reportLoad(salvaged: SalvagedRows<Row>) {
+        salvaged.dropped.forEach { gone ->
+            Diag.warn(
+                "download",
+                "dewidebug the download list at $file: row ${gone.index} could not be read, so it is dropped " +
+                    "(${gone.reason})",
+            )
+        }
+        if (salvaged.dropped.isNotEmpty()) {
+            val all = salvaged.dropped.size + salvaged.rows.size
+            file.keepAsideUnreadable("download", "${salvaged.dropped.size} of $all row(s) could not be read")
+        }
+        Diag.log("download", "dewidebug the download list at $file loaded ${salvaged.rows.size} row(s)")
+    }
+
+    private fun startedEmptyBecause(failure: Exception): List<Row> {
+        Diag.warn("download", "dewidebug the download list at $file could not be read, so it starts empty", failure)
+        file.keepAsideUnreadable("download", "the whole list could not be read")
+        return emptyList()
     }
 
     private fun Row.playable(): PlayableItem? = item.toPlayable()

@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -89,6 +90,69 @@ class JsonDownloadStoreTest {
     fun `an unreadable file starts empty rather than failing`() = runTest {
         file.writeText("not json")
         assertTrue(JsonDownloadStore(file).observeRecords().first().isEmpty())
+    }
+
+    private fun keptAside(): List<File> =
+        dir.listFiles { candidate -> candidate.name.startsWith("downloads.json.unreadable-") }.orEmpty().toList()
+
+    private fun itemNamed(id: String) = item.copy(item = item.item.copy(id = MediaItemId(id), title = "Episode $id"))
+
+    private fun rowOf(id: String): String {
+        val scratch = File(dir, "scratch-$id.json")
+        runBlocking { JsonDownloadStore(scratch).put(itemNamed(id), DownloadState.Downloaded("/d/$id"), false) }
+        return scratch.readText().removePrefix("[").removeSuffix("]")
+    }
+
+    @Test
+    fun `an unreadable list is kept aside, so the first new job does not overwrite the only copy of it`() = runTest {
+        file.writeText("not json")
+
+        val store = JsonDownloadStore(file)
+        store.put(item, DownloadState.Downloading(0, null), audioOnly = false)
+
+        assertEquals("copies kept aside: ${keptAside()}", 1, keptAside().size)
+        assertEquals("not json", keptAside().single().readText())
+        assertEquals(DownloadState.Downloading(0, null), JsonDownloadStore(file).get(MediaItemId("ep-1")))
+    }
+
+    @Test
+    fun `an unreadable list that is opened again is not copied again`() = runTest {
+        file.writeText("not json")
+
+        JsonDownloadStore(file)
+        JsonDownloadStore(file)
+
+        assertEquals(1, keptAside().size)
+    }
+
+    @Test
+    fun `a readable list is never copied aside`() = runTest {
+        JsonDownloadStore(file).put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+
+        JsonDownloadStore(file)
+
+        assertTrue(keptAside().isEmpty())
+    }
+
+    @Test
+    fun `one row that cannot be read loses only that row, and the list it came from is kept`() = runTest {
+        val original = "[${rowOf("one")},{\"item\":42},${rowOf("two")}]"
+        file.writeText(original)
+
+        val store = JsonDownloadStore(file)
+
+        val titles = store.observeRecords().first().map { it.item.item.title }
+        assertEquals(listOf("Episode one", "Episode two"), titles)
+        assertEquals("copies kept aside: ${keptAside()}", 1, keptAside().size)
+        assertEquals(original, keptAside().single().readText())
+    }
+
+    @Test
+    fun `a list that is not a list of rows keeps nothing and starts empty, but is still kept aside`() = runTest {
+        file.writeText("{\"downloads\":[]}")
+
+        assertTrue(JsonDownloadStore(file).observeRecords().first().isEmpty())
+        assertEquals(1, keptAside().size)
     }
 
     @Test
