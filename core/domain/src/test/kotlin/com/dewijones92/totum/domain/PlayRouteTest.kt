@@ -36,8 +36,32 @@ class PlayRouteTest {
     fun `with nothing on the phone, a finished copy at home plays from home`() {
         val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false)
         val route = video().routeNow(onDisk = null, offline = false, audioPreferred = false, atHome = home)
-        assertEquals(PlayRoute.AudioStream(video().playedFromHome(home), viaAudioOnlyUrl = false), route)
+        assertEquals(
+            PlayRoute.AudioStream(video().playedFromHome(home), viaAudioOnlyUrl = false, fromHome = true),
+            route,
+        )
         assertEquals(home.url, (route as PlayRoute.AudioStream).playable.item.mediaUrl)
+    }
+
+    @Test
+    fun `where a play comes from follows the route, and only the home copy says Pi`() {
+        val home = HomeCopy(HttpUrl.of("https://home.test/fetch/files/aaaaaaaaaaa"), audioOnly = false)
+
+        assertEquals(PlayedFrom.PHONE, video().routeNow(fullCopy, offline = false, audioPreferred = false).playedFrom())
+        assertEquals(PlayedFrom.PHONE, video().routeNow(fullCopy, offline = true, audioPreferred = true).playedFrom())
+        assertEquals(
+            PlayedFrom.PI,
+            video().routeNow(onDisk = null, offline = false, audioPreferred = false, atHome = home).playedFrom(),
+        )
+        assertEquals(
+            PlayedFrom.STREAM,
+            video().routeNow(onDisk = null, offline = false, audioPreferred = false).playedFrom(),
+        )
+        assertEquals(
+            PlayedFrom.STREAM,
+            podcast().routeNow(onDisk = null, offline = false, audioPreferred = false).playedFrom(),
+        )
+        assertEquals(null, video().routeNow(onDisk = null, offline = true, audioPreferred = false).playedFrom())
     }
 
     @Test
