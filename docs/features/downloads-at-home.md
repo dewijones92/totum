@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # 🏠 Downloads at home
@@ -50,11 +50,22 @@ phone now, or when you turn on the setting below. ADR 110.
   existing season folder, and Jellyfin is told; the app still plays, copies and deletes it there (ADR 111).
 - Deleting the download from the phone's usual delete deletes both copies. Under 20 GB free at home a job is refused
   with the reason.
+- **A film that is already on the Pi is never fetched again, and shows once** (2026-12-04, ADR 208): downloading a 🎞️
+  Jellyfin item whose file is already in the Pi's library (a torrent the Pi filed, say) streams nothing. The Pi asks Jellyfin
+  for the file, finds it on its own disk and records the item as ✅ done on that very file, so the 🏠 section holds one row for
+  the film under Jellyfin's title (for example "A Made Up Film", not its release name), the storage meter counts the file once
+  and auto-copy copies it once. Deleting that Jellyfin job only forgets it; the film stays in the library. A file the Pi
+  cannot see on its own disk, or a Jellyfin that does not answer, downloads as before, and the Pi's log says why
+  (`home dedupe: ...`). The other way round (a torrent finishing for a film whose Jellyfin item is already downloaded) is
+  not merged: the file is filed beside the other as a second version.
 
 ## Seams
 
 - Phone: `downloads/home/` (`HomeDownloads`, `SendHome`, `HomeAhead`, `HomeFollower`, `HomeNotifications`, `DeletesAtHomeToo`),
   `DownloadChooser`/`EpisodeDownloads` (where), `PlaceChips`, `LocalHomeJobs`, `HomeSection`.
+- One row per file: `HomeJobFolds.rows` (`:core:data`), over `HomeJob.fileKey`; the phone's `HomeDownloads.rows` / `rowsRead`
+  are what every list reads, `jobs` keeps every id. On the Pi, `JellyfinHolds` and `LibraryLookup` (`cli/.../serve/`), and
+  `DefaultDownloadManager`'s `mayDelete`.
 - Shared: `HomeJobsClient`/`HomeJobsApi` and the wire types in `core/data/.../home/`, `HomeCopyFirst`,
   `routeNow(atHome = …)`, `PhoneCodecs`/`VideoCodecFamily`.
 - Home: `totum serve` (`HomeDownloads`, `HomeRoutes` in the CLI, `receive` for uploads), `server/totum-fetch`.
