@@ -168,6 +168,47 @@ class VideoTileParserTest {
         val video = (VideoTileParser.parse(body) as FeedResult.Success).page.items.single()
         assertEquals(FeedVideo.Kind.LIVE, video.kind)
     }
+
+    private fun tileWithOverlays(overlays: String): FeedVideo {
+        val body = """
+            {"contents":[{"tileRenderer":{
+              "contentType":"TILE_CONTENT_TYPE_VIDEO",
+              "onSelectCommand":{"watchEndpoint":{"videoId":"clock000001"}},
+              "metadata":{"tileMetadataRenderer":{"title":{"simpleText":"A video"}}},
+              "header":{"tileHeaderRenderer":{"thumbnailOverlays":[$overlays]}}}}]}
+        """.trimIndent()
+        return (VideoTileParser.parse(body) as FeedResult.Success).page.items.single()
+    }
+
+    @Test
+    fun `the length is read from the overlay that carries a clock, not only the first with any text`() {
+        val video = tileWithOverlays(
+            """
+            {"thumbnailOverlayTimeStatusRenderer":{"style":"DEFAULT","text":{"simpleText":"New"}}},
+            {"thumbnailOverlayTimeStatusRenderer":{"style":"DEFAULT","text":{"simpleText":"26:30"}}}
+            """.trimIndent(),
+        )
+
+        assertEquals(26L * 60 + 30, video.durationSeconds)
+    }
+
+    @Test
+    fun `a tile whose only overlay text is not a clock has no length`() {
+        val video = tileWithOverlays(
+            """{"thumbnailOverlayTimeStatusRenderer":{"style":"DEFAULT","text":{"simpleText":"Premiere"}}}""",
+        )
+
+        assertNull(video.durationSeconds)
+    }
+
+    @Test
+    fun `a zero length is no length`() {
+        val video = tileWithOverlays(
+            """{"thumbnailOverlayTimeStatusRenderer":{"style":"DEFAULT","text":{"simpleText":"0:00"}}}""",
+        )
+
+        assertNull(video.durationSeconds)
+    }
     // ---- a Shorts shelf, when YouTube sends one (2026-08-16) ----------------------------------
 
     /**

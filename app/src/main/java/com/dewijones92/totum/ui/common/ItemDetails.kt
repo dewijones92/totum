@@ -19,6 +19,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.withLength
 import com.dewijones92.totum.video.LiveTag
 import java.time.Instant
 import java.time.ZoneId
@@ -89,7 +90,8 @@ internal fun DetailsSection(item: MediaItem) {
             val linkColor = MaterialTheme.colorScheme.primary
             val openLink = rememberLinkOpener()
             val hidingSpoilers = item.face().shielded
-            val facts = if (hidingSpoilers) item.copy(duration = null, description = null) else item
+            val known = shownLength(item)
+            val facts = if (hidingSpoilers) item.copy(duration = null, description = null) else item.withLength(known)
             itemDetails(facts, liveTag = liveTagFor(item.id, item.contentKind)).forEach { line ->
                 val style = MaterialTheme.typography.bodyMedium
                 val shown = line.withLinks(linkColor, openLink)

@@ -3,7 +3,7 @@ title: Long ones: unwatched videos over 20 minutes from what you follow
 kind: feature
 area: library
 status: built 2026-11-20 (unit tests green; seen on totum-api35 with the real account, not yet on a phone)
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 # 🧘 Long ones
@@ -41,6 +41,10 @@ Follow-ups: [todos/long-ones-follow-ups](../todos/long-ones-follow-ups.md).
    solve, sharing the second opinion's back-off. 4 at a time in the polite gate's background lane, 40 asks a refresh, never on
    mobile data. Live / not started: set aside an hour; "no length": six hours; unanswerable: 15 minutes.
 5. The list is published from the cache first and again after every batch of asks.
+
+Since 2026-12-04 ([ADR 211](../adr/0211-every-shown-or-queued-video-gets-a-length-from-one-back-fill-that-reuses-the-long-ones-look-up.md))
+`VideoLengths` lives in `app/…/durations/` and is shared with the row back-fill ([video-lengths.md](video-lengths.md)): one kept
+file, one set of set-aside windows, one `[durations]` log tag, so a length Long ones asks for is already on every row.
 
 **Refreshes:** opening the page, its 🔄, 20 s after the app opens on an unmetered network, and the 2-hourly `new-uploads` job
 (`NewUploadsWorker`). No loop of its own.

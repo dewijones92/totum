@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.durations.VideoLengths
 import com.dewijones92.totum.video.LengthCheck
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async

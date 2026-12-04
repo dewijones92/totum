@@ -258,12 +258,10 @@ internal object VideoTileParser {
     private fun JsonObject.durationSeconds(): Long? {
         val overlays = ((this["header"] as? JsonObject)?.get("tileHeaderRenderer") as? JsonObject)
             ?.get("thumbnailOverlays") as? JsonArray ?: return null
-        for (overlay in overlays) {
+        return overlays.firstNotNullOfOrNull { overlay ->
             val status = (overlay as? JsonObject)?.get("thumbnailOverlayTimeStatusRenderer") as? JsonObject
-            val text = (status?.get("text") as? JsonObject)?.readText()
-            if (text != null) return parseClockToSeconds(text)
+            (status?.get("text") as? JsonObject)?.readText()?.let(::parseClockToSeconds)?.takeIf { it > 0 }
         }
-        return null
     }
 
     private fun JsonObject.bestThumbnailUrl(): HttpUrl? {

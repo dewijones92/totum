@@ -126,6 +126,38 @@ class RssParserTest {
         assertNull(episode.enclosureUrl)
     }
 
+    private fun episodeWith(itunesDuration: String) =
+        "<item><title>Ep</title><itunes:duration>$itunesDuration</itunes:duration></item>"
+
+    private fun lengthsOf(vararg itunesDurations: String): List<kotlin.time.Duration?> {
+        val items = itunesDurations.joinToString("") { episodeWith(it) }
+        val xml = """
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel><title>Show</title>$items</channel>
+            </rss>
+        """.trimIndent()
+        return (parser.parse(xml) as RssParseResult.Success).feed.episodes.map { it.duration }
+    }
+
+    @Test
+    fun `every itunes duration format is read, whitespace and decimals included`() {
+        assertEquals(
+            listOf(
+                2700.seconds,
+                (45 * 60 + 12).seconds,
+                (1 * 3600 + 2 * 60 + 3).seconds,
+                (2 * 3600 + 5).seconds,
+                1234.5.seconds,
+                1234.seconds,
+                90.seconds,
+                null,
+                null,
+                null,
+            ),
+            lengthsOf("2700", "45:12", "01:02:03", "2:00:05", "1234.5", "  1234  ", "1:30", "0", "", "about an hour"),
+        )
+    }
+
     @Test
     fun `rejects non-xml input`() {
         assertTrue(parser.parse("this is not xml <<<") is RssParseResult.Failure)

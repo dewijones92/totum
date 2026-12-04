@@ -1,4 +1,4 @@
-package com.dewijones92.totum.longones
+package com.dewijones92.totum.durations
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem

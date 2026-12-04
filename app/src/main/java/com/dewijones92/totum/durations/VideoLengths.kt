@@ -1,4 +1,4 @@
-package com.dewijones92.totum.longones
+package com.dewijones92.totum.durations
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItem
@@ -71,7 +71,7 @@ class VideoLengths(
     }
 
     companion object {
-        private const val TAG = "longones"
+        private const val TAG = "durations"
         private const val MINUTE_MS = 60_000L
         private const val LIVE_HOLD_MS = 60 * MINUTE_MS
         private const val NONE_HOLD_MS = 6 * 60 * MINUTE_MS

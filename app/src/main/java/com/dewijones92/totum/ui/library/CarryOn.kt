@@ -43,8 +43,8 @@ import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.PlayProgressSliver
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import com.dewijones92.totum.ui.common.durationLabel
-import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.liveNow
+import com.dewijones92.totum.ui.common.rowFace
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -110,7 +110,7 @@ internal fun LazyListScope.carryOnSection(carryOn: LibraryCarryOn) {
 private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val item = entry.playable.item
-    val face = item.face()
+    val face = item.rowFace()
     val live = liveNow(item.id, item.contentKind)
     Column(
         modifier = Modifier

@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.HomeTorrentServer
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -13,6 +14,9 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PublishedAge
 import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.hasPlaceholderTitle
+import com.dewijones92.totum.domain.wantsALength
+import com.dewijones92.totum.domain.withLength
+import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
@@ -34,6 +38,7 @@ import java.time.Instant
 import java.util.EnumMap
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.pow
+import kotlin.time.Duration
 
 internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?)
 
@@ -49,6 +54,7 @@ internal class SharedMetadataRepair(
     private val factsOf: suspend (MediaItemId) -> WatchFacts? = { null },
     private val artistOf: suspend (PlayableItem) -> String? = { null },
     private val posterOf: suspend (PlayableItem) -> HttpUrl? = { null },
+    private val lengthOf: suspend (PlayableItem) -> Duration? = { null },
     private val io: CoroutineContext = Dispatchers.IO,
     private val batchSize: Int = BATCH_SIZE,
     private val batchGapMs: Long = BATCH_GAP_MS,
@@ -69,7 +75,9 @@ internal class SharedMetadataRepair(
                 val views = (near + records.map { it.item }).filter { it.needsViews }
                 val artists = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAnArtist }
                 val posters = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAPoster }
-                (titles + dates + views + artists + posters).distinctBy { it.item.id }
+                val running = records.filter { it.state is DownloadState.Downloading }.map { it.item }
+                val lengths = (near + running).filter { it.needsALength }
+                (titles + dates + views + artists + posters + lengths).distinctBy { it.item.id }
             }.distinctUntilChanged().collectLatest { candidates -> repairAll(candidates) }
         }
     }
@@ -136,6 +144,9 @@ internal class SharedMetadataRepair(
         return viewed.takeIf { it != row }
     }
 
+    private suspend fun learnLength(item: PlayableItem): MediaItem? =
+        lengthOf(item)?.let { item.item.withLength(it) }
+
     private suspend fun learnArtist(item: PlayableItem): MediaItem? {
         val artist = off { artistOf(item) } ?: return null
         return item.item.copy(author = artist)
@@ -181,6 +192,7 @@ internal class SharedMetadataRepair(
                 Need.ARTIST -> learnArtist(item)
                 Need.POSTER -> learnPoster(item, posters, tally)
                 Need.DATE, Need.VIEWS -> learnWatchFacts(item, tally)
+                Need.LENGTH -> learnLength(item)
             }
             currentCoroutineContext().ensureActive()
             if (resolved == null) {
@@ -286,6 +298,7 @@ internal class MetadataLookups(
     val launcher: VideoPlaybackLauncher,
     val related: YouTubeRelated,
     val music: YouTubeMusicCatalogue,
+    val lengths: LengthBackfill,
     val torrents: () -> HomeTorrentServer? = { null },
 )
 
@@ -312,6 +325,7 @@ internal fun startSharedMetadataRepair(
         },
         artistOf = ArtistLookup(lookups.music)::of,
         posterOf = { item -> item.item.author?.let { lookups.torrents()?.posterFor(it) } },
+        lengthOf = { item -> lookups.lengths.lengthOf(item.item) },
     ).start()
 }
 
@@ -343,7 +357,11 @@ private enum class Need(val label: String) {
     VIEWS("views"),
     ARTIST("artist"),
     POSTER("poster"),
+    LENGTH("length"),
 }
+
+private val PlayableItem.needsALength: Boolean
+    get() = handle is PlayHandle.Video && item.wantsALength && !item.hasPlaceholderTitle
 
 private val PlayableItem.need: Need
     get() = when {
@@ -351,7 +369,8 @@ private val PlayableItem.need: Need
         needsAnArtist -> Need.ARTIST
         needsAPoster -> Need.POSTER
         needsADate -> Need.DATE
-        else -> Need.VIEWS
+        needsViews -> Need.VIEWS
+        else -> Need.LENGTH
     }
 
 private val PlayableItem.maxTries: Int get() = if (need == Need.TITLE) MAX_TRIES else DATE_TRIES
