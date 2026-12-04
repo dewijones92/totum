@@ -15,6 +15,8 @@ Decision: [ADR 211](../adr/0211-every-shown-or-queued-video-gets-a-length-from-o
 
 ## What a person sees
 
+- The compact thumbnails say it too, in a smaller chip: the Downloads card header, Up next, the mini player, the device bar and
+  a pinned video card. Same source, same spoiler-shield rule, none for a live item.
 - A row's thumbnail shows its length (`26:30`) wherever the row component is used. A video whose length was missing gets it a
   moment after it appears, without a reload. A row still without one shows no badge; a **live** row keeps its 🔴 LIVE badge.
 - The item's Details section lists `⏱️ 26:30` once it is known.
@@ -53,7 +55,8 @@ The `[metadata]` `pass:` line counts `length` repairs like any other need.
 
 ## Known limits
 
-- Compact thumbnails (the Downloads card header, Up next, the mini player) show no length chip; they are not rows. Dewi's call.
+- On the 48 dp now-playing artwork (mini player and the device bar) the chip is at the top-start because the pillar badge
+  holds the bottom-end corner (and a bottom-start chip ran under it); everywhere else it is bottom-end. Open question for Dewi.
 - A Short's tile carries no length and a Short fills only when it is met.
 - A stream that is live or has no length is set aside for an hour or six (ADR 185) and keeps no badge meanwhile.
 - Torrents, Jellyfin and phone files do not ask YouTube; they carry what their source gave.

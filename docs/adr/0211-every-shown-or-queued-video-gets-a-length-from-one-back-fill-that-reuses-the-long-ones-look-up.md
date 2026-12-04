@@ -71,6 +71,30 @@ fills what is on screen, what plays next and what is downloading is right.
 - **The parser fix.** `VideoTileParser.durationSeconds()` takes the first overlay that reads as a clock and is above zero, not
   the first with any text.
 
+### Compact thumbnails (amended 2026-12-04)
+
+Dewi said yes to the chip on the compact thumbnails. There is still ONE chip (`DurationChip` inside `MediaThumbnail`) and ONE
+length read:
+
+- `MediaItem.lengthChipLabel(face)` (`KnownLengths.kt`) is the label every item thumbnail passes to `MediaThumbnail`
+  (`MediaItemRow`, Carry on, the Downloads card header, Up next, pinned item cards): the face's length (so the spoiler shield
+  hides it, ADR 141) from `rowFace()` (the per-row `distinctUntilChanged` read of the back-fill), none for a live item.
+- `PlaybackState.lengthChipLabel()` is the same rule for the mini player and `TargetNowPlayingBar`'s device-reported length: the
+  player's own length, else the back-fill's learned one (`learnedLength(id)`, the same read `shownLength` uses), none when
+  shielded or live. It asks nothing of YouTube.
+- `LengthChipStyle` on `MediaThumbnail`: `Regular` (rows, Carry on, pins, unchanged), `Compact` (9sp text, 2dp inset; Downloads
+  card header 64x36, Up next 80x45) and `CompactAtTopStart` (mini player and target bar artwork, 48x48). The text never wraps
+  onto a second line (a clock, preflight's declared `maxLines = 1`), so a smaller type is how it fits.
+- Where the chip sits: bottom-end everywhere except the 48 dp now-playing artwork, whose bottom-end corner holds the
+  pillar/equaliser badge, so its chip is at top-start (bottom-start was tried first on the emulator: the 38 dp chip ran under the
+  equaliser bars and read "14:4 8"). That is a deliberate inconsistency of position, recorded here and put to Dewi as a question.
+- Surfaces looked at and left without a chip: playlist rows and playlist headers (a list, not a video), podcast show hits,
+  music artist and album headers, the full player's podcast artwork (the player has its own seek bar), channel and source
+  artwork. Pinned cards for an album, artist, playlist, radio or discover are not videos either; a pinned item card gets the chip.
+- Tests: `CompactThumbnailLengthTest` (instrumented): the chip text on the Downloads card header, Up next, the mini player, the
+  target bar and a pinned card; a back-fill-learned length on the card and on Up next; shielded (and live, for the mini
+  player) hide it.
+
 ### ADR 108 sweep: which `MediaItem` builders fill the length
 
 | Builder | Fills the length? | Outcome |
@@ -107,8 +131,7 @@ A failure logs the id and the exception; a failed write-back logs that the lengt
 - Each look-up is the 93 to 195 KB `player` call: 60 asks in a window is 6 to 12 MB on Wi-Fi, 10 on mobile data is 1 to 2 MB.
 - A video the look-up says is live or has no length is held back (an hour, six hours); its row keeps showing no badge, and the
   log says why.
-- Not done, by design: duration chips on compact thumbnails (the Downloads card header, Up next, the mini player). They are
-  not rows, and a chip there is a visual change Dewi has not asked for; listed under Found in the report, ask before building.
+- Compact thumbnails carry the chip too (amended 2026-12-04, Dewi: yes): see "Compact thumbnails" below.
 - Tests: `LengthWantedTest` (`:core:domain`), `LengthBackfillTest`, `LengthsFromPlaybackTest`, `VideoLengthsTest` and
   `SharedMetadataRepairLengthTest` (`:app`), `VideoTileParserTest` (`:lib:innertube`), `RssParserTest` (`:core:data`).
 

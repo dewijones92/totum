@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaKind
@@ -53,6 +54,7 @@ fun MediaThumbnail(
     shape: Shape = RoundedCornerShape(12.dp),
     durationLabel: String? = null,
     blurred: Boolean = false,
+    lengthChip: LengthChipStyle = LengthChipStyle.Regular,
 ) {
     Box(
         modifier = modifier
@@ -78,8 +80,14 @@ fun MediaThumbnail(
                 modifier = if (blurred) Modifier.fillMaxSize().blur(SPOILER_BLUR) else Modifier.fillMaxSize(),
             )
         }
-        durationLabel?.let { DurationChip(it, Modifier.align(Alignment.BottomEnd)) }
+        durationLabel?.let { DurationChip(it, lengthChip, Modifier.align(lengthChip.corner)) }
     }
+}
+
+enum class LengthChipStyle(internal val compact: Boolean, internal val corner: Alignment) {
+    Regular(compact = false, corner = Alignment.BottomEnd),
+    Compact(compact = true, corner = Alignment.BottomEnd),
+    CompactAtTopStart(compact = true, corner = Alignment.TopStart),
 }
 
 internal fun isPortrait(width: Int, height: Int): Boolean = width > 0 && height > width * PORTRAIT_RATIO
@@ -90,19 +98,27 @@ private const val PORTRAIT_RATIO = 1.1f
 
 /** Black-on-white-ish so it stays readable over any still, as YouTube's own does. */
 @Composable
-private fun DurationChip(label: String, modifier: Modifier = Modifier) {
+private fun DurationChip(label: String, style: LengthChipStyle, modifier: Modifier = Modifier) {
+    val compact = style.compact
     Text(
         text = label,
-        style = MaterialTheme.typography.labelSmall,
+        style = if (compact) {
+            MaterialTheme.typography.labelSmall.copy(fontSize = COMPACT_CHIP_TEXT, lineHeight = COMPACT_CHIP_LINE)
+        } else {
+            MaterialTheme.typography.labelSmall
+        },
         color = Color.White,
         maxLines = 1,
         modifier = modifier
-            .padding(3.dp)
+            .padding(if (compact) 2.dp else 3.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(Color.Black.copy(alpha = CHIP_SCRIM))
-            .padding(horizontal = 4.dp, vertical = 1.dp),
+            .padding(horizontal = if (compact) 3.dp else 4.dp, vertical = if (compact) 0.dp else 1.dp),
     )
 }
+
+private val COMPACT_CHIP_TEXT = 9.sp
+private val COMPACT_CHIP_LINE = 11.sp
 
 private val SPOILER_BLUR = 28.dp
 private const val PLACEHOLDER_GLYPH_FRACTION = 0.4f

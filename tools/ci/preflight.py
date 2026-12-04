@@ -153,8 +153,19 @@ PYTHON_TEST_GLOBS = [
 ]
 
 
+def skipped_in_scans(relative: pathlib.PurePath) -> bool:
+    return any(part == "build" or part.startswith(".") for part in relative.parts)
+
+
 def discover_python_tests(root: pathlib.Path) -> list:
-    return sorted({p for pattern in PYTHON_TEST_GLOBS for p in root.glob(pattern) if p.is_file()})
+    return sorted(
+        {
+            p
+            for pattern in PYTHON_TEST_GLOBS
+            for p in root.glob(pattern)
+            if p.is_file() and not skipped_in_scans(p.relative_to(root))
+        }
+    )
 
 
 CONFLICT_OPEN = re.compile(r"^<{7}(?: |$)")
@@ -407,7 +418,7 @@ def check_text_wraps_instead_of_truncating() -> int:
         # Generated output, and `.claude/worktrees` — a stale worktree is a snapshot of code that
         # was already reviewed under its own commit, and failing the gate on it would make this
         # check a nuisance rather than a guard.
-        if any(part == "build" or part.startswith(".") for part in rel.parts):
+        if skipped_in_scans(rel):
             continue
         rel = str(rel)
         body = code_only(path.read_text())

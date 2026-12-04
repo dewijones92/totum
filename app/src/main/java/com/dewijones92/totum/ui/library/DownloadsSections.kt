@@ -25,10 +25,12 @@ import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.MediaThumbnail
-import com.dewijones92.totum.ui.common.face
+import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.retryWait
 import com.dewijones92.totum.ui.common.rowCard
+import com.dewijones92.totum.ui.common.rowFace
 
 class Sections(
     val current: DownloadsSection? = null,
@@ -246,14 +248,16 @@ private const val MS_PER_S = 1_000L
 
 @Composable
 internal fun DownloadCardHeader(item: MediaItem, trailing: @Composable RowScope.() -> Unit = {}) {
-    val face = item.face()
+    val face = item.rowFace()
     Row(verticalAlignment = Alignment.CenterVertically) {
         MediaThumbnail(
             url = item.thumbnailUrl,
             contentDescription = null,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.size(DOWNLOAD_THUMB_WIDTH, DOWNLOAD_THUMB_HEIGHT),
+            durationLabel = item.lengthChipLabel(face),
             blurred = face.blurThumbnail,
+            lengthChip = LengthChipStyle.Compact,
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(face.title, style = MaterialTheme.typography.bodyMedium)
