@@ -146,11 +146,11 @@ class EngineDownloadStrategyTest {
     }
 
     @Test
-    fun `a throwing engine leaves no work directory behind`() = runTest {
+    fun `a throwing engine keeps the work directory so the retry resumes from the bytes held`() = runTest {
         EngineDownloadStrategy(ThrowingEngine(noSuchTempDir))
             .download(videoItem(), temp.newFile("w.media"), audioOnly = false).toList()
 
-        assertFalse(temp.root.resolve("w.part").exists())
+        assertTrue(temp.root.resolve("w.part").isDirectory)
     }
 
     @Test

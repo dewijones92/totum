@@ -29,7 +29,7 @@ updated: 2026-12-04
 > <path>` in the report says how often Android does it), a `PyException` is turned into the bridge's failure value by one
 > wrapper, and `EngineDownloadStrategy` ends any download whose engine throws as
 > `❌ The downloader hit an internal error and stopped this download (<Class>: <message>)`, which is not a permanent or refused
-> failure and so is retried. See the amendment to [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
+> failure and so is retried, and the bytes fetched so far are kept for that retry ([ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)). See the amendment to [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md).
 > Tests: `TempDirTest` (python), `FaultSafeBridgeTest`, `BridgeFaultTest`, `EngineDownloadStrategyTest`. At Dewi's scale (509
 > downloads, the queue auto-downloading) this path is hit most often, so a transient fault now costs one retry, not the app.
 

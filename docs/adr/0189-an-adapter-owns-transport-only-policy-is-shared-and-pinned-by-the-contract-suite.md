@@ -148,7 +148,10 @@ any time, and on Android nothing else (`/tmp`, the working directory) is usable.
 3. **The consumer never trusts an engine not to throw.** `EngineDownloadStrategy` ends the download with
    `DownloadState.Failed("❌ The downloader hit an internal error and stopped this download (<Class>: <message>)")` for
    any exception from `engine.download` (not a cancellation), and logs it. The text names none of the words
-   `isPermanent` or `isRefusal` match, so the transient-retry path tries it again.
+   `isPermanent` or `isRefusal` match, so the transient-retry path tries it again. A throwing engine keeps the work
+   directory, so that retry resumes from the bytes already fetched
+   ([ADR 212](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)); the
+   directory is only dropped for a permanent or out-of-space failure, a success, a cancel or when it is stale.
 
 `YtDlpEngineContract` is not extended: its engines are real, and no request makes a real engine raise a Python error
 on demand. The guard is a unit test at each layer instead: `TempDirTest` (the bridge, seen failing with the report's own
