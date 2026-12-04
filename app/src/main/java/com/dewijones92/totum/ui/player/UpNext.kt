@@ -39,15 +39,17 @@ import com.dewijones92.totum.queue.SkipWhy
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ItemActionSheet
+import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.NoFilterMatches
 import com.dewijones92.totum.ui.common.QueuedRowActions
 import com.dewijones92.totum.ui.common.SwitchListeningButton
-import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.filter
+import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rememberListFilter
+import com.dewijones92.totum.ui.common.rowFace
 
 /** The up-next queue: a titled list, tap an entry to jump to it, long-press for its menu, X to remove it. */
 @Composable
@@ -118,7 +120,7 @@ private fun UpNextRow(
     onRemove: () -> Unit,
 ) {
     val item = queued.item.item
-    val face = item.face()
+    val face = item.rowFace()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -134,7 +136,9 @@ private fun UpNextRow(
             contentDescription = null,
             modifier = Modifier.size(width = UP_NEXT_THUMB_WIDTH, height = UP_NEXT_THUMB_HEIGHT),
             shape = MaterialTheme.shapes.small,
+            durationLabel = item.lengthChipLabel(face),
             blurred = face.blurThumbnail,
+            lengthChip = LengthChipStyle.Compact,
         )
         Column(
             modifier = Modifier

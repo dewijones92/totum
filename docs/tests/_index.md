@@ -1425,5 +1425,13 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   `RssParserTest` (every `itunes:duration` format: seconds, `MM:SS`, `HH:MM:SS`, a decimal, padded; `0`, empty and prose are none).
 - **Seen on the emulator** (signed in, rows seeded with no length): the repairer filled the near-window rows, the back-fill filled
   a row 100 places away, one ask each, and the Queue drew the lengths (ADR 211, Evidence).
+- **Compact thumbnails** (4 Dec 2026, amended ADR 211): `:app` instrumented `CompactThumbnailLengthTest` (12), one group per
+  surface that draws a small thumbnail: the Downloads card header, Up next, the mini player, a pinned item card and the Targets
+  now-playing bar. Each asserts the chip text on a video with a length, a length learned by the back-fill (cards and Up next), and
+  **no chip when the spoiler shield is on** (and none for a live stream on the mini player). **Seen red first** against the old code:
+  the says-length case of every surface failed with `could not find any node ... '14:48'`, and the two back-fill cases with a
+  `ComposeTimeoutException` after 10000 ms. The shielded and live cases pass on the old code too (no chip existed to hide), so they
+  guard the new chip rather than prove a fix; the live mini player case did fail once on the new code until `PlaybackState.lengthChipLabel`
+  honoured `live`. Run with `am instrument -e class com.dewijones92.totum.ui.CompactThumbnailLengthTest` on the emulator (hard stop 1).
 - **Not covered:** `rowFace()` and `shownLength` (Compose; looked at on the emulator only), New uploads and Carry on rows with no
   length, and the phone itself.

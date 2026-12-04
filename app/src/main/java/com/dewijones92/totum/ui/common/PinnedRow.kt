@@ -89,6 +89,8 @@ private fun PinCard(pin: Pin, pins: PinActions, inRecent: Boolean) {
     var menu by remember { mutableStateOf(false) }
     Box {
         val shownTitle = pin.titleThrough(LocalItemShield.current)
+        val pinnedItem = remember(pin) { (pin as? Pin.Item)?.playable()?.item }
+        val lengthChip = pinnedItem?.let { it.lengthChipLabel(it.rowFace()) }
         Column(
             modifier = Modifier
                 .width(CARD_WIDTH)
@@ -103,6 +105,7 @@ private fun PinCard(pin: Pin, pins: PinActions, inRecent: Boolean) {
                 url = pin.artUrl?.let(HttpUrl::parse),
                 contentDescription = shownTitle,
                 modifier = Modifier.size(CARD_WIDTH),
+                durationLabel = lengthChip,
             )
             Text(
                 text = shownTitle,

@@ -42,7 +42,7 @@ import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.PlayProgressSliver
 import com.dewijones92.totum.ui.common.TrackedViewModel
-import com.dewijones92.totum.ui.common.durationLabel
+import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.liveNow
 import com.dewijones92.totum.ui.common.rowFace
 import kotlinx.coroutines.flow.SharingStarted
@@ -126,7 +126,7 @@ private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
             url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
             contentDescription = face.title,
             modifier = Modifier.size(width = CARD_WIDTH, height = CARD_HEIGHT),
-            durationLabel = durationLabel(face).takeUnless { live },
+            durationLabel = item.lengthChipLabel(face),
             blurred = face.blurThumbnail,
         )
         if (!live) PlayProgressSliver(entry.progress, Modifier.width(CARD_WIDTH))

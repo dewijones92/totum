@@ -44,7 +44,10 @@ import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.ArtworkWithBadge
 import com.dewijones92.totum.ui.common.NowPlayingBarFrame
 import com.dewijones92.totum.ui.common.dockColor
-import com.dewijones92.totum.ui.common.face
+import com.dewijones92.totum.ui.common.formatClock
+import com.dewijones92.totum.ui.common.lengthChipLabel
+import com.dewijones92.totum.ui.common.rowFace
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun TargetNowPlayingBar(
@@ -57,8 +60,10 @@ internal fun TargetNowPlayingBar(
     val colour = remote.colour
     val id = state.target.id
     val item = state.current?.toQueueEntry()?.item?.item
-    val face = item?.face()
+    val face = item?.rowFace()
     val duration = state.shownLengthMs
+    val itemChip = if (item != null && face != null) item.lengthChipLabel(face) else null
+    val lengthChip = itemChip ?: duration?.takeUnless { face?.shielded == true }?.milliseconds?.let(::formatClock)
     Surface(
         shape = RoundedCornerShape(BAR_CORNER),
         color = colour.copy(alpha = BAR_TINT).compositeOver(dockColor()),
@@ -73,6 +78,7 @@ internal fun TargetNowPlayingBar(
                     playing = state.playing,
                     glyph = state.target.kind.icon(),
                     blurred = face?.blurThumbnail == true,
+                    durationLabel = lengthChip,
                 )
             },
             text = { text ->

@@ -291,7 +291,7 @@ private fun ThumbnailWithProgress(item: MediaItem, face: ItemFace, playState: Pl
                 url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
                 contentDescription = face.title,
                 modifier = Modifier.size(width = THUMBNAIL_WIDTH, height = THUMBNAIL_HEIGHT),
-                durationLabel = durationLabel(face).takeUnless { live },
+                durationLabel = item.lengthChipLabel(face),
                 blurred = face.blurThumbnail,
             )
             if (playState == PlayState.Unplayed) UnplayedDot(Modifier.align(Alignment.TopStart).padding(6.dp))

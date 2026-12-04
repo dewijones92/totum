@@ -123,6 +123,7 @@ class CompactThumbnailLengthTest {
         shown { DownloadCardHeader(item("dl000000001", lengthSeconds = 888)) }
 
         compose.onNodeWithText("14:48").assertExists()
+        TestShots.take("compact-length-downloads-card")
     }
 
     @Test
@@ -142,12 +143,17 @@ class CompactThumbnailLengthTest {
     @Test
     fun anUpNextThumbnailSaysTheVideosLength() {
         container.playbackQueue.playAll(
-            listOf(playable(item("first000001")), playable(item("up000000001", 888)), playable(item("up000000002", 185))),
+            listOf(
+                playable(item("first000001")),
+                playable(item("up000000001", 888)),
+                playable(item("up000000002", 185))
+            ),
         )
         shown { UpNextContent() }
 
         compose.onNodeWithText("14:48").assertExists()
         compose.onNodeWithText("3:05").assertExists()
+        TestShots.take("compact-length-up-next")
     }
 
     @Test
@@ -171,6 +177,7 @@ class CompactThumbnailLengthTest {
         shown { MiniPlayerBar(playing(durationMs = 888_000), onTogglePlayPause = {}, onExpand = {}) }
 
         compose.onNodeWithText("14:48").assertExists()
+        TestShots.take("compact-length-mini-player")
     }
 
     @Test
@@ -193,6 +200,7 @@ class CompactThumbnailLengthTest {
         shown { PinsRow(pin) }
 
         compose.onNodeWithText("14:48").assertExists()
+        TestShots.take("compact-length-pinned-card")
     }
 
     @Test
@@ -230,6 +238,7 @@ class CompactThumbnailLengthTest {
         shown { TargetNowPlayingBar(repo, SelectedRemote(tv, Color.Cyan), onOpen = {}) }
 
         compose.onNodeWithText("14:48").assertExists()
+        TestShots.take("compact-length-target-bar")
     }
 
     @Composable

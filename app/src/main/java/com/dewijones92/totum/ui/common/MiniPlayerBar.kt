@@ -212,6 +212,7 @@ private fun ArtworkWithPillarBadge(state: PlaybackState) {
         url = state.artworkUrl?.let(HttpUrl::parse),
         playing = state.isPlaying,
         glyph = shownAs(state.itemId, state.kind, state.contentKind).icon,
+        durationLabel = state.lengthChipLabel(),
     )
 }
 
@@ -222,6 +223,7 @@ internal fun ArtworkWithBadge(
     glyph: ImageVector,
     modifier: Modifier = Modifier,
     blurred: Boolean = false,
+    durationLabel: String? = null,
 ) {
     Box(modifier) {
         MediaThumbnail(
@@ -229,7 +231,9 @@ internal fun ArtworkWithBadge(
             contentDescription = null,
             modifier = Modifier.size(ARTWORK),
             shape = RoundedCornerShape(12.dp),
+            durationLabel = durationLabel,
             blurred = blurred,
+            lengthChip = LengthChipStyle.CompactAtTopStart,
         )
         Box(
             modifier = Modifier
