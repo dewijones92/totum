@@ -193,10 +193,11 @@ shorts reel — shown only when there is actually a copy on disk. That also give
 whose trailing slot is the drag handle, so its rows previously had no delete at all.
 
 Deliberately **no confirmation**. Clearing space means working down a list, a confirm per item is
-exactly the friction that stops that, and a download is re-fetchable. The **Library** row carries
-each copy's size, which is what makes that list worth working down — and the Library is where
-clearing space actually happens. Worth knowing that the other surfaces do not show a size, so the
-argument is strongest exactly where it is used.
+exactly the friction that stops that, and a download is re-fetchable. Every row's copy line carries
+the copy's size (`📱 Sound · 9.4 MB`, ADR 209), which is what makes the Library worth working down —
+and the Library is where clearing space actually happens. (This paragraph said the other surfaces
+showed no size and that the Library had its own `💾` size line; both stopped being true on 2026-12-04:
+the copy line is the one place a size is written, on every list.)
 
 ### The sheet had already outgrown a short screen
 

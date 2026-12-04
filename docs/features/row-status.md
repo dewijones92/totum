@@ -168,3 +168,7 @@ Under the icon row every row carries one line per copy, from the one seam `itemC
 and never a height; a height or size that is not known is left out. The Pi's own running, waiting or failed job still
 shows its words beside a phone copy (`homeTransferShown`; it used to be hidden); a DONE job is the 🏠 line instead of the
 old "✅ On Phone and Pi". The size is one `File.length()` on the IO dispatcher for a composed row only. Tests: `ItemCopiesTest`.
+
+A copy's size is written once, in its copy line, in every list. The Library's Downloads row used to add its own
+`💾 9.4 MB` fact under `📱 Sound · 9.4 MB`; it is gone (ADR 209, amended 2026-12-04), and a size that is not known is
+left out rather than shown as `0 B`. Test: `AFinishedDownloadSaysItsSizeOnceTest`.
