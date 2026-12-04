@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
+import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
@@ -97,6 +98,21 @@ class TargetsRepositoryTest {
     private val playedHere = mutableListOf<Replayed>()
     private val playOn = InMemoryPlayOn()
     private var unmetered = true
+
+    private class FakePhoneFiles : PhoneFileSharing {
+        var onHome: Boolean? = true
+        var address: String? = "http://192.168.1.20:8890/p/0123456789abcdef/media.mp4"
+        val shared = mutableListOf<String>()
+
+        override suspend fun onHomeWifi(): Boolean? = onHome
+
+        override suspend fun share(path: String): String? {
+            shared += path
+            return address
+        }
+    }
+
+    private val phoneFiles = FakePhoneFiles()
     private val repository = TargetsRepository(
         api,
         { Requester("me", "My phone") },
@@ -110,6 +126,7 @@ class TargetsRepositoryTest {
         unmetered = { unmetered },
         resumePointMs = { id -> resumePoints[id.value] },
         handOver = { item -> HandedResolve(item.item.id.value, "stored-lookup") },
+        phoneFiles = phoneFiles,
     )
     private val resumePoints = mutableMapOf<String, Long>()
     private var fade = 20.seconds
@@ -276,23 +293,99 @@ class TargetsRepositoryTest {
         assertNull(api.queued.single().second.startAtMs)
     }
 
-    @Test
-    fun `a file on this phone is never sent to a selected target, which cannot reach it`() = runTest {
+    private val phoneVideo = PhoneMediaEntry(
+        kind = PhoneMediaKind.VIDEO,
+        key = PhoneMediaIds.keyOf("42", "/storage/emulated/0/Movies/a.mp4"),
+        title = "a",
+        path = "/storage/emulated/0/Movies/a.mp4",
+        uri = "content://media/external/video/media/42",
+    ).toPlayableOrNull()!!
+
+    private suspend fun selectTv() {
         api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
         repository.refresh("test")
         repository.select("lg-tv")
-        val onPhone = PhoneMediaEntry(
-            kind = PhoneMediaKind.VIDEO,
-            key = PhoneMediaIds.keyOf("42", "/storage/emulated/0/Movies/a.mp4"),
-            title = "a",
-            path = "/storage/emulated/0/Movies/a.mp4",
-            uri = "content://media/external/video/media/42",
-        ).toPlayableOrNull()!!
+    }
 
-        val taken = repository.take(listOf(item("a"), onPhone), QueueMode.PLAY, null, null)
+    @Test
+    fun `at home a file on this phone is sent to the selected target at its keyed address`() = runTest {
+        selectTv()
 
-        assertFalse(taken)
+        val taken = repository.take(listOf(item("a"), phoneVideo), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(taken)
+        val sent = api.queued.single().second.items
+        assertEquals(listOf("a", phoneVideo.item.id.value), sent.map { it.itemId })
+        assertEquals("http://192.168.1.20:8890/p/0123456789abcdef/media.mp4", sent.last().mediaUrl)
+        assertEquals(listOf("/storage/emulated/0/Movies/a.mp4"), phoneFiles.shared)
+        assertTrue(playedHere.isEmpty())
+    }
+
+    @Test
+    fun `away from home a file on this phone is refused with the one home Wi-Fi line and plays here`() = runTest {
+        selectTv()
+        phoneFiles.onHome = false
+
+        val taken = repository.take(listOf(phoneVideo), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(taken)
         assertTrue(api.queued.isEmpty())
+        assertTrue(phoneFiles.shared.isEmpty())
+        assertEquals(listOf(Replayed(listOf(phoneVideo.item.id.value), QueueMode.PLAY)), playedHere)
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, end.why.contains("📱 Only while this phone is on your home Wi-Fi"))
+    }
+
+    @Test
+    fun `a file on this phone is sent when the home address has not been learned yet, and says so`() = runTest {
+        selectTv()
+        phoneFiles.onHome = null
+
+        repository.take(listOf(phoneVideo), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertEquals(1, api.queued.size)
+        assertEquals(1, phoneFiles.shared.size)
+    }
+
+    @Test
+    fun `a file this phone could not share is not sent and plays here with the reason`() = runTest {
+        selectTv()
+        phoneFiles.address = null
+
+        repository.take(listOf(phoneVideo), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertTrue(api.queued.isEmpty())
+        assertEquals(1, playedHere.size)
+        val end = ended.single().end as OperationEnd.Failed
+        assertTrue(end.why, end.why.contains("could not be shared"))
+    }
+
+    @Test
+    fun `playing only on a device refuses a phone file away from home without falling back to the phone`() = runTest {
+        selectTv()
+        phoneFiles.onHome = false
+
+        val answer = repository.playOnly("lg-tv", listOf(phoneVideo), null, "a test")
+
+        assertEquals(HomeAnswer.No(PhoneFiles.HOME_WIFI_ONLY, 412), answer)
+        assertTrue(api.queued.isEmpty())
+        assertTrue(playedHere.isEmpty())
+    }
+
+    @Test
+    fun `items that are not files on this phone never ask the phone to share anything`() = runTest {
+        selectTv()
+        phoneFiles.onHome = false
+
+        repository.take(listOf(item("a")), QueueMode.PLAY, null, null)
+        scope.advanceUntilIdle()
+
+        assertEquals(1, api.queued.size)
+        assertTrue(phoneFiles.shared.isEmpty())
     }
 
     @Test

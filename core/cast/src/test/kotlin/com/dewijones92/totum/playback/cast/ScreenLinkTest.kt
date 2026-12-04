@@ -68,6 +68,23 @@ class ScreenLinkTest {
     }
 
     @Test
+    fun `a picture on another machine is marked direct so the page fetches it from there, not its own origin`() {
+        get("/screen/hello?key=k3y&name=PC&id=pc1")
+
+        link.send("pc1", showPictureCommand("http://192.168.1.20:8765/p/ab12cd/picture.jpg", "Beach", direct = true))
+        val direct = get("/screen/poll?key=k3y&id=pc1&after=0").text()
+        assertTrue(direct, direct.contains(""""direct":true"""))
+        assertFalse(showPictureCommand("http://phone/p/a/picture.jpg", "Beach").contains("direct"))
+    }
+
+    @Test
+    fun `the page uses the whole address when a picture is direct`() {
+        val page = String(ScreenPage.bundled())
+
+        assertTrue(page.contains("command.direct ? command.url : location.origin + given.pathname + given.search"))
+    }
+
+    @Test
     fun `a state report reaches the player`() {
         get("/screen/hello?key=k3y&name=PC&id=pc1")
 

@@ -59,6 +59,19 @@ class BrowserControlTest {
     }
 
     @Test
+    fun `a photo reaches the page as a show command with its own address, and no load is waited on`() {
+        control.load("http://192.168.1.20:8890/p/0123456789abcdef/media.jpg", "image/jpeg", "Beach", 0)
+
+        val sent = commands()
+        assertTrue(sent, sent.contains("\"do\":\"show\""))
+        assertTrue(sent, sent.contains("\"url\":\"http://192.168.1.20:8890/p/0123456789abcdef/media.jpg\""))
+        assertTrue(sent, sent.contains("\"direct\":true"))
+        assertTrue(sent, sent.contains("\"title\":\"Beach\""))
+        assertFalse(sent, sent.contains("\"do\":\"load\""))
+        assertTrue(control.showsStills)
+    }
+
+    @Test
     fun `the page's reports are the player's reading, and a paused or buffering page is not moving`() {
         control.load("http://pi:8771/c/ab/manifest.mpd", "application/dash+xml", "A", 0)
 

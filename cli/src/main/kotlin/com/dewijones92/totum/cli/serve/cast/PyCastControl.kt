@@ -10,6 +10,8 @@ import java.io.BufferedWriter
 import java.io.IOException
 import kotlin.concurrent.thread
 
+private const val CHROMECAST_KIND = "Chromecast"
+
 @Suppress("TooManyFunctions")
 internal class PyCastControl(
     private val host: String,
@@ -19,7 +21,7 @@ internal class PyCastControl(
     private val clock: () -> Long = System::currentTimeMillis,
     private val stateFile: java.io.File? = null,
     override val format: CastFormat = CastFormat.DASH,
-    private val kind: String = "Chromecast",
+    private val kind: String = CHROMECAST_KIND,
     override val keepsAddressesPrivate: Boolean = false,
 ) : CastControl {
 
@@ -57,6 +59,8 @@ internal class PyCastControl(
         private set
 
     override val showsPictures: Boolean get() = pictures
+
+    override val showsStills: Boolean get() = kind == CHROMECAST_KIND
 
     @Synchronized
     private fun session(): BufferedWriter? {

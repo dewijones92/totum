@@ -157,6 +157,18 @@ class SoundFilesTest {
     }
 
     @Test
+    fun `a phone file sent at its keyed address is no file on the Pi, so it is fetched from that address`() {
+        val sent = fileItem("/storage/emulated/0/Movies/a.mp4") {
+            PlayHandle.Podcast(
+                localPath = it,
+                audioUrl = HttpUrl.of("http://192.168.1.20:8890/p/0123456789abcdef/media.mp4")
+            )
+        }
+
+        assertEquals(FileAnswer.NotAFile, files.resolve(sent))
+    }
+
+    @Test
     fun `a root that does not exist refuses everything`() {
         val none = SoundFiles(File(root, "not-there"))
 

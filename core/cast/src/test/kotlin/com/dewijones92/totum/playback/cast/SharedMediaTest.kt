@@ -1,0 +1,180 @@
+package com.dewijones92.totum.playback.cast
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.ServerSocket
+import java.net.URL
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicLong
+
+class SharedMediaTest {
+
+    private val port = ServerSocket(0).use { it.localPort }
+    private val host = FakeCastHost("http://phone:$port")
+    private val dir = Files.createTempDirectory("shared-media").toFile()
+    private val clock = AtomicLong(1_000_000L)
+    private val ticks = mutableListOf<Pair<Long, () -> Unit>>()
+    private val server = CastStreamServer(
+        engines = { FakeAudioEngine() },
+        skipSilence = { false },
+        host = host,
+        tvs = FakeCastTv(),
+        tools = null,
+        port = port,
+        later = { delay, run -> ticks += delay to run },
+        now = clock::get,
+    )
+
+    @After
+    fun tidy() {
+        server.stopAll()
+    }
+
+    private fun media(name: String, size: Int = 200): File =
+        File(dir, name).apply { writeBytes(ByteArray(size) { (it % 251).toByte() }) }
+
+    private class Fetched(val status: Int, val type: String?, val body: ByteArray, val contentRange: String?)
+
+    private fun fetch(url: String, range: String? = null): Fetched {
+        val local = url.replace("http://phone:$port", "http://127.0.0.1:$port")
+        val connection = URL(local).openConnection() as HttpURLConnection
+        range?.let { connection.setRequestProperty("Range", it) }
+        val status = connection.responseCode
+        val stream = if (status >= HTTP_ERROR) connection.errorStream else connection.inputStream
+        return Fetched(
+            status,
+            connection.contentType,
+            stream?.use { it.readBytes() } ?: ByteArray(0),
+            connection.getHeaderField("Content-Range"),
+        )
+    }
+
+    @Test
+    fun `a video on the phone is served at a keyed address that keeps its file type in the name`() {
+        val file = media("Holiday 2026.MP4")
+
+        val url = server.shareMedia(file)!!
+
+        assertTrue(url, Regex("""http://phone:$port/p/[0-9a-f]{16}/media\.mp4""").matches(url))
+        assertFalse("the key belongs in the path, never a query", url.contains('?'))
+        val got = fetch(url)
+        assertEquals(200, got.status)
+        assertEquals("video/mp4", got.type)
+        assertEquals(file.readBytes().toList(), got.body.toList())
+    }
+
+    @Test
+    fun `a song is served as audio and a range answers exactly those bytes`() {
+        val file = media("track.m4a")
+
+        val got = fetch(server.shareMedia(file)!!, range = "bytes=10-19")
+
+        assertEquals(206, got.status)
+        assertEquals("audio/mp4", got.type)
+        assertEquals("bytes 10-19/200", got.contentRange)
+        assertEquals(file.readBytes().copyOfRange(10, 20).toList(), got.body.toList())
+    }
+
+    @Test
+    fun `a file with no known type is still served so the Pi can read its bytes`() {
+        val got = fetch(server.shareMedia(media("recording"))!!)
+
+        assertEquals(200, got.status)
+        assertEquals("application/octet-stream", got.type)
+    }
+
+    @Test
+    fun `sharing the same file twice gives the same address and keeps one entry`() {
+        val file = media("again.mp3")
+
+        val first = server.shareMedia(file)!!
+        val second = server.shareMedia(file)!!
+
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `a missing file or no address means nothing is shared`() {
+        assertNull(server.shareMedia(File(dir, "gone.mp4")))
+        host.base = null
+        assertNull(server.shareMedia(media("x.mp4")))
+    }
+
+    @Test
+    fun `a link nobody was given, or one that left the path, answers not found`() {
+        server.shareMedia(media("a.mp4"))
+
+        assertEquals(404, fetch("http://phone:$port/p/ffffffffffffffff/media.mp4").status)
+        assertEquals(404, fetch("http://phone:$port/p/../../etc/passwd").status)
+    }
+
+    @Test
+    fun `a link stops working six hours after it was last used and not before`() {
+        val url = server.shareMedia(media("long.mp4"))!!
+
+        clock.addAndGet(SharedFiles.LINK_LIFETIME_MS - 1)
+        assertEquals(200, fetch(url).status)
+        clock.addAndGet(SharedFiles.LINK_LIFETIME_MS - 1)
+        assertEquals("using it renewed it", 200, fetch(url).status)
+        clock.addAndGet(SharedFiles.LINK_LIFETIME_MS + 1)
+        assertEquals(404, fetch(url).status)
+    }
+
+    @Test
+    fun `no more than five hundred and twelve media links are kept, the least recently used going first`() {
+        val urls = (1..513).map { server.shareMedia(media("m$it.mp3", size = 8))!! }
+
+        assertEquals(404, fetch(urls.first()).status)
+        assertEquals(200, fetch(urls.last()).status)
+        assertEquals(200, fetch(urls[1]).status)
+    }
+
+    @Test
+    fun `media links and picture links are limited separately`() {
+        val pictureUrls = (1..16).map { server.sharePicture(media("p$it.jpg", size = 8))!! }
+        (1..20).forEach { server.shareMedia(media("s$it.mp3", size = 8)) }
+
+        assertEquals(200, fetch(pictureUrls.first()).status)
+    }
+
+    @Test
+    fun `the phone is held awake while a shared file is fetched and let go once nobody asks for ten minutes`() {
+        val url = server.shareMedia(media("film.mp4"))!!
+        assertEquals(listOf(true), host.holds)
+
+        fetch(url)
+        assertEquals("a fetch while held takes no second lock", listOf(true), host.holds)
+
+        clock.addAndGet(CastStreamServer.FILES_QUIET_MS - 1)
+        ticks.removeLast().second()
+        assertEquals(listOf(true), host.holds)
+
+        clock.addAndGet(2)
+        ticks.removeLast().second()
+        assertEquals(listOf(true, false), host.holds)
+    }
+
+    @Test
+    fun `a fetch after the locks were let go takes them again`() {
+        val url = server.shareMedia(media("film.mp4"))!!
+        clock.addAndGet(CastStreamServer.FILES_QUIET_MS + 1)
+        ticks.removeLast().second()
+        assertEquals(listOf(true, false), host.holds)
+
+        assertEquals(200, fetch(url).status)
+
+        assertEquals(listOf(true, false, true), host.holds)
+        assertNotNull(ticks.lastOrNull())
+    }
+
+    private companion object {
+        const val HTTP_ERROR = 400
+    }
+}

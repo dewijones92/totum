@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.cast.control.CastReading
 import com.dewijones92.totum.playback.cast.loadCommand
 import com.dewijones92.totum.playback.cast.reportIsCurrent
 import com.dewijones92.totum.playback.cast.screenProfile
+import com.dewijones92.totum.playback.cast.showPictureCommand
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -151,6 +152,8 @@ internal class BrowserControl(
 
     override val keepsAddressesPrivate: Boolean get() = true
 
+    override val showsStills: Boolean get() = true
+
     private class Wanted(val url: String, val title: String, val startAtMs: Long)
 
     init {
@@ -162,6 +165,12 @@ internal class BrowserControl(
         loads++
         stale.current()
         latest = null
+        if (contentType.startsWith("image/")) {
+            wanted = null
+            Diag.log(TAG, "$screenId: load $loads of the photo \"$title\" ($contentType), shown from its own address")
+            screens.send(screenId, showPictureCommand(url, title, direct = true))
+            return
+        }
         wanted = Wanted(url, title, startAtMs)
         Diag.log(TAG, "$screenId: load $loads of \"$title\" from ${startAtMs}ms ($contentType)")
         sendLoad()

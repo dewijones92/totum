@@ -122,6 +122,7 @@ internal class FirstReachableControl(
 
     override val format: CastFormat get() = current.format
     override val showsPictures: Boolean get() = current.showsPictures
+    override val showsStills: Boolean get() = current.showsStills
     override val keepsAddressesPrivate: Boolean get() = current.keepsAddressesPrivate
     override val model: String? get() = current.model
     override val screen: CastScreen? get() = current.screen

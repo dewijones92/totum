@@ -117,6 +117,7 @@ internal class FakeCastControl : CastControl {
     override var model: String? = "webOS"
     override var keepsAddressesPrivate: Boolean = false
     override var showsPictures: Boolean = true
+    override var showsStills: Boolean = false
     override var captionTracks: List<CastTrack> = emptyList()
     override var activeCaption: Int? = null
     override var onTracks: () -> Unit = {}

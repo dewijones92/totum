@@ -67,7 +67,12 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     val tab = PhoneTab.valueOf(tabName)
     var viewing by remember { mutableStateOf<PhotoViewing?>(null) }
     val screens = remember(container) {
-        PhotoScreens(container.playbackController, container.phoneMedia.screenPictures, container.operations)
+        PhotoScreens(
+            container.playbackController,
+            container.phoneMedia.screenPictures,
+            container.operations,
+            container.targets,
+        )
     }
     val context = LocalContext.current
     val ask = {

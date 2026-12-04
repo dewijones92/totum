@@ -353,6 +353,7 @@ import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
+import com.dewijones92.totum.targets.HomeWifiPhoneFiles
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
@@ -1042,6 +1043,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             unmetered = { !networkStatus.isMetered() },
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
+            phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
         )
     }
 

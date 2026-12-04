@@ -333,8 +333,8 @@ public fun loadCommand(it: ScreenLoad): String =
         """"rate":${it.rate},"title":${quoted(it.title)},"subs":${it.subs?.let(::quoted)}""" +
         """${if (it.stream.direct) ""","direct":true""" else ""}}"""
 
-public fun showPictureCommand(url: String, title: String): String =
-    """{"do":"show","url":${quoted(url)},"title":${quoted(title)}}"""
+public fun showPictureCommand(url: String, title: String, direct: Boolean = false): String =
+    """{"do":"show","url":${quoted(url)},"title":${quoted(title)}${if (direct) ""","direct":true""" else ""}}"""
 
 public fun quoted(text: String): String = buildString {
     append('"')

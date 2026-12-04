@@ -5,6 +5,7 @@ import com.dewijones92.totum.cli.serve.targets.PlayRequest
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.domain.toStillOrNull
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.playback.cast.CastFormat
 import com.dewijones92.totum.playback.cast.CastItem
@@ -37,7 +38,8 @@ class ChromecastPlayerTest {
         sound: SoundSettings = SoundSettings(),
         picture: Boolean = false,
         startAtMs: Long = 0,
-    ) = PlayRequest(url, "10.0.0.5", sound, startAtMs, picture, "Talk")
+        still: Boolean = false,
+    ) = PlayRequest(url, "10.0.0.5", sound, startAtMs, picture, "Talk", still = still)
 
     @Test
     fun `an item is loaded as the manifest the phone would build, at its own place, and the volume is left alone`() {
@@ -49,6 +51,44 @@ class ChromecastPlayerTest {
         assertEquals("Talk", load.title)
         assertEquals(9_000L, load.startAtMs)
         assertEquals(listOf("stop"), control.calls)
+    }
+
+    @Test
+    fun `a photo is loaded as it comes, as an image, with no manifest and no start place`() {
+        control.showsStills = true
+
+        player().play(
+            request(
+                url = "http://192.168.1.20:8890/p/0123456789abcdef/media.jpg",
+                picture = true,
+                startAtMs = 9_000,
+                still = true
+            )
+        )
+
+        val load = control.loads.single()
+        assertEquals("http://192.168.1.20:8890/p/0123456789abcdef/media.jpg", load.url)
+        assertEquals("image/jpeg", load.type)
+        assertEquals(0L, load.startAtMs)
+    }
+
+    @Test
+    fun `a device that cannot show a photo refuses one with a reason, and takes a song as usual`() {
+        control.showsStills = false
+        val p = player()
+        val photo = checkNotNull(
+            com.dewijones92.totum.domain.PhoneMediaEntry(
+                com.dewijones92.totum.domain.PhoneMediaKind.PHOTO,
+                com.dewijones92.totum.domain.PhoneMediaIds.keyOf("3", "/DCIM/c.jpg"),
+                "c",
+                "/DCIM/c.jpg",
+                "content://x",
+            ).toStillOrNull("/cache/c.jpg"),
+        )
+
+        assertEquals(com.dewijones92.totum.data.targets.StillPictures.NO_STILLS, p.refuses(photo))
+        control.showsStills = true
+        assertNull(p.refuses(photo))
     }
 
     @Test

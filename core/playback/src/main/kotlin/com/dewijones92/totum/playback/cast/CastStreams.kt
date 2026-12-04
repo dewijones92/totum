@@ -74,6 +74,8 @@ internal class CastStreams(
 
     fun sharePicture(file: File): String? = server.sharePicture(file)
 
+    fun shareMedia(file: File): String? = server.shareMedia(file)
+
     fun timelineFor(mediaId: String): CastTimeline? = server.timelineFor(mediaId)
 
     fun stepDown(mediaId: String): CastStep? = server.stepDown(mediaId)

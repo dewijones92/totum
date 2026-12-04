@@ -39,6 +39,7 @@ public interface CastControl {
     public val keepsAddressesPrivate: Boolean get() = false
     public val format: CastFormat get() = CastFormat.DASH
     public val showsPictures: Boolean get() = true
+    public val showsStills: Boolean get() = false
     public fun captions(trackId: Int?) {}
     public val captionTracks: List<CastTrack> get() = emptyList()
     public val activeCaption: Int? get() = null

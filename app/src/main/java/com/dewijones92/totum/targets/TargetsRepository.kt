@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
+import com.dewijones92.totum.data.targets.PhoneFiles
+import com.dewijones92.totum.data.targets.PhoneShare
 import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.QueueMode
@@ -25,7 +27,6 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -61,6 +62,7 @@ class TargetsRepository(
     private val unmetered: () -> Boolean = { true },
     private val resumePointMs: suspend (MediaItemId) -> Long? = { null },
     private val handOver: (PlayableItem) -> HandedResolve? = { null },
+    private val phoneFiles: PhoneFileSharing = PhoneFileSharing.NONE,
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
 ) : QueueDestination {
 
@@ -235,8 +237,43 @@ class TargetsRepository(
         }
     }
 
-    suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
+    private sealed interface Prepared {
+        data class Send(val request: TargetQueueRequest) : Prepared
+        data class Refuse(val reason: String) : Prepared
+    }
+
+    private suspend fun preparePhoneFiles(id: String, request: TargetQueueRequest): Prepared {
+        val files = request.items.count { PhoneFiles.localPathOf(it) != null }
+        if (files == 0) return Prepared.Send(request)
+        val label = targetOf(id)?.label ?: id
+        val onHomeWifi = phoneFiles.onHomeWifi()
+        Diag.log(
+            "targets",
+            "dewidebug $label: $files of ${request.items.size} item(s) are files on this phone; " +
+                "on the home Wi-Fi = ${onHomeWifi ?: "not known (no home address learned yet), so allowed"}",
+        )
+        if (onHomeWifi == false) {
+            Diag.warn("targets", "dewidebug $label: refusing $files phone file(s): this phone is not on the home Wi-Fi")
+            return Prepared.Refuse(PhoneFiles.HOME_WIFI_ONLY)
+        }
+        return when (val shared = PhoneFiles.share(request.items, phoneFiles::share)) {
+            is PhoneShare.Ready -> {
+                Diag.log("targets", "dewidebug $label: ${shared.shared} phone file(s) shared at a keyed home address")
+                Prepared.Send(request.copy(items = shared.items))
+            }
+            is PhoneShare.Refused -> {
+                Diag.warn("targets", "dewidebug $label: ${shared.itemId} could not be shared; nothing is sent")
+                Prepared.Refuse(shared.reason)
+            }
+        }
+    }
+
+    suspend fun queue(id: String, asked: TargetQueueRequest): HomeAnswer<TargetState> {
         val home = client ?: return HomeAnswer.No("❌ No home server set")
+        val request = when (val prepared = preparePhoneFiles(id, asked)) {
+            is Prepared.Send -> prepared.request
+            is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
+        }
         Diag.log(
             "targets",
             "sending to $id: ${request.mode} of ${request.items.size} " +
@@ -319,15 +356,6 @@ class TargetsRepository(
             return false
         }
         val label = targetOf(id)?.label ?: id
-        val onlyHere = items.filter { it.item.isOnThisPhone }
-        if (onlyHere.isNotEmpty()) {
-            Diag.log(
-                "targets",
-                "not redirecting ${items.size} item(s) to $label: ${onlyHere.size} are files on this phone " +
-                    "(${onlyHere.first().item.id.value}) that $label cannot reach, so they play on this phone",
-            )
-            return false
-        }
         val plays = live.value.firstOrNull { it.target.id == id }?.plays ?: TargetPlays.ANYTHING
         val refused = items.firstNotNullOfOrNull { item -> plays.refusal(item)?.let { item to it } }
         if (refused != null) {
@@ -404,6 +432,14 @@ class TargetsRepository(
         progress: Operations.Progress?,
     ): OperationEnd {
         val code = answer.httpCode
+        if (code == PHONE_FILES_REFUSED) {
+            return fallBack(
+                play,
+                answer.reason,
+                removeFromPi = false,
+                said = answer.reason
+            )
+        }
         if (code != null && code < SERVER_ERROR) return fallBack(play, describe(answer), removeFromPi = false)
         Diag.warn(
             "targets",
@@ -499,7 +535,12 @@ class TargetsRepository(
         return control(id, TargetControl(TargetAction.STOP))
     }
 
-    private suspend fun fallBack(play: Redirected, why: String, removeFromPi: Boolean): OperationEnd {
+    private suspend fun fallBack(
+        play: Redirected,
+        why: String,
+        removeFromPi: Boolean,
+        said: String? = null,
+    ): OperationEnd {
         Diag.warn(
             "targets",
             "${play.label} did not take ${play.mode} of ${play.items.size} ($why); " +
@@ -508,7 +549,10 @@ class TargetsRepository(
         playHere(play.items, play.mode, play.group, play.startAt)
         if (removeFromPi) removeSent(play)
         val plain = why.dropWhile { !it.isLetterOrDigit() }
-        return OperationEnd.Failed("⚠️ ${play.label} didn't take it ($plain). Playing on this phone instead.")
+        return OperationEnd.Failed(
+            said?.let { "$it. Playing on this phone instead." }
+                ?: "⚠️ ${play.label} didn't take it ($plain). Playing on this phone instead.",
+        )
     }
 
     private suspend fun removeSent(play: Redirected) {
@@ -650,6 +694,7 @@ class TargetsRepository(
         const val HOME_LOST_AFTER = 2
         const val CONFLICT = 409
         const val UNAUTHORIZED = 401
+        const val PHONE_FILES_REFUSED = 412
         const val SERVER_ERROR = 500
         const val START_POLL_MS = 500L
         const val START_WATCH_CAP_MS = 120_000L
