@@ -113,6 +113,29 @@ failures on a poor connection, retries that restarted from zero, and rows stuck 
 - **Diagnostics**: each pause, resume and give-up logs `dewidebug` lines with the cause, the bytes held and the attempts made
   with and without a network.
 
+### After the end-of-batch review (2026-12-04, ADR 212 amendment)
+
+Nine findings, each confirmed in the code first:
+
+- **Offline, the queue no longer parks itself row by row.** Every waiting row used to open its own network callback and the
+  system stops an app at about 100 of them. There is now one shared watch (`SharedConnectivity`), the auto-downloader holds
+  its lane for a row waiting on signal or Wi-Fi (so three rows wait, not the whole queue; they all go on when the signal
+  returns), allows at most eight rows in a timed-retry wait, and `applicationScope` logs an uncaught failure instead of dying.
+- **A download the app lost keeps its allowance while it moves bytes.** Only restarts that moved nothing count toward the two.
+- **The notification service lets go while everything is paused**, and stops itself when Android's dataSync time runs out.
+- **A copy from the Pi and a Trip Mode fetch wait for Wi-Fi through their retries** instead of retrying on mobile data
+  (`DownloadOrigin.WIFI_ONLY`).
+- **🔁 Download again fetches** (`DownloadManager.replace`, locked copies still ask first).
+- **The Library's Downloads list shows each copy's height** (`DownloadedMedia.height`), like every other list.
+- **Paused rows are called paused** in the queue summary ("⏸️ Waiting for signal · N paused") and in the shade, with the words
+  the row uses. The item page shows an in-flight or paused download's line (the same `TransferText`).
+- **"Trying again in 4 minutes" is now "🔁 Retrying at 14:32"**, so it does not go stale on screen.
+
+Tests: `ManyWaitingDownloadsShareOneWatchTest`, `AnOfflineQueueDoesNotParkEveryItemTest`,
+`ARestartedDownloadThatMadeProgressIsNotGivenUpOnTest`, `DownloadAgainAtAnotherHeightTest`,
+`AHomeCopyStopsRetryingOnMobileDataTest`, `DownloadNoticeTrackerTest`, `OfflineReadinessPausedTest`,
+`AFinishedCopyListedForTheLibraryKnowsItsHeightTest`, `ItemFactsTest`, instrumented `TransferTextTest`.
+
 ## Seeing what failed
 
 The Library listed finished downloads and in-flight ones. A failure simply vanished from the UI while

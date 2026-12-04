@@ -67,6 +67,21 @@ the same.
   once and no `💾 <size>` line exists; seen red against the old row at the `💾 5 MB` assertion), and `ItemCopiesTest`
   (unknown size, each copy's own size, no copy).
 
+## Amended 2026-12-04 (Batch C review): the Library row keeps the height, the item page shows a copy in flight
+
+- **The Library's Downloads row dropped the height.** `RoomDownloadStore.toDownloaded` and `JsonDownloadStore` did not
+  carry the stored `videoHeight` into the `DownloadedMedia` rows the Library lists, so a finished video said
+  `📱 Video` with no `· 720p` there while every other list said it. `DownloadedMedia.height` now carries it and
+  `LibraryScreen` passes it to `itemCopies`. Seen red at `AFinishedCopyListedForTheLibraryKnowsItsHeightTest`
+  (`expected:<720> but was:<null>`).
+- **The item page showed nothing for a download that had not finished.** `ItemFact.Downloading` is built from a running or
+  paused `DownloadState.Downloading` and is described through the same `transferText` line the Downloads page and the
+  shade use (one seam, ADR 212), so a paused row says why. A finished copy still shows the copy line, not this one.
+- **Download again at another height replaces the held copy explicitly.** `DownloadChooser.Ask.replacing` goes through
+  `DownloadManager.replace`, which `LockingDownloadManager` guards with the same lock refusal as a delete (ADR 75). The
+  implicit `download` still dedupes against a copy already held, unchanged.
+- Tests: `ItemFactsTest` (+2), `DownloadAgainAtAnotherHeightTest`, `AFinishedCopyListedForTheLibraryKnowsItsHeightTest`.
+
 ## Consequences
 
 - At Dewi's scale (509 to 779 downloads) a row costs one `File.length()` on the IO dispatcher, only for rows that are
