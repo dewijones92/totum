@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -125,7 +126,10 @@ public class DefaultDownloadManager(
         if (this !is DownloadState.Downloaded || audioOnly || height != null) return this
         val file = File(localPath)
         val found = runCatching { heightOf(file) }
-            .onFailure { Diag.warn("download", "dewidebug ${media.id.value} height probe failed", it) }
+            .onFailure {
+                if (it is CancellationException) throw it
+                Diag.warn("download", "dewidebug ${media.id.value} height probe failed", it)
+            }
             .getOrNull()
         Diag.log(
             "download",
