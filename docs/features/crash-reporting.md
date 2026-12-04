@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Crash reporting
@@ -18,15 +18,17 @@ One rule shapes the design: **a crash is often the last thing the process does**
 nothing is trusted to survive it. The report is written to disk inside the crash handler
 and uploaded on the *next* launch — never at crash time. A failed upload keeps the file
 and retries, so a crash on the Tube still arrives later. Verified: a genuine crash whose
-upload hit a DNS failure was re-sent successfully on the following launch.
+upload hit a DNS failure was re-sent successfully on the following launch. Since 2026-12-04 it
+does not wait for a launch: a background drain sends whatever is pending as soon as there is
+signal (below, ADR 206).
 
 | Piece | Where | Job |
 |---|---|---|
 | `Breadcrumbs` / `Diag` | `:lib:common` | The rolling event trail, and the one call that logs *and* remembers |
 | `installAndroidLogSink()` | `:app` | Routes `Diag` to logcat — the only `android.util.Log` use left |
 | `CrashReporter` | `:app` | Uncaught handler; builds the report |
-| `DiagnosticsStore` | `:app` | Pending reports on disk, capped at 50 |
-| `DiagnosticsUploader` | `:app` | Sends pending reports at launch; deletes only on success |
+| `DiagnosticsStore` | `:app` | Pending reports on disk, capped at 50 reports, 40 MB and 14 days |
+| `DiagnosticsUploader` | `:app` | Sends pending reports at launch, on a tap, in the background and when the network returns; deletes only on success |
 | `tools/crashlog-server` | the Pi | FastAPI sink → files + SQLite index, behind Google auth |
 | `app/…/diagnostics/DiagnosticSnapshot.kt` | the app | the `state` block of every report — playback, queue, disk, settings, account, network, outbound sync — built from cached values only, so it can never hang or throw (moved out of `AppContainer` 2026-09-06; keys unchanged) |
 
@@ -604,3 +606,34 @@ See [ADR 190](../adr/0190-hold-the-top-right-corner-to-send-a-report-and-a-repor
 lines). The state block has `radio.live`. `home jobs (tick)` lines were 29% of one report's ring (a progress change every
 2 s for 68 minutes); `JobsLog` logs a change of state in full and otherwise one count every 30 quiet reads.
 Tests: `BreadcrumbsKeptLaneTest`, `JobsLogTest`.
+
+## Reports reach the Pi on their own, when there is signal (2026-12-04)
+
+Dewi's train journey of 3 Dec: reports were kept on the phone (nothing lost), but nothing retried until a launch or a tap, a
+report made at 09:35 arrived at 19:08, each 1.4 to 1.7 MB report timed out as plain JSON, a 28 s state dump was rebuilt on every
+attempt and went before the newer reports, and one report was stored twice after a lost reply. See
+[ADR 206](../adr/0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md) for the decisions and why.
+
+| Piece | Where | Job |
+|---|---|---|
+| `ReportDrainWorker`, `WorkManagerReportRetry` | `:app` `diagnostics/` | WorkManager unique work `report-drain`, `CONNECTED` (mobile data included), back-off from 30 s; runs one drain and returns `retry()` while anything is left |
+| `DiagnosticsUploader.drain(trigger)` | `:app` | the ONE drain: launch, tap, background work, network came back. Reports first, newest first; then states; per-item time budgets; 8-minute pass budget |
+| `SendBudget` | `:app` | the time allowed per post: 30 s plus the body at 4 KB/s, 45 s to 6 min |
+| `StateCache` | `:app` | the state dump built once and saved to `diagnostics/state-cache.gz`; reused for 3 hours; deleted when nothing waits for it |
+| `DiagnosticsStore.prune` | `:app` | caps: 50 reports, 40 MB, 14 days, oldest first, every drop logged with its reason |
+| `WaitingReports` | `:app` | what Settings shows: "📤 3 reports waiting, will send when there's signal" |
+| `POST /ingest/gz`, `X-Totum-Report-Key` | `tools/crashlog-server` | the gzipped route, and the key that makes a repeat post answer with the first id |
+
+What happens on a bad link: the report is written; if the send fails (or there is no network) a worker is queued; when the phone
+has a validated network the worker posts every report (gzipped, newest first) and then the states, and when it delivers it posts
+the quiet notification "✅ N reports reached your Pi". A report is deleted only when the sink accepted it. An attempt made with
+no network does not count towards the state's give-up cap. Both deploy orders work (README of the sink explains the fallback).
+
+Logs, all `diagnostics`: `<trigger>: uploading N item(s), K KB on the phone (R report(s) to send, S owed a state)`, one line per
+report with its kind, size, HTTP code and how long the post took out of how long it was allowed, `no report was answered (N
+tried), so no state is built or sent this pass`, `this pass used up its time budget of N s; M item(s) left`, `saved state … reused
+… not built again`, `… not counted against its 5 attempts, because the phone has no network`, `retry queued after <trigger> (…)`,
+`dropped report … without sending it: <reason>`, and in the worker `background drain starting (attempt N), queued because: …`.
+Never a report body or a token.
+Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
+`tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
