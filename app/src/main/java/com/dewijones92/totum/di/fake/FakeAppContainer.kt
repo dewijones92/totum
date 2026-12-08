@@ -374,6 +374,7 @@ class FakeAppContainer(
             applicationScope,
             operations,
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
+            known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {

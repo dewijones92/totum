@@ -60,6 +60,7 @@ import com.dewijones92.totum.data.group.GroupFeed
 import com.dewijones92.totum.data.group.PodcastSourceItems
 import com.dewijones92.totum.data.group.RoutedSourceItems
 import com.dewijones92.totum.data.group.SourceGroupStore
+import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.home.HomeJobState
@@ -1082,6 +1083,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
+            known = KnownItems.inOrder(
+                KnownItems.inQueue { playbackQueue.state.value },
+                KnownItems.downloaded(downloadManager),
+                KnownItems.inHistory(playHistoryStore),
+            ),
         )
     }
 

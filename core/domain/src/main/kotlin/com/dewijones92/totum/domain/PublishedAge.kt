@@ -144,6 +144,13 @@ public fun MediaItem.fillingSilenceFrom(resolved: MediaItem): MediaItem {
     return if (filled == this) this else filled
 }
 
+/**
+ * [fillingSilenceFrom] for a whole playable: this item's own facts and play handle stand, and only what it
+ * lacks is taken from [other] (the same item as another source knows it).
+ */
+public fun PlayableItem.fillingSilenceFrom(other: PlayableItem): PlayableItem =
+    PlayableItem(item.fillingSilenceFrom(other.item), other.handle.mergedWith(handle))
+
 /** Where an item belongs: its album, its maker's page, and whether it is a song. */
 private fun MediaItem.placedFrom(resolved: MediaItem): MediaItem = copy(
     album = album ?: resolved.album,

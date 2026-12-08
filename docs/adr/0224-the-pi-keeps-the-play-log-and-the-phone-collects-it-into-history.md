@@ -109,3 +109,14 @@ looking at.
 - A play collected late can fall off the end of a full History (50 entries) at once, because it is stamped at its real
   time; that is correct, not a loss.
 - A play whose time ties the existing entry's is dropped (the entry already there is kept).
+
+## 2026-12-08 amendment: a collected play keeps what the phone knows
+
+Found on the real LG: a TV play collected from the Pi's log was written into History as the Pi's own, poorer copy of the item
+(a placeholder title, no thumbnail, author or length), over the phone's richer one. Both reach History through the single
+`playLog` of `TargetsRepository`, so the fix is one wrapper there (`recordPlay`) that asks the `KnownItems` seam, in `:core:data`,
+what the phone knows about the id (queue, downloads, History, each filling what the earlier lack) and records the phone's facts
+with only the gaps filled from the Pi's copy (`PlayableItem.fillingSilenceFrom`, extracted from the queue's `keptCopyOf` so one
+rule serves both). An item the phone does not know is recorded as the Pi sent it; a lookup that fails is logged and treated as
+not knowing. Tests: `KnownItemsTest` (2 of 8 seen red) and `PiPlaysInHistoryTest` (2 of 3 new ones seen red). Not consulted:
+feed caches and subscription listings.

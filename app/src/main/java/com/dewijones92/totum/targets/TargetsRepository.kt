@@ -3,7 +3,9 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.history.recordedAs
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -70,17 +72,22 @@ class TargetsRepository(
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
     playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
+    known: KnownItems = KnownItems.NONE,
 ) : QueueDestination {
 
     val available: Boolean get() = client != null
 
+    private val recordPlay: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { item, on, atMs ->
+        playLog(known.recordedAs(item, on), on, atMs)
+    }
+
     private val collector = client?.let { api ->
-        PiPlayCollector(api::plays, playCursor, playLog, nowMs)
+        PiPlayCollector(api::plays, playCursor, recordPlay, nowMs)
     }
 
     private val recorder = TargetPlayRecorder(
         scope,
-        { item, on -> playLog(item, on, null) }
+        { item, on -> recordPlay(item, on, null) }
     ) { collector?.piHoldsLog != true }
 
     suspend fun collectPlays(why: String) {

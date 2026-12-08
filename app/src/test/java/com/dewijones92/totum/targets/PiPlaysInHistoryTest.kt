@@ -2,6 +2,7 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.home.HomeAnswer
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PiPlaysInHistoryTest {
@@ -91,6 +93,8 @@ class PiPlaysInHistoryTest {
     private val recordedCalls = mutableListOf<Pair<String, PlayedOn>>()
     private val phoneDevice = PlayedOn("phone", "📱 This phone")
 
+    private val phoneKnows = mutableMapOf<String, PlayableItem>()
+
     private fun phone(pi: TargetsApi, cursors: InMemoryPlayCursor = cursor) = TargetsRepository(
         pi,
         { Requester("me", "My phone") },
@@ -102,7 +106,21 @@ class PiPlaysInHistoryTest {
             history.record(item, on, atMs)
         },
         playCursor = cursors,
+        known = KnownItems { id -> phoneKnows[id.value] },
     )
+
+    private suspend fun historyEntry(id: String) = history.observe().first().first { it.item.id.value == id }
+
+    private fun knownToThePhone(id: String) = film(id).let {
+        it.copy(
+            item = it.item.copy(
+                title = "What the phone knows about $id",
+                duration = 90.minutes,
+                author = "The phone's feed",
+                thumbnailUrl = HttpUrl.of("https://example.com/$id.jpg"),
+            ),
+        )
+    }
 
     private suspend fun historyIds() = history.observe().first().map { it.item.id.value }
 
@@ -297,6 +315,54 @@ class PiPlaysInHistoryTest {
         repository.refresh("watching")
 
         assertEquals(listOf("first", "second"), recordedCalls.map { it.first })
+    }
+
+    @Test
+    fun `a Pi play of an item the phone knows is recorded with the phone's title, thumbnail, author and length`() =
+        runTest {
+            val pi = FakePi()
+            val repository = phone(pi)
+            repository.refresh("the app opened")
+            phoneKnows["known-film"] = knownToThePhone("known-film")
+            pi.beganOnTv("known-film")
+            later()
+
+            repository.refresh("watching")
+
+            val recorded = historyEntry("known-film").item
+            assertEquals("What the phone knows about known-film", recorded.title)
+            assertEquals(HttpUrl.of("https://example.com/known-film.jpg"), recorded.thumbnailUrl)
+            assertEquals("The phone's feed", recorded.author)
+            assertEquals(90.minutes, recorded.duration)
+            assertEquals(PlayedOn("lg-tv", tvLabel), deviceOf("known-film"))
+        }
+
+    @Test
+    fun `a Pi play of an item the phone does not know is recorded as the Pi sent it`() = runTest {
+        val pi = FakePi()
+        val repository = phone(pi)
+        repository.refresh("the app opened")
+        pi.beganOnTv("strange-film")
+        later()
+
+        repository.refresh("watching")
+
+        val recorded = historyEntry("strange-film")
+        assertEquals(film("strange-film"), recorded)
+    }
+
+    @Test
+    fun `an item sent to the TV from the phone is recorded with the phone's facts by the recorder too`() = runTest {
+        val pi = FakePi(offersLog = false)
+        val repository = phone(pi)
+        repository.refresh("the app opened")
+        phoneKnows["sent-film"] = knownToThePhone("sent-film")
+        pi.listed = listOf(playingOnTv("sent-film"))
+        later()
+
+        repository.refresh("watching")
+
+        assertEquals("What the phone knows about sent-film", historyEntry("sent-film").item.title)
     }
 
     @Test

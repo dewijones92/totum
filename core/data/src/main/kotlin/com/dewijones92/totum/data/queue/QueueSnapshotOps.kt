@@ -35,9 +35,7 @@ public fun QueueSnapshot.relocatingNext(item: PlayableItem, group: QueueGroup?):
 
 private fun QueueSnapshot.keptCopyOf(item: PlayableItem): PlayableItem {
     val earlier = entries.firstOrNull { it.item.item.id == item.item.id }?.item
-    val kept = earlier?.let { old ->
-        PlayableItem(item.item.fillingSilenceFrom(old.item), old.handle.mergedWith(item.handle))
-    } ?: item
+    val kept = earlier?.let { old -> item.fillingSilenceFrom(old) } ?: item
     if (earlier != null && kept != item) {
         Diag.log(
             "queue",

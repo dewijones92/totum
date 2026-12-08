@@ -69,6 +69,18 @@ puts it on its own line under the title so a long mark cannot squeeze the title.
 badge: pinned rows, the download card header, torrent hit rows, book sections and music collection rows (an ADR 108
 follow-up, not built). Known and unfixed: the remote queue heading says "Paused" for a deck that is still starting.
 
+## A play on a target keeps what the phone knows (2026-12-08, ADR 224)
+
+The Pi's copy of an item is often poorer than the phone's (a placeholder title, no thumbnail, author or length). Both ways a
+target play reaches History (`PiPlayCollector` and `TargetPlayRecorder`) go through the one `recordPlay` in
+`TargetsRepository`, which asks the `KnownItems` seam (`:core:data` `history/KnownItems.kt`) what the phone already knows
+about the id: the queue, then the downloads, then History itself, each filling what the earlier ones lack. A known item is
+recorded with the phone's facts and only gaps are filled from the Pi's copy (`PlayableItem.fillingSilenceFrom`, the rule the
+queue's "queued again" copy already used); an item the phone does not know is recorded as the Pi sent it. The log says which
+(`dewidebug history: <id> from <device>: the phone knows this item; recorded with the phone's facts […]` or `… does not know
+this item; recorded as the target sent it`). Not consulted: feed caches and subscription listings (the item is not looked up
+there, so an item known only from a feed stays as the Pi sent it).
+
 ## Persistence detail (DRY)
 
 `PlaylistItemColumns` (interface, `:core:database`) is the shared denormalized
