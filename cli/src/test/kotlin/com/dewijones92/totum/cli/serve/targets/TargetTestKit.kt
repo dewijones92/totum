@@ -64,3 +64,8 @@ internal fun podcastItem(id: String): BackupItem = PlayableItem(
 ).toBackup()
 
 internal fun speaker(id: String = "bar") = Target(id, "LG soundbar", TargetKind.SPEAKER)
+
+internal fun youtubeItem(id: String): BackupItem = PlayableItem(
+    MediaItem(MediaItemId(id), SourceId("chan"), "Peppa $id", publishedAt = null, duration = null),
+    PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
+).toBackup()

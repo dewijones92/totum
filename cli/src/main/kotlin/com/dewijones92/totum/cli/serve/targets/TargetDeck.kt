@@ -605,11 +605,28 @@ internal class TargetDeck(
         return true
     }
 
-    private suspend fun endedLocked(failed: Boolean, there: Boolean) {
-        if (!playing) {
-            Diag.log("targets", "${target.id}: an end with nothing playing, ignored (failed=$failed)")
-            return
+    private fun endIsStale(failed: Boolean): Boolean {
+        if (playing) return false
+        val item = queue.current?.itemId()
+        if (!holdsItem()) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: an end with nothing loaded on the target, ignored as stale " +
+                    "(failed=$failed) [playing=false item=$item linked=${destination != null}]",
+            )
+            return true
         }
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: the player ended $item (failed=$failed) while the deck believed it paused, " +
+                "so it was resumed on the device itself; counting it as finished " +
+                "[playing=false linked=true held place=${placeMs}ms]",
+        )
+        return false
+    }
+
+    private suspend fun endedLocked(failed: Boolean, there: Boolean) {
+        if (endIsStale(failed)) return
         if (!there) {
             lostLocked("the player ended (failed=$failed) and the link no longer has the target")
             return
@@ -1059,13 +1076,15 @@ internal class TargetDeck(
         startAt(index)
     }
 
+    private fun holdsItem(): Boolean = queue.current != null && destination != null
+
     private suspend fun resume() {
         if (playing) return
         if (pending != null) {
             Diag.log("targets", "${target.id}: play asked while a start is waiting for the link; that start plays it")
             return
         }
-        if (queue.current != null && destination != null) {
+        if (holdsItem()) {
             player.pause(false)
             playing = true
             lastSeenMs = null

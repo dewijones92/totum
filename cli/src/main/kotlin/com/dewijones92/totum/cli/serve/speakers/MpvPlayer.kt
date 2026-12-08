@@ -10,22 +10,11 @@ import com.dewijones92.totum.cli.serve.targets.TargetPlayer
 import com.dewijones92.totum.cli.serve.targets.withoutApiKeys
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.cast.LocalManifests
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
-import java.io.IOException
-import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
-import java.nio.ByteBuffer
-import java.nio.channels.SelectionKey
-import java.nio.channels.Selector
-import java.nio.channels.SocketChannel
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -41,6 +30,7 @@ internal class MpvPlayer(
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / US_PER_MS },
 ) : TargetPlayer {
     private val socket = File(dir, "mpv-$id.sock")
+    private val ipc = MpvIpc(id, socket) { process != null }
     private val underruns = UnderrunCounter(File(dir, "mpv-$id.log"))
 
     @Volatile
@@ -71,7 +61,15 @@ internal class MpvPlayer(
     override var audioOutputFailed: Boolean = false
         private set
 
-    override fun play(request: PlayRequest) {
+    @Volatile
+    private var lastRequest: PlayRequest? = null
+
+    @Volatile
+    private var paused = false
+
+    override fun play(request: PlayRequest) = launch(request, startPaused = false)
+
+    private fun launch(request: PlayRequest, startPaused: Boolean) {
         stop()
         dir.mkdirs()
         socket.delete()
@@ -84,13 +82,15 @@ internal class MpvPlayer(
         val command = listOf(
             mpv, "--no-video", "--no-input-terminal", "--msg-level=all=warn", "--term-status-msg=", "--idle=no",
             "--audio-device=pulse/${request.destination}", "--input-ipc-server=${socket.path}",
-        ) + listOfNotNull(chosenVolume?.let { "--volume=$it" }) + source
+        ) + listOfNotNull("--pause".takeIf { startPaused }, chosenVolume?.let { "--volume=$it" }) + source
         val started = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()
         process = started
+        lastRequest = request
+        paused = startPaused
         pipelineFailed = false
         failure = null
         audioOutputFailed = false
-        offsetMs = request.startAtMs
+        offsetMs = if (piped) request.startAtMs else 0L
         sourceLengthMs = null
         underruns.reset()
         learnLength(started, address, piped, live)
@@ -109,7 +109,8 @@ internal class MpvPlayer(
             "speakers",
             "$id: mpv ${started.pid()} on ${request.destination} volume=${chosenVolume ?: "untouched"} " +
                 "${sourceKind(request.url, address)}${if (live) " live" else ""} sound=${request.sound} " +
-                "from=${if (live) "the live edge" else "${request.startAtMs}ms"}",
+                "from=${if (live) "the live edge" else "${request.startAtMs}ms"}" +
+                if (startPaused) " paused" else "",
         )
         thread(name = "mpv-$id", isDaemon = true) {
             val code = started.waitFor()
@@ -157,11 +158,46 @@ internal class MpvPlayer(
     }
 
     override fun pause(paused: Boolean) {
-        ipc(JsonPrimitive("set_property"), JsonPrimitive("pause"), JsonPrimitive(paused))
+        this.paused = paused
+        ipc.set("pause", JsonPrimitive(paused))
     }
 
     override fun seek(positionMs: Long) {
-        ipc(JsonPrimitive("seek"), JsonPrimitive(positionMs / MS_PER_S.toDouble()), JsonPrimitive("absolute"))
+        val request = lastRequest
+        if (process == null || request == null) {
+            Diag.log("speakers", "dewidebug $id: seek to ${positionMs}ms ignored, nothing is playing")
+            return
+        }
+        val piped = pipeline != null
+        val refusal = if (piped) PIPE_CANNOT_SEEK else notSeekable() ?: refusalOfSeek(positionMs)
+        if (refusal == null) {
+            Diag.log("speakers", "dewidebug $id: mpv took the seek to ${positionMs}ms [piped=false paused=$paused]")
+            return
+        }
+        Diag.log(
+            "speakers",
+            "dewidebug $id: seek to ${positionMs}ms is not something mpv can do in place ($refusal), so " +
+                "the item is started again from there [piped=$piped paused=$paused was at ${this.positionMs}ms]",
+        )
+        launch(request.copy(startAtMs = positionMs), startPaused = paused)
+    }
+
+    private fun notSeekable(): String? {
+        val seekable = ipc.property("seekable")?.jsonPrimitive?.booleanOrNull
+        return if (seekable == false) "mpv says this stream is not seekable" else null
+    }
+
+    private fun refusalOfSeek(positionMs: Long): String? {
+        val reply = ipc.exchange(
+            JsonPrimitive("seek"),
+            JsonPrimitive(positionMs / MS_PER_S.toDouble()),
+            JsonPrimitive("absolute"),
+        )
+        return when {
+            reply == null -> "mpv did not answer the seek"
+            !reply.succeeded -> "mpv answered \"${reply.error}\" to the seek"
+            else -> null
+        }
     }
 
     override fun linkReport(): String? {
@@ -176,7 +212,7 @@ internal class MpvPlayer(
 
     override fun volume(percent: Int) {
         chosenVolume = percent
-        ipc(JsonPrimitive("set_property"), JsonPrimitive("volume"), JsonPrimitive(percent))
+        ipc.set("volume", JsonPrimitive(percent))
     }
 
     override fun stop() {
@@ -194,48 +230,7 @@ internal class MpvPlayer(
     override val durationMs: Long? get() = if (pipeline == null) seconds("duration") else sourceLengthMs
 
     private fun seconds(property: String): Long? = process?.let {
-        ipc(
-            JsonPrimitive("get_property"),
-            JsonPrimitive(property)
-        )?.jsonPrimitive?.doubleOrNull?.let { s -> (s * MS_PER_S).toLong() }
-    }
-
-    private fun ipc(vararg command: JsonElement): JsonElement? {
-        if (process == null || !socket.exists()) return null
-        return try {
-            SocketChannel.open(StandardProtocolFamily.UNIX).use { channel ->
-                channel.connect(UnixDomainSocketAddress.of(socket.toPath()))
-                val request = buildJsonObject { put("command", JsonArray(command.toList())) }.toString() + "\n"
-                channel.write(ByteBuffer.wrap(request.toByteArray()))
-                answerOf(channel)
-            }
-        } catch (e: IOException) {
-            Diag.warn("speakers", "$id: mpv did not answer ${command.firstOrNull()}: $e")
-            null
-        }
-    }
-
-    private fun answerOf(channel: SocketChannel): JsonElement? {
-        channel.configureBlocking(false)
-        Selector.open().use { selector ->
-            channel.register(selector, SelectionKey.OP_READ)
-            val buffer = ByteBuffer.allocate(BUFFER)
-            val text = StringBuilder()
-            val deadline = System.currentTimeMillis() + ANSWER_MS
-            var open = true
-            while (open && System.currentTimeMillis() < deadline && selector.select(ANSWER_MS) > 0) {
-                selector.selectedKeys().clear()
-                buffer.clear()
-                val read = channel.read(buffer)
-                open = read >= 0
-                if (open) text.append(String(buffer.array(), 0, read))
-                val answer = text.lines().mapNotNull { line ->
-                    runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull()
-                }.firstOrNull { "error" in it }
-                if (answer != null) return answer["data"]
-            }
-        }
-        return null
+        ipc.property(property)?.jsonPrimitive?.doubleOrNull?.let { s -> (s * MS_PER_S).toLong() }
     }
 
     private companion object {
@@ -250,10 +245,9 @@ internal class MpvPlayer(
             "-",
         )
         const val STOP_WAIT_S = 2L
-        const val ANSWER_MS = 500L
-        const val BUFFER = 4_096
         const val LOG_LINES = 4
         const val FAILURE_CHARS = 300
         const val AUDIO_OUTPUT_FAILED = "Failed to initialize audio driver"
+        const val PIPE_CANNOT_SEEK = "mpv reads the processed sound from a pipe it cannot seek in"
     }
 }
