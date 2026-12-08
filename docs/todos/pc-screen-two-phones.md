@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # The PC screen knows both phones
@@ -39,3 +39,12 @@ A phone on the tunnel announces `https://<home server>/cast/screen#key=…` (ADR
 `http://<home IP>:<port>/screen#key=…`, so it answered `400` every 30 minutes. It now accepts the relay form on the hosts in
 `CRASHLOG_SCREEN_RELAY_HOSTS` (default `totum.333133333.xyz`). Needs a rebuild of the crash-log container on the Pi. ADR 81
 (amended).
+
+## Fixed 2026-12-08: that relay address could never be opened (finding 307)
+
+The 2026-11-20 fix made the announce succeed and nobody opened the address it announced: the Pi's guard answers `401` to
+`/cast/screen`, since only `^/cast/(c/[0-9a-f]{16}/.*)$` is token-free (report 20261207T105649-8171bc2a). The status above ("built; tests
+written") was true of the announce and said nothing of the page. The phone now serves its page under `/cast/c/<16 hex>/screen` (a session
+derived from the screen key), announces that, and the crash-log server accepts only that relay shape. Needs the new app build and a rebuild
+of the crash-log container; no nginx change. [ADR 221](../adr/0221-the-pc-screen-page-is-served-under-the-relays-session-path.md).
+Still owed: opening the bookmark from a PC with a real phone on the tunnel.

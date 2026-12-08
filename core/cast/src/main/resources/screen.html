@@ -57,6 +57,7 @@
 <script>
 (() => {
   const key = new URLSearchParams(location.hash.slice(1)).get('key') || '';
+  const base = location.pathname.replace(/\/screen\/?$/, '').replace(/\/+$/, '');
   const onPi = document.body.dataset.host === 'pi';
   const brain = onPi ? 'Totum at home' : 'your phone';
   const ua = navigator.userAgent;
@@ -119,7 +120,7 @@
   }, 1000);
   const api = (path, params) => {
     const q = new URLSearchParams(Object.assign({ key, tab }, params));
-    return fetch('/screen/' + path + '?' + q.toString(), { cache: 'no-store' });
+    return fetch(base + '/screen/' + path + '?' + q.toString(), { cache: 'no-store' });
   };
 
   async function replacedByAnotherTab() {
@@ -140,8 +141,8 @@
   const goodbye = () => {
     if (!id || replaced) return;
     const q = new URLSearchParams({ key, id, tab }).toString();
-    if (!(navigator.sendBeacon && navigator.sendBeacon('/screen/bye?' + q, ''))) {
-      fetch('/screen/bye?' + q, { cache: 'no-store', keepalive: true }).catch(() => {});
+    if (!(navigator.sendBeacon && navigator.sendBeacon(base + '/screen/bye?' + q, ''))) {
+      fetch(base + '/screen/bye?' + q, { cache: 'no-store', keepalive: true }).catch(() => {});
     }
   };
   window.addEventListener('pagehide', goodbye);

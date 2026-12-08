@@ -2,7 +2,7 @@
 title: Casting plays a stream the phone serves, with Totum's own audio and the original video packets
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # 68. Casting plays a stream the phone serves, with Totum's own audio and the original video packets
@@ -280,3 +280,10 @@ below the picture". With every cue setting stripped (2026-10-24), the TV placed 
 bottom edge, which its overscan crops. `TvCaptions.clean` now gives every cue one safe place instead,
 `line:85%,end align:center`: the bottom of the text at 85% of the height, centred, clear of overscan, and for a
 letterboxed film just inside the bottom of the picture. Not yet seen on the real TV. `TvCaptionsTest`, red first.
+
+## Amended 2026-12-08: the PC screen page is relayed too ([ADR 221](0221-the-pc-screen-page-is-served-under-the-relays-session-path.md))
+
+"The PC screen page is not relayed" (2026-10-31 above) stopped being true on 2026-11-20, when a phone on the tunnel began announcing the relay
+base for its page; that address (`/cast/screen`) was refused by the home server's guard. The page and its calls are now served under
+`/cast/c/<16 hex>/screen…`, the one shape the tokenless relay route passes. The route must keep `$is_args$args`, since the page's calls are
+query strings.

@@ -2,7 +2,7 @@
 title: The PC screen is a page the phone serves, found through a Pi bookmark
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # 81. The PC screen is a page the phone serves, found through a Pi bookmark
@@ -113,3 +113,12 @@ narrow: it now also accepts `https://<a host in CRASHLOG_SCREEN_RELAY_HOSTS, def
 Away from home the PC screen plays a home-only item from the home server's public cast link ([ADR 182](0182-a-friends-chromecast-fetches-home-items-from-the-home-server-by-a-session-link.md),
 amended 2026-11-28). The page used to rewrite every stream address onto its own origin; a `load` that carries `"direct":true` is now used as given,
 and every other `load` is rewritten as before. The page is still served by the phone and found through the Pi bookmark.
+
+
+## Amended 2026-12-08: the relay address was never openable; the page is served under the relay's session path ([ADR 221](0221-the-pc-screen-page-is-served-under-the-relays-session-path.md))
+
+The 2026-11-20 amendment above made the crash-log server accept `https://<home server>/cast/screen#key=…`, and nobody opened it: the Pi's
+guard answers `401` to everything for that host except `^/cast/(c/[0-9a-f]{16}/.*)$` (finding 307, report 20261207T105649-8171bc2a). A phone on
+the tunnel now announces `https://<home server>/cast/c/<16 hex>/screen#key=…`, `ScreenLink` answers the page and its calls under that
+`/c/<session>` prefix, `screen.html` takes its calls' base from its own path, and the crash-log server accepts exactly that shape and refuses the old
+one. The sentence "accepts `https://<a host in CRASHLOG_SCREEN_RELAY_HOSTS>/cast/screen#key=…`" above is superseded; the host list is unchanged.

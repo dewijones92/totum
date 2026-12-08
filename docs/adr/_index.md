@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Architecture decision records
@@ -225,3 +225,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 213 | [An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down](0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md) | Accepted |
 | 214 | [A speaker's play checks its Bluetooth sink first, and a sink that goes is a lost speaker](0214-a-speaker-play-checks-its-sink-first-and-a-sink-that-goes-is-a-lost-speaker.md) | Accepted |
 | 215 | [Phone files and photos go to the Pi's targets over the home Wi-Fi, fetched from a keyed address on the phone](0215-phone-files-and-photos-go-to-the-pis-targets-over-the-home-wi-fi-from-a-keyed-address-on-the-phone.md) | Accepted |
+| 221 | [The PC screen page is served under the relay's session path, so the home server's tokenless route reaches it](0221-the-pc-screen-page-is-served-under-the-relays-session-path.md) | Accepted |
