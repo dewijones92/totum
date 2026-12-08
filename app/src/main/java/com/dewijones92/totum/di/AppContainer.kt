@@ -785,16 +785,36 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         DefaultChannelRepository(engine = ytDlpEngine)
     }
 
-    // Shared between the engine (activates a cached wheel) and the updater
-    // (downloads into it), so a downloaded yt-dlp takes effect next start.
+    // Shared between the engine (activates a cached rescue wheel) and the updater
+    // (downloads into it), so a rescue yt-dlp takes effect next start.
     private val ytDlpUpdateDir = File(context.filesDir, "ytdlp-update")
 
-    override val ytDlpEngine: YtDlpEngine by lazy { politeEngine(context, ytDlpUpdateDir, polite) }
+    private val chaquopyEngine by lazy {
+        ChaquopyYtDlpEngine(
+            context,
+            dispatcher = ENGINE_THREADS,
+            updateCacheDir = ytDlpUpdateDir,
+        )
+    }
+
+    private val watchedEngine: YtDlpEngine by lazy {
+        ytDlpUpdater.watching(
+            chaquopyEngine,
+            rescueInUse = { chaquopyEngine.activeRescueVersion },
+            onWanted = { applicationScope.launch { ytDlpUpdater.fetchRescueIfWanted() } },
+        )
+    }
+
+    override val ytDlpEngine: YtDlpEngine by lazy { politeEngine(watchedEngine, polite) }
 
     private val ytDlpUpdater by lazy { YtDlpUpdater(httpClient, ytDlpUpdateDir) }
 
     override fun refreshExtractorEngine() {
-        applicationScope.launch { ytDlpUpdater.ensureLatest() }
+        applicationScope.launch {
+            ytDlpUpdater.fetchRescueIfWanted()
+            delay(RESCUE_SELF_CHECK_DELAY_MS)
+            ytDlpUpdater.proveRescue(ytDlpEngine::extract) { chaquopyEngine.activeRescueVersion }
+        }
     }
 
     override val shuffleAll: ShuffleAll by lazy { shuffleAllOf(this) }
@@ -2627,14 +2647,10 @@ private fun startQueueAutoDownloader(c: DefaultAppContainer) {
 // Wrapped so extraction reports itself to the global loading bar. This is the slowest
 // thing the app does — an embedded Python interpreter plus a JS runtime, ~8s of
 // startup on first use — so it is the work most worth telling the user about.
-private fun politeEngine(context: Context, updateDir: File, polite: Politeness): YtDlpEngine =
-    BusyYtDlpEngine(
-        polite.gated(
-            InteractiveFirstEngine(
-                ChaquopyYtDlpEngine(context, dispatcher = ENGINE_THREADS, updateCacheDir = updateDir),
-            ),
-        ),
-    )
+private fun politeEngine(engine: YtDlpEngine, polite: Politeness): YtDlpEngine =
+    BusyYtDlpEngine(polite.gated(InteractiveFirstEngine(engine)))
+
+private const val RESCUE_SELF_CHECK_DELAY_MS = 15_000L
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 private val ENGINE_THREADS = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(16)

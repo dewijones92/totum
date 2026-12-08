@@ -178,8 +178,8 @@ jobs:
       # Everything the Gradle gate cannot see: the workflow's own shell, the live-test list, and the
       # emulator-runner's one-shell-per-line rule. Two red builds on 2026-08-18 were both invisible to
       # detekt/lint/test because neither was about Kotlin. Runs first because it takes under a second.
-      - name: Install yt-dlp for the bridge's Python tests
-        run: python3 -m pip install yt-dlp yt-dlp-ejs
+      - name: Install the bundled yt-dlp and yt-dlp-ejs pins for the bridge's Python tests
+        run: python3 -m pip install $(python3 tools/ci/ytdlp_pins.py)
 
       - name: Install the Pi image's pinned Python packages (AirPlay pairing smoke test)
         run: python3 -m pip install -r server/totum-cli/requirements.txt

@@ -64,10 +64,70 @@ def _entry(function):
     return with_temp_dir
 
 
+_SOLVER_SCRIPTS = (("lib", "yt.solver.lib.min.js"), ("core", "yt.solver.core.min.js"))
+_SOLVER_SUPPORT = None
+
+
+def solver_support(fresh=False):
+    global _SOLVER_SUPPORT
+    if _SOLVER_SUPPORT is None or fresh:
+        _SOLVER_SUPPORT = _check_solver_support()
+    return dict(_SOLVER_SUPPORT)
+
+
+def _check_solver_support():
+    import hashlib
+
+    report = {"ok": False, "yt_dlp": yt_dlp.version.__version__, "solver": None, "required": None, "detail": ""}
+    try:
+        from yt_dlp.extractor.youtube.jsc._builtin import vendor
+        from yt_dlp.utils import version_tuple
+
+        report["required"] = str(vendor.VERSION)
+    except Exception as e:  # noqa: BLE001
+        report["detail"] = "this yt-dlp does not declare which solver library it needs ({}: {})".format(
+            type(e).__name__, e)
+        return report
+    try:
+        import yt_dlp_ejs
+        import yt_dlp_ejs.yt.solver as solver_package
+
+        report["solver"] = str(yt_dlp_ejs.version)
+    except Exception as e:  # noqa: BLE001
+        report["detail"] = "the solver library yt-dlp-ejs cannot be imported ({}: {})".format(type(e).__name__, e)
+        return report
+    if version_tuple(report["solver"], lenient=True)[:2] != version_tuple(report["required"], lenient=True)[:2]:
+        report["detail"] = "yt-dlp-ejs {} is not the {} this yt-dlp {} needs".format(
+            report["solver"], report["required"], report["yt_dlp"])
+        return report
+    for name, filename in _SOLVER_SCRIPTS:
+        expected = vendor.HASHES.get(filename)
+        try:
+            code = getattr(solver_package, name)()
+        except Exception as e:  # noqa: BLE001
+            report["detail"] = "the {} script of yt-dlp-ejs {} cannot be read ({}: {})".format(
+                name, report["solver"], type(e).__name__, e)
+            return report
+        if expected and hashlib.sha3_512(code.encode()).hexdigest() != expected:
+            report["detail"] = "the {} script of yt-dlp-ejs {} is not the one yt-dlp {} expects (hash mismatch)".format(
+                name, report["solver"], report["yt_dlp"])
+            return report
+    report["ok"] = True
+    return report
+
+
+def _solver_summary():
+    support = solver_support()
+    verdict = "ok" if support["ok"] else "MISMATCH: {}".format(support["detail"])
+    return "solver yt-dlp-ejs {} for yt-dlp {} needing {} ({})".format(
+        support["solver"], support["yt_dlp"], support["required"], verdict)
+
+
 def versions():
     return json.dumps({
         "yt_dlp": yt_dlp.version.__version__,
         "python": platform.python_version(),
+        "solver": solver_support(),
     })
 
 
@@ -496,7 +556,7 @@ def warm_up():
         known = len(_cached_player_urls(solver, _PLAYER_BUILDS_KEPT))
         ready = f"yt-dlp {yt_dlp.version.__version__} ready in {round((time.monotonic() - started) * 1000)}ms"
         ready += f", solver player cache {'on' if cache else 'off'}, {known} preprocessed player(s) on disk"
-        ready += f", {_network_state()}"
+        ready += f", {_network_state()}, {_solver_summary()}"
         _WARM = True
         return f"{ready}; {_preload_v8(ydl)}"
 
@@ -766,7 +826,19 @@ def _v8_library(lib, core):
 
 
 def v8_library_code(lib_code, core_code):
-    return f"{lib_code}\nObject.assign(globalThis, lib);\n{core_code}\n"
+    return (
+        f"{lib_code}\nObject.assign(globalThis, lib);\n"
+        "function require(name) {\n"
+        "  const found = (lib?.lib ?? lib)[name];\n"
+        "  if (!found) { throw `Missing library: ${name}`; }\n"
+        "  return found;\n"
+        "}\n"
+        'if (typeof structuredClone !== "function") {\n'
+        "  globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));\n"
+        "}\n"
+        f"{core_code}\n"
+        "if (typeof jsc !== 'function') { globalThis.jsc = jsc.default; }\n"
+    )
 
 
 def _define_v8_provider():

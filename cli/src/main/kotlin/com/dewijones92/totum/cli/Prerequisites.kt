@@ -45,7 +45,7 @@ internal object Prerequisites {
                 // Not asked when there is no python to ask: "yt-dlp missing" on a machine with no
                 // Python at all is true and useless.
                 present = python && pythonHasYtDlp(),
-                fix = if (python) "python3 -m pip install --user -U yt-dlp" else "install Python 3 first",
+                fix = if (python) "python3 -m pip install --user -U 'yt-dlp[default]'" else "install Python 3 first",
             ),
             Prerequisite(
                 name = "a media player",

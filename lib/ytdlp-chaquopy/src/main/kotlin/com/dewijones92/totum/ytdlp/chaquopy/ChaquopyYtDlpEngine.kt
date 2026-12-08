@@ -25,6 +25,9 @@ import com.dewijones92.totum.ytdlp.bridge.parsePlayerWarmth
 import com.dewijones92.totum.ytdlp.bridge.parseSearch
 import com.dewijones92.totum.ytdlp.bridge.parseSolvedN
 import com.dewijones92.totum.ytdlp.bridge.parseVersions
+import com.dewijones92.totum.ytdlp.rescue.RescuePolicy
+import com.dewijones92.totum.ytdlp.rescue.StartDecision
+import com.dewijones92.totum.ytdlp.rescue.YtDlpSolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -55,16 +58,59 @@ public class ChaquopyYtDlpEngine(
         Python.getInstance()
     }
 
+    private val bundled = bundledPairFromBuild()
+
+    @Volatile
+    private var rescueVersion: String? = null
+
+    /** The downloaded rescue yt-dlp version this process is running instead of the bundled one, or null. */
+    public val activeRescueVersion: String? get() = rescueVersion
+
     private val bridge by lazy {
-        // Shadow the bundled yt-dlp with a runtime-downloaded wheel if one is
-        // cached, BEFORE totum_ytdlp does `import yt_dlp`. A wheel that fails to
-        // import is dropped so the bundled copy is used and not retried.
-        val wheel = updateCache?.activeWheelPath()
-        val used = python.getModule("totum_bootstrap").callAttr("activate", wheel).toString()
-        if (wheel != null && used != "true") updateCache?.delete(wheel)
+        // The bundled yt-dlp runs unless a cached rescue passes RescuePolicy, and then it is put in
+        // place BEFORE totum_ytdlp does `import yt_dlp`. A rescue that is not newer than the bundled
+        // one, cannot get a solver library it accepts, or fails to import is dropped.
+        activate(rescueToTry())
         python.getModule("totum_ytdlp").also { module ->
             runCatching { module.callAttr("configure_log_sink", bridgeLog) }
                 .onFailure { Diag.warn("engine", "dewidebug the bridge could not be given its log sink", it) }
+        }
+    }
+
+    private fun rescueToTry(): CachedUpdate? {
+        val cache = updateCache
+        val update = cache?.activeUpdate()
+        val required = update?.let { runCatching { YtDlpSolver.requiredBy(it.wheel.readBytes()) }.getOrNull() }
+        val decision = update?.let { RescuePolicy.atStart(bundled, it.candidate(), required) }
+        val verdict = decision?.let { "${it::class.simpleName}: ${it.why}" } ?: "bundled"
+        Diag.log(
+            "engine",
+            "dewidebug yt-dlp start: bundled=${bundled.ytDlp}/yt-dlp-ejs ${bundled.solver}, " +
+                "cached rescue=${update?.version ?: "none"} (solver ${update?.solverVersion ?: "bundled"}, " +
+                "needs ${required ?: "unknown"}, proven=${update?.let { cache?.isProven(it.version) }}), " +
+                "rescue wanted=${cache?.rescueWanted() ?: "no"}; decision: $verdict",
+        )
+        if (cache != null && update != null && decision is StartDecision.Drop) {
+            cache.discard(update)
+            Diag.warn("engine", "dewidebug downloaded yt-dlp ${update.version} dropped, bundled ${bundled.ytDlp} runs")
+        }
+        return update.takeIf { decision is StartDecision.Try }
+    }
+
+    private fun activate(use: CachedUpdate?) {
+        val answer = python.getModule("totum_bootstrap")
+            .callAttr("activate", use?.wheel?.absolutePath, use?.solver?.absolutePath).toString()
+        val activation = UpdateActivation.parse(answer)
+        if (activation == null) {
+            Diag.warn("engine", "dewidebug yt-dlp activation gave an unreadable answer, keeping the cache: $answer")
+            return
+        }
+        if (use == null || activation.active) {
+            Diag.log("engine", "dewidebug yt-dlp update: ${activation.describe(use)}")
+            if (use != null) rescueVersion = use.version
+        } else {
+            Diag.warn("engine", "dewidebug yt-dlp update: ${activation.describe(use)}")
+            updateCache?.reject(use)
         }
     }
 
