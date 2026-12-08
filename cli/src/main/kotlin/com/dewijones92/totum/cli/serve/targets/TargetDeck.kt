@@ -404,18 +404,23 @@ internal class TargetDeck(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val entry = queue.entries.getOrNull(index)
             Diag.warn(
                 "targets",
-                "dewidebug ${target.id}: starting item $index ($because) threw and was caught; the deck stays up " +
-                    "and shows it as a problem",
+                "dewidebug ${target.id}: starting item $index ${entry?.itemId()} ($because) threw and was caught; " +
+                    "the deck stays up, stops what the device was playing and shows it as a problem " +
+                    "[wasPlaying=$playing at=${queue.currentIndex} queue=${queue.entries.size} item(s)]",
                 e,
             )
-            val entry = queue.entries.getOrNull(index)
             problem = TroubleWords.problem(
                 target.label,
                 TargetTrouble(TroubleKind.COULD_NOT_PLAY, entry?.itemId(), "${e.message}"),
                 entry?.item?.item?.title,
             )
+            runCatching { player.stop() }.onFailure {
+                Diag.warn("targets", "dewidebug ${target.id}: the player could not be stopped after that", it)
+            }
+            loadingPlace.clear("the start of item $index threw")
             playing = false
         }
     }
@@ -1172,7 +1177,7 @@ internal class TargetDeck(
         problem = null
         if (playing) reportProgress(finished = false)
         forgetPlace()
-        startAt(index)
+        startGuarded(index, 0, "a move to item $index")
     }
 
     private fun holdsItem(): Boolean = queue.current != null && destination != null
@@ -1195,7 +1200,7 @@ internal class TargetDeck(
                 "${target.id}: play from the saved place ${if (live) "(live, at the edge)" else "${placeMs}ms"} " +
                     "of item $index",
             )
-            startAt(index, if (live) 0 else placeMs)
+            startGuarded(index, if (live) 0 else placeMs, "a play from the saved place")
         }
     }
 
@@ -1207,7 +1212,7 @@ internal class TargetDeck(
             "targets",
             "${target.id}: sound -> $wanted, current item ${if (playing) "restarts at ${where}ms" else "unchanged"}"
         )
-        if (playing && queue.current != null) startAt(queue.currentIndex, where)
+        if (playing && queue.current != null) startGuarded(queue.currentIndex, where, "the new sound")
     }
 
     private suspend fun lookUp(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?> {
@@ -1345,7 +1350,7 @@ internal class TargetDeck(
         queue = queue.removingAt(index)
         dropPendingIfGone()
         if (wasCurrent) forgetPlace()
-        if (wasCurrent && playing) startAt(index)
+        if (wasCurrent && playing) startGuarded(index, 0, "the playing item was removed")
     }
 
     private suspend fun removeIds(ids: List<String>, stopIfCurrent: Boolean) {
@@ -1365,7 +1370,7 @@ internal class TargetDeck(
             if (stopIfCurrent) {
                 finish("the sent item was withdrawn", report = false, keepPlace = false)
             } else {
-                startAt(keptBefore)
+                startGuarded(keptBefore, 0, "the playing item was removed by id")
             }
         }
     }

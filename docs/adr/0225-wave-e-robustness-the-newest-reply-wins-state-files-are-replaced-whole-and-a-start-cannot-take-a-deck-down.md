@@ -48,3 +48,15 @@ a crash mid-write left a half file. Both now use `writeTextReplacing` (`:lib:com
 `writeText` under `cli/src/main` was read and left: `AskServer` (`--out` for a one-off report), `AskStateCheck` (a developer
 tool's output), `SubtitleSidecars` (a derived sidecar that is rebuilt), `WebOsPairing` (a short-lived marker) and
 `OwnerOnlyFile` (already a staged file moved over the target, `rw-------`); `UsageLog` and `PlayJournalKeeper` append.
+
+## 4. Every start goes through `startGuarded`
+
+ADR 213 guarded the pending-start and item-ended paths only. A Next, a Play from the saved place, a sound change, and the
+removal of the playing item (by index or by id) called `startAt` directly, so a throw from a stream lookup left the control
+failing with a 500 and the deck half moved (place forgotten, `playing` still true). All five now call `startGuarded`
+(`TargetDeckGuardedStartTest`, one test per path, seen red at "the control threw out of the deck").
+
+`startGuarded`'s catch now also stops the player and clears the loading hold, because a start that threw before
+`player.play` leaves the device playing the item the deck is about to call stopped (the same as the pass-over loop, which
+stops the player when every later item is unplayable). The warning names the item, whether it was playing and the queue
+position, and the problem shown is `COULD_NOT_PLAY` naming the item whose start failed.
