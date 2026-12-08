@@ -77,6 +77,10 @@ did — on a phone, minutes and hundreds of megabytes for a video started by acc
 Cancelling something already finished is a no-op, not an error: by the time a tap arrives the
 download may have completed, and that race must not throw at the person who tapped.
 
+A job releases only its own entry when it ends (`running.remove(id, job)`, 2026-12-08, ADR 226): cancel then Download
+again used to let the first job's late completion handler remove the second job's entry, so a later Cancel found nothing
+and `recoverStranded()` restarted a download that was running (`ALateFinishDoesNotReleaseANewerDownloadTest`).
+
 ### The latent bug it uncovered
 
 `delete()` on a download **in flight** removed the record while the coroutine carried on and wrote

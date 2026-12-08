@@ -419,7 +419,7 @@ public class DefaultDownloadManager(
         // a second request for the item could never start, and the map would grow for the life of
         // the process.
         job.invokeOnCompletion {
-            scope.launch { runningLock.withLock { running.remove(media.id) } }
+            scope.launch { runningLock.withLock { running.remove(media.id, job) } }
         }
         return job
     }
