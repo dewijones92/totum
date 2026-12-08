@@ -42,7 +42,9 @@ mark (`DeviceMarks`, ADR 170) already existed, but only for an item PLAYING righ
   which is null when no home server is set up (`TargetsRepository.available` is false), because with one device there is
   nothing to tell apart. A phone casting to a Chromecast or a nearby device is still recorded as This phone: the phone is
   the player there.
-- **Pi plays are recorded from what the phone reads.** `TargetPlayLog.seen` (`:core:data`, pure) compares the previous
+- **Pi plays are recorded from what the phone reads.** (Amended by [ADR 224](0224-the-pi-keeps-the-play-log-and-the-phone-collects-it-into-history.md):
+  when the Pi offers its own play log the phone collects that instead, and this recorder is the fallback for an older Pi.)
+  `TargetPlayLog.seen` (`:core:data`, pure) compares the previous
   read with the new list: an item that is playing (not starting) on a target where that item was not already the playing
   one is a play on that target. A pause and resume of the same item is not a new play; a different item taking over, or
   the same one after the device emptied, is. `TargetsRepository` runs it on every whole read and on every answer to a

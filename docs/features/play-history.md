@@ -45,8 +45,16 @@ stream-URL expiry: a video keeps its stable watch URL, a podcast its enclosure.
 Each entry can say where it was played. `record(item, on: PlayedOn?)` stores the device id and label
 (`play_history.playedOnId` / `playedOnLabel`, nullable, Room 31) and `observePlayedOn()` gives the item id to device map.
 The phone's plays are recorded as `📱 This phone` when a home server is set up (`TargetsRepository.available`); a Pi
-target's plays (TV, speaker, browser, Jellyfin) are recorded by `TargetPlayLog.seen` from what the phone reads, once per
-item that begins playing on a device (the first read after launch only learns what is already playing). A row with no
+target's plays (TV, speaker, browser, Jellyfin) are kept by the Pi itself (ADR 224): `PlayJournalKeeper` applies
+`TargetPlayLog.seen` to its own 2-second look at the decks and to every queue and control answer, once per item that begins
+playing on a device, and keeps 500 plays or 30 days in `home/.totum/targets/plays.jsonl`. The phone's `PiPlayCollector`
+reads `GET /targets/plays?after=<seq>` after each whole read, each command answer and once when the app opens, and records
+each play with its device through `record`, so a play that began while the app was closed appears with the TV's name the
+next time the app reads. The cursor (epoch and seq per home server) survives a restart; on first contact it adopts the log's
+head and records nothing already in it; a new epoch (the Pi lost its file) is read from the start. While the Pi offers the
+log the phone's own `TargetPlayRecorder` records nothing; on a 404 (an older Pi) or while unknown it is the fallback, which
+is the ADR 220 behaviour (it records what the phone reads; the first read after launch only learns what is already
+playing). A collected play is stamped when collected, not when it began. A row with no
 device (everything recorded before 2026-12-08, or with no home server) shows nothing. Undo of Clear all keeps each
 entry's device (`HistoryEntry`). The badge on every row and the item page's Device fact read the same `DeviceMark`
 (`▶️ Playing on LG TV`, `⏸️ Paused at 41:10 on Soundbar`, `📺 Played on LG TV`); see
