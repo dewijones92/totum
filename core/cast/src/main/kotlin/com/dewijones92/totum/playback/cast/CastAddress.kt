@@ -19,14 +19,38 @@ public data class CastNetwork(
 
 public data class CastRelay(val baseUrl: String, val viaTunnelAddress: String)
 
+public data class RelayChoice(val relay: CastRelay?, val reason: String)
+
 public object CastAddress {
 
-    public fun relayFor(address: String, networks: List<CastNetwork>, homeServer: String?): CastRelay? {
-        val host = homeServer?.takeIf { it.isNotBlank() } ?: return null
-        if (!vpnCarries(address, networks)) return null
-        val tunnel = networks.filter { it.vpn }.flatMap { it.ipv4 }.firstOrNull { it == HOME_VPN_PHONE } ?: return null
-        return CastRelay("https://$host$RELAY_PATH", tunnel)
+    public fun relayFor(address: String, networks: List<CastNetwork>, homeServer: String?): CastRelay? =
+        chooseRelay(address, networks, homeServer).relay
+
+    public fun chooseRelay(address: String, networks: List<CastNetwork>, homeServer: String?): RelayChoice {
+        val host = homeServer?.takeIf { it.isNotBlank() }
+            ?: return RelayChoice(null, "no home server is signed in, so there is no relay to use")
+        val routes = networks.filter { it.vpn }.flatMap { it.routes }
+        if (!vpnCarries(address, networks)) {
+            return RelayChoice(
+                null,
+                "no VPN route covers $address (VPN routes seen: ${routes.ifEmpty { listOf("none") }})"
+            )
+        }
+        val tunnels = networks.filter { it.vpn }.flatMap { it.ipv4 }
+        val tunnel = tunnels.firstOrNull { it == HOME_VPN_PHONE }
+            ?: return RelayChoice(
+                null,
+                "a VPN route covers $address but this phone's tunnel address is not $HOME_VPN_PHONE " +
+                    "(tunnel addresses seen: ${tunnels.ifEmpty { listOf("none") }}), so the home relay cannot reach it",
+            )
+        return RelayChoice(
+            CastRelay("https://$host$RELAY_PATH", tunnel),
+            "the VPN routes $routes cover $address, which the tunnel would answer from the wrong source, " +
+                "and the tunnel address is $tunnel",
+        )
     }
+
+    public fun isRelay(base: String): Boolean = base.startsWith("https://") && base.endsWith(RELAY_PATH)
 
     internal const val HOME_VPN_PHONE = "10.13.13.2"
     private const val RELAY_PATH = "/cast"

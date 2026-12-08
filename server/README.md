@@ -178,6 +178,11 @@ the `wg-home` relay to a phone on the VPN (dot-files ADR 7; Totum ADR 68). A TV 
 per-session cast paths pass. A backup of the snippet before the change is beside it (`.bak-2026-10-31`). Edit it in
 place (nginx pins the file's inode), `docker exec nginx_dewi nginx -t`, then `nginx -s reload`.
 
+The same route carries the PC screen page when the phone is on the tunnel: the phone serves it at `/cast/c/<16 hex>/screen` (a session
+derived from the screen key, [ADR 221](../docs/adr/0221-the-pc-screen-page-is-served-under-the-relays-session-path.md)), so the page opens in
+a PC browser with no token. The page and its long poll depend on the location keeping `$is_args$args` (the key and the poll cursor are in the
+query) and on no method limit (the goodbye beacon is a POST); keep both when editing it.
+
 
 ## Casting away from home: the public gate (2026-11-27, ADR 182)
 

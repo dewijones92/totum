@@ -2,8 +2,10 @@
 """Stands in for the phone's PC-screen page server (ScreenLink) so the REAL bundled screen.html can be driven by a
 browser against the REAL home-server gate, with no phone. ADR 182 (amended): a PC screen takes the public cast link.
 
-  phone-screen-standin.py <screen.html> <port> <stream-url> [direct|phone]
+  phone-screen-standin.py <screen.html> <port> <stream-url> [direct|phone] [<16 hex relay session>]
 
+With a relay session it serves only under /c/<session>, as the phone's ScreenLink does behind the home server's relay
+(ADR 221); without one, at the bare /screen paths.
 It serves the page at /screen, answers hello/poll/state the way ScreenLink does, and, once the page has said hello,
 sends ONE load command for <stream-url>. "direct" marks the command as the phone now does for a public link ("direct":
 true); "phone" sends it the old way, which the page rewrites onto its own origin (a 404 here: that is the red case).
@@ -19,10 +21,13 @@ from urllib.parse import parse_qs, urlparse
 
 page_path, port, stream_url = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 mode = sys.argv[4] if len(sys.argv) > 4 else "direct"
+session = sys.argv[5] if len(sys.argv) > 5 else None
+prefix = f"/c/{session}" if session else ""
 page = open(page_path, "rb").read()
 lock = threading.Lock()
 commands = []
 state = {"hello": False, "reports": []}
+seen = set()
 
 
 def shown(text):
@@ -49,9 +54,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
-        if url.path == "/screen":
+        path = url.path
+        if prefix:
+            if not path.startswith(prefix + "/"):
+                say(f"404 {path} (not under this phone's relay session)")
+                return self.reply(404, {"error": "not here"})
+            path = path[len(prefix):]
+            if path not in seen:
+                seen.add(path)
+                say(f"first {path} came through the relay session path, query keys {sorted(query)}")
+        if path == "/screen":
             return self.reply(200, page, "text/html; charset=utf-8")
-        if url.path == "/screen/hello":
+        if path == "/screen/hello":
             with lock:
                 first = not state["hello"]
                 state["hello"] = True
@@ -63,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
                     commands.append({"n": 1, "command": command})
                     say(f"hello from {query.get('name')} codecs={query.get('codecs')}; queued a {mode} load of {stream_url}")
             return self.reply(200, {"id": "pc-test", "after": 0, "host": "phone", "now": None})
-        if url.path == "/screen/poll":
+        if path == "/screen/poll":
             after = int(query.get("after", "0"))
             for _ in range(20):
                 with lock:
@@ -72,13 +86,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, due)
                 time.sleep(0.1)
             return self.reply(200, [])
-        if url.path == "/screen/state":
+        if path == "/screen/state":
             with lock:
                 state["reports"].append({k: query.get(k) for k in ("pos", "playing", "buffering", "ended", "error")})
             if query.get("error"):
                 say(f"page reports error: {query['error']}")
             return self.reply(200, {"now": None})
-        say(f"404 {self.path.split('?')[0]} (a path the stand-in does not serve)")
+        say(f"404 {path} (a path the stand-in does not serve)")
         return self.reply(404, {"error": "not here"})
 
 

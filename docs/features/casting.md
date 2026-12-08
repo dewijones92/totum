@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Casting
@@ -184,6 +184,13 @@ A Library tile casts a chosen pinned playlist to a chosen TV by name in kid mode
 click once to allow sound, and the 🖥️ button appears on the phone (only while a screen page is open). The PC gets the same
 stream as a TV, so skip-silence, boost, SponsorBlock and the queue behave as they do when casting; the phone is the
 remote, and "📱 Back to this phone" takes it back. See [ADR 81](../adr/0081-the-pc-screen-is-a-page-the-phone-serves.md).
+
+**On the home tunnel (2026-12-08, [ADR 221](../adr/0221-the-pc-screen-page-is-served-under-the-relays-session-path.md)):** when the phone is
+reached through the home server's relay, it announces `https://<home server>/cast/c/<16 hex>/screen#key=…` (the one path the Pi's guard passes
+without a token; the earlier `/cast/screen` answered `401` in a PC browser, finding 307). The 16 hex is derived from the screen key, so the
+bookmark survives a restart. On the home Wi-Fi without a covering VPN route the announce is the phone's own LAN address. Logs:
+`address choice for port …: <base> because <reason>`, `PC screen page announced …  [base=… via …]`, and `reached the screen through the home
+server's relay session path`.
 
 **Two phones (2026-11-06, [ADR 93](../adr/0093-the-private-area-opens-the-pc-screen-and-watch-here-takes-over.md)):** the Pi keeps one
 entry per phone (install id, model, last heard, playing and title). `/screen` goes straight to the only fresh phone or

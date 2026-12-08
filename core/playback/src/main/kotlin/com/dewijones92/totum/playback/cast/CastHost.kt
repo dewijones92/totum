@@ -70,11 +70,11 @@ internal class CastHost(private val context: Context) : CastHostPort {
     }
 
     private fun reachableBase(address: String, port: Int, networks: List<CastNetwork>): String {
-        val relay = CastAddress.relayFor(
-            address,
-            networks,
-            HomeServerAuth.homeHost()
-        )?.takeIf { port == CastStreamServer.DEFAULT_PORT }
+        val choice = CastAddress.chooseRelay(address, networks, HomeServerAuth.homeHost())
+        val relay = choice.relay?.takeIf { port == CastStreamServer.DEFAULT_PORT }
+        val base = relay?.baseUrl ?: "http://$address:$port"
+        val portNote = if (choice.relay != null && relay == null) "; the relay only reaches the default port" else ""
+        Diag.log("cast", "dewidebug address choice for port $port: $base because ${choice.reason}$portNote")
         vpnInTheWay = relay == null && CastAddress.vpnCarries(address, networks)
         when {
             relay != null -> Diag.log(
@@ -88,7 +88,7 @@ internal class CastHost(private val context: Context) : CastHostPort {
                     "reach it; turning the VPN off, or excluding Totum from it, lets the TV fetch",
             )
         }
-        return relay?.baseUrl ?: "http://$address:$port"
+        return base
     }
 
     private fun override(): String? {

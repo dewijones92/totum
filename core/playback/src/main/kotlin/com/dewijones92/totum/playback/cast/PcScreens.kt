@@ -38,15 +38,19 @@ internal class PcScreens(
         link.onScreensChanged = { present -> status.screens(present) }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }
-        val base = streams.serveScreens()
-        status.screenPage(base?.let { "$it/screen#key=$key" })
-        Diag.log(TAG, "the PC screen page is served at ${base ?: "no Wi-Fi address yet"}/screen")
+        announcePage("the PC screen page is served at")
     }
 
-    fun refreshPage() {
+    fun refreshPage() = announcePage("screen page address refreshed:")
+
+    private fun announcePage(what: String) {
         val base = streams.serveScreens()
-        status.screenPage(base?.let { "$it/screen#key=$key" })
-        Diag.log(TAG, "screen page address refreshed: ${base ?: "no Wi-Fi address"}/screen")
+        val page = base?.let { ScreenAddress.pageUrl(it, key) }
+        status.screenPage(page)
+        val relayed = base != null && CastAddress.isRelay(base)
+        val route = if (relayed) "the home server's relay" else "the phone's own address"
+        val shown = page?.substringBefore('#') ?: "no Wi-Fi address yet"
+        Diag.log(TAG, "$what $shown [base=${base ?: "none"} via $route]")
     }
 
     fun watch(id: String) {

@@ -266,7 +266,7 @@ SCREEN_FILE = DATA_DIR / "screen.json"
 SCREENS_FILE = DATA_DIR / "screens.json"
 SCREEN_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")]
 SCREEN_URL = re.compile(r"http://(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}/screen#key=[0-9a-z]{8,64}")
-SCREEN_RELAY_URL = re.compile(r"https://([a-z0-9.-]+)/cast/screen#key=[0-9a-z]{8,64}")
+SCREEN_RELAY_URL = re.compile(r"https://([a-z0-9.-]+)/cast/c/[0-9a-f]{16}/screen#key=[0-9a-z]{8,64}")
 SCREEN_RELAY_HOSTS = {
     host.strip().lower()
     for host in os.environ.get("CRASHLOG_SCREEN_RELAY_HOSTS", "totum.333133333.xyz").split(",")

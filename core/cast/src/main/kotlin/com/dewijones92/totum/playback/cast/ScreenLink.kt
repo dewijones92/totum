@@ -7,6 +7,7 @@ import java.net.URLDecoder
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -97,12 +98,34 @@ public class ScreenLink(
         number
     }
 
+    private val relayPrefix: String? = key?.let(ScreenAddress::prefixFor)
+    private val relayedCalls = AtomicLong()
+
+    private fun countRelayed(isPage: Boolean, path: String, from: String) {
+        val calls = relayedCalls.incrementAndGet()
+        if (!isPage && calls != 1L && calls % RELAYED_LOG_EVERY != 0L) return
+        Diag.log(
+            TAG,
+            "dewidebug $from reached the screen through the home server's relay session path: " +
+                "${if (isPage) "the page" else path} (calls that came this way so far: $calls)",
+        )
+    }
+
+    private fun withoutRelayPrefix(path: String): String {
+        val prefix = relayPrefix ?: return path
+        val rest = path.removePrefix(prefix)
+        return if (rest.length < path.length && (rest.startsWith('/') || rest.startsWith('?'))) rest else path
+    }
+
     public fun replyTo(request: HttpRequest): HttpReply? {
-        val path = request.path.substringBefore('?').trimEnd('/')
+        val local = withoutRelayPrefix(request.path)
+        val relayed = local.length < request.path.length
+        val path = local.substringBefore('?').trimEnd('/')
         val pagePath = path == "/screen" || (key == null && path.isEmpty())
         if (!pagePath && !path.startsWith("/screen/")) return null
+        if (relayed) countRelayed(pagePath, path, request.from)
         if (pagePath) return HttpReply.Bytes(Http.OK, "text/html; charset=utf-8", pageForHost(), NO_CACHE)
-        val query = queryOf(request.path)
+        val query = queryOf(local)
         if (key != null && query["key"] != key) {
             Diag.warn(TAG, "${request.from} asked for $path with the wrong key; refused")
             return json(Http.CLIENT_ERROR, """{"error":"wrong key"}""")
@@ -303,6 +326,7 @@ public class ScreenLink(
         const val MAX_PERCENT = 100
         const val MS_PER_S = 1_000L
         const val MAX_SCREENS = 32
+        const val RELAYED_LOG_EVERY = 500L
         const val HOST_MARKER = "data-host=\"phone\""
         val NO_CACHE = mapOf("Cache-Control" to "no-store")
     }
