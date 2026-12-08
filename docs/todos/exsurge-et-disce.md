@@ -5,7 +5,7 @@ status: built — awaiting a real day on Dewi's phone; see features/exsurge-et-d
 area: side-quest
 priority: medium
 requested: 2026-10-01
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 > **Built 2026-10-01.** The feature doc is [features/exsurge-et-disce](../features/exsurge-et-disce.md) and the decisions are [ADRs 2–7](../adr/_index.md). Two departures from the plan, both recorded in ADR 5: `setExactAndAllowWhileIdle` rather than `setAlarmClock` (so it does not take over the clock's "next alarm"), and "Pause 1 hour" capped at once a day.
@@ -19,6 +19,10 @@ sitting clock says so on every surface; five steady minutes of walking count as 
 [ADR 181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md). Owed: a real day on his phone
 to see whether 40 steps a minute is the right threshold (the settings are on the Timing card), and a look at the empty
 active days that make the first tap on the switch read as "Zzz".
+
+**Follow-up (Dewi, 2026-12-08, finding 303):** the clock is a plain timer by default; walking restarting it, the "🚶" banner
+and the steady-walk credit are behind the remembered switch "Let walking change the clock", [ADR 222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md).
+Owed: a day on his phone as a plain timer, and whether the steady-walk credit should survive on it as its own switch (not built).
 
 # Exsurge et Disce ("rise up and learn")
 
