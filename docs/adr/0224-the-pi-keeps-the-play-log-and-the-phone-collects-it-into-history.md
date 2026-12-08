@@ -51,8 +51,8 @@ looking at.
   server starts clean). `TargetsRepository` collects after each whole `/targets` read, after each command answer
   (`replace`), and once 3 seconds after the app opens (`TotumApplication.collectThePiPlaysSoon`), so a play the phone did
   not see appears when the app opens even if nobody opens a screen. Collections closer than 1.5 s are skipped. Each play
-  is recorded through `PlayHistoryStore.record(item, PlayedOn(targetId, label))`, the one place a play and its device are
-  recorded, oldest first; the cursor is saved after each success, so a record that throws is retried and nothing is lost
+  is recorded through `PlayHistoryStore.record(item, PlayedOn(targetId, label), atMs)`, the one place a play and its
+  device are recorded, oldest first; the cursor is saved after each success, so a record that throws is retried and nothing is lost
   or doubled.
 - **Resync, always logged.** A different `epoch` means the Pi lost its file or started again: the phone reads the new log
   from 0 and records all of it. A `latest` below the cursor on the same epoch (should not happen) adopts the new head and
@@ -76,10 +76,19 @@ looking at.
   Home Assistant `file:///sounds/...` sound, a live stream and a Jellyfin item count exactly as they did when the phone saw
   them. A play shorter than the Pi's 2 s look can still be missed. Plays that began on the PHONE itself are still recorded by
   the phone's player (ADR 220), not here.
-- **Stamped when collected, not when it began.** `record` stamps History "now" (when the phone collects), so a play that
-  began 2 hours ago appears at the front of History when the app opens, ahead of anything played on the phone in between.
-  The journal carries `atMs` (when the Pi saw it begin) so a later change can pass it to `record`; this change does not,
-  because `record` has no time parameter and adding one changes History's ordering and Room.
+- **Stamped when it began, not when it was collected.** `PlayHistoryStore.record(item, on, atMs: Long? = null)`: with
+  `atMs` the entry is stamped at that time instead of now; null (every other caller) is "now" as before. `PiPlayCollector`
+  passes the journal's `atMs`, the time the Pi saw the play begin, so a TV play from 2 hours ago sits below a phone play
+  from 1 hour ago instead of jumping to the top when the app opens. There is **no schema change**: `play_history` already
+  has `lastPlayedAtEpochMs`, which `record` filled with now; the only additions are one DAO read of it
+  (`PlayHistoryDao.playedAt`) and the fake's own clock. The rule is one pure function, `PlayTimes.stamp`, used by the Room
+  store and the in-memory fake: (1) **the newer play wins, with its device**: if the item's entry is already at the same
+  time or newer, the older play is dropped, so a phone play after the TV's is neither moved back in time nor given the
+  TV's device; if the entry is older, the Pi play replaces it, device and time; (2) a time ahead of now (the Pi's clock
+  ahead of the phone's) is clamped to now, so a skewed clock cannot outrank a later real play. Each decision is a
+  `dewidebug history:` line (recorded at, replaced an older entry, kept the newer entry, clamped). The read and the write
+  are two steps, not one transaction: a phone play landing between them could be overwritten by an older Pi play, a window
+  of a few milliseconds that needs a play on the phone at the very moment of a collection of the same item.
 
 ## Deploy order: any
 
@@ -97,4 +106,6 @@ looking at.
 - The Pi does one in-memory pass every 2 seconds and appends a line per play; the file is at most 500 lines.
 - `TargetPlayRecorder` is now the fallback only, and a second reader of one log is the phone: the shared tracker is the
   only copy of the rule.
-- Not done: a timestamp on the History row for a play collected late (see the last Decision bullet).
+- A play collected late can fall off the end of a full History (50 entries) at once, because it is stamped at its real
+  time; that is correct, not a loss.
+- A play whose time ties the existing entry's is dropped (the entry already there is kept).

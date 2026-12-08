@@ -1080,7 +1080,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
             phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
-            playLog = { item, on -> playHistoryStore.record(item, on) },
+            playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
         )
     }

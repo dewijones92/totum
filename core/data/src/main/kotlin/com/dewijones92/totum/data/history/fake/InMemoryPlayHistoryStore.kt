@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.history.fake
 
 import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.history.PlayTimes
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.Flow
@@ -10,32 +11,43 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** In-memory [PlayHistoryStore] for tests and previews. */
-public class InMemoryPlayHistoryStore(private val limit: Int = 50) : PlayHistoryStore {
+public class InMemoryPlayHistoryStore(
+    private val limit: Int = 50,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : PlayHistoryStore {
 
-    private val history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    private data class Held(val entry: HistoryEntry, val atMs: Long)
 
-    override fun observe(): Flow<List<PlayableItem>> = history.map { entries -> entries.map { it.played } }
+    private val history = MutableStateFlow<List<Held>>(emptyList())
 
-    override fun observePlayedOn(): Flow<Map<String, PlayedOn>> = history.map { entries ->
-        entries.mapNotNull { entry -> entry.on?.let { entry.played.item.id.value to it } }.toMap()
+    override fun observe(): Flow<List<PlayableItem>> = history.map { held -> held.map { it.entry.played } }
+
+    override fun observePlayedOn(): Flow<Map<String, PlayedOn>> = history.map { held ->
+        held.mapNotNull { h -> h.entry.on?.let { h.entry.played.item.id.value to it } }.toMap()
     }
 
-    override suspend fun record(item: PlayableItem, on: PlayedOn?) {
+    override suspend fun record(item: PlayableItem, on: PlayedOn?, atMs: Long?) {
         history.update { current ->
-            (listOf(HistoryEntry(item, on)) + current.filterNot { it.played.item.id == item.item.id }).take(limit)
+            val existing = current.firstOrNull { it.entry.played.item.id == item.item.id }
+            val at = PlayTimes.stamp(item.item.id.value, existing?.atMs, atMs, clock()) ?: return@update current
+            val others = current.filterNot { it.entry.played.item.id == item.item.id }
+            val place = others.indexOfFirst { it.atMs <= at }.let { if (it < 0) others.size else it }
+            (others.take(place) + Held(HistoryEntry(item, on), at) + others.drop(place)).take(limit)
         }
     }
 
     override suspend fun clear(): List<HistoryEntry> {
-        val cleared = history.value
+        val cleared = history.value.map { it.entry }
         history.value = emptyList()
         return cleared
     }
 
     override suspend fun restore(entries: List<HistoryEntry>) {
         history.update { current ->
-            (current + entries.filterNot { back -> current.any { it.played.item.id == back.played.item.id } })
-                .take(limit)
+            val first = (current.minOfOrNull { it.atMs } ?: (clock() + 1)) - 1
+            val back = entries.filterNot { back -> current.any { it.entry.played.item.id == back.played.item.id } }
+                .mapIndexed { index, entry -> Held(entry, first - index) }
+            (current + back).take(limit)
         }
     }
 }

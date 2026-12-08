@@ -54,7 +54,9 @@ next time the app reads. The cursor (epoch and seq per home server) survives a r
 head and records nothing already in it; a new epoch (the Pi lost its file) is read from the start. While the Pi offers the
 log the phone's own `TargetPlayRecorder` records nothing; on a 404 (an older Pi) or while unknown it is the fallback, which
 is the ADR 220 behaviour (it records what the phone reads; the first read after launch only learns what is already
-playing). A collected play is stamped when collected, not when it began. A row with no
+playing). A collected play is stamped at the time the Pi saw it begin (`record(item, on, atMs)`, no schema change: it
+fills the existing `lastPlayedAtEpochMs`), so it sits where it belongs in the list; an entry for the same item that is
+already newer keeps its time and its device, and a time ahead of now is clamped to now (`PlayTimes.stamp`, logged). A row with no
 device (everything recorded before 2026-12-08, or with no home server) shows nothing. Undo of Clear all keeps each
 entry's device (`HistoryEntry`). The badge on every row and the item page's Device fact read the same `DeviceMark`
 (`▶️ Playing on LG TV`, `⏸️ Paused at 41:10 on Soundbar`, `📺 Played on LG TV`); see

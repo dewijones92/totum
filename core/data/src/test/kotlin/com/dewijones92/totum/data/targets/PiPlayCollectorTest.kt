@@ -17,6 +17,7 @@ class PiPlayCollectorTest {
     private val journal = TargetPlayJournal("e1", firstSeq = 1, held = emptyList(), clock = { now })
     private val cursor = InMemoryPlayCursor()
     private val recorded = mutableListOf<Pair<String, PlayedOn>>()
+    private val recordedAt = mutableListOf<Long>()
     private val asked = mutableListOf<Long?>()
     private var offer: (Long?) -> HomeAnswer<TargetPlaysAnswer> = { HomeAnswer.Ok(journal.answer(it)) }
     private var recordFails = false
@@ -27,9 +28,10 @@ class PiPlayCollectorTest {
             offer(after)
         },
         cursors = cursor,
-        record = { item: PlayableItem, on: PlayedOn ->
+        record = { item: PlayableItem, on: PlayedOn, atMs: Long ->
             if (recordFails) error("history is not writable")
             recorded += item.item.id.value to on
+            recordedAt += atMs
         },
         clock = { now },
     )
@@ -72,6 +74,17 @@ class PiPlayCollectorTest {
     }
 
     @Test
+    fun `a play is handed to History at the time the Pi saw it begin, not the time it was collected`() = runTest {
+        look()
+        val began = now
+        playOnTv("a")
+        now += 7_200_000
+        look()
+
+        assertEquals(listOf(began), recordedAt)
+    }
+
+    @Test
     fun `the cursor survives a restart so a play already recorded is not recorded again`() = runTest {
         look()
         playOnTv("a")
@@ -82,7 +95,7 @@ class PiPlayCollectorTest {
                 offer(after)
             },
             cursors = cursor,
-            record = { item, on -> recorded += item.item.id.value to on },
+            record = { item, on, _ -> recorded += item.item.id.value to on },
             clock = { now },
         )
 

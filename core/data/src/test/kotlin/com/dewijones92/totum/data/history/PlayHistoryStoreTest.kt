@@ -41,6 +41,46 @@ class PlayHistoryStoreTest {
     }
 
     @Test
+    fun `a play recorded at an earlier time sits at that time, below a newer play`() = runTest {
+        var now = 10_000L
+        val store = InMemoryPlayHistoryStore(clock = { now })
+        store.record(video("early"), atMs = 1_000)
+        store.record(video("newer"))
+        store.record(video("older"), atMs = 5_000)
+        assertEquals(listOf("newer", "older", "early"), ids(store))
+    }
+
+    @Test
+    fun `an older play of an item already there with a newer time keeps that entry and its device`() = runTest {
+        val store = InMemoryPlayHistoryStore(clock = { 10_000L })
+        store.record(video("a"), PlayedOn("phone", "This phone"), atMs = 8_000)
+        store.record(video("b"), atMs = 9_000)
+        store.record(video("a"), PlayedOn("lg-tv", "LG TV"), atMs = 2_000)
+        assertEquals(listOf("b", "a"), ids(store))
+        assertEquals(PlayedOn("phone", "This phone"), store.observePlayedOn().first()["a"])
+    }
+
+    @Test
+    fun `a newer play of an item replaces its older entry and its device`() = runTest {
+        val store = InMemoryPlayHistoryStore(clock = { 10_000L })
+        store.record(video("a"), PlayedOn("phone", "This phone"), atMs = 2_000)
+        store.record(video("b"), atMs = 5_000)
+        store.record(video("a"), PlayedOn("lg-tv", "LG TV"), atMs = 8_000)
+        assertEquals(listOf("a", "b"), ids(store))
+        assertEquals(PlayedOn("lg-tv", "LG TV"), store.observePlayedOn().first()["a"])
+    }
+
+    @Test
+    fun `a time ahead of now is clamped to now so it cannot outrank a later real play`() = runTest {
+        var now = 10_000L
+        val store = InMemoryPlayHistoryStore(clock = { now })
+        store.record(video("skewed"), atMs = 99_000)
+        now = 20_000
+        store.record(video("real"))
+        assertEquals(listOf("real", "skewed"), ids(store))
+    }
+
+    @Test
     fun `history is capped at the limit, dropping the oldest`() = runTest {
         val store = InMemoryPlayHistoryStore(limit = 2)
         store.record(video("a"))

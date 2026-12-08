@@ -128,7 +128,7 @@ class TargetsRepositoryTest {
         resumePointMs = { id -> resumePoints[id.value] },
         handOver = { item -> HandedResolve(item.item.id.value, "stored-lookup") },
         phoneFiles = phoneFiles,
-        playLog = { item, on -> recorded += item.item.id.value to on },
+        playLog = { item, on, _ -> recorded += item.item.id.value to on },
     )
     private val recorded = mutableListOf<Pair<String, PlayedOn>>()
     private val resumePoints = mutableMapOf<String, Long>()

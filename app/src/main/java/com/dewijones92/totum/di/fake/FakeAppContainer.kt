@@ -373,7 +373,7 @@ class FakeAppContainer(
             com.dewijones92.totum.targets.InMemoryTargetColours(),
             applicationScope,
             operations,
-            playLog = { item, on -> playHistoryStore.record(item, on) },
+            playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {

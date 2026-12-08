@@ -44,6 +44,9 @@ public interface PlayHistoryDao {
     @Query("SELECT * FROM play_history ORDER BY lastPlayedAtEpochMs DESC")
     public suspend fun all(): List<PlayHistoryEntity>
 
+    @Query("SELECT lastPlayedAtEpochMs FROM play_history WHERE itemId = :itemId")
+    public suspend fun playedAt(itemId: String): Long?
+
     @Query("SELECT MIN(lastPlayedAtEpochMs) FROM play_history")
     public suspend fun oldestPlayedAt(): Long?
 

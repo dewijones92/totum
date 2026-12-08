@@ -20,8 +20,11 @@ public interface PlayHistoryStore {
 
     public fun observePlayedOn(): Flow<Map<String, PlayedOn>>
 
-    /** Records [item] as just-played (moving it to the front if already present). */
-    public suspend fun record(item: PlayableItem, on: PlayedOn? = null)
+    /**
+     * Records [item] as just-played (moving it to the front if already present). With [atMs], the play is
+     * stamped at that time instead of now (see [PlayTimes.stamp]): an entry already newer than it is kept as it is.
+     */
+    public suspend fun record(item: PlayableItem, on: PlayedOn? = null, atMs: Long? = null)
 
     public suspend fun clear(): List<HistoryEntry>
 

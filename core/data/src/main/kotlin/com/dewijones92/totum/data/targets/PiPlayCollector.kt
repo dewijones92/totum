@@ -30,7 +30,7 @@ public enum class PiPlayLog { UNKNOWN, OFFERED, NOT_OFFERED }
 public class PiPlayCollector(
     private val fetch: suspend (Long?) -> HomeAnswer<TargetPlaysAnswer>,
     private val cursors: PlayCursorStore,
-    private val record: suspend (PlayableItem, PlayedOn) -> Unit,
+    private val record: suspend (PlayableItem, PlayedOn, Long) -> Unit,
     private val clock: () -> Long,
     private val minGapMs: Long = MIN_GAP_MS,
 ) {
@@ -151,11 +151,11 @@ public class PiPlayCollector(
             )
             return
         }
-        record(item, PlayedOn(play.targetId, play.label))
+        record(item, PlayedOn(play.targetId, play.label), play.atMs)
         Diag.log(
             "history",
             "dewidebug history: ${play.item.itemId} began playing on ${play.label} (${play.targetId}) " +
-                "at ${play.atMs}; recorded with that device from the Pi's log (#${play.seq})",
+                "at ${play.atMs}; handed to History with that device and that time from the Pi's log (#${play.seq})",
         )
     }
 

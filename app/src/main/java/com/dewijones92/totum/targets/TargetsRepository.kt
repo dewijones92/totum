@@ -68,7 +68,7 @@ class TargetsRepository(
     private val handOver: (PlayableItem) -> HandedResolve? = { null },
     private val phoneFiles: PhoneFileSharing = PhoneFileSharing.NONE,
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
-    playLog: suspend (PlayableItem, PlayedOn) -> Unit = { _, _ -> },
+    playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
 ) : QueueDestination {
 
@@ -78,7 +78,10 @@ class TargetsRepository(
         PiPlayCollector(api::plays, playCursor, playLog, nowMs)
     }
 
-    private val recorder = TargetPlayRecorder(scope, playLog) { collector?.piHoldsLog != true }
+    private val recorder = TargetPlayRecorder(
+        scope,
+        { item, on -> playLog(item, on, null) }
+    ) { collector?.piHoldsLog != true }
 
     suspend fun collectPlays(why: String) {
         collector?.collect(why)

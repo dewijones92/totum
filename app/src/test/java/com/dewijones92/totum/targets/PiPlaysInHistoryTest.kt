@@ -40,6 +40,7 @@ class PiPlaysInHistoryTest {
 
     private val tvTarget = Target("lg-tv", "LG TV", TargetKind.TV)
     private val tvLabel = "📺 LG TV"
+    private val hour = 3_600_000L
 
     private fun film(id: String) = PlayableItem(
         MediaItem(MediaItemId(id), SourceId("feed"), "Film $id", publishedAt = null, duration = null),
@@ -49,7 +50,7 @@ class PiPlaysInHistoryTest {
     private fun playingOnTv(id: String) =
         TargetState(tvTarget, entries = listOf(TargetEntry(film(id).toBackup())), at = 0, playing = true)
 
-    private var now = 100_000L
+    private var now = 100_000_000L
 
     private inner class FakePi(var offersLog: Boolean = true) : TargetsApi {
         var journal = TargetPlayJournal("epoch-1", firstSeq = 1, held = emptyList(), clock = { now })
@@ -86,8 +87,9 @@ class PiPlaysInHistoryTest {
 
     private val scope = TestScope(UnconfinedTestDispatcher())
     private val cursor = InMemoryPlayCursor()
-    private val history = InMemoryPlayHistoryStore()
+    private val history = InMemoryPlayHistoryStore(clock = { now })
     private val recordedCalls = mutableListOf<Pair<String, PlayedOn>>()
+    private val phoneDevice = PlayedOn("phone", "📱 This phone")
 
     private fun phone(pi: TargetsApi, cursors: InMemoryPlayCursor = cursor) = TargetsRepository(
         pi,
@@ -95,9 +97,9 @@ class PiPlaysInHistoryTest {
         InMemoryTargetColours(),
         scope,
         nowMs = { now },
-        playLog = { item, on ->
+        playLog = { item, on, atMs ->
             recordedCalls += item.item.id.value to on
-            history.record(item, on)
+            history.record(item, on, atMs)
         },
         playCursor = cursors,
     )
@@ -124,6 +126,40 @@ class PiPlaysInHistoryTest {
             assertEquals(listOf("late-film"), historyIds())
             assertEquals(PlayedOn("lg-tv", tvLabel), deviceOf("late-film"))
         }
+
+    @Test
+    fun `a TV play begun 2 hours ago and collected now sits at its begin time, not at the top`() = runTest {
+        val pi = FakePi()
+        val repository = phone(pi)
+        repository.refresh("the app opened")
+        pi.beganOnTv("tv-film")
+        later(hour)
+        history.record(film("phone-film"), phoneDevice)
+        later(hour)
+
+        repository.refresh("watching")
+
+        assertEquals(listOf("phone-film", "tv-film"), historyIds())
+        assertEquals(PlayedOn("lg-tv", tvLabel), deviceOf("tv-film"))
+    }
+
+    @Test
+    fun `a newer phone play of the same item is not displaced by the older TV play`() = runTest {
+        val pi = FakePi()
+        val repository = phone(pi)
+        repository.refresh("the app opened")
+        pi.beganOnTv("shared")
+        later(hour / 2)
+        history.record(film("between"), phoneDevice)
+        later(hour / 2)
+        history.record(film("shared"), phoneDevice)
+        later(hour)
+
+        repository.refresh("watching")
+
+        assertEquals(listOf("shared", "between"), historyIds())
+        assertEquals(phoneDevice, deviceOf("shared"))
+    }
 
     @Test
     fun `the same play read again is recorded once`() = runTest {
