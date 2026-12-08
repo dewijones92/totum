@@ -524,3 +524,15 @@ It replays from the failed position at the next lower height (`PlaybackQueue.pla
 frame-rate rung). `StreamRecovery` reports an unreachable stream, and `StallWatchdog` a stall it rescues, to the health as
 evidence; a 403 is not reported, it says nothing about the link. Log: `dewidebug link is WEAK: stepped <id> down one height and
 kept the place at <ms> [reason= spent= rescues=]`.
+
+**A buffering freeze with plenty loaded is the decoder, and the device remembers it.** Media3 goes BUFFERING when the
+decoder cannot keep up even with the bytes already in hand, and the sound freezes with it. When 10 s or more is loaded ahead
+(`BufferingCause`: under 1 s ahead is the network, in between is unclear) the picture judge counts the pause as stall evidence
+and steps down at once instead of pausing its window; the buffering line in the report now says
+`[cause=the decoder, not the network (46 s loaded ahead)]` or the network's. The step is the same one a network cause takes
+(`VideoPlaybackLauncher.stepDown`); a decoder-caused step also records a `DecodeLimits` entry for the codec family, rung and
+speed band, kept 30 days in `SharedPrefsDecodeLimits`. The next video's starting rung is the per-video ceiling tightened by
+those limits (`dewidebug device decode limit learned ...`, and `deviceLimits=` on every `whyThisQuality` line), so a 2160p60
+AV1 that starved at 2x is not started at 2x again, while 1x is unaffected: playing faster halves the decoder's headroom, so a
+failure at 1x also refuses 2x and a failure at 2x says nothing about 1x. A height picked by hand bypasses the limits. A
+decoder cause is never reported to `NetworkHealth`.

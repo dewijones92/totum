@@ -12,7 +12,8 @@ import com.dewijones92.totum.playback.cast.PictureStallJudge
 internal class PictureWatch(
     private val local: () -> ExoPlayer?,
     private val current: () -> Player?,
-    private val onStall: (mediaId: String, idleMs: Long, why: String) -> Unit = { _, _, _ -> },
+    private val onStall: (mediaId: String, idleMs: Long, why: String, decoderSpeed: Float?) -> Unit =
+        { _, _, _, _ -> },
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
 
@@ -96,7 +97,12 @@ internal class PictureWatch(
         logIfWorthIt(mediaId, player, verdict)
         if (verdict.stepDown && mediaId != null) {
             askedAtMs = clock()
-            onStall(mediaId, verdict.idleMs, verdict.why)
+            onStall(
+                mediaId,
+                verdict.idleMs,
+                verdict.why,
+                player.playbackParameters.speed.takeIf { verdict.decoder },
+            )
         }
     }
 
@@ -112,6 +118,7 @@ internal class PictureWatch(
             rendered = counts?.rendered,
             droppedLate = counts?.droppedLate,
             skipped = counts?.skipped,
+            aheadMs = player.bufferedPosition - player.currentPosition,
         )
     }
 

@@ -7,6 +7,12 @@ public data class PictureRung(val height: Int, val fps: Int? = null) {
 public data class PictureCeiling(val height: Int, val fps: Int? = null) {
     public val text: String get() = PictureRung(height, fps).text
 
+    public fun tighter(other: PictureCeiling?): PictureCeiling {
+        if (other == null) return this
+        val frames = listOfNotNull(fps, other.fps).minOrNull()
+        return PictureCeiling(minOf(height, other.height), frames)
+    }
+
     public fun <T> admits(rungs: List<T>, rungOf: (T) -> PictureRung): List<T> {
         val underHeight = rungs.filter { rungOf(it).height <= height }
         val frameCap = fps ?: return underHeight

@@ -14,11 +14,13 @@ class PictureStallStepperTest {
     private val announced = mutableListOf<PictureRung>()
     private val handled = mutableListOf<Boolean>()
     private val asked = mutableListOf<String>()
+    private val decoderSpeeds = mutableListOf<Float?>()
 
     private fun stepper(answer: PictureRung?) = PictureStallStepper(
         CoroutineScope(Dispatchers.Unconfined),
-        stepDown = { id, _, _ ->
+        stepDown = { id, _, _, decoderSpeed ->
             asked += id
+            decoderSpeeds += decoderSpeed
             answer
         },
         announce = { announced += it },
@@ -32,6 +34,14 @@ class PictureStallStepperTest {
         assertEquals(listOf("v1"), asked)
         assertEquals(listOf(PictureRung(720, 30)), announced)
         assertEquals(listOf(true), handled)
+    }
+
+    @Test
+    fun `a decoder cause and its speed reach the one step down path, a network cause carries none`() = runTest {
+        stepper(PictureRung(1440, 60)).onStall(PictureStall("v1", 0, "buffering with 46 s loaded", 2.0f))
+        stepper(PictureRung(720, 30)).onStall(PictureStall("v2", 10_000, "frozen position"))
+
+        assertEquals(listOf<Float?>(2.0f, null), decoderSpeeds)
     }
 
     @Test

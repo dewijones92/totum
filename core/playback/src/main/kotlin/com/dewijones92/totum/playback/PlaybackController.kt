@@ -28,7 +28,12 @@ import java.time.Instant
  */
 public data class VideoRung(val url: HttpUrl, val height: Int, val codec: String?, val fps: Int? = null)
 
-public data class PictureStall(val mediaId: String, val idleMs: Long, val why: String)
+public data class PictureStall(
+    val mediaId: String,
+    val idleMs: Long,
+    val why: String,
+    val decoderSpeed: Float? = null,
+)
 
 @Suppress("TooManyFunctions")
 public interface PlaybackController {

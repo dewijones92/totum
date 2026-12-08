@@ -1129,11 +1129,17 @@ public class Media3PlaybackController(
                     mediaId = args.getString(EXTRA_PICTURE_MEDIA_ID).orEmpty(),
                     idleMs = args.getLong(EXTRA_PICTURE_IDLE_MS),
                     why = args.getString(EXTRA_PICTURE_WHY).orEmpty(),
+                    decoderSpeed = if (args.containsKey(EXTRA_PICTURE_DECODER_SPEED)) {
+                        args.getFloat(EXTRA_PICTURE_DECODER_SPEED)
+                    } else {
+                        null
+                    },
                 )
                 Diag.log(
                     "playback",
                     "dewidebug the service says ${stall.mediaId} has drawn no picture for ${stall.idleMs}ms " +
-                        "(${stall.why}); delivered=${_pictureStalls.tryEmit(stall)}",
+                        "(${stall.why}) [cause=${if (stall.decoderSpeed != null) "decoder" else "not the decoder"} " +
+                        "speed=${stall.decoderSpeed ?: "n/a"}]; delivered=${_pictureStalls.tryEmit(stall)}",
                 )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }

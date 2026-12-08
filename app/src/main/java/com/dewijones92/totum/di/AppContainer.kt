@@ -407,6 +407,7 @@ import com.dewijones92.totum.video.PlayedStateRepair
 import com.dewijones92.totum.video.ProgressOutboxDrain
 import com.dewijones92.totum.video.ReadyAhead
 import com.dewijones92.totum.video.ResolveHandOver
+import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
@@ -2159,7 +2160,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
             playedOn = targets::phonePlayedOn,
+            playbackSpeed = { playbackSpeedStore.chosen.value },
+            decodeLimits = decodeLimitsStore.load(),
+            onDecodeLimitsLearned = decodeLimitsStore::save,
         )
+    }
+
+    private val decodeLimitsStore by lazy {
+        SharedPrefsDecodeLimits(context.getSharedPreferences("totum_decode_limits", Context.MODE_PRIVATE))
     }
 
     /** Progress the account has not been told about yet; drained by [progressOutboxDrain]. */
