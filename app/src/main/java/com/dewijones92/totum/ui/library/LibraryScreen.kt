@@ -441,6 +441,7 @@ internal fun DownloadsContent(
                             context = groups,
                             keyOf = { it.item.id.value },
                             titleOf = { it.item.author },
+                            kindOf = { it.item.contentKind },
                             row = { entry -> FinishedRow(entry, onPlay, onDelete, onAddToPlaylist) },
                         )
                     }
@@ -692,6 +693,7 @@ internal fun LazyListScope.failedSection(
             context = groups,
             keyOf = { it.id.value },
             titleOf = { it.item.author },
+            kindOf = { it.item.contentKind },
             tint = { MaterialTheme.colorScheme.errorContainer.copy(alpha = FAILED_CARD_ALPHA) },
             row = { entry -> FailedRow(entry, onRetry = { onRetry(entry.id) }, onDismiss = { onDismiss(entry.id) }) },
         )

@@ -131,7 +131,7 @@ internal fun summarise(members: List<ActiveDownload>, finishedOutsideGroup: Int)
 }
 
 internal fun foldActive(list: List<ActiveDownload>): List<Folded<ActiveDownload>> =
-    DownloadFolds.fold(list, { it.id.value }, { it.item.author })
+    DownloadFolds.fold(list, { it.id.value }, { it.item.author }) { it.item.contentKind }
 
 internal fun <T> List<Folded<T>>.fileCount(): Int = sumOf {
     when (it) {

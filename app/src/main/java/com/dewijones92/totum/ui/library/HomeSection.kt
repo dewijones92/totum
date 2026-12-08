@@ -58,6 +58,7 @@ internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = Gr
         context = groups,
         keyOf = { it.id },
         titleOf = { it.item.author },
+        kindOf = { it.mediaItem().contentKind },
         row = { job -> HomeJobRow(job, home) },
     )
 }

@@ -26,6 +26,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadFolds
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.ui.common.rowCard
 
@@ -36,12 +37,13 @@ internal fun <T> LazyListScope.foldedRows(
     context: GroupContext,
     keyOf: (T) -> String,
     titleOf: (T) -> String?,
+    kindOf: (T) -> MediaContentKind?,
     row: @Composable (T) -> Unit,
     tint: @Composable () -> Color = { MaterialTheme.colorScheme.surfaceContainerLow },
     onCancelMany: ((Collection<MediaItemId>) -> Unit)? = null,
 ) {
     foldedRows(
-        rows = DownloadFolds.fold(list, keyOf, titleOf),
+        rows = DownloadFolds.fold(list, keyOf, titleOf, kindOf),
         section = section,
         context = context,
         keyOf = keyOf,
@@ -50,8 +52,8 @@ internal fun <T> LazyListScope.foldedRows(
             val cancelMany = onCancelMany
             DownloadGroupCard(
                 key = key,
-                title = stringResource(R.string.download_group_title, group.title),
-                countLine = groupFilesLine(group.entries.size),
+                title = stringResource(R.string.download_group_title, group.emoji, group.title),
+                countLine = groupFilesLine(group.emoji, group.entries.size),
                 open = context.open,
                 tint = tint(),
                 onCancel = cancelMany?.let { cancel ->
@@ -172,11 +174,17 @@ internal fun ActiveGroupCard(
     val summary = summarise(group.entries, groups.finishedByHash[group.hash] ?: 0)
     DownloadGroupCard(
         key = key,
-        title = stringResource(R.string.download_group_title, group.title),
+        title = stringResource(R.string.download_group_title, group.emoji, group.title),
         countLine = if (summary.finished > 0) {
-            pluralStringResource(R.plurals.download_group_files_of, summary.total, summary.finished, summary.total)
+            pluralStringResource(
+                R.plurals.download_group_files_of,
+                summary.total,
+                group.emoji,
+                summary.finished,
+                summary.total,
+            )
         } else {
-            groupFilesLine(summary.files)
+            groupFilesLine(group.emoji, summary.files)
         },
         open = groups.open,
         tint = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -202,7 +210,8 @@ internal fun ActiveGroupCard(
 internal class GroupProgress(val fraction: Float?)
 
 @Composable
-internal fun groupFilesLine(count: Int): String = pluralStringResource(R.plurals.download_group_files, count, count)
+internal fun groupFilesLine(emoji: String, count: Int): String =
+    pluralStringResource(R.plurals.download_group_files, count, emoji, count)
 
 internal const val DOWNLOAD_GROUP_TAG = "download-group"
 internal const val DOWNLOAD_GROUP_COUNT_TAG = "download-group-count"

@@ -195,7 +195,7 @@ still show a title.
   🏠 Pi, with the Pi's own byte progress); a retrying Pi job joins the Retrying list. "On the Pi" now lists only DONE and FAILED jobs.
   The Library hub summary counts the same lists, so a retrying phone download is running there (it used to read as failed).
 - **One torrent, one row.** Two or more files of `torrent:<hash>:<index>` fold into one group row in In progress, Retrying, Failed,
-  Finished and the Pi section: "📚 finished of total files", a progress bar, expand to the files, and a Cancel that stops every
+  Finished and the Pi section: "<kind emoji> finished of total files" (the emoji follows the files' kind through `KindEmoji`: 🎵 music, 🎧 audiobook, 📺 video, 📚 when they differ or say nothing; it was a fixed 📚 until 2026-12-08), a progress bar, expand to the files, and a Cancel that stops every
   file shown. `DownloadFolds` (`:core:data`) holds the rule; `ui/library/ActiveDownloads.kt` and `DownloadGroups.kt` hold the rows.
 - **Cancel from every place a running download is shown**, through `DownloadCancel` (`DownloadManager.cancel` and
   `HomeDownloads.cancelRunning`): Downloads rows and retry rows, group cards, a row's progress ring, the item sheet and page, a

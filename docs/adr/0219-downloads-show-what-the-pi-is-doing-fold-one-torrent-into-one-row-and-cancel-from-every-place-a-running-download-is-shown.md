@@ -52,7 +52,7 @@ that reads the hash, now also used by `HomePlay`. The group title is the torrent
 the first twelve characters of the hash. The same fold feeds In progress, Retrying, Failed, Finished (on the phone) and the Pi
 section, so the rule is stated once and the lists cannot disagree.
 
-The count line is `📚 finished of total files` (ADR 43). Finished is the distinct files of that hash finished on the phone or on the
+The count line is `<kind emoji> finished of total files` (ADR 43). Finished is the distinct files of that hash finished on the phone or on the
 Pi, minus any still active; total is the members shown plus finished. Progress is `(finished + sum of the in-flight fractions) /
 total`. A group sits under Running if any member is not waiting, otherwise under Waiting. Expanding a group (a saveable `OpenGroups`
 list of keys) reveals its files as the ordinary rows. Expand state is per list, so the same torrent can be open in one list and closed
@@ -116,3 +116,13 @@ to `DownloadCancelTest`), `runningDownloads` (the one builder of the running lis
   an item shows once across the running lists.
 - Tests: `DownloadFoldsTest`, `TorrentIdsTest` (JVM, outside `:app`); `ActiveDownloadsTest`, `DownloadCancelTest`, `CopyOffersTest`,
   `HomeSectionCancelTest`, `CancelMemoryAcrossQueueAndHomeTest`, `EpisodeBatchProgressTest`, `TorrentAtHomeTest` (`:app` JVM); `DownloadGroupCardTest`, `HomeJobsScreenTest`, `DownloadRowStatesTest`, `RetryClockScreensTest` (instrumented).
+
+## 2026-12-08 amendment: a group card's emoji follows its files' kind
+
+Every torrent group card wore a fixed 📚 whatever it held. `KindEmoji` (`:core:domain`) is now the one kind-to-emoji
+table (🎵 music, 🎧 audiobook, 📺 video, 🔴 live, ⏺️ was live, 📱 short, 🎙️ podcast); `DownloadFolds.fold` takes a
+`kindOf` and puts `KindEmoji.ofGroup` on `Folded.Many.emoji`: the kind the files share, or 📚 when they differ or the kind is
+unknown. The group strings take the emoji as an argument instead of writing one; the `item_kind_*` strings (the item page's
+Kind fact) already began with the same glyphs, and a test pins them to `KindEmoji` so the two cannot drift. A stored torrent
+item's kind is whatever it was added as (STANDARD unless added as music or an audiobook), so a film or a season is 📺.
+Tests: `KindEmojiTest`, `DownloadFoldsTest`, `DownloadGroupStringsTest` (red first: the strings wrote 📚).

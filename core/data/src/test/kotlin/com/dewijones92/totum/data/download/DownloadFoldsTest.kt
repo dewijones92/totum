@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.domain.MediaContentKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,6 +23,26 @@ class DownloadFoldsTest {
         val group = rows.single() as Folded.Many
         assertEquals("aaa", group.hash)
         assertEquals(189, group.entries.size)
+    }
+
+    @Test
+    fun `a group wears its files' kind emoji, and the books when they differ or say nothing`() {
+        val album = files("aaa", 3)
+        val kinds = mapOf(
+            "torrent:aaa:1" to MediaContentKind.MUSIC,
+            "torrent:aaa:2" to MediaContentKind.MUSIC,
+            "torrent:aaa:3" to MediaContentKind.MUSIC,
+        )
+        val emojiOf = { entries: List<Entry>, kinds: Map<String, MediaContentKind> ->
+            (DownloadFolds.fold(entries, Entry::id, Entry::title) { kinds[it.id] }.single() as Folded.Many).emoji
+        }
+
+        assertEquals("🎵", emojiOf(album, kinds))
+        assertEquals("🎧", emojiOf(album, kinds.mapValues { MediaContentKind.AUDIOBOOK }))
+        assertEquals("📺", emojiOf(album, kinds.mapValues { MediaContentKind.STANDARD }))
+        assertEquals("a mixed group", "📚", emojiOf(album, kinds + ("torrent:aaa:2" to MediaContentKind.STANDARD)))
+        assertEquals("no kinds known", "📚", emojiOf(album, emptyMap()))
+        assertEquals("📚", (fold(album).single() as Folded.Many).emoji)
     }
 
     @Test

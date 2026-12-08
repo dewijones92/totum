@@ -1,17 +1,29 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.data.torrent.TorrentNames
+import com.dewijones92.totum.domain.KindEmoji
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.TorrentIds
 
 public sealed interface Folded<out T> {
     public data class One<T>(val entry: T) : Folded<T>
 
-    public data class Many<T>(val hash: String, val title: String, val entries: List<T>) : Folded<T>
+    public data class Many<T>(
+        val hash: String,
+        val title: String,
+        val entries: List<T>,
+        val emoji: String = KindEmoji.GROUP_FALLBACK,
+    ) : Folded<T>
 }
 
 public object DownloadFolds {
 
-    public fun <T> fold(entries: List<T>, idOf: (T) -> String, titleOf: (T) -> String?): List<Folded<T>> {
+    public fun <T> fold(
+        entries: List<T>,
+        idOf: (T) -> String,
+        titleOf: (T) -> String?,
+        kindOf: (T) -> MediaContentKind? = { null },
+    ): List<Folded<T>> {
         val byHash = entries.groupBy { TorrentIds.hashOf(idOf(it)) }
         val emitted = mutableSetOf<String>()
         return entries.mapNotNull { entry ->
@@ -19,7 +31,12 @@ public object DownloadFolds {
             val members = hash?.let { byHash[it] }
             when {
                 hash == null || members == null || members.size < 2 -> Folded.One(entry)
-                emitted.add(hash) -> Folded.Many(hash, titleOf(members, hash, titleOf), members)
+                emitted.add(hash) -> Folded.Many(
+                    hash,
+                    titleOf(members, hash, titleOf),
+                    members,
+                    KindEmoji.ofGroup(members.map(kindOf)),
+                )
                 else -> null
             }
         }

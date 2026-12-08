@@ -202,6 +202,7 @@ internal fun LazyListScope.retryingSection(
         context = groups,
         keyOf = { it.id.value },
         titleOf = { it.item.author },
+        kindOf = { it.item.contentKind },
         onCancelMany = onCancelMany,
         row = { entry ->
             Column(
