@@ -123,6 +123,7 @@ internal fun LazyListScope.activeBody(
 ) {
     when (current) {
         DownloadsSection.IN_PROGRESS -> {
+            if (lists.home.stale) item(key = "home-heard-in-progress") { HomeHeardLine(lists.home.heard) }
             sectionTools(lists.progress)
             inProgressBody(lists.active, lists.retrying, lists.groups, handlers)
             if (lists.progress.total == 0) sectionEmpty { stringResource(R.string.downloads_none_running) }

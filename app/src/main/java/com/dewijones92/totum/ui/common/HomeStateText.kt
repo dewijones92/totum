@@ -8,12 +8,14 @@ import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
 import com.dewijones92.totum.data.home.transfer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
+import com.dewijones92.totum.domain.percentOf
 
 internal class HomeRowOffers(val copyNow: Boolean, val retry: Boolean, @param:StringRes val remove: Int)
 
@@ -38,9 +40,26 @@ internal object HomeRow {
 internal fun homeStateText(job: HomeJob): String = homeStateText(job, onPhone = false)
 
 @Composable
-internal fun homeStateText(job: HomeJob, onPhone: Boolean): String =
-    retryingText(job) ?: job.transfer()?.let { transferText(it) }
-        ?: stringResource(HomeRow.doneWords(onPhone, copiesItself(MediaItemId(job.id))))
+internal fun homeStateText(job: HomeJob, onPhone: Boolean, stale: Boolean = false): String =
+    if (stale && (job.busy || job.retrying)) {
+        staleBusyText(job)
+    } else {
+        retryingText(job) ?: job.transfer()?.let { transferText(it) }
+            ?: stringResource(HomeRow.doneWords(onPhone, copiesItself(MediaItemId(job.id))))
+    }
+
+@Composable
+private fun staleBusyText(job: HomeJob): String = when {
+    job.state == HomeJobState.DOWNLOADING -> {
+        val percent = percentOf(job.bytes, job.totalBytes)
+        if (percent != null) {
+            stringResource(R.string.home_state_stale_downloading, percent)
+        } else {
+            stringResource(R.string.home_state_stale_waiting)
+        }
+    }
+    else -> stringResource(R.string.home_state_stale_waiting)
+}
 
 @Composable
 private fun retryingText(job: HomeJob): String? {

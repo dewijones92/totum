@@ -5,12 +5,14 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.HomeHeard
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobFolds
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsApi
 import com.dewijones92.totum.data.home.HomeProblem
+import com.dewijones92.totum.data.home.HomeView
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.targets.Requester
@@ -32,6 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -85,7 +90,14 @@ class HomeDownloads(
     private val notices: HomeNotices,
     private val scope: CoroutineScope,
     private val pacing: Pacing = Pacing(),
+    private val memory: HomeMemory = HomeMemory(),
 ) {
+    private val saver = LastHeardSaver(memory)
+    private val viewLock = Mutex()
+    private val heardNow = MutableStateFlow<HomeHeard>(HomeHeard.Never)
+    val heard: StateFlow<HomeHeard> = heardNow.asStateFlow()
+    private val viewing = MutableStateFlow(HomeView.EMPTY)
+    val view: StateFlow<HomeView> = viewing.asStateFlow()
     private val known = MutableStateFlow<Map<MediaItemId, HomeJob>>(emptyMap())
     val jobs: StateFlow<Map<MediaItemId, HomeJob>> = known.asStateFlow()
     private val read = MutableStateFlow<Map<MediaItemId, HomeJob>?>(null)
@@ -120,6 +132,7 @@ class HomeDownloads(
 
     fun watch() {
         if (client == null) return
+        scope.launch { showLastHeard() }
         scope.launch {
             phoneDownloads.observeDownloads().collect {
                 if (read.value != null) phoneMoves.settle(known.value, it)
@@ -293,10 +306,15 @@ class HomeDownloads(
     suspend fun refresh(why: String) {
         val home = client ?: return
         when (val answer = home.jobs()) {
-            is HomeAnswer.No -> Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
+            is HomeAnswer.No -> {
+                Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
+                notHeard(why, answer)
+            }
             is HomeAnswer.Ok -> {
                 val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
                 val oneRowPerFile = HomeJobFolds.rows(now.values)
+                heardLive(why, oneRowPerFile)
+                saver.heard(now.values)
                 jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
                 logFold(now.values)
                 known.value = now
@@ -310,6 +328,69 @@ class HomeDownloads(
                 follower.followAll(now.values, oneRowPerFile)
             }
         }
+    }
+
+    internal suspend fun showLastHeard() {
+        val saved = withContext(memory.io) { memory.lastHeard.load() }
+        if (saved == null) {
+            Diag.log(TAG, "dewidebug no saved list of home jobs, so nothing is shown until home answers")
+            return
+        }
+        viewLock.withLock {
+            if (read.value != null || heardNow.value !is HomeHeard.Never) {
+                Diag.log(TAG, "dewidebug home answered first, so the list saved at ${saved.atEpochMs} is not shown")
+                return
+            }
+            val heard = HomeHeard.LastHeard(saved.atEpochMs, fromDisk = true)
+            heardNow.value = heard
+            viewing.value = HomeView(HomeJobFolds.rows(saved.jobs), heard)
+            Diag.log(
+                TAG,
+                "dewidebug showing the list saved at ${saved.atEpochMs} (${saved.jobs.size} job(s)) as last heard, " +
+                    "not live, until home answers",
+            )
+        }
+    }
+
+    private suspend fun heardLive(why: String, rows: List<HomeJob>) = viewLock.withLock {
+        val live = HomeHeard.Live(memory.clock())
+        if (!heardNow.value.isLive) {
+            Diag.log(TAG, "dewidebug home heard again ($why); was ${heardNow.value}, now live with ${rows.size} row(s)")
+        }
+        heardNow.value = live
+        viewing.value = HomeView(rows, live)
+    }
+
+    private suspend fun notHeard(why: String, answer: HomeAnswer.No) {
+        viewLock.withLock {
+            val before = heardNow.value
+            if (before is HomeHeard.Live) {
+                val last = HomeHeard.LastHeard(before.atEpochMs, fromDisk = false)
+                heardNow.value = last
+                viewing.value = HomeView(viewing.value.jobs, last)
+                Diag.log(
+                    TAG,
+                    "dewidebug home is not live ($why): ${answer.reason} [unreachable=${answer.unreachable} " +
+                        "http=${answer.httpCode}]; the ${viewing.value.jobs.size} row(s) shown are as last heard " +
+                        "at ${before.atEpochMs}",
+                )
+            }
+        }
+        saver.flush("home stopped answering ($why)")
+    }
+
+    fun diagnostics(): Map<String, String> {
+        val shown = viewing.value
+        val state = when (val h = heardNow.value) {
+            is HomeHeard.Live -> "live, answered at ${h.atEpochMs}"
+            is HomeHeard.LastHeard ->
+                "not live, last heard at ${h.atEpochMs} (${if (h.fromDisk) "read from disk" else "kept from this run"})"
+            HomeHeard.Never -> "never heard, nothing saved"
+        }
+        return mapOf(
+            "home.heard" to state,
+            "home.cachedJobs" to "${shown.jobs.size} row(s) shown, ${if (shown.stale) "as last heard" else "live"}",
+        )
     }
 
     private fun logFold(jobs: Collection<HomeJob>) {

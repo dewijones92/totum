@@ -78,6 +78,25 @@ class HomeJobsClientTest {
     }
 
     @Test
+    fun `a home server that cannot be reached says so, one that answered no does not`() = runTest {
+        server.enqueue(MockResponse.Builder().code(500).body("{}").build())
+        val said = client().jobs()
+        assertTrue("an HTTP error is an answer", said is HomeAnswer.No && !said.unreachable)
+
+        val away = client()
+        server.close()
+        val gone = away.jobs()
+        assertTrue("a refused connection is no answer: $gone", gone is HomeAnswer.No && gone.unreachable)
+        assertEquals(HomePiCall.DID_NOT_ANSWER, (gone as HomeAnswer.No).reason)
+    }
+
+    @Test
+    fun `no token is not the home server being out of reach`() = runTest {
+        val no = client(token = "").jobs()
+        assertTrue(no is HomeAnswer.No && !no.unreachable)
+    }
+
+    @Test
     fun `the job list is read`() = runTest {
         server.enqueue(
             MockResponse.Builder().code(200).body("""{"jobs":[],"freeBytes":5,"youTubeSignedIn":true}""").build()

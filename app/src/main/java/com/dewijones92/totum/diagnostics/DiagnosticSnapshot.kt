@@ -62,6 +62,7 @@ internal class DiagnosticSnapshot(
         val radio: () -> Map<String, String> = { emptyMap() },
         val pictureCeiling: (mediaId: String) -> String? = { null },
         val features: () -> Map<String, String> = { emptyMap() },
+        val home: () -> Map<String, String> = { emptyMap() },
     )
 
     fun capture(): Map<String, String> = buildMap {
@@ -126,6 +127,7 @@ internal class DiagnosticSnapshot(
         runCatching { putAll(live.liveStreams()) }
         runCatching { putAll(live.radio()) }
         runCatching { putAll(live.features()) }
+        runCatching { putAll(live.home()) }
         runCatching { putAll(PlaybackCacheReport.state()) }
     }
 

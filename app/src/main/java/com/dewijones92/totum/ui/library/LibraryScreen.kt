@@ -189,7 +189,8 @@ private fun LibraryHome(
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
     val inProgress by viewModel.inProgress.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
-    val homeRows by container.homeDownloads.rows.collectAsStateWithLifecycle()
+    val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
+    val homeRows = homeView.liveJobs
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
@@ -313,7 +314,7 @@ private fun DownloadsScreen(
     val sort by viewModel.sortOrder.collectAsStateWithLifecycle()
     val cleanup by viewModel.cleanup.collectAsStateWithLifecycle()
     val addToPlaylist = rememberPlaylistAdder(container)
-    val homeJobs by container.homeDownloads.rows.collectAsStateWithLifecycle()
+    val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
     val homeStorage by container.homeDownloads.storage.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.homeDownloads.refresh("the Downloads page opened") }
 
@@ -340,7 +341,8 @@ private fun DownloadsScreen(
         sections = Sections(section, onSection, viewModel::retryAll, viewModel::clearFailed),
         home = HomeSection(
             available = container.homeDownloads.available,
-            jobs = homeJobs.sortedBy { it.state.ordinal },
+            jobs = homeView.jobs.sortedBy { it.state.ordinal },
+            heard = homeView.heard,
             onCancel = container.homeDownloads::cancel,
             onStop = { cancel.cancel(it, "a Pi row on the Downloads page") },
             onRetry = container.homeDownloads::retry,
@@ -377,11 +379,11 @@ internal fun DownloadsContent(
 ) {
     val stoppedAll = failed.filter { it.retry == null }
     val stopped = stoppedAll.size
-    val running = remember(inProgress, failed, home.jobs) { runningDownloads(inProgress, failed, home.jobs) }
+    val running = remember(inProgress, failed, home.live) { runningDownloads(inProgress, failed, home.live) }
     val active = running.active
     val retryRows = running.retrying
     val runningCount = running.count
-    val atHomeIdle = home.jobs.count { !it.inFlight }
+    val atHomeIdle = home.listed.size
     val finishedByHash = remember(downloaded, home.jobs, active, retryRows) {
         val finished = downloaded.map { it.item.id.value } +
             home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }

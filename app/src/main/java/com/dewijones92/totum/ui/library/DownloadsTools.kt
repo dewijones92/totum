@@ -135,7 +135,7 @@ internal fun activeLists(
 ): ActiveLists {
     val progressTools = rememberDownloadsTools("downloads in progress")
     val failedTools = rememberDownloadsTools("downloads failed", sorts = failedSorts())
-    val atHome = home.jobs.filterNot { it.inFlight }
+    val atHome = home.listed
     val homeAddedKnown = atHome.addedKnown { it.addedAtEpochMs }
     val homeTools = rememberDownloadsTools("downloads at home", addedKnown = homeAddedKnown)
     val running = progressTools.applyTo(inProgress, { it.item }, { it.bytes })
@@ -143,12 +143,18 @@ internal fun activeLists(
     val stoppedShown = failedTools.applyTo(stopped, { it.item })
     val jobs = homeTools.applyToHomeJobs(atHome)
     val untimed = atHome.count { it.addedAtEpochMs == null }
-    LaunchedEffect(homeTools.current, atHome.size, home.jobs.size, untimed) {
+    val liveness = if (home.stale) {
+        "home was last heard at ${home.heard.heardAtEpochMs}, so every row is listed here as " +
+            "last heard and none is counted as running"
+    } else {
+        "home is live"
+    }
+    LaunchedEffect(homeTools.current, atHome.size, home.jobs.size, untimed, home.stale) {
         Diag.log(
             "downloads",
             "dewidebug the Pi section is ordered by ${homeTools.current}; ${atHome.size} job(s) listed here and " +
                 "${home.jobs.size - atHome.size} running or retrying shown under In progress, " +
-                "$untimed with no queued or finished time (added times known=$homeAddedKnown)",
+                "$untimed with no queued or finished time (added times known=$homeAddedKnown); $liveness",
         )
     }
     return ActiveLists(
@@ -166,6 +172,7 @@ internal fun activeLists(
             onPlay = home.onPlay,
             storage = home.storage,
             onStop = home.onStop,
+            heard = home.heard,
         ),
         progress = SectionView(
             progressTools,

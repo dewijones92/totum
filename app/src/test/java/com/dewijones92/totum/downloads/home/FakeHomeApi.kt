@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobs
 import com.dewijones92.totum.data.home.HomeJobsApi
+import com.dewijones92.totum.data.home.HomePiCall
 import com.dewijones92.totum.data.home.HomeProblem
 import java.io.File
 
@@ -18,11 +19,23 @@ internal class FakeHomeApi : HomeJobsApi {
     var refuse: String? = null
     var freeBytes = 1L
     var problems: List<HomeProblem> = emptyList()
+    var away = false
+    var loseNextAnswer = false
+    val piJobs = linkedMapOf<String, HomeJobRequest>()
+    private fun gone(): HomeAnswer.No = HomeAnswer.No(HomePiCall.DID_NOT_ANSWER, unreachable = true)
     override suspend fun start(job: HomeJobRequest): HomeAnswer<String> {
+        if (away) return gone()
         started += job
-        return refuse?.let { HomeAnswer.No(it) } ?: HomeAnswer.Ok(job.item.itemId)
+        refuse?.let { return HomeAnswer.No(it) }
+        piJobs.putIfAbsent(job.item.itemId, job)
+        if (loseNextAnswer) {
+            loseNextAnswer = false
+            return gone()
+        }
+        return HomeAnswer.Ok(job.item.itemId)
     }
-    override suspend fun jobs() = HomeAnswer.Ok(HomeJobs(listed, freeBytes, true, problems))
+    override suspend fun jobs(): HomeAnswer<HomeJobs> =
+        if (away) gone() else HomeAnswer.Ok(HomeJobs(listed, freeBytes, true, problems))
     val cancelled = mutableListOf<String>()
     override suspend fun cancel(id: String): HomeAnswer<Unit> {
         cancelled += id
@@ -31,6 +44,7 @@ internal class FakeHomeApi : HomeJobsApi {
     override suspend fun retry(id: String) = HomeAnswer.Ok(Unit)
     var refuseHandover: String? = null
     override suspend fun handOver(account: AccountHandover): HomeAnswer<Unit> {
+        if (away) return gone()
         handedOver += account
         return refuseHandover?.let { HomeAnswer.No(it) } ?: HomeAnswer.Ok(Unit)
     }

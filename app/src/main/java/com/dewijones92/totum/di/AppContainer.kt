@@ -63,6 +63,7 @@ import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsClient
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -190,6 +191,7 @@ import com.dewijones92.totum.downloads.PrefsPendingDeletes
 import com.dewijones92.totum.downloads.home.DeletesAtHomeToo
 import com.dewijones92.totum.downloads.home.HomeAhead
 import com.dewijones92.totum.downloads.home.HomeDownloads
+import com.dewijones92.totum.downloads.home.HomeMemory
 import com.dewijones92.totum.downloads.home.HomeNotifications
 import com.dewijones92.totum.downloads.home.Pacing
 import com.dewijones92.totum.downloads.home.PhoneSide
@@ -1170,6 +1172,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             notices = HomeNotifications(context),
             scope = applicationScope,
             pacing = Pacing(refreshWhen = networkStatus.onlineChanges()),
+            memory = HomeMemory(
+                lastHeard = FileLastHeard(File(context.filesDir, "home/last-heard-jobs.json")),
+                io = Dispatchers.IO,
+            ),
         ).also { it.watch() }
     }
 
@@ -1733,6 +1739,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 modes = { activeModes.value },
                 liveStreams = liveStates::diagnostics,
                 radio = { mapOf("radio.live" to musicRadio.liveSummary()) },
+                home = { homeDownloads.diagnostics() },
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 features = {
                     featureDiagnostics(

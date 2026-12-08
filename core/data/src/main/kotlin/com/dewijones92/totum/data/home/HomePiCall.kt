@@ -43,7 +43,7 @@ public class HomePiCall(
                 }
             } catch (e: IOException) {
                 Diag.warn(diagTag, "$what failed", e)
-                HomeAnswer.No("❌ The home server didn't answer")
+                HomeAnswer.No(DID_NOT_ANSWER, unreachable = true)
             }
         }
 
@@ -68,6 +68,7 @@ public class HomePiCall(
         private const val ASCII = 128
         private const val VARIATION_SELECTOR_16 = '️'
         public const val NOT_SIGNED_IN: String = "❌ Not signed in to the home server"
+        public const val DID_NOT_ANSWER: String = "❌ The home server didn't answer"
         public const val NEEDS_UPDATING: String = "⚠️ The home server needs updating for this"
         private const val UNKNOWN_ROUTE = "no such route"
         private const val DEFAULT_TAG = "home"

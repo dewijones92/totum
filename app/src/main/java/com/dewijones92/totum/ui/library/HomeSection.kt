@@ -7,15 +7,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toPlayable
+import com.dewijones92.totum.data.home.HomeHeard
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.busy
@@ -24,8 +27,10 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.jobs.agoText
 import com.dewijones92.totum.ui.common.HomeRow
 import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.LocalNow
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.homeStateText
@@ -41,14 +46,36 @@ class HomeSection(
     val onPlay: (PlayableItem) -> Unit = {},
     val storage: StorageUsage? = null,
     val onStop: (MediaItemId) -> Unit = {},
+    val heard: HomeHeard = HomeHeard.Never,
 ) {
+    val stale: Boolean get() = heard is HomeHeard.LastHeard
+
+    val listed: List<HomeJob> get() = if (stale) jobs else jobs.filterNot { it.inFlight }
+
+    val live: List<HomeJob> get() = if (stale) emptyList() else jobs
+
     fun removeOrStop(job: HomeJob) {
         val id = MediaItemId(job.id)
         if (job.busy) onStop(id) else onCancel(id)
     }
 }
 
+@androidx.compose.runtime.Composable
+internal fun HomeHeardLine(heard: HomeHeard, modifier: Modifier = Modifier) {
+    val at = (heard as? HomeHeard.LastHeard)?.atEpochMs ?: return
+    val context = LocalContext.current
+    val now = LocalNow.current.toEpochMilli()
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag(HOME_HEARD_TAG)) {
+        Text(
+            stringResource(R.string.home_last_heard, context.agoText(at, now)),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(stringResource(R.string.home_last_heard_note), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = GroupContext()) {
+    if (home.stale) item(key = "home-heard") { HomeHeardLine(home.heard) }
     home.storage?.let { storage ->
         item(key = "home-storage") { StorageSummary(storage, R.string.home_storage, R.string.home_storage_with_free) }
     }
@@ -69,6 +96,7 @@ private fun HomeJobRow(job: HomeJob, home: HomeSection) {
     val playable = job.item.toPlayable()
     val local = downloadStateOf(id)
     val onPhone = local is DownloadState.Downloaded
+    val staleBusy = home.stale && (job.busy || job.retrying)
     Column(Modifier.fillMaxWidth().testTag("$HOME_JOB_TAG-${job.id}")) {
         if (playable != null) {
             MediaItemRow(
@@ -79,10 +107,19 @@ private fun HomeJobRow(job: HomeJob, home: HomeSection) {
             )
         } else {
             Text(LocalItemShield.current.titleOf(job.item), Modifier.padding(horizontal = 16.dp))
-            Text(homeStateText(job, onPhone), Modifier.padding(horizontal = 16.dp))
+            Text(homeStateText(job, onPhone, stale = home.stale), Modifier.padding(horizontal = 16.dp))
         }
-        HomeProgress(job)
-        HomeButtons(job, local, home)
+        if (staleBusy && playable != null) {
+            Text(
+                homeStateText(job, onPhone, stale = true),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp).testTag("$HOME_STALE_TAG-${job.id}"),
+            )
+        } else if (!staleBusy) {
+            HomeProgress(job)
+        }
+        if (!home.stale) HomeButtons(job, local, home)
     }
 }
 
@@ -126,5 +163,7 @@ private fun HomeButtons(job: HomeJob, local: DownloadState, home: HomeSection) {
 }
 
 const val HOME_JOB_TAG = "home-job"
+const val HOME_HEARD_TAG = "home-heard"
+const val HOME_STALE_TAG = "home-stale"
 const val HOME_COPY_TAG = "home-copy"
 const val HOME_MOVE_TAG = "home-move"

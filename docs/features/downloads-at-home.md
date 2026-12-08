@@ -141,3 +141,13 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   still talk (an old Pi's job reads as no height; a new Pi's extra field is ignored by an old phone: deploy order any).
   The row says `🏠 On the Pi · Video · 1.8 GB` for a finished job, and a Pi job that is running or failed stays visible
   beside a phone copy. Tests: `HomeJobHeightTest`, `HomeJobCopyHeightTest`.
+
+## When home cannot be reached (2026-12-08, [ADR 228](../adr/0228-when-the-phone-and-the-pi-cannot-reach-each-other.md))
+
+- **Last heard** (built, unit-tested, not run on a phone or the real Pi): the last good job list is kept on the phone
+  (`files/home/last-heard-jobs.json`) with its time. While the Pi does not answer (a call that threw an `IOException`;
+  an HTTP error or no token does not count), the Downloads tab shows "📶 Last heard from home 5 min ago" above the saved
+  rows. A row that was busy says so in words and has no bar or Pi-only button, and is not counted as running. The saved
+  list never reaches `known`, `jobsRead`, `atHome()`, `HomeAhead`, `PhoneMoves` or the follower. At Dewi's scale (509
+  downloads) the file is about 150 KB, written when the shape changes or once a minute.
+  Diagnostics: `home.heard`, `home.cachedJobs`. Tests: `LastHeardTest`, `HomeLastHeardTest`, `HomeJobsClientTest`.
