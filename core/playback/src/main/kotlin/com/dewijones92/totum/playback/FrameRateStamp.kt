@@ -10,8 +10,6 @@ import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
-import androidx.media3.extractor.SeekMap
-import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.TrackOutput
 import com.dewijones92.totum.common.Diag
 import java.io.EOFException
@@ -52,22 +50,14 @@ private fun quantisationResidualMs(ms: List<Double>, fps: Float): Double {
 }
 
 @UnstableApi
-internal class StampsFrameRate(private val inner: Extractor) : Extractor {
+internal class StampsFrameRate(inner: Extractor) : DelegatingExtractor(inner) {
     private val stamping = mutableListOf<FrameRateStampingTrack>()
 
-    override fun sniff(input: ExtractorInput): Boolean = inner.sniff(input)
-
-    override fun getSniffFailureDetails(): List<SniffFailure> = inner.sniffFailureDetails
-
     override fun init(output: ExtractorOutput) = inner.init(
-        object : ExtractorOutput {
-            override fun track(id: Int, type: Int): TrackOutput = output.track(id, type).let { track ->
+        object : ForwardingExtractorOutput(output) {
+            override fun track(id: Int, type: Int): TrackOutput = super.track(id, type).let { track ->
                 if (type == C.TRACK_TYPE_VIDEO) FrameRateStampingTrack(track).also(stamping::add) else track
             }
-
-            override fun endTracks() = output.endTracks()
-
-            override fun seekMap(seekMap: SeekMap) = output.seekMap(seekMap)
         },
     )
 
@@ -80,10 +70,6 @@ internal class StampsFrameRate(private val inner: Extractor) : Extractor {
         stamping.forEach { it.forget("a seek came first") }
         inner.seek(position, timeUs)
     }
-
-    override fun release() = inner.release()
-
-    override fun getUnderlyingImplementation(): Extractor = inner.underlyingImplementation
 }
 
 @UnstableApi
