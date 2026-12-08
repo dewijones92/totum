@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed)
 batch: A (2026-11), phase 7
 priority: high
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # 📡 The Pi plays to any TV, browser or speaker; the phone is a remote
@@ -193,5 +193,10 @@ Still owed, with the reason:
   send a quiet clip from the phone to the LG, then the Chromecast, then the soundbar; pause, resume, next, jump, remove,
   volume; skip silences and boost on a speaker and on a TV; two speakers at the same time (stutter); a YouTube video
   queued from the owner's phone appears in YouTube history, one from another phone does not; the colour of a chip.
+- ADR 217 on the real LG bar and a TV (owed to Dewi's phone after the Pi deploy): drag the seek bar on the soundbar with
+  Boost on and with it off (the sound jumps and the bar follows; Pi log `seek to Nms is not something mpv can do in place`
+  or `mpv took the seek`); pause on the phone, resume with the TV remote and let a short film end (it is marked played and
+  the queue moves on; Pi log `the player ended ... while the deck believed it paused`). Also still open: the deck's
+  `playing` flag does not follow a TV resumed from its own remote.
 - Compose: `RemoteQueue` rows and `SendToButton` (device).
 - `PyCastControl` against a real Chromecast and the real `chromecast_helper.py` (the Pi).

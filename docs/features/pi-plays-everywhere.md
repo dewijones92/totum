@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -210,6 +210,17 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   (`seek to <ms>ms asked`). A power cut still loses up to 5 s. `DeckStore.restore` copies a queue file it cannot read to
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
   stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
+
+- **A seek on a soundbar lands, and a TV's end counts even when the deck thought it paused (2026-12-08,
+  [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-end-counts-whatever-the-deck-believed-about-pause.md)).**
+  With Skip silences or Boost on, mpv reads the processed sound from a pipe it cannot seek in, so `MpvPlayer.seek` restarts the
+  play from the new place through the same `launch` path a sound change uses (paused stays paused, the reported place follows
+  the seek); an unprocessed play seeks in place and no longer double-counts `--start`. mpv's IPC reply is read (`MpvIpc`): a
+  refusal is logged with its reason (`mpv did not take seek=...`, `seek to Nms is not something mpv can do in place (...)`).
+  `PyCastControl.seek` logs `sent=`. `TargetDeck.endIsStale` counts a player's end whenever the deck still holds a loaded item,
+  whatever its `playing` flag says (a phone PAUSE then a TV-remote resume ran the film to its end without it being marked
+  played, finding 305); an end with nothing loaded is still ignored. Look for `the player ended ... while the deck believed it
+  paused` and `an end with nothing loaded on the target, ignored as stale` in a report. Not seen on the real LG bar or a TV.
 
 ## Browsers (ADR 170)
 
