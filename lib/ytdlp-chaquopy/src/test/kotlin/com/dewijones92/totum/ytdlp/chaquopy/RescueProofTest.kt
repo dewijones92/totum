@@ -101,4 +101,35 @@ class RescueProofTest {
         assertEquals("the cached rescue is untouched", "2026.12.20", cache.cachedVersion())
         assertFalse(cache.isRejected("2026.12.20"))
     }
+
+    @Test
+    fun `no YouTube call is made when this process is not running the cached rescue`() {
+        val update = cachedRescue()
+        var asked = 0
+
+        val verdict = runBlocking {
+            RescueProof.run(cache, update, { null }, {
+                asked++
+                ExtractionResult.Failure.Network("never read")
+            })
+        }
+
+        assertNull(verdict)
+        assertEquals("extractions made for a self-check that was never going to count", 0, asked)
+    }
+
+    @Test
+    fun `exactly one YouTube call is made when it is running the cached rescue`() {
+        val update = cachedRescue()
+        var asked = 0
+
+        runBlocking {
+            RescueProof.run(cache, update, { "2026.12.20" }, {
+                asked++
+                metadata("https://v/18")
+            })
+        }
+
+        assertEquals(1, asked)
+    }
 }

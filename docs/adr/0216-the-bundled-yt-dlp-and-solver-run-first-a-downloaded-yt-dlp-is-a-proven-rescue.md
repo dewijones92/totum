@@ -84,10 +84,28 @@ latest".
    whichever shape it has, so 0.8.x and 0.9.x scripts both load. Moving back to 0.8.0 was not an option: yt-dlp 2026.12.06
    accepts only 0.9.x.
 
+10. **A rescue that keeps failing is withdrawn, proven or not (amendment, 2026-12-08, batch-end review).** `RescueWatch` sees the
+    rescue in use too: when `rescueInUse` is set and three distinct videos fail with an engine-fault signal in a row (the
+    same threshold as for the bundled yt-dlp), it calls `RescueLedger.retireRescue(version, reason)`. On the phone
+    (`YtDlpUpdateCache`) that rejects the cached rescue exactly as a failed self-check does: the wheels and the proven mark
+    are deleted and the release is remembered as rejected, so the next start runs the bundled pair and the fetch skips that
+    release but takes a NEWER one (`fetchRescueIfWanted` is asked in the same breath, because a rescue is wanted again). Before
+    this, a proven rescue that later broke only set the request, the fetch skipped it as "already cached", and the phone kept
+    running it for ever. The Pi's and the CLI's in-memory ledger has no wheel cache, so `retireRescue` is false there (logged).
+    The log line (`dewidebug rescue yt-dlp <v> is failing on YouTube too [N distinct video(s) in a row: [...]; bundled=...
+    withdrawn=true]`) carries the inputs. Dewi's decision, 2026-12-08: a rescue "falls back to the bundled pair when it fails".
+11. **The self-check checks the version before it asks YouTube.** `RescueProof.run` compared the running version with the cached
+    rescue only after extracting the known video, so a start that was running the bundled yt-dlp spent one YouTube call (through
+    the polite gate) on a check whose answer it then threw away. It now asks nothing unless this process really runs the
+    cached rescue (`rescue self-check skipped without asking YouTube`).
+
 ## Consequences
 
-- A phone only ever runs a yt-dlp that is the bundled one, or newer, solver-compatible and proven. The failure of 2026-12-06
-  cannot recur through this path: an incompatible download is dropped before Python imports it.
+- A phone starts on a yt-dlp that is the bundled one, or a newer, solver-compatible rescue. A rescue it has not yet proven is
+  activated at start and self-checked in that same process (decision 5), so it can serve extractions for a short time before
+  its verdict; it is kept only if it passes, rejected if it fails, and a proven rescue that later keeps failing is withdrawn
+  (decision 10). The failure of 2026-12-06 cannot recur through this path: an incompatible download is dropped before Python
+  imports it, and a compatible one that cannot extract is rejected at its first check.
 - A YouTube-breaking change now reaches a phone through an app update, or (sooner) through a rescue once the bundled yt-dlp
   has visibly failed on three videos. The cost is a bad stretch of a few extractions before the rescue is wanted, and then
   one restart before it is active.
@@ -112,7 +130,11 @@ that has a rescue wanted will say whether the trigger fires and the rescue prove
 - `:lib:ytdlp` `rescue` tests: `RescuePolicyTest` (8: an incompatible or equal download is never used over a working bundled
   yt-dlp; version compare), `RescueWatchTest` (7), `RescueWatchingEngineTest` (3: any adapter is watched, answers pass
   through, the system-yt-dlp variant), `YtDlpSolverTest` (5).
-- `:lib:ytdlp-chaquopy`: `RescueProofTest` (5), `YtDlpUpdateCacheTest`, `UpdateActivationTest`.
+- `:lib:ytdlp-chaquopy`: `RescueProofTest` (7: no YouTube call unless the cached rescue is the one running; exactly one when it
+  is), `YtDlpUpdateCacheTest` (including `retireRescue`), `UpdateActivationTest`, and in `YtDlpUpdaterTest` the withdrawal end to
+  end: a proven rescue failing on three distinct videos is rejected and no longer an update to activate, a newer release is then
+  fetched and the failed one never again, the bundled yt-dlp failing retires nothing. `RescueWatchTest` covers the trigger
+  (retired once, at the same threshold, never for the bundled yt-dlp).
 - Python (in preflight): `totum_bootstrap_test.py` (13: `solver_support`, rollback of a wrong solver, an unimportable
   update, a tampered script hash) and `totum_solver_pair_test.py` (4: the pins, and the bundled solver loaded through `v8_library_code` into a bare
   node context answers the fixture player like node does; seen failing first with `Dynamic require of "meriyah"`).

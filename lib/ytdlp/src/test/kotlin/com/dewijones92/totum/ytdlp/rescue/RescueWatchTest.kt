@@ -93,6 +93,37 @@ class RescueWatchTest {
         assertNull(cache.rescueWanted())
     }
 
+    private class Retiring : RescueLedger by InMemoryRescueLedger() {
+        val retired = mutableListOf<String>()
+
+        override fun retireRescue(version: String, reason: String): Boolean = retired.add(version)
+    }
+
+    @Test
+    fun `a rescue in use that keeps failing on distinct videos is retired, once, at the same threshold`() {
+        val ledger = Retiring()
+        val watch = RescueWatch(ledger, "the bundled yt-dlp 2026.12.6", onWanted = { asked++ })
+
+        listOf("aaaaaaaaaaa", "bbbbbbbbbbb").forEach { watch.observe(video(it), brokenYtDlp, "2026.12.20") }
+        assertEquals("not yet", emptyList<String>(), ledger.retired)
+
+        listOf("ccccccccccc", "ddddddddddd").forEach { watch.observe(video(it), brokenYtDlp, "2026.12.20") }
+
+        assertEquals(listOf("2026.12.20"), ledger.retired)
+        assertNotNull(ledger.rescueWanted())
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `the bundled yt-dlp failing retires no rescue`() {
+        val ledger = Retiring()
+        val watch = RescueWatch(ledger, "the bundled yt-dlp 2026.12.6", onWanted = {})
+
+        listOf("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc").forEach { watch.observe(video(it), brokenYtDlp, null) }
+
+        assertEquals(emptyList<String>(), ledger.retired)
+    }
+
     @Test
     fun `a success while a rescue is in use does not withdraw the request`() {
         cache.wantRescue("earlier")

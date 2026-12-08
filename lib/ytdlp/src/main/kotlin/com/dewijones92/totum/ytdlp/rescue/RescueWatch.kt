@@ -50,11 +50,16 @@ public interface RescueLedger {
     public fun wantRescue(reason: String): Boolean
 
     public fun clearRescueWanted()
+
+    /** Withdraws the cached rescue [version] from the next start. Returns true when one was withdrawn. */
+    public fun retireRescue(version: String, reason: String): Boolean
 }
 
 public class InMemoryRescueLedger : RescueLedger {
     @Volatile
     private var reason: String? = null
+
+    override fun retireRescue(version: String, reason: String): Boolean = false
 
     override fun rescueWanted(): String? = reason
 
@@ -114,12 +119,27 @@ public class RescueWatch(
         val reason = "extraction failed on ${seen.size} distinct videos in a row $seen with no success between; " +
             "in use $bundledLabel, rescue in use ${rescueInUse ?: "none"}; " +
             "last: ${detail.take(DETAIL_CHARS)}"
+        if (rescueInUse != null) retire(rescueInUse, seen, reason)
         val isNew = ledger.wantRescue(reason)
         Diag.warn(
             "engine",
             "dewidebug rescue wanted (${if (isNew) "new request" else "already requested"}): $reason",
         )
         onWanted()
+    }
+
+    private fun retire(rescue: String, seen: List<String>, reason: String) {
+        val withdrawn = ledger.retireRescue(rescue, reason)
+        Diag.warn(
+            "engine",
+            "dewidebug rescue yt-dlp $rescue is failing on YouTube too [${seen.size} distinct video(s) in a row: " +
+                "$seen; bundled=$bundledLabel withdrawn=$withdrawn]: " +
+                if (withdrawn) {
+                    "it is rejected, the next start runs the bundled yt-dlp, and a newer rescue may be fetched"
+                } else {
+                    "nothing cached to withdraw (this engine has no wheel cache)"
+                },
+        )
     }
 
     private fun videoId(url: HttpUrl): String =

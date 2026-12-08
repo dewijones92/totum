@@ -69,6 +69,12 @@ internal class YtDlpUpdateCache(private val dir: File) : RescueLedger {
         File(dir, WANTED).delete()
     }
 
+    override fun retireRescue(version: String, reason: String): Boolean {
+        val update = activeUpdate()?.takeIf { it.version == version } ?: return false
+        reject(update)
+        return true
+    }
+
     fun isProven(version: String): Boolean = state(PROVEN) == version
 
     fun markProven(version: String) = writeState(PROVEN, version)
