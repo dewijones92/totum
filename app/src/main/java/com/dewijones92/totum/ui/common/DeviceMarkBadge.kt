@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
@@ -69,6 +70,13 @@ fun deviceStateWords(
     DeviceMarkState.PLAYING -> "▶️ Playing on $name"
     DeviceMarkState.PAUSED -> "⏸️ Paused${pausedPlace(positionMs)} on $name"
     DeviceMarkState.PLAYED -> "$playedGlyph Played on $name"
+}
+
+fun remoteHeadingWords(state: TargetState, idle: String): String = when {
+    state.current == null -> idle
+    state.starting -> deviceStateWords(DeviceMarkState.STARTING, state.target.label)
+    state.playing -> deviceStateWords(DeviceMarkState.PLAYING, state.target.label)
+    else -> deviceStateWords(DeviceMarkState.PAUSED, state.target.label, state.positionMs)
 }
 
 private fun pausedPlace(positionMs: Long): String =

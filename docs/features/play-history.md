@@ -67,7 +67,8 @@ puts it on its own line under the title so a long mark cannot squeeze the title.
 `deviceStateWords`, which the remote queue heading, the operations strip and the Kid TV tile also use (so a paused TV reads
 `⏸️ Paused at 2:05 on LG TV` everywhere and a starting one `⏳ Starting on LG TV`, no ellipsis). Rows that still carry no
 badge: pinned rows, the download card header, torrent hit rows, book sections and music collection rows (an ADR 108
-follow-up, not built). Known and unfixed: the remote queue heading says "Paused" for a deck that is still starting.
+follow-up, not built). The remote queue heading also says `⏳ Starting on LG TV` while a deck is starting (it said "Paused"
+until 2026-12-08; `remoteHeadingWords`).
 
 ## A play on a target keeps what the phone knows (2026-12-08, ADR 224)
 

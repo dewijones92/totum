@@ -90,3 +90,10 @@ mark (`DeviceMarks`, ADR 170) already existed, but only for an item PLAYING righ
 - A play shorter than the 2-second poll, or one the phone never read (it was away from home), is not recorded.
 - Room 31 is the schema every later batch builds on; a baseline soak against the release before this one needs the DB
   rolled back in place.
+
+## 2026-12-08 amendment: the remote queue heading says starting while a deck is starting
+
+The remote queue heading chose between "Playing" and "Paused" only, so a deck that was still starting (a TV waking, a
+stream being found) read "⏸️ Paused". `remoteHeadingWords` (beside `deviceStateWords` in `DeviceMarkBadge.kt`) now picks
+the state for the heading: starting first, then playing, then paused, and the idle words with nothing queued; the words
+themselves still come only from `deviceStateWords`. Test: `DeviceMarksTest` (seen red: "Paused" for a starting deck).

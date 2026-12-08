@@ -1,5 +1,7 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.targets.OnDevice
 import com.dewijones92.totum.data.targets.OnDeviceState
@@ -7,8 +9,16 @@ import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetColours
+import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.ui.common.deviceStateWords
+import com.dewijones92.totum.ui.common.remoteHeadingWords
 import com.dewijones92.totum.ui.common.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -146,6 +156,25 @@ class DeviceMarksTest {
         }
         assertEquals("⏸️ Paused at 2:05 on LG TV", deviceStateWords(DeviceMarkState.PAUSED, "LG TV", 125_000))
         assertEquals("⏳ Starting on Living room", deviceStateWords(DeviceMarkState.STARTING, "Living room"))
+    }
+
+    @Test
+    fun `the remote heading says starting while the deck is starting, not paused`() {
+        val episode = PlayableItem(
+            MediaItem(MediaItemId("a"), SourceId("feed"), "Episode", publishedAt = null, duration = null),
+            PlayHandle.Podcast(audioUrl = HttpUrl.of("https://example.com/a.mp3")),
+        )
+        val entry = TargetEntry(episode.toBackup())
+        val starting = TargetState(lg, entries = listOf(entry), at = 0, playing = false, starting = true)
+
+        assertEquals("⏳ Starting on LG TV", remoteHeadingWords(starting, "idle"))
+        assertEquals("⏳ Starting on LG TV", remoteHeadingWords(starting.copy(playing = true), "idle"))
+        assertEquals("⏸️ Paused on LG TV", remoteHeadingWords(starting.copy(starting = false), "idle"))
+        assertEquals(
+            "▶️ Playing on LG TV",
+            remoteHeadingWords(starting.copy(starting = false, playing = true), "idle"),
+        )
+        assertEquals("idle", remoteHeadingWords(TargetState(lg, starting = true), "idle"))
     }
 
     @Test

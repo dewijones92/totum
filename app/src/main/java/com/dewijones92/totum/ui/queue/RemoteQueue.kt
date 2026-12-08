@@ -67,16 +67,15 @@ import com.dewijones92.totum.data.targets.isLive
 import com.dewijones92.totum.data.targets.shownLengthMs
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.playback.SeekSteps
-import com.dewijones92.totum.targets.DeviceMarkState
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.TagBadge
-import com.dewijones92.totum.ui.common.deviceStateWords
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.liveTagColor
 import com.dewijones92.totum.ui.common.liveTagLabel
+import com.dewijones92.totum.ui.common.remoteHeadingWords
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.video.LiveTag
 import kotlin.time.Duration.Companion.milliseconds
@@ -186,11 +185,7 @@ private fun RemoteNowPlaying(targets: TargetsRepository, state: TargetState, col
 
 @Composable
 private fun RemoteHeading(targets: TargetsRepository, state: TargetState, colour: Color) {
-    val words = when {
-        state.current == null -> stringResource(R.string.target_idle, state.target.label)
-        state.playing -> deviceStateWords(DeviceMarkState.PLAYING, state.target.label)
-        else -> deviceStateWords(DeviceMarkState.PAUSED, state.target.label, state.positionMs)
-    }
+    val words = remoteHeadingWords(state, stringResource(R.string.target_idle, state.target.label))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(HEADING_DOT).background(colour, CircleShape))
         Text(
