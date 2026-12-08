@@ -68,23 +68,45 @@ internal val HomeJob.inFlight: Boolean get() = busy || retrying
 internal fun activeDownloads(
     onPhone: List<LibraryViewModel.InProgress>,
     home: Collection<HomeJob>,
+    retryingOnPhone: Collection<MediaItemId> = emptySet(),
 ): List<ActiveDownload> {
-    val phoneIds = onPhone.mapTo(mutableSetOf()) { it.id }
+    val phoneIds = onPhone.mapTo(mutableSetOf()) { it.id } + retryingOnPhone
     val atHome = home.filter { it.busy && !it.retrying && MediaItemId(it.id) !in phoneIds }
     return onPhone.map { ActiveDownload.OnPhone(it) } + atHome.map { ActiveDownload.AtHome(it) }
 }
 
-internal fun retryRows(onPhone: List<LibraryViewModel.Failed>, home: Collection<HomeJob>): List<RetryRow> {
+internal fun retryRows(
+    onPhone: List<LibraryViewModel.Failed>,
+    home: Collection<HomeJob>,
+    inProgressOnPhone: Collection<MediaItemId> = emptySet(),
+): List<RetryRow> {
     val phone = onPhone.mapNotNull { failed ->
         failed.retry?.let { RetryRow(failed.item, it.attempt, it.of, it.atMs, failed.reason, atHome = false) }
     }
-    val phoneIds = phone.mapTo(mutableSetOf()) { it.id }
+    val phoneIds = phone.mapTo(mutableSetOf()) { it.id } + inProgressOnPhone
     val atHome = home.mapNotNull { job ->
         val retry = job.retry ?: return@mapNotNull null
         if (MediaItemId(job.id) in phoneIds) return@mapNotNull null
         RetryRow(job.mediaItem(), retry.attempt, retry.of, retry.atEpochMs, job.error.orEmpty(), atHome = true)
     }
     return phone + atHome
+}
+
+internal class RunningDownloads(val active: List<ActiveDownload>, val retrying: List<RetryRow>) {
+    val count: Int get() = active.size + retrying.size
+}
+
+internal fun runningDownloads(
+    inProgress: List<LibraryViewModel.InProgress>,
+    failed: List<LibraryViewModel.Failed>,
+    home: Collection<HomeJob>,
+): RunningDownloads {
+    val inFlight = home.filter { it.inFlight }
+    val retryingOnPhone = failed.filter { it.retry != null }.map { it.item.id }
+    return RunningDownloads(
+        active = activeDownloads(inProgress, inFlight, retryingOnPhone),
+        retrying = retryRows(failed, inFlight, inProgress.map { it.id }),
+    )
 }
 
 internal class GroupSummary(

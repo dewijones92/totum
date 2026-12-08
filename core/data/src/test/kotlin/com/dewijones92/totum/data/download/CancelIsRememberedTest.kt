@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.download
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -143,6 +144,52 @@ class CancelIsRememberedTest {
         manager.forgetCancelled(listOf(id))
 
         assertEquals(setOf(other.item.id), manager.cancelledByUser.value)
+    }
+
+    @Test
+    fun `a cancel made away from the phone is remembered like any other, and a tap on Download forgets it`() =
+        runTest {
+            val strategy = HeldStrategy()
+            val manager = manager(strategy, this)
+
+            manager.rememberCancelled(listOf(id))
+            assertEquals(setOf(id), manager.cancelledByUser.value)
+
+            manager.download(item)
+            strategy.finish()
+            advanceUntilIdle()
+
+            assertTrue(manager.cancelledByUser.value.isEmpty())
+        }
+
+    @Test
+    fun `a cancel remembered away from the phone survives the app restarting`() = runTest {
+        manager(HeldStrategy(), this).rememberCancelled(listOf(id))
+
+        assertEquals(setOf(id), manager(HeldStrategy(), this).cancelledByUser.value)
+    }
+
+    @Test
+    fun `cancelling a group says once how many were running, not once per member`() = runTest {
+        val strategy = HeldStrategy()
+        val manager = manager(strategy, this)
+        manager.download(item)
+        strategy.started.await()
+        val others = (2..5).map { MediaItemId("ep-$it") }
+        val lines = mutableListOf<String>()
+        val previous = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, _ -> lines += message }
+        try {
+            manager.cancelAll(listOf(id) + others)
+        } finally {
+            Diag.sink = previous
+        }
+
+        val nothing = lines.filter { "nothing was running" in it }
+        assertEquals("no line per member that had nothing running: $nothing", 0, nothing.size)
+        val summary = lines.single { "cancel of 5 item(s)" in it }
+        assertTrue(summary, "1 stopped" in summary && "4 had nothing running" in summary)
+        assertEquals(setOf(id), manager.cancelledByUser.value)
     }
 
     @Test

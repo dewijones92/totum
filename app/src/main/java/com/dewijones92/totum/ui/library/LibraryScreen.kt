@@ -342,6 +342,7 @@ private fun DownloadsScreen(
             available = container.homeDownloads.available,
             jobs = homeJobs.sortedBy { it.state.ordinal },
             onCancel = container.homeDownloads::cancel,
+            onStop = { cancel.cancel(it, "a Pi row on the Downloads page") },
             onRetry = container.homeDownloads::retry,
             onCopy = container.homeDownloads::copyNow,
             onMove = container.homeDownloads::moveToPhone,
@@ -374,13 +375,13 @@ internal fun DownloadsContent(
     home: HomeSection = HomeSection(),
     onCancelMany: (Collection<MediaItemId>) -> Unit = { ids -> ids.forEach(onCancel) },
 ) {
-    val (retryingAll, stoppedAll) = failed.partition { it.retry != null }
+    val stoppedAll = failed.filter { it.retry == null }
     val stopped = stoppedAll.size
-    val inFlightAtHome = remember(home.jobs) { home.jobs.filter { it.inFlight } }
-    val active = remember(inProgress, inFlightAtHome) { activeDownloads(inProgress, inFlightAtHome) }
-    val retryRows = remember(retryingAll, inFlightAtHome) { retryRows(retryingAll, inFlightAtHome) }
-    val runningCount = active.size + retryRows.size
-    val atHomeIdle = home.jobs.size - inFlightAtHome.size
+    val running = remember(inProgress, failed, home.jobs) { runningDownloads(inProgress, failed, home.jobs) }
+    val active = running.active
+    val retryRows = running.retrying
+    val runningCount = running.count
+    val atHomeIdle = home.jobs.count { !it.inFlight }
     val finishedByHash = remember(downloaded, home.jobs, active, retryRows) {
         val finished = downloaded.map { it.item.id.value } +
             home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }

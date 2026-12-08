@@ -2322,6 +2322,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations,
             homeDownloads,
             pausedNote = { n -> context.resources.getQuantityString(R.plurals.downloads_batch_paused, n, n) },
+            cancel = downloadCancel,
         )
     }
 
@@ -2604,7 +2605,7 @@ private fun startHomeAhead(c: DefaultAppContainer) {
         home?.let { it.keys + onPhone }
     }
     c.homeAhead.start(c.playbackQueue.state, present, { c.playbackQueue.passOver(it) != null }) {
-        c.homeDownloads.start(it, chosenForHome(c.appPreferences.settings.value.downloadChoice))
+        c.homeDownloads.start(it, chosenForHome(c.appPreferences.settings.value.downloadChoice), automatic = true)
     }
 }
 

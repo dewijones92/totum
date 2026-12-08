@@ -18,6 +18,7 @@ import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
@@ -39,7 +40,13 @@ class HomeSection(
     val onMove: (MediaItemId) -> Unit = {},
     val onPlay: (PlayableItem) -> Unit = {},
     val storage: StorageUsage? = null,
-)
+    val onStop: (MediaItemId) -> Unit = {},
+) {
+    fun removeOrStop(job: HomeJob) {
+        val id = MediaItemId(job.id)
+        if (job.busy) onStop(id) else onCancel(id)
+    }
+}
 
 internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = GroupContext()) {
     home.storage?.let { storage ->
@@ -113,7 +120,7 @@ private fun HomeButtons(job: HomeJob, local: DownloadState, home: HomeSection) {
                 Text(stringResource(if (job.retrying) R.string.downloads_retry_now else R.string.downloads_retry))
             }
         }
-        TextButton(onClick = { home.onCancel(id) }) { Text(stringResource(offers.remove)) }
+        TextButton(onClick = { home.removeOrStop(job) }) { Text(stringResource(offers.remove)) }
     }
 }
 

@@ -11,9 +11,11 @@ internal fun downloadsSummary(
     failed: List<LibraryViewModel.Failed>,
     home: List<HomeJob>,
 ): DownloadsSummary {
-    val inFlightAtHome = home.filter { it.inFlight }
-    val running = activeDownloads(inProgress, inFlightAtHome).size + retryRows(failed, inFlightAtHome).size
-    return DownloadsSummary(onPhone, running, failed.count { it.retry == null })
+    return DownloadsSummary(
+        onPhone,
+        runningDownloads(inProgress, failed, home).count,
+        failed.count { it.retry == null }
+    )
 }
 
 data class DownloadsSummary(val onPhone: Int = 0, val running: Int = 0, val failed: Int = 0) {

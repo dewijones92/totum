@@ -222,13 +222,30 @@ class QueueAutoDownloader(
     @Volatile
     private var cancelledThisPass: Set<MediaItemId> = emptySet()
 
+    @Volatile
+    private var queuedLastPass: Set<MediaItemId> = emptySet()
+
+    private var lastNotQueued = 0
+
     private fun cancelledAndStillQueued(ordered: List<QueueEntry>): Set<MediaItemId> {
+        val queued = ordered.mapTo(HashSet()) { it.item.item.id }
+        val before = queuedLastPass
+        queuedLastPass = queued
         val cancelled = downloads.cancelledByUser.value
         if (cancelled.isEmpty()) return cancelled
-        val queued = ordered.mapTo(HashSet()) { it.item.item.id }
-        val gone = cancelled.filter { it !in queued }
-        if (gone.isEmpty()) return cancelled
-        downloads.forgetCancelled(gone)
+        val gone = cancelled.filter { it in before && it !in queued }
+        if (gone.isNotEmpty()) downloads.forgetCancelled(gone)
+        val notQueued = cancelled.count { it !in queued && it !in gone }
+        if (notQueued != lastNotQueued) {
+            lastNotQueued = notQueued
+            if (notQueued > 0) {
+                Diag.log(
+                    "download",
+                    "dewidebug $notQueued cancel(s) kept: the item was never in the queue this pass saw " +
+                        "(a download cancelled at home), so the queue does not decide when it is forgotten",
+                )
+            }
+        }
         return cancelled - gone.toSet()
     }
 

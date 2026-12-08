@@ -185,7 +185,8 @@ still show a title.
 | JVM unit | `CancelAndRetryTest` (8) — cancel stops the strategy's flow, forgets the record and deletes the partial file; cancelling nothing is a no-op; **delete-in-flight stops it** rather than letting it write itself back; retry restarts and keeps `audioOnly`; retrying an unknown id does nothing |
 | JVM unit | `DownloadSortTest` (7) — largest/smallest; every item order proven identical to `MediaSort`'s; the menu derived rather than listed; stable for equal sizes |
 | JVM unit | `DownloadManagementTest` (6) — in-flight rows named not id'd, failures listed with reasons, retry and dismiss |
-| JVM unit | `DownloadCancelTest` (3, 2026-12-08) — the one cancel path: a group stops its phone downloads and running Pi jobs only, a finished Pi copy is never deleted by a cancel, cancel-all takes a snapshot of phone and Pi (these replace the view model's own cancel and cancel-all, which ADR 219 removed as a second path) |
+| JVM unit | `DownloadCancelTest` (6, 2026-12-08) — the one cancel path: a group stops its phone downloads and running Pi jobs only, a finished Pi copy is never deleted by a cancel, cancel-all takes a snapshot of phone and Pi, a cancel that stops a busy Pi job is remembered, the phone notifications' Cancel all (`PHONE_ONLY`) leaves Pi jobs running (these replace the view model's own cancel and cancel-all, which ADR 219 removed as a second path) |
+| JVM unit | `CancelMemoryAcrossQueueAndHomeTest` (5, 2026-12-08) — a queue pass keeps the cancel of an item the queue never held (the Pi follower relies on it), forgets one the queue held and dropped, a Pi cancel of a queued item is not fetched by the next pass, a send home by hand forgets while the queue's send ahead does not, the strip's Cancel of a Pi job is remembered; `HomeSectionCancelTest` (2) — a busy Pi row is stopped through `DownloadCancel`, a done or failed one removed; `EpisodeBatchProgressTest` — the strip's Cancel of an episode batch also stops a Pi job |
 | Instrumented | `DownloadRowStatesTest` (7) — the row shows a title, the cancel button works, cancel-all appears only with more than one running, a failure shows its reason with working *Try again* and *Delete* |
 
 ## The Pi's downloads, one torrent as one row, and Cancel everywhere (2026-12-08, findings 308-310, ADR 219)
@@ -199,6 +200,11 @@ still show a title.
 - **Cancel from every place a running download is shown**, through `DownloadCancel` (`DownloadManager.cancel` and
   `HomeDownloads.cancelRunning`): Downloads rows and retry rows, group cards, a row's progress ring, the item sheet and page, a
   torrent search result, and the notifications (per download and Cancel all). The ADR lists each place.
+- **Batch D review follow-up:** the phone notifications' Cancel all stops phone downloads only (`CancelScope.PHONE_ONLY`; the
+  Downloads page's Cancel all still stops the Pi too); a Pi row that is still running is stopped through `DownloadCancel`; the
+  strip's Cancel of an episode batch and of a Pi job reaches the Pi; a cancel of a busy Pi job is remembered, so the queue does
+  not fetch it to the phone; a group cancel logs one summary line; an item the phone and the Pi both run shows and counts once
+  (`runningDownloads`).
 - **Not done:** no group-level remove for finished or failed groups; a Pi-busy item in an ordinary row has Cancel in the sheet and
   item page only (the ring is phone state).
 - **Tests:** `DownloadFoldsTest`, `TorrentIdsTest`, `ActiveDownloadsTest`, `CopyOffersTest`, `TorrentAtHomeTest` (JVM);

@@ -44,7 +44,9 @@ failed; a network failure is a pause, not a result. ADR 212.
 
 Each per-download notification has a Cancel action, the summary and the holding notice have Cancel all, and the Pi's "started"
 notice has a Cancel for its job. All go through `DownloadCancelReceiver` (a non-exported receiver) to `DownloadCancel`, the same path
-the screens use; a Cancel on a notice whose job has since finished is a logged no-op.
+the screens use; a Cancel on a notice whose job has since finished is a logged no-op. The summary's and holding notice's Cancel all
+list only the phone's downloads, so they stop only those (`CancelScope.PHONE_ONLY`): a Pi job the notice never showed keeps
+running. The Pi "started" notice and the per-download notices cancel their one item wherever it runs.
 
 ## The one design decision worth defending
 

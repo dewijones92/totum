@@ -1,14 +1,22 @@
 package com.dewijones92.totum.downloads
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.downloads.home.FakeHomeApi
+import com.dewijones92.totum.downloads.home.HomeDownloads
+import com.dewijones92.totum.downloads.home.NoHomeNotices
+import com.dewijones92.totum.downloads.home.Pacing
+import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -89,14 +97,9 @@ class EpisodeBatchProgressTest {
     @Test
     fun `cancel from the strip stops the episodes still downloading`() = runTest {
         val fake = FakeDownloadManager()
-        val cancelled = mutableListOf<MediaItemId>()
         val slow = object : DownloadManager by fake {
             override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) =
                 fake.setDownloading(item.item.id, 0, null)
-
-            override suspend fun cancel(id: MediaItemId) {
-                cancelled += id
-            }
         }
         val operations = Operations(clock = { 0L })
         val ended = mutableListOf<Ended>()
@@ -111,8 +114,47 @@ class EpisodeBatchProgressTest {
         operations.cancel(live.id)
         testScheduler.advanceUntilIdle()
 
-        assertEquals(everything, cancelled.toSet())
+        assertEquals(everything, fake.cancelled.toSet())
         assertEquals(OperationEnd.Cancelled(playing = false), ended.single().end)
         collector.cancel()
+    }
+
+    @Test
+    fun `cancel from the strip also stops an episode the Pi is downloading, and remembers it`() = runTest {
+        val fake = FakeDownloadManager()
+        val slow = object : DownloadManager by fake {
+            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) =
+                fake.setDownloading(item.item.id, 0, null)
+        }
+        val api = FakeHomeApi()
+        val atHome = MediaItemId("zzzzzzzzzzz")
+        api.listed = listOf(
+            HomeJob(atHome.value, video(atHome.value).toBackup(), HomeJobState.DOWNLOADING, false, 5, 10),
+        )
+        val operations = Operations(clock = { 0L })
+        val home = HomeDownloads(
+            api,
+            PhoneSide({ null }, { emptyList() }, { true }),
+            fake,
+            operations,
+            NoHomeNotices,
+            backgroundScope,
+            Pacing(pollMs = 1_000, idleMs = 600_000),
+        )
+        home.refresh("running at home")
+        val batch = EpisodeDownloads.Ask("Peppa", listOf(video("aaaaaaaaaaa"), video(atHome.value)))
+        val wanted = batch.items.mapTo(mutableSetOf()) { it.item.id }
+        testScheduler.advanceUntilIdle()
+        EpisodeDownloads(slow, this, operations, home).start(batch, wanted, DownloadChoice.Sound)
+        testScheduler.advanceUntilIdle()
+        val live = operations.running.value.single { it.kind == OperationKind.DOWNLOAD_BATCH }
+
+        operations.cancel(live.id)
+        testScheduler.advanceUntilIdle()
+        testScheduler.advanceTimeBy(100)
+        testScheduler.runCurrent()
+
+        assertEquals(wanted, fake.cancelled.toSet())
+        assertEquals("the Pi is told too: ${api.cancelled}", listOf(atHome.value), api.cancelled.distinct())
     }
 }

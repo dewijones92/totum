@@ -70,7 +70,7 @@ public class DefaultDownloadManager(
         if (gone.isEmpty()) return
         notes.askedAgain(gone)
         cancelledMemory.value = notes.cancelledIds()
-        Diag.log("download", "dewidebug forgot ${gone.size} cancel(s) for items that left the queue")
+        Diag.log("download", "dewidebug forgot ${gone.size} cancel(s): the item left the queue or was asked for again")
     }
 
     override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = phases.plans
@@ -485,16 +485,38 @@ public class DefaultDownloadManager(
     }
 
     override suspend fun cancel(id: MediaItemId) {
+        if (!stop(id)) Diag.log("download", "cancel $id: nothing was running")
+    }
+
+    override suspend fun cancelAll(ids: Collection<MediaItemId>) {
+        val distinct = ids.distinct()
+        val stopped = distinct.count { stop(it) }
+        Diag.log(
+            "download",
+            "dewidebug cancel of ${distinct.size} item(s): $stopped stopped on the phone, " +
+                "${distinct.size - stopped} had nothing running here",
+        )
+    }
+
+    override fun rememberCancelled(ids: Collection<MediaItemId>) {
+        val fresh = ids.filter { it !in cancelledMemory.value }
+        if (fresh.isEmpty()) return
+        fresh.forEach(notes::cancelledNow)
+        cancelledMemory.value = notes.cancelledIds()
+        Diag.log("download", "dewidebug remembered ${fresh.size} cancel(s) of downloads that were running at home")
+    }
+
+    private suspend fun stop(id: MediaItemId): Boolean {
         marked.remove(id)
         val job = takeRunning(id)
         try {
-            cancelStopped(id, job)
+            return cancelStopped(id, job)
         } finally {
             doneStopping(id)
         }
     }
 
-    private suspend fun cancelStopped(id: MediaItemId, job: Job?) {
+    private suspend fun cancelStopped(id: MediaItemId, job: Job?): Boolean {
         upgrading.remove(id)?.let { kept ->
             job?.cancelAndJoin()
             File(downloadDir, id.upgradeFileName()).let {
@@ -509,17 +531,14 @@ public class DefaultDownloadManager(
                 "download",
                 "cancelled the new download of ${request?.item?.item?.title ?: id.value}; the old copy is kept"
             )
-            return
+            return true
         }
         // Read BEFORE the record goes: an event with no item cannot be rendered, and the
         // notification consumer takes the title off it.
         val cancelled = store.request(id)?.item?.item
         // A no-op rather than an error when nothing is running: by the time a tap arrives the
         // download may have finished, and that race must not throw at the person who tapped.
-        if (job == null && store.get(id) !is DownloadState.Downloading) {
-            Diag.log("download", "cancel $id: nothing was running")
-            return
-        }
+        if (job == null && store.get(id) !is DownloadState.Downloading) return false
         job?.cancelAndJoin()
         notes.cancelledNow(id)
         cancelledMemory.value = notes.cancelledIds()
@@ -539,6 +558,7 @@ public class DefaultDownloadManager(
             "download",
             "cancelled ${cancelled?.title ?: id.value}, dropped ${removedBytes}B of partial file",
         )
+        return true
     }
 
     override suspend fun retry(id: MediaItemId) {

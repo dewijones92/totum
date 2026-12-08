@@ -103,7 +103,7 @@ class HomeDownloads(
     private val follower = HomeFollower(
         known,
         downloads,
-        HomeReporting(operations, notices) { id -> cancel(id) },
+        HomeReporting(operations, notices) { id -> cancelRunning(listOf(id), "the progress strip") },
         phone,
         scope,
     )
@@ -136,8 +136,9 @@ class HomeDownloads(
         pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { refresh("network changed") } } }
     }
 
-    fun start(item: PlayableItem, choice: DownloadChoice?) {
+    fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {
         val home = client ?: return Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
+        if (!automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
         scope.launch {
             if (item.handle is PlayHandle.Video) handover.ensure(home)
             val request = HomeJobRequest(
@@ -187,6 +188,7 @@ class HomeDownloads(
             )
             return
         }
+        phoneDownloads.rememberCancelled(running)
         scope.launch {
             val answers = running.map { id -> id to client?.cancel(id.value) }
             val tally = answers.groupingBy { it.second.toString() }.eachCount()

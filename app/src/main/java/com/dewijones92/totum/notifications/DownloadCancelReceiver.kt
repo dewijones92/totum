@@ -7,6 +7,7 @@ import android.content.Intent
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.downloads.CancelScope
 import kotlinx.coroutines.launch
 
 class DownloadCancelReceiver : BroadcastReceiver() {
@@ -22,7 +23,10 @@ class DownloadCancelReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 container.applicationScope.launch {
                     try {
-                        container.downloadCancel.cancelEverything("a notification's Cancel all")
+                        container.downloadCancel.cancelEverything(
+                            "a notification's Cancel all",
+                            CancelScope.PHONE_ONLY,
+                        )
                     } finally {
                         pending.finish()
                     }

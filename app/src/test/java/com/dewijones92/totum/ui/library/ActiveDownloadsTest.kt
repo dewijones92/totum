@@ -116,6 +116,65 @@ class ActiveDownloadsTest {
     }
 
     @Test
+    fun `an item the phone is downloading and the Pi is retrying shows once, under In progress, and is counted once`() {
+        val running = runningDownloads(
+            inProgress = listOf(onPhone("torrent:aaa:1")),
+            failed = emptyList(),
+            home = listOf(job("torrent:aaa:1", HomeJobState.WAITING, retry = HomeRetry(2, 4, 5_000L))),
+        )
+
+        assertEquals(listOf("torrent:aaa:1"), running.active.map { it.id.value })
+        assertTrue("not also under Retrying: ${running.retrying.map { it.id.value }}", running.retrying.isEmpty())
+        assertEquals(1, running.count)
+    }
+
+    @Test
+    fun `an item the phone is retrying and the Pi is downloading shows once, under Retrying, and is counted once`() {
+        val running = runningDownloads(
+            inProgress = emptyList(),
+            failed = listOf(failedWithPlan("torrent:aaa:1")),
+            home = listOf(job("torrent:aaa:1", HomeJobState.DOWNLOADING)),
+        )
+
+        assertTrue("not also under In progress: ${running.active.map { it.id.value }}", running.active.isEmpty())
+        assertEquals(listOf("torrent:aaa:1"), running.retrying.map { it.id.value })
+        assertEquals(1, running.count)
+    }
+
+    @Test
+    fun `every item appears once across both running lists, whichever places it is running in`() {
+        val running = runningDownloads(
+            inProgress = listOf(onPhone("a"), onPhone("b")),
+            failed = listOf(failedWithPlan("c"), failedWithPlan("d")),
+            home = listOf(
+                job("a", HomeJobState.WAITING, retry = HomeRetry(1, 3, 1L)),
+                job("b", HomeJobState.DOWNLOADING),
+                job("c", HomeJobState.DOWNLOADING),
+                job("d", HomeJobState.WAITING, retry = HomeRetry(1, 3, 1L)),
+                job("e", HomeJobState.DOWNLOADING),
+                job("f", HomeJobState.WAITING, retry = HomeRetry(1, 3, 1L)),
+            ),
+        )
+
+        val ids = running.active.map { it.id.value } + running.retrying.map { it.id.value }
+        assertEquals(ids.toString(), ids.toSet().size, ids.size)
+        assertEquals(setOf("a", "b", "c", "d", "e", "f"), ids.toSet())
+        assertEquals(6, running.count)
+    }
+
+    @Test
+    fun `the hub summary counts an item the phone and the Pi both run once`() {
+        val summary = downloadsSummary(
+            onPhone = 0,
+            inProgress = listOf(onPhone("torrent:aaa:1")),
+            failed = emptyList(),
+            home = listOf(job("torrent:aaa:1", HomeJobState.WAITING, retry = HomeRetry(2, 4, 5_000L))),
+        )
+
+        assertEquals(1, summary.running)
+    }
+
+    @Test
     fun `a group counts the files that finished beside the ones still going`() {
         val members = (1..5).map { ActiveDownload.OnPhone(onPhone("torrent:aaa:$it", downloaded = 50)) }
 
