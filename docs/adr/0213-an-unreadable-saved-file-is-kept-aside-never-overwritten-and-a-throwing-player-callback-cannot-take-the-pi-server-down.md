@@ -154,6 +154,6 @@ position "at or after the asked place" as arrived). A Pi killed with SIGKILL (po
 - A throwing stream lookup at the end of a TV item shows "couldn't play" on that target and leaves the server running.
 - The Pi's token file is replaced whole or not at all, and keeps `rw-------`.
 - Disk use: one extra file per distinct unreadable content. They are small and only appear after a fault.
-- Not done here: `HomeDownloads`' `decoders.json` write still uses `writeText` (another builder was editing that file);
-  `startAt` still holds the deck lock across stream lookups, so Pause, Stop and Next wait behind a slow lookup. The
-  second is described in `docs/todos/deck-lock-held-across-lookups.md`.
+- Not done here (both done by [ADR 225](0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md),
+  8 Dec 2026): `HomeDownloads`' `decoders.json` write used `writeText`; `startAt` held the deck lock across stream lookups,
+  so Pause, Stop and Next waited behind a slow lookup.

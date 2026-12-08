@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.filing.LibraryFiler
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.YoungStreamUrl
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
@@ -461,13 +462,12 @@ internal fun rewritesFrom(spec: String?): Rewrites = Rewrites(
 
 private val DECODERS = MapSerializer(String.serializer(), ListSerializer(PhoneDecoder.serializer()))
 
-private fun loadDecoders(file: File): Map<String, List<PhoneDecoder>> =
+internal fun loadDecoders(file: File): Map<String, List<PhoneDecoder>> =
     runCatching { AskJson.decodeFromString(DECODERS, file.readText()) }.getOrDefault(emptyMap())
 
-private fun saveDecoders(file: File, all: Map<String, List<PhoneDecoder>>) {
+internal fun saveDecoders(file: File, all: Map<String, List<PhoneDecoder>>) {
     runCatching {
-        file.parentFile?.mkdirs()
-        file.writeText(AskJson.encodeToString(DECODERS, all.toMap()))
+        file.writeTextReplacing(AskJson.encodeToString(DECODERS, all.toMap()))
     }
         .onFailure { Diag.warn("home", "decoders not saved", it) }
 }

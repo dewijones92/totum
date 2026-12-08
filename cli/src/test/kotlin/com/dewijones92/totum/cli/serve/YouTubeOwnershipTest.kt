@@ -3,10 +3,12 @@ package com.dewijones92.totum.cli.serve
 import com.dewijones92.totum.data.targets.Requester
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 
 class YouTubeOwnershipTest {
 
@@ -24,6 +26,22 @@ class YouTubeOwnershipTest {
 
         assertEquals(dewi, ownership.owner())
     }
+
+    @Test
+    fun `recording the owner replaces the file rather than rewriting it in place`() {
+        ownership.admit(dewi)
+        val before = fileKey()
+
+        ownership.admit(dewi.copy(label = "Pixel 7 (renamed)"))
+
+        assertNotEquals("the same file was rewritten in place", before, fileKey())
+        assertEquals("Pixel 7 (renamed)", ownership.owner()?.label)
+        val left = file.parentFile.list().orEmpty().toList()
+        assertEquals("no temp file left behind", listOf("youtube-owner.json"), left)
+    }
+
+    private fun fileKey(): Any? =
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).fileKey()
 
     @Test
     fun `another phone cannot overwrite the sign-in, even one of the same model, and is told why`() {

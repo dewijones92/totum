@@ -86,7 +86,9 @@ The Pi's `downloads.json` is read row by row and kept aside (`downloads.json.unr
 cannot be read, so a bad shutdown or one incompatible row no longer forgets every job
 ([download management](download-management.md) has the detail). `youtube.json`, the Pi's YouTube sign-in, is now replaced
 atomically by the same helper and stays `rw-------`; a read failure of it is logged by class only, because the parser's
-message quotes the token. Still a plain `writeText`: `decoders.json` in `HomeDownloads`.
+message quotes the token. `decoders.json` (`HomeDownloads`) and `youtube-owner.json` (`YouTubeOwnership`) are replaced the same
+way since 8 Dec 2026 ([ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)).
+`HomeDecodersFileTest` pins that a save replaces the file and that one that cannot finish leaves the old list.
 
 ## Status
 
