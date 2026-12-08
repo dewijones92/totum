@@ -799,6 +799,15 @@ internal class TargetDeck(
             return
         }
         val reached = reachedAhead
+        if (reached == null && link.unreachable == null && link.power == TargetPower.ON) {
+            problem = null
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: woken: the power layer answered (power=ON), and no play link is open " +
+                    "until something is queued [linked=false queue=${queue.entries.size} item(s)]",
+            )
+            return
+        }
         if (reached == null) {
             problem = unreachableProblem()
             Diag.warn("targets", "${target.id}: wake asked, ${problem?.text}")

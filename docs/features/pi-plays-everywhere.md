@@ -133,7 +133,9 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   TV shows 💤 on its chip and "💤 Off · tap to wake" in its header while it is off. Playing to it (or tapping that) sends
   Wake-on-LAN, shows "⏰ Waking LG TV…" on the progress strip, waits up to 25 s for it to answer, then plays; if it never
   does the strip says "❌ LG TV didn't wake: check 'Turn on via Wi-Fi' in its settings". Untested from the container (see
-  ADR 152).
+  ADR 152). A tap on wake that the TV answered (power ON) says it is awake even though no play link is open until something
+  is queued, and logs `woken: the power layer answered`; only a wake that got no answer, or a speaker or Jellyfin link that is
+  not there, keeps a problem (ADR 177, amended 2026-12-08).
 - **Live on a speaker** plays YouTube's HLS manifest for the video (via yt-dlp on the Pi), from the live edge; TVs get
   the DASH manifest as before ([ADR 156](../adr/0156-one-casting-brain-the-pi-casts-with-the-phones-own-code.md)).
 - **A slow start is watched, not guessed at** ([ADR 158](../adr/0158-targets-end-of-batch-fixes.md)). A queue request is

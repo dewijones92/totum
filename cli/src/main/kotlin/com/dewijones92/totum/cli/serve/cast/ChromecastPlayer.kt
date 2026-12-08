@@ -321,6 +321,8 @@ internal class CastLink(
 
     override val powerNote: String? get() = wake?.note
 
+    override val power: TargetPower? get() = wake?.power
+
     override suspend fun switchOff(): String? =
         if (wake == null) "Totum has no way to switch it off" else wake.switchOff()
 

@@ -199,6 +199,31 @@ class WakeThenPlayTest {
     }
 
     @Test
+    fun `the wake control on a TV that answered, with no play link yet, says awake not unreachable`() = runBlocking {
+        answersFromProbe = 1
+        control.reachable = false
+        deckWith(wake())
+
+        val state = deck.control(TargetControl(TargetAction.WAKE))
+
+        assertNull("the TV woke, so no problem: ${state.problem}", state.problem)
+        assertNull(state.trouble)
+        assertEquals(TargetPower.ON, state.power)
+        assertTrue(control.loads.isEmpty())
+    }
+
+    @Test
+    fun `the wake control on a TV that never answers keeps the problem, with no play link`() = runBlocking {
+        control.reachable = false
+        deckWith(wake())
+
+        val state = deck.control(TargetControl(TargetAction.WAKE))
+
+        assertEquals(TargetPower.ASLEEP, state.power)
+        assertEquals("❌ LG TV didn't wake: check 'Turn on via Wi-Fi' in its settings", state.problem)
+    }
+
+    @Test
     fun `the wake control on a TV that is on sends no packet`() = runBlocking {
         answersFromProbe = 0
         deckWith(wake())

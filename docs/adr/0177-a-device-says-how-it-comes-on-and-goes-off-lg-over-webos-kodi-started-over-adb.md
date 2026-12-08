@@ -2,7 +2,7 @@
 title: A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # 177. A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
@@ -303,3 +303,15 @@ reporting failure, although the receiver was reachable the whole time.
   of the CEC guard's line, because the wake stops before the CEC step is reached (the guard itself is still covered by the
   standby-with-port-answering test).
 - Not confirmed on the real LG: that a play in such a blip then reaches the receiver at once.
+
+## 2026-12-08 amendment: a wake the TV answered is awake, even with no play link yet
+
+Found on the real LG (Pi build 0.1.1054): the phone's wake button on a TV that had answered webOS but had no cast link open
+yet reported "📶 Couldn't reach LG TV", because `TargetDeck.woken()` treated "no link" as "not woken". A wake is now judged by the
+power layer: `CastLink.power` is the `DevicePower`'s own answer, and `woken()` says awake (no problem, `power=ON`, logged as
+`dewidebug lg-tv: woken: the power layer answered (power=ON), and no play link is open until something is queued`) when the link
+has no unreachable trouble and its power is ON. A wake that got no answer keeps "didn't wake", and a link that records its own
+unreachable trouble (a speaker or a Jellyfin app that is not there) keeps "Couldn't reach"; a speaker's player defaults to ON
+power, which is why the check reads the LINK's power, not the player's. A play still says "Couldn't reach" for a TV that answered
+but has no cast receiver, because there it needs the link. Tests: `WakeThenPlayTest` (the red one first, plus the no-answer
+guard), `TargetDeckSpeakerLinkTest` (a speaker that is not connected).

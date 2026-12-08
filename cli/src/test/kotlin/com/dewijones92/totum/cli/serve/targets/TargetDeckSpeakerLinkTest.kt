@@ -54,6 +54,18 @@ class TargetDeckSpeakerLinkTest {
     }
 
     @Test
+    fun `waking a speaker that is not connected still says it could not be reached`() =
+        runBlocking {
+            link.sink = null
+            val deck = deck()
+
+            val state = deck.control(TargetControl(TargetAction.WAKE))
+
+            assertEquals(TroubleKind.NOT_CONNECTED, state.trouble?.kind)
+            assertTrue("a problem is shown: ${state.problem}", state.problem?.contains("Couldn't reach") == true)
+        }
+
+    @Test
     fun `a play after a long pause relinks a speaker that dropped, and restarts the player at the place`() =
         runBlocking {
             val deck = deck()
