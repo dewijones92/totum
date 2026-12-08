@@ -98,6 +98,19 @@ class PictureCeilingTest {
     }
 
     @Test
+    fun `a height only step skips the frame rate rung and goes to the next lower height`() {
+        assertEquals(
+            PictureCeiling(720, null),
+            PictureLadder.stepDown(ladder, PictureRung(1080, 60), heightOnly = true),
+        )
+    }
+
+    @Test
+    fun `a height only step at the lowest height has nowhere to go`() {
+        assertNull(PictureLadder.stepDown(ladder, PictureRung(360, 30), heightOnly = true))
+    }
+
+    @Test
     fun `a ceiling is told as height then frames`() {
         assertEquals("1080p30", PictureCeiling(1080, 30).text)
         assertEquals("720p", PictureCeiling(720).text)

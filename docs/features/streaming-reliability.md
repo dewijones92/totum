@@ -516,3 +516,11 @@ failed on the network), and released only above 2500 kbps after 60 s without a t
 the system does not report counts for nothing. Each change is logged as `dewidebug network health GOOD -> WEAK: [online=
 metered= linkKbps= troubles= held= at=]`, and the diagnostics report carries `network.health`. The rescue, the downloader and
 the stream message below read it; nothing else decides "weak".
+
+**The rescue steps one height down on a weak link.** The ladder after the retries is now: the copy on the disk, **one height
+lower (WEAK link, video, a lower height on offer; once per stuck point)**, SABR, the sound without the picture, move on.
+It replays from the failed position at the next lower height (`PlaybackQueue.playCurrentOneHeightLower` ->
+`VideoPlaybackLauncher.stepOneHeightDown`, the same ladder and per-video ceiling as the picture-stall step of ADR 204, minus its
+frame-rate rung). `StreamRecovery` reports an unreachable stream, and `StallWatchdog` a stall it rescues, to the health as
+evidence; a 403 is not reported, it says nothing about the link. Log: `dewidebug link is WEAK: stepped <id> down one height and
+kept the place at <ms> [reason= spent= rescues=]`.

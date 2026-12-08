@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
@@ -20,6 +21,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     prefetchOne: suspend (PlayableItem) -> Unit,
     scope: CoroutineScope,
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
+    health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
 ) {
     StreamRecovery(
         failures = controller.streamFailures,
@@ -37,6 +39,9 @@ internal fun PlaybackQueue.startStreamRecovery(
         // that setting decides whether SABR is the primary route (it should not be — 1080p30, no
         // seeking), while this is the last chance to show a picture at all.
         playOverSabr = { at -> playCurrentOverSabr(at) },
+        linkQuality = { health.now().quality },
+        playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
+        noteTrouble = health::noteTrouble,
         // Choosing something by hand is a new stuck point. Without this the budget carried
         // over from the give-up, and report 0.1.383's two hand-taps of a failed video were
         // each refused on their first error, with no retry and no re-resolve.

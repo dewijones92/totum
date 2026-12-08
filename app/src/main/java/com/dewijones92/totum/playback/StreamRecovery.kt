@@ -1,6 +1,8 @@
 package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.network.LinkQuality
+import com.dewijones92.totum.data.network.LinkTrouble
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -109,6 +111,9 @@ internal class StreamRecovery(
      * Whether it is even OFFERED is decided here, by position: see [SABR_START_WINDOW_MS].
      */
     private val playOverSabr: suspend (Long) -> Boolean = { false },
+    private val linkQuality: () -> LinkQuality = { LinkQuality.GOOD },
+    private val playOneHeightLower: suspend (Long) -> Boolean = { false },
+    private val noteTrouble: (LinkTrouble) -> Unit = {},
     private val freshStarts: Flow<MediaItemId> = emptyFlow(),
     private val autoPlayNext: () -> Boolean = { true },
     private val isPlaying: (MediaItemId) -> Boolean = { false },
@@ -177,6 +182,8 @@ internal class StreamRecovery(
      */
     private var rescues = 0
 
+    private var steppedDownAtThisStuckPoint = false
+
     /**
      * Bumped by every fresh start. A retry captures it before its backoff and abandons if it has
      * moved on waking, which is how a tap during the wait cancels the retry it would otherwise
@@ -209,6 +216,7 @@ internal class StreamRecovery(
                 currentStartedItem = itemId
                 lastPositionMs = 0
                 rescues = 0
+                steppedDownAtThisStuckPoint = false
                 runCatching { forgetHeldStreams(itemId) }
                     .onFailure { Diag.warn("playback", "could not drop held streams for ${itemId.value}", it) }
                 Diag.log("playback", "fresh start of ${itemId.value} — recovery starts over")
@@ -259,7 +267,9 @@ internal class StreamRecovery(
         if (failure.shouldResetBudget()) {
             attempts = 0
             rescues = 0
+            steppedDownAtThisStuckPoint = false
         }
+        if (failure.reason == StreamFailure.Reason.Unreachable) noteTrouble(LinkTrouble.STREAM_UNREACHABLE)
         val firstFailureForThisItem = attempts == 0
         lastItem = failure.itemId
         lastPositionMs = failure.positionMs
@@ -360,6 +370,34 @@ internal class StreamRecovery(
         // and throw away someone's place, which is the exact harm `listen()` did before it was
         // given the position. The guard lives HERE rather than in the wiring so the rule is visible
         // at the decision and provable by a test, instead of resting on a lambda's good manners.
+        if (steppedDownAtThisStuckPoint) {
+            Diag.log(
+                "playback",
+                "not stepping the picture down again for ${failure.itemId.value}: it already was at this stuck point",
+            )
+        } else if (linkQuality() == LinkQuality.WEAK) {
+            steppedDownAtThisStuckPoint = true
+            if (playOneHeightLower(failure.positionMs)) {
+                Diag.warn(
+                    "playback",
+                    "dewidebug link is WEAK: stepped ${failure.itemId.value} down one height and kept the place " +
+                        "at ${failure.positionMs}ms [reason=${failure.reason} spent=$spent rescues=$rescues]",
+                )
+                attempts = 0
+                return
+            }
+            Diag.log(
+                "playback",
+                "dewidebug link is WEAK but ${failure.itemId.value} has no lower height to step to " +
+                    "[reason=${failure.reason} position=${failure.positionMs}ms]",
+            )
+        } else {
+            Diag.log(
+                "playback",
+                "dewidebug not stepping ${failure.itemId.value} down a height: the link is not WEAK " +
+                    "[reason=${failure.reason}]",
+            )
+        }
         if (failure.positionMs > SABR_START_WINDOW_MS) {
             Diag.log(
                 "playback",

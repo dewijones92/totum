@@ -25,8 +25,9 @@ public object PictureLadder {
         offered: List<PictureRung>,
         playing: PictureRung,
         held: PictureCeiling? = null,
+        heightOnly: Boolean = false,
     ): PictureCeiling? {
-        val playingFps = playing.fps
+        val playingFps = playing.fps.takeUnless { heightOnly }
         val lowerFps = playingFps?.let { current ->
             offered.filter { it.height == playing.height }
                 .mapNotNull { it.fps }

@@ -75,6 +75,7 @@ import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.net.TimedCacheFetcher
 import com.dewijones92.totum.data.network.JudgedNetworkHealth
+import com.dewijones92.totum.data.network.LinkTrouble
 import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.data.notforme.FileNotForMeStore
 import com.dewijones92.totum.data.notforme.NotForMe
@@ -1655,6 +1656,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             isEnabled = autoPlayNextEnabled,
             scope = applicationScope,
             holdsItsPlace = { id -> id.value.startsWith(TorrentProgress.ITEM_PREFIX) },
+            noteStall = { networkHealth.noteTrouble(LinkTrouble.PLAYBACK_STALL) },
         ).start()
         // Resolving one item ahead, defined ONCE. Two things want it for the same reason —
         // an extraction costs 20-25s on a phone, and any second of that spent while the user is
@@ -1683,6 +1685,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
+            health = networkHealth,
         )
         playbackQueue.handOverFinishedDownloads(downloadManager, applicationScope)
         // `transferClient`, not `httpClient`: the latter carries BusyInterceptor and drives the

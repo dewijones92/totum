@@ -667,15 +667,15 @@ class VideoPlaybackLauncher(
      * Never calls [StreamChoices.chooseHeight]: the drop belongs to this video alone, and the height
      * you chose by hand and the network cap are left exactly as they were.
      */
-    fun stepPictureDown(mediaId: String, idleMs: Long, why: String): PictureRung? {
+    fun stepPictureDown(mediaId: String, idleMs: Long, why: String): PictureRung? =
+        stepDown(mediaId, "idle=${idleMs}ms judge said: $why", heightOnly = false, fromMs = null)
+
+    fun stepOneHeightDown(mediaId: String, fromMs: Long, why: String): PictureRung? =
+        stepDown(mediaId, "from=${fromMs}ms $why", heightOnly = true, fromMs = fromMs)
+
+    private fun stepDown(mediaId: String, detail: String, heightOnly: Boolean, fromMs: Long?): PictureRung? {
         val resolved = current
-        val refusal = when {
-            resolved == null -> "nothing from this launcher is resolved"
-            resolved.item.id.value != mediaId -> "the launcher holds ${resolved.item.id.value}, not $mediaId"
-            _quality.value.listening -> "it is listening, so there is no picture to lower"
-            resolved.isOneStream -> "it is one stream with no ladder to step within"
-            else -> null
-        }
+        val refusal = whyNotToStep(resolved, mediaId)
         if (refusal != null || resolved == null) {
             Diag.log("playback", "dewidebug picture stall on $mediaId not stepped: $refusal")
             return null
@@ -684,12 +684,12 @@ class VideoPlaybackLauncher(
         val offered = resolved.qualities.filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.rung }
         val held = pictureCeilings[mediaId]
         val playing = playingQuality(resolved)?.rung
-        val next = playing?.let { PictureLadder.stepDown(offered, it, held) }
+        val next = playing?.let { PictureLadder.stepDown(offered, it, held, heightOnly) }
         if (playing == null || next == null) {
             Diag.log(
                 "playback",
                 "dewidebug picture stall on $mediaId not stepped: ${playing?.text ?: "no rung"} is the lowest " +
-                    "rung on offer ${whyThisQuality(resolved)} [idle=${idleMs}ms judge said: $why]",
+                    "rung on offer ${whyThisQuality(resolved)} [$detail]",
             )
             return null
         }
@@ -698,12 +698,19 @@ class VideoPlaybackLauncher(
         Diag.log(
             "playback",
             "dewidebug picture stall on $mediaId stepped down ${playing.text} -> ${quality.rung.text} " +
-                "(ceiling ${held?.text ?: "none"} -> ${next.text}) ${whyThisQuality(resolved)} " +
-                "[idle=${idleMs}ms judge said: $why]",
+                "(ceiling ${held?.text ?: "none"} -> ${next.text}) ${whyThisQuality(resolved)} [$detail]",
         )
         _quality.update { it.copy(selectedId = quality.id) }
-        playQuality(resolved, quality)
+        playQuality(resolved, quality, fromMs ?: whereWeAre())
         return quality.rung
+    }
+
+    private fun whyNotToStep(resolved: VideoResolver.Resolved?, mediaId: String): String? = when {
+        resolved == null -> "nothing from this launcher is resolved"
+        resolved.item.id.value != mediaId -> "the launcher holds ${resolved.item.id.value}, not $mediaId"
+        _quality.value.listening -> "it is listening, so there is no picture to lower"
+        resolved.isOneStream -> "it is one stream with no ladder to step within"
+        else -> null
     }
 
     private fun playingQuality(resolved: VideoResolver.Resolved): VideoQuality? {
@@ -716,13 +723,13 @@ class VideoPlaybackLauncher(
         }
     }
 
-    private fun playQuality(resolved: VideoResolver.Resolved, quality: VideoQuality) {
+    private fun playQuality(resolved: VideoResolver.Resolved, quality: VideoQuality, fromMs: Long = whereWeAre()) {
         playback.play(
             resolved.item.copy(mediaUrl = quality.videoUrl),
             skipSegments = resolved.skipSegments,
             audioUrl = quality.audioUrl,
             subtitles = resolved.subtitles,
-            startPositionMs = whereWeAre(),
+            startPositionMs = fromMs,
             videoLadder = resolved.castLadder(),
         )
     }

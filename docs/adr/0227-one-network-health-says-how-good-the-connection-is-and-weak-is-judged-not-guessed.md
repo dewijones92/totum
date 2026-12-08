@@ -52,9 +52,14 @@ Several places also asked the system directly ("is the network ok / metered"): `
   `NetworkStatus` itself calls), and the Wi-Fi/transport probes (`CastHost`, `ScreenReadyNotice`,
   `AndroidNearbyScanner`), which ask which kind of link and not how good it is.
 
+- **Evidence goes in through `noteTrouble`**: `StreamRecovery` reports an unreachable stream, `StallWatchdog` a stall it
+  rescues, and the judge sees a lost connection itself. A refused stream (403) and a decoder that cannot keep up are not
+  link trouble and are never reported.
+
 ## Consequences
 
-- **Features read one answer.** Wave E builds on it: the stall rescue steps the picture down on `WEAK`, the download
+- **Features read one answer.** Wave E builds on it: the stall rescue steps the picture down on `WEAK` (amends
+  [ADR 204](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md)), the download
   manager runs fewer at once on `WEAK` and goes back up on `GOOD`, and a held stream reports through the progress
   strip. Each of those amends its own ADR and links here.
 - **The numbers are a first judgement, not a measurement.** 1500 / 2500 kbps and 2 troubles in 120 s are chosen so a

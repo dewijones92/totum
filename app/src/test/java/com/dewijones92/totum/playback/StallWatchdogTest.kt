@@ -59,6 +59,26 @@ class StallWatchdogTest {
     }
 
     @Test
+    fun `a rescued stall is reported to the network health once, and a short buffer is not`() = runTest {
+        var noted = 0
+        StallWatchdog(
+            states = states,
+            advance = { true },
+            replay = { _, _ -> true },
+            isEnabled = { enabled },
+            scope = backgroundScope,
+            noteStall = { noted++ },
+        ).start()
+        states.value = state(positionMs = 3_013, buffering = true)
+        advanceTimeBy(19_000)
+        assertEquals("a short buffer is not a stall", 0, noted)
+
+        advanceTimeBy(7_000)
+
+        assertEquals(1, noted)
+    }
+
+    @Test
     fun `the real report — frozen seven seconds from the end — advances`() = runTest {
         watchdog()
         states.value = state(REPORTED_POSITION, buffering = true)

@@ -62,6 +62,7 @@ internal class StallWatchdog(
     private val scope: CoroutineScope,
     private val checkEveryMs: Long = CHECK_MS,
     private val holdsItsPlace: (MediaItemId) -> Boolean = { false },
+    private val noteStall: () -> Unit = {},
 ) {
     private var stuckItem: MediaItemId? = null
     private var stuckPositionMs = -1L
@@ -270,6 +271,7 @@ internal class StallWatchdog(
         rescues++
         rescuedItem = state.itemId
         rescuedAtMs = state.positionMs
+        noteStall()
         Diag.warn(
             "advance",
             "${state.itemId.value} stalled ${stalledForMs}ms at ${state.positionMs}ms — $diagnosis, " +
