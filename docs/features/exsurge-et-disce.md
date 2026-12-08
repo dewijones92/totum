@@ -28,6 +28,12 @@ other settings, off by default) brings back what the sections below describe as 
 applies only with the switch on. Steps while rising and on a break are unchanged in both modes. Every clock decision in the log
 carries `clock=plain timer` or `clock=step-aware clock`, and the diagnostics block has `exsurge.clockMode`.
 
+Batch-end additions: with the switch off the Timing card hides the four sliders that only mean something to the step-aware
+clock (steps that reset it, steady-walk minutes, steady-walk pace, walk window); "Steps to rise" stays, as it belongs to
+rising. Switching to the plain timer part-way through a sit counts from the **start of the sit**, not from the last walk:
+a walk now also records `Sitting.sitStartedAt`, and the switch puts the clock back to it (a save from before this field keeps
+the walk's clock).
+
 ## What it does
 
 | Moment | What happens | Surgius says |

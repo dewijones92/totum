@@ -394,8 +394,13 @@ public object ExsurgeMachine {
         private fun settleWalked() {
             val state = memory.state
             if (state is Sitting && state.walkedAt != null && !settings.stepAwareClock) {
-                note("walk record dropped: the clock is a ${settings.clockMode} now")
-                become(state.copy(walkedAt = null))
+                val start = state.sitStartedAt ?: state.since
+                note(
+                    "walk record dropped: the clock is a ${settings.clockMode} now, counting from the start of the " +
+                        "sit again [walkedAt=${state.walkedAt} sitStartedAt=${state.sitStartedAt} " +
+                        "clockWas=${state.since} clockNow=$start]"
+                )
+                become(state.copy(since = start, walkedAt = null, sitStartedAt = null))
             }
         }
 
@@ -410,7 +415,7 @@ public object ExsurgeMachine {
                 return
             }
             note("walked ${settings.walkResetSteps}+ steps after sitting ${sat}m: clock reset (${settings.clockMode})")
-            become(state.copy(since = at, walkedAt = at))
+            become(state.copy(since = at, walkedAt = at, sitStartedAt = state.sitStartedAt ?: state.since))
         }
 
         private fun steadyWalk(event: ExsurgeEvent.SteadyWalk) {

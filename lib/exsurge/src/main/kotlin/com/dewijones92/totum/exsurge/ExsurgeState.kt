@@ -46,6 +46,7 @@ public sealed interface ExsurgeState {
         val oneOff: Boolean = false,
         val minutes: Int? = null,
         val walkedAt: Instant? = null,
+        val sitStartedAt: Instant? = null,
     ) : ExsurgeState {
         public fun limitMinutes(settings: ExsurgeSettings): Int = minutes ?: settings.sittingMinutes
 

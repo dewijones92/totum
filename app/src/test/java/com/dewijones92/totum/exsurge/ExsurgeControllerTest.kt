@@ -178,11 +178,15 @@ class ExsurgeControllerTest {
     fun `walking while sitting resets the clock`() {
         val exsurge = controller()
         exsurge.turnOn()
+        val sitStartedAt = now
         advance(minutes = 20)
         exsurge.onStepCounter(5000)
         advance(minutes = 2)
         exsurge.onStepCounter(5120)
-        assertEquals(ExsurgeState.Sitting(now, walkedAt = now), exsurge.view.value.memory.state)
+        assertEquals(
+            ExsurgeState.Sitting(now, walkedAt = now, sitStartedAt = sitStartedAt),
+            exsurge.view.value.memory.state,
+        )
         assertEquals(now.plus(Duration.ofMinutes(30)), ports.wakes.last())
     }
 
