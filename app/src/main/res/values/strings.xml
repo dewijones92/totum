@@ -902,7 +902,7 @@
     <string name="refused_way_play_on">▶️ Play on %1$s</string>
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
-    <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it. The Pi will repair it when it is filed</string>
+    <string name="refused_no_track_list">this file\'s track list is at its end, so this phone can\'t read it</string>
     <string name="refused_no_stream">YouTube gave no stream for it</string>
     <string name="refused_live_soon">🔴 “%1$s” has not started yet. Totum will tell you when it is live.</string>
     <string name="refused_live_at">🔴 “%1$s” starts %2$s. Totum will tell you when it is live.</string>
