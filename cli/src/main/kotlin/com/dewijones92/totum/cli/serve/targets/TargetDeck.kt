@@ -1075,6 +1075,11 @@ internal class TargetDeck(
         val now = clock()
         captureThePlace()
         askAboutThePicture(now, position)
+        if (pictureJudge.isStarting) {
+            lastSeenMs = position
+            movedAtMs = now
+            return
+        }
         if (position == null || position != lastSeenMs) {
             lastSeenMs = position
             movedAtMs = now
@@ -1124,6 +1129,7 @@ internal class TargetDeck(
                 "after ${verdict.idleMs}ms with the position stuck at ${position}ms",
         )
         if (note != null) {
+            pictureJudge.loaded(clock(), from)
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
             lastSeenMs = null
             movedAtMs = clock()
@@ -1396,7 +1402,7 @@ internal class TargetDeck(
             movedAtMs = clock()
             startedAtMs = clock()
             showsPicture = picture
-            pictureJudge.reset()
+            pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(

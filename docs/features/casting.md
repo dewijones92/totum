@@ -136,6 +136,10 @@ an item but nothing names it [...]`, `dewidebug not asking where else it was wat
 `dewidebug step-down watch: the receiver names nothing; using <id>, the item Totum sent`, `dewidebug step-down watch: the TV is
 buffering and nothing names the item, ...`, `dewidebug silent tail not watched: nothing names the item`.
 
+A load is not a stall (2026-12-08, [ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
+section 10): after any (re)load the Pi's picture judge says STARTING, and judges nothing, until the position moves off the
+place it was loaded from or 45 s pass; a slow sound-change reload on the LG was once stepped down to 720p after 10 s.
+
 ## Starting a cast through the Pi: warm, overlapped and carrying your place (2026-11-27, [ADR 189](../adr/0189-an-adapter-owns-transport-only-policy-is-shared-and-pinned-by-the-contract-suite.md))
 
 Report 20261120T211551 and the Pi's logs of 20 to 26 November: a cast to the LG took 14 to 38 s, `solve_n` 3.8 to 21 s of it.

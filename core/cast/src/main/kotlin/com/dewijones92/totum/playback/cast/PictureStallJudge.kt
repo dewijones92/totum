@@ -20,6 +20,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         NOT_WATCHING,
         NOT_PLAYING,
         BUFFERING,
+        STARTING,
         MOVING,
         WAITING,
         NOTHING_TO_DRAW,
@@ -38,6 +39,19 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     }
 
     private class Pause(val startedAtMs: Long, val rendered: Int?, val droppedLate: Int?, val skipped: Int?)
+
+    private class Loading(val atMs: Long, val fromMs: Long) {
+        fun waitingVerdict(nowMs: Long, position: Long?): Verdict? {
+            val waitedMs = nowMs - atMs
+            if (position != fromMs || waitedMs >= START_TIMEOUT_MS) return null
+            return Verdict(
+                Kind.STARTING,
+                waitedMs,
+                "⏳ starting: loaded from ${fromMs}ms ${waitedMs}ms ago and the position has not moved off " +
+                    "it yet, so it is a load and not a stall (start timeout ${START_TIMEOUT_MS}ms)",
+            )
+        }
+    }
 
     private class DropWindow(
         val elapsedMs: Long,
@@ -68,8 +82,20 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     private var windowSkipped = 0
     private var pause: Pause? = null
     private var pausedInWindowMs = 0L
+    private var loading: Loading? = null
+
+    @Volatile
+    private var startingShown = false
+
+    public val isStarting: Boolean get() = startingShown
+
+    public fun loaded(atMs: Long, fromMs: Long?) {
+        reset()
+        loading = fromMs?.let { Loading(atMs, it) }
+    }
 
     public fun judge(sample: Sample): Verdict {
+        startingShown = false
         val blocked = blockedBy(sample)
         if (blocked != null) return blockedVerdict(sample, blocked.first, blocked.second)
         val resumeNote = resumeFromPause(sample)
@@ -101,6 +127,8 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         clearWindow()
         gaveUp = false
         gaveUpOnDrops = false
+        loading = null
+        startingShown = false
     }
 
     private fun clearWindow() {
@@ -238,6 +266,11 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
 
     private fun judgePosition(sample: Sample): Verdict {
         val position = sample.positionMs
+        val started = loading
+        val waiting = started?.waitingVerdict(sample.atMs, position)
+        startingShown = waiting != null
+        if (started != null && waiting == null) loading = null
+        if (waiting != null) return waiting
         if (position == null || position != lastPositionMs) {
             val why = "position moving (${lastPositionMs ?: "unreadable"} -> ${position ?: "unreadable"})"
             moved(sample)
@@ -263,6 +296,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
     public companion object {
         public const val WINDOW_MS: Long = 10_000L
         public const val BUFFERING_RESET_MS: Long = 15_000L
+        public const val START_TIMEOUT_MS: Long = 45_000L
         public const val DROPPED_PERCENT_LIMIT: Int = 85
         public const val MIN_WINDOW_FRAMES: Int = 20
         private const val PERCENT = 100

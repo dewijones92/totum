@@ -607,6 +607,58 @@ class PictureStallJudgeTest {
     }
 
     @Test
+    fun `a load frozen on its start place is starting, not a picture stall, however long inside the start timeout`() {
+        judge.loaded(atMs = 0, fromMs = 129_162)
+        judge.judge(pi(1_000, 129_162))
+
+        val verdicts = (3L..43L step 4).map { judge.judge(pi(it * 1_000, 129_162)) }
+
+        assertTrue(verdicts.none { it.stepDown })
+        assertTrue(verdicts.all { it.kind == Kind.STARTING })
+        assertTrue(judge.isStarting)
+        assertTrue(verdicts.first().why, verdicts.first().why.contains("starting: loaded from 129162ms"))
+    }
+
+    @Test
+    fun `a load that never moves off its start place steps down once the start timeout is over`() {
+        judge.loaded(atMs = 0, fromMs = 129_162)
+        judge.judge(pi(1_000, 129_162))
+
+        val inside = judge.judge(pi(44_000, 129_162))
+        val over = judge.judge(pi(46_000, 129_162))
+
+        assertEquals(Kind.STARTING, inside.kind)
+        assertEquals(Kind.STEP_DOWN, over.kind)
+        assertFalse(judge.isStarting)
+    }
+
+    @Test
+    fun `once a load has moved off its start place a later freeze is judged by the ordinary ten seconds`() {
+        judge.loaded(atMs = 0, fromMs = 129_162)
+        judge.judge(pi(1_000, 129_162))
+        judge.judge(pi(13_000, 129_162))
+
+        val moved = judge.judge(pi(15_000, 131_000))
+        val early = judge.judge(pi(23_000, 131_000))
+        val due = judge.judge(pi(25_000, 131_000))
+
+        assertEquals(Kind.MOVING, moved.kind)
+        assertEquals(Kind.WAITING, early.kind)
+        assertEquals(Kind.STEP_DOWN, due.kind)
+    }
+
+    @Test
+    fun `a new item or a reset forgets the load that was being waited on`() {
+        judge.loaded(atMs = 0, fromMs = 5_000)
+        judge.reset()
+        judge.judge(pi(1_000, 5_000))
+
+        val due = judge.judge(pi(11_000, 5_000))
+
+        assertEquals(Kind.STEP_DOWN, due.kind)
+    }
+
+    @Test
     fun `the Pi does not step down while the position moves, or after a seek`() {
         var verdict = judge.judge(pi(0, 5_000))
         var at = 2_000L

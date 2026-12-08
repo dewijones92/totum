@@ -87,3 +87,33 @@ failing with a 500 and the deck half moved (place forgotten, `playing` still tru
 `player.play` leaves the device playing the item the deck is about to call stopped (the same as the pass-over loop, which
 stops the player when every later item is unplayable). The warning names the item, whether it was playing and the queue
 position, and the problem shown is `COULD_NOT_PLAY` naming the item whose start failed.
+
+## 10. A reload that has not moved off its start place is a load, not a picture stall
+
+Dewi's report of 8 Dec 2026 (19:39 on the LG): two quick sound changes each reloaded the stream from 129162 ms, the second took
+more than 10 s to start, and the deck's picture judge said `STEP_DOWN (target says playing but the position is frozen
+(positionMs=129162 idle=10003ms))` and sent "📉 LG TV's picture kept stalling, so it is now sent at 720p". It was a load: after
+the 720p reload the position moved at once.
+
+- **`PictureStallJudge.loaded(atMs, fromMs)`** (`:core:cast`) is called by the deck after every (re)load: a start, a sound
+  change, a move, and the reload a step-down itself causes. Until the position moves off `fromMs`, or 45 s
+  (`START_TIMEOUT_MS`, its own timeout, longer than the 10 s window) pass, the verdict is the new `Kind.STARTING`
+  (`⏳ starting: loaded from 129162ms 10003ms ago and the position has not moved off it yet, so it is a load and not a
+  stall`) and nothing is judged. When the position moves off it, the ordinary 10 s freeze rule applies from there; when 45 s
+  pass without a move, a never-starting stream is stepped down as before. A position that was never at `fromMs` (an item the
+  receiver reports elsewhere) is judged exactly as it was.
+- **The deck's own 20 s "STALLED" problem** is held back in the same way while the judge says STARTING, so a slow load does not
+  show "stalled" either; it counts from the end of the start window. Audio-only items never reach the picture judge and keep
+  the old stall rule.
+- **Does a step-down ceiling stick?** Checked in `CastStreamServer`: the ceiling is held per stream id (`label|item`), is kept
+  only for the step-down reload itself, and is removed by the next ordinary load of that stream (a sound change, a restart, a
+  Jump back to it). It is in memory, so a Pi restart forgets it, and another item has another id. So a wrong step-down could
+  not reach later items or sessions; it lasted for the rest of that item, or until its next reload. The fix is at the source,
+  so no "proved false later" undo exists: moving at once after a step-down is what a real step-down looks like too.
+- Not done (🚧, the two quick sound changes coalescing into one reload): needs a short settle delay before a sound change
+  reloads, which makes every sound change take effect later and changes the contract `TargetDeckLoadingPlaceTest` pins
+  (two changes, two reloads, the second reading the first's asked-for place). A decision for Dewi; see the report.
+- Tests: `TargetDeckPictureStepDownTest` (3 new, seen red at the "0 steps" assertions: a load on its start place for 12 s, the
+  same after a sound change, a load that moves after 12 s) and the existing second-step test now needs the start timeout;
+  `PictureStallJudgeTest` (4 new). A report shows `picture judge says STARTING (...)` and, after the timeout or the first move,
+  the next verdict.
