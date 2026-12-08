@@ -5,7 +5,6 @@
     <string name="kidtv_intro">👶📺 One tap puts a playlist you pinned on the TV in kid mode: 1× speed, no skipped silences, the playlist loops, and nothing else plays. The phone stays free.</string>
     <string name="kidtv_tile_set_up">⚙️ Choose a playlist and a TV</string>
     <string name="kidtv_tile_ready">▶️ %1$s on %2$s</string>
-    <string name="kidtv_tile_starting">⏳ Starting on %1$s…</string>
     <string name="kidtv_tile_on">✅ %1$s on %2$s · tap to stop</string>
     <string name="kidtv_set_up_description">Set up Kid TV</string>
     <string name="kidtv_toast_on">👶📺 Kid TV is on: %1$s on %2$s</string>

@@ -33,8 +33,8 @@ class MpvPlayerSeekTest {
 
         init {
             thread(isDaemon = true, name = "fake-mpv-ipc") {
-                runCatching {
-                    while (true) {
+                while (server.isOpen) {
+                    runCatching {
                         server.accept().use { channel ->
                             val line = Channels.newInputStream(channel).bufferedReader().readLine()
                             val words = Json.parseToJsonElement(line).jsonObject["command"]!!.jsonArray
@@ -204,6 +204,62 @@ class MpvPlayerSeekTest {
         assertTrue(said.toString(), said.any { "mpv took the seek to 90000ms" in it })
     }
 
+    private fun slowSeek(placeAfter: String): (List<String>) -> String = { words ->
+        when {
+            words.first() == "seek" -> {
+                Thread.sleep(SLOWER_THAN_THE_ANSWER_WINDOW_MS)
+                success()
+            }
+            words.last() == "time-pos" -> success(placeAfter)
+            else -> success("true")
+        }
+    }
+
+    @Test
+    fun `a seek mpv is slow to answer but takes is not restarted, since a timeout is not a refusal`() {
+        val p = mpv()
+        p.play(request())
+        waitForRuns("mpv", 1)
+        val socket = listening(slowSeek(placeAfter = "90.2"))
+
+        p.seek(90_000)
+
+        assertEquals(1, runs("mpv").size)
+        assertTrue("mpv was asked to seek: ${socket.commands}", socket.commands.any { it.first() == "seek" })
+        assertTrue(said.toString(), said.any { "no answer to the seek to 90000ms in time" in it && "near=true" in it })
+        assertFalse(said.toString(), said.any { "started again from there" in it })
+    }
+
+    @Test
+    fun `a seek that times out with the place nowhere near the target is started again from there`() {
+        val p = mpv()
+        p.play(request())
+        waitForRuns("mpv", 1)
+        listening(slowSeek(placeAfter = "10.0"))
+
+        p.seek(90_000)
+
+        waitForRuns("mpv", 2)
+        assertTrue(runs("mpv").last().toString(), "--start=90.0" in runs("mpv").last())
+        assertTrue(said.toString(), said.any { "place never came near 90000ms" in it })
+    }
+
+    @Test
+    fun `a seek mpv never answers at all, place included, is started again from there`() {
+        val p = mpv()
+        p.play(request())
+        waitForRuns("mpv", 1)
+        listening {
+            Thread.sleep(SLOWER_THAN_THE_ANSWER_WINDOW_MS)
+            success()
+        }
+
+        p.seek(90_000)
+
+        waitForRuns("mpv", 2)
+        assertTrue(said.toString(), said.any { "place=no answer" in it })
+    }
+
     @Test
     fun `an unprocessed item started part way reports where mpv is, without adding the start a second time`() {
         val p = mpv()
@@ -238,6 +294,7 @@ class MpvPlayerSeekTest {
     }
 
     private companion object {
+        const val SLOWER_THAN_THE_ANSWER_WINDOW_MS = 700L
         const val WAIT_TICKS = 200
         const val TICK_MS = 50L
     }

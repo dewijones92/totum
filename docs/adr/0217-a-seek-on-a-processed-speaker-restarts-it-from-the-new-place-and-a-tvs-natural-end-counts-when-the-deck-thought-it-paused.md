@@ -30,7 +30,8 @@ ignored"), so the end of a film the deck still held was dropped as stale: not co
 - **A seek on a speaker restarts the play through the shared restart path** (`MpvPlayer.seek` calls the one `launch(request,
   startPaused)` that `changeSound` and `ChromecastPlayer.stepPictureDown` already use, with `request.copy(startAtMs = ...)`).
   It does this when the input is a pipe (always for a processed item), when mpv says the file is not `seekable`, when mpv's
-  reply to `seek` is a refusal, and when mpv does not answer. A play that was paused restarts paused (`--pause`). No second
+  reply to `seek` is a refusal, and when mpv does not answer and its place, re-read, is not near the target (see the
+  amendment on a slow answer below). A play that was paused restarts paused (`--pause`). No second
   copy of the restart exists.
 - **mpv's IPC reply is read** (`MpvIpc`, one small client: `exchange`, `property`, `set`). The reply is
   `{"data":...,"request_id":0,"error":"success"|<reason>}`; any other `error` is logged with the property, the value and the
@@ -85,6 +86,19 @@ otherwise the deck stays paused and held. The limit it accepted, that a receiver
 (pause-time) place as evidence, was the reason finding 305 was still open; the second amendment closes it. Where the
 deck has no earlier reading of the player at all, the film is still held rather than advanced (the safe side; the user
 presses play or next).
+
+## Amendment, 2026-12-08 (batch-end review): a slow answer is not a refusal
+
+The first version treated "mpv gave no reply within 500 ms" as a refusal and started the item again. On a loaded Pi a seek can
+succeed and still answer late, so that restarted an item that had already moved, with an audible gap. A timeout is now unknown:
+`MpvPlayer.unansweredSeek` re-reads `time-pos` (up to 3 tries, 300 ms apart) and the seek is left alone as soon as the place is
+within 3 s of the target (`SEEK_NEAR_MS`; unprocessed plays only, since a piped play always restarts). Only a place that never
+comes near, or no answer to the re-read either (a wedged or dead mpv), restarts the item. Each try logs
+`mpv gave no answer to the seek to Nms in time, which is not a refusal; re-read its place [try=i/3 place=Nms near=bool
+paused=bool]`; a real refusal (`mpv answered "<reason>"`) still restarts at once, unchanged. The re-read can only reassure while
+the seek has landed: a seek that takes longer than about 2.5 s in total still restarts. `MpvPlayerSeekTest` has a slow fake
+mpv socket (answers the seek after 700 ms, past the 500 ms window): a late success is not restarted, a late seek whose place
+never moves is, and an mpv that answers nothing is.
 
 ## Consequences
 

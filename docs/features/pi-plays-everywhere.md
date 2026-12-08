@@ -233,7 +233,7 @@ An item wears the colour and words of the device it is on, on every row and in t
 LG TV`, `⏳ Starting on LG TV`, `⏸️ Paused at 41:10 on Soundbar` (a device's place, from the Pi's own state; not while it is
 live or nearly finished), and, once it has been played, `📺 Played on LG TV` from the history (a phone play says `📱 Played
 on This phone`). `TargetPlacement.itemsOnDevices` (`:core:data`) decides what is on which device, `DeviceMarkRules.marks`
-(app) ranks playing, starting, paused, played, and `DeviceMark.words()` is the one place the words are made. The phone
+(app) ranks playing, starting, paused, played, and `deviceStateWords` (through `DeviceMark.words()`) is the one place the words are made, the remote queue heading and the starting rows included. The phone
 records a Pi target's play into History when a read or a queue answer first shows an item playing there (`TargetPlayLog`
 in `TargetsRepository`; the first read after launch only learns what is already playing). See
 [play-history.md](play-history.md).

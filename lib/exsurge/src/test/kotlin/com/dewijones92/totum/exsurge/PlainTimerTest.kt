@@ -49,7 +49,10 @@ class PlainTimerTest {
     @Test
     fun `the same walk resets the step-aware clock`() {
         val walked = apply(sitting(), ExsurgeEvent.Walked, mondayTen.plusMinutes(10), awareContext)
-        assertEquals(Sitting(mondayTen.plusMinutes(10), walkedAt = mondayTen.plusMinutes(10)), walked.memory.state)
+        assertEquals(
+            Sitting(mondayTen.plusMinutes(10), walkedAt = mondayTen.plusMinutes(10), sitStartedAt = mondayTen),
+            walked.memory.state,
+        )
         assertTrue(walked.notes.toString(), walked.notes.first().contains("step-aware clock"))
     }
 
@@ -72,10 +75,36 @@ class PlainTimerTest {
     }
 
     @Test
-    fun `switching to the plain timer mid-walk keeps the clock where the walk left it and stops showing the walk`() {
+    fun `switching to the plain timer mid-sit counts from the start of the sit again and stops showing the walk`() {
+        val walked = apply(sitting(), ExsurgeEvent.Walked, mondayTen.plusMinutes(10), awareContext).memory
+        val switched = apply(walked, ExsurgeEvent.SettingsChanged, mondayTen.plusMinutes(11), plainContext)
+        assertEquals(Sitting(mondayTen), switched.memory.state)
+        assertTrue(switched.notes.toString(), switched.notes.any { "counting from the start of the sit" in it })
+    }
+
+    @Test
+    fun `after switching to the plain timer the summons comes at the start of the sit plus its length`() {
         val walked = apply(sitting(), ExsurgeEvent.Walked, mondayTen.plusMinutes(10), awareContext).memory
         val switched = apply(walked, ExsurgeEvent.SettingsChanged, mondayTen.plusMinutes(11), plainContext).memory
-        assertEquals(Sitting(mondayTen.plusMinutes(10)), switched.state)
+        assertEquals(mondayTen.plusMinutes(15), ExsurgeMachine.nextWake(switched.state, plainContext))
+        val due = apply(switched, ExsurgeEvent.Tick, mondayTen.plusMinutes(15))
+        assertTrue("expected a summons, was ${due.memory.state.label()}", due.memory.state is Summoned)
+    }
+
+    @Test
+    fun `two walks on the step-aware clock still remember the first start of the sit`() {
+        val first = apply(sitting(), ExsurgeEvent.Walked, mondayTen.plusMinutes(5), awareContext).memory
+        val second = apply(first, ExsurgeEvent.Walked, mondayTen.plusMinutes(9), awareContext).memory
+        assertEquals(mondayTen, (second.state as Sitting).sitStartedAt)
+        val switched = apply(second, ExsurgeEvent.SettingsChanged, mondayTen.plusMinutes(10), plainContext).memory
+        assertEquals(Sitting(mondayTen), switched.state)
+    }
+
+    @Test
+    fun `a walk saved before the start of the sit was remembered keeps the clock where the walk left it`() {
+        val stale = sitting(since = mondayTen.plusMinutes(5), walkedAt = mondayTen.plusMinutes(5))
+        val result = apply(stale, ExsurgeEvent.Tick, mondayTen.plusMinutes(6))
+        assertEquals(Sitting(mondayTen.plusMinutes(5)), result.memory.state)
     }
 
     @Test

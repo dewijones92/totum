@@ -42,7 +42,12 @@ Dewi, 8 December 2026: *"just a plain timer, but maybe have an option to be not 
 
 - **The machine decides** (`ExsurgeMachine`): `walked()` and `steadyWalk()` return with a note when the clock is plain, and a
   `settleWalked()` pass at the start of every event drops a leftover `walkedAt` when the mode is plain (a state saved by a
-  step-aware build, or a switch made mid-walk). So the state itself never says "walking" on a plain timer.
+  step-aware build, or a switch made mid-walk). So the state itself never says "walking" on a plain timer. **A plain timer
+  counts from the start of the sit** (amendment, 2026-12-08): a step-aware walk moves `Sitting.since` to the walk, so it first
+  writes the sit's real start to `Sitting.sitStartedAt` (kept across several walks), and `settleWalked` puts `since` back to it
+  when the mode goes plain mid-sit. Before, only `walkedAt` was cleared and a switch made after a walk left the clock running
+  from the walk, so a "plain" timer was still reset by steps. A `Sitting` saved before `sitStartedAt` existed has no original
+  start and keeps the walk's clock. The note carries `walkedAt`, `sitStartedAt`, `clockWas` and `clockNow`.
 - **The view reads the mode too** (`bannerLineOf` takes it from the context, `moodOf` has a required `stepAware` parameter),
   because the first view after an upgrade is built from the loaded state before any event runs. Banner, Exsurge page card,
   Live Update chip, ring, mood, notification and Quick Settings tile all derive from that one `BannerLine`, so they cannot
@@ -69,11 +74,19 @@ Dewi, 8 December 2026: *"just a plain timer, but maybe have an option to be not 
 - The steady-walk laurel ([ADR 181](0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md)) is now off by
   default: it is part of the step-aware clock. Claude's reading of "steps do not reset or change it"; if he wants the steady-walk
   credit to survive on a plain timer it is a separate switch, not built.
-- The walking-window, steps-a-minute and steady-minutes sliders still show on a plain timer and do nothing there; the switch's
-  summary says which numbers apply.
+- The four sliders only a step-aware clock reads (steps that reset the clock, walking window, steady-walk minutes, steady-walk
+  steps a minute) are hidden on a plain timer (`StepperSpec.stepAwareOnly`, `timingSteppers(stepAwareClock)` in
+  `ExsurgeSettingsScreen`), and shown again with the switch; the values are kept either way. The first version showed them on a
+  plain timer where they did nothing (batch-end review). "Steps to start a break" (`stepsToRise`) stays in both modes: it
+  belongs to rising from the chair, not to the clock.
 - ADR 181's "walking is visible" and "five steady minutes" sections describe the step-aware clock only.
 
 ## Tests
+
+Batch-end additions: `PlainTimerTest` (switching to plain mid-sit counts from the start of the sit, the summons is due at the
+start plus its length, two walks still remember the first start, an old save keeps the walk's clock) and
+`ExsurgeTimingSettingsTest` (`:app`: a plain timer shows none of the four step-only sliders and every other one; the
+step-aware clock shows all).
 
 `PlainTimerTest` (`:lib:exsurge`, opt-in phase): steps do not reset the plain timer (red first: expected the clock still at its
 start, got a clock restarted ten minutes in), steady walk ignored, a stale walk dropped, the banner, mood, chip and ring never say

@@ -79,6 +79,31 @@ class YtDlpUpdateCacheTest {
     }
 
     @Test
+    fun `retiring the rescue in use drops its proven mark and wheels and remembers the release`() {
+        val cache = cache()
+        cache.install("2026.12.20", byteArrayOf(1))
+        cache.markProven("2026.12.20")
+
+        assertTrue(cache.retireRescue("2026.12.20", "failed on three videos"))
+
+        assertNull(cache.activeUpdate())
+        assertFalse(cache.isProven("2026.12.20"))
+        assertTrue(cache.isRejected("2026.12.20"))
+    }
+
+    @Test
+    fun `retiring a version that is not the cached one touches nothing`() {
+        val cache = cache()
+        cache.install("2026.12.20", byteArrayOf(1))
+        cache.markProven("2026.12.20")
+
+        assertFalse(cache.retireRescue("2026.12.19", "not the one cached"))
+
+        assertEquals("2026.12.20", cache.cachedVersion())
+        assertTrue(cache.isProven("2026.12.20"))
+    }
+
+    @Test
     fun `discarding an update drops it and its proof but does not condemn the release`() {
         val cache = cache()
         cache.install("2026.12.6", byteArrayOf(1))

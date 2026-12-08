@@ -41,6 +41,7 @@ import com.dewijones92.totum.operations.Operation
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.targets.DeviceMarkState
 import kotlinx.coroutines.delay
 
 const val OPERATIONS_STRIP_TAG = "operations-strip"
@@ -204,7 +205,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
 private fun detailOf(operation: Operation): List<String> = buildList {
     operation.detail?.let { add(it) }
     if (operation.playing) add(stringResource(R.string.ops_playing))
-    if (operation.starting) add(stringResource(R.string.ops_starting, operation.subject))
+    if (operation.starting) add(deviceStateWords(DeviceMarkState.STARTING, operation.subject))
     operation.retry?.let { retry ->
         add(
             stringResource(

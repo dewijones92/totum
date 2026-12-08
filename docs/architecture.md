@@ -244,7 +244,10 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   starts Python) into a cache dir, `totum_bootstrap.py` activates it before
   `import yt_dlp` only if `RescuePolicy` allows (newer than the bundled one, solver
   accepted), and `RescueProof` keeps it only once it extracts a known video —
-  otherwise the bundled pair runs. The interpreter and ffmpeg can't self-update (W^X).
+  otherwise the bundled pair runs (the version is compared before YouTube is asked
+  anything). A proven rescue that then fails on 3 distinct videos is withdrawn
+  (`RescueLedger.retireRescue`), so the next start runs the bundled pair and a newer
+  rescue can be fetched. The interpreter and ffmpeg can't self-update (W^X).
   ffmpeg is bundled separately in `:app` jniLibs (see Downloads above).
 - `:lib:innertube` — pure-JVM **YouTube account seam**, the second engine
   beside `:lib:ytdlp` (which stays read-only): signed-in capabilities — subs

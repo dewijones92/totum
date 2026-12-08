@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetPlacement
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.markLabel
 import com.dewijones92.totum.playback.PlaybackState
 import kotlinx.coroutines.CoroutineScope
@@ -84,22 +85,44 @@ object DeviceMarkRules {
     }
 }
 
+internal class DeviceMarkInputs(
+    val targets: Flow<List<TargetState>>,
+    val atHome: Flow<Boolean>,
+    val options: Flow<List<PlayOnOption>>,
+    val colours: Flow<Map<String, Long>>,
+    val phone: Flow<PhoneNow?>,
+    val playedOn: Flow<Map<String, PlayedOn>>,
+)
+
+internal fun deviceMarksFlow(
+    inputs: DeviceMarkInputs,
+    compute: (
+        Map<String, OnDevice>,
+        List<PlayOnOption>,
+        Map<String, Long>,
+        PhoneNow?,
+        Map<String, PlayedOn>,
+    ) -> Map<String, DeviceMark> = DeviceMarkRules::marks,
+): Flow<Map<String, DeviceMark>> = combine(
+    inputs.targets,
+    inputs.atHome,
+    inputs.options,
+    inputs.colours,
+    combine(inputs.phone.distinctUntilChanged(), inputs.playedOn) { now, played -> now to played },
+) { listed, atHome, options, colours, (now, played) ->
+    val onDevices = if (atHome) TargetPlacement.itemsOnDevices(listed) else emptyMap()
+    compute(onDevices, options, colours, now, played)
+}.distinctUntilChanged()
+
 class DeviceMarks(
     targets: TargetsRepository,
     phone: Flow<PhoneNow?>,
     playedOn: Flow<Map<String, PlayedOn>>,
     scope: CoroutineScope,
 ) {
-    val marks: StateFlow<Map<String, DeviceMark>> = combine(
-        targets.targets,
-        targets.atHome,
-        targets.options,
-        targets.colours,
-        combine(phone, playedOn) { now, played -> now to played },
-    ) { listed, atHome, options, colours, (now, played) ->
-        val onDevices = if (atHome) TargetPlacement.itemsOnDevices(listed) else emptyMap()
-        DeviceMarkRules.marks(onDevices, options, colours, now, played)
-    }.distinctUntilChanged().onEach { Diag.log("targets", "dewidebug device marks now ${summary(it)}") }
+    val marks: StateFlow<Map<String, DeviceMark>> = deviceMarksFlow(
+        DeviceMarkInputs(targets.targets, targets.atHome, targets.options, targets.colours, phone, playedOn),
+    ).onEach { Diag.log("targets", "dewidebug device marks now ${summary(it)}") }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private fun summary(marks: Map<String, DeviceMark>): String {

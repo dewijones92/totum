@@ -59,6 +59,20 @@ mark (`DeviceMarks`, ADR 170) already existed, but only for an item PLAYING righ
   paused (a device first on a tie), then played; a live state is only shown while more than the phone is on offer (as
   before) and only at home, while PLAYED shows wherever the item is listed. Amends ADR 65 (a new fact) and ADR 108 (an
   action's siblings: the badge is on every row kind).
+- **Batch-end amendments (2026-12-08).** (1) *One wording.* `deviceStateWords(state, name, positionMs, playedGlyph)` in
+  `DeviceMarkBadge.kt` is the only place a device state is put into words, and `DeviceMark.words()` delegates to it. The
+  remote queue heading (`RemoteQueue`), the operations strip's "starting" row and the Kid TV tile all call it, so the heading
+  now says `⏸️ Paused at 2:05 on LG TV` rather than `Paused on LG TV`, and a starting row says `⏳ Starting on LG TV` with no
+  ellipsis. The strings `target_now_playing`, `target_paused`, `ops_starting` and `kidtv_tile_starting` are deleted, and
+  `DeviceMarksTest` scans `res/values` so a second wording cannot come back. (2) *Carry on and Up next show the badge.*
+  `CarryOnCard` and the Up next rows call `DeviceMarkBadge`, as `MediaItemRow` does; before, an item playing on the TV
+  looked untouched on the Library's Carry on shelf. Rows still without it are listed in `docs/features/play-history.md`.
+  (3) *The mini player gives the title its width.* The badge sat unweighted in the title's Row, which a Compose Row measures
+  first, so a long mark squeezed the title to a sliver (the shape fixed in 3fd845abc for downloads). It now has its own line
+  under the title; `DeviceMarkLayoutTest` (androidTest) holds a 320 dp row to one title line wider than tall. (4) *No
+  recompute per tick* (ADR 61): the phone's now-playing flow went into the combine without `distinctUntilChanged`, so
+  `DeviceMarkRules.marks` ran on every 500 ms position tick. `deviceMarksFlow` (`DeviceMarks.kt`) now de-duplicates the
+  phone input and the result, for every caller; `DeviceMarksRecomputeTest` counts the computes.
 - **A paused phone has no place in the words.** The phone's position is a playback tick (ADR 61: no UI work per tick), so a
   paused phone item says `⏸️ Paused on This phone`; a paused Pi device carries its place from the Pi's own state.
 - **Logged for the field.** `targets` lines: `dewidebug history: <item> began playing on <device> … recorded with that

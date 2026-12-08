@@ -107,7 +107,7 @@ fun ExsurgeSettingsScreen(exsurge: ExsurgeController, onBack: () -> Unit, modifi
             }
             QuestCard(Icons.Outlined.Timer, stringResource(R.string.exsurge_settings_timing)) {
                 TIMING_SWITCHES.forEach { spec -> SpecSwitch(spec, settings, update) }
-                TIMING.forEach { spec -> Stepper(spec, settings, update) }
+                timingSteppers(settings.stepAwareClock).forEach { spec -> Stepper(spec, settings, update) }
             }
             QuestCard(Icons.Outlined.Tune, stringResource(R.string.exsurge_settings_behaviour)) {
                 BEHAVIOUR.forEach { spec -> SpecSwitch(spec, settings, update) }
@@ -137,14 +137,18 @@ private fun onStatusAction(context: Context, exsurge: ExsurgeController, action:
     }
 }
 
-private class StepperSpec(
+internal class StepperSpec(
     val label: Int,
     val unit: Int,
     val step: Int,
     val range: IntRange,
     val get: (ExsurgeSettings) -> Int,
+    val stepAwareOnly: Boolean = false,
     val set: ExsurgeSettings.(Int) -> ExsurgeSettings,
 )
+
+internal fun timingSteppers(stepAwareClock: Boolean): List<StepperSpec> =
+    TIMING.filter { stepAwareClock || !it.stepAwareOnly }
 
 private class SwitchSpec(
     val label: Int,
@@ -202,7 +206,8 @@ private val TIMING = listOf(
         R.plurals.exsurge_unit_steps,
         25,
         ExsurgeSettings.WALK_RESET_RANGE,
-        { it.walkResetSteps }
+        { it.walkResetSteps },
+        stepAwareOnly = true,
     ) {
         copy(walkResetSteps = it)
     },
@@ -239,6 +244,7 @@ private val TIMING = listOf(
         1,
         ExsurgeSettings.STEADY_WALK_MINUTES_RANGE,
         { it.steadyWalkMinutes },
+        stepAwareOnly = true,
     ) {
         copy(steadyWalkMinutes = it)
     },
@@ -248,6 +254,7 @@ private val TIMING = listOf(
         5,
         ExsurgeSettings.STEADY_WALK_STEPS_RANGE,
         { it.steadyWalkStepsPerMinute },
+        stepAwareOnly = true,
     ) {
         copy(steadyWalkStepsPerMinute = it)
     },
@@ -256,7 +263,8 @@ private val TIMING = listOf(
         R.plurals.exsurge_unit_minutes,
         1,
         ExsurgeSettings.WALK_WINDOW_RANGE,
-        { it.walkWindowMinutes }
+        { it.walkWindowMinutes },
+        stepAwareOnly = true,
     ) {
         copy(walkWindowMinutes = it)
     },

@@ -20,16 +20,16 @@ internal object RescueProof {
         extract: suspend (HttpUrl) -> ExtractionResult,
     ): SelfCheckVerdict? {
         val url = HttpUrl.parse(RescueSelfCheck.KNOWN_VIDEO) ?: return null
-        val result = extract(url)
         val active = activeVersion()
         if (active != update.version) {
             Diag.log(
                 "engine",
-                "dewidebug rescue self-check skipped: this run uses ${active ?: "the bundled yt-dlp"}, " +
-                    "not the cached ${update.version}",
+                "dewidebug rescue self-check skipped without asking YouTube: this run uses " +
+                    "${active ?: "the bundled yt-dlp"}, not the cached ${update.version}",
             )
             return null
         }
+        val result = extract(url)
         val verdict = RescueSelfCheck.judge(result)
         when (verdict) {
             is SelfCheckVerdict.Proven -> {

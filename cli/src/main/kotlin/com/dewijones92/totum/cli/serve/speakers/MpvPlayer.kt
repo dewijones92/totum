@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
 @Suppress("LongParameterList")
 internal class MpvPlayer(
@@ -169,7 +170,7 @@ internal class MpvPlayer(
             return
         }
         val piped = pipeline != null
-        val refusal = if (piped) PIPE_CANNOT_SEEK else notSeekable() ?: refusalOfSeek(positionMs)
+        val refusal = if (piped) PIPE_CANNOT_SEEK else refusalOfSeek(positionMs)
         if (refusal == null) {
             Diag.log("speakers", "dewidebug $id: mpv took the seek to ${positionMs}ms [piped=false paused=$paused]")
             return
@@ -182,22 +183,35 @@ internal class MpvPlayer(
         launch(request.copy(startAtMs = positionMs), startPaused = paused)
     }
 
-    private fun notSeekable(): String? {
-        val seekable = ipc.property("seekable")?.jsonPrimitive?.booleanOrNull
-        return if (seekable == false) "mpv says this stream is not seekable" else null
-    }
-
     private fun refusalOfSeek(positionMs: Long): String? {
+        val seekable = ipc.property("seekable")?.jsonPrimitive?.booleanOrNull
+        if (seekable == false) return "mpv says this stream is not seekable"
         val reply = ipc.exchange(
             JsonPrimitive("seek"),
             JsonPrimitive(positionMs / MS_PER_S.toDouble()),
             JsonPrimitive("absolute"),
         )
         return when {
-            reply == null -> "mpv did not answer the seek"
+            reply == null -> unansweredSeek(positionMs)
             !reply.succeeded -> "mpv answered \"${reply.error}\" to the seek"
             else -> null
         }
+    }
+
+    private fun unansweredSeek(target: Long): String? {
+        repeat(SEEK_RECHECKS) { attempt ->
+            val place = seconds("time-pos")
+            val near = place != null && abs(place - target) <= SEEK_NEAR_MS
+            Diag.log(
+                "speakers",
+                "dewidebug $id: mpv gave no answer to the seek to ${target}ms in time, which is not a refusal; " +
+                    "re-read its place [try=${attempt + 1}/$SEEK_RECHECKS place=${place ?: "no answer"}ms " +
+                    "near=$near paused=$paused]",
+            )
+            if (near) return null
+            Thread.sleep(SEEK_RECHECK_GAP_MS)
+        }
+        return "mpv did not answer the seek and its place never came near ${target}ms"
     }
 
     override fun linkReport(): String? {
@@ -244,6 +258,9 @@ internal class MpvPlayer(
             "--demuxer-rawaudio-channels=$SOUND_CHANNELS",
             "-",
         )
+        const val SEEK_RECHECKS = 3
+        const val SEEK_RECHECK_GAP_MS = 300L
+        const val SEEK_NEAR_MS = 3_000L
         const val STOP_WAIT_S = 2L
         const val LOG_LINES = 4
         const val FAILURE_CHARS = 300

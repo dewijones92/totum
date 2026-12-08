@@ -23,6 +23,8 @@ active days that make the first tap on the switch read as "Zzz".
 **Follow-up (Dewi, 2026-12-08, finding 303):** the clock is a plain timer by default; walking restarting it, the "🚶" banner
 and the steady-walk credit are behind the remembered switch "Let walking change the clock", [ADR 222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md).
 Owed: a day on his phone as a plain timer, and whether the steady-walk credit should survive on it as its own switch (not built).
+Batch-end fixes (2026-12-08): the four sliders only the step-aware clock reads are hidden on a plain timer, and switching to
+plain mid-sit counts from the start of the sit (`Sitting.sitStartedAt`), not from the last walk.
 
 # Exsurge et Disce ("rise up and learn")
 

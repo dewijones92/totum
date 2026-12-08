@@ -36,6 +36,7 @@ import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.queue.SkipWhy
+import com.dewijones92.totum.ui.common.DeviceMarkBadge
 import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.ItemActionSheet
@@ -147,6 +148,7 @@ private fun UpNextRow(
         ) {
             LiveBadge(item.id, item.contentKind, Modifier.padding(bottom = 2.dp))
             Text(text = face.title, style = MaterialTheme.typography.titleSmall)
+            DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
             skip?.let {
                 Text(
                     text = stringResource(it.labelRes()),
