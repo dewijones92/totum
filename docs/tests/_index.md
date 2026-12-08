@@ -1395,7 +1395,9 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   `CastBestRungOnlyTest` frame-rate cases, `CastStreamServerFrameRateStepTest` (4: 60 to 30 then a reload keeps it, 30 to a lower
   height, the bottom returns null, a fresh play forgets), `:core:playback` `CastLadderLinesTest` (4, three- and four-field lines),
   `:cli` `TargetDeckPictureStepDownTest` (5: steps at 10 s, waits a window, a moving picture never steps, a sound-only target never,
-  nothing lower asks once), `:app` `AStalledPictureStepsDownTest` (9: fps first then height, never below the lowest rung, per video
+  nothing lower asks once), `TargetDeckStaleProblemTest` (7, 2026-12-08, 4 seen red: the step-down note and an item's own problem
+  go when the item ends, is removed, or the TV is switched off; a not-connected problem and another item's removal leave it),
+  `:app` `AStalledPictureStepsDownTest` (9: fps first then height, never below the lowest rung, per video
   only, the hand-chosen height and the Settings cap untouched, another video's report ignored, a hand pick lifts the ceiling) and
   `PictureStallStepperTest` (3).
 - **Not covered:** the service to controller custom commands (`ACTION_PICTURE_STALLED` / `ACTION_PICTURE_HANDLED`) and `PictureWatch`'s

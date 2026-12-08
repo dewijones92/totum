@@ -109,6 +109,7 @@ internal class TargetDeck(
     private var linkMisses = 0
     private var linkUnknowns = 0
     private val unknownLooks = LogOnChange("targets")
+    private val hiddenLooks = LogOnChange("targets")
     private var audioRetriedItem: String? = null
     private var audioRetriedAtMs = 0L
     private val provenance = Provenances()
@@ -137,6 +138,31 @@ internal class TargetDeck(
         restore()
     }
 
+    private fun shownProblem(): Problem? {
+        val held = problem ?: return null
+        val itemId = held.trouble.itemId ?: return held
+        if (queue.entries.any { it.itemId() == itemId }) return held
+        hiddenLooks.log(
+            "item-problem",
+            "$itemId:${held.trouble.kind}",
+            "dewidebug ${target.id}: not showing the ${held.trouble.kind} problem about $itemId, it left the queue " +
+                "[queue=${queue.entries.size} item(s) at=${queue.currentIndex}] (\"${held.text}\")",
+        )
+        return null
+    }
+
+    private fun shownNotice(): String? {
+        val note = player.notice ?: return null
+        if (holdsItem()) return note
+        hiddenLooks.log(
+            "player-notice",
+            note,
+            "dewidebug ${target.id}: not showing the player's note, it describes an item and none is held " +
+                "[item=${queue.current?.itemId()} linked=${destination != null} playing=$playing] (\"$note\")",
+        )
+        return null
+    }
+
     fun state(): TargetState = TargetState(
         target = target,
         entries = queue.entries.map { provenance.stamp(it.toTargetEntry()) },
@@ -149,14 +175,14 @@ internal class TargetDeck(
         volumeMode = volumeControl?.mode,
         keepAwake = keeper?.state,
         linked = destination != null,
-        problem = problem?.text ?: player.notice,
+        problem = shownProblem()?.text ?: shownNotice(),
         sound = sound,
         repeat = repeat,
         live = isLive(),
         power = link.power ?: player.power,
         switchedOnByHand = link.switchedOnByHand,
         starting = starting,
-        trouble = problem?.trouble,
+        trouble = shownProblem()?.trouble,
         sleep = sleep.state(),
         startsApp = link.startsApp,
         canSwitchOff = link.canSwitchOff,

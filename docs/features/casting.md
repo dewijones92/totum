@@ -283,6 +283,10 @@ for already-filed downloads), so the first cast carries captions immediately. Te
 
 - **Back 10 s, forward 30 s** on the TV and the PC screen too, as on the phone.
 - **Stepping down** counts one starvation once, and a picture frozen for 12 s steps down by itself (also after a seek).
+  The "📉 … kept stalling, so it is now sent at 720p" note belongs to its item: the deck (`TargetDeck.state()`) stops showing it
+  once the item ends, is removed or the TV is switched off, and likewise any problem that names an item no longer in the queue
+  (a failed item still queued keeps its problem); a target problem (not connected, unreachable) stays. The log says
+  `dewidebug <target>: not showing the … problem/note …` once per change (ADR 204, amended 2026-12-08).
 - **The relay reads ahead:** the next range is fetched while the TV plays the current one; on the phone the source is the
   playback cache. Log lines: `<id> video request #N range=… from=upstream|memory: first byte in …ms, …KB sent in …ms (… Mbit/s while
   transferring), aborted=no|yes[, SLOW]`, then `video relay, last 30s: …` summaries, `read-ahead of a-b …` notes.

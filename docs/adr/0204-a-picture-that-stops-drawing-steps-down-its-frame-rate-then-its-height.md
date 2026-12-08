@@ -2,7 +2,7 @@
 title: A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-08
 ---
 
 # 204. A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
@@ -207,3 +207,17 @@ buffering resuming the window, and "ten seconds of playing time, not of wall tim
 reset cases pass on the old judge because it already never stepped or always reset, so they guard the new one.
 The earlier test "buffering never counts as dropping and restarts the window" asserted the behaviour this amendment reverses and
 was rewritten as "buffering pauses the window clock instead of restarting it".
+
+## 2026-12-08 amendment: the step-down note and every item problem go with their item
+
+Found on the real LG TV (Pi build 0.1.1054): "📉 LG TV's picture kept stalling, so it is now sent at 720p" stayed on the target
+after the item ended, was removed, or the TV was switched off. The note lives on the player (`ChromecastPlayer`'s `PiCastTv.notice`,
+cleared only by the next `play()`), and the deck copied it into `TargetState.problem` whenever it was set.
+
+Decision: the deck derives what it shows, in one place (`TargetDeck.state()`, through `shownProblem()` and `shownNotice()`), instead
+of clearing at each of its many move-off paths. A player note is shown only while the deck holds an item (`queue.current` and a
+destination). A deck problem whose trouble names an item (`TargetTrouble.itemId`) is shown only while that item is in the queue; a
+failed item still queued keeps its "couldn't play" problem. A problem with no item (not connected, unreachable, switch on, won't
+wake) is a target problem and stays until its own rule clears it. Neither the player's note nor the deck's `problem` field is
+changed, so nothing can go stale by a path nobody thought of. Each hidden problem is logged once per change
+(`dewidebug <target>: not showing …`). Tested at deck level by `TargetDeckStaleProblemTest`, 4 of 7 seen red first.
