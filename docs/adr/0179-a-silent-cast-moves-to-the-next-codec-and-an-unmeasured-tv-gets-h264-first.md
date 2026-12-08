@@ -2,7 +2,7 @@
 title: A TV that goes quiet is moved to the next codec, an unmeasured model gets H.264 first, and the receiver's own words are logged
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # 179. A TV that goes quiet is moved to the next codec, an unmeasured model gets H.264 first, and the receiver's own words are logged
@@ -121,3 +121,7 @@ Dewi's reports of 14 to 17 November (v0.1.927):
   the two TVs play, that the watchdog's 8 s is right and that the strip line reads as intended.
 - The Play Services failure itself: the retry path was written from the report and the API, not reproduced.
 - The receiver log on a real receiver: the SDK constants were read from the 22.3.1 jar; the lines have not been seen from a TV.
+
+## Amended 2026-12-08: the silence rule is narrower
+
+[ADR 223](0223-an-mkv-whose-tracks-come-last-is-read-from-the-seekhead-in-the-one-extractor-chain.md): the "false can't play toast" above was very likely the real bug, an MKV with no track list that plays a clock and nothing else. `NoTracksWatch` now stays silent while the clock runs only when the controller cannot read tracks (`COMMAND_GET_TRACKS` unavailable); a readable, empty track list is told even while `isPlaying` and the position advance.

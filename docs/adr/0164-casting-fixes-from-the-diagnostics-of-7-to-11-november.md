@@ -2,7 +2,7 @@
 title: Casting fixes from the diagnostics of 7 to 11 November
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # 164. Casting fixes from the diagnostics of 7 to 11 November
@@ -123,3 +123,7 @@ answers byte ranges (Jellyfin through the Pi answers 206); the reader gave up af
   stream server serves each as `subtitles/N.vtt`, cleaned for a TV like any other. The address with Jellyfin's key is read by the Pi only, never
   handed to the TV. Not done: the phone's own cast of a Jellyfin item (it has no list of the item's streams; `JellyfinItem` carries none), and
   the friend's-house public route (its session is opened by the phone with the phone's item).
+
+## Amended 2026-12-08: Tracks at the end are now read, and the toast no longer promises a Pi repair
+
+[ADR 223](0223-an-mkv-whose-tracks-come-last-is-read-from-the-seekhead-in-the-one-extractor-chain.md) reproduced the case this ADR could not: the real extractor stops at the seek map with no tracks, and a real ExoPlayer prepares with 0 groups. `TracksFromTheSeekHead` now reads the Tracks the SeekHead names. `NoTracksWatch`'s toast reads "this file's track list is at its end, so this phone can't read it" (the Pi repairs only files filed after ADR 168).
