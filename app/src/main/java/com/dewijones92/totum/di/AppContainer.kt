@@ -64,6 +64,7 @@ import com.dewijones92.totum.data.history.KnownItems
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.home.FileLastHeard
+import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsClient
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -197,6 +198,7 @@ import com.dewijones92.totum.downloads.home.Pacing
 import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.downloads.home.PrefsKeptAtHome
 import com.dewijones92.totum.downloads.home.chosenForHome
+import com.dewijones92.totum.downloads.home.sendHome
 import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.durations.lengthBackfillOf
 import com.dewijones92.totum.durations.startLearningLengthsFromPlayback
@@ -1166,6 +1168,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 movingToPhone = PrefsKeptAtHome(context, "totum_moving_to_phone"),
                 freeBytes = ::freeDownloadSpaceBytes,
                 identity = { requesterIdentity.requester() },
+                online = networkStatus::isOnline,
+                handedOff = PrefsKeptAtHome(context, "totum_handed_off_home"),
             ),
             downloads = lockingDownloads,
             operations = operations,
@@ -1175,8 +1179,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             memory = HomeMemory(
                 lastHeard = FileLastHeard(File(context.filesDir, "home/last-heard-jobs.json")),
                 io = Dispatchers.IO,
+                outbox = FileOutbox(File(context.filesDir, "home/send-home-outbox.json")),
             ),
-        ).also { it.watch() }
+        ).also {
+            it.shareSender = { text -> sendHome().send(text) }
+            it.watch()
+        }
     }
 
     override val askCopies: AskCopies by lazy {

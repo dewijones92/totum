@@ -3,8 +3,10 @@ package com.dewijones92.totum.downloads.home
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.InMemoryLastHeard
+import com.dewijones92.totum.data.home.InMemoryOutbox
 import com.dewijones92.totum.data.home.LastHeardJobs
 import com.dewijones92.totum.data.home.LastHeardStore
+import com.dewijones92.totum.data.home.OutboxStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,6 +18,7 @@ class HomeMemory(
     val lastHeard: LastHeardStore = InMemoryLastHeard(),
     val clock: () -> Long = System::currentTimeMillis,
     val io: CoroutineContext = EmptyCoroutineContext,
+    val outbox: OutboxStore = InMemoryOutbox(),
 )
 
 internal class LastHeardSaver(private val memory: HomeMemory, private val everyMs: Long = SAVE_EVERY_MS) {

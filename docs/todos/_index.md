@@ -11,6 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [Hand-off and outbox follow-ups (ADR 228)](hand-off-follow-ups.md) | downloads/home | low | open 2026-12-08 (offer vs automatic hand-off, a pausing retry, members-only on the Pi, a pass on a phone and the real Pi) |
 | [A backed-up, pinned or Pi-held item carries no description](backup-item-carries-no-description.md) | downloads/data | low | open 2026-12-08 (found fixing finding 299; BackupItem has no description field, so a Jellyfin overview is lost on every backup, pin and Pi round trip; not built, it changes the wire format) |
 | [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | open 2026-12-04 (confirmed in the code for ADR 213; Pause, Stop and Next wait behind a slow lookup; the fix is a restructure of `startAt`, not built) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; fixes not started; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |

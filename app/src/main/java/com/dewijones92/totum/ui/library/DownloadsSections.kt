@@ -21,11 +21,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.download.Folded
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.downloads.home.chosenForHome
 import com.dewijones92.totum.ui.common.LengthChipStyle
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
@@ -39,7 +41,23 @@ class Sections(
     val onSection: (DownloadsSection) -> Unit = {},
     val onRetryAll: () -> Unit = {},
     val onClearFailed: () -> Unit = {},
+    val onHandOff: ((LibraryViewModel.Failed) -> Unit)? = null,
 )
+
+internal fun handOffTo(container: AppContainer): ((LibraryViewModel.Failed) -> Unit)? =
+    if (!container.homeDownloads.available) {
+        null
+    } else {
+        { entry ->
+            entry.playable?.let {
+                container.homeDownloads.handOff(
+                    it,
+                    chosenForHome(container.appPreferences.settings.value.downloadChoice),
+                    entry.reason,
+                )
+            }
+        }
+    }
 
 internal fun LazyListScope.waitingSection(
     waiting: List<Folded<ActiveDownload>>,
@@ -92,7 +110,7 @@ internal fun LazyListScope.failedBody(
     onDismiss: (MediaItemId) -> Unit,
 ) {
     failedActions(total, sections.onRetryAll, sections.onClearFailed)
-    failedSection(stopped, onRetry, onDismiss, groups)
+    failedSection(stopped, onRetry, onDismiss, groups, sections.onHandOff)
 }
 
 class Handlers(

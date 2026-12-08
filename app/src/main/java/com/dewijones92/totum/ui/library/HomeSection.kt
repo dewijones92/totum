@@ -21,6 +21,9 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.home.HomeHeard
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.home.OutboxEntry
+import com.dewijones92.totum.data.home.QueuedJob
+import com.dewijones92.totum.data.home.QueuedShare
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
 import com.dewijones92.totum.domain.DownloadState
@@ -47,6 +50,8 @@ class HomeSection(
     val storage: StorageUsage? = null,
     val onStop: (MediaItemId) -> Unit = {},
     val heard: HomeHeard = HomeHeard.Never,
+    val waiting: List<OutboxEntry> = emptyList(),
+    val onWithdraw: (String) -> Unit = {},
 ) {
     val stale: Boolean get() = heard is HomeHeard.LastHeard
 
@@ -74,8 +79,29 @@ internal fun HomeHeardLine(heard: HomeHeard, modifier: Modifier = Modifier) {
     }
 }
 
+@androidx.compose.runtime.Composable
+private fun OutboxRow(entry: OutboxEntry, home: HomeSection) {
+    val context = LocalContext.current
+    val now = LocalNow.current.toEpochMilli()
+    val title = when (entry) {
+        is QueuedJob -> LocalItemShield.current.titleOf(entry.request.item)
+        is QueuedShare -> entry.title
+    }
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    Column(modifier.testTag("$HOME_WAITING_TAG-${entry.key}")) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(R.string.home_outbox_state, context.agoText(entry.queuedAtEpochMs, now)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        TextButton(onClick = { home.onWithdraw(entry.key) }) { Text(stringResource(R.string.home_outbox_withdraw)) }
+    }
+}
+
 internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = GroupContext()) {
     if (home.stale) item(key = "home-heard") { HomeHeardLine(home.heard) }
+    home.waiting.forEach { entry -> item(key = "home-waiting-${entry.key}") { OutboxRow(entry, home) } }
     home.storage?.let { storage ->
         item(key = "home-storage") { StorageSummary(storage, R.string.home_storage, R.string.home_storage_with_free) }
     }
@@ -165,5 +191,6 @@ private fun HomeButtons(job: HomeJob, local: DownloadState, home: HomeSection) {
 const val HOME_JOB_TAG = "home-job"
 const val HOME_HEARD_TAG = "home-heard"
 const val HOME_STALE_TAG = "home-stale"
+const val HOME_WAITING_TAG = "home-waiting"
 const val HOME_COPY_TAG = "home-copy"
 const val HOME_MOVE_TAG = "home-move"

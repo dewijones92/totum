@@ -32,7 +32,8 @@ public class FakeHomeTorrentServer(
 
     override suspend fun prepare(link: TorrentLink): PreparedTorrent? {
         prepared += link
-        return failure?.let { null } ?: PreparedTorrent("abc123", "Some.Release", files)
+        if (failure != null) return null
+        return PreparedTorrent("abc123", "Some.Release", files)
     }
 
     override fun stream(torrent: PreparedTorrent, file: TorrentFile): HttpUrl =

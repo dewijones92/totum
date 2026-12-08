@@ -173,6 +173,8 @@ internal fun activeLists(
             storage = home.storage,
             onStop = home.onStop,
             heard = home.heard,
+            waiting = home.waiting,
+            onWithdraw = home.onWithdraw,
         ),
         progress = SectionView(
             progressTools,
@@ -186,6 +188,11 @@ internal fun activeLists(
             stoppedShown.size,
             stringResource(R.string.downloads_failed_title)
         ),
-        atHome = SectionView(homeTools, atHome.size, jobs.size, stringResource(R.string.downloads_at_home_title)),
+        atHome = SectionView(
+            homeTools,
+            atHome.size + home.waiting.size,
+            jobs.size + home.waiting.size,
+            stringResource(R.string.downloads_at_home_title),
+        ),
     )
 }

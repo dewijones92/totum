@@ -1,6 +1,7 @@
 package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
@@ -13,9 +14,13 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsApi
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeView
+import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.QueuedJob
+import com.dewijones92.totum.data.home.QueuedShare
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
@@ -49,6 +54,8 @@ interface HomeNotices {
     fun uploading(title: String, percent: Int?) = Unit
     fun uploadStopped(title: String) = Unit
     fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
+    fun waiting(title: String, online: Boolean) = Unit
+    fun waitingWords(title: String): String = "⏳ Waiting for home · $title"
 }
 
 object NoHomeNotices : HomeNotices {
@@ -68,17 +75,31 @@ class PhoneSide(
     val identity: suspend () -> Requester = { Requester("unknown", "This phone") },
     val movingToPhone: KeptAtHome = InMemoryKeptAtHome(),
     val freeBytes: () -> Long? = { null },
+    val online: () -> Boolean = { true },
+    val handedOff: KeptAtHome = InMemoryKeptAtHome(),
 )
 
 class Pacing(
     val pollMs: Long = POLL_MS,
     val idleMs: Long = IDLE_MS,
     val refreshWhen: Flow<*>? = null,
+    val outboxMs: Long = OUTBOX_MS,
 ) {
     private companion object {
         const val POLL_MS = 2_000L
         const val IDLE_MS = 10 * 60_000L
+        const val OUTBOX_MS = 30_000L
     }
+}
+
+sealed interface Started {
+    data class Accepted(val jobId: String) : Started
+
+    data class Held(val becauseOffline: Boolean) : Started
+
+    data class Refused(val reason: String) : Started
+
+    data object NoHomeServer : Started
 }
 
 @Suppress("TooManyFunctions")
@@ -93,6 +114,11 @@ class HomeDownloads(
     private val memory: HomeMemory = HomeMemory(),
 ) {
     private val saver = LastHeardSaver(memory)
+    private val outbox = SendOutbox(memory, operations, scope) { notices.waitingWords(it) }
+    val waiting: StateFlow<List<OutboxEntry>> get() = outbox.entries
+    private val drainLock = Mutex()
+    private val unreachable = MutableStateFlow(false)
+    var shareSender: (suspend (String) -> Sent)? = null
     private val viewLock = Mutex()
     private val heardNow = MutableStateFlow<HomeHeard>(HomeHeard.Never)
     val heard: StateFlow<HomeHeard> = heardNow.asStateFlow()
@@ -134,6 +160,10 @@ class HomeDownloads(
         if (client == null) return
         scope.launch { showLastHeard() }
         scope.launch {
+            outbox.restore()
+            if (outbox.entries.value.isNotEmpty()) wake.trySend("send-home requests restored")
+        }
+        scope.launch {
             phoneDownloads.observeDownloads().collect {
                 if (read.value != null) phoneMoves.settle(known.value, it)
             }
@@ -142,7 +172,11 @@ class HomeDownloads(
             var why = "tick"
             while (true) {
                 refresh(why)
-                val pause = if (known.value.values.any { it.busy }) pacing.pollMs else pacing.idleMs
+                val pause = when {
+                    known.value.values.any { it.busy } -> pacing.pollMs
+                    outbox.entries.value.isNotEmpty() -> pacing.outboxMs
+                    else -> pacing.idleMs
+                }
                 why = withTimeoutOrNull(pause) { wake.receive() } ?: "tick"
             }
         }
@@ -150,33 +184,198 @@ class HomeDownloads(
     }
 
     fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {
-        val home = client ?: return Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
+        if (client != null && !automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
+        scope.launch { startNow(item, choice, automatic) }
+    }
+
+    suspend fun startNow(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false): Started {
+        val home = client ?: run {
+            Diag.warn(TAG, "\"${item.item.title}\": no home server; not sent home")
+            return Started.NoHomeServer
+        }
         if (!automatic) phoneDownloads.forgetCancelled(listOf(item.item.id))
+        if (item.handle is PlayHandle.Video) handover.ensure(home)
+        val request = HomeJobRequest(
+            item.toBackup(),
+            audioOnly = choice == DownloadChoice.Sound,
+            maxHeight = (choice as? DownloadChoice.Video)?.maxHeight,
+            decoders = phone.decoders(),
+        )
+        Diag.log(TAG, "\"${item.item.title}\": sending home as ${choice?.stored ?: "the whole file"}")
+        return when (val answer = home.start(request)) {
+            is HomeAnswer.Ok -> {
+                outbox.remove(item.item.id.value, "home accepted a fresh send of it as job ${answer.value}")
+                notices.started(ItemShields.titleOf(item.item), item.item.id)
+                refresh("started ${answer.value}")
+                wake.trySend("following ${answer.value}")
+                Started.Accepted(answer.value)
+            }
+            is HomeAnswer.No -> {
+                val holdIt = answer.unreachable && !automatic
+                if (holdIt) hold(item, request, answer) else refusedAtHome(item, choice, answer)
+            }
+        }
+    }
+
+    private fun refusedAtHome(item: PlayableItem, choice: DownloadChoice?, answer: HomeAnswer.No): Started {
+        moves.refused(item.item)
+        Diag.warn(
+            TAG,
+            "\"${item.item.title}\": the home server refused (${answer.reason}) " +
+                "[choice=${choice?.stored} decoders=${phone.decoders().size} unreachable=${answer.unreachable}]; " +
+                "nothing is downloaded and nothing falls back to the phone by itself, only asking again on 📱 " +
+                "would fetch it",
+        )
+        notices.refused(ItemShields.titleOf(item.item), answer.reason)
+        return Started.Refused(answer.reason)
+    }
+
+    private suspend fun hold(item: PlayableItem, request: HomeJobRequest, answer: HomeAnswer.No): Started {
+        val online = phone.online()
+        val entry = QueuedJob(item.item.id.value, item.item.title, memory.clock(), request)
+        outbox.add(entry, "home did not answer (${answer.reason}) [phoneOnline=$online]")
+        notices.waiting(ItemShields.titleOf(item.item), online)
+        return Started.Held(becauseOffline = !online)
+    }
+
+    suspend fun unreachableNow(): Boolean {
+        refresh("probe before holding a shared link")
+        return unreachable.value
+    }
+
+    suspend fun holdShared(text: String, title: String): Started.Held {
+        val online = phone.online()
+        outbox.add(QueuedShare("share:${text.hashCode()}", title, memory.clock(), text), "home could not be reached")
+        notices.waiting(title, online)
+        return Started.Held(becauseOffline = !online)
+    }
+
+    fun withdraw(key: String) {
+        scope.launch { outbox.remove(key, "it was withdrawn from the Downloads list") }
+    }
+
+    fun handOff(item: PlayableItem, choice: DownloadChoice, why: String) {
+        val id = item.item.id
         scope.launch {
-            if (item.handle is PlayHandle.Video) handover.ensure(home)
-            val request = HomeJobRequest(
-                item.toBackup(),
-                audioOnly = choice == DownloadChoice.Sound,
-                maxHeight = (choice as? DownloadChoice.Video)?.maxHeight,
-                decoders = phone.decoders(),
+            Diag.log(
+                TAG,
+                "dewidebug hand-off: \"${item.item.title}\" [id=${id.value}] could not finish on the phone ($why); " +
+                    "asking home to download it instead as ${choice.stored} [phoneOnline=${phone.online()} " +
+                    "lastHomeAnswerUnreachable=${unreachable.value}]",
             )
-            Diag.log(TAG, "\"${item.item.title}\": sending home as ${choice?.stored ?: "the whole file"}")
-            when (val answer = home.start(request)) {
-                is HomeAnswer.Ok -> {
-                    notices.started(ItemShields.titleOf(item.item), item.item.id)
-                    refresh("started ${answer.value}")
-                    wake.trySend("following ${answer.value}")
-                }
-                is HomeAnswer.No -> {
-                    moves.refused(item.item)
+            phone.handedOff.keep(id.value)
+            when (val started = startNow(item, choice)) {
+                is Started.Accepted, is Started.Held -> Diag.log(
+                    TAG,
+                    "dewidebug hand-off: \"${item.item.title}\" -> $started; the phone's row goes with the job",
+                )
+                is Started.Refused, Started.NoHomeServer -> {
+                    phone.handedOff.release(id.value)
                     Diag.warn(
                         TAG,
-                        "\"${item.item.title}\": the home server refused (${answer.reason}) " +
-                            "[choice=${choice?.stored} decoders=${phone.decoders().size}]; nothing is downloaded " +
-                            "and nothing falls back to the phone by itself, only asking again on 📱 would fetch it",
+                        "dewidebug hand-off: \"${item.item.title}\" -> $started; the phone's row stays as it was",
                     )
-                    notices.refused(ItemShields.titleOf(item.item), answer.reason)
                 }
+            }
+        }
+    }
+
+    private suspend fun settleHandOffs(jobs: Map<MediaItemId, HomeJob>) {
+        val pending = phone.handedOff.ids.value
+        if (pending.isEmpty()) return
+        val onPhone = phoneDownloads.observeDownloads().first()
+        pending.forEach { raw ->
+            val id = MediaItemId(raw)
+            val job = jobs[id]
+            if (job == null) {
+                Diag.log(TAG, "dewidebug hand-off: $raw is not a job at home yet, so the phone's row stays")
+                return@forEach
+            }
+            phone.handedOff.release(raw)
+            val here = onPhone[id]
+            if (here is DownloadState.Downloaded) {
+                Diag.log(TAG, "dewidebug hand-off: $raw finished on the phone meanwhile; both copies are kept")
+                return@forEach
+            }
+            Diag.log(
+                TAG,
+                "dewidebug hand-off settled: home has $raw as ${job.state}; the phone's " +
+                    "${here?.javaClass?.simpleName} row is removed and the file stays at home",
+            )
+            deleteOnPhoneOnly(id)
+        }
+    }
+
+    private suspend fun drainOutbox(why: String) {
+        val home = client ?: return
+        outbox.restore()
+        if (outbox.entries.value.isEmpty() || !drainLock.tryLock()) return
+        try {
+            if (!phone.online()) {
+                Diag.log(TAG, "dewidebug outbox: ${outbox.entries.value.size} waiting, not sent: the phone is offline")
+                return
+            }
+            for (entry in outbox.entries.value) {
+                if (!deliver(home, entry, why)) break
+            }
+        } finally {
+            drainLock.unlock()
+        }
+    }
+
+    private suspend fun deliver(home: HomeJobsApi, entry: OutboxEntry, why: String): Boolean = when (entry) {
+        is QueuedJob -> deliverJob(home, entry, why)
+        is QueuedShare -> deliverShare(entry, why)
+    }
+
+    private suspend fun deliverJob(home: HomeJobsApi, entry: QueuedJob, why: String): Boolean {
+        val playable = entry.request.item.toPlayable()
+        if (playable?.handle is PlayHandle.Video) handover.ensure(home)
+        Diag.log(
+            TAG,
+            "dewidebug outbox: sending \"${entry.title}\" [key=${entry.key}] home ($why), queued at " +
+                "${entry.queuedAtEpochMs}; the Pi keeps one job per item id, so a resend is safe",
+        )
+        return when (val answer = home.start(entry.request)) {
+            is HomeAnswer.Ok -> {
+                outbox.remove(entry.key, "home accepted it as job ${answer.value}")
+                notices.started(ItemShields.titleOf(entry.request.item), MediaItemId(entry.key))
+                refresh("outbox sent ${answer.value}")
+                wake.trySend("following ${answer.value}")
+                true
+            }
+            is HomeAnswer.No -> if (answer.unreachable) {
+                Diag.log(
+                    TAG,
+                    "dewidebug outbox: \"${entry.title}\" stays waiting, home still did not answer " +
+                        "(${answer.reason}); ${outbox.entries.value.size} waiting",
+                )
+                false
+            } else {
+                outbox.remove(entry.key, "home refused it: ${answer.reason}")
+                playable?.let { moves.refused(it.item) }
+                notices.refused(ItemShields.titleOf(entry.request.item), answer.reason)
+                true
+            }
+        }
+    }
+
+    private suspend fun deliverShare(entry: QueuedShare, why: String): Boolean {
+        val sender = shareSender
+        if (sender == null) {
+            Diag.warn(TAG, "dewidebug outbox: \"${entry.title}\" kept, nothing is wired to send shared links ($why)")
+            return true
+        }
+        return when (val sent = sender(entry.text)) {
+            is Sent.Waiting -> false
+            is Sent.Refused -> {
+                outbox.remove(entry.key, "home refused it: ${sent.why.words}")
+                notices.refused(entry.title, sent.why.words)
+                true
+            }
+            else -> {
+                outbox.remove(entry.key, "it was sent home as $sent")
+                true
             }
         }
     }
@@ -308,9 +507,11 @@ class HomeDownloads(
         when (val answer = home.jobs()) {
             is HomeAnswer.No -> {
                 Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
+                unreachable.value = answer.unreachable
                 notHeard(why, answer)
             }
             is HomeAnswer.Ok -> {
+                unreachable.value = false
                 val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
                 val oneRowPerFile = HomeJobFolds.rows(now.values)
                 heardLive(why, oneRowPerFile)
@@ -325,7 +526,9 @@ class HomeDownloads(
                 status.read(answer.value.copy(jobs = oneRowPerFile))
                 moves.finish(now)
                 phoneMoves.settle(now, phoneDownloads.observeDownloads().first())
+                settleHandOffs(now)
                 follower.followAll(now.values, oneRowPerFile)
+                drainOutbox("home answered ($why)")
             }
         }
     }
@@ -387,9 +590,19 @@ class HomeDownloads(
                 "not live, last heard at ${h.atEpochMs} (${if (h.fromDisk) "read from disk" else "kept from this run"})"
             HomeHeard.Never -> "never heard, nothing saved"
         }
+        val waitingNow = outbox.entries.value
         return mapOf(
             "home.heard" to state,
             "home.cachedJobs" to "${shown.jobs.size} row(s) shown, ${if (shown.stale) "as last heard" else "live"}",
+            "home.lastAnswerUnreachable" to unreachable.value.toString(),
+            "home.phoneOnline" to phone.online().toString(),
+            "home.handedOff" to phone.handedOff.ids.value.joinToString().ifEmpty { "none waiting" },
+            "home.outbox" to if (waitingNow.isEmpty()) {
+                "empty"
+            } else {
+                "${waitingNow.size} waiting: " +
+                    waitingNow.joinToString(" | ") { "${it.key} queued ${it.queuedAtEpochMs}" }
+            },
         )
     }
 

@@ -315,6 +315,7 @@ private fun DownloadsScreen(
     val cleanup by viewModel.cleanup.collectAsStateWithLifecycle()
     val addToPlaylist = rememberPlaylistAdder(container)
     val homeView by container.homeDownloads.view.collectAsStateWithLifecycle()
+    val waiting by container.homeDownloads.waiting.collectAsStateWithLifecycle()
     val homeStorage by container.homeDownloads.storage.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.homeDownloads.refresh("the Downloads page opened") }
 
@@ -338,11 +339,19 @@ private fun DownloadsScreen(
         onSetSort = viewModel::setSort,
         modifier = modifier,
         cleanup = Cleanup(cleanup, viewModel::deleteSuggested),
-        sections = Sections(section, onSection, viewModel::retryAll, viewModel::clearFailed),
+        sections = Sections(
+            section,
+            onSection,
+            viewModel::retryAll,
+            viewModel::clearFailed,
+            onHandOff = handOffTo(container),
+        ),
         home = HomeSection(
             available = container.homeDownloads.available,
             jobs = homeView.jobs.sortedBy { it.state.ordinal },
             heard = homeView.heard,
+            waiting = waiting,
+            onWithdraw = container.homeDownloads::withdraw,
             onCancel = container.homeDownloads::cancel,
             onStop = { cancel.cancel(it, "a Pi row on the Downloads page") },
             onRetry = container.homeDownloads::retry,
@@ -383,7 +392,7 @@ internal fun DownloadsContent(
     val active = running.active
     val retryRows = running.retrying
     val runningCount = running.count
-    val atHomeIdle = home.listed.size
+    val atHomeIdle = home.listed.size + home.waiting.size
     val finishedByHash = remember(downloaded, home.jobs, active, retryRows) {
         val finished = downloaded.map { it.item.id.value } +
             home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }
@@ -556,7 +565,12 @@ private fun LibraryScreenPreview() {
  * on a plane would find no episode and no explanation.
  */
 @Composable
-private fun FailedRow(entry: LibraryViewModel.Failed, onRetry: () -> Unit, onDismiss: () -> Unit) {
+private fun FailedRow(
+    entry: LibraryViewModel.Failed,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    onHandOff: (() -> Unit)? = null,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -579,6 +593,9 @@ private fun FailedRow(entry: LibraryViewModel.Failed, onRetry: () -> Unit, onDis
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onRetry) { Text(stringResource(R.string.downloads_retry)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.downloads_remove_failed)) }
+        }
+        if (onHandOff != null) {
+            TextButton(onClick = onHandOff) { Text(stringResource(R.string.downloads_hand_off_home)) }
         }
     }
 }
@@ -680,6 +697,7 @@ internal fun LazyListScope.failedSection(
     onRetry: (MediaItemId) -> Unit,
     onDismiss: (MediaItemId) -> Unit,
     groups: GroupContext = GroupContext(),
+    onHandOff: ((LibraryViewModel.Failed) -> Unit)? = null,
 ) {
     if (failed.isNotEmpty()) {
         item {
@@ -697,7 +715,14 @@ internal fun LazyListScope.failedSection(
             titleOf = { it.item.author },
             kindOf = { it.item.contentKind },
             tint = { MaterialTheme.colorScheme.errorContainer.copy(alpha = FAILED_CARD_ALPHA) },
-            row = { entry -> FailedRow(entry, onRetry = { onRetry(entry.id) }, onDismiss = { onDismiss(entry.id) }) },
+            row = { entry ->
+                FailedRow(
+                    entry,
+                    onRetry = { onRetry(entry.id) },
+                    onDismiss = { onDismiss(entry.id) },
+                    onHandOff = onHandOff?.takeIf { entry.canGoHome }?.let { handOff -> { handOff(entry) } },
+                )
+            },
         )
     }
 }

@@ -105,7 +105,7 @@ class Operations(private val clock: () -> Long = System::currentTimeMillis) {
     fun cancel(id: Long) {
         val job = jobs[id]
         Diag.log(TAG, "#$id cancel asked for${if (job == null) ", but it has already ended" else ""}")
-        job?.cancel(CancellationException("cancelled from the progress strip"))
+        job?.cancel(CancellationException(CANCELLED_FROM_STRIP))
     }
 
     private fun finish(id: Long, kind: OperationKind, subject: String, end: OperationEnd, started: Long) {
@@ -154,6 +154,7 @@ class Operations(private val clock: () -> Long = System::currentTimeMillis) {
 
     internal companion object {
         const val TAG = "ops"
+        const val CANCELLED_FROM_STRIP = "cancelled from the progress strip"
         private const val ENDED_BUFFER = 16
     }
 }

@@ -16,6 +16,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.CleanupCandidate
 import com.dewijones92.totum.domain.CleanupGroup
 import com.dewijones92.totum.domain.CleanupSuggestion
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
@@ -23,6 +24,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.suggestCleanup
 import com.dewijones92.totum.downloads.home.HomePlay
@@ -123,13 +125,23 @@ class LibraryViewModel(
      * ones, so a failure simply vanished from the UI while its row sat in the database. Someone
      * waiting for an episode on a plane would find no episode and no explanation.
      */
-    data class Failed(val item: MediaItem, val reason: String, val retry: RetryPlan? = null) {
+    data class Failed(
+        val item: MediaItem,
+        val reason: String,
+        val retry: RetryPlan? = null,
+        val cause: DownloadFailureCause = DownloadFailureCause.OTHER,
+        val playable: PlayableItem? = null,
+    ) {
         val id: MediaItemId get() = item.id
+
+        val canGoHome: Boolean get() = playable != null && retry == null && cause != DownloadFailureCause.PERMANENT
     }
 
     val failed: StateFlow<List<Failed>> = combine(records, downloads.retryPlans()) { rows, plans ->
         rows.mapNotNull { row ->
-            (row.state as? DownloadState.Failed)?.let { Failed(row.item.item, it.reason, plans[row.item.item.id]) }
+            (row.state as? DownloadState.Failed)?.let {
+                Failed(row.item.item, it.reason, plans[row.item.item.id], it.cause, row.item)
+            }
         }.sortedBy { it.item.title.lowercase() }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())

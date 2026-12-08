@@ -33,6 +33,13 @@ class HomeNotifications(private val context: Context) : HomeNotices {
 
     override fun problem(key: String, text: String) = post(key, text)
 
+    override fun waiting(title: String, online: Boolean) = post(
+        title,
+        context.getString(if (online) R.string.home_notice_waiting else R.string.home_notice_waiting_offline, title),
+    )
+
+    override fun waitingWords(title: String): String = context.getString(R.string.home_waiting_label, title)
+
     override fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = post(
         title,
         context.getString(R.string.home_notice_no_room, formatBytes(needsBytes), formatBytes(hasBytes), title),

@@ -151,3 +151,21 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   list never reaches `known`, `jobsRead`, `atHome()`, `HomeAhead`, `PhoneMoves` or the follower. At Dewi's scale (509
   downloads) the file is about 150 KB, written when the shape changes or once a minute.
   Diagnostics: `home.heard`, `home.cachedJobs`. Tests: `LastHeardTest`, `HomeLastHeardTest`, `HomeJobsClientTest`.
+- **The send-home outbox** (built, unit-tested on both sides, not run on a phone or the real Pi): a send you make
+  (⬇️ At home, Send home, an episode batch, a shared link) that the Pi does not answer is kept in
+  `files/home/send-home-outbox.json` and shown as "⏳ Waiting for home" in the progress strip, as a row at the top of the
+  Pi section (Don't send withdraws it) and in the chip count. It is sent after the next good read of the Pi's jobs, every
+  30 s while something waits, and never while the phone itself has no signal. The same item sent twice is one entry; a
+  refusal is told and dropped; a lost answer is resent and the Pi, which keeps one job per item id, still has one. A shared
+  magnet waits as text and is prepared and sent when home is back. No wire change: deploy order any. Diagnostics:
+  `home.outbox`, `home.lastAnswerUnreachable`, `home.phoneOnline`. Tests: `SendHomeOutboxTest`, `HomeOutboxTest`, `:cli`
+  `HomeJobResendIsIdempotentTest`. At Dewi's scale this is a handful of rows at most; the file is rewritten only when an
+  entry is added or leaves.
+- **Download at home instead** (built, unit-tested, not run on a phone or the real Pi): a download that stopped (under
+  "Failed"; a retry still pausing under ADR 212 is not offered it) and whose cause is not permanent (members-only,
+  age-gated, gone) shows "🏠 Download at home instead" when a home server is set up. It is an offer, never automatic. It
+  sends through the same path as any send (outbox, refusal wording, idempotency), with the remembered "Download at home"
+  choice, and records the hand-off in `totum_handed_off_home` until the Pi lists the job; then the phone's failed row is
+  removed (the id is kept at home, not copied back by itself). A refused or held hand-off leaves the row as it was; a copy
+  that finished on the phone meanwhile is never deleted. Diagnostics: `home.handedOff`, `dewidebug hand-off:` lines.
+  Test: `HomeHandOffTest`. At Dewi's scale only the Failed rows are touched (a handful), never the 509 downloads.

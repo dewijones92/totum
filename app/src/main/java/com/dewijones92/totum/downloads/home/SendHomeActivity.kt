@@ -7,7 +7,6 @@ import android.widget.Toast
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.launch
 
 class SendHomeActivity : Activity() {
@@ -22,14 +21,7 @@ class SendHomeActivity : Activity() {
     private fun send(text: String?) {
         val app = application as TotumApplication
         val container = app.container
-        val sender = SendHome(
-            container.homeDownloads,
-            { container.homeTorrentServer },
-            { url -> container.videoPlaybackLauncher.describe(url, SOURCE) },
-            { container.appPreferences.settings.value.downloadChoice },
-            container.operations,
-            { prepared -> container.torrentsSeen?.remember(prepared) },
-        )
+        val sender = container.sendHome()
         Toast.makeText(app, R.string.send_home_sending, Toast.LENGTH_SHORT).show()
         container.applicationScope.launch {
             val words = when (val sent = sender.send(text)) {
@@ -40,13 +32,13 @@ class SendHomeActivity : Activity() {
                     sent.files,
                     sent.name
                 )
+                is Sent.Waiting -> app.getString(
+                    if (sent.becauseOffline) R.string.send_home_waiting_offline else R.string.send_home_waiting,
+                    sent.title,
+                )
                 is Sent.Refused -> app.getString(R.string.send_home_refused, sent.why.words)
             }
             Toast.makeText(app, words, Toast.LENGTH_LONG).show()
         }
-    }
-
-    private companion object {
-        val SOURCE = SourceId("shared")
     }
 }

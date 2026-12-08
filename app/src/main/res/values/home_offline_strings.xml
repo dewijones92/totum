@@ -4,4 +4,12 @@
     <string name="home_last_heard_note">ℹ️ The Pi\'s jobs below are as they were then, and may have changed since.</string>
     <string name="home_state_stale_downloading">⏳ 🏠 Pi · was downloading, %1$d%% when last heard</string>
     <string name="home_state_stale_waiting">⏳ 🏠 Pi · was waiting to start when last heard</string>
+    <string name="send_home_waiting">⏳ Couldn\'t reach home, so it will be sent when home answers: %1$s</string>
+    <string name="send_home_waiting_offline">📶 No signal, so it will be sent home when you are back online: %1$s</string>
+    <string name="home_waiting_label">⏳ Waiting for home · %1$s</string>
+    <string name="home_notice_waiting">⏳ Waiting to send to 🏠 Pi · %1$s</string>
+    <string name="home_notice_waiting_offline">📶 No signal · will send to 🏠 Pi when back online · %1$s</string>
+    <string name="home_outbox_state">⏳ 📱 Phone → 🏠 Pi · waiting for home to be reachable · asked %1$s</string>
+    <string name="downloads_hand_off_home">🏠 Download at home instead</string>
+    <string name="home_outbox_withdraw">Don\'t send</string>
 </resources>
