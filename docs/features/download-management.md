@@ -214,7 +214,7 @@ still show a title.
   thumbnail-and-title row; `trailing` keeps only the fixed-size Cancel button. Every download row (downloading, waiting, retrying,
   failed, group cards) uses that header or the same weighted-title shape, so they all lay out alike. Nothing is truncated.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
-  long status" asserts the title is at least half the list's width (instrumented; not run in the builder's session).
+  long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
 
 ## Not done
 
