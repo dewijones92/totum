@@ -1,11 +1,11 @@
 ---
-title: A seek on a processed speaker restarts it from the new place, and a TV's end counts whatever the deck believed about pause
+title: A seek on a processed speaker restarts it from the new place, and a TV's natural end counts when the deck thought it paused
 kind: adr
 status: accepted
 updated: 2026-12-08
 ---
 
-# 217. A seek on a processed speaker restarts it from the new place, and a TV's end counts whatever the deck believed about pause
+# 217. A seek on a processed speaker restarts it from the new place, and a TV's natural end counts when the deck thought it paused
 
 - Status: Accepted
 - Date: 2026-12-08
@@ -42,15 +42,32 @@ ignored"), so the end of a film the deck still held was dropped as stale: not co
   longer double-counts the start.
 - **The Chromecast helper's seek logs what it did**: `PyCastControl.seek` logs `sent=` and warns when no helper is running so
   the device was never asked. Kodi, Jellyfin, DLNA and AirPlay already logged their refusals.
-- **A player's end counts when the deck still holds a loaded item, whatever its `playing` flag says**
-  (`TargetDeck.endIsStale`, `holdsItem()`: `queue.current != null && destination != null`, the same test `resume()` uses). The
-  end of a deck that believed itself paused but still holds the item is logged and counted as finished (the item is marked
-  played and the deck moves on); an end with nothing loaded (`finish()` and `lostLocked()` clear `destination`; a restart
-  restores the queue with `destination` null) is still ignored as stale. Every target kind reaches this one function through
-  `TargetDecks`' `onEnded`.
-- **Logs**: `dewidebug <id>: the player ended <item> (failed=...) while the deck believed it paused, so it was resumed on the
-  device itself; counting it as finished [playing=false linked=true held place=Nms]`, and `an end with nothing loaded on the
-  target, ignored as stale (failed=...) [playing=false item=... linked=...]`.
+- **A player's natural end counts when the deck still holds a loaded item, even if the deck believed it paused**
+  (`TargetDeck.endIsIgnored`, `holdsItem()`: `queue.current != null && destination != null`, the same test `resume()` uses).
+  A deck that believed itself paused treats an end as the item finishing only when it is **not failed and the player's last
+  place was nearly at the item's length**: the last non-zero place the player reported (else the held place) against
+  `player.durationMs`, or the item's own length, by `isNearlyFinished` in `:core:domain` (the threshold the app already uses
+  for "finished": within the lesser of 15 s and 10% of the length). Then the item is marked played and the deck moves on.
+  Anything else on a paused deck is not an end: a player that dies (mpv's sink lost or crash, `failed=true`), a clean end
+  mid-item (a Chromecast or DLNA renderer that drops to idle after a long pause), a live item or an unknown length. The deck
+  stays paused with the item held, nothing is reported finished and nothing is started, and a failed end sets the "couldn't
+  play" problem (`couldNotPlay()`, shared with `endedLocked`). An end with nothing loaded (`finish()` and `lostLocked()`
+  clear `destination`; a restart restores the queue with `destination` null) is still ignored as stale. Every target kind
+  reaches this one function through `TargetDecks`' `onEnded`.
+- **Logs**: `dewidebug <id>: the player ended <item> at its end while the deck believed it paused, so it was resumed on the
+  device itself; counting it as finished [playing=false linked=true failed=false lastPlace=Nms length=Nms nearlyFinished=true
+  heldPlace=Nms]`; `... but it was not at the end of the item or it failed, so it is not finished and nothing advances; the
+  deck stays paused with the item held [same inputs]` (a warning); and `an end with nothing loaded on the target, ignored as
+  stale (failed=...) [playing=false item=... linked=...]`.
+
+## Amendment, 2026-12-08 (orchestrator review of the first commit)
+
+The first version counted every end on a paused deck as finished. That was too wide: a paused mpv that dies, or a paused
+Chromecast or DLNA renderer that drops to idle after a long pause, would have started the next item on a device the user had
+paused. The bullet above is the narrowed rule: finished only when not failed and the last place was nearly at the length;
+otherwise the deck stays paused and held. The limit it accepts: a receiver that reads 0 and has no earlier place from the
+player leaves the held place as the only evidence, and a held place from before the phone paused is mid-item, so such a film
+that really ended is held rather than advanced (the safe side; the user presses play or next).
 
 ## Consequences
 

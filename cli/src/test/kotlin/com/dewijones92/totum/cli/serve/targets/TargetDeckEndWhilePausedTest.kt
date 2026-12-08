@@ -48,7 +48,7 @@ class TargetDeckEndWhilePausedTest {
             deck.queueTwo()
             deck.control(TargetControl(TargetAction.PAUSE))
             reported.clear()
-            player.positionMs = 0
+            player.positionMs = 59_000
 
             deck.ended(failed = false)
 
@@ -58,12 +58,66 @@ class TargetDeckEndWhilePausedTest {
         }
 
     @Test
+    fun `a paused player that dies mid-item is not an end and the deck stays paused on it`() =
+        runBlocking {
+            val deck = deck()
+            deck.queueTwo()
+            deck.control(TargetControl(TargetAction.PAUSE))
+            reported.clear()
+            player.positionMs = 20_000
+
+            deck.ended(failed = true)
+
+            assertTrue("nothing is reported finished", reported.isEmpty())
+            assertEquals("the deck stays on the first item", 0, deck.state().at)
+            assertFalse("the deck stays paused", deck.state().playing)
+            assertTrue("the device stays held", deck.state().linked)
+            assertTrue("the failure is said", deck.state().problem != null)
+            assertEquals("no second item was started", 1, player.requests.size)
+        }
+
+    @Test
+    fun `a failed end while paused does not advance even when the player was at the end`() = runBlocking {
+        val deck = deck()
+        deck.queueTwo()
+        deck.control(TargetControl(TargetAction.PAUSE))
+        reported.clear()
+        player.positionMs = 59_000
+
+        deck.ended(failed = true)
+
+        assertTrue(reported.isEmpty())
+        assertEquals(0, deck.state().at)
+        assertFalse(deck.state().playing)
+        assertEquals(1, player.requests.size)
+    }
+
+    @Test
+    fun `a clean end while paused that is nowhere near the length is not finished and does not advance`() =
+        runBlocking {
+            val deck = deck()
+            deck.queueTwo()
+            deck.control(TargetControl(TargetAction.PAUSE))
+            reported.clear()
+            player.positionMs = 20_000
+
+            deck.ended(failed = false)
+
+            assertTrue(reported.isEmpty())
+            assertEquals(0, deck.state().at)
+            assertFalse(deck.state().playing)
+            assertTrue(deck.state().linked)
+            assertEquals(1, player.requests.size)
+        }
+
+    @Test
     fun `the last item of a queue ending while the deck believed it paused is finished and the TV handed back`() =
         runBlocking {
             val deck = deck()
             deck.enqueue(TargetQueueRequest(listOf(youtubeItem("aaaaaaaaaaa")), QueueMode.REPLACE, from = owner))
             deck.control(TargetControl(TargetAction.PAUSE))
             reported.clear()
+            player.positionMs = 59_000
 
             deck.ended(failed = false)
 

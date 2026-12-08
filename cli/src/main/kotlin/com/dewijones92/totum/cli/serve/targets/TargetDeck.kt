@@ -38,6 +38,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.isNearlyFinished
 import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
@@ -605,7 +606,7 @@ internal class TargetDeck(
         return true
     }
 
-    private fun endIsStale(failed: Boolean): Boolean {
+    private fun endIsIgnored(failed: Boolean): Boolean {
         if (playing) return false
         val item = queue.current?.itemId()
         if (!holdsItem()) {
@@ -616,17 +617,46 @@ internal class TargetDeck(
             )
             return true
         }
-        Diag.log(
+        val lastPlace = player.positionMs?.takeIf { it > 0 } ?: placeMs
+        val length = if (isLive()) {
+            null
+        } else {
+            player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
+        }
+        val nearlyFinished = length != null && isNearlyFinished(lastPlace, length)
+        val inputs = "[playing=false linked=true failed=$failed lastPlace=${lastPlace}ms length=${length}ms " +
+            "nearlyFinished=$nearlyFinished heldPlace=${placeMs}ms]"
+        if (!failed && nearlyFinished) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the player ended $item at its end while the deck believed it paused, so it " +
+                    "was resumed on the device itself; counting it as finished $inputs",
+            )
+            return false
+        }
+        if (failed) problem = couldNotPlay()
+        Diag.warn(
             "targets",
-            "dewidebug ${target.id}: the player ended $item (failed=$failed) while the deck believed it paused, " +
-                "so it was resumed on the device itself; counting it as finished " +
-                "[playing=false linked=true held place=${placeMs}ms]",
+            "dewidebug ${target.id}: the player ended $item while the deck believed it paused, but it was not at " +
+                "the end of the item or it failed, so it is not finished and nothing advances; the deck stays " +
+                "paused with the item held $inputs",
         )
-        return false
+        return true
     }
 
+    private fun couldNotPlay(): Problem =
+        TroubleWords.problem(
+            target.label,
+            TargetTrouble(
+                TroubleKind.COULD_NOT_PLAY,
+                queue.current?.itemId(),
+                player.failure ?: "the player stopped with an error",
+            ),
+            queue.current?.item?.item?.title,
+        )
+
     private suspend fun endedLocked(failed: Boolean, there: Boolean) {
-        if (endIsStale(failed)) return
+        if (endIsIgnored(failed)) return
         if (!there) {
             lostLocked("the player ended (failed=$failed) and the link no longer has the target")
             return
@@ -650,12 +680,7 @@ internal class TargetDeck(
                 if (tooSoon) " (too soon after starting to repeat)" else "",
         )
         if (failed) {
-            val reason = player.failure ?: "the player stopped with an error"
-            problem = TroubleWords.problem(
-                target.label,
-                TargetTrouble(TroubleKind.COULD_NOT_PLAY, queue.current?.itemId(), reason),
-                title,
-            )
+            problem = couldNotPlay()
         } else {
             problem = null
             reportProgress(finished = true)
