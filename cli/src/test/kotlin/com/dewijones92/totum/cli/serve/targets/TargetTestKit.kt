@@ -38,7 +38,7 @@ internal class RecordingPlayer : TargetPlayer {
         stopped = true
     }
     override var positionMs: Long? = 1_000
-    override val durationMs: Long? = 60_000
+    override var durationMs: Long? = 60_000
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
     override var audioOutputFailed: Boolean = false
@@ -64,3 +64,8 @@ internal fun podcastItem(id: String): BackupItem = PlayableItem(
 ).toBackup()
 
 internal fun speaker(id: String = "bar") = Target(id, "LG soundbar", TargetKind.SPEAKER)
+
+internal fun youtubeItem(id: String): BackupItem = PlayableItem(
+    MediaItem(MediaItemId(id), SourceId("chan"), "Peppa $id", publishedAt = null, duration = null),
+    PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$id")),
+).toBackup()
