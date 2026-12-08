@@ -1,0 +1,143 @@
+package com.dewijones92.totum.ytdlp.chaquopy
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class YtDlpUpdaterTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val bundled = BundledPair(ytDlp = "2026.12.6", solver = "0.9.0")
+
+    private fun cache() = YtDlpUpdateCache(temp.root)
+
+    private fun fetch(pypi: FakePyPi, pair: BundledPair = bundled): Boolean =
+        runBlocking { YtDlpUpdater(pypi.client(), cache(), pair).fetchRescueIfWanted() }
+
+    private fun wanted() = cache().wantRescue("test: three distinct videos failed")
+
+    @Test
+    fun `a working bundled yt-dlp is never replaced by a newer one from PyPI`() {
+        val pypi = FakePyPi(ytDlpVersion = "2099.01.01")
+
+        assertFalse("nothing is wrong with the bundled yt-dlp, so nothing is installed", fetch(pypi))
+
+        assertNull(cache().activeWheelPath())
+        assertEquals("PyPI must not even be asked: ${pypi.requested}", emptyList<String>(), pypi.requested)
+    }
+
+    @Test
+    fun `a rescue is fetched when the bundled yt-dlp was seen failing and PyPI has a newer one`() {
+        wanted()
+        val pypi = FakePyPi(ytDlpVersion = "2026.12.20", ytDlpRequiresSolver = "0.9.0")
+
+        assertTrue(fetch(pypi))
+
+        assertEquals("2026.12.20", cache().cachedVersion())
+        assertNull("the bundled solver already serves it, so no solver is downloaded", cache().cachedSolverVersion())
+        assertEquals(1, pypi.downloads().size)
+        assertFalse("a fetched rescue is not trusted until its self-check passes", cache().isProven("2026.12.20"))
+    }
+
+    @Test
+    fun `a rescue that needs a newer solver than the bundled one fetches that exact solver`() {
+        wanted()
+        val pypi = FakePyPi(
+            ytDlpVersion = "2027.01.05",
+            ytDlpRequiresSolver = "0.10.0",
+            solvers = mapOf("0.10.0" to "0.10.2"),
+        )
+
+        assertTrue(fetch(pypi))
+
+        assertEquals("2027.01.05", cache().cachedVersion())
+        assertEquals("0.10.2", cache().cachedSolverVersion())
+    }
+
+    @Test
+    fun `a rescue whose solver cannot be had is not installed`() {
+        wanted()
+        val pypi = FakePyPi(ytDlpVersion = "2027.01.05", ytDlpRequiresSolver = "0.10.0", solvers = emptyMap())
+
+        assertFalse(fetch(pypi))
+
+        assertNull(cache().activeUpdate())
+    }
+
+    @Test
+    fun `a rescue whose solver is the wrong minor is not installed`() {
+        wanted()
+        val pypi = FakePyPi(
+            ytDlpVersion = "2027.01.05",
+            ytDlpRequiresSolver = "0.10.0",
+            solvers = mapOf("0.10.0" to "0.9.0"),
+        )
+
+        assertFalse(fetch(pypi))
+
+        assertNull(cache().activeUpdate())
+        assertNull(cache().cachedSolverVersion())
+    }
+
+    @Test
+    fun `a rescue that does not say which solver it needs is not installed`() {
+        wanted()
+        val pypi = FakePyPi(ytDlpVersion = "2027.01.05", ytDlpRequiresSolver = null)
+
+        assertFalse(fetch(pypi))
+
+        assertNull(cache().activeUpdate())
+    }
+
+    @Test
+    fun `a PyPI release that is not newer than the bundled one is no rescue`() {
+        wanted()
+        val pypi = FakePyPi(ytDlpVersion = "2026.12.6")
+
+        assertFalse(fetch(pypi))
+
+        assertEquals("only the version question was asked: ${pypi.requested}", 1, pypi.requested.size)
+        assertNull(cache().activeUpdate())
+    }
+
+    @Test
+    fun `a release rejected earlier is not fetched again`() {
+        wanted()
+        cache().install("2026.12.20", byteArrayOf(1))
+        cache().reject(cache().activeUpdate()!!)
+        val pypi = FakePyPi(ytDlpVersion = "2026.12.20")
+
+        assertFalse(fetch(pypi))
+
+        assertTrue(pypi.downloads().isEmpty())
+        assertNull(cache().activeUpdate())
+    }
+
+    @Test
+    fun `a release that is already cached is not downloaded again`() {
+        wanted()
+        cache().install("2026.12.20", byteArrayOf(1))
+        val pypi = FakePyPi(ytDlpVersion = "2026.12.20")
+
+        assertFalse(fetch(pypi))
+
+        assertTrue(pypi.downloads().isEmpty())
+    }
+
+    @Test
+    fun `an unreachable PyPI leaves the bundled yt-dlp in charge`() {
+        wanted()
+        val offline = FakePyPi(ytDlpVersion = "2026.12.20", reachable = false)
+
+        assertFalse(fetch(offline))
+
+        assertNull(cache().activeUpdate())
+    }
+}

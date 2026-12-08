@@ -101,6 +101,19 @@
       ]
     },
     {
+      "description": "The bundled yt-dlp and its solver library move in one PR and never auto-merge: the pair test (totum_solver_pair_test.py) is red until both pins agree, and the new pair has to be seen working.",
+      "matchDepNames": [
+        "yt-dlp",
+        "yt-dlp-ejs"
+      ],
+      "groupName": "yt-dlp bundled pair",
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "needs-review"
+      ]
+    },
+    {
       "description": "Bumping a bundled binary means re-running its build script by hand and committing new .so files, which no CI job does — so these must never auto-merge.",
       "matchDepNames": [
         "quickjs-ng/quickjs",
@@ -125,6 +138,30 @@
       ],
       "depNameTemplate": "quickjs-ng/quickjs",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "yt-dlp as bundled in the app, pinned in the version catalog. It is bumped together with its solver library (next entry) in one PR, because a release accepts exactly one solver version.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^gradle/libs\\.versions\\.toml$/"
+      ],
+      "matchStrings": [
+        "ytdlp = \"(?<currentValue>[0-9.]+)\""
+      ],
+      "depNameTemplate": "yt-dlp",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "yt-dlp-ejs, the challenge-solver library bundled beside yt-dlp.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^gradle/libs\\.versions\\.toml$/"
+      ],
+      "matchStrings": [
+        "ytdlpEjs = \"(?<currentValue>[0-9.]+)\""
+      ],
+      "depNameTemplate": "yt-dlp-ejs",
+      "datasourceTemplate": "pypi"
     },
     {
       "description": "FFmpeg, cross-compiled by tools/ffmpeg. Same reason; tags are prefixed 'n'.",

@@ -35,6 +35,8 @@ fragment = "1.9.1"
 mediarouter = "1.8.1"
 work = "2.12.0"
 javascriptengine = "1.1.1"
+ytdlp = "2026.12.6"
+ytdlpEjs = "0.9.0"
 
 [libraries]
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }

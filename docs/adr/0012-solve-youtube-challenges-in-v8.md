@@ -2,7 +2,7 @@
 title: YouTube's JS challenge is solved in Android's V8, with the player kept loaded
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # 12. YouTube's JS challenge is solved in Android's V8, with the player kept loaded
@@ -170,3 +170,10 @@ Download the scripts (`https://www.youtube.com/s/player/<build>/player_ias.vflse
 `…/tv-player-ias.vflset/tv-player-ias.js`), take `yt_dlp_ejs/yt/solver/lib.min.js` and `core.min.js` from the wheel, and in
 node run `vm.runInThisContext(lib + "\nObject.assign(globalThis, lib);\n" + core)`, then `jsc({type: "player", player,
 requests: [{type: "n", challenges: ["JbsW7nF_4hNj0Z4ki"]}]})` for each script, each in a fresh process.
+
+## Amended 2026-12-08: the solver library is pinned beside yt-dlp, and a downloaded yt-dlp is a rescue only
+
+yt-dlp accepts exactly one solver library version (major.minor of `vendor.VERSION`, and the SHA3-512 of both scripts). The build
+now pins `yt-dlp` and `yt-dlp-ejs` together, and a yt-dlp downloaded at runtime is used only as a proven rescue whose solver is
+accepted, so the "self-updated yt-dlp that changes them" case above can no longer leave a phone with a pair that cannot solve.
+See [ADR 216](0216-the-bundled-yt-dlp-and-solver-run-first-a-downloaded-yt-dlp-is-a-proven-rescue.md).

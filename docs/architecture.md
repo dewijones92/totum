@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-02
+updated: 2026-12-08
 ---
 
 # Architecture
@@ -235,12 +235,15 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   apply the plugin; build-host Python minor version must match the target
   (3.12 here); NOT configuration-cache compatible (config cache disabled in
   gradle.properties because of this). ABIs: arm64-v8a + x86_64. Adds ~80MB
-  to the APK (Python runtime per ABI). **yt-dlp self-updates at runtime**:
-  `YtDlpUpdater` fetches the latest wheel from PyPI on every launch (background,
-  SHA-256-verified, never starts Python) into a cache dir; `totum_bootstrap.py`
-  prepends it to `sys.path` before `import yt_dlp` so a YouTube-breaking fix
-  applies on the next start without an app update — a bad wheel is dropped and
-  the bundled copy used. The interpreter and ffmpeg can't self-update (W^X).
+  to the APK (Python runtime per ABI). **The bundled yt-dlp and yt-dlp-ejs run
+  first** (pinned together in `libs.versions.toml`, ADR 216); a downloaded yt-dlp
+  is a **rescue only**: `RescueWatch` wants one after 3 distinct videos fail with
+  an engine-fault signal, `YtDlpUpdater.fetchRescueIfWanted` then fetches a newer,
+  SHA-256-verified wheel (and the exact solver it needs; never starts Python)
+  into a cache dir, `RescuePolicy` and `totum_bootstrap.py` activate it before
+  `import yt_dlp` only if it is newer than the bundled one and its solver is
+  accepted, and `RescueSelfCheck` keeps it only once it extracts a known video —
+  otherwise the bundled pair runs. The interpreter and ffmpeg can't self-update (W^X).
   ffmpeg is bundled separately in `:app` jniLibs (see Downloads above).
 - `:lib:innertube` — pure-JVM **YouTube account seam**, the second engine
   beside `:lib:ytdlp` (which stays read-only): signed-in capabilities — subs
