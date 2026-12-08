@@ -65,8 +65,49 @@ class PlayHistoryStoreTest {
 
         val cleared = store.clear()
 
-        assertEquals(listOf("b", "a"), cleared.map { it.item.id.value })
+        assertEquals(listOf("b", "a"), cleared.map { it.played.item.id.value })
         assertTrue(ids(store).isEmpty())
+    }
+
+    private val tv = PlayedOn("target-tv", "📺 LG TV")
+
+    @Test
+    fun `a play remembers the device it was on`() = runTest {
+        val store = InMemoryPlayHistoryStore()
+        store.record(video("a"), tv)
+        store.record(video("b"))
+
+        assertEquals(mapOf("a" to tv), store.observePlayedOn().first())
+    }
+
+    @Test
+    fun `replaying an item on another device replaces the old device`() = runTest {
+        val store = InMemoryPlayHistoryStore()
+        val phone = PlayedOn("phone", "📱 This phone")
+        store.record(video("a"), tv)
+        store.record(video("a"), phone)
+
+        assertEquals(mapOf("a" to phone), store.observePlayedOn().first())
+    }
+
+    @Test
+    fun `undoing a clear keeps each entry's device`() = runTest {
+        val store = InMemoryPlayHistoryStore()
+        store.record(video("a"), tv)
+        store.record(video("b"))
+
+        store.restore(store.clear())
+
+        assertEquals(listOf("b", "a"), ids(store))
+        assertEquals(mapOf("a" to tv), store.observePlayedOn().first())
+    }
+
+    @Test
+    fun `a play recorded without a device shows none`() = runTest {
+        val store = InMemoryPlayHistoryStore()
+        store.record(video("old"))
+
+        assertTrue(store.observePlayedOn().first().isEmpty())
     }
 
     @Test

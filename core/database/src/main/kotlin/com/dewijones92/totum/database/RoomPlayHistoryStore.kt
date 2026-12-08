@@ -1,6 +1,8 @@
 package com.dewijones92.totum.database
 
+import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -15,24 +17,36 @@ public class RoomPlayHistoryStore(
         rows.mapNotNull(::playlistItemFrom)
     }
 
-    override suspend fun record(item: PlayableItem) {
-        dao.upsert(entityOf(item, System.currentTimeMillis()))
+    override fun observePlayedOn(): Flow<Map<String, PlayedOn>> = dao.observe(limit).map { rows ->
+        rows.mapNotNull { row -> row.playedOn()?.let { row.itemId to it } }.toMap()
+    }
+
+    override suspend fun record(item: PlayableItem, on: PlayedOn?) {
+        dao.upsert(entityOf(item, on, System.currentTimeMillis()))
         dao.trim(limit)
     }
 
-    override suspend fun clear(): List<PlayableItem> {
-        val cleared = dao.all().mapNotNull(::playlistItemFrom)
+    override suspend fun clear(): List<HistoryEntry> {
+        val cleared = dao.all().mapNotNull { row -> playlistItemFrom(row)?.let { HistoryEntry(it, row.playedOn()) } }
         dao.clear()
         return cleared
     }
 
-    override suspend fun restore(items: List<PlayableItem>) {
+    override suspend fun restore(entries: List<HistoryEntry>) {
         val firstPlayedAt = dao.oldestPlayedAt()?.minus(1) ?: System.currentTimeMillis()
-        items.forEachIndexed { index, item -> dao.insertIfAbsent(entityOf(item, firstPlayedAt - index)) }
+        entries.forEachIndexed { index, entry ->
+            dao.insertIfAbsent(entityOf(entry.played, entry.on, firstPlayedAt - index))
+        }
         dao.trim(limit)
     }
 
-    private fun entityOf(item: PlayableItem, playedAt: Long): PlayHistoryEntity {
+    private fun PlayHistoryEntity.playedOn(): PlayedOn? {
+        val id = playedOnId ?: return null
+        val label = playedOnLabel ?: return null
+        return PlayedOn(id, label)
+    }
+
+    private fun entityOf(item: PlayableItem, on: PlayedOn?, playedAt: Long): PlayHistoryEntity {
         val (type, handle) = item.handle.typeAndHandle()
         return PlayHistoryEntity(
             itemId = item.item.id.value,
@@ -56,6 +70,8 @@ public class RoomPlayHistoryStore(
             playbackType = type,
             handle = handle,
             mediaUrl = item.item.mediaUrl?.storedValue(),
+            playedOnId = on?.deviceId,
+            playedOnLabel = on?.label,
         )
     }
 }

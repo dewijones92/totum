@@ -31,6 +31,8 @@ public data class PlayHistoryEntity(
     override val membersOnly: Boolean = false,
     override val albumId: String? = null,
     override val albumTitle: String? = null,
+    public val playedOnId: String? = null,
+    public val playedOnLabel: String? = null,
 ) : PlaylistItemColumns
 
 @Dao

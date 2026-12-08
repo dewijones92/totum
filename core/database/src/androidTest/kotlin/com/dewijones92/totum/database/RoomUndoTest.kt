@@ -3,6 +3,7 @@ package com.dewijones92.totum.database
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -70,7 +71,7 @@ class RoomUndoTest {
             Thread.sleep(CLOCK_TICK_MS)
         }
         val cleared = history.clear()
-        assertEquals(listOf("b", "a"), cleared.map { it.item.id.value })
+        assertEquals(listOf("b", "a"), cleared.map { it.played.item.id.value })
         assertEquals(emptyList<String>(), history.observe().first().map { it.item.id.value })
 
         history.record(video("new"))
@@ -93,6 +94,27 @@ class RoomUndoTest {
         history.restore(cleared)
 
         assertEquals(listOf("y", "x", "c"), history.observe().first().map { it.item.id.value })
+    }
+
+    @Test
+    fun aPlaysDeviceSurvivesStorageAndAClearUndo() = runTest {
+        val tv = PlayedOn("target-tv", "📺 LG TV")
+        history.record(video("a"), tv)
+        Thread.sleep(CLOCK_TICK_MS)
+        history.record(video("b"))
+        assertEquals(mapOf("a" to tv), history.observePlayedOn().first())
+
+        history.restore(history.clear())
+
+        assertEquals(listOf("b", "a"), history.observe().first().map { it.item.id.value })
+        assertEquals(mapOf("a" to tv), history.observePlayedOn().first())
+    }
+
+    @Test
+    fun aRowWithNoDeviceShowsNone() = runTest {
+        history.record(video("old"))
+
+        assertEquals(emptyMap<String, PlayedOn>(), history.observePlayedOn().first())
     }
 
     private companion object {
