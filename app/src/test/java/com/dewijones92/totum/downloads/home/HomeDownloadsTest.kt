@@ -3,6 +3,7 @@ package com.dewijones92.totum.downloads.home
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
@@ -24,6 +25,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.DownloadChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -365,6 +367,62 @@ class HomeDownloadsTest {
         home.copyNow(id)
         advanceUntilIdle()
         assertEquals(listOf(id to false), local.requested)
+    }
+
+    private class StaysFailed(private val inner: FakeDownloadManager) : DownloadManager by inner {
+        val asked = mutableListOf<MediaItemId>()
+
+        override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) {
+            asked += item.item.id
+        }
+    }
+
+    private fun TestScope.copyingHome(manager: DownloadManager): HomeDownloads {
+        unmetered = true
+        return HomeDownloads(
+            api,
+            PhoneSide({ tokens }, { emptyList() }, { unmetered }, { true }),
+            manager,
+            Operations(),
+            notices,
+            this,
+            Pacing(pollMs = 1),
+        )
+    }
+
+    @Test
+    fun `a copy that failed for lack of space is asked for once a session, not on every refresh`() = runTest {
+        val id = MediaItemId("abcdefghijk")
+        local.setFailed(id, "No space left on device")
+        val manager = StaysFailed(local)
+        val home = copyingHome(manager)
+        api.listed = listOf(job(HomeJobState.DONE))
+
+        repeat(3) {
+            home.refresh("again $it")
+            advanceUntilIdle()
+        }
+
+        assertEquals(listOf(id), manager.asked)
+    }
+
+    @Test
+    fun `a copy that failed for good is never asked for again by itself`() = runTest {
+        val id = MediaItemId("abcdefghijk")
+        local.setFailed(id, "ERROR: Video unavailable. This video is private video")
+        val manager = StaysFailed(local)
+        val home = copyingHome(manager)
+        api.listed = listOf(job(HomeJobState.DONE))
+
+        repeat(3) {
+            home.refresh("again $it")
+            advanceUntilIdle()
+        }
+
+        assertTrue("asked ${manager.asked}", manager.asked.isEmpty())
+        home.copyNow(id)
+        advanceUntilIdle()
+        assertEquals(listOf(id), manager.asked)
     }
 
     @Test

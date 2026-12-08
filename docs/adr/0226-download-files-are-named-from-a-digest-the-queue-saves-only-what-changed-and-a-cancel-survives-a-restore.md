@@ -29,6 +29,15 @@ updated: 2026-12-08
    mode decided what to fetch and copy in `planTrip`, which never read `cancelledByUser`, so it re-copied a film you had
    cancelled at home through the same `copyNow` your own "Copy now" uses.
 
+4. **The Pi-to-phone follower re-asked a failed copy on every refresh.** `HomeFollower.wanted` treated `Failed` as "ask
+   again", so a copy that kept failing (a full phone, a members-only video) was requested again each time the Pi's job
+   list refreshed, for ever. `QueueAutoDownloader` already had the rule that stops this, as a private function.
+
+5. **A finished download could remove a newer download's claim.** `DefaultDownloadManager` released a job's entry in
+   `running` with `running.remove(id)` from its completion handler, which runs on its own coroutine some time after the
+   job ends. If the item was asked for again in between, the late handler removed the *new* job's entry: a later Cancel
+   found nothing to cancel, and `recoverStranded()` saw a running download with no job.
+
 ## Decision
 
 ### 1. File names come from a SHA-256 of the id; old files keep their old names
@@ -99,6 +108,23 @@ updated: 2026-12-08
   *queue* item you cancelled on the phone, because that is what the queue's own auto-download does with it and a second
   rule for Trip would be the inconsistency CLAUDE.md warns about. If you want Trip to fetch those anyway, it is one
   condition in `givenUpReason`.
+
+### 4. The Pi follower uses the queue's failed-copy rule, from one shared class
+
+- `FailedAskGate` (`app/.../downloads`) is the one place "should a Failed copy be asked for again by itself?" is decided,
+  taken out of `QueueAutoDownloader.failureSkip` (which now calls it) and used by `HomeFollower` as the last filter before
+  a copy starts, so a copy that another rule declines is not counted as asked. Permanent failures (`isPermanent`) are never
+  asked again; any other failure is asked once per session per gate. Each follower owns its own gate, so the session
+  allowance is per follower, and it is not persisted (a new launch deserves one fresh try, as before).
+- **Out of space:** the coordinator's wording allowed "only when free space has changed enough (or once per session)". The
+  once-per-session rule is what is built: it already stops the loop, and a free-space trigger needs a new port and a
+  threshold nobody has chosen. A full phone is therefore re-asked on the next launch, or by Copy now.
+- **Logs:** `dewidebug "<title>": ready at home but not copied to the phone by itself (<label>): <why>; Copy now still
+  copies it`, once per item and reason.
+
+### 5. A job releases only its own claim
+
+- The completion handler uses `running.remove(media.id, job)`, which removes the entry only while it still holds this job.
 
 ## Consequences
 

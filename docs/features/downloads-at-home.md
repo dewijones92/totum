@@ -50,6 +50,11 @@ phone now, or when you turn on the setting below. ADR 110.
   listen; on the 📥 New group or a shuffled channel this fetches new uploads at home as they arrive (`HomeAhead`).
 - Settings → Downloads → 🏠 Copy Pi downloads to the phone (off by default: everything stays home until asked; on copies it on Wi-Fi by itself). The queue's automatic
   download skips anything already at home.
+- **A copy that failed is not asked for again on every refresh** (2026-12-08, ADR 226): the follower that copies finished
+  Pi files to the phone shares the queue's rule (`FailedAskGate`). A failure that cannot be helped (members-only,
+  private, unavailable) is never asked for again by itself; any other failure, a full phone included, gets one fresh
+  ask per app session. The line `ready at home but not copied to the phone by itself (<why>)` says so once per item;
+  Copy now always copies.
 - A finished torrent (film or episode) is filed into Jellyfin's movies or series library by Haiku, into the show's
   existing season folder, and Jellyfin is told; the app still plays, copies and deletes it there (ADR 111).
 - Deleting the download from the phone's usual delete deletes both copies. Under 20 GB free at home a job is refused

@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.downloads.FailedAskGate
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -108,6 +109,7 @@ internal class HomeFollower(
         ready.filter { job -> job.id !in kept && wanted(job, local[MediaItemId(job.id)]) }
             .filter { job -> !cancelledByYou(job, cancelled) }
             .filter { job -> !sameFileAlreadyOnPhone(job, all, local) }
+            .filter { job -> !failedBefore(job, local[MediaItemId(job.id)]) }
             .forEach { job ->
                 val item = job.item.toPlayable() ?: return@forEach
                 Diag.log(
@@ -132,6 +134,23 @@ internal class HomeFollower(
     }
 
     private val announcedCancelled = ConcurrentHashMap.newKeySet<String>()
+
+    private val failedAsks = FailedAskGate()
+
+    private val announcedFailed = ConcurrentHashMap.newKeySet<String>()
+
+    private fun failedBefore(job: HomeJob, onPhone: DownloadState?): Boolean {
+        val failure = onPhone as? DownloadState.Failed ?: return false
+        val skip = failedAsks.skipFor(MediaItemId(job.id), failure) ?: return false
+        if (announcedFailed.add("${job.id}/${skip.label}")) {
+            Diag.log(
+                TAG,
+                "dewidebug \"${job.item.title}\": ready at home but not copied to the phone by itself " +
+                    "(${skip.label}): ${skip.say}; Copy now still copies it",
+            )
+        }
+        return true
+    }
 
     private fun sameFileAlreadyOnPhone(
         job: HomeJob,
