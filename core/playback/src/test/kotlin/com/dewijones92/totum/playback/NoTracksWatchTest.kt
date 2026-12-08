@@ -15,12 +15,13 @@ class NoTracksWatchTest {
     private var remote = false
     private var state = Player.STATE_READY
     private var playing = false
+    private var tracksReadable = false
     private var positionMs = 0L
     private val events = mutableListOf<PlaybackEvent.CouldNotPlay>()
     private val pending = mutableListOf<() -> Unit>()
 
     private val player: Player =
-        Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+        Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
             when (method.name) {
                 "getCurrentTracks" -> Tracks.EMPTY
                 "getCurrentMediaItem" -> MediaItem.Builder().setMediaId(itemId).build()
@@ -29,6 +30,7 @@ class NoTracksWatchTest {
                 "getCurrentPosition" -> positionMs
                 "isPlaying" -> playing
                 "getAvailableCommands" -> Player.Commands.EMPTY
+                "isCommandAvailable" -> tracksReadable && args[0] == Player.COMMAND_GET_TRACKS
                 "getDeviceInfo" -> DeviceInfo.Builder(
                     if (remote) DeviceInfo.PLAYBACK_TYPE_REMOTE else DeviceInfo.PLAYBACK_TYPE_LOCAL,
                 ).build()
@@ -59,8 +61,9 @@ class NoTracksWatchTest {
     }
 
     @Test
-    fun `a file that is playing with its position moving is never told as having no tracks`() {
+    fun `a controller that may not read tracks and is playing with its position moving says nothing`() {
         playing = true
+        tracksReadable = false
         positionMs = 5_200L
 
         watch.onPlaybackStateChanged(Player.STATE_READY)
@@ -68,6 +71,20 @@ class NoTracksWatchTest {
         settle()
 
         assertTrue(events.toString(), events.isEmpty())
+    }
+
+    @Test
+    fun `a player whose tracks are readable and empty is told even though it is playing with its position moving`() {
+        playing = true
+        tracksReadable = true
+        positionMs = 5_200L
+
+        watch.onPlaybackStateChanged(Player.STATE_READY)
+        positionMs = 7_700L
+        settle()
+
+        assertEquals(1, events.size)
+        assertTrue(events.single().problem is PlaybackProblem.NoTrackList)
     }
 
     @Test

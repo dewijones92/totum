@@ -11,15 +11,12 @@ import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
-import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.MpegAudioUtil
-import androidx.media3.extractor.PositionHolder
-import androidx.media3.extractor.SeekMap
-import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.avi.AviExtractor
+import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import com.dewijones92.totum.common.Diag
 import java.io.EOFException
@@ -47,40 +44,31 @@ internal class AviMp3Framing(private val delegate: ExtractorsFactory) : Extracto
         delegate.experimentalSetCodecsToParseWithinGopSampleDependencies(codecsToParseWithinGop)
     }
 
-    private fun framed(extractor: Extractor): Extractor =
-        StampsFrameRate(if (extractor.underlyingImplementation is AviExtractor) FramedAvi(extractor) else extractor)
+    private fun framed(extractor: Extractor): Extractor = StampsFrameRate(
+        when (extractor.underlyingImplementation) {
+            is AviExtractor -> FramedAvi(extractor)
+            is MatroskaExtractor -> TracksFromTheSeekHead(extractor)
+            else -> extractor
+        },
+    )
 }
 
 @UnstableApi
-private class FramedAvi(private val inner: Extractor) : Extractor {
+private class FramedAvi(inner: Extractor) : DelegatingExtractor(inner) {
     private val framers = mutableListOf<Mp3Framer>()
 
-    override fun sniff(input: ExtractorInput): Boolean = inner.sniff(input)
-
-    override fun getSniffFailureDetails(): List<SniffFailure> = inner.sniffFailureDetails
-
     override fun init(output: ExtractorOutput) = inner.init(
-        object : ExtractorOutput {
-            override fun track(id: Int, type: Int): TrackOutput = output.track(id, type).let { track ->
+        object : ForwardingExtractorOutput(output) {
+            override fun track(id: Int, type: Int): TrackOutput = super.track(id, type).let { track ->
                 if (type == C.TRACK_TYPE_AUDIO) Mp3Framer(track).also(framers::add) else track
             }
-
-            override fun endTracks() = output.endTracks()
-
-            override fun seekMap(seekMap: SeekMap) = output.seekMap(seekMap)
         },
     )
-
-    override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int = inner.read(input, seekPosition)
 
     override fun seek(position: Long, timeUs: Long) {
         framers.forEach(Mp3Framer::reset)
         inner.seek(position, timeUs)
     }
-
-    override fun release() = inner.release()
-
-    override fun getUnderlyingImplementation(): Extractor = inner.underlyingImplementation
 }
 
 @Suppress("TooManyFunctions")
