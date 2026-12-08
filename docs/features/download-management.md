@@ -184,6 +184,7 @@ still show a title.
 |---|---|
 | JVM unit | `CancelAndRetryTest` (8) — cancel stops the strategy's flow, forgets the record and deletes the partial file; cancelling nothing is a no-op; **delete-in-flight stops it** rather than letting it write itself back; retry restarts and keeps `audioOnly`; retrying an unknown id does nothing |
 | JVM unit | `DownloadSortTest` (7) — largest/smallest; every item order proven identical to `MediaSort`'s; the menu derived rather than listed; stable for equal sizes |
+| JVM unit | `DownloadFilesDoNotCollideTest` (7, 2026-12-08, four seen red against the hash-code names) — two ids that hash alike get two files and deleting one keeps the other's; an old-named copy is found, deleted, and replaced at its own path with nothing left over; a file another item's record names survives a delete, also for a leftover with no record; `DownloadFileNamesTest` (3) — the digest is pinned, the old name is what it was, a new name never equals an old one |
 | JVM unit | `DownloadManagementTest` (6) — in-flight rows named not id'd, failures listed with reasons, retry and dismiss |
 | JVM unit | `DownloadCancelTest` (6, 2026-12-08) — the one cancel path: a group stops its phone downloads and running Pi jobs only, a finished Pi copy is never deleted by a cancel, cancel-all takes a snapshot of phone and Pi, a cancel that stops a busy Pi job is remembered, the phone notifications' Cancel all (`PHONE_ONLY`) leaves Pi jobs running (these replace the view model's own cancel and cancel-all, which ADR 219 removed as a second path) |
 | JVM unit | `CancelMemoryAcrossQueueAndHomeTest` (5, 2026-12-08) — a queue pass keeps the cancel of an item the queue never held (the Pi follower relies on it), forgets one the queue held and dropped, a Pi cancel of a queued item is not fetched by the next pass, a send home by hand forgets while the queue's send ahead does not, the strip's Cancel of a Pi job is remembered; `HomeSectionCancelTest` (2) — a busy Pi row is stopped through `DownloadCancel`, a done or failed one removed; `EpisodeBatchProgressTest` — the strip's Cancel of an episode batch also stops a Pi job |
@@ -221,6 +222,15 @@ still show a title.
   failed, group cards) uses that header or the same weighted-title shape, so they all lay out alike. Nothing is truncated.
 - **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
   long status" asserts the title is one line and wider than it is tall (the title is wrap-content, so its width is the width of its words, not a share of the list; old code gave 6 px wide, about 200 px tall). Run on the emulator by the orchestrator.
+
+## A download file's name cannot be shared (2026-12-08, ADR 226)
+
+A file used to be named from the item id's `hashCode()`, so two ids that hash alike (`"Aa"` and `"BB"`) were fetched into one
+file and deleting one deleted the other's bytes. A new file is now named from a SHA-256 of the id (`DownloadFileNames`, 32 hex
+characters), so two ids never share one. The files already on the phone keep their old `<hashCode>.media` name, because the
+record holds the path and playing, listing and deleting read it from there. A replacement (sound to video, or an adopted file)
+lands at the old copy's own path, and a delete never removes a file another item's record still names (the record goes, the
+file stays, and the log says so). Logs: the `start` line carries `[file=…]`.
 
 ## Not done
 

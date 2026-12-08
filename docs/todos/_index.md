@@ -11,6 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [A running download's Cancel button is built from a 16-bit slice of the item id's hash code](notification-request-codes-from-hashcode.md) | downloads/notifications | low | open 2026-12-08 (found fixing ADR 226; two downloads running together whose ids share a bucket share one Cancel intent, so the wrong one is cancelled; about 6 in 65,536 per batch; the intent-URI fix is not built) |
 | [A backed-up, pinned or Pi-held item carries no description](backup-item-carries-no-description.md) | downloads/data | low | open 2026-12-08 (found fixing finding 299; BackupItem has no description field, so a Jellyfin overview is lost on every backup, pin and Pi round trip; not built, it changes the wire format) |
 | [🔒 A Pi target deck holds its lock while it looks up streams](deck-lock-held-across-lookups.md) | casting/pi | medium | open 2026-12-04 (confirmed in the code for ADR 213; Pause, Stop and Next wait behind a slow lookup; the fix is a restructure of `startAt`, not built) |
 | [📐 Format gaps found by the format matrix, ranked by how common the format is](format-gaps.md) | playback/casting | high | open 2026-12-02 (measured on the emulator, 28 Nov, the JVM and the real LG, Ultra and LG AirPlay through the Pi, 2 Dec; fixes not started; the phone tables are from before ADR 200 and not re-run; Pixel 7, Kodi, kodi-dlna and the soundbar not measured; Google Photos blocked on setup) |

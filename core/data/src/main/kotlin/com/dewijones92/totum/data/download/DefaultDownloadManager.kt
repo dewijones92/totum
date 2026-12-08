@@ -391,11 +391,15 @@ public class DefaultDownloadManager(
         kept?.let { upgrading[media.id] = it } ?: upgrading.remove(media.id)
         if (kept == null) store.put(item, DownloadState.Downloading(0, null), audioOnly)
         _events.tryEmit(DownloadEvent(media, DownloadState.Downloading(0, null)))
-        val name = if (kept != null) media.id.upgradeFileName() else media.id.fileName()
+        val name = if (kept != null) {
+            DownloadFileNames.currentUpgrade(media.id)
+        } else {
+            DownloadFileNames.current(media.id)
+        }
         val target = File(downloadDir.apply { mkdirs() }, name)
         Diag.log(
             "download",
-            "start audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"} ${media.title}" +
+            "start audioOnly=$audioOnly maxHeight=${maxHeight ?: "best"} ${media.title} [file=$name]" +
                 (kept?.let { " (replacing the ${it.word} copy, kept until this lands)" } ?: ""),
         )
         phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
@@ -435,7 +439,7 @@ public class DefaultDownloadManager(
 
     private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
         if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
-            File(downloadDir, media.id.fileName()).let {
+            File(downloadDir, DownloadFileNames.current(media.id)).let {
                 it.partialDownload().delete()
                 it.engineWorkDir().deleteRecursively()
             }
@@ -449,7 +453,7 @@ public class DefaultDownloadManager(
         return when (state) {
             is DownloadState.Downloaded -> {
                 upgrading.remove(media.id)
-                val final = File(downloadDir, media.id.fileName())
+                val final = finalFile(media.id, kept.copy)
                 val fetched = File(state.localPath)
                 when {
                     fetched.path == final.path -> state to null
@@ -469,7 +473,7 @@ public class DefaultDownloadManager(
             }
             is DownloadState.Failed -> {
                 upgrading.remove(media.id)
-                File(downloadDir, media.id.upgradeFileName()).let {
+                File(downloadDir, DownloadFileNames.currentUpgrade(media.id)).let {
                     it.delete()
                     it.partialDownload().delete()
                 }
@@ -519,7 +523,7 @@ public class DefaultDownloadManager(
     private suspend fun cancelStopped(id: MediaItemId, job: Job?): Boolean {
         upgrading.remove(id)?.let { kept ->
             job?.cancelAndJoin()
-            File(downloadDir, id.upgradeFileName()).let {
+            File(downloadDir, DownloadFileNames.currentUpgrade(id)).let {
                 it.delete()
                 it.partialDownload().delete()
                 it.engineWorkDir().deleteRecursively()
@@ -544,14 +548,7 @@ public class DefaultDownloadManager(
         cancelledMemory.value = notes.cancelledIds()
         // The partial file goes too. Leaving it would be invisible bytes: no record points at it,
         // so nothing in the app could ever show it or delete it.
-        val target = File(downloadDir, id.fileName())
-        val partFetched = target.partialDownload()
-        val removedBytes = (target.takeIf { it.exists() }?.length() ?: 0) +
-            (partFetched.takeIf { it.exists() }?.length() ?: 0) +
-            target.engineWorkDir().sizeOfTree()
-        target.delete()
-        partFetched.delete()
-        target.engineWorkDir().deleteRecursively()
+        val removedBytes = leftoversOf(id).sumOf { it.scrub() }
         store.remove(id)
         cancelled?.let { _events.tryEmit(DownloadEvent(it, DownloadState.NotDownloaded)) }
         Diag.log(
@@ -618,21 +615,76 @@ public class DefaultDownloadManager(
         // including the part-fetched file, which would otherwise be resumed by a later download of
         // the same item long after this one was deleted.
         upgrading.remove(id)
-        listOf(id.fileName(), id.upgradeFileName()).map { File(downloadDir, it) }.forEach { target ->
-            target.delete()
-            target.partialDownload().delete()
-            target.engineWorkDir().deleteRecursively()
-        }
+        leftoversOf(id).forEach { it.scrub() }
         store.remove(id)
         notes.forget(id)
         cancelledMemory.value = notes.cancelledIds()
     }
 
     private suspend fun deleteIfOurs(id: MediaItemId, file: File) {
+        if (claimedPaths(except = id).contains(file.absolutePath)) {
+            Diag.warn(
+                "download",
+                "dewidebug ${id.value}: ${file.name} is also the file another item's record points at; " +
+                    "its record goes but the file stays",
+            )
+            return
+        }
         if (mayDelete(id, file)) file.delete()
     }
 
-    public fun incomingFile(id: MediaItemId): File = File(downloadDir.apply { mkdirs() }, id.incomingFileName())
+    private suspend fun claimedPaths(except: MediaItemId): Set<String> =
+        store.observeAll().first()
+            .filterKeys { it != except }
+            .values.filterIsInstance<DownloadState.Downloaded>()
+            .mapTo(mutableSetOf()) { File(it.localPath).absolutePath }
+
+    /**
+     * Every name this item's files could have, new and pre-ADR 226, minus any file another item's record
+     * holds: with the old hash-code names two ids could share a leftover, and deleting one must not take the
+     * other's file.
+     */
+    private suspend fun leftoversOf(id: MediaItemId): List<File> {
+        val claimed = claimedPaths(except = id)
+        val names = listOf(
+            DownloadFileNames.current(id),
+            DownloadFileNames.currentUpgrade(id),
+            DownloadFileNames.legacy(id),
+            DownloadFileNames.legacyUpgrade(id),
+        )
+        return names.map { File(downloadDir, it) }.filter { file ->
+            (file.absolutePath !in claimed).also { free ->
+                if (!free) {
+                    Diag.warn(
+                        "download",
+                        "dewidebug ${id.value}: left ${file.name} alone, another item's record holds it"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun File.scrub(): Long {
+        val bytes = (takeIf { it.exists() }?.length() ?: 0) +
+            (partialDownload().takeIf { it.exists() }?.length() ?: 0) +
+            engineWorkDir().sizeOfTree()
+        delete()
+        partialDownload().delete()
+        engineWorkDir().deleteRecursively()
+        return bytes
+    }
+
+    private fun finalFile(id: MediaItemId, held: DownloadState.Downloaded?): File {
+        val own = held?.let { File(it.localPath) }?.takeIf { it.isOurMediaFile() }
+        return own ?: File(downloadDir, DownloadFileNames.current(id))
+    }
+
+    private fun File.isOurMediaFile(): Boolean =
+        absoluteFile.parentFile == downloadDir.absoluteFile && name.endsWith(MEDIA_SUFFIX) &&
+            !name.endsWith(UPGRADE_SUFFIX)
+
+    public fun incomingFile(id: MediaItemId): File =
+        File(downloadDir.apply { mkdirs() }, DownloadFileNames.currentIncoming(id))
 
     public suspend fun adopt(item: PlayableItem, received: File, audioOnly: Boolean): Adopted {
         val media = item.item
@@ -647,7 +699,7 @@ public class DefaultDownloadManager(
             Diag.warn("download", "\"${media.title}\": a sound-only file arrived, but the full copy here is kept")
             return Adopted.FULLER_COPY_KEPT
         }
-        val final = File(downloadDir, media.id.fileName())
+        val final = finalFile(media.id, existing)
         existing?.let { File(it.localPath) }?.takeIf { old -> old.path != final.path }
             ?.let { old -> deleteIfOurs(media.id, old) }
         final.delete()
@@ -690,13 +742,6 @@ public class DefaultDownloadManager(
          */
         const val INTERRUPTED = "the app stopped before the download finished"
     }
-
-    /** Opaque, filesystem-safe name derived from the stable item id. */
-    private fun MediaItemId.fileName(): String = "${value.hashCode().toUInt()}.media"
-
-    private fun MediaItemId.upgradeFileName(): String = "${value.hashCode().toUInt()}$UPGRADE_SUFFIX"
-
-    private fun MediaItemId.incomingFileName(): String = "${value.hashCode().toUInt()}$INCOMING_SUFFIX"
 }
 
 public enum class Adopted { STORED, BUSY, FULLER_COPY_KEPT }
@@ -704,7 +749,5 @@ public enum class Adopted { STORED, BUSY, FULLER_COPY_KEPT }
 private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
 private const val PROGRESS_WRITE_EVERY_MS = 1_000L
 private const val MAX_RESUMES = 2
-private const val UPGRADE_SUFFIX = ".upgrade.media"
-private const val INCOMING_SUFFIX = ".incoming.part"
 private const val NOTES_FILE = "download-notes.txt"
 private const val NANOS_PER_MS = 1_000_000L

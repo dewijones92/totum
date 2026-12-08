@@ -234,3 +234,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 222 | [The Exsurge clock is a plain timer unless the step-aware clock is switched on](0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md) | Accepted |
 | 223 | [An MKV whose Tracks come last is read from the SeekHead in the one extractor chain, and an empty track list is told even while the clock runs](0223-an-mkv-whose-tracks-come-last-is-read-from-the-seekhead-in-the-one-extractor-chain.md) | Accepted |
 | 224 | [The Pi keeps the play log of its targets and the phone collects it into History](0224-the-pi-keeps-the-play-log-and-the-phone-collects-it-into-history.md) | Accepted |
+| 226 | [Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) | Accepted |
