@@ -76,7 +76,7 @@ class DownloadGroupCardTest {
         show(listOf(file("aaa", 1), file("aaa", 2), file("bbb", 1)), mapOf("aaa" to 5))
 
         rule.onAllNodesWithTag(DOWNLOAD_GROUP_TAG).assertCountEquals(1)
-        rule.onNodeWithTag(DOWNLOAD_GROUP_COUNT_TAG).assertTextContains("2 of 7 files", substring = true)
+        rule.onNodeWithTag(DOWNLOAD_GROUP_COUNT_TAG).assertTextContains("5 of 7 files", substring = true)
         rule.onAllNodesWithText("Chapter 1").assertCountEquals(1)
         rule.onAllNodesWithText("Chapter 2").assertCountEquals(0)
     }
