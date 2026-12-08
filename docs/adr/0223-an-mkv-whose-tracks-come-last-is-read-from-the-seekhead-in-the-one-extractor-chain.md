@@ -57,8 +57,19 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
   Segment, SeekHead and Info and stops at the Cluster); the Tracks element the SeekHead names, bounded at its own end, which makes
   `endTracks` fire; then back to the first Cluster, where Media3's own Cues detour and playback carry on as before. Every step
   goes through `RESULT_SEEK`, which `ProgressiveMediaPeriod` honours by reopening the data source at the position, so it is a ranged
-  request and works over the Pi's proxy. A Tracks element over 8 MB, one the SeekHead mislocates, an extractor that refuses
-  it, or a seek that arrives mid-detour abandons the detour and carries on from the first Cluster (`inner.seek`), logged with why.
+  request and works over the Pi's proxy. A Tracks element over 8 MB, one the SeekHead mislocates, or an extractor that refuses
+  it gives the detour up (`giveUp`: logged with why, `inner.seek(clusterAt)` and a `RESULT_SEEK` to the first Cluster, so the
+  file carries on from there as it did before this change).
+  **A seek that arrives mid-detour does something different** (`TracksFromTheSeekHead.seek`, corrected 2026-12-08: the first
+  wording said it too "carries on from the first Cluster"): it drops the detour (`Tracks detour dropped: a seek to N arrived in
+  phase=...`, the phase becomes `DONE`) and hands the seek to the extractor, which carries on from the position that was asked
+  for. It does NOT return to the first Cluster, and the Tracks are never read. A seek to position 0 in the starting phase is
+  the load's own opening seek and is kept. This is acceptable because ExoPlayer cannot seek a period before its tracks are
+  known (Media3's `ProgressiveMediaPeriod` is prepared only after the tracks and the seek map arrive, and the detour's own
+  steps are `RESULT_SEEK` replies that it honours without calling the extractor's `seek`), so no user seek can arrive while the
+  detour is running; the only way to reach this branch is a load restarted at a position (for example after an error), and
+  there the file simply plays as it did before this change, with `NoTracksWatch` to tell it if the track list stays empty.
+  That reasoning is the orchestrator's brief, not something re-proved here: no test starts a load mid-detour on a device.
 - **Logged with its inputs** (`Diag`, tag `mkv`): the cluster and Tracks positions and the file length, the detour's duration, and
   every reason for not detouring or giving up.
 - **`NoTracksWatch` speaks while the clock runs.** It stays silent only when the controller cannot read tracks at all
