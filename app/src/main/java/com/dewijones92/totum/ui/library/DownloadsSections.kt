@@ -276,25 +276,43 @@ internal const val DOWNLOADS_RETRY_ALL_TAG = "downloads-retry-all"
 internal const val DOWNLOADS_CLEAR_FAILED_TAG = "downloads-clear-failed"
 
 @Composable
-internal fun DownloadCardHeader(item: MediaItem, trailing: @Composable RowScope.() -> Unit = {}) {
+internal fun DownloadCardHeader(
+    item: MediaItem,
+    status: String? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
     val face = item.rowFace()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        MediaThumbnail(
-            url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
-            contentDescription = null,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.size(DOWNLOAD_THUMB_WIDTH, DOWNLOAD_THUMB_HEIGHT),
-            durationLabel = item.lengthChipLabel(face),
-            blurred = face.blurThumbnail,
-            lengthChip = LengthChipStyle.Compact,
-        )
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(face.title, style = MaterialTheme.typography.bodyMedium)
-            item.author?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MediaThumbnail(
+                url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
+                contentDescription = null,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.size(DOWNLOAD_THUMB_WIDTH, DOWNLOAD_THUMB_HEIGHT),
+                durationLabel = item.lengthChipLabel(face),
+                blurred = face.blurThumbnail,
+                lengthChip = LengthChipStyle.Compact,
+            )
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(face.title, style = MaterialTheme.typography.bodyMedium)
+                item.author?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+            trailing()
         }
-        trailing()
+        status?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
+        }
     }
 }
 

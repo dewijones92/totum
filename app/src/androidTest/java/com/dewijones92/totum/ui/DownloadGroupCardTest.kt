@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -29,6 +31,7 @@ import com.dewijones92.totum.ui.library.foldActive
 import com.dewijones92.totum.ui.library.rememberOpenGroups
 import com.dewijones92.totum.ui.library.runningSection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +61,7 @@ class DownloadGroupCardTest {
         rule.setContent {
             TotumTheme {
                 val groups = GroupContext(rememberOpenGroups(), finished)
-                LazyColumn(modifier = Modifier.testTag("list")) {
+                LazyColumn(modifier = Modifier.width(NARROW_LIST_WIDTH).testTag("list")) {
                     runningSection(
                         foldActive(rows.map { ActiveDownload.OnPhone(it) }),
                         groups,
@@ -93,6 +96,16 @@ class DownloadGroupCardTest {
     }
 
     @Test
+    fun `a downloading row keeps real width for its title beside a long status`() {
+        show(listOf(file("bbb", 1)), emptyMap())
+
+        val title = rule.onNodeWithText("Chapter 1").fetchSemanticsNode().size.width
+        val list = rule.onNodeWithTag("list").fetchSemanticsNode().size.width
+        assertTrue("title is $title px wide in a list $list px wide", title * 2 >= list)
+        rule.onNodeWithText("25%", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `cancelling a group cancels every file in it and nothing else`() {
         show(listOf(file("aaa", 1), file("aaa", 2), file("bbb", 1)), emptyMap())
 
@@ -103,5 +116,9 @@ class DownloadGroupCardTest {
             cancelledMany.map { it.toSet() },
         )
         assertEquals(emptyList<MediaItemId>(), cancelledOne)
+    }
+
+    private companion object {
+        val NARROW_LIST_WIDTH = 320.dp
     }
 }

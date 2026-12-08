@@ -205,6 +205,17 @@ still show a title.
   `DownloadGroupCardTest`, `HomeJobsScreenTest`, `DownloadRowStatesTest`, `RetryClockScreensTest` (instrumented, not run: no emulator
   in the builder's session).
 
+## A download row's title always gets the row's width (2026-12-08)
+
+- **Bug found at CI's 320x640@160 screen:** a downloading row put its transfer text ("⬇️ Web → 📱 Phone · 25%") and the cancel
+  button in `DownloadCardHeader`'s trailing slot. The unweighted text was measured before the weighted title column and took
+  the width, so the title was 0 px wide and wrapped one letter per line (a row ~550 px tall).
+- **Fix, through the one seam:** `DownloadCardHeader(item, status, trailing)` shows the status as its own full-width line under the
+  thumbnail-and-title row; `trailing` keeps only the fixed-size Cancel button. Every download row (downloading, waiting, retrying,
+  failed, group cards) uses that header or the same weighted-title shape, so they all lay out alike. Nothing is truncated.
+- **Test:** `DownloadGroupCardTest` now lays the list out 320 dp wide, and "a downloading row keeps real width for its title beside a
+  long status" asserts the title is at least half the list's width (instrumented; not run in the builder's session).
+
 ## Not done
 
 - **Pause and resume.** Cancel throws the partial file away; a pause would have to keep it and the

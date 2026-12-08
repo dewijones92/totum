@@ -597,12 +597,7 @@ private fun DownloadingRow(active: ActiveDownload, onCancel: () -> Unit, onRetry
             .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 14.dp),
     ) {
-        DownloadCardHeader(active.item) {
-            Text(
-                text = transferText(active.transferWords(fromPi)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        DownloadCardHeader(active.item, status = transferText(active.transferWords(fromPi))) {
             IconButton(onClick = onCancel) {
                 Icon(
                     imageVector = Icons.Filled.Close,
