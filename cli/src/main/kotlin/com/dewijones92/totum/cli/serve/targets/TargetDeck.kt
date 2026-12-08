@@ -102,6 +102,7 @@ internal class TargetDeck(
     private var playMs = 0L
     private var early: EarlyLookUp? = null
     private var sound = SoundSettings()
+    private var loadedSound: SoundSettings? = null
     private var repeat = RepeatMode.OFF
     private var captionChoice = CaptionChoice()
     private var drops = 0
@@ -695,6 +696,16 @@ internal class TargetDeck(
             )
             return true
         }
+        val waiting = pending
+        if (waiting != null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: an end (failed=$failed) arrived while the start of ${waiting.itemId} is " +
+                    "waiting, so it is the old item's and is ignored; the waiting start plays " +
+                    "[playing=$playing at=${queue.currentIndex}]",
+            )
+            return true
+        }
         if (playing) return false
         val item = queue.current?.itemId()
         if (!holdsItem()) {
@@ -1218,21 +1229,27 @@ internal class TargetDeck(
             Diag.log("targets", "${target.id}: play asked while a start is waiting for the link; that start plays it")
             return
         }
-        if (holdsItem()) {
+        val held = holdsItem()
+        if (held && sound == loadedSound) {
             player.pause(false)
             playing = true
             lastSeenMs = null
-        } else {
-            val index = queue.place.coerceAtLeast(0)
-            val live = queue.entries.getOrNull(index)?.item?.item?.contentKind == MediaContentKind.LIVE
-            Diag.log(
-                "targets",
-                "${target.id}: play from the saved place ${if (live) "(live, at the edge)" else "${placeMs}ms"} " +
-                    "of item $index",
-            )
-            startGuarded(index, if (live) 0 else placeMs, "a play from the saved place")
+            return
         }
+        val index = if (held) queue.currentIndex else placeToStartFrom()
+        val live = queue.entries.getOrNull(index)?.item?.item?.contentKind == MediaContentKind.LIVE
+        val why = if (held) "the sound changed while it was paused" else "a play from the saved place"
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: play restarts item $index at ${if (live) "the live edge" else "${placeMs}ms"} " +
+                "($why) [held=$held sound=$sound loadedSound=$loadedSound place=${queue.placeHow} " +
+                "queue=${queue.entries.size} item(s)]",
+        )
+        startGuarded(index, if (live) 0 else placeMs, why)
     }
+
+    private fun placeToStartFrom(): Int =
+        if (queue.currentIndex >= 0) queue.place else (queue.place + 1).coerceAtLeast(0)
 
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
@@ -1398,6 +1415,7 @@ internal class TargetDeck(
             loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")
             playing = true
             ended = false
+            loadedSound = sound
             lastSeenMs = null
             movedAtMs = clock()
             startedAtMs = clock()
@@ -1442,15 +1460,27 @@ internal class TargetDeck(
     private suspend fun remove(index: Int) {
         if (index !in queue.entries.indices) return
         val wasCurrent = index == queue.currentIndex
+        val wasPlaying = playing
         queue = queue.removingAt(index)
         dropPendingIfGone()
         if (wasCurrent) forgetPlace()
-        if (wasCurrent && playing) startGuarded(index, 0, "the playing item was removed")
+        if (wasCurrent && wasPlaying) startGuarded(index, 0, "the playing item was removed")
+        if (wasCurrent && !wasPlaying) unloadRemoved("the paused item was removed")
+    }
+
+    private suspend fun unloadRemoved(why: String) {
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: $why, so the device is emptied and Play starts what followed it " +
+                "[place=${queue.placeHow} linked=${destination != null}]",
+        )
+        finish(why, report = false, keepPlace = false)
     }
 
     private suspend fun removeIds(ids: List<String>, stopIfCurrent: Boolean) {
         val gone = ids.mapTo(HashSet()) { MediaItemId(it) }
         val wasCurrent = queue.current?.item?.item?.id in gone
+        val wasPlaying = playing
         val keptBefore = queue.entries.take(queue.currentIndex.coerceAtLeast(0)).count { it.item.item.id !in gone }
         val before = queue.entries.size
         queue = queue.removingAll(gone)
@@ -1461,13 +1491,14 @@ internal class TargetDeck(
                 "wasCurrent=$wasCurrent playing=$playing stopIfCurrent=$stopIfCurrent",
         )
         if (wasCurrent) forgetPlace()
-        if (wasCurrent && playing) {
+        if (wasCurrent && wasPlaying) {
             if (stopIfCurrent) {
                 finish("the sent item was withdrawn", report = false, keepPlace = false)
             } else {
                 startGuarded(keptBefore, 0, "the playing item was removed by id")
             }
         }
+        if (wasCurrent && !wasPlaying) unloadRemoved("the paused item was withdrawn")
     }
 
     private suspend fun finish(
@@ -1509,6 +1540,8 @@ internal class TargetDeck(
             canSwitchOff = false,
             powerNote = null,
             captions = TargetCaptions(captionChoice.on, captionChoice.language),
+            anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
+            ranOut = ended,
         ),
         target.id
     )
@@ -1521,7 +1554,14 @@ internal class TargetDeck(
         captionChoice = CaptionChoice(on = saved.captions.on, language = saved.captions.language)
         provenance.restore(saved.entries)
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
-        Diag.log("targets", "${target.id}: restored ${queue.entries.size} item(s), paused at ${queue.currentIndex}")
+        val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
+        if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))
+        ended = saved.ranOut && queue.current != null
+        Diag.log(
+            "targets",
+            "${target.id}: restored ${queue.entries.size} item(s), paused at ${queue.currentIndex} " +
+                "[place=${queue.placeHow} ranOut=$ended]",
+        )
     }
 }
 

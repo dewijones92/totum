@@ -114,6 +114,53 @@ but asked `screen_target()`, which read the real clock, so once 75 minutes had p
 Python 3.14, as the image does, on a push or pull request that touches `tools/crashlog-server/**`, with fastapi and httpx
 installed so no test is skipped.
 
+## 7. Removing the paused item unloads it, and Play starts what followed it
+
+`TargetDeck.remove` and `removeIds` restarted only when the removed item was playing. Removed while paused, the item stayed
+loaded on the TV, the queue's place moved to the item BEFORE it (the anchor), and the next Play started the anchor from 0:
+the previous item replayed. Now a paused current item that is removed (by index, or by id with or without `stopIfCurrent`)
+empties the device through `finish` (player stopped, link handed back, place forgotten), and Play starts the item that
+followed it (`placeToStartFrom`: the place plus one when no item is current, the current one otherwise).
+
+The anchor lived only in memory, so after a Pi restart the place was -1 and Play started from the head of the queue. `save()`
+now writes it (`TargetState.anchor`, encoded only when set, so the phone never sees it) and `restore()` puts it back when the
+item is still queued. Seen red: the removed item was still loaded (`player.stopped` false); after a restart Play started `a`
+where `d` was expected.
+
+## 8. A sound change while paused is applied by the next Play
+
+A sound change on a paused deck was shown and saved but never reached the device: Play only un-paused the old stream. The
+deck now remembers the sound the loaded item was started with (`loadedSound`); a Play whose sound differs restarts the held
+item at the saved place with the new sound, and one whose sound was changed and changed back just resumes. Seen red: no new
+`PlayRequest` after Play (2 requests where 3 were expected).
+
+## 9. Five edge cases from the review of the deck
+
+- **a. A sleep timer "after this item" stops the deck when the item failed (not changed).** `stoppedBySleepTimer` does not
+  look at `failed`. Whether a failed item should count as "the item ended" is a product choice, not a defect I can show
+  red: stopping keeps the promise "do not keep playing after this", skipping to the next item would not. Left as is and put
+  to Dewi.
+- **b. `ended` is persisted.** After a Pi restart a deck whose queue had run out read as loaded and paused, so "After this
+  one" and "End" only queued instead of starting. `save()` writes `TargetState.ranOut` (only when true) and `restore()`
+  reads it back. Seen red: End after a restart played `a` again where `b` was expected.
+- **c. mpv's natural end racing a Jump or Next (fixed).** The Chromecast helper compares the media id of an idle report
+  (`PyCastControl.endsLoaded`) and Kodi, Jellyfin and DLNA share `RendererWatch`, which compares a generation inside its lock
+  before it reports an end. Only `MpvPlayer` checked `process === started` and then acted outside any lock, so a natural
+  exit seen a moment before `launch` replaced the process cleared the NEW process (`process = null`) and reported the old
+  end; the deck then advanced past the item it had just started, and Stop could no longer reach mpv. `launch`, `stop` and the
+  exit thread now share one monitor and the exit thread re-checks inside it. Seen red through a seam (`exitObserved`) that
+  holds the exit thread between its check and the clearing: Stop did not reach the second item's process. Not closed: the
+  deck receives an end asynchronously (`guarded.launch { deck.ended }`), so an end delivered a moment before a start can
+  still be handled after it, and the deck cannot tell whose end it is without every player naming the item.
+- **d. An end during a pending start is ignored.** `endedLocked` started the next item while the waiting start was still
+  pending, and the pending start then started again (a double start, with `startAtMs` ignored by the first). An end that
+  arrives while a start waits is the old item's, so it is logged and ignored. Seen red: 3 starts where 2 were expected.
+- **e. The plays journal does not give a number out twice.** A failed append logged and carried on, and the header's high
+  water mark is rewritten only on a prune or a load, so after a restart `nextSeq` could be a number a phone already held as
+  its cursor and that play was never collected. A failed append now rewrites the whole file (header and all), through the
+  replacing writer. Seen red: the new play was not returned to a phone whose cursor was 2. A crash in the middle of an append
+  is not covered (the header would need to reserve numbers ahead, which changes what a restart numbers next).
+
 ## 10. A reload that has not moved off its start place is a load, not a picture stall
 
 Dewi's report of 8 Dec 2026 (19:39 on the LG): two quick sound changes each reloaded the stream from 129162 ms, the second took

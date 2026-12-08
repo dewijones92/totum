@@ -175,6 +175,8 @@ public data class TargetState(
     val plays: TargetPlays = TargetPlays.ANYTHING,
     val captions: TargetCaptions = TargetCaptions(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val nextStack: TargetNextStack? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val anchor: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val ranOut: Boolean = false,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
