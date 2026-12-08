@@ -128,6 +128,26 @@ class DownloadFilesDoNotCollideTest {
     }
 
     @Test
+    fun `a file outside the download folder is left to the owner check even when another record points at it`() =
+        runTest {
+            val library = temp.newFolder("library")
+            val held = File(library, "film.mkv").apply { writeText("film bytes") }
+            store.put(first, DownloadState.Downloaded(held.absolutePath), audioOnly = false)
+            store.put(second, DownloadState.Downloaded(held.absolutePath), audioOnly = false)
+            val manager = DefaultDownloadManager(
+                temp.root,
+                store,
+                writesItsOwnId,
+                this,
+                mayDelete = { id, _ -> id == first.item.id },
+            )
+
+            manager.delete(first.item.id)
+
+            assertFalse("the owner's delete left the file behind", held.exists())
+        }
+
+    @Test
     fun `an old part-fetched file with no record is cleared by a delete unless another item's record owns it`() =
         runTest {
             val orphan = File(temp.root, legacyName("ep-1")).apply { writeText("half") }

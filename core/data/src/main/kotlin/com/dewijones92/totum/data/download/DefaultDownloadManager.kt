@@ -625,7 +625,8 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun deleteIfOurs(id: MediaItemId, file: File) {
-        if (claimedPaths(except = id).contains(file.absolutePath)) {
+        val inOurFolder = file.absoluteFile.parentFile == downloadDir.absoluteFile
+        if (inOurFolder && claimedPaths(except = id).contains(file.absolutePath)) {
             Diag.warn(
                 "download",
                 "dewidebug ${id.value}: ${file.name} is also the file another item's record points at; " +
