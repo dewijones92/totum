@@ -2,11 +2,21 @@ package com.dewijones92.totum.playback
 
 import android.media.MediaFormat
 import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.MediaExtractorCompat
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -16,6 +26,7 @@ import java.io.IOException
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -98,8 +109,7 @@ class ARealFilmWhoseTracksComeLastTest {
         }
     }
 
-    @Test
-    fun theTotumChainFindsTheVideoAndAudioOfTheRealFilmFromItsHeadAndItsEnd() {
+    private fun withTheReplica(block: (server: Ranged, tailAt: Long) -> Unit) {
         val args = InstrumentationRegistry.getArguments()
         val dir = File(context.cacheDir, "real-late-tracks")
         val head = File(dir, "head.bin")
@@ -108,8 +118,73 @@ class ARealFilmWhoseTracksComeLastTest {
         val tailAt = args.getString("realMkvTailAt")?.toLong()
         assumeTrue("no replica of the real film was pushed", head.exists() && tail.exists() && size != null)
         assumeTrue("no tail position was given", tailAt != null)
+        Ranged(size!!, listOf(0L to head.readBytes(), tailAt!! to tail.readBytes())).use { block(it, tailAt) }
+    }
 
-        Ranged(size!!, listOf(0L to head.readBytes(), tailAt!! to tail.readBytes())).use { server ->
+    private fun tracksExoPlayerPreparesWith(factory: ExtractorsFactory, url: String): Tracks {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val settled = CountDownLatch(1)
+        var player: ExoPlayer? = null
+        var tracks = Tracks.EMPTY
+        instrumentation.runOnMainSync {
+            val built = ExoPlayer.Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(context, factory))
+                .build()
+            built.addListener(
+                object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == Player.STATE_READY) settled.countDown()
+                    }
+
+                    override fun onTracksChanged(newTracks: Tracks) {
+                        if (!newTracks.isEmpty) settled.countDown()
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        android.util.Log.i("dewidebug", "real film: ExoPlayer error ${error.errorCodeName}")
+                        settled.countDown()
+                    }
+                },
+            )
+            built.setMediaItem(MediaItem.fromUri(url))
+            built.prepare()
+            player = built
+        }
+        settled.await(TIMEOUT_S, TimeUnit.SECONDS)
+        instrumentation.runOnMainSync {
+            tracks = player!!.currentTracks
+            player!!.release()
+        }
+        return tracks
+    }
+
+    @Test
+    fun exoPlayerPreparesTheRealFilmWithItsVideoAndAudioGroupsThroughTheTotumChain() {
+        withTheReplica { server, _ ->
+            val tracks = tracksExoPlayerPreparesWith(totumExtractors(), server.url)
+
+            android.util.Log.i(
+                "dewidebug",
+                "real film in ExoPlayer: ${tracks.groups.size} group(s) requests=${server.requests}",
+            )
+            assertTrue("no video group", tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO })
+            assertTrue("no audio group", tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO })
+        }
+    }
+
+    @Test
+    fun exoPlayerPreparesTheRealFilmWithNoGroupsAtAllThroughTheBareChain() {
+        withTheReplica { server, _ ->
+            val tracks = tracksExoPlayerPreparesWith(DefaultExtractorsFactory(), server.url)
+
+            android.util.Log.i("dewidebug", "real film in ExoPlayer, bare chain: ${tracks.groups.size} group(s)")
+            assertEquals(0, tracks.groups.size)
+        }
+    }
+
+    @Test
+    fun theTotumChainFindsTheVideoAndAudioOfTheRealFilmFromItsHeadAndItsEnd() {
+        withTheReplica { server, tailAt ->
             val pool = Executors.newSingleThreadExecutor()
             val mimes = try {
                 pool.submit<List<String>> {
