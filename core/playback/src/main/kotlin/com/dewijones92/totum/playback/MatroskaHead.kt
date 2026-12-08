@@ -7,7 +7,11 @@ internal sealed interface MatroskaHead {
 
     data class Unreadable(val why: String) : MatroskaHead
 
+    data object NeedMore : MatroskaHead
+
     companion object {
+        const val FIRST_WINDOW_BYTES = 4 * 1024
+        const val WINDOW_GROWTH = 4
         const val WINDOW_BYTES = 64 * 1024
         const val ID_EBML = 0x1A45DFA3L
         const val ID_SEGMENT = 0x18538067L
@@ -19,37 +23,49 @@ internal sealed interface MatroskaHead {
         const val ID_TRACKS = 0x1654AE6BL
         const val TRUNCATED = -2L
         const val UNKNOWN_SIZE = -1L
+        private const val NOT_MATROSKA = -3L
 
-        fun read(head: ByteArray, size: Int): MatroskaHead {
+        fun read(head: ByteArray, size: Int, complete: Boolean = true): MatroskaHead {
             val cursor = EbmlCursor(head, size)
-            val segmentStart = segmentStart(cursor) ?: return Unreadable("the head is not an EBML header and a Segment")
+            val segmentStart = segmentStart(cursor)
+            if (segmentStart < 0) return withoutSegment(segmentStart, complete, size)
             var namedTracks = UNKNOWN_SIZE
             while (true) {
                 val at = cursor.pos
                 val id = cursor.id()
-                val length = cursor.length()
-                if (id == TRUNCATED || length == TRUNCATED) {
-                    return Unreadable("no Cluster or Tracks within the first $size bytes")
-                }
-                when (id) {
-                    ID_TRACKS -> return TracksFirst(at.toLong())
-                    ID_CLUSTER -> return late(segmentStart, at.toLong(), namedTracks)
-                    ID_SEEK_HEAD -> namedTracks = maxOf(namedTracks, tracksNamedBy(head, cursor.pos, length, size))
-                }
-                if (length == UNKNOWN_SIZE || length > size - cursor.pos) {
-                    return Unreadable("an element of $length bytes at $at runs past the first $size bytes")
+                if (id == ID_TRACKS) return TracksFirst(at.toLong())
+                if (id == ID_CLUSTER) return late(segmentStart, at.toLong(), namedTracks)
+                val length = if (id == TRUNCATED) TRUNCATED else cursor.length()
+                if (length == TRUNCATED) return needMore(complete, "no Cluster or Tracks within the first $size bytes")
+                if (id == ID_SEEK_HEAD) namedTracks = maxOf(namedTracks, tracksNamedBy(head, cursor.pos, length, size))
+                if (length == UNKNOWN_SIZE) return Unreadable("an element of unknown size at $at")
+                if (length > size - cursor.pos) {
+                    return needMore(complete, "an element of $length bytes at $at runs past the first $size bytes")
                 }
                 cursor.pos += length.toInt()
             }
         }
 
-        private fun segmentStart(cursor: EbmlCursor): Long? {
-            if (cursor.id() != ID_EBML) return null
+        private fun withoutSegment(segmentStart: Long, complete: Boolean, size: Int): MatroskaHead =
+            if (segmentStart == NOT_MATROSKA) {
+                Unreadable("the head is not an EBML header and a Segment")
+            } else {
+                needMore(complete, "the EBML header and Segment run past the first $size bytes")
+            }
+
+        private fun needMore(complete: Boolean, why: String): MatroskaHead = if (complete) Unreadable(why) else NeedMore
+
+        private fun segmentStart(cursor: EbmlCursor): Long {
+            val ebml = cursor.id()
+            if (ebml == TRUNCATED) return TRUNCATED
+            if (ebml != ID_EBML) return NOT_MATROSKA
             val headerLength = cursor.length()
-            if (headerLength < 0 || headerLength > cursor.size - cursor.pos) return null
+            if (headerLength == TRUNCATED || headerLength > cursor.size - cursor.pos) return TRUNCATED
+            if (headerLength < 0) return NOT_MATROSKA
             cursor.pos += headerLength.toInt()
-            if (cursor.id() != ID_SEGMENT || cursor.length() == TRUNCATED) return null
-            return cursor.pos.toLong()
+            val segment = cursor.id()
+            if (segment == TRUNCATED || cursor.length() == TRUNCATED) return TRUNCATED
+            return if (segment == ID_SEGMENT) cursor.pos.toLong() else NOT_MATROSKA
         }
 
         private fun late(segmentStart: Long, clusterAt: Long, namedTracks: Long): MatroskaHead {

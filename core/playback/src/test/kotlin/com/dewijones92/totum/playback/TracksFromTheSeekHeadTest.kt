@@ -149,6 +149,32 @@ class TracksFromTheSeekHeadTest {
         }
     }
 
+    private class PeekCounting(private val source: ExtractorInput) : ExtractorInput by source {
+        private var ahead = 0
+        var extent = 0
+            private set
+
+        override fun peek(target: ByteArray, offset: Int, length: Int): Int {
+            val got = source.peek(target, offset, length)
+            if (got > 0) ahead += got
+            extent = maxOf(extent, ahead)
+            return got
+        }
+
+        override fun resetPeekPosition() {
+            ahead = 0
+            source.resetPeekPosition()
+        }
+    }
+
+    private fun bytesPeekedByTheFirstRead(bytes: ByteArray): Int {
+        val wrapper = TracksFromTheSeekHead(FakeMatroska(cuesAt = 0))
+        wrapper.init(Output())
+        val input = PeekCounting(DefaultExtractorInput(Counting(bytes, 0), 0, bytes.size.toLong()))
+        wrapper.read(input, PositionHolder())
+        return input.extent
+    }
+
     private class Prepared(val output: Output, val bytesRead: Long, val reopenedAt: List<Long>, val ended: Boolean)
 
     private fun prepare(extractor: Extractor, bytes: ByteArray): Prepared {
@@ -252,6 +278,49 @@ class TracksFromTheSeekHeadTest {
     }
 
     @Test
+    fun aTrackListUpFrontIsDecidedFromAFewKilobytesNotTheWholeWindow() {
+        val layout = MkvBytes.layout(Order.TRACKS_FIRST)
+
+        val peeked = bytesPeekedByTheFirstRead(layout.bytes)
+
+        assertTrue("peeked $peeked bytes before reading anything", peeked <= FIRST_WINDOW_BYTES)
+    }
+
+    @Test
+    fun aTrackListAtTheEndIsAlsoDecidedFromAFewKilobytes() {
+        val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED)
+
+        val peeked = bytesPeekedByTheFirstRead(layout.bytes)
+
+        assertTrue("peeked $peeked bytes before reading anything", peeked <= FIRST_WINDOW_BYTES)
+    }
+
+    @Test
+    fun aHeadWithPaddingBeforeTheFirstClusterIsPeekedFurtherOnlyAsFarAsItNeeds() {
+        val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED, voidBytes = PADDING_BYTES)
+
+        val peeked = bytesPeekedByTheFirstRead(layout.bytes)
+        val (prepared, _) = preparedByTheWrapper(layout)
+
+        assertTrue("peeked only $peeked bytes of a ${layout.clusterAt} byte head", peeked >= layout.clusterAt)
+        assertTrue("peeked $peeked bytes", peeked < MatroskaHead.WINDOW_BYTES)
+        assertEquals(layout.tracksAt, prepared.reopenedAt.first())
+        assertEquals(2, prepared.output.tracks.size)
+    }
+
+    @Test
+    fun aHeadThatNeverReachesAClusterIsGivenUpOnAtTheCap() {
+        val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED, voidBytes = MatroskaHead.WINDOW_BYTES * 2)
+
+        val peeked = bytesPeekedByTheFirstRead(layout.bytes)
+        val (prepared, fake) = preparedByTheWrapper(layout)
+
+        assertEquals(MatroskaHead.WINDOW_BYTES, peeked)
+        assertTrue(fake.seeks.isEmpty())
+        assertFalse(prepared.reopenedAt.contains(layout.tracksAt))
+    }
+
+    @Test
     fun aSeekBeforeTheDetourHasFinishedDropsIt() {
         val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED)
         val fake = FakeMatroska(layout.cuesAt)
@@ -268,6 +337,8 @@ class TracksFromTheSeekHeadTest {
     }
 
     private companion object {
+        const val FIRST_WINDOW_BYTES = 4 * 1024
+        const val PADDING_BYTES = 6_000
         const val SIZE_BYTES = 8
         const val SIZE_MASK = 0x00FFFFFFFFFFFFFFL
         const val MAX_READS = 100_000

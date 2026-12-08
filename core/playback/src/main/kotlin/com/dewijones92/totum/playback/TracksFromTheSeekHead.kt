@@ -51,8 +51,8 @@ internal class TracksFromTheSeekHead(inner: Extractor) : DelegatingExtractor(inn
 
     private fun begin(input: ExtractorInput, seekPosition: PositionHolder): Int {
         if (input.position != 0L) return skipDetour("the load began at ${input.position}, not 0", input, seekPosition)
-        val head = peekUpTo(input, headWindow(input))
-        return when (val verdict = MatroskaHead.read(head.first, head.second)) {
+        val (verdict, peeked) = decide(input)
+        return when (verdict) {
             is MatroskaHead.TracksLate -> {
                 clusterAt = verdict.clusterAt
                 tracksAt = verdict.tracksAt
@@ -60,13 +60,27 @@ internal class TracksFromTheSeekHead(inner: Extractor) : DelegatingExtractor(inn
                 Diag.log(
                     "mkv",
                     "dewidebug Tracks come after the first Cluster: cluster at ${verdict.clusterAt}, " +
-                        "Tracks at ${verdict.tracksAt} of ${input.length}; reading the Tracks first",
+                        "Tracks at ${verdict.tracksAt} of ${input.length}; reading the Tracks first " +
+                        "(decided after peeking $peeked bytes)",
                 )
                 head(input, seekPosition)
             }
             is MatroskaHead.TracksFirst ->
-                skipDetour("Tracks at ${verdict.tracksAt} come before the first Cluster", input, seekPosition)
-            is MatroskaHead.Unreadable -> skipDetour(verdict.why, input, seekPosition)
+                skipDetour("Tracks at ${verdict.tracksAt} come before the first Cluster", input, seekPosition, peeked)
+            is MatroskaHead.Unreadable -> skipDetour(verdict.why, input, seekPosition, peeked)
+            MatroskaHead.NeedMore -> skipDetour("the head was never decided", input, seekPosition, peeked)
+        }
+    }
+
+    private fun decide(input: ExtractorInput): Pair<MatroskaHead, Int> {
+        var window = MatroskaHead.FIRST_WINDOW_BYTES
+        while (true) {
+            val asked = headWindow(input, window)
+            val head = peekUpTo(input, asked)
+            val complete = head.second < asked || asked >= MatroskaHead.WINDOW_BYTES || asked.toLong() == input.length
+            val verdict = MatroskaHead.read(head.first, head.second, complete)
+            if (verdict != MatroskaHead.NeedMore) return verdict to head.second
+            window = minOf(window * MatroskaHead.WINDOW_GROWTH, MatroskaHead.WINDOW_BYTES)
         }
     }
 
@@ -123,9 +137,8 @@ internal class TracksFromTheSeekHead(inner: Extractor) : DelegatingExtractor(inn
         return if (length < 0) null else input.position + cursor.pos + length
     }
 
-    private fun headWindow(input: ExtractorInput): Int {
+    private fun headWindow(input: ExtractorInput, window: Int): Int {
         val known = input.length
-        val window = MatroskaHead.WINDOW_BYTES
         return if (known == C.LENGTH_UNSET.toLong()) window else minOf(known, window.toLong()).toInt()
     }
 
@@ -141,9 +154,9 @@ internal class TracksFromTheSeekHead(inner: Extractor) : DelegatingExtractor(inn
         return buffer to read
     }
 
-    private fun skipDetour(why: String, input: ExtractorInput, seekPosition: PositionHolder): Int {
+    private fun skipDetour(why: String, input: ExtractorInput, seekPosition: PositionHolder, peeked: Int = 0): Int {
         phase = Phase.DONE
-        Diag.log("mkv", "dewidebug no Tracks detour: $why")
+        Diag.log("mkv", "dewidebug no Tracks detour: $why (decided after peeking $peeked bytes)")
         return inner.read(input, seekPosition)
     }
 

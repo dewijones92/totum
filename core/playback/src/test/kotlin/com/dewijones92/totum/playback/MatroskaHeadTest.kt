@@ -43,6 +43,42 @@ class MatroskaHeadTest {
     }
 
     @Test
+    fun aHeadCutShortIsNeedMoreWhileMoreBytesMayFollowAndUnreadableOnceTheyCannot() {
+        val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED)
+
+        val whileMoreMayFollow = MatroskaHead.read(layout.bytes, TRUNCATED_HEAD_BYTES, complete = false)
+        val onceTheyCannot = MatroskaHead.read(layout.bytes, TRUNCATED_HEAD_BYTES, complete = true)
+
+        assertEquals(MatroskaHead.NeedMore, whileMoreMayFollow)
+        assertTrue("$onceTheyCannot", onceTheyCannot is MatroskaHead.Unreadable)
+    }
+
+    @Test
+    fun aTrackListIsDecidedTheMomentItsIdIsSeenEvenIfTheRestOfTheHeadIsNotThereYet() {
+        val layout = MkvBytes.layout(Order.TRACKS_FIRST)
+
+        val verdict = MatroskaHead.read(layout.bytes, layout.tracksAt.toInt() + TRACKS_ID_BYTES, complete = false)
+
+        assertEquals(MatroskaHead.TracksFirst(layout.tracksAt), verdict)
+    }
+
+    @Test
+    fun aFirstClusterIsDecidedTheMomentItsIdIsSeen() {
+        val layout = MkvBytes.layout(Order.TRACKS_LAST_NAMED)
+
+        val verdict = MatroskaHead.read(layout.bytes, layout.clusterAt.toInt() + CLUSTER_ID_BYTES, complete = false)
+
+        assertEquals(MatroskaHead.TracksLate(layout.clusterAt, layout.tracksAt), verdict)
+    }
+
+    @Test
+    fun somethingThatIsNotMatroskaIsUnreadableWithoutWaitingForMoreBytes() {
+        val verdict = MatroskaHead.read(ByteArray(WINDOW_OF_ZEROES) { 0x42 }, WINDOW_OF_ZEROES, complete = false)
+
+        assertTrue("$verdict", verdict is MatroskaHead.Unreadable)
+    }
+
+    @Test
     fun somethingThatIsNotMatroskaIsUnreadable() {
         val verdict = MatroskaHead.read(ByteArray(WINDOW_OF_ZEROES), WINDOW_OF_ZEROES)
 
@@ -55,6 +91,8 @@ class MatroskaHeadTest {
     }
 
     private companion object {
+        const val TRACKS_ID_BYTES = 4
+        const val CLUSTER_ID_BYTES = 4
         const val TRUNCATED_HEAD_BYTES = 90
         const val WINDOW_OF_ZEROES = 512
     }

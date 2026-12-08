@@ -44,9 +44,15 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
 
 - **One wrapper in the one chain.** `TracksFromTheSeekHead` wraps every `MatroskaExtractor` that `totumExtractors()` builds, so a
   Jellyfin stream, a torrent stream, a Pi file and a downloaded file all take it (the service's media source factory and the
-  cast audio engine are the only two places the chain is used). It peeks the first 64 KB, reads the EBML header, the Segment and
-  the SeekHead, and decides (`MatroskaHead`): Tracks before the first Cluster (no change), Tracks after it and named by the
-  SeekHead (detour), anything else (no change, logged with the reason).
+  cast audio engine are the only two places the chain is used). It peeks 4 KB first and only grows the window (x4, capped at 64 KB)
+  while `MatroskaHead.read` answers `NeedMore`, i.e. while an element or id it needs runs past the bytes peeked so far. It reads
+  the EBML header, the Segment and the SeekHead, and decides (`MatroskaHead`): Tracks before the first Cluster (no change),
+  Tracks after it and named by the SeekHead (detour), anything else (no change, logged with the reason). The verdict is taken the
+  moment a Tracks or Cluster id is seen, so an ordinary file (SeekHead, Info, Tracks within a few hundred bytes) decides from
+  4 KB and no stream waits for 64 KB before it can start (a low-bitrate Opus/WebM on a weak link can be 10 s of audio in 64 KB).
+  `NeedMore` is kept apart from `Unreadable`: at the cap, at the end of the file or at a short read `read(..., complete = true)`
+  turns a still-missing answer into `Unreadable`. The `no Tracks detour` and `Tracks come after the first Cluster` log lines say
+  how many bytes had been peeked when the verdict was taken.
 - **The detour is three reads.** The head up to the first Cluster (through `BoundedInput`, so the extractor reads the header,
   Segment, SeekHead and Info and stops at the Cluster); the Tracks element the SeekHead names, bounded at its own end, which makes
   `endTracks` fire; then back to the first Cluster, where Media3's own Cues detour and playback carry on as before. Every step
@@ -60,7 +66,8 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
   `PlaybackProblem.NoTrackList` even when `isPlaying` and the position moves. The check line now logs `isPlaying`, whether the
   clock advanced, and whether tracks are readable, and the warning carries the same.
 - **The toast's words** drop "The Pi will repair it when it is filed": true only for files filed after ADR 168, and this film was
-  not. The cast message (`CastFailures.TRACK_LIST_AT_THE_END`) says the same and is left for the next consistency sweep.
+  not. The cast message (`CastFailures.TRACK_LIST_AT_THE_END`) now says the same words as the toast ("this file's track list is
+  at its end, so this phone can't read it").
 
 ## Rejected
 
@@ -72,9 +79,10 @@ served as zeros by a range server on loopback; `ARealFilmWhoseTracksComeLastTest
 
 ## Consequences
 
-- A film filed before 13 November prepares in three ranged requests instead of preparing empty. The first request reads 64 KB
-  for the head window, so a Segment whose first Cluster is further in than that (a large attachment before the first Cluster) is
-  logged as "no Cluster within the first N bytes" and behaves as before.
+- A film filed before 13 November prepares in three ranged requests instead of preparing empty. The first request peeks 4 KB
+  (up to 64 KB for a head with a large element before the first Cluster), so a Segment whose first Cluster is further in than
+  64 KB (a large attachment before the first Cluster) is logged as "an element ... runs past the first N bytes" and behaves as
+  before.
 - Still unreadable: a late-Tracks MKV whose SeekHead does not name its Tracks (`no SeekHead names the Tracks` in the log). Only
   `NoTracksWatch`'s toast helps there. A Pi-side one-off repair of the library's older MKVs would still be worth having.
 - When playback reaches the end of the file the extractor reads the Tracks element a second time; Media3 re-announces the same

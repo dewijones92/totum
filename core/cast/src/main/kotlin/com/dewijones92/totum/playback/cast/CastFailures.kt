@@ -59,7 +59,7 @@ public class CastFailures(
         public const val WINDOW_MS: Long = 60_000L
         private const val MS_PER_S = 1_000L
         public const val TRACK_LIST_AT_THE_END: String =
-            "this file's track list is at its end, so the phone can't read it; the Pi will repair it when it is filed"
+            "this file's track list is at its end, so this phone can't read it"
 
         public fun reasonOf(cause: Throwable): String = when {
             generateSequence(cause) { it.cause }.any { it is NoReadableTracks } -> TRACK_LIST_AT_THE_END

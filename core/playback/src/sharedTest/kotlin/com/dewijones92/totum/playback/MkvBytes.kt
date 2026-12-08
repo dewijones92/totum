@@ -12,6 +12,7 @@ object MkvBytes {
     const val TRACKS = 0x1654AE6BL
     const val CUES = 0x1C53BB6BL
     const val TAGS = 0x1254C367L
+    const val VOID = 0xECL
 
     class Layout(
         val bytes: ByteArray,
@@ -81,15 +82,17 @@ object MkvBytes {
         (if (tracksAt != null) seekEntry(TRACKS, tracksAt) else ByteArray(0)) + seekEntry(CUES, cuesAt),
     )
 
-    fun layout(order: Order, clusters: Int = DEFAULT_CLUSTERS): Layout {
+    fun layout(order: Order, clusters: Int = DEFAULT_CLUSTERS, voidBytes: Int = 0): Layout {
         val clusterBlocks = (0 until clusters).map { cluster(it * CLUSTER_STEP) }
         val clusterRegion = clusterBlocks.sumOf { it.size }
         val info = info()
         val tracks = tracks()
+        val padding = if (voidBytes > 0) element(VOID, ByteArray(voidBytes)) else ByteArray(0)
         val seekHeadLength = seekHead(if (order == Order.TRACKS_LAST_UNNAMED) null else 0, 0).size
         val tracksFirst = order == Order.TRACKS_FIRST
-        val firstCluster = seekHeadLength + info.size + if (tracksFirst) tracks.size else 0
-        val tracksAt = if (tracksFirst) seekHeadLength + info.size else firstCluster + clusterRegion
+        val headLength = seekHeadLength + padding.size + info.size
+        val firstCluster = headLength + if (tracksFirst) tracks.size else 0
+        val tracksAt = if (tracksFirst) headLength else firstCluster + clusterRegion
         val cuesAt = tracksAt + if (tracksFirst) tracks.size + clusterRegion else tracks.size
         val named = when (order) {
             Order.TRACKS_LAST_NAMED -> tracksAt.toLong()
@@ -99,6 +102,7 @@ object MkvBytes {
         }
         val body = ByteArrayOutputStream()
         body.write(seekHead(named, cuesAt.toLong()))
+        body.write(padding)
         body.write(info)
         if (tracksFirst) body.write(tracks)
         clusterBlocks.forEach(body::write)
