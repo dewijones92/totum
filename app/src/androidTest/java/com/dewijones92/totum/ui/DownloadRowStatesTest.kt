@@ -15,8 +15,11 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.library.ActiveDownload
+import com.dewijones92.totum.ui.library.GroupContext
 import com.dewijones92.totum.ui.library.LibraryViewModel
 import com.dewijones92.totum.ui.library.failedSection
+import com.dewijones92.totum.ui.library.foldActive
 import com.dewijones92.totum.ui.library.runningSection
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -72,7 +75,13 @@ class DownloadRowStatesTest {
         composeTestRule.setContent {
             TotumTheme {
                 LazyColumn(modifier = Modifier.testTag("list")) {
-                    runningSection(rows, onCancel = { cancelled += it }, onCancelAll = { cancelledAll++ })
+                    runningSection(
+                        foldActive(rows.map { ActiveDownload.OnPhone(it) }),
+                        GroupContext(),
+                        onCancel = { cancelled += it },
+                        onCancelMany = { cancelled += it },
+                        onCancelAll = { cancelledAll++ },
+                    )
                 }
             }
         }

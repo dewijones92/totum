@@ -153,6 +153,7 @@ internal fun ActionSheet(
                 if (alsoAtHome) R.string.home_delete_both else R.string.download_delete,
                 onDismiss,
             )
+            CancelDownloadAction(extras.item?.id, onDismiss)
             DownloadLockAction(extras.item?.id?.takeIf { onDeleteDownload != null }, onDismiss)
             HomeDownloadActions(extras.item?.id, onDismiss)
             SheetAction(

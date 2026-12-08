@@ -65,6 +65,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoReconciledAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.ReconciledAccountProgress
+import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
 import com.dewijones92.totum.downloads.home.HomeDownloads
@@ -356,6 +357,13 @@ class FakeAppContainer(
             operations,
             NoHomeNotices,
             MainScope(),
+        )
+    }
+    override val downloadCancel: DownloadCancel by lazy {
+        DownloadCancel(
+            downloadManager,
+            homeDownloads,
+            applicationScope
         )
     }
     override val targets: com.dewijones92.totum.targets.TargetsRepository by lazy {

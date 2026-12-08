@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.download.Folded
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -41,45 +41,58 @@ class Sections(
     val onClearFailed: () -> Unit = {},
 )
 
-internal fun LazyListScope.waitingSection(waiting: List<LibraryViewModel.InProgress>, onCancel: (MediaItemId) -> Unit) {
+internal fun LazyListScope.waitingSection(
+    waiting: List<Folded<ActiveDownload>>,
+    groups: GroupContext,
+    onCancel: (MediaItemId) -> Unit,
+    onCancelMany: (Collection<MediaItemId>) -> Unit,
+) {
     if (waiting.isEmpty()) return
-    item { SectionTitle(stringResource(R.string.downloads_waiting_section, waiting.size)) }
-    items(waiting, key = { "waiting-${it.id.value}" }) { entry ->
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
-                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            Column(Modifier.weight(1f)) { DownloadCardHeader(entry.item) }
-            TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
-        }
-    }
+    item { SectionTitle(stringResource(R.string.downloads_waiting_section, waiting.fileCount())) }
+    foldedRows(
+        rows = waiting,
+        section = "waiting",
+        context = groups,
+        keyOf = { it.id.value },
+        group = { group, key -> ActiveGroupCard(group, key, groups, onCancelMany) },
+        row = { entry ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
+                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Column(Modifier.weight(1f)) { DownloadCardHeader(entry.item) }
+                TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
 }
 
 internal fun LazyListScope.inProgressBody(
-    inProgress: List<LibraryViewModel.InProgress>,
-    retrying: List<LibraryViewModel.Failed>,
-    onCancel: (MediaItemId) -> Unit,
-    onCancelAll: () -> Unit,
-    onRetry: (MediaItemId) -> Unit,
+    inProgress: List<ActiveDownload>,
+    retrying: List<RetryRow>,
+    groups: GroupContext,
+    handlers: Handlers,
 ) {
-    val (waiting, running) = inProgress.partition { it.isWaiting() }
-    runningSection(running, onCancel, onCancelAll, onRetry)
-    waitingSection(waiting, onCancel)
-    retryingSection(retrying) { onRetry(it.id) }
+    val (running, waiting) = foldActive(inProgress).partition { it.stillWorking() }
+    runningSection(running, groups, handlers.onCancel, handlers.onCancelMany, handlers.onCancelAll, handlers.onRetry)
+    waitingSection(waiting, groups, handlers.onCancel, handlers.onCancelMany)
+    retryingSection(retrying, groups, handlers.onRetry, handlers.onCancel, handlers.onCancelMany)
 }
 
+@Suppress("LongParameterList")
 internal fun LazyListScope.failedBody(
     stopped: List<LibraryViewModel.Failed>,
     total: Int,
     sections: Sections,
+    groups: GroupContext,
     onRetry: (MediaItemId) -> Unit,
     onDismiss: (MediaItemId) -> Unit,
 ) {
     failedActions(total, sections.onRetryAll, sections.onClearFailed)
-    failedSection(stopped, onRetry, onDismiss)
+    failedSection(stopped, onRetry, onDismiss, groups)
 }
 
 class Handlers(
@@ -87,13 +100,15 @@ class Handlers(
     val onCancelAll: () -> Unit,
     val onRetry: (MediaItemId) -> Unit,
     val onDismiss: (MediaItemId) -> Unit,
+    val onCancelMany: (Collection<MediaItemId>) -> Unit = { ids -> ids.forEach(onCancel) },
 )
 
 @Suppress("LongParameterList")
 internal class ActiveLists(
-    val running: List<LibraryViewModel.InProgress>,
-    val retrying: List<LibraryViewModel.Failed>,
+    val active: List<ActiveDownload>,
+    val retrying: List<RetryRow>,
     val stopped: List<LibraryViewModel.Failed>,
+    val groups: GroupContext,
     val home: HomeSection,
     val progress: SectionView,
     val failed: SectionView,
@@ -109,18 +124,18 @@ internal fun LazyListScope.activeBody(
     when (current) {
         DownloadsSection.IN_PROGRESS -> {
             sectionTools(lists.progress)
-            inProgressBody(lists.running, lists.retrying, handlers.onCancel, handlers.onCancelAll, handlers.onRetry)
+            inProgressBody(lists.active, lists.retrying, lists.groups, handlers)
             if (lists.progress.total == 0) sectionEmpty { stringResource(R.string.downloads_none_running) }
         }
         DownloadsSection.FAILED -> {
             sectionTools(lists.failed)
-            failedBody(lists.stopped, lists.failed.total, sections, handlers.onRetry, handlers.onDismiss)
+            failedBody(lists.stopped, lists.failed.total, sections, lists.groups, handlers.onRetry, handlers.onDismiss)
             if (lists.failed.total == 0) sectionEmpty { stringResource(R.string.downloads_none_failed) }
         }
         DownloadsSection.ON_THE_PHONE -> Unit
         DownloadsSection.AT_HOME -> {
             sectionTools(lists.atHome)
-            homeBody(lists.home)
+            homeBody(lists.home, lists.groups)
             if (lists.atHome.total == 0) sectionEmpty { stringResource(R.string.downloads_none_at_home) }
         }
     }
@@ -173,35 +188,50 @@ internal fun SectionChips(
 }
 
 internal fun LazyListScope.retryingSection(
-    retrying: List<LibraryViewModel.Failed>,
-    onRetryNow: (LibraryViewModel.Failed) -> Unit,
+    retrying: List<RetryRow>,
+    groups: GroupContext,
+    onRetryNow: (MediaItemId) -> Unit,
+    onCancel: (MediaItemId) -> Unit,
+    onCancelMany: (Collection<MediaItemId>) -> Unit,
 ) {
     if (retrying.isEmpty()) return
     item { SectionTitle(stringResource(R.string.downloads_retrying_section, retrying.size)) }
-    items(retrying, key = { "retrying-${it.id.value}" }) { entry ->
-        val plan = entry.retry ?: return@items
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
-                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
-        ) {
-            DownloadCardHeader(entry.item)
-            Text(
-                text = stringResource(
-                    R.string.downloads_retrying_row,
-                    plan.attempt,
-                    plan.of,
-                    clockTime(plan.atMs),
-                    entry.reason
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            TextButton(onClick = { onRetryNow(entry) }) { Text(stringResource(R.string.downloads_retry_now)) }
-        }
-    }
+    foldedRows(
+        list = retrying,
+        section = "retrying",
+        context = groups,
+        keyOf = { it.id.value },
+        titleOf = { it.item.author },
+        onCancelMany = onCancelMany,
+        row = { entry ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rowCard(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large)
+                    .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+            ) {
+                DownloadCardHeader(entry.item)
+                Text(
+                    text = stringResource(
+                        R.string.downloads_retrying_row,
+                        entry.attempt,
+                        entry.of,
+                        clockTime(entry.atMs),
+                        entry.reason
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Row {
+                    TextButton(onClick = { onRetryNow(entry.id) }) {
+                        Text(stringResource(R.string.downloads_retry_now))
+                    }
+                    TextButton(onClick = { onCancel(entry.id) }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        },
+    )
 }
 
 internal fun LazyListScope.failedActions(count: Int, onRetryAll: () -> Unit, onClearFailed: () -> Unit) {

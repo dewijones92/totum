@@ -33,7 +33,10 @@ class TorrentAtHomeTest {
         val running = listOf(
             job("torrent:2db6:1", HomeJobState.DOWNLOADING, bytes = 450)
         ).associateBy { MediaItemId(it.id) }
-        assertEquals(TorrentAtHome.Downloading(45), torrentAtHome("2db6", running, nothingOnPhone))
+        assertEquals(
+            TorrentAtHome.Downloading(45, listOf(MediaItemId("torrent:2db6:1"))),
+            torrentAtHome("2db6", running, nothingOnPhone),
+        )
     }
 
     @Test
@@ -44,7 +47,10 @@ class TorrentAtHomeTest {
             job("torrent:2db6:1", HomeJobState.DOWNLOADING, bytes = 80),
             job("torrent:2db6:2", HomeJobState.DONE),
         ).associateBy { MediaItemId(it.id) }
-        assertEquals(TorrentAtHome.Downloading(8), torrentAtHome("2db6", filmRunning, extras, nothingOnPhone))
+        assertEquals(
+            TorrentAtHome.Downloading(8, listOf(MediaItemId("torrent:2db6:1"))),
+            torrentAtHome("2db6", filmRunning, extras, nothingOnPhone),
+        )
 
         val filmDone = listOf(
             job("torrent:2db6:1", HomeJobState.DONE),
@@ -61,7 +67,23 @@ class TorrentAtHomeTest {
         val retrying = listOf(
             job("torrent:2db6:1", HomeJobState.WAITING).copy(retry = HomeRetry(2, 4, 1)),
         ).associateBy { MediaItemId(it.id) }
-        assertEquals(TorrentAtHome.Downloading(0), torrentAtHome("2db6", retrying, nothingOnPhone))
+        assertEquals(
+            TorrentAtHome.Downloading(0, listOf(MediaItemId("torrent:2db6:1"))),
+            torrentAtHome("2db6", retrying, nothingOnPhone),
+        )
+    }
+
+    @Test
+    fun `a running torrent names every file still running so cancel can stop them all`() {
+        val jobs = listOf(
+            job("torrent:2db6:1", HomeJobState.DOWNLOADING, bytes = 80),
+            job("torrent:2db6:2", HomeJobState.WAITING),
+            job("torrent:ffff:1", HomeJobState.DOWNLOADING),
+        ).associateBy { MediaItemId(it.id) }
+
+        val state = torrentAtHome("2db6", jobs, nothingOnPhone) as TorrentAtHome.Downloading
+
+        assertEquals(listOf(MediaItemId("torrent:2db6:1"), MediaItemId("torrent:2db6:2")), state.running)
     }
 
     @Test

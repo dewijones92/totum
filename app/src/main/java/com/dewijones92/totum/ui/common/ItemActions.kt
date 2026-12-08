@@ -34,6 +34,8 @@ internal interface ItemActions {
         download(item, audioOnly = false)
     }
     fun deleteDownload(id: MediaItemId)
+    fun cancelDownloads(ids: Collection<MediaItemId>, where: String) {}
+    fun cancelDownload(id: MediaItemId, where: String) = cancelDownloads(listOf(id), where)
     fun setPlayed(id: MediaItemId, played: Boolean)
 
     /**

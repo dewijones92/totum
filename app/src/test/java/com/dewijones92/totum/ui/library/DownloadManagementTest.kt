@@ -99,45 +99,6 @@ class DownloadManagementTest {
     }
 
     @Test
-    fun `cancelling a download reaches the manager`() = runTest(dispatcher) {
-        downloads.know(item("ep-1", "An episode"))
-        downloads.setDownloading(MediaItemId("ep-1"), 10, 100)
-        val model = model()
-        backgroundScope.launch { model.inProgress.collect {} }
-        advanceUntilIdle()
-
-        model.cancel(MediaItemId("ep-1"))
-        advanceUntilIdle()
-
-        assertEquals(listOf(MediaItemId("ep-1")), downloads.cancelled)
-    }
-
-    /**
-     * Cancel-all takes a SNAPSHOT rather than iterating the live list.
-     *
-     * Cancelling mutates the very flow being walked, and on a queue that auto-downloads it would
-     * otherwise race the next item starting — cancelling something the person never saw begin.
-     */
-    @Test
-    fun `cancel all stops everything that was running when it was tapped`() = runTest(dispatcher) {
-        listOf("a", "b", "c").forEach {
-            downloads.know(item(it, "Episode $it"))
-            downloads.setDownloading(MediaItemId(it), 1, 100)
-        }
-        val model = model()
-        backgroundScope.launch { model.inProgress.collect {} }
-        advanceUntilIdle()
-
-        model.cancelAll()
-        advanceUntilIdle()
-
-        assertEquals(
-            setOf(MediaItemId("a"), MediaItemId("b"), MediaItemId("c")),
-            downloads.cancelled.toSet(),
-        )
-    }
-
-    @Test
     fun `a failed download is listed with its reason instead of disappearing`() = runTest(dispatcher) {
         downloads.know(item("ep-2", "An episode that did not arrive"))
         downloads.setFailed(MediaItemId("ep-2"), "This video is available to members")

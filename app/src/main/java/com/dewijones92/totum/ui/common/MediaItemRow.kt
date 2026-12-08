@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -392,9 +394,16 @@ private fun TrailingControl(
             onDeleteDownload,
             ask,
             alsoAtHome = homeJobOf(item.id) != null,
+            onCancel = LocalItemActions.current?.let { actions ->
+                {
+                    actions.cancelDownload(item.id, "the row's progress ring")
+                }
+            },
         )
     }
 }
+
+const val ROW_CANCEL_DOWNLOAD_TAG = "row-cancel-download"
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -404,6 +413,7 @@ private fun DownloadControl(
     onDeleteDownload: () -> Unit,
     onAsk: (() -> Unit)?,
     alsoAtHome: Boolean,
+    onCancel: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -422,12 +432,23 @@ private fun DownloadControl(
                 Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.download))
             }
         is DownloadState.Downloading ->
-            CircularProgressIndicator(
-                progress = { state.fraction ?: 0f },
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = modifier
-                    .padding(12.dp)
-                    .size(20.dp),
-            )
+                    .size(DOWNLOAD_TARGET)
+                    .clickable(
+                        enabled = onCancel != null,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.downloads_cancel),
+                        onClick = { onCancel?.invoke() },
+                    )
+                    .testTag(ROW_CANCEL_DOWNLOAD_TAG),
+            ) {
+                CircularProgressIndicator(
+                    progress = { state.fraction ?: 0f },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         is DownloadState.Downloaded ->
             IconButton(onClick = onDeleteDownload, modifier = modifier) {
                 Icon(
