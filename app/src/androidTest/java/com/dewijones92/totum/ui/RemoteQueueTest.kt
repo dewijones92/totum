@@ -179,7 +179,7 @@ class RemoteQueueTest {
     fun aDeviceThatIsAsleepSaysSoInItsHeading() {
         show(tv.copy(playing = false, power = TargetPower.ASLEEP))
 
-        compose.onNodeWithTag(REMOTE_HEADING_TAG).assertTextEquals("⏸️ Paused on LG TV · 💤 Off")
+        compose.onNodeWithTag(REMOTE_HEADING_TAG).assertTextEquals("⏸️ Paused at 2:05 on LG TV · 💤 Off")
     }
 
     @Test

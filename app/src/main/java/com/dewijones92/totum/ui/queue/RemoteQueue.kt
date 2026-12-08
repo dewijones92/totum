@@ -67,11 +67,13 @@ import com.dewijones92.totum.data.targets.isLive
 import com.dewijones92.totum.data.targets.shownLengthMs
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.playback.SeekSteps
+import com.dewijones92.totum.targets.DeviceMarkState
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.TagBadge
+import com.dewijones92.totum.ui.common.deviceStateWords
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.liveTagColor
 import com.dewijones92.totum.ui.common.liveTagLabel
@@ -186,8 +188,8 @@ private fun RemoteNowPlaying(targets: TargetsRepository, state: TargetState, col
 private fun RemoteHeading(targets: TargetsRepository, state: TargetState, colour: Color) {
     val words = when {
         state.current == null -> stringResource(R.string.target_idle, state.target.label)
-        state.playing -> stringResource(R.string.target_now_playing, state.target.label)
-        else -> stringResource(R.string.target_paused, state.target.label)
+        state.playing -> deviceStateWords(DeviceMarkState.PLAYING, state.target.label)
+        else -> deviceStateWords(DeviceMarkState.PAUSED, state.target.label, state.positionMs)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(HEADING_DOT).background(colour, CircleShape))

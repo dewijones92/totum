@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.ui.common.deviceStateWords
 import com.dewijones92.totum.ui.common.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -133,6 +134,30 @@ class DeviceMarksTest {
         assertEquals("⏸️ Paused at 41:10 on Soundbar", speaker.words())
         assertEquals("⏸️ Paused on Soundbar", speaker.copy(positionMs = 0).words())
         assertEquals("📺 Played on LG TV", tv.copy(state = DeviceMarkState.PLAYED).words())
+    }
+
+    @Test
+    fun `the remote heading, the progress strip and the tile use the badge's own words for the same fact`() {
+        val bar = DeviceMark("bar", "🔊 Soundbar", 0, DeviceMarkState.PAUSED, positionMs = 2_470_000)
+
+        DeviceMarkState.entries.forEach { state ->
+            val mark = bar.copy(state = state)
+            assertEquals(mark.words(), deviceStateWords(state, "Soundbar", 2_470_000, playedGlyph = "🔊"))
+        }
+        assertEquals("⏸️ Paused at 2:05 on LG TV", deviceStateWords(DeviceMarkState.PAUSED, "LG TV", 125_000))
+        assertEquals("⏳ Starting on Living room", deviceStateWords(DeviceMarkState.STARTING, "Living room"))
+    }
+
+    @Test
+    fun `no string resource words a device state a second way`() {
+        val resources = java.io.File("src/main/res/values").listFiles { f -> f.extension == "xml" }.orEmpty()
+        val phrases = listOf("Starting on %", "Playing on %", "Paused on %", "Paused at %")
+        resources.forEach { file ->
+            val text = file.readText()
+            phrases.forEach { phrase ->
+                assertTrue("${file.name} words a device state ($phrase): use deviceStateWords", phrase !in text)
+            }
+        }
     }
 
     @Test

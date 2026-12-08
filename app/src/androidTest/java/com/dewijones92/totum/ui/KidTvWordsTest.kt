@@ -32,7 +32,7 @@ class KidTvWordsTest {
     fun readyNamesThePlaylistAndTheTv() = says(KidTvStatus.Ready, "▶️ Peppa on Living room")
 
     @Test
-    fun startingNamesTheTv() = says(KidTvStatus.Starting("Living room", "Peppa"), "⏳ Starting on Living room…")
+    fun startingNamesTheTv() = says(KidTvStatus.Starting("Living room", "Peppa"), "⏳ Starting on Living room")
 
     @Test
     fun onSaysItIsOnAndHowToStopIt() =

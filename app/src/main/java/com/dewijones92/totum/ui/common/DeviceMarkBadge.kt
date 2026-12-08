@@ -52,17 +52,26 @@ internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
     }
 }
 
-fun DeviceMark.words(): String {
-    val name = label.substringAfter(' ', label)
-    return when (state) {
-        DeviceMarkState.STARTING -> "⏳ Starting on $name"
-        DeviceMarkState.PLAYING -> "▶️ Playing on $name"
-        DeviceMarkState.PAUSED -> "⏸️ Paused${pausedPlace()} on $name"
-        DeviceMarkState.PLAYED -> "${label.substringBefore(' ')} Played on $name"
-    }
+fun DeviceMark.words(): String = deviceStateWords(
+    state,
+    label.substringAfter(' ', label),
+    positionMs,
+    playedGlyph = label.substringBefore(' '),
+)
+
+fun deviceStateWords(
+    state: DeviceMarkState,
+    name: String,
+    positionMs: Long = 0,
+    playedGlyph: String = "📺",
+): String = when (state) {
+    DeviceMarkState.STARTING -> "⏳ Starting on $name"
+    DeviceMarkState.PLAYING -> "▶️ Playing on $name"
+    DeviceMarkState.PAUSED -> "⏸️ Paused${pausedPlace(positionMs)} on $name"
+    DeviceMarkState.PLAYED -> "$playedGlyph Played on $name"
 }
 
-private fun DeviceMark.pausedPlace(): String =
+private fun pausedPlace(positionMs: Long): String =
     if (positionMs > 0) " at ${formatClock(positionMs.milliseconds)}" else ""
 
 const val DEVICE_MARK_TAG = "device-mark"

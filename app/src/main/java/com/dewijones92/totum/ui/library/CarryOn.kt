@@ -37,6 +37,7 @@ import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.DeviceMarkBadge
 import com.dewijones92.totum.ui.common.ItemActionSheet
 import com.dewijones92.totum.ui.common.LocalSourceArtwork
 import com.dewijones92.totum.ui.common.MediaThumbnail
@@ -136,6 +137,7 @@ private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
     }
     if (menu) ItemActionSheet(item, onDismiss = { menu = false }, pillar = entry.playable.pillar)
 }

@@ -1507,7 +1507,6 @@
         <item quantity="one">✅ Sent %1$d item to %2$s</item>
         <item quantity="other">✅ Sent %1$d items to %2$s</item>
     </plurals>
-    <string name="ops_starting">⏳ Starting on %1$s…</string>
     <string name="ops_wake_target">⏰ Waking %1$s…</string>
     <string name="ops_start_target_app">🔌 Starting %1$s…</string>
     <plurals name="ops_start_app_done">
@@ -1563,8 +1562,6 @@
     <string name="target_waiting_hint">The home server has not listed it yet.</string>
     <string name="target_empty_headline">📭 Nothing queued on %1$s</string>
     <string name="target_empty_hint">Play, queue or shuffle something while looking at it and it plays there.</string>
-    <string name="target_now_playing">▶️ Playing on %1$s</string>
-    <string name="target_paused">⏸️ Paused on %1$s</string>
     <string name="target_idle">📭 Nothing playing on %1$s</string>
     <string name="target_row_playing">▶️ Playing now</string>
     <string name="target_loops">🔂 Loops</string>

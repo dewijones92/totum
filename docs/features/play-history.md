@@ -52,6 +52,13 @@ entry's device (`HistoryEntry`). The badge on every row and the item page's Devi
 (`▶️ Playing on LG TV`, `⏸️ Paused at 41:10 on Soundbar`, `📺 Played on LG TV`); see
 [pi-plays-everywhere.md](pi-plays-everywhere.md). Backup and restore do not carry the device.
 
+Batch-end (2026-12-08, ADR 220): the badge is also on the Library's Carry on card and the Up next rows, and the mini player
+puts it on its own line under the title so a long mark cannot squeeze the title. The words come from one function,
+`deviceStateWords`, which the remote queue heading, the operations strip and the Kid TV tile also use (so a paused TV reads
+`⏸️ Paused at 2:05 on LG TV` everywhere and a starting one `⏳ Starting on LG TV`, no ellipsis). Rows that still carry no
+badge: pinned rows, the download card header, torrent hit rows, book sections and music collection rows (an ADR 108
+follow-up, not built). Known and unfixed: the remote queue heading says "Paused" for a deck that is still starting.
+
 ## Persistence detail (DRY)
 
 `PlaylistItemColumns` (interface, `:core:database`) is the shared denormalized
