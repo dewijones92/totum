@@ -1,5 +1,9 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.PhoneFiles
+import com.dewijones92.totum.data.targets.PhoneShare
+import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.cast.HomeLanProbe
@@ -27,4 +31,34 @@ class HomeWifiPhoneFiles(
     override suspend fun onHomeWifi(): Boolean? = withContext(Dispatchers.IO) { probe.onHomeLan() }
 
     override suspend fun share(path: String): String? = controller.sharePhoneFile(path)
+}
+
+internal sealed interface Prepared {
+    data class Send(val request: TargetQueueRequest) : Prepared
+    data class Refuse(val reason: String) : Prepared
+}
+
+internal suspend fun PhoneFileSharing.prepared(label: String, request: TargetQueueRequest): Prepared {
+    val files = request.items.count { PhoneFiles.localPathOf(it) != null }
+    if (files == 0) return Prepared.Send(request)
+    val onHomeWifi = onHomeWifi()
+    Diag.log(
+        "targets",
+        "dewidebug $label: $files of ${request.items.size} item(s) are files on this phone; " +
+            "on the home Wi-Fi = ${onHomeWifi ?: "not known (no home address learned yet), so allowed"}",
+    )
+    if (onHomeWifi == false) {
+        Diag.warn("targets", "dewidebug $label: refusing $files phone file(s): this phone is not on the home Wi-Fi")
+        return Prepared.Refuse(PhoneFiles.HOME_WIFI_ONLY)
+    }
+    return when (val shared = PhoneFiles.share(request.items, ::share)) {
+        is PhoneShare.Ready -> {
+            Diag.log("targets", "dewidebug $label: ${shared.shared} phone file(s) shared at a keyed home address")
+            Prepared.Send(request.copy(items = shared.items))
+        }
+        is PhoneShare.Refused -> {
+            Diag.warn("targets", "dewidebug $label: ${shared.itemId} could not be shared; nothing is sent")
+            Prepared.Refuse(shared.reason)
+        }
+    }
 }

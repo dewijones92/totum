@@ -38,6 +38,7 @@ import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -65,10 +66,13 @@ class TargetsRepositoryTest {
         var controlAnswer: HomeAnswer<TargetState>? = null
         var reads = 0
         val readAnswers = ArrayDeque<HomeAnswer<TargetsAnswer>>()
+        val holds = ArrayDeque<CompletableDeferred<Unit>>()
 
         override suspend fun targets(): HomeAnswer<TargetsAnswer> {
             reads++
-            return readAnswers.removeFirstOrNull() ?: answer
+            val mine = readAnswers.removeFirstOrNull() ?: answer
+            holds.removeFirstOrNull()?.await()
+            return mine
         }
 
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> {
@@ -168,6 +172,55 @@ class TargetsRepositoryTest {
         assertNotEquals(painted.getValue("lg-tv"), painted.getValue("bar"))
         assertEquals(TargetColours.PHONE, painted.getValue(TargetColours.PHONE_ID))
         assertEquals(painted, colours.load())
+    }
+
+    @Test
+    fun `an older slow read that arrives after a newer one never overwrites it`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        api.holds += slow
+        api.readAnswers += HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        api.readAnswers += HomeAnswer.Ok(TargetsAnswer(listOf(bar)))
+        scope.launch { repository.refresh("older, slow") }
+
+        repository.refresh("newer, quick")
+        assertEquals(listOf("bar"), repository.targets.value.map { it.target.id })
+        slow.complete(Unit)
+        scope.advanceUntilIdle()
+
+        assertEquals(listOf("bar"), repository.targets.value.map { it.target.id })
+    }
+
+    @Test
+    fun `an older read that failed after a newer one succeeded does not count as a failure`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        api.holds += slow
+        api.readAnswers += HomeAnswer.No("❌ The home server didn't answer")
+        api.readAnswers += HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        scope.launch { repository.refresh("older, slow") }
+
+        repository.refresh("newer, quick")
+        slow.complete(Unit)
+        scope.advanceUntilIdle()
+
+        assertNull(repository.problem.value)
+        assertEquals(listOf("lg-tv"), repository.targets.value.map { it.target.id })
+    }
+
+    @Test
+    fun `a read started before a command and answered after it does not undo the command's answer`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("first")
+        val slow = CompletableDeferred<Unit>()
+        api.holds += slow
+        scope.launch { repository.refresh("slow read, sent before the command") }
+
+        repository.queue("lg-tv", TargetQueueRequest(listOf(item("a").toBackup()), QueueMode.REPLACE))
+        assertTrue(repository.targets.value.first { it.target.id == "lg-tv" }.playing)
+        slow.complete(Unit)
+        scope.advanceUntilIdle()
+
+        assertTrue(repository.targets.value.first { it.target.id == "lg-tv" }.playing)
+        assertEquals(listOf("lg-tv", "bar"), repository.targets.value.map { it.target.id })
     }
 
     @Test
