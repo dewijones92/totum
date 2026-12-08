@@ -1,36 +1,15 @@
 package com.dewijones92.totum.data.targets
 
-import com.dewijones92.totum.common.HttpUrl
-import com.dewijones92.totum.data.backup.toBackup
-import com.dewijones92.totum.domain.MediaItem
-import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.PlayHandle
-import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.SourceId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TargetPlayLogTest {
 
-    private val lg = Target("lg-tv", "LG TV", TargetKind.TV)
+    private val lg = lgTv
 
-    private fun state(item: String?, playing: Boolean, starting: Boolean = false) = TargetState(
-        lg,
-        entries = listOfNotNull(
-            item?.let {
-                TargetEntry(
-                    PlayableItem(
-                        MediaItem(MediaItemId(it), SourceId("c"), "Film $it", publishedAt = null, duration = null),
-                        PlayHandle.Podcast(audioUrl = HttpUrl.of("https://example.com/$it.mp3")),
-                    ).toBackup(),
-                )
-            },
-        ),
-        at = if (item == null) -1 else 0,
-        playing = playing,
-        starting = starting,
-    )
+    private fun state(item: String?, playing: Boolean, starting: Boolean = false) =
+        stateOn(lg, item, playing, starting)
 
     @Test
     fun `an item that starts playing on a device is a play on that device`() {

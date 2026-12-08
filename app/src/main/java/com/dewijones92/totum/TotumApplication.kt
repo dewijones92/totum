@@ -117,12 +117,26 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         container.applicationScope.launch { container.phoneUse.sync("app started") }
         cleanUpAfterAKilledRecording(this, container.applicationScope)
         warmTheEngineSoon()
+        collectThePiPlaysSoon()
         if (warmEngineAfterLaunch) {
             EmbeddedSubtitleWarmer(
                 this,
                 container.downloadManager,
                 container.applicationScope
             ).start(SUBTITLE_WARM_DELAY_MS)
+        }
+    }
+
+    private fun collectThePiPlaysSoon() {
+        if (!warmEngineAfterLaunch) {
+            Diag.log("history", "dewidebug history: not collecting Pi plays on opening: under instrumentation")
+            return
+        }
+        container.applicationScope.launch {
+            delay(PI_PLAYS_DELAY_MS)
+            runCatching { container.targets.collectPlays("app opened") }.onFailure { failure ->
+                Diag.warn("history", "dewidebug history: collecting Pi plays on opening failed", failure)
+            }
         }
     }
 
@@ -145,6 +159,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         private const val ENGINE_WARM_DELAY_MS = 10_000L
         private const val SUBTITLE_WARM_DELAY_MS = 30_000L
         private const val UPLOADS_CHECK_DELAY_MS = 20_000L
+        private const val PI_PLAYS_DELAY_MS = 3_000L
         private val UPDATE_CHECK_INTERVAL = 30.minutes
     }
 

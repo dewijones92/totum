@@ -6,6 +6,7 @@ import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
@@ -31,6 +32,7 @@ internal class TargetRoutes(
                     OK,
                     TargetsJson.encodeToString(TargetsAnswer.serializer(), TargetsAnswer(decks.all(), browserAddress()))
                 )
+            method == "GET" && path == "/targets/plays" -> plays(exchange)
             method != "POST" -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
             path == "/targets/queue" -> withDeck(exchange, TargetQueueRequest.serializer()) { deck, request ->
                 val began = System.currentTimeMillis()
@@ -53,8 +55,25 @@ internal class TargetRoutes(
                     is EnqueueResult.Refused -> throw Refusal(result.why)
                 }
             }
-            else -> withDeck(exchange, TargetControl.serializer()) { deck, control -> deck.control(control) }
+            path == "/targets/control" ->
+                withDeck(exchange, TargetControl.serializer()) { deck, control -> deck.control(control) }
+            else -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
         }
+    }
+
+    private fun plays(exchange: HttpExchange) {
+        val asked = exchange.query("after")
+        val after = asked?.toLongOrNull()
+        if (asked != null && after == null) {
+            Diag.warn("targets", "dewidebug plays journal: ?after=${asked.take(LOGGED)} is not a number")
+            return exchange.reply(BAD_REQUEST, """{"error":"after must be a whole number"}""")
+        }
+        val answer = decks.playsAfter(after)
+        if (answer == null) {
+            Diag.warn("targets", "dewidebug plays journal: asked for, but this server keeps none")
+            return exchange.reply(NOT_FOUND, """{"error":"no such route: GET /targets/plays"}""")
+        }
+        exchange.reply(OK, TargetsJson.encodeToString(TargetPlaysAnswer.serializer(), answer))
     }
 
     private suspend fun <T> withDeck(
@@ -70,7 +89,9 @@ internal class TargetRoutes(
         }
         val deck = decks.deck(id) ?: return exchange.reply(NOT_FOUND, """{"error":"❌ No target $id"}""")
         try {
-            exchange.reply(OK, TargetsJson.encodeToString(TargetState.serializer(), act(deck, body)))
+            val answered = act(deck, body)
+            decks.noteAnswered(answered)
+            exchange.reply(OK, TargetsJson.encodeToString(TargetState.serializer(), answered))
         } catch (stale: StaleEdit) {
             exchange.reply(
                 CONFLICT,
@@ -96,6 +117,6 @@ internal class TargetRoutes(
         const val LOGGED = 300
         const val GRACE_MS = 1_500L
         const val OLD_PHONE_WAIT_MS = 55_000L
-        val PATHS = setOf("/targets", "/targets/queue", "/targets/control")
+        val PATHS = setOf("/targets", "/targets/queue", "/targets/control", "/targets/plays")
     }
 }

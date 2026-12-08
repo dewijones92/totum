@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,8 @@ internal class TargetDecks(
     private val clock: () -> Long = System::currentTimeMillis,
     private val warmDecks: Boolean = false,
     private val keepAwakeEveryMs: Long = KEEP_AWAKE_EVERY_MS,
+    private val plays: PlayJournalKeeper? = null,
+    private val playLookEveryMs: Long = PLAY_LOOK_EVERY_MS,
 ) {
     private val guarded = scope.guarded("targets", "a target callback")
     private val decks = ConcurrentHashMap<String, TargetDeck>()
@@ -74,6 +77,28 @@ internal class TargetDecks(
             }
         }
     }
+
+    init {
+        val journal = plays
+        if (journal != null) {
+            scope.launch {
+                while (true) {
+                    delay(playLookEveryMs)
+                    runCatching { journal.noteWholeRead(decks.values.map { it.state() }, "the Pi looking on its own") }
+                        .onFailure { e ->
+                            if (e is CancellationException) throw e
+                            Diag.warn("targets", "dewidebug plays journal: looking at the decks failed", e)
+                        }
+                }
+            }
+        }
+    }
+
+    fun noteAnswered(state: TargetState) {
+        plays?.noteOne(state)
+    }
+
+    fun playsAfter(after: Long?): TargetPlaysAnswer? = plays?.answer(after)
 
     fun saveOnShutdown(): Thread = Thread(
         { runBlocking { withTimeoutOrNull(SHUTDOWN_SAVE_MS) { saveAll("the JVM is shutting down") } } },
@@ -172,6 +197,7 @@ internal class TargetDecks(
         const val REPORT_EVERY_MS = 30_000L
         const val WATCH_EVERY_MS = 5_000L
         const val KEEP_AWAKE_EVERY_MS = 10_000L
+        const val PLAY_LOOK_EVERY_MS = 2_000L
         const val SHUTDOWN_SAVE_MS = 8_000L
     }
 }

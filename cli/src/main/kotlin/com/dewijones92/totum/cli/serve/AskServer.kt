@@ -32,6 +32,7 @@ import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
 import com.dewijones92.totum.cli.serve.speakers.SpeakerSource
 import com.dewijones92.totum.cli.serve.speakers.SystemShell
+import com.dewijones92.totum.cli.serve.targets.PlayJournalKeeper
 import com.dewijones92.totum.cli.serve.targets.SoundFiles
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetRoutes
@@ -298,6 +299,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         YouTubeProgress(home.watchHistory, home::signedInToYouTube),
         ownerId = home::youTubeOwnerId,
         warmDecks = keepAwake.any,
+        plays = PlayJournalKeeper.open(File(targetsDir, "plays.jsonl")),
     )
     targets.saveOnShutdown()
     browsers.onEvicted = { screenId -> targets.forget(BrowserSource.idOf(screenId)) }

@@ -359,6 +359,7 @@ import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
 import com.dewijones92.totum.targets.HomeWifiPhoneFiles
+import com.dewijones92.totum.targets.PrefsPlayCursor
 import com.dewijones92.totum.targets.PrefsPlayOn
 import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
@@ -1079,7 +1080,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
             phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
-            playLog = { item, on -> playHistoryStore.record(item, on) },
+            playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
+            playCursor = PrefsPlayCursor(context, appPreferences.settings.value.homeServerBase),
         )
     }
 

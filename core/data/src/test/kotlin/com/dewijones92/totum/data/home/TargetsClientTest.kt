@@ -115,6 +115,50 @@ class TargetsClientTest {
     }
 
     @Test
+    fun `the play log is a GET with the token and the cursor, and answers with its epoch and plays`() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """{"epoch":"e1","latest":7,"plays":[{"seq":7,"targetId":"lg-tv","label":"📺 LG TV",""" +
+                    """"item":{"itemId":"abc","sourceId":"src","title":"Bluey","contentKind":"STANDARD",""" +
+                    """"playbackType":"AUDIO"},"atMs":1234}]}""",
+            ).build(),
+        )
+        server.enqueue(MockResponse.Builder().code(200).body("""{"epoch":"e1","latest":7}""").build())
+
+        val after = client().plays(6) as HomeAnswer.Ok
+        val head = client().plays(null) as HomeAnswer.Ok
+
+        val sent = server.takeRequest()
+        assertEquals("GET", sent.method)
+        assertEquals("/fetch/targets/plays", sent.url.encodedPath)
+        assertEquals("6", sent.url.queryParameter("after"))
+        assertEquals("device", sent.headers[HomeServerAuth.HEADER])
+        assertEquals("e1", after.value.epoch)
+        assertEquals(7L, after.value.latest)
+        assertEquals(listOf(7L), after.value.plays.map { it.seq })
+        assertEquals("📺 LG TV", after.value.plays.single().label)
+        assertEquals(null, server.takeRequest().url.queryParameter("after"))
+        assertEquals(emptyList<Long>(), head.value.plays.map { it.seq })
+    }
+
+    @Test
+    fun `an older Pi with no play log answers 404 and the client says so`() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(404).body("""{"error":"no such route: GET /targets/plays"}""").build()
+        )
+
+        val answer = client().plays(3) as HomeAnswer.No
+
+        assertEquals(TargetsClient.NOT_FOUND, answer.httpCode)
+    }
+
+    @Test
+    fun `with no token the play log is not asked for`() = runTest {
+        assertEquals(HomeAnswer.No(HomePiCall.NOT_SIGNED_IN), client(token = " ").plays(1))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `with no token nothing is sent to any of the three`() = runTest {
         val signedOut = client(token = " ")
 

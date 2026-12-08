@@ -233,3 +233,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 221 | [The PC screen page is served under the relay's session path, so the home server's tokenless route reaches it](0221-the-pc-screen-page-is-served-under-the-relays-session-path.md) | Accepted |
 | 222 | [The Exsurge clock is a plain timer unless the step-aware clock is switched on](0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md) | Accepted |
 | 223 | [An MKV whose Tracks come last is read from the SeekHead in the one extractor chain, and an empty track list is told even while the clock runs](0223-an-mkv-whose-tracks-come-last-is-read-from-the-seekhead-in-the-one-extractor-chain.md) | Accepted |
+| 224 | [The Pi keeps the play log of its targets and the phone collects it into History](0224-the-pi-keeps-the-play-log-and-the-phone-collects-it-into-history.md) | Accepted |

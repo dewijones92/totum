@@ -8,8 +8,11 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
+import com.dewijones92.totum.data.targets.InMemoryPlayCursor
 import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.PhoneShare
+import com.dewijones92.totum.data.targets.PiPlayCollector
+import com.dewijones92.totum.data.targets.PlayCursorStore
 import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.QueueMode
@@ -65,12 +68,24 @@ class TargetsRepository(
     private val handOver: (PlayableItem) -> HandedResolve? = { null },
     private val phoneFiles: PhoneFileSharing = PhoneFileSharing.NONE,
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
-    playLog: suspend (PlayableItem, PlayedOn) -> Unit = { _, _ -> },
+    playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
+    playCursor: PlayCursorStore = InMemoryPlayCursor(),
 ) : QueueDestination {
 
     val available: Boolean get() = client != null
 
-    private val recorder = TargetPlayRecorder(scope, playLog)
+    private val collector = client?.let { api ->
+        PiPlayCollector(api::plays, playCursor, playLog, nowMs)
+    }
+
+    private val recorder = TargetPlayRecorder(
+        scope,
+        { item, on -> playLog(item, on, null) }
+    ) { collector?.piHoldsLog != true }
+
+    suspend fun collectPlays(why: String) {
+        collector?.collect(why)
+    }
 
     private val live = MutableStateFlow<List<TargetState>>(emptyList())
     val targets: StateFlow<List<TargetState>> = live.asStateFlow()
@@ -204,6 +219,7 @@ class TargetsRepository(
                 noteOutage()
                 if (troubleFromRead) trouble.value = null
                 live.value = answer.value.targets
+                collector?.collect(why)
                 recorder.noteWholeRead(answer.value.targets, why)
                 listedAny.value = answer.value.targets.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
@@ -680,6 +696,7 @@ class TargetsRepository(
             }
         }
         recorder.noteOne(state)
+        collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
         paint(live.value.map { it.target })
     }
 

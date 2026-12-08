@@ -234,8 +234,11 @@ LG TV`, `⏳ Starting on LG TV`, `⏸️ Paused at 41:10 on Soundbar` (a device'
 live or nearly finished), and, once it has been played, `📺 Played on LG TV` from the history (a phone play says `📱 Played
 on This phone`). `TargetPlacement.itemsOnDevices` (`:core:data`) decides what is on which device, `DeviceMarkRules.marks`
 (app) ranks playing, starting, paused, played, and `deviceStateWords` (through `DeviceMark.words()`) is the one place the words are made, the remote queue heading and the starting rows included. The phone
-records a Pi target's play into History when a read or a queue answer first shows an item playing there (`TargetPlayLog`
-in `TargetsRepository`; the first read after launch only learns what is already playing). See
+gets a Pi target's plays into History from the Pi's own play log (ADR 224): `PlayJournalKeeper` in `TargetDecks` applies
+`TargetPlayLog.seen` to a 2-second look at the held decks and to every `/targets/queue` and `/targets/control` answer, keeps
+500 plays or 30 days in `home/.totum/targets/plays.jsonl`, and serves `GET /targets/plays?after=<seq>` (also on the 8772
+loopback listener); `PiPlayCollector` in `TargetsRepository` reads it. An older Pi (404) keeps the ADR 220 behaviour, where
+the phone records an item it reads playing (the first read after launch only learns what is already playing). See
 [play-history.md](play-history.md).
 
 ## Browsers (ADR 170)
@@ -345,6 +348,9 @@ instrumented `PlayOnPickerTest` and `DeviceColourSurfacesTest`.
 
 ADR 220: `TargetPlacementTest`, `TargetPlayLogTest` (core/data), `DeviceMarksTest`, `TargetsRepositoryTest`, `ItemFactsTest`,
 `FeatureDiagnosticsTest` (app), instrumented `RoomUndoTest` (the device column).
+
+ADR 224: `TargetPlayTrackerTest`, `TargetPlayJournalTest`, `PiPlayCollectorTest`, `TargetsClientTest` (core/data),
+`PlayJournalKeeperTest`, `TargetPlaysRouteTest`, `TargetRoutesTest` (cli), `PiPlaysInHistoryTest` (app).
 
 ADR 177: `SteppedPowerWolTest`, `KodiStartTest`, `KodiStartThenPlayTest`, `DevicePowersTest`, `WebOsTvTest`, `PinnedTrustTest`, `WebOsPairingTest`, `TargetDeckPowerOffTest`, `CommandParsingTest`, `PlayOnTest`, `TargetsRepositoryTest`; stand-ins `FakeSsapServer` and `FakeAdb`. Added 2026-11-28 after the real-device run: `SteppedPowerDeferredStepTest`, `ShownOnStepTest`, `CecNudgeTest`, `KodiUnreachableWordsTest`, `TargetDeckVolumeRefusalTest`, and the flapping-check, evidence and CEC tests in `DevicePowersTest`.
 

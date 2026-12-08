@@ -2,6 +2,7 @@ package com.dewijones92.totum.database
 
 import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.history.PlayTimes
 import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.Flow
@@ -21,8 +22,10 @@ public class RoomPlayHistoryStore(
         rows.mapNotNull { row -> row.playedOn()?.let { row.itemId to it } }.toMap()
     }
 
-    override suspend fun record(item: PlayableItem, on: PlayedOn?) {
-        dao.upsert(entityOf(item, on, System.currentTimeMillis()))
+    override suspend fun record(item: PlayableItem, on: PlayedOn?, atMs: Long?) {
+        val existing = atMs?.let { dao.playedAt(item.item.id.value) }
+        val playedAt = PlayTimes.stamp(item.item.id.value, existing, atMs, System.currentTimeMillis()) ?: return
+        dao.upsert(entityOf(item, on, playedAt))
         dao.trim(limit)
     }
 
