@@ -45,6 +45,7 @@ public data class ExsurgeSettings(
     val flatNudge: Boolean = true,
     val flatNudgeMinutes: Int = 1,
     val remindAtEpochMs: Long? = null,
+    val stepAwareClock: Boolean = false,
 ) {
     internal fun fromBeforeRouteVersion(): ExsurgeSettings =
         if (destinationRoute.trim() == LEGACY_PRACTICE_ROUTE) {
@@ -74,6 +75,8 @@ public data class ExsurgeSettings(
         flatNudgeMinutes = flatNudgeMinutes.coerceIn(FLAT_NUDGE_RANGE),
     )
 
+    public val clockMode: String get() = if (stepAwareClock) CLOCK_MODE_STEP_AWARE else CLOCK_MODE_PLAIN
+
     public val sitting: Duration get() = Duration.ofMinutes(sittingMinutes.toLong())
     public val snooze: Duration get() = Duration.ofMinutes(snoozeMinutes.toLong())
     public val callInterval: Duration get() = Duration.ofSeconds(callIntervalSeconds.toLong())
@@ -93,6 +96,8 @@ public data class ExsurgeSettings(
     public fun activeEndAfter(at: Instant, zone: ZoneId): Instant = window.endAfter(at, zone)
 
     public companion object {
+        public const val CLOCK_MODE_PLAIN: String = "plain timer"
+        public const val CLOCK_MODE_STEP_AWARE: String = "step-aware clock"
         public const val DESTINATION_ROUTE_VERSION: Int = 2
         internal const val DESTINATION_ROUTE_VERSION_KEY: String = "destinationRouteVersion"
         public val WEEKDAYS: Set<DayOfWeek> = DayOfWeek.entries.filter { it <= DayOfWeek.FRIDAY }.toSet()

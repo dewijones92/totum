@@ -22,11 +22,13 @@ public val WALKING_SHOWN_FOR: Duration = Duration.ofMinutes(2)
 public fun ExsurgeState.walkingAt(at: Instant): Boolean =
     this is Sitting && walkedAt?.let { !at.isBefore(it) && Duration.between(it, at) < WALKING_SHOWN_FOR } == true
 
-public fun moodOf(state: ExsurgeState, at: Instant): Mood = when (state) {
+private fun ExsurgeState.walkShownAt(at: Instant, stepAware: Boolean): Boolean = stepAware && walkingAt(at)
+
+public fun moodOf(state: ExsurgeState, at: Instant, stepAware: Boolean): Mood = when (state) {
     Off, is Paused -> Mood.WEEPING
     is Dormant -> Mood.SLEEPING
     is Sitting -> when {
-        state.walkingAt(at) -> Mood.CHEERING
+        state.walkShownAt(at, stepAware) -> Mood.CHEERING
         state.after == OutcomeKind.COMPLETED && Duration.between(state.since, at) < FREEING_FOR -> Mood.FREEING
         state.after == OutcomeKind.SKIPPED || state.after == OutcomeKind.MISSED -> Mood.WOUNDED
         else -> Mood.CONTENT
@@ -69,7 +71,7 @@ public fun bannerLineOf(
         is Sitting -> {
             val summonsAt = (state.since + state.length(settings))
                 .takeIf { state.oneOff || it.isBefore(settings.activeEndAfter(state.since, context.zone)) }
-            if (state.walkingAt(at)) {
+            if (state.walkShownAt(at, settings.stepAwareClock)) {
                 BannerLine.Walking(
                     summonsAt = summonsAt,
                     resetAgo = state.walkedAt?.let { Duration.between(it, at) } ?: Duration.ZERO,

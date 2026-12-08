@@ -55,10 +55,22 @@ class ExsurgeStatusCardTest {
     fun walkingSaysTheTimerWasResetAndHowFarTheSteadyWalkHasGot() {
         val reset = tenAm.plusSeconds(600)
         val walking = view(ExsurgeState.Sitting(reset, walkedAt = reset), minutesLater = 10)
-            .copy(at = reset.plusSeconds(40), steadyMinutes = 3)
+            .copy(settings = settings.copy(stepAwareClock = true), at = reset.plusSeconds(40), steadyMinutes = 3)
         showsWhatTheBannerShows(walking)
         compose.onNodeWithTag("exsurge-status-title").assertTextEquals("🚶 Walking · timer reset 40 s ago")
         compose.onNodeWithTag("exsurge-countdown").assertTextEquals("3/5")
+    }
+
+    @Test
+    fun aPlainTimerNeverSaysWalkingAndKeepsItsCountdown() {
+        val reset = tenAm.plusSeconds(600)
+        val plain = view(ExsurgeState.Sitting(reset, walkedAt = reset), minutesLater = 10)
+            .copy(at = reset.plusSeconds(40), steadyMinutes = 3)
+        assertEquals(false, plain.settings.stepAwareClock)
+        showsWhatTheBannerShows(plain)
+        val (title, _, _) = BannerText(context).describe(plain)
+        assertEquals(false, title.contains("Walking"))
+        compose.onNodeWithTag("exsurge-status-title").assertTextEquals(title)
     }
 
     @Test

@@ -2,12 +2,13 @@
 title: Exsurge lengths are sliders at the summons, a walk says it is a walk, and five steady minutes of walking finish a break
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # 181. Exsurge: lengths are sliders at the summons, a walk says it is a walk, and five steady minutes finish a break
 
-- Status: Accepted
+- Status: Accepted (sections 2 and 3, the walk reset, the walking banner and the steady-walk credit, apply only while the
+  step-aware clock is switched on; the default is a plain timer, [ADR 222](0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md))
 - Date: 2026-11-20
 
 ## Context

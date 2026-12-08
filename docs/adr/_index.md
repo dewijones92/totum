@@ -230,3 +230,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 219 | [Downloads show what the Pi is doing, fold one torrent into one row, and cancel from every place a running download is shown](0219-downloads-show-what-the-pi-is-doing-fold-one-torrent-into-one-row-and-cancel-from-every-place-a-running-download-is-shown.md) | Accepted |
 | 220 | [History and every row say which device an item was played on, or is in progress on](0220-history-and-every-row-say-which-device-an-item-was-played-on-or-is-in-progress-on.md) | Accepted |
 | 221 | [The PC screen page is served under the relay's session path, so the home server's tokenless route reaches it](0221-the-pc-screen-page-is-served-under-the-relays-session-path.md) | Accepted |
+| 222 | [The Exsurge clock is a plain timer unless the step-aware clock is switched on](0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md) | Accepted |
