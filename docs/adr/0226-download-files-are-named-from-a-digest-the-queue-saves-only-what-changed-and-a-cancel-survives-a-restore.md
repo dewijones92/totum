@@ -57,7 +57,10 @@ updated: 2026-12-08
   - **A file another item's record points at is never deleted.** Two ids that already shared an old file (the latent
     state) both have a record naming it; `deleteIfOurs` and the leftover sweep check the other records' paths first, so
     deleting one item keeps the file the other still plays from. The record goes, the file stays, and a `dewidebug` line
-    says why.
+    says why. This holds only for files in the download folder: a record that points outside it (the Pi's library files,
+    ADR 111) is decided by the `mayDelete` owner check alone, because the first version of this guard also protected
+    those and left a torrent's file on disk after its job was deleted while a Jellyfin pointer named the same path
+    (`HomeJellyfinDedupeTest`, found by the full gate; `DownloadFilesDoNotCollideTest` now pins it).
   - **A leftover with no record is still cleared.** A delete or cancel sweeps the item's four possible names (digest and
     old, file and upgrade file) with their `.part` and work folders, minus any a record holds.
 - A download interrupted by the app dying *across the update* restarts from zero once, because its partial file sits under
@@ -125,6 +128,16 @@ updated: 2026-12-08
 ### 5. A job releases only its own claim
 
 - The completion handler uses `running.remove(media.id, job)`, which removes the entry only while it still holds this job.
+
+### 6. Found and verified, not fixed: a hand tap can take an automatic mark
+
+- `markAutomatic`/`markWifiOnly` leave a mark in `DefaultDownloadManager.marked` that the next `start` for that id removes,
+  whoever called. The four automatic callers mark and then `download` as two steps, and `start` first awaits `store.get`, so
+  a hand tap that reaches the lock inside that window is recorded as `WIFI_ONLY` or `AUTOMATIC`.
+- `AHandTapKeepsItsOwnOriginTest` reproduces it (`expected:<HAND> but was:<WIFI_ONLY>`, seen red) and is `@Ignore`d so the
+  suite stays green; [the todo](../todos/a-hand-tap-can-take-an-automatic-mark.md) holds the fix design (the origin travels
+  as a coroutine-context element and `markX` goes away), which touches the four callers and about ten tests and so waits for
+  Dewi's go.
 
 ## Consequences
 
