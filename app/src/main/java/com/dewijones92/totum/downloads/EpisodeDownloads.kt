@@ -22,7 +22,6 @@ import com.dewijones92.totum.settings.DownloadPlace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class EpisodeDownloads(
     private val downloads: DownloadManager,
@@ -38,6 +36,7 @@ class EpisodeDownloads(
     private val operations: Operations? = null,
     private val home: HomeDownloads? = null,
     private val pausedNote: (Int) -> String? = { null },
+    private val cancel: DownloadCancel = DownloadCancel(downloads, home, scope),
 ) {
     val homeAvailable: Boolean get() = home?.available == true
 
@@ -126,12 +125,8 @@ class EpisodeDownloads(
             Diag.log(TAG, "episode batch settled: $done downloaded, $failed failed, of ${ids.size}")
             return if (done == 0) OperationEnd.Nothing else OperationEnd.Done(done, partial = failed > 0)
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) {
-                val states = downloads.observeDownloads().first()
-                val stopping = ids.filter { states[it] is DownloadState.Downloading }
-                Diag.log(TAG, "episode batch cancelled from the strip: stopping ${stopping.size} still downloading")
-                stopping.forEach { downloads.cancel(it) }
-            }
+            Diag.log(TAG, "episode batch cancelled from the strip: stopping what is still running of ${ids.size}")
+            cancel.cancel(ids, "the strip's cancel of an episode batch")
             throw cancelled
         }
     }

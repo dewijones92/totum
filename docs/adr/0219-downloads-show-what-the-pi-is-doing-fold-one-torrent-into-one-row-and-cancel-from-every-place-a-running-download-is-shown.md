@@ -35,6 +35,11 @@ busy (WAITING or DOWNLOADING) and not retrying, minus any item the phone is alre
 flight (DONE and FAILED jobs); a busy job is never in both lists. Pi rows are marked with the 🏠 Pi place word and carry the Pi's own
 byte progress. `HomeJob.inFlight` (`busy || retrying`) is the single definition.
 
+An item is one row: `runningDownloads(inProgress, failed, home)` is the one function that builds the In progress and Retrying
+lists, called by the Downloads page and by the hub summary, and it gives each id to the first list that claims it, in this order:
+the phone's own in-progress row, the phone's retrying row, then the Pi's (running or retrying). So an item the phone is
+downloading and the Pi is retrying, or the reverse, shows once and counts once in `runningCount`.
+
 The Library hub summary (`downloadsSummary`) counts the same lists, so "running" there equals the page's In progress count, and a
 phone download that is retrying counts as running, not failed (it has a retry plan). This changes the hub's number: before, a
 retrying phone row was counted as failed on the hub and as retrying on the page.
@@ -58,8 +63,16 @@ in another.
 `DownloadCancel` (`downloads/DownloadCancel.kt`, `AppContainer.downloadCancel`) is the only caller of the existing cancel paths:
 `DownloadManager.cancel` for the phone and the new `HomeDownloads.cancelRunning` for the Pi. `cancelRunning` cancels only jobs that are
 busy, because `HomeDownloads.cancel` also deletes a DONE job at home and a Cancel must never delete a finished copy. A group cancels
-the snapshot of the ids it shows. The policy layer (auto-download, remembered cancel) is untouched. UI code reaches it through
-`ItemActions.cancelDownloads` / `cancelDownload`, notifications through `DownloadCancelReceiver`.
+the snapshot of the ids it shows. A cancel that stops a busy Pi job is remembered like a phone cancel
+([ADR 218](0218-a-cancel-is-remembered-and-a-film-the-pi-keeps-is-never-fetched-by-the-queue.md)): `cancelRunning` records it, so
+every route to it (including the strip's own Cancel of a Pi job, which now goes through `cancelRunning` rather than the delete-capable
+`HomeDownloads.cancel`) behaves the same. UI code reaches it through `ItemActions.cancelDownloads` / `cancelDownload`,
+notifications through `DownloadCancelReceiver`.
+
+`cancelEverything(where, scope)` takes a scope: `EVERYTHING` (phone and Pi, used by the Downloads page's Cancel all) or `PHONE_ONLY`
+(used by the phone notifications' Cancel all, which only ever listed phone downloads, so it must not stop Pi jobs the notice never
+showed). The scope is logged. A group cancel logs one summary line from the download manager (how many were running, how many had
+nothing running) instead of one "nothing was running" line per member (`DownloadManager.cancelAll`).
 
 Where a running download is shown, and what Cancel does there:
 
@@ -69,13 +82,13 @@ Where a running download is shown, and what Cancel does there:
 | Downloads page, waiting rows | already had one |
 | Downloads page, retrying rows | new |
 | Downloads page, a group card | new: cancels every file shown in the group |
-| Downloads page, "On the Pi" section | DONE jobs only (remove); busy jobs moved to In progress |
-| Operations strip | already had Cancel and Cancel all; unchanged |
+| Downloads page, "On the Pi" section | DONE and FAILED jobs are removed at home; a row that has become busy is stopped through `DownloadCancel` ("a Pi row on the Downloads page", `HomeSection.removeOrStop`) |
+| Operations strip | Cancel and Cancel all as before; the strip's cancel of an episode batch now goes through `DownloadCancel` (phone and Pi, remembered), and the strip's cancel of a Pi job's own bar through `cancelRunning` |
 | A row's progress ring | new: tap to cancel (a Pi-busy item shown in an ordinary row has it in the sheet and item page only, since the ring is phone state) |
 | Item long-press sheet | new |
 | Item page | new |
 | Torrent search result chip | new: cancels the whole torrent's running files |
-| Download notifications | new: per download, "Cancel all" on the summary and on the holding notice, and on the Pi "started" notice |
+| Download notifications | new: per download (phone notices, and the Pi "started" notice for its job: phone and Pi), and "Cancel all" on the summary and on the holding notice, which is `PHONE_ONLY` |
 
 A "started" notice's Cancel is a logged no-op once its job has finished.
 
@@ -87,7 +100,8 @@ decide whether Cancel is offered), `rowCard`, `StorageSummary`, the `Transfer` w
 notification builders. New, each the only one of its kind: `DownloadFolds` (the one grouping function, called only by the one
 `foldedRows` list helper, which also draws the one `DownloadGroupCard`; the active list's richer card wraps the same card),
 `DownloadCancel` (the one cancel path; `LibraryViewModel.cancel` and `cancelAll` were removed as a second one, and their tests moved
-to `DownloadCancelTest`), `TorrentIds.hashOf` (the one reader of a torrent id's hash, replacing a copy in `HomePlay`) and
+to `DownloadCancelTest`), `runningDownloads` (the one builder of the running lists, shared by the page and the hub),
+`CancelScope`, `DownloadManager.cancelAll` / `rememberCancelled`, `TorrentIds.hashOf` (the one reader of a torrent id's hash, replacing a copy in `HomePlay`) and
 `HomeDownloads.cancelRunning` (Cancel that cannot delete a finished Pi copy, which the existing `cancel` can).
 
 ## Consequences
@@ -97,5 +111,8 @@ to `DownloadCancelTest`), `TorrentIds.hashOf` (the one reader of a torrent id's 
 - The hub summary's "failed" excludes retrying phone downloads (a deliberate consistency change, above).
 - Logged with `dewidebug` prefixes: each cancel (where it came from, how many ids, how many were running), group open/close, and the
   Pi-section split of in-flight versus finished jobs.
+- Batch D review follow-up (8 Dec 2026): the phone notifications' Cancel all no longer stops Pi jobs; the Pi rows, the episode batch's
+  strip Cancel and the Pi job's strip Cancel use the one path; a cancel of a busy Pi job is remembered; a group cancel logs one line;
+  an item shows once across the running lists.
 - Tests: `DownloadFoldsTest`, `TorrentIdsTest` (JVM, outside `:app`); `ActiveDownloadsTest`, `DownloadCancelTest`, `CopyOffersTest`,
-  `TorrentAtHomeTest` (`:app` JVM); `DownloadGroupCardTest`, `HomeJobsScreenTest`, `DownloadRowStatesTest`, `RetryClockScreensTest` (instrumented).
+  `HomeSectionCancelTest`, `CancelMemoryAcrossQueueAndHomeTest`, `EpisodeBatchProgressTest`, `TorrentAtHomeTest` (`:app` JVM); `DownloadGroupCardTest`, `HomeJobsScreenTest`, `DownloadRowStatesTest`, `RetryClockScreensTest` (instrumented).

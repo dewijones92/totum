@@ -86,6 +86,10 @@ public interface DownloadManager {
      */
     public suspend fun cancel(id: MediaItemId)
 
+    public suspend fun cancelAll(ids: Collection<MediaItemId>): Unit = ids.forEach { cancel(it) }
+
+    public fun rememberCancelled(ids: Collection<MediaItemId>): Unit = Unit
+
     /**
      * Starts a failed download over.
      *

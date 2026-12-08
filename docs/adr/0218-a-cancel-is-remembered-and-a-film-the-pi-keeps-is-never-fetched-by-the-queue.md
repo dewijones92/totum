@@ -52,22 +52,27 @@ as `cancelledByUser: StateFlow<Set<MediaItemId>>` and `forgetCancelled(ids)`; no
 |---|---|
 | `cancel` stops a download that is running (or recorded as running) | the item is remembered |
 | `cancel` when nothing was running, or cancelling a replacement that keeps the old copy | nothing is remembered |
-| a download asked for by hand (not marked automatic, not marked Wi-Fi only) | the item is forgotten |
+| a cancel that stops a **busy Pi job** (`HomeDownloads.cancelRunning`: Downloads page, item page and sheet, notification, the strip's Cancel, a cancelled episode batch) | the item is remembered (`DownloadManager.rememberCancelled`), so a queued item cancelled at home is not then fetched to the phone by the next pass; a finished Pi copy is never cancelled and never remembered |
+| a download asked for by hand (not marked automatic, not marked Wi-Fi only), or an item sent home by hand (`HomeDownloads.start`; the queue's own "keep ahead at home" send passes `automatic = true` and leaves the memory alone) | the item is forgotten |
 | `delete` | the item is forgotten |
-| the pass sees a **non-empty** queue and the item is not in it | the item is forgotten |
+| a pass has SEEN the item in the queue, and a later non-empty pass no longer finds it there | the item is forgotten |
+| an item that no pass has ever seen in the queue (a Pi film cancelled while copying, a Pi job cancelled at home) | kept: the queue does not decide when it is forgotten |
 | an automatic download or a Wi-Fi only copy (the Pi follower, trip mode) | the memory is left alone |
 
 The Pi follower (`HomeFollower`, copy home on Wi-Fi, off by default) reads the same memory: a finished job whose id is in
-`cancelledByUser` is not copied by itself, with one logged line per job, while Copy now still copies it. There is one
-memory and one test of it (`id in cancelledByUser`); the follower and the queue pass each apply it to their own list.
+`cancelledByUser` is not copied by itself, with one logged line per job, while Copy now still copies it. The follower copies
+every finished Pi job, queued or not, so the queue pass must not wipe a memory the follower relies on: it keeps the ids the
+previous pass saw and forgets only `cancelled ∩ (previous queue − current queue)`. A cancel for an item that was never in the
+queue therefore stays (logged once per change of count) until a hand ask or a delete clears it. There is one memory and one
+test of it (`id in cancelledByUser`); the follower and the queue pass each apply it to their own list.
 
 The pass skips a remembered item with the reason "you cancelled its download, so the queue does not fetch it again by itself;
 a tap on Download still does". The queue banner counts it under "downloadable, but only if asked" (the existing
 `notAutomatic` count, through `GroupDownloads.fetchesAutomatically`), so it never promises a fetch that will not happen,
 and the diagnostics report gains `downloads.cancelledByYou`.
 
-An empty queue forgets nothing: the app starts with an empty snapshot and a pass over it would otherwise wipe every
-memory before the real queue loads.
+An empty queue forgets nothing and does not move the "previous queue" the pass keeps: the app starts with an empty snapshot
+and a pass over it would otherwise wipe every memory before the real queue loads.
 
 **Search shows what Jellyfin says.** In `YoursMerge`, when a Jellyfin hit shares its id with a phone or Pi copy, the row
 keeps its places and takes the Jellyfin playable, the freshest and fullest form of the item.
@@ -76,8 +81,13 @@ keeps its places and takes the Jellyfin playable, the freshest and fullest form 
 
 - At Dewi's scale (5,857 queued, 509 downloads) the pass reads one small set per pass and, only when it is non-empty, builds
   one set of the queue's ids; a test runs 5,857 entries with all but three cancelled and expects exactly those three.
-- The memory is bounded by what the person cancels and is cleaned when an item leaves the queue, is deleted or is asked for
-  again. It survives a restart (the notes file).
+- The memory is bounded by what the person cancels and is cleaned when an item the queue held leaves it, is deleted or is asked
+  for again. It survives a restart (the notes file). A cancel at home of an item that was never queued stays until then:
+  one id per cancel, which is small.
+- Review follow-up (8 Dec 2026, batch D): the queue pass used to forget every remembered id absent from a non-empty queue,
+  which wiped a Pi-film cancel the follower relied on; and a cancel of a busy Pi job was not remembered at all. Both are
+  fixed as described above (`QueueAutoDownloader.cancelledAndStillQueued`, `HomeDownloads.cancelRunning`).
+- Not decided here, on purpose: the queue does not skip an item the Pi is still downloading (a separate decision).
 - `FakeDownloadManager` mirrors the rule (remember on cancelling something in flight, forget on a download not marked
   automatic or Wi-Fi only, and on delete), so a test double cannot be more forgiving than the real manager.
 - Not done, recorded: `BackupItem` carries no `description` for any kind, so a Jellyfin item that went through a backup, a

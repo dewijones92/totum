@@ -205,6 +205,10 @@ public class FakeDownloadManager : DownloadManager {
         cancelMemory.update { it - ids.toSet() }
     }
 
+    override fun rememberCancelled(ids: Collection<MediaItemId>) {
+        cancelMemory.update { it + ids }
+    }
+
     public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
 
     private val markedWifiOnly = mutableSetOf<MediaItemId>()
