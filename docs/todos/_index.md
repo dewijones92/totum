@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Backlog
@@ -108,6 +108,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Lock a video for a child; a locked Peppa Pig shortcut](kid-lock-and-shortcut.md) | player/kids | high | ✅ done 2026-10-22 (ADR 76) |
 | [Skip finished items when the queue moves on](skip-finished-on-advance.md) | queue | high | ✅ done 2026-10-22 (ADR 74) |
 | [Download a whole torrent series or a queue group](download-series-and-groups.md) | downloads/torrents | high | done 2026-10-23 (ADR 80) |
+| [Remove a whole finished or failed torrent group in one tap](download-group-remove.md) | downloads | low | open (ADR 219 left it) |
 | [Torrent items have no Watch / Listen](torrent-watch-listen.md) | torrents/player | high | done 2026-10-22 (c7b1967a, ADR 70: Listen/Watch for anything with a picture) |
 | [What the Pi stores for Totum, and what it should](pi-storage-review.md) | pi/infra | medium | 🔍 investigated 2026-10-22: Totum uses ~100 MB; the disk is the media library |
 | [A ⭐ for any item](star-anything.md) | library | medium | done 2026-10-23 (ADR 79) |
