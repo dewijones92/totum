@@ -208,7 +208,10 @@ internal class PyCastControl(
     }
 
     override fun seek(positionMs: Long) {
-        send(CastWire.seek(positionMs))
+        val sent = send(CastWire.seek(positionMs))
+        val log = "dewidebug $label: seek to ${positionMs}ms sent=$sent" +
+            if (sent) "" else " (no helper is running, so the device was never asked)"
+        if (sent) Diag.log("cast-target", log) else Diag.warn("cast-target", log)
     }
 
     override fun volume(percent: Int) {

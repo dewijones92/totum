@@ -7,6 +7,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.asPlayable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -106,6 +109,10 @@ public interface DownloadManager {
 
     public fun markAutomatic(id: MediaItemId): Unit = Unit
 
+    public val cancelledByUser: StateFlow<Set<MediaItemId>> get() = NoCancellations
+
+    public fun forgetCancelled(ids: Collection<MediaItemId>): Unit = Unit
+
     /**
      * The next [download] of [id] keeps to an unmetered network for the whole of its life, retries
      * included, whatever the Wi-Fi only setting says: a copy from the Pi or a trip fetch, which the
@@ -115,3 +122,5 @@ public interface DownloadManager {
 
     public suspend fun recoverStranded(): StrandedDownloads
 }
+
+private val NoCancellations: StateFlow<Set<MediaItemId>> = MutableStateFlow(emptySet<MediaItemId>()).asStateFlow()

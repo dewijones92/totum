@@ -3,8 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.isJellyfin
-import com.dewijones92.totum.domain.isTorrent
+import com.dewijones92.totum.domain.keptOnTheHomeServer
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.TrackKind
 
@@ -24,7 +23,7 @@ internal data class WayOutFacts(
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
     if (problem !is PlaybackProblem.CannotDecode || item == null) return null
     val reach = facts.reach
-    val atHome = facts.heldAtHome || item.item.isTorrent || item.item.isJellyfin
+    val atHome = facts.heldAtHome || item.item.keptOnTheHomeServer
     if (atHome) {
         val ready = facts.options.filter { !it.isPhone && it.plays.refusal(item) == null }
         val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()

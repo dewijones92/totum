@@ -1,9 +1,11 @@
 package com.dewijones92.totum.ui
 
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -100,15 +102,59 @@ class HomeJobsScreenTest {
         }
         rule.waitForIdle()
 
-        rule.onNodeWithText("retrying 2 of 4", substring = true).assertIsDisplayed()
         rule.onNodeWithText("failed: HTTP 404", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("$HOME_MOVE_TAG-torrent:ccc:1").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.downloads_retry_now)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.downloads_retry)).performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("retrying 2 of 4", substring = true).assertCountEquals(0)
 
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         File(context.cacheDir, "home-jobs-screen.png").outputStream().use {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, PNG_QUALITY, it)
         }
+    }
+
+    @Test
+    fun whatThePiIsDownloadingAndRetryingShowsUnderInProgressWithTheRestOfTheDownloads() {
+        val jobs = listOf(
+            job(
+                "torrent:aaa:1",
+                "Spider-Man: Brand New Day (2026)",
+                HomeJobState.WAITING,
+                HomeRetry(2, 4, System.currentTimeMillis() + 60_000),
+                "timeout",
+            ),
+            job("torrent:bbb:1", "Frankenstein (2025)", HomeJobState.DOWNLOADING),
+        )
+        val known = androidx.compose.runtime.mutableStateOf(jobs.associateBy { MediaItemId(it.id) })
+        rule.setContent {
+            TotumTheme {
+                androidx.compose.runtime.CompositionLocalProvider(LocalHomeJobs provides known) {
+                    DownloadsContent(
+                        downloaded = emptyList(),
+                        inProgress = emptyList(),
+                        failed = emptyList(),
+                        storage = StorageUsage(itemCount = 0, usedBytes = 0, freeBytes = null),
+                        sort = DownloadSort.DEFAULT,
+                        onBack = {},
+                        onPlay = {},
+                        onDelete = {},
+                        onCancel = {},
+                        onCancelAll = {},
+                        onRetry = {},
+                        onDismiss = {},
+                        onAddToPlaylist = {},
+                        onSetSort = {},
+                        sections = Sections(current = DownloadsSection.IN_PROGRESS),
+                        home = HomeSection(available = true, jobs = jobs),
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Frankenstein (2025)", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Retry 2 of 4", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.transfer_place_pi), substring = true).assertExists()
     }
 
     private companion object {

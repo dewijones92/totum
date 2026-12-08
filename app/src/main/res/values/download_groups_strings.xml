@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_group_title">📚 %1$s</string>
+    <plurals name="download_group_files_of">
+        <item quantity="one">📚 %1$d of %2$d file</item>
+        <item quantity="other">📚 %1$d of %2$d files</item>
+    </plurals>
+    <plurals name="download_group_files">
+        <item quantity="one">📚 %1$d file</item>
+        <item quantity="other">📚 %1$d files</item>
+    </plurals>
+    <plurals name="download_group_detail">
+        <item quantity="one">⬇️ %1$d running · ⏳ %2$d waiting</item>
+        <item quantity="other">⬇️ %1$d running · ⏳ %2$d waiting</item>
+    </plurals>
+    <plurals name="download_group_cancel">
+        <item quantity="one">Cancel the %1$d file</item>
+        <item quantity="other">Cancel all %1$d files</item>
+    </plurals>
+    <string name="download_group_show">Show the files</string>
+    <string name="download_group_hide">Hide the files</string>
+</resources>

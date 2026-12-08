@@ -215,14 +215,15 @@ class ExsurgeSupportTest {
     @Test
     fun `moods follow the state`() {
         val now = at(5, 10)
-        assertEquals(Mood.WEEPING, moodOf(ExsurgeState.Off, now))
-        assertEquals(Mood.CONTENT, moodOf(ExsurgeState.Sitting(now), now))
-        assertEquals(Mood.FREEING, moodOf(ExsurgeState.Sitting(now, OutcomeKind.COMPLETED), now.plusSeconds(10)))
-        assertEquals(Mood.CONTENT, moodOf(ExsurgeState.Sitting(now, OutcomeKind.COMPLETED), now.plusSeconds(90)))
-        assertEquals(Mood.WOUNDED, moodOf(ExsurgeState.Sitting(now, OutcomeKind.SKIPPED), now.plusSeconds(900)))
-        assertEquals(Mood.SUMMONING, moodOf(ExsurgeState.Snoozed(Summons(1, now), now), now))
-        assertEquals(Mood.CHEERING, moodOf(ExsurgeState.Rising(Summons(1, now), now), now))
-        assertEquals(Mood.COUNTING, moodOf(ExsurgeState.OnBreak(Summons(1, now), now, null, 0, false), now))
+        fun mood(state: ExsurgeState, at: Instant) = moodOf(state, at, stepAware = true)
+        assertEquals(Mood.WEEPING, mood(ExsurgeState.Off, now))
+        assertEquals(Mood.CONTENT, mood(ExsurgeState.Sitting(now), now))
+        assertEquals(Mood.FREEING, mood(ExsurgeState.Sitting(now, OutcomeKind.COMPLETED), now.plusSeconds(10)))
+        assertEquals(Mood.CONTENT, mood(ExsurgeState.Sitting(now, OutcomeKind.COMPLETED), now.plusSeconds(90)))
+        assertEquals(Mood.WOUNDED, mood(ExsurgeState.Sitting(now, OutcomeKind.SKIPPED), now.plusSeconds(900)))
+        assertEquals(Mood.SUMMONING, mood(ExsurgeState.Snoozed(Summons(1, now), now), now))
+        assertEquals(Mood.CHEERING, mood(ExsurgeState.Rising(Summons(1, now), now), now))
+        assertEquals(Mood.COUNTING, mood(ExsurgeState.OnBreak(Summons(1, now), now, null, 0, false), now))
     }
 
     @Test
@@ -355,7 +356,7 @@ class ExsurgeSupportTest {
 
     @Test
     fun `a walk reset shows as walking for two minutes with how long ago, then as sitting again`() {
-        val context = ExsurgeContext(settings, zone, stepsAvailable = true)
+        val context = ExsurgeContext(settings.copy(stepAwareClock = true), zone, stepsAvailable = true)
         val reset = at(5, 10, 20)
         val state = ExsurgeState.Sitting(reset, walkedAt = reset)
         val walking = bannerLineOf(state, reset.plusSeconds(40), context, steadyMinutes = 3)
@@ -375,8 +376,8 @@ class ExsurgeSupportTest {
     fun `walking cheers Surgius, and the chip and ring show the steady minutes`() {
         val reset = at(5, 10, 20)
         val state = ExsurgeState.Sitting(reset, OutcomeKind.SKIPPED, walkedAt = reset)
-        assertEquals(Mood.CHEERING, moodOf(state, reset.plusSeconds(30)))
-        assertEquals(Mood.WOUNDED, moodOf(state, reset.plusSeconds(150)))
+        assertEquals(Mood.CHEERING, moodOf(state, reset.plusSeconds(30), stepAware = true))
+        assertEquals(Mood.WOUNDED, moodOf(state, reset.plusSeconds(150), stepAware = true))
         val line = BannerLine.Walking(at(5, 10, 50), Duration.ofSeconds(30), 3, 5)
         assertEquals(BannerChip.Walking(3, 5), bannerChipOf(line))
         val ring = ringOf(line, reset)

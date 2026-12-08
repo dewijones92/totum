@@ -7,9 +7,16 @@ plugins {
 android {
     namespace = "com.dewijones92.totum.ytdlp.chaquopy"
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         // Travels with the module: Python calls ProgressListener.onProgress by name.
         consumerProguardFiles("consumer-rules.pro")
+
+        buildConfigField("String", "BUNDLED_YT_DLP", "\"${libs.versions.ytdlp.get()}\"")
+        buildConfigField("String", "BUNDLED_YT_DLP_EJS", "\"${libs.versions.ytdlpEjs.get()}\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -22,12 +29,13 @@ chaquopy {
         // Must match the build machine's python3 minor version (Chaquopy requirement).
         version = "3.12"
         pip {
-            install("yt-dlp")
+            install("yt-dlp==${libs.versions.ytdlp.get()}")
             // The JS challenge solver scripts. yt-dlp finds a runtime through these — without
             // the package it reports "JS Challenge Providers: ... (unavailable)" and silently
             // returns a single 360p format for videos YouTube serves at 1080p. Shipping
-            // QuickJS alone achieved nothing until this was added.
-            install("yt-dlp-ejs")
+            // QuickJS alone achieved nothing until this was added. Pinned beside yt-dlp: each
+            // yt-dlp release accepts exactly one solver version (totum_solver_pair_test.py).
+            install("yt-dlp-ejs==${libs.versions.ytdlpEjs.get()}")
             install("requests")
         }
     }
@@ -46,6 +54,7 @@ dependencies {
     implementation(libs.androidx.javascriptengine)
 
     testImplementation(libs.junit)
+    testImplementation(testFixtures(project(":lib:ytdlp")))
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(testFixtures(project(":lib:ytdlp")))

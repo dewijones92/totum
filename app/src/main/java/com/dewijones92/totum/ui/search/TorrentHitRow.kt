@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Headphones
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.torrent.TorrentCategory
 import com.dewijones92.totum.data.torrent.TorrentProgress
@@ -41,6 +43,7 @@ import com.dewijones92.totum.ui.cast.LocalScreenControl
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalHomeDownloads
 import com.dewijones92.totum.ui.common.LocalHomeJobs
+import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.breakableAtDotsAndUnderscores
 import com.dewijones92.totum.ui.common.transferText
@@ -108,6 +111,7 @@ private fun torrentHomeWords(atHome: TorrentAtHome): String = when (atHome) {
 }
 
 internal const val TORRENT_COPY_HOME_TAG = "torrent-copy-home"
+internal const val TORRENT_CANCEL_TAG = "torrent-cancel"
 internal const val TORRENT_SOUND_ONLY_TAG = "torrent-sound-only"
 internal const val TORRENT_POSTER_TAG = "torrent-poster"
 private val TORRENT_POSTER_WIDTH = 48.dp
@@ -150,6 +154,21 @@ private fun TorrentActions(atHome: TorrentAtHome?, onDownload: (() -> Unit)?) {
                     Icons.Outlined.DownloadForOffline,
                     contentDescription = stringResource(R.string.home_copy_now)
                 )
+            }
+        }
+        val actions = LocalItemActions.current
+        if (atHome is TorrentAtHome.Downloading && atHome.running.isNotEmpty() && actions != null) {
+            IconButton(
+                onClick = {
+                    Diag.log(
+                        "download",
+                        "dewidebug search result: cancel the Pi download of ${atHome.running.size} file(s)",
+                    )
+                    actions.cancelDownloads(atHome.running, "a torrent search result")
+                },
+                modifier = Modifier.testTag(TORRENT_CANCEL_TAG),
+            ) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.downloads_cancel))
             }
         }
         onDownload?.let { download ->

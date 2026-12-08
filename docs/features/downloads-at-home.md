@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 🏠 Downloads at home
@@ -24,6 +24,10 @@ phone now, or when you turn on the setting below. ADR 110.
 - The progress strip and a notification while it runs, in the same wording (`⬇️ Web → 🏠 Pi · title`); "✅ On 🏠 Pi · title" when done.
 - Library → Downloads → 🏠 On the Pi opens with the Pi's space, like the phone's: "🏠 Using 1.8 GB on the Pi ·
   139 GB free" and a meter (Totum's finished downloads, and the disk's free space, from every job-list read).
+- **What the Pi is downloading shows under In progress** (2026-12-08, findings 308-310, [ADR 219](../adr/0219-downloads-show-what-the-pi-is-doing-fold-one-torrent-into-one-row-and-cancel-from-every-place-a-running-download-is-shown.md)):
+  busy Pi jobs sit in the same list as the phone's with the 🏠 Pi place word and the Pi's progress, retrying ones under Retrying,
+  and the 🏠 section below keeps only finished and failed jobs. The files of one torrent fold into one expandable
+  "📚 finished of total files" row (here and everywhere), and Cancel on it stops every file shown.
 - Library → Downloads → 🏠 On the Pi: every job as an ordinary item row (poster, ⋮ menu, tap to play from the Pi), with
   📥 Copy to 📱 Phone now, Retry, Cancel and 🗑️ Delete from Pi.
 - **The 🏠 section sorts by when a job was added** (2026-12-03, report 20261203T070300-21ee3421): it opens on Newest added, using

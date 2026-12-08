@@ -9,7 +9,7 @@ import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.percentOf
 
 internal sealed interface TorrentAtHome {
-    data class Downloading(val percent: Int?) : TorrentAtHome
+    data class Downloading(val percent: Int?, val running: List<MediaItemId> = emptyList()) : TorrentAtHome
     data class Ready(val copyable: List<MediaItemId>) : TorrentAtHome
     data object AlsoOnPhone : TorrentAtHome
 }
@@ -36,10 +36,12 @@ internal fun torrentAtHome(
         val there = local(id)
         there !is DownloadState.Downloaded && there !is DownloadState.Downloading
     }
-    val running = mine.firstOrNull { it.busy }
+    val busy = mine.filter { it.busy }
+    val running = busy.firstOrNull()
     return when {
         copyable.isNotEmpty() -> TorrentAtHome.Ready(copyable)
-        running != null -> TorrentAtHome.Downloading(percentOf(running.bytes, running.totalBytes))
+        running != null ->
+            TorrentAtHome.Downloading(percentOf(running.bytes, running.totalBytes), busy.map { MediaItemId(it.id) })
         done.isNotEmpty() -> TorrentAtHome.AlsoOnPhone
         else -> null
     }

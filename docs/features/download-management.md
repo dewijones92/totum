@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Managing downloads
@@ -184,8 +184,26 @@ still show a title.
 |---|---|
 | JVM unit | `CancelAndRetryTest` (8) — cancel stops the strategy's flow, forgets the record and deletes the partial file; cancelling nothing is a no-op; **delete-in-flight stops it** rather than letting it write itself back; retry restarts and keeps `audioOnly`; retrying an unknown id does nothing |
 | JVM unit | `DownloadSortTest` (7) — largest/smallest; every item order proven identical to `MediaSort`'s; the menu derived rather than listed; stable for equal sizes |
-| JVM unit | `DownloadManagementTest` (8) — in-flight rows named not id'd, cancel and cancel-all reaching the manager, cancel-all taking a snapshot, failures listed with reasons, retry and dismiss |
+| JVM unit | `DownloadManagementTest` (6) — in-flight rows named not id'd, failures listed with reasons, retry and dismiss |
+| JVM unit | `DownloadCancelTest` (3, 2026-12-08) — the one cancel path: a group stops its phone downloads and running Pi jobs only, a finished Pi copy is never deleted by a cancel, cancel-all takes a snapshot of phone and Pi (these replace the view model's own cancel and cancel-all, which ADR 219 removed as a second path) |
 | Instrumented | `DownloadRowStatesTest` (7) — the row shows a title, the cancel button works, cancel-all appears only with more than one running, a failure shows its reason with working *Try again* and *Delete* |
+
+## The Pi's downloads, one torrent as one row, and Cancel everywhere (2026-12-08, findings 308-310, ADR 219)
+
+- **In progress counts the Pi.** `activeDownloads` adds every busy, non-retrying Pi job to the phone's In-progress list (marked
+  🏠 Pi, with the Pi's own byte progress); a retrying Pi job joins the Retrying list. "On the Pi" now lists only DONE and FAILED jobs.
+  The Library hub summary counts the same lists, so a retrying phone download is running there (it used to read as failed).
+- **One torrent, one row.** Two or more files of `torrent:<hash>:<index>` fold into one group row in In progress, Retrying, Failed,
+  Finished and the Pi section: "📚 finished of total files", a progress bar, expand to the files, and a Cancel that stops every
+  file shown. `DownloadFolds` (`:core:data`) holds the rule; `ui/library/ActiveDownloads.kt` and `DownloadGroups.kt` hold the rows.
+- **Cancel from every place a running download is shown**, through `DownloadCancel` (`DownloadManager.cancel` and
+  `HomeDownloads.cancelRunning`): Downloads rows and retry rows, group cards, a row's progress ring, the item sheet and page, a
+  torrent search result, and the notifications (per download and Cancel all). The ADR lists each place.
+- **Not done:** no group-level remove for finished or failed groups; a Pi-busy item in an ordinary row has Cancel in the sheet and
+  item page only (the ring is phone state).
+- **Tests:** `DownloadFoldsTest`, `TorrentIdsTest`, `ActiveDownloadsTest`, `CopyOffersTest`, `TorrentAtHomeTest` (JVM);
+  `DownloadGroupCardTest`, `HomeJobsScreenTest`, `DownloadRowStatesTest`, `RetryClockScreensTest` (instrumented, not run: no emulator
+  in the builder's session).
 
 ## Not done
 

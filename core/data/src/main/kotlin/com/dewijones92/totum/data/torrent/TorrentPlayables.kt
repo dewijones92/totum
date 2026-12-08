@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.TorrentIds
+import com.dewijones92.totum.domain.keptOnTheHomeServer
 import com.dewijones92.totum.domain.pictureOfFileName
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -135,6 +136,6 @@ public object TorrentPlayables {
  * banner, and that is exactly what two copies of this rule would produce.
  */
 public val PlayableItem.hasAudioOnlyFetch: Boolean
-    get() = item.sourceId != TorrentPlayables.SOURCE
+    get() = !item.keptOnTheHomeServer
 
 public data class TorrentFileDetail(public val sizeBytes: Long, public val role: TorrentFileRole)

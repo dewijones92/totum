@@ -38,6 +38,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.isNearlyFinished
 import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
@@ -172,7 +173,41 @@ internal class TargetDeck(
 
     private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
 
+    private class PlayerRead(val itemId: String, val placeMs: Long)
+
+    @Volatile
+    private var lastPlayerRead: PlayerRead? = null
+
+    @Volatile
+    private var advancingWhilePausedLogged = false
+
+    private fun notePlayerRead(read: Long?) {
+        val itemId = queue.current?.itemId() ?: return
+        if (read == null || read <= 0 || loadingPlace.isLoading) return
+        val climbedFrom = lastPlayerRead?.takeIf { it.itemId == itemId }?.placeMs
+            ?.takeIf { read >= it + ADVANCING_MIN_MS }
+        if (!playing && !advancingWhilePausedLogged && climbedFrom != null) {
+            advancingWhilePausedLogged = true
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: the player's place went ${climbedFrom}ms -> ${read}ms while the deck " +
+                    "believes it paused, so the device is playing on its own (a remote, not this phone) " +
+                    "[item=$itemId heldPlace=${placeMs}ms]",
+            )
+        }
+        lastPlayerRead = PlayerRead(itemId, read)
+    }
+
+    private fun forgetPlayerRead(why: String) {
+        if (lastPlayerRead != null) {
+            Diag.log("targets", "dewidebug ${target.id}: forgetting the player's last place ($why)")
+        }
+        lastPlayerRead = null
+        advancingWhilePausedLogged = false
+    }
+
     private fun playerPlace(): Long? {
+        notePlayerRead(player.positionMs)
         val wasLoading = loadingPlace.isLoading
         val place = loadingPlace.place(player.positionMs, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
@@ -447,6 +482,7 @@ internal class TargetDeck(
                 Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
                 player.seek(it)
                 placeMs = it
+                forgetPlayerRead("a seek to ${it}ms")
                 if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
                 lastSeenMs = null
             }
@@ -475,6 +511,7 @@ internal class TargetDeck(
         captureThePlace()
         player.pause(true)
         playing = false
+        advancingWhilePausedLogged = false
     }
 
     private suspend fun switchedOff() {
@@ -605,11 +642,59 @@ internal class TargetDeck(
         return true
     }
 
-    private suspend fun endedLocked(failed: Boolean, there: Boolean) {
-        if (!playing) {
-            Diag.log("targets", "${target.id}: an end with nothing playing, ignored (failed=$failed)")
-            return
+    private fun endIsIgnored(failed: Boolean): Boolean {
+        if (playing) return false
+        val item = queue.current?.itemId()
+        if (!holdsItem()) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: an end with nothing loaded on the target, ignored as stale " +
+                    "(failed=$failed) [playing=false item=$item linked=${destination != null}]",
+            )
+            return true
         }
+        val remembered = lastPlayerRead?.takeIf { it.itemId == item }?.placeMs
+        val lastPlace = player.positionMs?.takeIf { it > 0 } ?: remembered ?: placeMs
+        val length = if (isLive()) {
+            null
+        } else {
+            player.durationMs ?: queue.current?.item?.item?.duration?.inWholeMilliseconds
+        }
+        val nearlyFinished = length != null && isNearlyFinished(lastPlace, length)
+        val inputs = "[playing=false linked=true failed=$failed lastPlace=${lastPlace}ms length=${length}ms " +
+            "nearlyFinished=$nearlyFinished playerNow=${player.positionMs}ms remembered=${remembered}ms " +
+            "heldPlace=${placeMs}ms]"
+        if (!failed && nearlyFinished) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the player ended $item at its end while the deck believed it paused, so it " +
+                    "was resumed on the device itself; counting it as finished $inputs",
+            )
+            return false
+        }
+        if (failed) problem = couldNotPlay()
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the player ended $item while the deck believed it paused, but it was not at " +
+                "the end of the item or it failed, so it is not finished and nothing advances; the deck stays " +
+                "paused with the item held $inputs",
+        )
+        return true
+    }
+
+    private fun couldNotPlay(): Problem =
+        TroubleWords.problem(
+            target.label,
+            TargetTrouble(
+                TroubleKind.COULD_NOT_PLAY,
+                queue.current?.itemId(),
+                player.failure ?: "the player stopped with an error",
+            ),
+            queue.current?.item?.item?.title,
+        )
+
+    private suspend fun endedLocked(failed: Boolean, there: Boolean) {
+        if (endIsIgnored(failed)) return
         if (!there) {
             lostLocked("the player ended (failed=$failed) and the link no longer has the target")
             return
@@ -633,12 +718,7 @@ internal class TargetDeck(
                 if (tooSoon) " (too soon after starting to repeat)" else "",
         )
         if (failed) {
-            val reason = player.failure ?: "the player stopped with an error"
-            problem = TroubleWords.problem(
-                target.label,
-                TargetTrouble(TroubleKind.COULD_NOT_PLAY, queue.current?.itemId(), reason),
-                title,
-            )
+            problem = couldNotPlay()
         } else {
             problem = null
             reportProgress(finished = true)
@@ -1048,6 +1128,7 @@ internal class TargetDeck(
 
     private fun forgetPlace() {
         placeMs = 0
+        forgetPlayerRead("the place was forgotten")
         loadingPlace.clear("the place was forgotten")
     }
 
@@ -1059,13 +1140,15 @@ internal class TargetDeck(
         startAt(index)
     }
 
+    private fun holdsItem(): Boolean = queue.current != null && destination != null
+
     private suspend fun resume() {
         if (playing) return
         if (pending != null) {
             Diag.log("targets", "${target.id}: play asked while a start is waiting for the link; that start plays it")
             return
         }
-        if (queue.current != null && destination != null) {
+        if (holdsItem()) {
             player.pause(false)
             playing = true
             lastSeenMs = null
@@ -1160,6 +1243,7 @@ internal class TargetDeck(
             val startPoint = startPointFor(item, asked)
             val startAtMs = startPoint.ms
             placeMs = startAtMs
+            forgetPlayerRead("a load from ${startAtMs}ms")
             val playBegan = clock()
             player.play(
                 PlayRequest(
@@ -1320,6 +1404,8 @@ private const val LINK_MISSES_TO_LOSE = 2
 private const val AUDIO_RETRY_WITHIN_MS = 15_000L
 
 private const val AUDIO_RETRY_COOLDOWN_MS = 60_000L
+
+private const val ADVANCING_MIN_MS = 1_000L
 
 private val REACH_TROUBLES = setOf(
     TroubleKind.NOT_CONNECTED,

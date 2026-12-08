@@ -98,6 +98,7 @@ public object ExsurgeMachine {
         fun handle(event: ExsurgeEvent) {
             if (event != ExsurgeEvent.SettingsChanged) healEnabled()
             settleOneOff()
+            settleWalked()
             val before = memory.state
             when (event) {
                 ExsurgeEvent.Tick -> tick()
@@ -178,7 +179,9 @@ public object ExsurgeMachine {
                     arrive()
                 }
                 sat >= state.length(settings) -> {
-                    note("sat ${sat.toMinutes()}m of ${state.limitMinutes(settings)}m: summoning")
+                    note(
+                        "sat ${sat.toMinutes()}m of ${state.limitMinutes(settings)}m: summoning (${settings.clockMode})"
+                    )
                     summon(Summons(memory.nextSummonsId, at, oneOff = state.oneOff, satMinutes = state.minutes))
                     memory = memory.copy(nextSummonsId = memory.nextSummonsId + 1)
                 }
@@ -189,7 +192,7 @@ public object ExsurgeMachine {
             val minutes = asked?.coerceIn(ExsurgeSettings.SITTING_RANGE)?.takeIf { it != settings.sittingMinutes }
             note(
                 "restart clock asked for ${asked ?: "the default"}m: " +
-                    "this sitting ${minutes ?: settings.sittingMinutes}m"
+                    "this sitting ${minutes ?: settings.sittingMinutes}m (${settings.clockMode})"
             )
             when (val state = memory.state) {
                 Off, is Sitting, is Paused, is Dormant -> {
@@ -388,15 +391,36 @@ public object ExsurgeMachine {
             arrive(OutcomeKind.SKIPPED)
         }
 
+        private fun settleWalked() {
+            val state = memory.state
+            if (state is Sitting && state.walkedAt != null && !settings.stepAwareClock) {
+                note("walk record dropped: the clock is a ${settings.clockMode} now")
+                become(state.copy(walkedAt = null))
+            }
+        }
+
         private fun walked() {
             val state = memory.state as? Sitting ?: return
             val sat = Duration.between(state.since, at).toMinutes()
-            note("walked ${settings.walkResetSteps}+ steps after sitting ${sat}m: clock reset")
+            if (!settings.stepAwareClock) {
+                note(
+                    "walked ${settings.walkResetSteps}+ steps after sitting ${sat}m: " +
+                        "clock not reset (${settings.clockMode}: steps never change it)"
+                )
+                return
+            }
+            note("walked ${settings.walkResetSteps}+ steps after sitting ${sat}m: clock reset (${settings.clockMode})")
             become(state.copy(since = at, walkedAt = at))
         }
 
         private fun steadyWalk(event: ExsurgeEvent.SteadyWalk) {
             val state = memory.state
+            if (!settings.stepAwareClock) {
+                return note(
+                    "steady walk ignored (${settings.clockMode}: steps never change it; " +
+                        "${event.steps} steps since ${event.startedAt}, state=${state.label()})"
+                )
+            }
             if (state !is Sitting || !settings.enabled) {
                 return note(
                     "steady walk ignored at state=${state.label()} (schedule on=${settings.enabled}, " +

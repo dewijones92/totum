@@ -261,23 +261,6 @@ class LibraryViewModel(
         viewModelScope.launch { downloads.deleteSoon(entry.item.id) }
     }
 
-    /** Stops one download that is still running, dropping its partial file. */
-    fun cancel(id: MediaItemId) {
-        viewModelScope.launch { downloads.cancel(id) }
-    }
-
-    /**
-     * Stops everything in flight.
-     *
-     * A snapshot rather than a loop over the live list: cancelling mutates the very flow being
-     * iterated, and on a queue that auto-downloads it would otherwise be a race between this and
-     * the next item starting.
-     */
-    fun cancelAll() {
-        val running = inProgress.value.map { it.id }
-        viewModelScope.launch { running.forEach { downloads.cancel(it) } }
-    }
-
     /** Starts a failed download over, fetching the variant originally asked for. */
     fun retry(id: MediaItemId) {
         viewModelScope.launch { downloads.retry(id) }

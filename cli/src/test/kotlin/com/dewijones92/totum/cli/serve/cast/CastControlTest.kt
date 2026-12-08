@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.PlayRequest
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.SoundSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -114,6 +115,29 @@ class CastControlTest {
         waitUntil { sent(log).size >= 4 }
         assertEquals(listOf("load", "stop", "load", "volume"), sent(log))
         control.stop()
+    }
+
+    @Test
+    fun `a seek is sent to the helper and logged, and one with no helper running says it was not sent`() {
+        val log = File(dir, "sent.log")
+        val control = control(recordingHelper(log))
+        val said = CopyOnWriteArrayList<String>()
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, _ -> said += message }
+        try {
+            control.seek(5_000)
+            assertTrue(said.toString(), said.any { "seek to 5000ms sent=false" in it && "no helper" in it })
+
+            runBlocking { control.reachable() }
+            control.seek(6_000)
+            waitUntil { sent(log).isNotEmpty() }
+
+            assertEquals(listOf("seek"), sent(log))
+            assertTrue(said.toString(), said.any { "seek to 6000ms sent=true" in it })
+        } finally {
+            Diag.sink = before
+            control.stop()
+        }
     }
 
     @Test

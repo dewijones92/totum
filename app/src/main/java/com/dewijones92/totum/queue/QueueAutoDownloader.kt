@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Nothing is ever deleted automatically: leaving the queue keeps the file, and it is removed from
  * Library like any other download.
  */
+@Suppress("TooManyFunctions")
 class QueueAutoDownloader(
     private val queue: StateFlow<QueueSnapshot>,
     private val downloads: DownloadManager,
@@ -167,6 +168,7 @@ class QueueAutoDownloader(
             snapshot.entries.sortedBy { if (it.item.item.id == playing) 0 else 1 }
         }
         if (ordered.isEmpty()) return
+        cancelledThisPass = cancelledAndStillQueued(ordered)
         val lanes = minOf(maxParallel, ordered.size)
         val waiting = Channel<QueueEntry>(Channel.UNLIMITED)
         ordered.forEach { waiting.trySend(it) }
@@ -215,6 +217,19 @@ class QueueAutoDownloader(
                     "until you say yes: $held",
             )
         }
+    }
+
+    @Volatile
+    private var cancelledThisPass: Set<MediaItemId> = emptySet()
+
+    private fun cancelledAndStillQueued(ordered: List<QueueEntry>): Set<MediaItemId> {
+        val cancelled = downloads.cancelledByUser.value
+        if (cancelled.isEmpty()) return cancelled
+        val queued = ordered.mapTo(HashSet()) { it.item.item.id }
+        val gone = cancelled.filter { it !in queued }
+        if (gone.isEmpty()) return cancelled
+        downloads.forgetCancelled(gone)
+        return cancelled - gone.toSet()
     }
 
     private val heldThisPass = ConcurrentHashMap<String, Int>()
@@ -426,7 +441,10 @@ class QueueAutoDownloader(
      * its one summary line; only a skip with something to say also gets a line of its own, once
      * per item, so the trail keeps the skips that would otherwise be mysterious.
      */
-    private fun skipReason(entry: QueueEntry, state: DownloadState?): Skip? = when {
+    private fun skipReason(entry: QueueEntry, state: DownloadState?): Skip? =
+        alreadyCovered(entry, state) ?: notFetchedByItself(entry) ?: notFetchableYet(entry, state)
+
+    private fun alreadyCovered(entry: QueueEntry, state: DownloadState?): Skip? = when {
         // A local file is already the point of this; nothing to fetch.
         entry.item.handle is PlayHandle.LocalVideo -> Skip("a local file")
         state is DownloadState.Downloaded -> Skip("already on the phone")
@@ -444,9 +462,17 @@ class QueueAutoDownloader(
             }
             Skip("held while it streams")
         }
+        else -> null
+    }
+
+    private fun notFetchedByItself(entry: QueueEntry): Skip? = when {
         atHome(entry.item) -> Skip(
             "finished on the Pi",
             "it is finished at home; the queue plays it from there and never copies it by itself",
+        )
+        entry.item.item.id in cancelledThisPass -> Skip(
+            "cancelled by you",
+            "you cancelled its download, so the queue does not fetch it again by itself; a tap on Download still does",
         )
         // Said once per item, and worth saying: silence here would read as a broken auto-download.
         entry.group?.let { !groupAllows(it.id) } == true -> Skip(
@@ -455,8 +481,13 @@ class QueueAutoDownloader(
         )
         !fetchesAudioOnly(entry.item) -> Skip(
             "no audio-only fetch",
-            "there is no audio-only fetch for it, and fetching the whole thing is not this feature",
+            "there is no audio-only fetch for it (a film kept on the home server is a whole file), and fetching " +
+                "the whole thing is not this feature; a tap on Download still copies it",
         )
+        else -> null
+    }
+
+    private fun notFetchableYet(entry: QueueEntry, state: DownloadState?): Skip? = when {
         // Nothing to fetch yet — a feed item whose enclosure hasn't been read. Asking
         // anyway would only record a failure against it.
         entry.item.fetchUrl == null -> Skip("no fetch address yet")

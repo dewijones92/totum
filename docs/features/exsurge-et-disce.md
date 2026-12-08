@@ -3,7 +3,7 @@ title: Exsurge et Disce — stand up and study
 kind: feature
 area: side-quest
 status: built — awaiting a real day on Dewi's phone (the emulator has no step counter)
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # Exsurge et Disce ("rise up and learn")
@@ -13,15 +13,27 @@ his language app, Loquax. Make the prompt really obvious, give it a voice and a 
 everything configurable. The backlog item, with the agreed design and the open ideas, is
 [todos/exsurge-et-disce](../todos/exsurge-et-disce.md); the decisions are ADRs
 [2](../adr/0002-exsurge-side-quest-module.md) to [8](../adr/0008-an-unproven-break-earns-no-laurel.md) and
-[10](../adr/0010-break-length-is-chosen-at-the-summons.md), [15](../adr/0015-exsurge-banner-is-a-live-update.md) and
-[181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md).
+[10](../adr/0010-break-length-is-chosen-at-the-summons.md), [15](../adr/0015-exsurge-banner-is-a-live-update.md),
+[181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md) and
+[222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md).
+
+## The clock is a plain timer by default (Dewi, 2026-12-08, [ADR 222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md))
+
+Finding 303: on a 15-minute clock, walking 100 steps restarted it and the chip became "🚶 0/5", which looked broken.
+Dewi: *"just a plain timer, but maybe have an option to be not plain … the setting is remembered."* So a started clock now
+counts down its sitting length and ends in a summons, and steps never restart it, change the banner, chip, ring, Surgius's
+mood or the tile, or credit a steady walk. The switch **Let walking change the clock** (top of the Timing card, saved with the
+other settings, off by default) brings back what the sections below describe as walking behaviour: the walk reset, the
+"🚶 Walking · timer reset" banner and chip, and the five-steady-minutes credit. Everything marked *(step-aware clock)* below
+applies only with the switch on. Steps while rising and on a break are unchanged in both modes. Every clock decision in the log
+carries `clock=plain timer` or `clock=step-aware clock`, and the diagnostics block has `exsurge.clockMode`.
 
 ## What it does
 
 | Moment | What happens | Surgius says |
 |---|---|---|
-| Sitting (weekdays 09:00–18:00) | Sticky banner: "Next summons 14:32 · Sat 17 of 30 min". Walking 100+ steps in five minutes resets the clock, and the banner then says "🚶 Walking · timer reset 40 s ago" for two minutes. | — |
-| Five steady minutes of walking | A finished break with no summons: a laurel, the day tally, a fresh sitting clock ([ADR 181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md)) | *Satis! Liber es!* |
+| Sitting (weekdays 09:00–18:00) | Sticky banner: "Next summons 14:32 · Sat 17 of 30 min". A plain timer (the default) counts down and steps never touch it. *(Step-aware clock)* walking 100+ steps in five minutes resets the clock, and the banner then says "🚶 Walking · timer reset 40 s ago" for two minutes. | — |
+| Five steady minutes of walking *(step-aware clock)* | A finished break with no summons: a laurel, the day tally, a fresh sitting clock ([ADR 181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md)) | *Satis! Liber es!* |
 | 30 minutes sat | Full-screen takeover (over the lock screen, or over any app with the overlay grant), vibration | *Exsurge, Dewi.* |
 | Ignored 60s, then 120s | Called again, louder | *Exsurge! Exsurge!* · *Quo usque tandem, Dewi, sella abutere?* |
 | Ignored 3 minutes | Missed: recorded, the clock restarts | — |
@@ -105,13 +117,13 @@ everything configurable. The backlog item, with the agreed design and the open i
   change from `start-up: found changed since the last write`. The history is in the diagnostics state block as
   `exsurge.settingsHistory`; this is what will say whether the 5 November overnight change ("Tuesday 06:00" to "no days,
   08:00") was an `updateSettings` caller or something else.
-- **Walking is visible** (Dewi, 2026-11-20; report 20261116T134953 had the countdown "stuck at 19 min" while he walked,
+- **Walking is visible** *(step-aware clock only, [ADR 222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md))* (Dewi, 2026-11-20; report 20261116T134953 had the countdown "stuck at 19 min" while he walked,
   because 100 steps in the 5-minute window restart the sitting clock, about every 65 to 135 s at his pace). For two minutes
   after such a reset the banner title reads "🚶 Walking · timer reset 40 s ago" with "Steady walk: 3 of 5 min for a
   laurel" under it, the hero ring shows the steady minutes with Surgius cheering, the Live Update chip reads "🚶 3/5"
   and the Quick Settings tile "🚶 Walking". `Sitting.walkedAt` carries when it happened and `BannerLine.Walking` is the one
   line every surface reads.
-- **Five steady minutes of walking are a finished break** ([ADR 181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md)):
+- **Five steady minutes of walking are a finished break** *(step-aware clock only)* ([ADR 181](../adr/0181-exsurge-lengths-are-sliders-a-walk-says-so-and-steady-walking-counts.md)):
   five back-to-back minutes from the first step of a stretch, each with at least 40 steps (Dewi walks at about 78 a
   minute; both numbers are settings on the Timing card), complete a break with no summons. It earns a laurel, counts in
   the day tally and the week (`completed`, `steps`, `minutesStanding`), says *Satis! Liber es!* with the short buzz and
@@ -250,6 +262,15 @@ last asked for, and whether the posted banner is actually promoted.
     it. `ExsurgeStatusCardTest` covers the walking title and countdown text.
   - ⏳ **On Dewi's phone:** not yet. Whether 40 steps a minute is the right bar for his walks, and how the walking line reads
     over a real day, need his phone's step counter (the emulator's is simulated).
+
+- **Plain timer by default (2026-12-08, [ADR 222](../adr/0222-the-exsurge-clock-is-a-plain-timer-unless-the-step-aware-clock-is-switched-on.md)):**
+  - ✅ **JVM:** `PlainTimerTest` (12) in `:lib:exsurge` and four new tests in `ExsurgeControllerTest`, written first. The lib
+    test "steps do not reset the plain timer" failed with `expected: Sitting(since=09:00…) but was: Sitting(since=09:10…,
+    walkedAt=…)`, and 8 of its 12 failed in all before the change; the controller tests failed against a controller forced to
+    the step-aware clock. The step-aware tests (`ExsurgeMachineTest`, `SteadyWalkMachineTest`, `ExsurgeControllerTest`) now set the
+    switch on explicitly.
+  - ⏳ **On Dewi's phone:** not yet. His saved settings have no `stepAwareClock`, so the first build with this change is a
+    plain timer there.
 
 ## Independent review (Opus 5.5, 2026-10-01)
 

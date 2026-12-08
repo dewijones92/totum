@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,30 +41,40 @@ class HomeSection(
     val storage: StorageUsage? = null,
 )
 
-internal fun LazyListScope.homeBody(home: HomeSection) {
+internal fun LazyListScope.homeBody(home: HomeSection, groups: GroupContext = GroupContext()) {
     home.storage?.let { storage ->
         item(key = "home-storage") { StorageSummary(storage, R.string.home_storage, R.string.home_storage_with_free) }
     }
-    items(home.jobs, key = { "home-${it.id}" }) { job ->
-        val id = MediaItemId(job.id)
-        val playable = job.item.toPlayable()
-        val local = downloadStateOf(id)
-        val onPhone = local is DownloadState.Downloaded
-        Column(Modifier.fillMaxWidth().testTag("$HOME_JOB_TAG-${job.id}")) {
-            if (playable != null) {
-                MediaItemRow(
-                    item = playable.item,
-                    subtitleLines = rowFacts(playable.item, playable.pillar),
-                    pillar = playable.pillar,
-                    onPlay = { home.onPlay(playable) },
-                )
-            } else {
-                Text(LocalItemShield.current.titleOf(job.item), Modifier.padding(horizontal = 16.dp))
-                Text(homeStateText(job, onPhone), Modifier.padding(horizontal = 16.dp))
-            }
-            HomeProgress(job)
-            HomeButtons(job, local, home)
+    foldedRows(
+        list = home.jobs,
+        section = "home",
+        context = groups,
+        keyOf = { it.id },
+        titleOf = { it.item.author },
+        row = { job -> HomeJobRow(job, home) },
+    )
+}
+
+@androidx.compose.runtime.Composable
+private fun HomeJobRow(job: HomeJob, home: HomeSection) {
+    val id = MediaItemId(job.id)
+    val playable = job.item.toPlayable()
+    val local = downloadStateOf(id)
+    val onPhone = local is DownloadState.Downloaded
+    Column(Modifier.fillMaxWidth().testTag("$HOME_JOB_TAG-${job.id}")) {
+        if (playable != null) {
+            MediaItemRow(
+                item = playable.item,
+                subtitleLines = rowFacts(playable.item, playable.pillar),
+                pillar = playable.pillar,
+                onPlay = { home.onPlay(playable) },
+            )
+        } else {
+            Text(LocalItemShield.current.titleOf(job.item), Modifier.padding(horizontal = 16.dp))
+            Text(homeStateText(job, onPhone), Modifier.padding(horizontal = 16.dp))
         }
+        HomeProgress(job)
+        HomeButtons(job, local, home)
     }
 }
 

@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Download notifications
@@ -39,6 +39,12 @@ by whether the Pi has a finished job for it); the summary titles say "⬇️ Dow
 A download waiting for signal or Wi-Fi, or for its next attempt, stays a running notification with the same wording as its
 row ("⏸️ Waiting for signal · 40 MB kept", "📶 Waiting for Wi-Fi", "🔁 Retrying at 14:32") and is never posted as
 failed; a network failure is a pause, not a result. ADR 212.
+
+## Cancel from the notification (2026-12-08, findings 308-310, [ADR 219](../adr/0219-downloads-show-what-the-pi-is-doing-fold-one-torrent-into-one-row-and-cancel-from-every-place-a-running-download-is-shown.md))
+
+Each per-download notification has a Cancel action, the summary and the holding notice have Cancel all, and the Pi's "started"
+notice has a Cancel for its job. All go through `DownloadCancelReceiver` (a non-exported receiver) to `DownloadCancel`, the same path
+the screens use; a Cancel on a notice whose job has since finished is a logged no-op.
 
 ## The one design decision worth defending
 

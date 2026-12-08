@@ -64,6 +64,7 @@ import com.dewijones92.totum.video.solvingChallenges
 import com.dewijones92.totum.video.videoAndPodcastDownloads
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.process.ProcessYtDlpEngine
+import com.dewijones92.totum.ytdlp.rescue.RescueWatchingEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -124,7 +125,7 @@ internal class HomeDownloads(
         .apply { transport?.let(::addInterceptor) }.build()
     private val torrentHttp = http.newBuilder().readTimeout(torrentReadTimeoutS, TimeUnit.SECONDS).build()
     private val torrServer = TorrServerReset(http)
-    private val engine: YtDlpEngine = polite.gated(rawEngine)
+    private val engine: YtDlpEngine = polite.gated(RescueWatchingEngine.forSystemYtDlp(rawEngine))
     private val tokens = FileTokenStore(File(dataDir, "youtube.json"))
     private val ownership = YouTubeOwnership(File(dataDir, "youtube-owner.json"))
     private val account = YouTubeAccount(HttpYouTubeAuth(http), tokens)

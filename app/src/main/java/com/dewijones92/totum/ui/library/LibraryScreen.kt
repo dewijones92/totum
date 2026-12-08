@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -47,6 +46,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.DailyAlarmNotifications
 import com.dewijones92.totum.dailyalarms.DailyAlarmsActivity
 import com.dewijones92.totum.dailyalarms.dayPhrase
+import com.dewijones92.totum.data.download.Folded
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -60,7 +60,6 @@ import com.dewijones92.totum.domain.carryOn
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.isPaused
 import com.dewijones92.totum.domain.searchableText
-import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
@@ -190,6 +189,7 @@ private fun LibraryHome(
     val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
     val inProgress by viewModel.inProgress.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val homeRows by container.homeDownloads.rows.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val alarmsView by container.dailyAlarms.view.collectAsStateWithLifecycle()
     val carryOnModel: CarryOnViewModel = viewModel(factory = CarryOnViewModel.factory(container))
@@ -229,7 +229,7 @@ private fun LibraryHome(
             TripTile(container, onOpen = onOpenTrip)
             LongOnesTile(container, onOpen = onOpenLongOnes)
         },
-        downloads = DownloadsSummary(downloaded.size, inProgress.size, failed.size),
+        downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
         phoneAlbums = PhoneAlbums(albums, { askWhereToPlay(container, viewModel, it) }, viewModel::deleteAlbum),
         alarms = LibraryAlarms(alarmsDetail) {
@@ -317,12 +317,15 @@ private fun DownloadsScreen(
     val homeStorage by container.homeDownloads.storage.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { container.homeDownloads.refresh("the Downloads page opened") }
 
+    val scope = rememberCoroutineScope()
+    val cancel = container.downloadCancel
     DownloadsContent(
         downloaded = downloaded,
         inProgress = inProgress,
         failed = failed,
-        onCancel = viewModel::cancel,
-        onCancelAll = viewModel::cancelAll,
+        onCancel = { cancel.cancel(it, "the Downloads page") },
+        onCancelMany = { cancel.cancel(it, "a group on the Downloads page") },
+        onCancelAll = { scope.launch { cancel.cancelEverything("the Downloads page's Cancel all") } },
         onRetry = viewModel::retry,
         onDismiss = viewModel::dismiss,
         storage = storage,
@@ -369,18 +372,29 @@ internal fun DownloadsContent(
     cleanup: Cleanup = Cleanup(),
     sections: Sections = Sections(),
     home: HomeSection = HomeSection(),
+    onCancelMany: (Collection<MediaItemId>) -> Unit = { ids -> ids.forEach(onCancel) },
 ) {
     val (retryingAll, stoppedAll) = failed.partition { it.retry != null }
-    val retrying = retryingAll.size
     val stopped = stoppedAll.size
+    val inFlightAtHome = remember(home.jobs) { home.jobs.filter { it.inFlight } }
+    val active = remember(inProgress, inFlightAtHome) { activeDownloads(inProgress, inFlightAtHome) }
+    val retryRows = remember(retryingAll, inFlightAtHome) { retryRows(retryingAll, inFlightAtHome) }
+    val runningCount = active.size + retryRows.size
+    val atHomeIdle = home.jobs.size - inFlightAtHome.size
+    val finishedByHash = remember(downloaded, home.jobs, active, retryRows) {
+        val finished = downloaded.map { it.item.id.value } +
+            home.jobs.filter { it.state == HomeJobState.DONE }.map { it.id }
+        finishedOutside(finished, active.map { it.id.value } + retryRows.map { it.id.value })
+    }
+    val groups = GroupContext(rememberOpenGroups(), finishedByHash)
     var chosen by rememberSaveable(sections.current) { mutableStateOf(sections.current?.name) }
     val current = chosen?.let { name -> DownloadsSection.entries.firstOrNull { it.name == name } }
-        ?: defaultSection(inProgress.size + retrying, stopped, downloaded.size)
+        ?: defaultSection(runningCount, stopped, downloaded.size)
     var reviewing by rememberSaveable { mutableStateOf<CleanupGroup?>(null) }
     val listFilter = rememberListFilter("downloads")
     val itemFilters = rememberItemFilters("downloads")
     val shown = listFilter.filter(downloaded.filteredByItems(itemFilters.value) { it.item }, { it.item.searchableText })
-    val lists = activeLists(inProgress, retryingAll, stoppedAll, home)
+    val lists = activeLists(active, retryRows, stoppedAll, home, groups)
     val phoneAddedKnown = downloaded.addedKnown { it.media.downloadedAt }
     Column(modifier = modifier.fillMaxSize()) {
         SelectableMediaList("downloads", downloaded, shown, { it.item }, Modifier.weight(1f)) {
@@ -388,13 +402,18 @@ internal fun DownloadsContent(
                 BackHeader(stringResource(R.string.library_downloads), onBack)
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     item {
-                        val counts = SectionCounts(inProgress.size + retrying, stopped, downloaded.size, home)
+                        val counts = SectionCounts(runningCount, stopped, downloaded.size, atHomeIdle, home.available)
                         ChipsFor(current, counts) {
                             chosen = it.name
                             sections.onSection(it)
                         }
                     }
-                    activeBody(current, lists, sections, Handlers(onCancel, onCancelAll, onRetry, onDismiss))
+                    activeBody(
+                        current,
+                        lists,
+                        sections,
+                        Handlers(onCancel, onCancelAll, onRetry, onDismiss, onCancelMany),
+                    )
                     if (current != DownloadsSection.ON_THE_PHONE) {
                         Unit
                     } else if (downloaded.isEmpty()) {
@@ -415,9 +434,14 @@ internal fun DownloadsContent(
                         item { StorageSummary(storage) }
                         cleanupSection(cleanup) { reviewing = it }
                         filterField(listFilter, shown.size, downloaded.size, hosted = true)
-                        items(shown, key = { it.item.id.value }) { entry ->
-                            FinishedRow(entry, onPlay, onDelete, onAddToPlaylist)
-                        }
+                        foldedRows(
+                            list = shown,
+                            section = "finished",
+                            context = groups,
+                            keyOf = { it.item.id.value },
+                            titleOf = { it.item.author },
+                            row = { entry -> FinishedRow(entry, onPlay, onDelete, onAddToPlaylist) },
+                        )
                     }
                 }
             }
@@ -564,8 +588,9 @@ private fun FailedRow(entry: LibraryViewModel.Failed, onRetry: () -> Unit, onDis
  * length, rather than a bar frozen at zero pretending to be stuck.
  */
 @Composable
-private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> Unit, onRetryNow: () -> Unit) {
-    val fraction = active.state.fraction
+private fun DownloadingRow(active: ActiveDownload, onCancel: () -> Unit, onRetryNow: () -> Unit) {
+    val fraction = active.fraction
+    val fromPi = homeJobOf(active.id)?.state == HomeJobState.DONE
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -574,9 +599,7 @@ private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> 
     ) {
         DownloadCardHeader(active.item) {
             Text(
-                text = transferText(
-                    active.state.transfer(fromPi = homeJobOf(active.item.id)?.state == HomeJobState.DONE)
-                ),
+                text = transferText(active.transferWords(fromPi)),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -595,7 +618,7 @@ private fun DownloadingRow(active: LibraryViewModel.InProgress, onCancel: () -> 
         } else {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
-        if (active.state.phase.isPaused) {
+        if (active is ActiveDownload.OnPhone && active.entry.state.phase.isPaused) {
             TextButton(onClick = onRetryNow) { Text(stringResource(R.string.downloads_retry_now)) }
         }
     }
@@ -611,38 +634,44 @@ private const val FAILED_CARD_ALPHA = 0.35f
  * became manageable rather than merely visible — and because each section is now a separate idea.
  */
 internal fun LazyListScope.runningSection(
-    inProgress: List<LibraryViewModel.InProgress>,
+    inProgress: List<Folded<ActiveDownload>>,
+    groups: GroupContext,
     onCancel: (MediaItemId) -> Unit,
+    onCancelMany: (Collection<MediaItemId>) -> Unit,
     onCancelAll: () -> Unit,
     onRetryNow: (MediaItemId) -> Unit = {},
 ) {
     if (inProgress.isNotEmpty()) {
+        val files = inProgress.fileCount()
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
             ) {
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.library_downloading_now,
-                        inProgress.size,
-                        inProgress.size,
-                    ),
+                    text = pluralStringResource(R.plurals.library_downloading_now, files, files),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
                 // Only offered when there is more than one, because with a single download
                 // running it is the same action as the button on the row itself.
-                if (inProgress.size > 1) {
+                if (files > 1) {
                     TextButton(onClick = onCancelAll) {
                         Text(stringResource(R.string.downloads_cancel_all))
                     }
                 }
             }
         }
-        items(inProgress, key = { "downloading-${it.id.value}" }) { active ->
-            DownloadingRow(active, onCancel = { onCancel(active.id) }, onRetryNow = { onRetryNow(active.id) })
-        }
+        foldedRows(
+            rows = inProgress,
+            section = "downloading",
+            context = groups,
+            keyOf = { it.id.value },
+            group = { group, key -> ActiveGroupCard(group, key, groups, onCancelMany) },
+            row = { active ->
+                DownloadingRow(active, onCancel = { onCancel(active.id) }, onRetryNow = { onRetryNow(active.id) })
+            },
+        )
     }
 }
 
@@ -651,6 +680,7 @@ internal fun LazyListScope.failedSection(
     failed: List<LibraryViewModel.Failed>,
     onRetry: (MediaItemId) -> Unit,
     onDismiss: (MediaItemId) -> Unit,
+    groups: GroupContext = GroupContext(),
 ) {
     if (failed.isNotEmpty()) {
         item {
@@ -660,13 +690,25 @@ internal fun LazyListScope.failedSection(
                 modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
             )
         }
-        items(failed, key = { "failed-${it.id.value}" }) { entry ->
-            FailedRow(entry, onRetry = { onRetry(entry.id) }, onDismiss = { onDismiss(entry.id) })
-        }
+        foldedRows(
+            list = failed,
+            section = "failed",
+            context = groups,
+            keyOf = { it.id.value },
+            titleOf = { it.item.author },
+            tint = { MaterialTheme.colorScheme.errorContainer.copy(alpha = FAILED_CARD_ALPHA) },
+            row = { entry -> FailedRow(entry, onRetry = { onRetry(entry.id) }, onDismiss = { onDismiss(entry.id) }) },
+        )
     }
 }
 
-internal class SectionCounts(val running: Int, val failed: Int, val onThePhone: Int, val home: HomeSection)
+internal class SectionCounts(
+    val running: Int,
+    val failed: Int,
+    val onThePhone: Int,
+    val atHome: Int,
+    val homeAvailable: Boolean,
+)
 
 @Composable
 private fun ChipsFor(current: DownloadsSection, counts: SectionCounts, onSection: (DownloadsSection) -> Unit) {
@@ -675,7 +717,7 @@ private fun ChipsFor(current: DownloadsSection, counts: SectionCounts, onSection
         counts.running,
         counts.failed,
         counts.onThePhone,
-        counts.home.jobs.size.takeIf { counts.home.available },
+        counts.atHome.takeIf { counts.homeAvailable },
     ) {
         Diag.log("downloads", "section ${it.name.lowercase()} chosen")
         onSection(it)

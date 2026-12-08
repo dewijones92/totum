@@ -36,6 +36,7 @@ internal object YoursMerge {
     private fun absorbIntoJellyfin(rows: MutableMap<MediaItemId, Row>, item: JellyfinItem, playable: PlayableItem) {
         val same = rows[playable.item.id]
         if (same != null) {
+            same.playable = playable
             same.places += YourPlace.JELLYFIN
             return
         }

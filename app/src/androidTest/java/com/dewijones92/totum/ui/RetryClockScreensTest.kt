@@ -24,8 +24,10 @@ import com.dewijones92.totum.operations.Retrying
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.OperationsStrip
 import com.dewijones92.totum.ui.common.homeStateText
+import com.dewijones92.totum.ui.library.GroupContext
 import com.dewijones92.totum.ui.library.LibraryViewModel
 import com.dewijones92.totum.ui.library.PickCard
+import com.dewijones92.totum.ui.library.retryRows
 import com.dewijones92.totum.ui.library.retryingSection
 import org.junit.Rule
 import org.junit.Test
@@ -74,7 +76,15 @@ class RetryClockScreensTest {
             TotumTheme {
                 Column {
                     OperationsStrip(listOf(operation), padStatusBar = false, onCancel = {})
-                    LazyColumn { retryingSection(listOf(failed)) {} }
+                    LazyColumn {
+                        retryingSection(
+                            retryRows(listOf(failed), emptyList()),
+                            GroupContext(),
+                            onRetryNow = {},
+                            onCancel = {},
+                            onCancelMany = {},
+                        )
+                    }
                     Text(homeStateText(job))
                 }
             }

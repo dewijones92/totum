@@ -14,6 +14,9 @@ internal object PyPiYtDlp {
 
     const val JSON_URL: String = "https://pypi.org/pypi/yt-dlp/json"
 
+    /** One exact release of [project], so the wheel a yt-dlp release pins is fetched by version. */
+    fun jsonUrl(project: String, version: String): String = "https://pypi.org/pypi/$project/$version/json"
+
     /** The `py3-none-any` wheel for the latest version, or null if the JSON lacks one. */
     fun parse(json: String): YtDlpRelease? {
         val root = Json.parseToJsonElement(json).jsonObject

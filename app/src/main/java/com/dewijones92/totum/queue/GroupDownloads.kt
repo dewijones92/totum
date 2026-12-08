@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
+import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,7 +74,8 @@ class GroupDownloads(
 
     fun allows(groupId: String): Boolean = choices.value[groupId] == GroupDownload.YES
 
-    fun fetchesAutomatically(entry: QueueEntry): Boolean = fetchesAutomatically(entry, choices.value)
+    fun fetchesAutomatically(entry: QueueEntry, cancelled: Set<MediaItemId> = emptySet()): Boolean =
+        fetchesAutomatically(entry, choices.value, cancelled)
 
     companion object {
         fun startedFor(queue: PlaybackQueue, context: android.content.Context, scope: CoroutineScope): GroupDownloads =
@@ -82,8 +84,13 @@ class GroupDownloads(
                 scope
             ).also { it.start(queue.state, queue.hydrated) }
 
-        fun fetchesAutomatically(entry: QueueEntry, choices: Map<String, GroupDownload>): Boolean =
-            entry.item.hasAudioOnlyFetch && entry.group?.id?.let { choices[it] == GroupDownload.YES } != false
+        fun fetchesAutomatically(
+            entry: QueueEntry,
+            choices: Map<String, GroupDownload>,
+            cancelled: Set<MediaItemId> = emptySet(),
+        ): Boolean = entry.item.hasAudioOnlyFetch &&
+            entry.item.item.id !in cancelled &&
+            entry.group?.id?.let { choices[it] == GroupDownload.YES } != false
     }
 
     private fun load(): Map<String, GroupDownload> = runCatching {

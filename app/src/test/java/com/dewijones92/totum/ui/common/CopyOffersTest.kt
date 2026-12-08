@@ -73,6 +73,30 @@ class CopyOffersTest {
     }
 
     @Test
+    fun `a download running on the phone can be cancelled`() {
+        assertEquals(R.string.downloads_cancel, copyOffers(DownloadState.Downloading(1, 2), null).cancel)
+    }
+
+    @Test
+    fun `a job running or waiting at home can be cancelled from the item`() {
+        assertEquals(
+            R.string.downloads_cancel,
+            copyOffers(DownloadState.NotDownloaded, job(HomeJobState.DOWNLOADING)).cancel
+        )
+        assertEquals(
+            R.string.downloads_cancel,
+            copyOffers(DownloadState.NotDownloaded, job(HomeJobState.WAITING)).cancel
+        )
+    }
+
+    @Test
+    fun `nothing running means nothing to cancel`() {
+        assertNull(copyOffers(DownloadState.NotDownloaded, null).cancel)
+        assertNull(copyOffers(onPhone, job(HomeJobState.DONE)).cancel)
+        assertNull(copyOffers(DownloadState.NotDownloaded, job(HomeJobState.FAILED)).cancel)
+    }
+
+    @Test
     fun `a Pi job that has not finished is not a copy to remove from here`() {
         assertNull(copyOffers(DownloadState.NotDownloaded, job(HomeJobState.DOWNLOADING)).removeFromPi)
     }
