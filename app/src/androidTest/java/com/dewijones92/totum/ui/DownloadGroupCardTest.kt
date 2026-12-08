@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.domain.DownloadState
@@ -99,9 +101,13 @@ class DownloadGroupCardTest {
     fun `a downloading row keeps real width for its title beside a long status`() {
         show(listOf(file("bbb", 1)), emptyMap())
 
-        val title = rule.onNodeWithText("Chapter 1").fetchSemanticsNode().size.width
-        val list = rule.onNodeWithTag("list").fetchSemanticsNode().size.width
-        assertTrue("title is $title px wide in a list $list px wide", title * 2 >= list)
+        val node = rule.onNodeWithText("Chapter 1").fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val lines = layouts.single().lineCount
+        val size = node.size
+        assertEquals("title wrapped onto $lines lines (${size.width} x ${size.height} px)", 1, lines)
+        assertTrue("title is ${size.width} px wide and ${size.height} px tall", size.width > size.height)
         rule.onNodeWithText("25%", substring = true).assertIsDisplayed()
     }
 
