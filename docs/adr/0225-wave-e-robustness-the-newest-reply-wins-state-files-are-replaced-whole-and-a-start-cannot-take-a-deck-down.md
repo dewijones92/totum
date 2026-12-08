@@ -88,6 +88,32 @@ failing with a 500 and the deck half moved (place forgotten, `playing` still tru
 stops the player when every later item is unplayable). The warning names the item, whether it was playing and the queue
 position, and the problem shown is `COULD_NOT_PLAY` naming the item whose start failed.
 
+## 5. The device power tests run on a virtual clock and start no watcher
+
+`DevicePowersTest` "wake-on-LAN goes first, then ... CEC" failed now and then. `SteppedPower` and `CecNudge` already took an
+injectable `pause` and `clock`, but `DevicePowers` never passed them, so the test ran on the wall clock: a 1.5 s wake budget,
+a real 1 s poll, and a CEC cycle (sleep key, settle, wake key) that on a loaded laptop took longer than the budget. A test
+that puts 1.8 s of real time inside the CEC step failed on every run. `PowerTiming` now carries `pause`, `clock` and
+`watches`; `DevicePowers` hands the first two to both classes, and the test's timing keeps a virtual clock that only `pause`
+advances, so time spent inside a step costs nothing and the budget still runs out when a TV stays dark (the "stays dark" and
+the "skipped, too soon" tests keep their meaning).
+
+A second cause showed up while proving it: every `SteppedPower` starts a daemon thread that polls the TV every 5 s for the
+life of the process, and in the suite those threads outlive their test and log into the next test's sink (a stray
+"ON -> ASLEEP" made a "once per change" test count two). `watches` (true in production) is false for the tests' power.
+`DevicePowersTest` has a test for each: the slow-CEC wake (seen red: `ensureAwake` was false) and the watcher count (seen red:
+one more `device-power-` thread after building a power).
+
+## 6. The crash-log server's tests run in CI, and one was a time bomb
+
+`tools/crashlog-server/tests` (135 tests) was run by hand only, so nothing noticed
+`test_the_bookmark_target_is_only_ever_a_redirect` going red. The test was wrong: it built phones at a fixed 14 Nov 2026 clock
+but asked `screen_target()`, which read the real clock, so once 75 minutes had passed the phone was stale and the answer was
+"choose", not a redirect. The server was right. `screen_target(now=None)` now takes the clock and the test passes its own.
+`.github/workflows/crashlog-server.yml` runs `python -m unittest discover -s tests` (the suite is `unittest`, not pytest) on
+Python 3.14, as the image does, on a push or pull request that touches `tools/crashlog-server/**`, with fastapi and httpx
+installed so no test is skipped.
+
 ## 10. A reload that has not moved off its start place is a load, not a picture stall
 
 Dewi's report of 8 Dec 2026 (19:39 on the LG): two quick sound changes each reloaded the stream from 129162 ms, the second took
