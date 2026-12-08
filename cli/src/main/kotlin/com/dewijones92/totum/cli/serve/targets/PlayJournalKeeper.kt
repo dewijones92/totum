@@ -34,7 +34,14 @@ internal class PlayJournalKeeper private constructor(
         synchronized(this) {
             val added = journal.append(began)
             runCatching { file.appendText(added.joinToString("") { line(it) + "\n" }) }
-                .onFailure { Diag.warn("targets", "dewidebug plays journal: could not append to ${file.name}: $it") }
+                .onFailure {
+                    Diag.warn(
+                        "targets",
+                        "dewidebug plays journal: could not append to ${file.name}: $it; rewriting the whole file so " +
+                            "its header holds #${journal.latest} and no number a phone may hold is given out again",
+                    )
+                    rewrite()
+                }
             added.forEach {
                 Diag.log(
                     "targets",
