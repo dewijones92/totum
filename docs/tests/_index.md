@@ -168,6 +168,7 @@ named in the todos.
 | Cancelling and retrying a download | JVM unit | `:core:data` `CancelAndRetryTest` — incl. delete-in-flight, which used to write itself back |
 | Download sort orders incl. by size | JVM unit | `:app` `DownloadSortTest` — caught a companion-init bug that put a null in the menu |
 | The Library's download management | JVM unit + instrumented | `:app` `DownloadManagementTest`, `DownloadRowStatesTest` |
+| The Pi's downloads in In progress, one torrent as one row, Cancel everywhere (ADR 219) | JVM unit + instrumented | `:core:data` `DownloadFoldsTest`; `:core:domain` `TorrentIdsTest`; `:app` `ActiveDownloadsTest`, `DownloadCancelTest`, `CopyOffersTest` (cancel offer), `TorrentAtHomeTest` (running ids); instrumented `DownloadGroupCardTest`, `HomeJobsScreenTest` (not run in the builder's session: no emulator) |
 | Pillar inference, `fetchUrl`, `DownloadedMedia.offline` | JVM unit | `:core:domain` — the rules that used to exist twice |
 | Download-record migration (v13→v14 backfill + table shape) | instrumented | `:core:database` — real files must survive it |
 | InnerTube parsers (feeds/related/comments/search/…) | JVM unit | `:lib:innertube`, against captured fixtures |

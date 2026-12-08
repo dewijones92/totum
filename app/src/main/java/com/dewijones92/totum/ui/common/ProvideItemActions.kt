@@ -179,6 +179,10 @@ private class ContainerItemActions(
         scope.launch { container.downloadManager.deleteSoon(id) }
     }
 
+    override fun cancelDownloads(ids: Collection<MediaItemId>, where: String) {
+        container.downloadCancel.cancel(ids, where)
+    }
+
     override fun setPlayed(id: MediaItemId, played: Boolean) {
         scope.launch { container.progressByHand.setPlayed(id, played) }
     }

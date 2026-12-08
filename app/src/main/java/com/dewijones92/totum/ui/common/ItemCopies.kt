@@ -15,6 +15,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -59,6 +60,7 @@ internal class CopyOffers(
     @param:StringRes val removeFromPhone: Int?,
     @param:StringRes val removeFromPi: Int?,
     @param:StringRes val download: Int?,
+    @param:StringRes val cancel: Int? = null,
 )
 
 internal fun copyOffers(phone: DownloadState, home: HomeJob?): CopyOffers {
@@ -80,6 +82,7 @@ internal fun copyOffers(phone: DownloadState, home: HomeJob?): CopyOffers {
             onPhone -> R.string.item_copy_download_again
             else -> R.string.download
         },
+        cancel = R.string.downloads_cancel.takeIf { phone is DownloadState.Downloading || home?.busy == true },
     )
 }
 
@@ -97,6 +100,16 @@ internal fun ItemCopyActions(id: MediaItemId, item: MediaItem?, download: Downlo
                     Diag.log("download", "dewidebug ${id.value} item page: asks to download (hasPhoneCopy=$onPhone)")
                     actions.chooseDownload(it, it.pillar, askAnyway = true)
                 }
+            }
+        }
+        offers.cancel?.let { label ->
+            CopyActionButton(label, COPY_CANCEL_TAG) {
+                Diag.log(
+                    "download",
+                    "dewidebug ${id.value} item page: cancel the running download " +
+                        "(phone=${download::class.simpleName} pi=${home?.state})",
+                )
+                actions.cancelDownload(id, "the item page")
             }
         }
         offers.removeFromPhone?.let { label ->
@@ -125,5 +138,6 @@ const val PHONE_COPY_TAG = "copy-phone"
 const val PI_COPY_TAG = "copy-pi"
 const val COPY_ACTIONS_TAG = "copy-actions"
 const val COPY_DOWNLOAD_TAG = "copy-download"
+const val COPY_CANCEL_TAG = "copy-cancel"
 const val COPY_REMOVE_PHONE_TAG = "copy-remove-phone"
 const val COPY_REMOVE_PI_TAG = "copy-remove-pi"

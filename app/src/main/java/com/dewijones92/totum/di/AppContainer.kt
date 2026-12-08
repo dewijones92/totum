@@ -180,6 +180,7 @@ import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
 import com.dewijones92.totum.downloads.PendingDownloadDeletes
@@ -483,6 +484,7 @@ interface AppContainer {
     val askService: AskService?
     val aiFeatures: AiFeatures
     val homeDownloads: HomeDownloads
+    val downloadCancel: DownloadCancel
     val targets: TargetsRepository
     val nearbyDevices: NearbyDeviceController
     val deviceMarks: DeviceMarks
@@ -1108,6 +1110,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val sendToTarget: SendToTarget by lazy {
         SendToTarget(targets, playbackQueue, playbackController, operations, applicationScope)
+    }
+
+    override val downloadCancel: DownloadCancel by lazy {
+        DownloadCancel(downloadManager, homeDownloads, applicationScope)
     }
 
     override val homeDownloads: HomeDownloads by lazy {

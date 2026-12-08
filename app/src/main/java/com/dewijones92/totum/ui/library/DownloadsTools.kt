@@ -127,31 +127,35 @@ internal fun HomeJob.mediaItem(): MediaItem = item.toPlayable()?.item ?: MediaIt
 
 @Composable
 internal fun activeLists(
-    inProgress: List<LibraryViewModel.InProgress>,
-    retrying: List<LibraryViewModel.Failed>,
+    inProgress: List<ActiveDownload>,
+    retrying: List<RetryRow>,
     stopped: List<LibraryViewModel.Failed>,
     home: HomeSection,
+    groups: GroupContext,
 ): ActiveLists {
     val progressTools = rememberDownloadsTools("downloads in progress")
     val failedTools = rememberDownloadsTools("downloads failed", sorts = failedSorts())
-    val homeAddedKnown = home.jobs.addedKnown { it.addedAtEpochMs }
+    val atHome = home.jobs.filterNot { it.inFlight }
+    val homeAddedKnown = atHome.addedKnown { it.addedAtEpochMs }
     val homeTools = rememberDownloadsTools("downloads at home", addedKnown = homeAddedKnown)
-    val running = progressTools.applyTo(inProgress, { it.item }, { it.state.downloadedBytes })
+    val running = progressTools.applyTo(inProgress, { it.item }, { it.bytes })
     val retryingShown = progressTools.alsoApply(retrying, { it.item })
     val stoppedShown = failedTools.applyTo(stopped, { it.item })
-    val jobs = homeTools.applyToHomeJobs(home.jobs)
-    val untimed = home.jobs.count { it.addedAtEpochMs == null }
-    LaunchedEffect(homeTools.current, home.jobs.size, untimed) {
+    val jobs = homeTools.applyToHomeJobs(atHome)
+    val untimed = atHome.count { it.addedAtEpochMs == null }
+    LaunchedEffect(homeTools.current, atHome.size, home.jobs.size, untimed) {
         Diag.log(
             "downloads",
-            "dewidebug the Pi section is ordered by ${homeTools.current}; ${home.jobs.size} job(s), " +
+            "dewidebug the Pi section is ordered by ${homeTools.current}; ${atHome.size} job(s) listed here and " +
+                "${home.jobs.size - atHome.size} running or retrying shown under In progress, " +
                 "$untimed with no queued or finished time (added times known=$homeAddedKnown)",
         )
     }
     return ActiveLists(
-        running = running,
+        active = running,
         retrying = retryingShown,
         stopped = stoppedShown,
+        groups = groups,
         home = HomeSection(
             home.available,
             jobs,
@@ -174,6 +178,6 @@ internal fun activeLists(
             stoppedShown.size,
             stringResource(R.string.downloads_failed_title)
         ),
-        atHome = SectionView(homeTools, home.jobs.size, jobs.size, stringResource(R.string.downloads_at_home_title)),
+        atHome = SectionView(homeTools, atHome.size, jobs.size, stringResource(R.string.downloads_at_home_title)),
     )
 }

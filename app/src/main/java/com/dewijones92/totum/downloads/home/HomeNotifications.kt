@@ -8,10 +8,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.TransferPlace
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
+import com.dewijones92.totum.notifications.DownloadCancelReceiver
 import com.dewijones92.totum.notifications.DownloadNotifications
 import com.dewijones92.totum.ui.common.sendingToPi
 import com.dewijones92.totum.ui.common.transferTitled
@@ -19,6 +21,8 @@ import com.dewijones92.totum.ui.common.transferTitled
 class HomeNotifications(private val context: Context) : HomeNotices {
 
     override fun started(title: String) = post(title, titled(TransferPlace.WEB, title))
+
+    override fun started(title: String, id: MediaItemId) = post(title, titled(TransferPlace.WEB, title), cancel = id)
 
     override fun ready(title: String) = post(title, context.getString(R.string.home_notice_ready, title))
 
@@ -66,7 +70,7 @@ class HomeNotifications(private val context: Context) : HomeNotices {
 
     private fun idOf(title: String) = ID_BASE + (title.hashCode() and ID_MASK)
 
-    private fun post(title: String, text: String) {
+    private fun post(title: String, text: String, cancel: MediaItemId? = null) {
         Diag.log("home", "notice: $text")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -79,6 +83,15 @@ class HomeNotifications(private val context: Context) : HomeNotices {
             .setContentTitle(text)
             .setContentIntent(DownloadsRequests.pendingIntent(context, DownloadsSection.AT_HOME))
             .setAutoCancel(true)
+            .also { builder ->
+                cancel?.let {
+                    builder.addAction(
+                        android.R.drawable.ic_menu_close_clear_cancel,
+                        context.getString(R.string.downloads_cancel),
+                        DownloadCancelReceiver.cancelIntent(context, it),
+                    )
+                }
+            }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(idOf(title), notice) }
             .onFailure { Diag.warn("home", "notice not posted", it) }

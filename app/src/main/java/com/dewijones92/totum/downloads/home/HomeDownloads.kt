@@ -37,6 +37,7 @@ import java.io.File
 
 interface HomeNotices {
     fun started(title: String)
+    fun started(title: String, id: MediaItemId) = started(title)
     fun ready(title: String)
     fun refused(title: String, why: String)
     fun problem(key: String, text: String)
@@ -148,7 +149,7 @@ class HomeDownloads(
             Diag.log(TAG, "\"${item.item.title}\": sending home as ${choice?.stored ?: "the whole file"}")
             when (val answer = home.start(request)) {
                 is HomeAnswer.Ok -> {
-                    notices.started(ItemShields.titleOf(item.item))
+                    notices.started(ItemShields.titleOf(item.item), item.item.id)
                     refresh("started ${answer.value}")
                     wake.trySend("following ${answer.value}")
                 }
@@ -173,6 +174,31 @@ class HomeDownloads(
     }
 
     fun cancel(id: MediaItemId) = act("cancel", id) { client?.cancel(it) }
+
+    fun runningAmong(ids: Collection<MediaItemId>): List<MediaItemId> =
+        ids.filter { known.value[it]?.busy == true }
+
+    fun cancelRunning(ids: Collection<MediaItemId>, why: String) {
+        val running = runningAmong(ids)
+        if (running.isEmpty()) {
+            Diag.log(
+                TAG,
+                "dewidebug cancel at home ($why): none of ${ids.size} item(s) is running at home, nothing sent"
+            )
+            return
+        }
+        scope.launch {
+            val answers = running.map { id -> id to client?.cancel(id.value) }
+            val tally = answers.groupingBy { it.second.toString() }.eachCount()
+            Diag.log(
+                TAG,
+                "dewidebug cancel at home ($why): ${running.size} of ${ids.size} item(s) running at home; " +
+                    tally.entries.joinToString { "${it.value}x ${it.key}" },
+            )
+            refresh("cancel ($why)")
+            wake.trySend("after cancel ($why)")
+        }
+    }
 
     val copiesByItself: Boolean get() = phone.copyOnWifi()
 

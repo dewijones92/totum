@@ -100,6 +100,11 @@ internal class DownloadNotifier(
             .setProgress(PROGRESS_MAX, notice.percent ?: 0, notice.percent == null)
             .setGroupSummary(true)
             .setContentIntent(DownloadsRequests.pendingIntent(context, DownloadsSection.IN_PROGRESS))
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                context.getString(R.string.downloads_cancel_all),
+                DownloadCancelReceiver.cancelAllIntent(context),
+            )
             .setOngoing(true)
             .setSilent(true)
             .build()

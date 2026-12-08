@@ -123,6 +123,9 @@
             android:name=".jobs.QueueTidyUndoReceiver"
             android:exported="false" />
         <receiver
+            android:name=".notifications.DownloadCancelReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".exsurge.ExsurgeActionReceiver"
             android:exported="false">
             <intent-filter>

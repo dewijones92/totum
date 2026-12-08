@@ -1,18 +1,36 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.downloads.home.HomeDownloads
 
 internal val LocalHomeDownloads = staticCompositionLocalOf<HomeDownloads?> { null }
+
+@Composable
+internal fun CancelDownloadAction(id: MediaItemId?, onDismiss: () -> Unit) {
+    val actions = LocalItemActions.current ?: return
+    id ?: return
+    val label = copyOffers(downloadStateOf(id), homeJobOf(id)).cancel ?: return
+    SheetAction(
+        {
+            Diag.log("download", "dewidebug ${id.value} item menu: cancel the running download")
+            actions.cancelDownload(id, "the item menu")
+        },
+        Icons.Outlined.Close,
+        label,
+        onDismiss,
+    )
+}
 
 @Composable
 internal fun HomeDownloadActions(id: MediaItemId?, onDismiss: () -> Unit) {

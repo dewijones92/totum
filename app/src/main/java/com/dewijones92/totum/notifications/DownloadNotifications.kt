@@ -44,6 +44,11 @@ internal object DownloadNotifications {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentTitle(context.resources.getQuantityString(R.plurals.download_progress_title, 1, 1))
             .setProgress(0, 0, true)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                context.getString(R.string.downloads_cancel_all),
+                DownloadCancelReceiver.cancelAllIntent(context),
+            )
             .setOngoing(true)
             .setSilent(true)
             .build()

@@ -14,7 +14,7 @@ class HomePlay(val items: List<PlayableItem>, val group: QueueGroup, val startAt
 
 internal fun homePlayOf(tapped: PlayableItem, jobs: Collection<HomeJob>, extras: Set<MediaItemId>): HomePlay? {
     if (!tapped.item.id.isTorrent) return null
-    val hash = tapped.item.id.value.removePrefix(TorrentIds.PREFIX).substringBefore(':')
+    val hash = TorrentIds.hashOf(tapped.item.id.value) ?: return null
     val prefix = "${TorrentIds.PREFIX}$hash:"
     val siblings = jobs.filter { it.state == HomeJobState.DONE && it.id.startsWith(prefix) }
         .sortedWith(

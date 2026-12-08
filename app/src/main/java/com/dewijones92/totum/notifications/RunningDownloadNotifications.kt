@@ -68,6 +68,11 @@ internal class RunningDownloadNotifications(
         .setContentText(percentText(download))
         .setProgress(PROGRESS_MAX, download.percent ?: 0, download.percent == null)
         .setContentIntent(DownloadsRequests.pendingIntent(context, DownloadsSection.IN_PROGRESS))
+        .addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            context.getString(R.string.downloads_cancel),
+            DownloadCancelReceiver.cancelIntent(context, download.item.id),
+        )
         .setOngoing(true)
         .setSilent(true)
         .setOnlyAlertOnce(true)
