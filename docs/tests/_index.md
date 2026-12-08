@@ -1480,3 +1480,10 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
   answers the fixture player like node does, which is `V8SolvesLikeNodeTest`'s check without the emulator).
 - **Not covered:** a real rescue fetched from PyPI and self-checked against live YouTube, on a phone or the emulator; the Renovate
   regex managers (validated as JSON only).
+
+## Life on a bad connection (8 Dec 2026, ADR 227)
+
+| What | Where | Notes |
+|---|---|---|
+| 📶 The link judge: WEAK from a low estimate or two troubles in two minutes, released only above the wider band and after a calm minute, an unknown estimate counts for nothing, NONE is instant, a wobbling link changes verdict once, every verdict carries its inputs | JVM unit | `:core:data` `LinkJudgeTest` (14) |
+| 📶 The network health over a controllable connectivity: metered passes through, no connection is NONE, a low estimate is WEAK, the estimate is not read offline, two troubles make WEAK and it is announced, WEAK returns to GOOD on the recheck tick, losing and regaining is announced, a steady link is silent | JVM unit | `:core:data` `JudgedNetworkHealthTest` (8) |

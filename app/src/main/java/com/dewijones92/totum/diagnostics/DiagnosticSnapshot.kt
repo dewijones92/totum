@@ -1,5 +1,7 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.data.network.LinkHealth
+import com.dewijones92.totum.data.network.LinkQuality
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.torrent.hasAudioOnlyFetch
 import com.dewijones92.totum.domain.DownloadPhase
@@ -49,6 +51,7 @@ internal class DiagnosticSnapshot(
         val stuckAccountUpdates: () -> String,
         val refusedAccountVideos: () -> String = { "" },
         val isMetered: () -> Boolean,
+        val networkHealth: () -> LinkHealth = { LinkHealth(LinkQuality.GOOD, metered = false) },
         val exsurge: () -> Map<String, String> = { emptyMap() },
         val appUpdate: () -> Map<String, String> = { emptyMap() },
         val polite: () -> Map<String, String> = { emptyMap() },
@@ -118,6 +121,7 @@ internal class DiagnosticSnapshot(
         runCatching { put("playback.repeatNow", live.repeat().name) }
         runCatching { put("playback.activeModes", live.modes().describe()) }
         runCatching { put("network.metered", live.isMetered().toString()) }
+        runCatching { put("network.health", live.networkHealth().quality.name) }
         runCatching { putAll(live.exsurge()) }
         runCatching { putAll(live.appUpdate()) }
         runCatching { putAll(live.polite()) }

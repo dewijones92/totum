@@ -27,7 +27,6 @@ import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.startGapless
 import com.dewijones92.totum.recorder.cleanUpAfterAKilledRecording
 import com.dewijones92.totum.settings.AppPreferences
-import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.stats.ListenRecorder
 import com.dewijones92.totum.stats.recordFinishedDownloads
 import com.dewijones92.totum.targets.startRemoteSession
@@ -71,7 +70,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         }
         container.startDownloadNotifications()
         container.listeningSwitcher.start()
-        startGapless(container, NetworkStatus(this)::isMetered)
+        startGapless(container) { container.networkHealth.now().metered }
         startCastScreens(container, this)
         startRemoteSession(container, this)
         // Periodically check every subscription (both pillars) and notify on new content.
@@ -83,7 +82,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         TripWorker.schedule(this)
         MorningWorker.schedule(this)
         container.applicationScope.launch { container.groupNews.warm() }
-        val metered = NetworkStatus(this)::isMetered
+        val metered = { container.networkHealth.now().metered }
         container.applicationScope.launch {
             delay(UPLOADS_CHECK_DELAY_MS)
             if (!warmEngineAfterLaunch) {

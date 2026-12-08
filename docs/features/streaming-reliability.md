@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-08-20
+updated: 2026-12-08
 ---
 
 # Making video actually play
@@ -506,3 +506,13 @@ and nothing else. See [../todos/sabr-stops-at-one-megabyte.md](../todos/sabr-sto
 [../todos/sabr-as-a-chunk-source.md](../todos/sabr-as-a-chunk-source.md), which deletes this byte
 machinery outright. They were landed first on purpose: step 5 of that plan must not be the thing that
 fixes them, or no test ever saw them fail.
+
+## Network health: a weak link is told apart from a good one (8 Dec 2026, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md))
+
+`NetworkHealth` (`:core:data`) is the one answer to "how good is the connection right now": `GOOD`, `WEAK` or `NONE`, plus
+metered. `NONE` is the raw "no validated connection". `WEAK` is judged by `LinkJudge` from the link's own bandwidth estimate
+(under 1500 kbps) or two troubles in 120 s (a lost connection, an unreachable stream, a playback stall, a download that
+failed on the network), and released only above 2500 kbps after 60 s without a trouble, so it does not flap. An estimate
+the system does not report counts for nothing. Each change is logged as `dewidebug network health GOOD -> WEAK: [online=
+metered= linkKbps= troubles= held= at=]`, and the diagnostics report carries `network.health`. The rescue, the downloader and
+the stream message below read it; nothing else decides "weak".

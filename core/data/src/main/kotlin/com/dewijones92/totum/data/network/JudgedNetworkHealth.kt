@@ -1,0 +1,71 @@
+package com.dewijones92.totum.data.network
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.download.Connectivity
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+
+public class JudgedNetworkHealth(
+    private val connectivity: Connectivity,
+    private val downstreamKbps: () -> Int?,
+    private val clockMs: () -> Long = System::currentTimeMillis,
+    private val judge: LinkJudge = LinkJudge(),
+    private val recheckMs: Long = RECHECK_MS,
+) : NetworkHealth {
+
+    private val nudges = MutableSharedFlow<Unit>(
+        extraBufferCapacity = NUDGE_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    @Volatile
+    private var lastLogged: LinkQuality? = null
+
+    override fun now(): LinkHealth {
+        val signal = connectivity.now()
+        val kbps = if (signal.online) downstreamKbps() else null
+        val verdict = judge.judge(LinkObservation(signal.online, signal.metered, kbps), clockMs())
+        logChange(verdict)
+        return LinkHealth(verdict.quality, signal.metered)
+    }
+
+    override fun changes(): Flow<LinkHealth> = merge(connectivity.changes().map { }, nudges, rechecks())
+        .map { now() }
+        .onStart { emit(now()) }
+        .distinctUntilChanged()
+
+    override fun noteTrouble(trouble: LinkTrouble) {
+        judge.noteTrouble(trouble, clockMs())
+        Diag.log("network", "dewidebug network trouble noted: $trouble")
+        nudges.tryEmit(Unit)
+    }
+
+    private fun rechecks(): Flow<Unit> = flow {
+        while (true) {
+            delay(recheckMs)
+            emit(Unit)
+        }
+    }
+
+    private fun logChange(verdict: LinkJudge.Verdict) {
+        val before = lastLogged
+        if (before == verdict.quality) return
+        lastLogged = verdict.quality
+        Diag.log(
+            "network",
+            "dewidebug network health ${before ?: "unknown"} -> ${verdict.quality}: ${verdict.why}",
+        )
+    }
+
+    public companion object {
+        public const val RECHECK_MS: Long = 15_000L
+        private const val NUDGE_BUFFER = 8
+    }
+}
