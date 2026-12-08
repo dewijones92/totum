@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.home
 
 import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
@@ -17,6 +18,9 @@ public interface TargetsApi {
     public suspend fun targets(): HomeAnswer<TargetsAnswer>
     public suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState>
     public suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState>
+
+    public suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> =
+        HomeAnswer.No(HomePiCall.NEEDS_UPDATING, TargetsClient.NOT_FOUND)
 }
 
 public class TargetsClient(
@@ -50,6 +54,13 @@ public class TargetsClient(
         control,
     )
 
+    override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> {
+        val query = after?.let { "?after=$it" }.orEmpty()
+        return pi.call("GET /targets/plays$query", Request.Builder().url("$base/targets/plays$query").get()) {
+            TargetsJson.decodeFromString(TargetPlaysAnswer.serializer(), it)
+        }
+    }
+
     private suspend fun <T> post(
         what: String,
         path: String,
@@ -64,8 +75,9 @@ public class TargetsClient(
 
     private fun encoded(id: String) = URLEncoder.encode(id, Charsets.UTF_8).replace("+", "%20")
 
-    private companion object {
-        val JSON = "application/json".toMediaType()
-        const val WAKE_PATIENCE_SECONDS = 60L
+    public companion object {
+        private val JSON = "application/json".toMediaType()
+        private const val WAKE_PATIENCE_SECONDS = 60L
+        public const val NOT_FOUND: Int = 404
     }
 }
