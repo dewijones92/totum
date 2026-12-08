@@ -48,7 +48,8 @@ Cancelling a running download is remembered (`DownloadManager.cancelledByUser`, 
 skips that item with the reason "you cancelled its download" until you tap Download for it, delete it, or it leaves the
 queue; the queue banner counts it as downloadable only if asked and the report carries `downloads.cancelledByYou`. A torrent
 or Jellyfin item (`keptOnTheHomeServer`) has no audio-only fetch, so the queue never copies it to the phone; the skip is logged
-once and counted as "no audio-only fetch".
+once and counted as "no audio-only fetch". The Pi follower (copy home on Wi-Fi) reads the same memory and does not copy a job
+you cancelled by itself (one logged line per job); Copy now still does.
 
 **Every skip is counted (2026-11-27, [ADR 197](../adr/0197-the-auto-downloader-counts-every-skip-and-restarts-a-download-nothing-is-running.md)).**
 A pass ends with one `dewidebug pass skips:` line giving a count per reason (already on the phone, a local file, downloading

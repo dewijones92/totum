@@ -57,6 +57,10 @@ as `cancelledByUser: StateFlow<Set<MediaItemId>>` and `forgetCancelled(ids)`; no
 | the pass sees a **non-empty** queue and the item is not in it | the item is forgotten |
 | an automatic download or a Wi-Fi only copy (the Pi follower, trip mode) | the memory is left alone |
 
+The Pi follower (`HomeFollower`, copy home on Wi-Fi, off by default) reads the same memory: a finished job whose id is in
+`cancelledByUser` is not copied by itself, with one logged line per job, while Copy now still copies it. There is one
+memory and one test of it (`id in cancelledByUser`); the follower and the queue pass each apply it to their own list.
+
 The pass skips a remembered item with the reason "you cancelled its download, so the queue does not fetch it again by itself;
 a tap on Download still does". The queue banner counts it under "downloadable, but only if asked" (the existing
 `notAutomatic` count, through `GroupDownloads.fetchesAutomatically`), so it never promises a fetch that will not happen,
@@ -76,6 +80,7 @@ keeps its places and takes the Jellyfin playable, the freshest and fullest form 
   again. It survives a restart (the notes file).
 - `FakeDownloadManager` mirrors the rule (remember on cancelling something in flight, forget on a download not marked
   automatic or Wi-Fi only, and on delete), so a test double cannot be more forgiving than the real manager.
-- Not done, recorded: the Pi follower (copy home on Wi-Fi, off by default) does not consult the memory; `BackupItem` carries
-  no `description` for any kind, so a Jellyfin item that went through a backup, a pin or a Pi job shows no overview until it
-  is searched or browsed again; and the 0-track MKV in report 20261205T173003 is untouched.
+- Not done, recorded: `BackupItem` carries no `description` for any kind, so a Jellyfin item that went through a backup, a
+  pin or a Pi job shows no overview until it is searched or browsed again (backlog:
+  [a backed-up item carries no description](../todos/backup-item-carries-no-description.md)); and the 0-track MKV in
+  report 20261205T173003 is untouched (another builder has it).

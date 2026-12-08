@@ -104,7 +104,9 @@ internal class HomeFollower(
         val local = downloads.observeDownloads().first()
         val kept = phone.kept.ids.value
         val all = known.value.values
+        val cancelled = downloads.cancelledByUser.value
         ready.filter { job -> job.id !in kept && wanted(job, local[MediaItemId(job.id)]) }
+            .filter { job -> !cancelledByYou(job, cancelled) }
             .filter { job -> !sameFileAlreadyOnPhone(job, all, local) }
             .forEach { job ->
                 val item = job.item.toPlayable() ?: return@forEach
@@ -116,6 +118,20 @@ internal class HomeFollower(
                 downloads.download(item, audioOnly = job.audioOnly)
             }
     }
+
+    private fun cancelledByYou(job: HomeJob, cancelled: Set<MediaItemId>): Boolean {
+        if (MediaItemId(job.id) !in cancelled) return false
+        if (announcedCancelled.add(job.id)) {
+            Diag.log(
+                TAG,
+                "dewidebug \"${job.item.title}\": ready at home but not copied to the phone by itself, " +
+                    "you cancelled its download; Copy now still copies it",
+            )
+        }
+        return true
+    }
+
+    private val announcedCancelled = ConcurrentHashMap.newKeySet<String>()
 
     private fun sameFileAlreadyOnPhone(
         job: HomeJob,
