@@ -3,11 +3,13 @@ title: 🔒 A Pi target deck holds its lock while it looks up streams, so Pause,
 kind: todo
 area: casting/pi
 priority: medium
-status: open 2026-12-04 (investigated for ADR 213, confirmed in the code; not built, because the fix is not small)
-updated: 2026-12-04
+status: built 2026-12-08 (ADR 225 section 3; JVM tests seen red then green; not seen on a real TV or the Pi)
+updated: 2026-12-08
 ---
 
 # 🔒 A Pi target deck holds its lock while it looks up streams
+
+**Done 2026-12-08, [ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md) section 3.** The rest of this file is the problem as found on 4 Dec; the built design is in the ADR (a generation counter and the lock released around the look-up, not a cancellable job, so a hung look-up is dropped rather than cancelled).
 
 Found by the 4 Dec 2026 read-only review of the Pi server; investigated, not fixed, in the change for
 [ADR 213](../adr/0213-an-unreadable-saved-file-is-kept-aside-never-overwritten-and-a-throwing-player-callback-cannot-take-the-pi-server-down.md).

@@ -49,6 +49,33 @@ a crash mid-write left a half file. Both now use `writeTextReplacing` (`:lib:com
 tool's output), `SubtitleSidecars` (a derived sidecar that is rebuilt), `WebOsPairing` (a short-lived marker) and
 `OwnerOnlyFile` (already a staged file moved over the target, `rw-------`); `UsageLog` and `PlayJournalKeeper` append.
 
+## 3. A deck's lock is not held across a stream look-up
+
+`TargetDeck.startAt` awaited `sounds.streamFor` inside `reachingFirst`'s lock, so a slow extraction (and each unplayable item in
+a pass-over run) held every other control on that deck: Pause, Stop and Jump hung for as long as the look-up took. The
+4 Dec test of that claim is in `docs/todos/deck-lock-held-across-lookups.md`.
+
+- **The lock is released around the look-up only** (`lookUpWithTheDeckUnlocked`), and taken again (non-cancellably) before
+  anything is written. A generation counter (`startGeneration`) is bumped by every start of a look-up and by
+  `supersedeStart`, which Pause, Stop and every `finish`, a lost link, a link found gone, a move (Next, Previous, Jump)
+  and an accepted run that starts call. A look-up that comes back under an older generation is dropped (`the look-up of <id>
+  came back after Nms but was superseded meanwhile ... dropped, nothing is played from it`), whether it found a stream or threw,
+  so a stale failure cannot put a problem on a deck that has moved on. `resolving` names the look-up in flight.
+- **Newest wins, as before.** A Jump during a look-up starts its own look-up and the earlier one is dropped; a Pause during
+  one stops the player, puts the place on the item that was about to start (so Play starts it from 0) and hands the link
+  back, because the next item never loaded and the old one is dead; a Stop leaves nothing playing.
+- **Controls that do not change what plays do not supersede it.** Repeat, captions, seek, volume and sleep arming are answered
+  at once and the start goes on. A sound change during a look-up only records the sound (the item about to start takes it: it
+  is read after the look-up) instead of restarting the old, ended item. Removing the item being looked up carries on with
+  whatever now sits in its place; an item that moved is found again by id.
+- **Things that read a deck mid-look-up leave it alone.** An end event while a look-up runs is the old item's again and is
+  ignored (it would otherwise advance a second time); the 30 s progress tick, the stall watch and a move's progress report skip
+  while `resolving` is set, so the dead item's position is not reported as progress or judged a stall.
+- Cost of the design: a look-up that never returns keeps its coroutine until the caller gives up, and `resolving` stays set
+  until it is superseded; Pause, Stop, Jump and a new run all clear it. Cancelling a hung extraction is not done.
+- Tests: `TargetDeckLookupLockTest` (6), each answering within 2 s while a look-up is held, seen red at the "did not answer
+  within 2000ms: it is waiting behind the look-up" assertion before the change.
+
 ## 4. Every start goes through `startGuarded`
 
 ADR 213 guarded the pending-start and item-ended paths only. A Next, a Play from the saved place, a sound change, and the
