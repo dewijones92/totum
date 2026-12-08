@@ -69,10 +69,11 @@ class TargetRoutesTest {
     private fun stateOf(text: String) = TargetsJson.decodeFromString(TargetState.serializer(), text)
 
     @Test
-    fun `it answers for the three target paths and nothing else`() {
+    fun `it answers for the four target paths and nothing else`() {
         assertTrue(routes.handles("/targets"))
         assertTrue(routes.handles("/targets/queue"))
         assertTrue(routes.handles("/targets/control"))
+        assertTrue(routes.handles("/targets/plays"))
         assertFalse(routes.handles("/targets/other"))
         assertFalse(routes.handles("/jellyfin/browse"))
     }
