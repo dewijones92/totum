@@ -61,6 +61,12 @@ are Totum's; 5 and 7 bind both apps.
   shares a line. **Every feature must be unified across YouTube/video and podcasts by default.** A pillar-specific split
   is allowed *only* when there is a genuinely strong technical reason it cannot be one seam — and when that happens you
   must stop and surface the reason to Dewi for a decision, not silently build two paths. (Dewi, explicit, 2026-07-24.)
+  **It covers code, design and flow alike** (Dewi, 2026-12-08: *"all DRY+unified code/design/flow … this is v important
+  (within reason) … a general rule for this repo"*): one code path per capability, one look per kind of thing, and one way
+  for the user to do a thing (one Cancel, one download row, one device chip), wherever it appears. Every builder report
+  names the seams it reused and any new one it made; the orchestrator checks each merge for a second copy before pushing.
+  "Within reason" means a merge never waits on a refactor nobody asked for: a duplication found in passing is listed
+  under 🔍 Found, not silently grown.
 - **Testing pyramid, every time**: many fast unit tests; fewer integration tests; few instrumented/UI tests. New behaviour
   lands with tests, and a bug fix lands with a test **written first and seen to fail against the old code** — otherwise it
   is a description of the fix rather than a guard on it. Dewi has asked for this repeatedly; it is not optional. Where
