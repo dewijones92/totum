@@ -7,6 +7,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackSpeedStore
 import com.dewijones92.totum.playback.SharedPrefsVolumeBoostStore
 import com.dewijones92.totum.settings.setting
+import com.dewijones92.totum.targets.phonePlayedOn
 import kotlinx.coroutines.launch
 
 internal fun playbackControllerOf(
@@ -20,7 +21,9 @@ internal fun playbackControllerOf(
     speedStore,
     SharedPrefsVolumeBoostStore(context),
     onPlay = { item, kind ->
-        c.applicationScope.launch { recordPlay(c.playHistoryStore, c.downloadManager, item, kind) }
+        c.applicationScope.launch {
+            recordPlay(c.playHistoryStore, c.downloadManager, item, kind, c.targets.phonePlayedOn())
+        }
     },
     silenceMode = c.appPreferences.setting(c.applicationScope) { it.silenceMode },
     speechGates = c.appPreferences.setting(c.applicationScope) { it.speechGate },

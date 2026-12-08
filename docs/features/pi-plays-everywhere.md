@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -211,6 +211,17 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
   stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
 
+## Which device an item is on, and which it was played on (ADR 220, 2026-12-08)
+
+An item wears the colour and words of the device it is on, on every row and in the item page's About card: `▶️ Playing on
+LG TV`, `⏳ Starting on LG TV`, `⏸️ Paused at 41:10 on Soundbar` (a device's place, from the Pi's own state; not while it is
+live or nearly finished), and, once it has been played, `📺 Played on LG TV` from the history (a phone play says `📱 Played
+on This phone`). `TargetPlacement.itemsOnDevices` (`:core:data`) decides what is on which device, `DeviceMarkRules.marks`
+(app) ranks playing, starting, paused, played, and `DeviceMark.words()` is the one place the words are made. The phone
+records a Pi target's play into History when a read or a queue answer first shows an item playing there (`TargetPlayLog`
+in `TargetsRepository`; the first read after launch only learns what is already playing). See
+[play-history.md](play-history.md).
+
 ## Browsers (ADR 170)
 
 - **Open the Pi's address in any browser.** `http://<the Pi's LAN address>:8771` (the address is `TOTUM_CAST_BASE` without its
@@ -315,6 +326,9 @@ loads, one end, seek and volume, reachability, lost), `BrowserSourceTest`, `Brow
 browser listed at once and renamed in place), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
 `TargetStateWireTest`, `TargetRulesTest` (core/data), `TargetsRepositoryTest`, `DeviceMarksTest`, `DeviceColourRuleTest` (app),
 instrumented `PlayOnPickerTest` and `DeviceColourSurfacesTest`.
+
+ADR 220: `TargetPlacementTest`, `TargetPlayLogTest` (core/data), `DeviceMarksTest`, `TargetsRepositoryTest`, `ItemFactsTest`,
+`FeatureDiagnosticsTest` (app), instrumented `RoomUndoTest` (the device column).
 
 ADR 177: `SteppedPowerWolTest`, `KodiStartTest`, `KodiStartThenPlayTest`, `DevicePowersTest`, `WebOsTvTest`, `PinnedTrustTest`, `WebOsPairingTest`, `TargetDeckPowerOffTest`, `CommandParsingTest`, `PlayOnTest`, `TargetsRepositoryTest`; stand-ins `FakeSsapServer` and `FakeAdb`. Added 2026-11-28 after the real-device run: `SteppedPowerDeferredStepTest`, `ShownOnStepTest`, `CecNudgeTest`, `KodiUnreachableWordsTest`, `TargetDeckVolumeRefusalTest`, and the flapping-check, evidence and CEC tests in `DevicePowersTest`.
 

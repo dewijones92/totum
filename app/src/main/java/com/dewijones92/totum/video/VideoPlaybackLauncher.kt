@@ -6,6 +6,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -77,6 +78,7 @@ class VideoPlaybackLauncher(
     private val background: CoroutineScope? = null,
     private val onPlayBegun: () -> Unit = {},
     private val sidecarSubtitles: suspend (MediaItem) -> List<SubtitleTrack> = { emptyList() },
+    private val playedOn: () -> PlayedOn? = { null },
 ) {
     /** The current video's quality options and which one is playing. */
     data class QualityState(
@@ -332,6 +334,7 @@ class VideoPlaybackLauncher(
         // a history replay re-resolves through this same launcher.
         playHistory.record(
             PlayableItem(resolved.item.copy(mediaUrl = watchUrl), PlayHandle.Video(watchUrl)),
+            playedOn(),
         )
         // Fetches this video's account-bearing tracking URLs so progress can sync to
         // YouTube. Deliberately NOT the ones the extractor returned: those come from an

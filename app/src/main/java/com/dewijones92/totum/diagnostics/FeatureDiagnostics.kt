@@ -4,6 +4,8 @@ import com.dewijones92.totum.data.morning.MorningState
 import com.dewijones92.totum.data.spoiler.ShieldState
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.jobs.LastRun
+import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.DeviceMarkState
 
 @Suppress("LongParameterList")
 internal fun featureDiagnostics(
@@ -13,6 +15,7 @@ internal fun featureDiagnostics(
     jobs: Map<String, LastRun>,
     targets: List<TargetState>,
     nowMs: Long,
+    deviceMarks: Map<String, DeviceMark> = emptyMap(),
 ): Map<String, String> = buildMap {
     put("morning.digestOn", morning.digest.toString())
     put("morning.forYouOn", morning.forYou.toString())
@@ -37,6 +40,20 @@ internal fun featureDiagnostics(
                 "problem=${state.problem ?: "none"}",
         )
     }
+    putDeviceMarks(deviceMarks)
+}
+
+private fun MutableMap<String, String>.putDeviceMarks(marks: Map<String, DeviceMark>) {
+    val byState = marks.values.groupingBy { it.state }.eachCount()
+    put("deviceMarks.count", marks.size.toString())
+    put(
+        "deviceMarks.byState",
+        DeviceMarkState.entries.joinToString(" ") { "${it.name.lowercase()}=${byState[it] ?: 0}" },
+    )
+    marks.entries.take(DEVICE_MARKS_LISTED).forEach { (itemId, mark) ->
+        put("deviceMarks.item.$itemId", "${mark.state.name.lowercase()} on ${mark.deviceId} at=${mark.positionMs}ms")
+    }
 }
 
 private const val MS_PER_MINUTE = 60_000L
+private const val DEVICE_MARKS_LISTED = 12

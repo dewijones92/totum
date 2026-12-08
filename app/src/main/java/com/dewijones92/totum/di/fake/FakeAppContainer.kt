@@ -365,6 +365,7 @@ class FakeAppContainer(
             com.dewijones92.totum.targets.InMemoryTargetColours(),
             applicationScope,
             operations,
+            playLog = { item, on -> playHistoryStore.record(item, on) },
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {
@@ -381,6 +382,7 @@ class FakeAppContainer(
         com.dewijones92.totum.targets.DeviceMarks(
             targets,
             kotlinx.coroutines.flow.flowOf(null),
+            playHistoryStore.observePlayedOn(),
             applicationScope
         )
     }

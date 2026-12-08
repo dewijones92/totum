@@ -58,6 +58,7 @@ import com.dewijones92.totum.data.targets.TargetConnection
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.connection
+import com.dewijones92.totum.data.targets.markLabel
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.cast.LocalNearbyDevices
 import com.dewijones92.totum.ui.cast.NearbyDropdownItems
@@ -65,7 +66,7 @@ import com.dewijones92.totum.ui.cast.NearbyDropdownItems
 internal fun Long.asColour(): Color = Color(toInt())
 
 internal fun Target.chipLabel(power: TargetPower = TargetPower.ON): String {
-    val name = "${kind.label.substringBefore(' ')} $label"
+    val name = markLabel()
     return when (power) {
         TargetPower.ON -> name
         TargetPower.ASLEEP -> "$name 💤"

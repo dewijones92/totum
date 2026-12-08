@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dewijones92.totum.data.targets.OnDevice
+import com.dewijones92.totum.data.targets.OnDeviceState
 import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
@@ -20,6 +22,7 @@ import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.DeviceMarkRules
+import com.dewijones92.totum.targets.PhoneNow
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.DeviceMarkBadge
 import com.dewijones92.totum.ui.common.LocalDeviceMarks
@@ -54,10 +57,13 @@ class DeviceColourSurfacesTest {
 
     private fun show() {
         val marks = DeviceMarkRules.marks(
-            playingOn = mapOf("on-tv" to tv, "on-browser" to browser),
+            onDevices = mapOf(
+                "on-tv" to OnDevice(tv, OnDeviceState.PLAYING, 0),
+                "on-browser" to OnDevice(browser, OnDeviceState.PLAYING, 0),
+            ),
             options = options,
             colours = colours,
-            phoneItemId = "on-phone",
+            phone = PhoneNow("on-phone", playing = true),
         )
         val shown = mutableStateOf(marks)
         compose.setContent {
