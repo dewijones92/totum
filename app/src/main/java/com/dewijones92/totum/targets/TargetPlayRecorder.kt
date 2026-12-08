@@ -2,7 +2,8 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.history.PlayedOn
-import com.dewijones92.totum.data.targets.TargetPlayLog
+import com.dewijones92.totum.data.targets.TargetPlayTracker
+import com.dewijones92.totum.data.targets.TargetPlaysNoted
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.markLabel
 import com.dewijones92.totum.domain.PlayableItem
@@ -12,32 +13,26 @@ import kotlinx.coroutines.launch
 class TargetPlayRecorder(
     private val scope: CoroutineScope,
     private val playLog: suspend (PlayableItem, PlayedOn) -> Unit,
+    private val recordsHere: () -> Boolean = { true },
 ) {
-    private val playing = HashMap<String, String>()
-    private var seeded = false
+    private val tracker = TargetPlayTracker("phone")
 
-    fun noteWholeRead(listed: List<TargetState>, why: String) = note(listed, why, wholeRead = true)
+    fun noteWholeRead(listed: List<TargetState>, why: String) = handle(tracker.noteWholeRead(listed, why), why)
 
-    fun noteOne(state: TargetState) = note(listOf(state), "state of ${state.target.label}", wholeRead = false)
+    fun noteOne(state: TargetState) = handle(tracker.noteOne(state), "state of ${state.target.label}")
 
-    private fun note(listed: List<TargetState>, why: String, wholeRead: Boolean) {
-        val began = synchronized(playing) {
-            val seen = TargetPlayLog.seen(playing.toMap(), listed)
-            if (wholeRead) playing.clear() else playing.keys.removeAll(listed.map { it.target.id }.toSet())
-            playing.putAll(seen.playing)
-            val seeding = wholeRead && !seeded
-            if (wholeRead) seeded = true
-            if (seeding && seen.began.isNotEmpty()) {
+    private fun handle(noted: TargetPlaysNoted, why: String) {
+        val here = recordsHere()
+        noted.began.forEach { play ->
+            val on = PlayedOn(play.target.id, play.target.markLabel())
+            if (!here) {
                 Diag.log(
                     "targets",
-                    "dewidebug first read of the devices ($why): ${seen.began.size} already playing, " +
-                        "not logged as new plays: ${seen.began.joinToString { it.target.label }}",
+                    "dewidebug history: ${play.item.item.id.value} began playing on ${on.label} (${on.deviceId}); " +
+                        "not recorded from this read, the Pi's own play log records it ($why)",
                 )
+                return@forEach
             }
-            if (seeding) emptyList() else seen.began
-        }
-        began.forEach { play ->
-            val on = PlayedOn(play.target.id, play.target.markLabel())
             Diag.log(
                 "targets",
                 "dewidebug history: ${play.item.item.id.value} began playing on ${on.label} (${on.deviceId}); " +
