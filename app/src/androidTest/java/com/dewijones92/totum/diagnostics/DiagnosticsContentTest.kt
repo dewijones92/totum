@@ -162,6 +162,7 @@ class DiagnosticsContentTest {
             "downloads.queueWaiting",
             "downloads.queueUnavailableOffline",
             "downloads.queueNotAutomatic",
+            "downloads.cancelledByYou",
             "downloads.onDisk",
             "downloads.queueStates",
             "settings.playbackMode",

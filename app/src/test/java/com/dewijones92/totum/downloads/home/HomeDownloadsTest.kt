@@ -348,6 +348,26 @@ class HomeDownloadsTest {
     }
 
     @Test
+    fun `a copy you cancelled is not copied again by itself, and a tap on copy now still copies`() = runTest {
+        val home = home(this)
+        val id = MediaItemId("abcdefghijk")
+        unmetered = true
+        local.setDownloading(id, 10, 1_000)
+        local.cancel(id)
+        api.listed = listOf(job(HomeJobState.DONE))
+
+        home.refresh("on Wi-Fi")
+        advanceUntilIdle()
+        home.refresh("again")
+        advanceUntilIdle()
+        assertTrue("a cancelled copy is left alone", local.requested.isEmpty())
+
+        home.copyNow(id)
+        advanceUntilIdle()
+        assertEquals(listOf(id to false), local.requested)
+    }
+
+    @Test
     fun `the phone knows how much space is used and free at home`() = runTest {
         api.freeBytes = 312_000_000_000
         api.listed = listOf(
