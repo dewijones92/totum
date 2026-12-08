@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.backup.BackupProgress
 import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
@@ -55,6 +56,7 @@ class BackupService(
     data class Extras(
         val groups: SourceGroupStore? = null,
         val history: PlayHistoryStore? = null,
+        val downloads: DownloadManager? = null,
         val others: List<Pair<String, Flow<*>>> = emptyList(),
     )
 
@@ -70,6 +72,7 @@ class BackupService(
         "progress" to progress.observeStates(),
         extras.groups?.let { "groups" to it.observeGroups() },
         extras.history?.let { "history" to it.observe() },
+        extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },
     ) + extras.others
 
     suspend fun create(includeQueue: Boolean = true): Backup = Backup(
@@ -86,6 +89,7 @@ class BackupService(
         groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
             BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) })
         },
+        cancelledDownloads = extras.downloads?.cancelledByUser?.value.orEmpty().map { it.value }.sorted(),
     ).also { Diag.log("backup", "created: ${it.summary()}") }
 
     /**
@@ -153,6 +157,7 @@ class BackupService(
             queueEntries = backup.queue.size,
             groupMembers = restoreGroups(backup.groups),
             history = restoreHistory(backup.history),
+            cancelledDownloads = restoreCancelled(backup.cancelledDownloads),
         ).also { Diag.log("backup", "restored: $it") }
     }
 
@@ -171,6 +176,14 @@ class BackupService(
         return added
     }
 
+    private fun restoreCancelled(ids: List<String>): Int {
+        val downloads = extras.downloads ?: return 0
+        val restored = ids.filter { it.isNotBlank() }.map(::MediaItemId)
+        if (restored.isNotEmpty()) downloads.rememberCancelled(restored)
+        Diag.log("backup", "dewidebug restored ${restored.size} remembered cancel(s) of ${ids.size} in the file")
+        return restored.size
+    }
+
     private suspend fun restoreHistory(items: List<BackupItem>): Int {
         val store = extras.history ?: return 0
         val known = store.observe().first().mapTo(mutableSetOf()) { it.item.id }
@@ -186,12 +199,13 @@ class BackupService(
         val queueEntries: Int,
         val groupMembers: Int = 0,
         val history: Int = 0,
+        val cancelledDownloads: Int = 0,
     )
 }
 
 private fun Backup.summary() =
     "${subscriptions.size} subs, ${playlists.size} playlists, ${queue.size} queued, ${progress.size} progress, " +
-        "${groups.size} groups, ${history.size} history"
+        "${groups.size} groups, ${history.size} history, ${cancelledDownloads.size} cancelled downloads"
 
 private fun Subscription.toBackup() = source.toBackup(subscribedAt.toEpochMilli())
 

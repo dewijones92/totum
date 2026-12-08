@@ -73,6 +73,7 @@ class TripModeTest {
         var states: Map<MediaItemId, DownloadState> = emptyMap()
         var piFiles: List<PiFile> = emptyList()
         var home: Set<String> = emptySet()
+        var cancelledByYou: Set<String> = emptySet()
         val fetched = mutableListOf<List<String>>()
         val copied = mutableListOf<String>()
 
@@ -86,6 +87,7 @@ class TripModeTest {
                 finished = { false },
                 fetchesAudioOnly = { true },
                 atHome = { it.item.id.value in home },
+                cancelled = { cancelledByYou.mapTo(mutableSetOf()) { MediaItemId(it) } },
                 choice = { DownloadChoice.Sound },
                 piFiles = { piFiles },
                 copyFromPi = { copied += it.value },
@@ -170,6 +172,20 @@ class TripModeTest {
         assertEquals(listOf(listOf("b")), rig.fetched)
         assertEquals(listOf("a", "z"), rig.copied)
         assertEquals(2, (rig.trip.status.value as TripStatus.On).progress?.fromPi)
+    }
+
+    @Test
+    fun `a download you cancelled is not copied or fetched by the trip, at home or on the phone`() = tripTest {
+        val rig = rig("a", "b", "c")
+        rig.home = setOf("a")
+        rig.cancelledByYou = setOf("a", "b", "z")
+        rig.piFiles = listOf(PiFile(MediaItemId("a"), "a", 10), PiFile(MediaItemId("z"), "z", 10))
+
+        rig.trip.arm(START + HOUR, perGroup = 3, why = "test")
+        runCurrent()
+
+        assertEquals(listOf(listOf("c")), rig.fetched)
+        assertTrue("copied ${rig.copied}", rig.copied.isEmpty())
     }
 
     @Test

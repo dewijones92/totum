@@ -24,6 +24,11 @@ updated: 2026-12-08
    row, insert every row) in one transaction. Dewi's queue is about 5,857 rows (the 3 Dec dump), so advancing the cursor
    by one item wrote 12,000 rows (6,000 deletes and 6,000 inserts, counted for a 6,000-row queue).
 
+3. **The cancel memory (ADR 218) did not survive a restore, and Trip mode ignored it.** A backup carried the queue but not
+   which downloads you had cancelled, so a restore onto a phone (or a reinstall) let the queue fetch them all again. Trip
+   mode decided what to fetch and copy in `planTrip`, which never read `cancelledByUser`, so it re-copied a film you had
+   cancelled at home through the same `copyNow` your own "Copy now" uses.
+
 ## Decision
 
 ### 1. File names come from a SHA-256 of the id; old files keep their old names
@@ -76,6 +81,24 @@ updated: 2026-12-08
 - **Proof:** `QueueSavesOnlyWhatChangedTest` runs 40 seeds of 60 random edits (insert, remove, move, replace, shuffle,
   duplicate, clear, append, cursor jumps) and compares the table with the one a whole-queue write produces for the same
   snapshot, ignoring row ids, then reloads it. Row counts for 6,000 rows are in the commit message.
+
+### 3. The cancel memory travels in a backup, and Trip reads it through the same one check
+
+- **Backup:** `Backup.cancelledDownloads: List<String>` (optional, default empty, so an older file reads as none and the
+  format version stays 1). `BackupService.Extras.downloads` (the `DownloadManager`) supplies it: `create` writes
+  `cancelledByUser`, `restore` calls `rememberCancelled` for each id. Restore is additive like the rest of the backup: the
+  phone's own cancels stay, a backup without the list changes nothing, and a blank id is dropped. A change to the memory is
+  a backup signal (`changes()`), so Drive backup runs after a cancel. `RestoreSummary.cancelledDownloads` counts them.
+- **Trip:** the one check is membership of `DownloadManager.cancelledByUser`, which `HomeFollower` and
+  `QueueAutoDownloader` already use. `TripPorts.cancelled` hands the set to `TripInputs.cancelled`, and
+  `givenUpReason` (the one place `planTrip` decides an item or a Pi file is not asked for) returns "you cancelled its
+  download…" first, so it covers a fetch, a queued item copied from the Pi and the other Pi files in one rule, and the
+  reason is logged once per item through the existing `trip: not fetching` line. An explicit Copy now is not a Trip pass
+  and still copies (it clears the memory through `HomeDownloads.copyNow`'s own path, as before).
+- **Scope note, for Dewi:** the brief named Trip's Pi copies (`copyNow`). The same rule also stops Trip fetching a
+  *queue* item you cancelled on the phone, because that is what the queue's own auto-download does with it and a second
+  rule for Trip would be the inconsistency CLAUDE.md warns about. If you want Trip to fetch those anyway, it is one
+  condition in `givenUpReason`.
 
 ## Consequences
 

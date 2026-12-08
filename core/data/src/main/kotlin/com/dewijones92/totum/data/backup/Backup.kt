@@ -36,6 +36,7 @@ public data class Backup(
     val progress: List<BackupProgress> = emptyList(),
     val settings: Map<String, String> = emptyMap(),
     val groups: List<BackupGroup> = emptyList(),
+    val cancelledDownloads: List<String> = emptyList(),
 ) {
     public companion object {
         /**

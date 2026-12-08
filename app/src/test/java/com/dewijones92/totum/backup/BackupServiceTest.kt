@@ -1,8 +1,10 @@
 package com.dewijones92.totum.backup
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.BackupReadResult
+import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
@@ -62,6 +64,7 @@ class BackupServiceTest {
         var settings = mapOf("playbackMode" to "AUDIO")
         val groups = FakeSourceGroupStore()
         val history = InMemoryPlayHistoryStore()
+        val downloads = FakeDownloadManager()
 
         fun service() = BackupService(
             subscriptions = subscriptions,
@@ -76,8 +79,45 @@ class BackupServiceTest {
             },
             appVersion = "test",
             now = { 1_700_000_000_000 },
-            extras = BackupService.Extras(groups = groups, history = history),
+            extras = BackupService.Extras(groups = groups, history = history, downloads = downloads),
         )
+    }
+
+    @Test
+    fun `a cancelled download travels in a backup and is still remembered after a restore`() = runTest {
+        val from = Fixture()
+        from.downloads.rememberCancelled(listOf(MediaItemId("film-a"), MediaItemId("film-b")))
+        val file = BackupCodec.encode(from.service().create(includeQueue = false))
+
+        val onto = Fixture()
+        onto.downloads.rememberCancelled(listOf(MediaItemId("already-here")))
+        onto.service().restore((BackupCodec.decode(file) as BackupReadResult.Ok).backup)
+
+        assertEquals(
+            setOf(MediaItemId("film-a"), MediaItemId("film-b"), MediaItemId("already-here")),
+            onto.downloads.cancelledByUser.value,
+        )
+    }
+
+    @Test
+    fun `a backup with no cancel list restores no cancels and keeps this device's own`() = runTest {
+        val onto = Fixture()
+        onto.downloads.rememberCancelled(listOf(MediaItemId("already-here")))
+
+        val summary = onto.service().restore(Backup())
+
+        assertEquals(setOf(MediaItemId("already-here")), onto.downloads.cancelledByUser.value)
+        assertEquals(0, summary.cancelledDownloads)
+    }
+
+    @Test
+    fun `a new cancel makes the backup change`() = runTest {
+        val fixture = Fixture()
+        val flow = fixture.service().changes().single { it.first == "cancelledDownloads" }.second
+
+        assertEquals(emptySet<MediaItemId>(), flow.first())
+        fixture.downloads.rememberCancelled(listOf(MediaItemId("film-a")))
+        assertEquals(setOf(MediaItemId("film-a")), flow.first())
     }
 
     @Test

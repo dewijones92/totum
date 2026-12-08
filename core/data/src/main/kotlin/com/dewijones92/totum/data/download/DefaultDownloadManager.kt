@@ -507,7 +507,10 @@ public class DefaultDownloadManager(
         if (fresh.isEmpty()) return
         fresh.forEach(notes::cancelledNow)
         cancelledMemory.value = notes.cancelledIds()
-        Diag.log("download", "dewidebug remembered ${fresh.size} cancel(s) of downloads that were running at home")
+        Diag.log(
+            "download",
+            "dewidebug remembered ${fresh.size} cancel(s) (a download stopped at home, or restored from a backup)"
+        )
     }
 
     private suspend fun stop(id: MediaItemId): Boolean {

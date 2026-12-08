@@ -28,6 +28,7 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
         finished = { c.playbackQueue.passOver(it) != null },
         fetchesAudioOnly = { it.hasAudioOnlyFetch },
         atHome = { c.homeDownloads.atHome(it) != null },
+        cancelled = { c.downloadManager.cancelledByUser.value },
         choice = { c.appPreferences.settings.value.downloadChoice ?: DownloadChoice.Sound },
         piFiles = { piFilesReady(c) },
         copyFromPi = { c.homeDownloads.copyNow(it, wifiOnly = true) },

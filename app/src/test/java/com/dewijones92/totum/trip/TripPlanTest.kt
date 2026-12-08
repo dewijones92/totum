@@ -48,6 +48,7 @@ class TripPlanTest {
         torrents: Set<String> = emptySet(),
         home: Set<String> = emptySet(),
         played: Set<String> = emptySet(),
+        cancelled: Set<String> = emptySet(),
     ) = TripInputs(
         queue = QueueSnapshot(entries, currentIndex),
         perGroup = perGroup,
@@ -58,6 +59,7 @@ class TripPlanTest {
         finished = { it.item.id.value in played },
         fetchesAudioOnly = { it.item.id.value !in torrents },
         atHome = { it.item.id.value in home },
+        cancelled = cancelled.mapTo(mutableSetOf()) { MediaItemId(it) },
     )
 
     private fun ids(items: List<PlayableItem>) = items.map { it.item.id.value }
@@ -111,6 +113,26 @@ class TripPlanTest {
         assertFalse("e1" in ids(plan.fetch))
         assertFalse("e2" in ids(plan.fetch))
         assertTrue("s1" in ids(plan.fetch))
+    }
+
+    @Test
+    fun `a download you cancelled is left out of every list and says why`() {
+        val plan = planTrip(
+            inputs(
+                queue,
+                home = setOf("e1"),
+                pi = listOf(PiFile(MediaItemId("e1"), "e1", 10), PiFile(MediaItemId("z"), "z", 10)),
+                cancelled = setOf("e1", "e2", "z"),
+            ),
+        )
+
+        assertFalse("e1" in plan.copyFromPi.map { it.value })
+        assertEquals(listOf("s1", "s2", "u1", "u2"), ids(plan.fetch))
+        assertEquals(emptyList<PiFile>(), plan.piExtras)
+        assertEquals(
+            setOf("e1", "e2"),
+            plan.skipped.filter { "you cancelled" in it.why }.map { it.item.item.id.value }.toSet(),
+        )
     }
 
     @Test

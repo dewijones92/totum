@@ -27,8 +27,11 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
 - **The Pi:** queued items the Pi has finished, and any other finished file on the Pi that fits, are copied to the phone
   through the same "📥 Copy to the phone now" path as the Pi's own menu (never one the person deleted from the phone and
   kept at home).
-- **It never starts** a torrent or film, an item with nothing to fetch yet, one that failed for good or twice, or
-  anything when under 2 GB is free.
+- **It never starts** a torrent or film, an item with nothing to fetch yet, one that failed for good or twice, one you
+  cancelled (ADR 226: the same cancel memory the queue and the Pi follower read, `DownloadManager.cancelledByUser`;
+  Copy now on the item still copies it), or anything when under 2 GB is free. A cancelled item is left out of the
+  fetch, the queued Pi copy and the other Pi files alike, and `trip: not fetching "<title>": you cancelled its download`
+  says so once.
 - It ends at the departure time. There is no notification; the tile shows readiness while the app is open.
 
 ## Seams
