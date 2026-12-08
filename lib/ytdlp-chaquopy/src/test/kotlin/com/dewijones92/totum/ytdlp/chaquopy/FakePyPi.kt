@@ -1,15 +1,13 @@
 package com.dewijones92.totum.ytdlp.chaquopy
 
+import com.dewijones92.totum.ytdlp.contract.YtDlpWheels
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 internal class FakePyPi(
     val ytDlpVersion: String = "2026.12.6",
@@ -75,28 +73,9 @@ internal class FakePyPi(
             "yt_dlp_ejs/__init__.py" to "from yt_dlp_ejs._version import version\n",
         )
 
-        fun buildYtDlpWheel(requiresSolver: String?): ByteArray = zip(
-            "yt_dlp/__init__.py" to "",
-            *(
-                requiresSolver?.let {
-                    arrayOf(
-                        "yt_dlp/extractor/youtube/jsc/_builtin/vendor/_info.py" to "VERSION = '$it'\nHASHES = {}\n",
-                    )
-                } ?: emptyArray()
-                ),
-        )
+        fun buildYtDlpWheel(requiresSolver: String?): ByteArray = YtDlpWheels.ytDlp(requiresSolver)
 
-        fun zip(vararg entries: Pair<String, String>): ByteArray {
-            val out = ByteArrayOutputStream()
-            ZipOutputStream(out).use { zip ->
-                for ((name, content) in entries) {
-                    zip.putNextEntry(ZipEntry(name))
-                    zip.write(content.toByteArray())
-                    zip.closeEntry()
-                }
-            }
-            return out.toByteArray()
-        }
+        fun zip(vararg entries: Pair<String, String>): ByteArray = YtDlpWheels.zip(*entries)
 
         private fun projectJson(project: String, version: String, wheel: ByteArray): String {
             val file = wheelUrl(project.replace('-', '_'), version)

@@ -1,4 +1,4 @@
-package com.dewijones92.totum.ytdlp.chaquopy
+package com.dewijones92.totum.ytdlp.rescue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.ytdlp.ExtractionResult
@@ -9,19 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class RescueWatchTest {
 
-    @get:Rule
-    val temp = TemporaryFolder()
-
-    private val bundled = BundledPair("2026.12.6", "0.9.0")
-    private val cache by lazy { YtDlpUpdateCache(temp.root) }
+    private val cache = InMemoryRescueLedger()
     private var asked = 0
-    private val watch by lazy { RescueWatch(cache, bundled, onWanted = { asked++ }) }
+    private val watch = RescueWatch(cache, "the bundled yt-dlp 2026.12.6", onWanted = { asked++ })
 
     private fun video(id: String) = HttpUrl.parse("https://www.youtube.com/watch?v=$id")!!
 

@@ -57,15 +57,32 @@ latest".
    with a URL. Proven: remembered (`proven-version.txt`) and the request withdrawn. Failed: the release is rejected for good
    and the next start uses the bundled pair. A network error or bot check is inconclusive: the rescue stays unproven and is
    checked again next start.
-6. **One home for the solver check.** `solver_support()` lives in `totum_ytdlp.py`, the one file the Pi and the CLI copy, so
-   the check is the same everywhere. Its answer is in `versions()` and in the `warm_up` ready line.
-7. **Pi and CLI.** The Pi's `totum serve` and the CLI never had this updater (it is the phone's cache directory), so they only
-   gain the shared check. Their doctor hint is now `pip install -U 'yt-dlp[default]'`, because the `default` extra is what
-   pairs a matching `yt-dlp-ejs`; a bare `yt-dlp` install had the same unpaired-solver exposure.
+6. **One home for the policy (ADR 189: policy shared, adapter transport only).** The solver check is `solver_support()` in
+   `totum_ytdlp.py`, the one file the Pi and the CLI copy (its answer is in `versions()` and the `warm_up` ready line). The
+   decisions are pure Kotlin in `:lib:ytdlp` (`com.dewijones92.totum.ytdlp.rescue`): `YtDlpVersions`, `YtDlpSolver`
+   (`requiredBy`, `accepts`), `RescuePolicy`, `RescueSignals`/`RescueTrigger`, `RescueWatch` over a `RescueLedger`, the verdict
+   in `RescueSelfCheck.judge`, and `RescueWatchingEngine`, a decorator that feeds every `extract` of any `YtDlpEngine` to the
+   watch. Only transport stays in `:lib:ytdlp-chaquopy`: the wheel cache (which is a `RescueLedger`), the PyPI fetch, the
+   Chaquopy activation and `RescueProof` (running the check through the gated engine and keeping or rejecting the wheel).
+7. **Pi and CLI use the same watch.** `RescueWatchingEngine.forSystemYtDlp` wraps the Pi's `totum serve` engine
+   (`HomeDownloads`) and the CLI's (`Main`): the same three-distinct-videos trigger over an in-memory ledger, and a wanted
+   rescue is a `dewidebug` line telling the operator to run `pip install --user -U 'yt-dlp[default]'`, because those engines
+   run the machine's own yt-dlp and have no wheel cache to swap (the `default` extra pairs a matching `yt-dlp-ejs`; a bare
+   install had the same unpaired-solver exposure, so the doctor hint says it too). Auto-upgrading the Pi is not built: it would
+   be a new mechanism, not a reuse, so it is left for Dewi to decide.
 8. **Every decision logs its inputs** with the `dewidebug` prefix: at start the bundled pair, the cached rescue and its
    solver, the version the rescue needs, whether it is proven, whether a rescue is wanted, and the decision with its reason;
    every failure counted toward the trigger (with the distinct videos so far); every fetch, skip, refusal and install; and
    the self-check's verdict.
+
+9. **The pin stays on yt-dlp-ejs 0.9.0 and the V8 loader follows it.** 0.9.0's `core.min.js` no longer inlines its parser and
+   code generator: it calls `require("meriyah")` / `require("astring")` and exports `jsc` as a module object whose entry
+   is `jsc.default`, where 0.8.0 inlined them and exported `jsc` as a function. The unpinned build had pulled 0.9.0 under a
+   V8 loader written for 0.8.0, so main's emulator job (`V8SolvesLikeNodeTest`) failed from the 6 Dec nightly with
+   `Dynamic require of "meriyah" is not supported`, for the same reason the phone's solves failed. `v8_library_code` in the
+   bridge now defines the `require` and `structuredClone` shims yt-dlp's own node provider defines and makes `jsc` callable
+   whichever shape it has, so 0.8.x and 0.9.x scripts both load. Moving back to 0.8.0 was not an option: yt-dlp 2026.12.06
+   accepts only 0.9.x.
 
 ## Consequences
 
@@ -92,7 +109,10 @@ that has a rescue wanted will say whether the trigger fires and the rescue prove
   over a working bundled yt-dlp); a rescue is fetched when wanted; a newer solver is fetched by exact version; an unavailable,
   wrong-minor or unstated solver installs nothing; a release not newer, rejected or already cached is not fetched; an
   unreachable PyPI changes nothing.
-- `RescuePolicyTest` (8): an incompatible or equal download is never used over a working bundled yt-dlp; version compare.
-- `RescueWatchTest` (7), `RescueSelfCheckTest` (5), `YtDlpUpdateCacheTest`, `UpdateActivationTest`, `YtDlpSolverTest`.
+- `:lib:ytdlp` `rescue` tests: `RescuePolicyTest` (8: an incompatible or equal download is never used over a working bundled
+  yt-dlp; version compare), `RescueWatchTest` (7), `RescueWatchingEngineTest` (3: any adapter is watched, answers pass
+  through, the system-yt-dlp variant), `YtDlpSolverTest` (5).
+- `:lib:ytdlp-chaquopy`: `RescueProofTest` (5), `YtDlpUpdateCacheTest`, `UpdateActivationTest`.
 - Python (in preflight): `totum_bootstrap_test.py` (13: `solver_support`, rollback of a wrong solver, an unimportable
-  update, a tampered script hash) and `totum_solver_pair_test.py` (3: the pins).
+  update, a tampered script hash) and `totum_solver_pair_test.py` (4: the pins, and the bundled solver loaded through `v8_library_code` into a bare
+  node context answers the fixture player like node does; seen failing first with `Dynamic require of "meriyah"`).

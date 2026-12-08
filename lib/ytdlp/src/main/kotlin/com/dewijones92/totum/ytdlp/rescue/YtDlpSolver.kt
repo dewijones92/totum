@@ -1,12 +1,12 @@
-package com.dewijones92.totum.ytdlp.chaquopy
+package com.dewijones92.totum.ytdlp.rescue
 
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
 /** The challenge-solver library (yt-dlp-ejs) a yt-dlp release needs, and which versions it will accept. Pure. */
-internal object YtDlpSolver {
+public object YtDlpSolver {
 
-    const val PROJECT: String = "yt-dlp-ejs"
+    public const val PROJECT: String = "yt-dlp-ejs"
 
     private const val INFO_ENTRY = "jsc/_builtin/vendor/_info.py"
     private const val METADATA_ENTRY = ".dist-info/METADATA"
@@ -15,7 +15,7 @@ internal object YtDlpSolver {
     private const val SIGNIFICANT_SEGMENTS = 2
 
     /** The solver version a yt-dlp wheel insists on: what its own code checks, else what its metadata pins. */
-    fun requiredBy(wheel: ByteArray): String? {
+    public fun requiredBy(wheel: ByteArray): String? {
         var fromCode: String? = null
         var fromMetadata: String? = null
         ZipInputStream(ByteArrayInputStream(wheel)).use { zip ->
@@ -32,7 +32,7 @@ internal object YtDlpSolver {
     }
 
     /** yt-dlp accepts a solver library of the same major.minor as the one it was built for. */
-    fun accepts(required: String, available: String): Boolean {
+    public fun accepts(required: String, available: String): Boolean {
         val wanted = significant(required) ?: return false
         return wanted == significant(available)
     }

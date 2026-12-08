@@ -237,12 +237,13 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   gradle.properties because of this). ABIs: arm64-v8a + x86_64. Adds ~80MB
   to the APK (Python runtime per ABI). **The bundled yt-dlp and yt-dlp-ejs run
   first** (pinned together in `libs.versions.toml`, ADR 216); a downloaded yt-dlp
-  is a **rescue only**: `RescueWatch` wants one after 3 distinct videos fail with
-  an engine-fault signal, `YtDlpUpdater.fetchRescueIfWanted` then fetches a newer,
-  SHA-256-verified wheel (and the exact solver it needs; never starts Python)
-  into a cache dir, `RescuePolicy` and `totum_bootstrap.py` activate it before
-  `import yt_dlp` only if it is newer than the bundled one and its solver is
-  accepted, and `RescueSelfCheck` keeps it only once it extracts a known video —
+  is a **rescue only**. The policy is shared in `:lib:ytdlp` (`...ytdlp.rescue`:
+  `RescueWatchingEngine` over any engine, `RescuePolicy`, `RescueSelfCheck.judge`;
+  the Pi and the CLI use the same watch); here, `YtDlpUpdater.fetchRescueIfWanted`
+  fetches a newer, SHA-256-verified wheel (and the exact solver it needs; never
+  starts Python) into a cache dir, `totum_bootstrap.py` activates it before
+  `import yt_dlp` only if `RescuePolicy` allows (newer than the bundled one, solver
+  accepted), and `RescueProof` keeps it only once it extracts a known video —
   otherwise the bundled pair runs. The interpreter and ffmpeg can't self-update (W^X).
   ffmpeg is bundled separately in `:app` jniLibs (see Downloads above).
 - `:lib:innertube` — pure-JVM **YouTube account seam**, the second engine

@@ -3,6 +3,7 @@ package com.dewijones92.totum.ytdlp.chaquopy
 import com.dewijones92.totum.ytdlp.ExtractionResult
 import com.dewijones92.totum.ytdlp.MediaFormat
 import com.dewijones92.totum.ytdlp.MediaMetadata
+import com.dewijones92.totum.ytdlp.rescue.SelfCheckVerdict
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class RescueSelfCheckTest {
+class RescueProofTest {
 
     @get:Rule
     val temp = TemporaryFolder()
@@ -37,7 +38,7 @@ class RescueSelfCheckTest {
     )
 
     private fun run(update: CachedUpdate, active: String?, result: ExtractionResult): SelfCheckVerdict? =
-        runBlocking { RescueSelfCheck.run(cache, update, { active }, { result }) }
+        runBlocking { RescueProof.run(cache, update, { active }, { result }) }
 
     @Test
     fun `streams that carry a URL prove the rescue and it is kept`() {

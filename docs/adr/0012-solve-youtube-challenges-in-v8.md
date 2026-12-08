@@ -176,4 +176,6 @@ requests: [{type: "n", challenges: ["JbsW7nF_4hNj0Z4ki"]}]})` for each script, e
 yt-dlp accepts exactly one solver library version (major.minor of `vendor.VERSION`, and the SHA3-512 of both scripts). The build
 now pins `yt-dlp` and `yt-dlp-ejs` together, and a yt-dlp downloaded at runtime is used only as a proven rescue whose solver is
 accepted, so the "self-updated yt-dlp that changes them" case above can no longer leave a phone with a pair that cannot solve.
-See [ADR 216](0216-the-bundled-yt-dlp-and-solver-run-first-a-downloaded-yt-dlp-is-a-proven-rescue.md).
+See [ADR 216](0216-the-bundled-yt-dlp-and-solver-run-first-a-downloaded-yt-dlp-is-a-proven-rescue.md). yt-dlp-ejs 0.9.0 also
+changed the scripts' shape (it `require`s meriyah and astring and exports `jsc.default`), so the load line in "Reproducing it"
+now needs the `require` shim that `v8_library_code` in the bridge adds; ADR 216 decision 9 has the detail.

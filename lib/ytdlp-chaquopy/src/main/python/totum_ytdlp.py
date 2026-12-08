@@ -826,7 +826,19 @@ def _v8_library(lib, core):
 
 
 def v8_library_code(lib_code, core_code):
-    return f"{lib_code}\nObject.assign(globalThis, lib);\n{core_code}\n"
+    return (
+        f"{lib_code}\nObject.assign(globalThis, lib);\n"
+        "function require(name) {\n"
+        "  const found = (lib?.lib ?? lib)[name];\n"
+        "  if (!found) { throw `Missing library: ${name}`; }\n"
+        "  return found;\n"
+        "}\n"
+        'if (typeof structuredClone !== "function") {\n'
+        "  globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));\n"
+        "}\n"
+        f"{core_code}\n"
+        "if (typeof jsc !== 'function') { globalThis.jsc = jsc.default; }\n"
+    )
 
 
 def _define_v8_provider():

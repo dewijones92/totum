@@ -14,6 +14,7 @@ import com.dewijones92.totum.ytdlp.ExtractionResult
 import com.dewijones92.totum.ytdlp.VideoSearchResult
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.process.ProcessYtDlpEngine
+import com.dewijones92.totum.ytdlp.rescue.RescueWatchingEngine
 import kotlinx.coroutines.runBlocking
 import kotlin.system.exitProcess
 
@@ -34,7 +35,8 @@ internal fun main(args: Array<String>) {
         }
     }
     val polite = Politeness()
-    val outcome = runBlocking { Cli(polite.gated(ProcessYtDlpEngine()), polite).run(parse(args.toList())) }
+    val engine = RescueWatchingEngine.forSystemYtDlp(ProcessYtDlpEngine())
+    val outcome = runBlocking { Cli(polite.gated(engine), polite).run(parse(args.toList())) }
     exitProcess(outcome)
 }
 

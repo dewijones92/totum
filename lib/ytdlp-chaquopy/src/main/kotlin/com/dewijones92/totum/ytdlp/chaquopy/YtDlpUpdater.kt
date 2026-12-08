@@ -3,6 +3,14 @@ package com.dewijones92.totum.ytdlp.chaquopy
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.ytdlp.ExtractionResult
+import com.dewijones92.totum.ytdlp.YtDlpEngine
+import com.dewijones92.totum.ytdlp.rescue.BundledPair
+import com.dewijones92.totum.ytdlp.rescue.RescuePolicy
+import com.dewijones92.totum.ytdlp.rescue.RescueWatch
+import com.dewijones92.totum.ytdlp.rescue.RescueWatchingEngine
+import com.dewijones92.totum.ytdlp.rescue.StartDecision
+import com.dewijones92.totum.ytdlp.rescue.YtDlpSolver
+import com.dewijones92.totum.ytdlp.rescue.YtDlpVersions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,7 +21,7 @@ import java.security.MessageDigest
 
 /**
  * Supplies a rescue yt-dlp. The yt-dlp bundled in the app, with the solver library it was built
- * beside, is always used first. A newer one is fetched from PyPI only when [RescueWatch] has seen
+ * beside, is always used first. A newer one is fetched from PyPI only when [RescueWatchingEngine] has seen
  * the bundled one failing on YouTube, and [ChaquopyYtDlpEngine] activates it on the next start only
  * if it is newer than the bundled one and its solver is acceptable; it is kept only once
  * [proveRescue] has seen it extract a known video.
@@ -28,7 +36,18 @@ public class YtDlpUpdater internal constructor(
     private val bundled: BundledPair,
 ) {
     public constructor(client: OkHttpClient, cacheDir: File) :
-        this(client, YtDlpUpdateCache(cacheDir), BundledPair.fromBuild())
+        this(client, YtDlpUpdateCache(cacheDir), bundledPairFromBuild())
+
+    /**
+     * Wraps [engine] in the shared [RescueWatchingEngine], recording a wanted rescue in this cache and
+     * calling [onWanted]; [rescueInUse] says which downloaded version the engine really runs.
+     */
+    public fun watching(engine: YtDlpEngine, rescueInUse: () -> String?, onWanted: () -> Unit): YtDlpEngine =
+        RescueWatchingEngine(
+            engine,
+            RescueWatch(cache, "the bundled yt-dlp ${bundled.ytDlp}", onWanted),
+            rescueInUse,
+        )
 
     private class Solver(val version: String, val wheel: ByteArray?)
 
@@ -60,12 +79,12 @@ public class YtDlpUpdater internal constructor(
             return
         }
         val required = runCatching { YtDlpSolver.requiredBy(update.wheel.readBytes()) }.getOrNull()
-        val decision = RescuePolicy.atStart(bundled, update, required)
+        val decision = RescuePolicy.atStart(bundled, update.candidate(), required)
         if (decision is StartDecision.Drop) {
             Diag.log("engine", "dewidebug rescue self-check not needed: ${decision.why}")
             return
         }
-        RescueSelfCheck.run(cache, update, activeVersion, extract)
+        RescueProof.run(cache, update, activeVersion, extract)
     }
 
     private fun fetch(): Boolean {

@@ -25,6 +25,9 @@ import com.dewijones92.totum.ytdlp.bridge.parsePlayerWarmth
 import com.dewijones92.totum.ytdlp.bridge.parseSearch
 import com.dewijones92.totum.ytdlp.bridge.parseSolvedN
 import com.dewijones92.totum.ytdlp.bridge.parseVersions
+import com.dewijones92.totum.ytdlp.rescue.RescuePolicy
+import com.dewijones92.totum.ytdlp.rescue.StartDecision
+import com.dewijones92.totum.ytdlp.rescue.YtDlpSolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +48,6 @@ public class ChaquopyYtDlpEngine(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     updateCacheDir: File? = null,
     private val useV8: Boolean = true,
-    onRescueWanted: () -> Unit = {},
 ) : YtDlpEngine {
 
     private val appContext = context.applicationContext
@@ -56,12 +58,10 @@ public class ChaquopyYtDlpEngine(
         Python.getInstance()
     }
 
-    private val bundled = BundledPair.fromBuild()
+    private val bundled = bundledPairFromBuild()
 
     @Volatile
     private var rescueVersion: String? = null
-
-    private val rescueWatch = updateCache?.let { RescueWatch(it, bundled, onRescueWanted) }
 
     /** The downloaded rescue yt-dlp version this process is running instead of the bundled one, or null. */
     public val activeRescueVersion: String? get() = rescueVersion
@@ -81,7 +81,7 @@ public class ChaquopyYtDlpEngine(
         val cache = updateCache
         val update = cache?.activeUpdate()
         val required = update?.let { runCatching { YtDlpSolver.requiredBy(it.wheel.readBytes()) }.getOrNull() }
-        val decision = update?.let { RescuePolicy.atStart(bundled, it, required) }
+        val decision = update?.let { RescuePolicy.atStart(bundled, it.candidate(), required) }
         val verdict = decision?.let { "${it::class.simpleName}: ${it.why}" } ?: "bundled"
         Diag.log(
             "engine",
@@ -170,7 +170,7 @@ public class ChaquopyYtDlpEngine(
     override suspend fun extract(url: HttpUrl): ExtractionResult = withContext(dispatcher) {
         check(jsRuntimeConfigured)
         timed("extract ${url.value}") {
-            parseExtraction(url, calls.call("extract", url.value)).also { rescueWatch?.observe(url, it, rescueVersion) }
+            parseExtraction(url, calls.call("extract", url.value))
         }
     }
 

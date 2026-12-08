@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ytdlp.chaquopy
 
+import com.dewijones92.totum.ytdlp.rescue.BundledPair
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

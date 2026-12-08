@@ -789,11 +789,18 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             context,
             dispatcher = ENGINE_THREADS,
             updateCacheDir = ytDlpUpdateDir,
-            onRescueWanted = { applicationScope.launch { ytDlpUpdater.fetchRescueIfWanted() } },
         )
     }
 
-    override val ytDlpEngine: YtDlpEngine by lazy { politeEngine(chaquopyEngine, polite) }
+    private val watchedEngine: YtDlpEngine by lazy {
+        ytDlpUpdater.watching(
+            chaquopyEngine,
+            rescueInUse = { chaquopyEngine.activeRescueVersion },
+            onWanted = { applicationScope.launch { ytDlpUpdater.fetchRescueIfWanted() } },
+        )
+    }
+
+    override val ytDlpEngine: YtDlpEngine by lazy { politeEngine(watchedEngine, polite) }
 
     private val ytDlpUpdater by lazy { YtDlpUpdater(httpClient, ytDlpUpdateDir) }
 
@@ -2622,7 +2629,7 @@ private fun startQueueAutoDownloader(c: DefaultAppContainer) {
 // Wrapped so extraction reports itself to the global loading bar. This is the slowest
 // thing the app does — an embedded Python interpreter plus a JS runtime, ~8s of
 // startup on first use — so it is the work most worth telling the user about.
-private fun politeEngine(engine: ChaquopyYtDlpEngine, polite: Politeness): YtDlpEngine =
+private fun politeEngine(engine: YtDlpEngine, polite: Politeness): YtDlpEngine =
     BusyYtDlpEngine(polite.gated(InteractiveFirstEngine(engine)))
 
 private const val RESCUE_SELF_CHECK_DELAY_MS = 15_000L

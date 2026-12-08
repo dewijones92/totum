@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.androidx.javascriptengine)
 
     testImplementation(libs.junit)
+    testImplementation(testFixtures(project(":lib:ytdlp")))
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(testFixtures(project(":lib:ytdlp")))

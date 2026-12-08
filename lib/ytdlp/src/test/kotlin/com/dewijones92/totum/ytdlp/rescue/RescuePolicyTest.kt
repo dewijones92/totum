@@ -1,20 +1,14 @@
-package com.dewijones92.totum.ytdlp.chaquopy
+package com.dewijones92.totum.ytdlp.rescue
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class RescuePolicyTest {
 
     private val bundled = BundledPair(ytDlp = "2026.12.6", solver = "0.9.0")
 
-    private fun update(version: String, solver: String? = null) = CachedUpdate(
-        wheel = File("yt_dlp-$version.whl"),
-        solver = solver?.let { File("yt_dlp_ejs-$it.whl") },
-        version = version,
-        solverVersion = solver,
-    )
+    private fun update(version: String, solver: String? = null) = RescueCandidate(version, solver)
 
     @Test
     fun `an incompatible downloaded version is never used over a working bundled one`() {

@@ -1448,13 +1448,16 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
 
 ## The bundled yt-dlp pair and the rescue (ADR 216, 8 Dec 2026)
 
+- `:lib:ytdlp` JVM (`...ytdlp.rescue`, shared by the phone, the Pi and the CLI): `RescuePolicyTest` (an incompatible or equal
+  download is never used over the bundled one; versions compare by number), `RescueWatchTest` (3 distinct engine-fault failures
+  in a row; a success, a network error or an ordinary extractor error never count), `RescueWatchingEngineTest` (any adapter is
+  watched, answers pass through unchanged), `YtDlpSolverTest`.
 - `:lib:ytdlp-chaquopy` JVM: `YtDlpUpdaterTest` (a working bundled yt-dlp is never replaced; seen failing first against the old
-  always-latest updater, which installed 2099.01.01 and asked PyPI unprompted), `RescuePolicyTest` (an incompatible or equal download
-  is never used over the bundled one; versions compare by number), `RescueWatchTest` (3 distinct engine-fault failures in a row; a
-  success, a network error or an ordinary extractor error never count), `RescueSelfCheckTest` (proven, failed, inconclusive, and not
-  judged when the process is not running the rescue), `YtDlpUpdateCacheTest`, `UpdateActivationTest`, `YtDlpSolverTest`.
+  always-latest updater, which installed 2099.01.01 and asked PyPI unprompted), `RescueProofTest` (proven, failed, inconclusive, and
+  not judged when the process is not running the rescue), `YtDlpUpdateCacheTest`, `UpdateActivationTest`.
 - Python, in preflight: `totum_bootstrap_test.py` (`solver_support` against a real yt-dlp/ejs pair, a wrong-minor solver, a tampered
   script hash, rollback of a wrong or unimportable update) and `totum_solver_pair_test.py` (the build installs exactly the catalog
-  pins; in CI the installed pair accepts each other).
+  pins; in CI the installed pair accepts each other; the bundled solver, loaded through `v8_library_code` into a bare node context,
+  answers the fixture player like node does, which is `V8SolvesLikeNodeTest`'s check without the emulator).
 - **Not covered:** a real rescue fetched from PyPI and self-checked against live YouTube, on a phone or the emulator; the Renovate
   regex managers (validated as JSON only).

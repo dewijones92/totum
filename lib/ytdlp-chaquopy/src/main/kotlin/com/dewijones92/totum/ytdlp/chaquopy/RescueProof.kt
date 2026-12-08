@@ -3,41 +3,14 @@ package com.dewijones92.totum.ytdlp.chaquopy
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.ytdlp.ExtractionResult
+import com.dewijones92.totum.ytdlp.rescue.RescueSelfCheck
+import com.dewijones92.totum.ytdlp.rescue.SelfCheckVerdict
 
-internal sealed interface SelfCheckVerdict {
-    data class Proven(val playableFormats: Int) : SelfCheckVerdict
-    data class Failed(val detail: String) : SelfCheckVerdict
-    data class Inconclusive(val detail: String) : SelfCheckVerdict
-}
-
-/**
- * The proof a downloaded yt-dlp must give before it is kept: it extracts a known, stable video and
- * comes back with streams that carry a URL (which means its challenge solver ran). A network error or a
- * bot-check refusal proves nothing either way, so those leave it unproven for the next start.
- */
-internal object RescueSelfCheck {
-
-    const val KNOWN_VIDEO: String = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-
-    fun judge(result: ExtractionResult): SelfCheckVerdict = when (result) {
-        is ExtractionResult.Success -> judgeStreams(result.metadata.formats.count { it.url != null })
-        is ExtractionResult.Failure.Network -> SelfCheckVerdict.Inconclusive("network: ${result.detail}")
-        is ExtractionResult.Failure.UnsupportedUrl -> SelfCheckVerdict.Failed("the known video was not recognised")
-        is ExtractionResult.Failure.Extractor ->
-            if (result.detail.contains("not a bot", ignoreCase = true)) {
-                SelfCheckVerdict.Inconclusive("bot check: ${result.detail}")
-            } else {
-                SelfCheckVerdict.Failed(result.detail)
-            }
-    }
-
-    private fun judgeStreams(withUrl: Int): SelfCheckVerdict = when {
-        withUrl > 0 -> SelfCheckVerdict.Proven(withUrl)
-        else -> SelfCheckVerdict.Failed("extracted, but no stream carried a URL")
-    }
+/** Runs the shared [RescueSelfCheck] for the phone's cached rescue and keeps or rejects it on the verdict. */
+internal object RescueProof {
 
     /**
-     * Runs the check for [update] if it is the rescue yt-dlp this process is really running ([activeVersion]),
+     * Checks [update] if it is the rescue yt-dlp this process is really running ([activeVersion]),
      * keeping it when proven and rejecting it when it fails. Null when there was nothing to prove.
      */
     suspend fun run(
@@ -46,7 +19,7 @@ internal object RescueSelfCheck {
         activeVersion: () -> String?,
         extract: suspend (HttpUrl) -> ExtractionResult,
     ): SelfCheckVerdict? {
-        val url = HttpUrl.parse(KNOWN_VIDEO) ?: return null
+        val url = HttpUrl.parse(RescueSelfCheck.KNOWN_VIDEO) ?: return null
         val result = extract(url)
         val active = activeVersion()
         if (active != update.version) {
@@ -57,7 +30,7 @@ internal object RescueSelfCheck {
             )
             return null
         }
-        val verdict = judge(result)
+        val verdict = RescueSelfCheck.judge(result)
         when (verdict) {
             is SelfCheckVerdict.Proven -> {
                 cache.markProven(update.version)

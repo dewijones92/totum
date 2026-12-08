@@ -1,9 +1,18 @@
 package com.dewijones92.totum.ytdlp.chaquopy
 
+import com.dewijones92.totum.ytdlp.rescue.BundledPair
+import com.dewijones92.totum.ytdlp.rescue.RescueCandidate
+import com.dewijones92.totum.ytdlp.rescue.RescueLedger
 import java.io.File
 
+/** The pair this build bundles, from the catalog pins. */
+internal fun bundledPairFromBuild(): BundledPair =
+    BundledPair(BuildConfig.BUNDLED_YT_DLP, BuildConfig.BUNDLED_YT_DLP_EJS)
+
 /** A cached rescue yt-dlp wheel, with the solver library wheel that goes with it when one was needed. */
-internal data class CachedUpdate(val wheel: File, val solver: File?, val version: String, val solverVersion: String?)
+internal data class CachedUpdate(val wheel: File, val solver: File?, val version: String, val solverVersion: String?) {
+    fun candidate(): RescueCandidate = RescueCandidate(version, solverVersion)
+}
 
 /**
  * The on-disk store of runtime-downloaded rescue wheels and the state around them. Pure file
@@ -13,7 +22,7 @@ internal data class CachedUpdate(val wheel: File, val solver: File?, val version
  * release passed its self-check, and which one was rejected and must not be fetched again.
  */
 @Suppress("TooManyFunctions")
-internal class YtDlpUpdateCache(private val dir: File) {
+internal class YtDlpUpdateCache(private val dir: File) : RescueLedger {
 
     private val ytDlp = Slot("yt_dlp-")
     private val solver = Slot("yt_dlp_ejs-")
@@ -48,16 +57,15 @@ internal class YtDlpUpdateCache(private val dir: File) {
     }
 
     /** Why a rescue is wanted (the bundled yt-dlp was seen failing), or null when none is. */
-    fun rescueWanted(): String? = state(WANTED)
+    override fun rescueWanted(): String? = state(WANTED)
 
-    /** Records that a rescue is wanted. Returns false when one was already wanted. */
-    fun wantRescue(reason: String): Boolean {
+    override fun wantRescue(reason: String): Boolean {
         if (rescueWanted() != null) return false
         writeState(WANTED, reason)
         return true
     }
 
-    fun clearRescueWanted() {
+    override fun clearRescueWanted() {
         File(dir, WANTED).delete()
     }
 
