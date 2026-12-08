@@ -12,6 +12,8 @@ import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.DeviceMarkState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -97,6 +99,18 @@ class ItemFactsTest {
 
         assertEquals(emptyList<ItemFact>(), finished.filterIsInstance<ItemFact.Downloading>())
         assertEquals(emptyList<ItemFact>(), none.filterIsInstance<ItemFact.Downloading>())
+    }
+
+    @Test
+    fun `the device an item is playing on or was played on is a fact, listed first, and none is left out`() {
+        val mark = DeviceMark("lg-tv", "📺 LG TV", 0, DeviceMarkState.PLAYED)
+
+        val with = itemFacts(listed, state, DownloadState.NotDownloaded, null, device = mark)
+        val without = itemFacts(listed, state, DownloadState.NotDownloaded, null)
+
+        assertEquals(ItemFact.Device(mark), with.first())
+        assertEquals(without, with.drop(1))
+        assertEquals(emptyList<ItemFact>(), without.filterIsInstance<ItemFact.Device>())
     }
 
     @Test

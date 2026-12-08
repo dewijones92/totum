@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.DeviceMarkState
 import com.dewijones92.totum.ui.queue.asColour
+import kotlin.time.Duration.Companion.milliseconds
 
 internal val LocalDeviceMarks =
     staticCompositionLocalOf<State<Map<String, DeviceMark>>> { mutableStateOf(emptyMap()) }
@@ -41,7 +43,7 @@ internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = mark.label,
+                text = mark.words(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
@@ -49,6 +51,19 @@ internal fun DeviceMarkBadge(id: MediaItemId, modifier: Modifier = Modifier) {
         }
     }
 }
+
+fun DeviceMark.words(): String {
+    val name = label.substringAfter(' ', label)
+    return when (state) {
+        DeviceMarkState.STARTING -> "⏳ Starting on $name"
+        DeviceMarkState.PLAYING -> "▶️ Playing on $name"
+        DeviceMarkState.PAUSED -> "⏸️ Paused${pausedPlace()} on $name"
+        DeviceMarkState.PLAYED -> "${label.substringBefore(' ')} Played on $name"
+    }
+}
+
+private fun DeviceMark.pausedPlace(): String =
+    if (positionMs > 0) " at ${formatClock(positionMs.milliseconds)}" else ""
 
 const val DEVICE_MARK_TAG = "device-mark"
 private const val MARK_FILL = 0.18f

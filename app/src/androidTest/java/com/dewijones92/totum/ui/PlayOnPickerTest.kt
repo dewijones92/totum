@@ -205,7 +205,7 @@ class PlayOnPickerTest {
             }
         }
 
-        compose.onNodeWithText("📺 LG TV").assertIsDisplayed()
+        compose.onNodeWithText("▶️ Playing on LG TV").assertIsDisplayed()
         assertEquals(1, compose.onAllNodesWithTag(DEVICE_MARK_TAG).fetchSemanticsNodes().size)
     }
 

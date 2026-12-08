@@ -61,6 +61,7 @@ import com.dewijones92.totum.data.group.PodcastSourceItems
 import com.dewijones92.totum.data.group.RoutedSourceItems
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsClient
 import com.dewijones92.totum.data.home.JellyfinApi
@@ -362,6 +363,8 @@ import com.dewijones92.totum.targets.PrefsTargetColours
 import com.dewijones92.totum.targets.RequesterIdentity
 import com.dewijones92.totum.targets.SendToTarget
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.phoneNow
+import com.dewijones92.totum.targets.phonePlayedOn
 import com.dewijones92.totum.targets.withPlayOn
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
@@ -1054,6 +1057,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
             phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
+            playLog = { item, on -> playHistoryStore.record(item, on) },
         )
     }
 
@@ -1076,7 +1080,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         randomStarts.peek(id) ?: accountProgressStore.resumePositionMs(id)
 
     override val deviceMarks: DeviceMarks by lazy {
-        DeviceMarks(targets, playbackController.state.map { it?.itemId?.value }, applicationScope)
+        DeviceMarks(
+            targets,
+            playbackController.state.map { it.phoneNow() },
+            playHistoryStore.observePlayedOn(),
+            applicationScope,
+        )
     }
 
     private val requesterIdentity: RequesterIdentity by lazy { RequesterIdentity(context) }
@@ -1698,6 +1707,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         jobs = lastRuns.snapshot(),
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
+                        deviceMarks = deviceMarks.marks.value,
                     )
                 },
             ),
@@ -2099,6 +2109,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             background = applicationScope,
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
+            playedOn = targets::phonePlayedOn,
         )
     }
 
@@ -2432,12 +2443,13 @@ internal suspend fun recordPlay(
     downloads: DownloadManager,
     item: MediaItem,
     kind: MediaKind,
+    on: PlayedOn? = null,
 ) {
     val handle = when (kind) {
         MediaKind.PODCAST -> PlayHandle.Podcast()
         MediaKind.VIDEO -> item.mediaUrl?.takeIf { item.pillar == MediaKind.VIDEO }?.let(PlayHandle::Video)
     }
-    handle?.let { history.record(PlayableItem(item, it)) }
+    handle?.let { history.record(PlayableItem(item, it), on) }
     downloads.noteOpened(item.id)
 }
 

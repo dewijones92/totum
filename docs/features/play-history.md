@@ -3,7 +3,7 @@ title: Play history
 kind: feature
 status: shipped
 area: library
-updated: 2026-11-06
+updated: 2026-12-08
 ---
 
 # Play history
@@ -40,6 +40,18 @@ stream-URL expiry: a video keeps its stable watch URL, a podcast its enclosure.
   `kind == VIDEO` (quality switches, Listen mode) and are skipped there — the
   launcher owns them — so nothing is recorded twice.
 
+## Which device (2026-12-08, ADR 220)
+
+Each entry can say where it was played. `record(item, on: PlayedOn?)` stores the device id and label
+(`play_history.playedOnId` / `playedOnLabel`, nullable, Room 31) and `observePlayedOn()` gives the item id to device map.
+The phone's plays are recorded as `📱 This phone` when a home server is set up (`TargetsRepository.available`); a Pi
+target's plays (TV, speaker, browser, Jellyfin) are recorded by `TargetPlayLog.seen` from what the phone reads, once per
+item that begins playing on a device (the first read after launch only learns what is already playing). A row with no
+device (everything recorded before 2026-12-08, or with no home server) shows nothing. Undo of Clear all keeps each
+entry's device (`HistoryEntry`). The badge on every row and the item page's Device fact read the same `DeviceMark`
+(`▶️ Playing on LG TV`, `⏸️ Paused at 41:10 on Soundbar`, `📺 Played on LG TV`); see
+[pi-plays-everywhere.md](pi-plays-everywhere.md). Backup and restore do not carry the device.
+
 ## Persistence detail (DRY)
 
 `PlaylistItemColumns` (interface, `:core:database`) is the shared denormalized
@@ -57,7 +69,8 @@ it, and `playlistItemFrom(columns)` is the single mapper back to a `PlaylistItem
 ## Tests
 
 `PlayHistoryStoreTest` (order / move-to-front dedup / cap / clear, and clear-then-restore: order, newer plays stay on
-top, no duplicates, the cap), `HistoryClearingTest` (the Undo path through the held snapshot), `RoomUndoTest`
+top, no duplicates, the cap; a play remembers its device, a replay replaces it, undo keeps it, an old record has none),
+`HistoryClearingTest` (the Undo path through the held snapshot), `RoomUndoTest`
 (`:core:database` instrumented: the Room side of restore; written, not yet run on a device). Verified
 on-device: play a video and a podcast → both appear under Library → History,
 most-recent first; tap replays; Clear all empties it.

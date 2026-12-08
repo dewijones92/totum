@@ -1,0 +1,76 @@
+---
+title: History and every row say which device an item was played on, or is in progress on
+kind: adr
+status: accepted
+updated: 2026-12-08
+---
+
+# 220. History and every row say which device an item was played on, or is in progress on
+
+- Status: Accepted
+- Date: 2026-12-08
+
+## Context
+
+Finding 306 (report 20261205T082112-d2a34040), with finding 305 behind it (a play on the LG TV was never marked played).
+Dewi: History should say where each item was played (this phone, the other phone, the LG TV, the soundbar, the PC screen,
+Jellyfin), in the device's own colour, and an item in progress on a device should say so ("▶️ playing on LG TV", "⏸️ paused
+at 41:10 on the soundbar"): "lots of options, lots of information, everywhere".
+
+Before this change a play was recorded in ONE place, `PlayHistoryStore.record`, called from the phone's `onPlay` (podcasts
+and videos via `recordPlay`) and from `VideoPlaybackLauncher` (the stable watch URL). A play on a Pi target (TV, speaker,
+browser, Jellyfin) was never recorded at all: the phone only ever learnt of it by polling `TargetsRepository`. So the
+device could not simply be added to an existing record; Pi plays had to start being recorded too. The live "playing on"
+mark (`DeviceMarks`, ADR 170) already existed, but only for an item PLAYING right now, and only as the device's label.
+
+## Decision
+
+- **The device is recorded where the play is recorded.** `PlayHistoryStore.record(item, on: PlayedOn? = null)`;
+  `PlayedOn(deviceId, label)` carries the device id (the key `TargetColours.of` paints by, ADR 170) and the label made by
+  `Target.markLabel()` ("📺 LG TV"), so a device that is renamed or gone later still reads as it did.
+  `observePlayedOn()` is the item id to device map every surface reads.
+- **A Room column, not the stats log.** `play_history` gains nullable `playedOnId` and `playedOnLabel` (Room 30 to 31, two
+  `ALTER TABLE … ADD COLUMN`, `RollBack.kt` updated, `docs/how-to/room-schema.md` followed). The stats log (ADR 44) was
+  rejected: it is append-only listens of the phone's own player, so putting the Pi's plays there would change what Stats
+  counts (a behaviour change to something shipped), and the device is an attribute of the history row, which History
+  already keys by item. A side file would have been a second store for one row's attribute. The cost is the schema bump,
+  which blocks the baseline soak for the batch (Room has no downgrade path).
+- **Older rows show nothing.** A row recorded before this change has null columns and no device is shown for it: nothing is
+  guessed. Replaying an item overwrites its device with the new one, as it already moves the row to the front. Backup and
+  restore (`BackupService.restoreHistory`) carry no device, as before.
+- **Phone plays are "This phone".** The phone's `recordPlay` and `VideoPlaybackLauncher` pass `targets.phonePlayedOn()`,
+  which is null when no home server is set up (`TargetsRepository.available` is false), because with one device there is
+  nothing to tell apart. A phone casting to a Chromecast or a nearby device is still recorded as This phone: the phone is
+  the player there.
+- **Pi plays are recorded from what the phone reads.** `TargetPlayLog.seen` (`:core:data`, pure) compares the previous
+  read with the new list: an item that is playing (not starting) on a target where that item was not already the playing
+  one is a play on that target. A pause and resume of the same item is not a new play; a different item taking over, or
+  the same one after the device emptied, is. `TargetsRepository` runs it on every whole read and on every answer to a
+  queue request (`replace`), and the FIRST whole read only learns what is already playing, so opening the app while the TV
+  plays a film records nothing new. A play that starts and ends between two 2-second reads is never seen by the phone.
+  Another builder is making the Pi report a TV end; this change touches no `TargetDeck` code.
+- **Where it shows: the one facts seam.** `DeviceMarks` now emits a `DeviceMark` with a state (`STARTING`, `PLAYING`,
+  `PAUSED`, `PLAYED`), built by `DeviceMarkRules.marks` from `TargetPlacement.itemsOnDevices` (an item playing, starting,
+  or paused part-way, not nearly finished and not live, with the place it stopped), the phone's current item (playing or
+  paused) and the history map. `DeviceMark.words()` is the only place the words are made: `▶️ Playing on LG TV`,
+  `⏳ Starting on LG TV`, `⏸️ Paused at 41:10 on Soundbar`, `📺 Played on LG TV`. The row badge (`DeviceMarkBadge`, on every
+  `MediaItemRow`, so History, the queue, Library, search…) and the item page's About card (`ItemFact.Device`, first in the
+  list, through `itemFacts`) both read it, in the device's colour. Priority for one item: playing, then starting, then
+  paused (a device first on a tie), then played; a live state is only shown while more than the phone is on offer (as
+  before) and only at home, while PLAYED shows wherever the item is listed. Amends ADR 65 (a new fact) and ADR 108 (an
+  action's siblings: the badge is on every row kind).
+- **A paused phone has no place in the words.** The phone's position is a playback tick (ADR 61: no UI work per tick), so a
+  paused phone item says `⏸️ Paused on This phone`; a paused Pi device carries its place from the Pi's own state.
+- **Logged for the field.** `targets` lines: `dewidebug history: <item> began playing on <device> … recorded with that
+  device`, the first-read seeding line, and `dewidebug device marks now playing=N paused=N …` on a change (not per tick);
+  the diagnostics report carries `deviceMarks.count`, `deviceMarks.byState` and the first 12 items with their device and
+  state (`featureDiagnostics`), so a missing or wrong badge can be settled from a report.
+- **Deploy order: any.** Nothing crosses the wire: the column is the phone's own and the Pi's state is read as before.
+
+## Consequences
+
+- Pi plays now enter History, so everything that reads History sees them: `MusicHome`, Discover, new uploads, Carry on and
+  the Drive backup. That is the intent (a film played on the TV is history), but it is a behaviour change to name.
+- A play shorter than the 2-second poll, or one the phone never read (it was away from home), is not recorded.
+- Room 31 is the schema every later batch builds on; a baseline soak against the release before this one needs the DB
+  rolled back in place.

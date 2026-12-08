@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -64,9 +65,12 @@ class TargetsRepository(
     private val handOver: (PlayableItem) -> HandedResolve? = { null },
     private val phoneFiles: PhoneFileSharing = PhoneFileSharing.NONE,
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
+    playLog: suspend (PlayableItem, PlayedOn) -> Unit = { _, _ -> },
 ) : QueueDestination {
 
     val available: Boolean get() = client != null
+
+    private val recorder = TargetPlayRecorder(scope, playLog)
 
     private val live = MutableStateFlow<List<TargetState>>(emptyList())
     val targets: StateFlow<List<TargetState>> = live.asStateFlow()
@@ -200,6 +204,7 @@ class TargetsRepository(
                 noteOutage()
                 if (troubleFromRead) trouble.value = null
                 live.value = answer.value.targets
+                recorder.noteWholeRead(answer.value.targets, why)
                 listedAny.value = answer.value.targets.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
                 markHome(why)
@@ -674,6 +679,7 @@ class TargetsRepository(
                 all + state
             }
         }
+        recorder.noteOne(state)
         paint(live.value.map { it.target })
     }
 

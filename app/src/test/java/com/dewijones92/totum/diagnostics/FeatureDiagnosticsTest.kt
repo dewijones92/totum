@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.spoiler.StoredTitle
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.jobs.LastRun
+import com.dewijones92.totum.targets.DeviceMark
+import com.dewijones92.totum.targets.DeviceMarkState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -42,5 +44,26 @@ class FeatureDiagnosticsTest {
         assertEquals("false", out["spoiler.canWriteSafeTitles"])
         assertEquals("FAILED 2 min ago: ❌ No home server", out["job.morning"])
         assertEquals("Kitchen linked=true playing=false queued=0 problem=no answer", out["targets.kitchen"])
+    }
+
+    @Test
+    fun `a report says which device each marked item shows, so a missing or wrong badge can be found`() {
+        val out = featureDiagnostics(
+            morning = MorningState(),
+            shield = ShieldState(),
+            signedInToHome = true,
+            jobs = emptyMap(),
+            targets = emptyList(),
+            nowMs = 0,
+            deviceMarks = mapOf(
+                "a" to DeviceMark("lg-tv", "📺 LG TV", 0, DeviceMarkState.PAUSED, positionMs = 2_470_000),
+                "b" to DeviceMark("phone", "📱 This phone", 0, DeviceMarkState.PLAYED),
+            ),
+        )
+
+        assertEquals("2", out["deviceMarks.count"])
+        assertEquals("starting=0 playing=0 paused=1 played=1", out["deviceMarks.byState"])
+        assertEquals("paused on lg-tv at=2470000ms", out["deviceMarks.item.a"])
+        assertEquals("played on phone at=0ms", out["deviceMarks.item.b"])
     }
 }

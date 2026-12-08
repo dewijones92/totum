@@ -1,47 +1,109 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.data.targets.OnDevice
+import com.dewijones92.totum.data.targets.OnDeviceState
 import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetColours
+import com.dewijones92.totum.data.targets.TargetPlacement
+import com.dewijones92.totum.data.targets.markLabel
+import com.dewijones92.totum.playback.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
-data class DeviceMark(val deviceId: String, val label: String, val colour: Long)
+enum class DeviceMarkState { STARTING, PLAYING, PAUSED, PLAYED }
+
+data class DeviceMark(
+    val deviceId: String,
+    val label: String,
+    val colour: Long,
+    val state: DeviceMarkState = DeviceMarkState.PLAYING,
+    val positionMs: Long = 0,
+)
+
+data class PhoneNow(val itemId: String, val playing: Boolean)
+
+fun PlaybackState?.phoneNow(): PhoneNow? = this?.let { PhoneNow(itemId.value, isPlaying) }
+
+fun TargetsRepository.phonePlayedOn(): PlayedOn? =
+    if (available) PlayedOn(PlayOn.phone.id, PlayOn.phone.markLabel()) else null
 
 object DeviceMarkRules {
 
     fun marks(
-        playingOn: Map<String, Target>,
+        onDevices: Map<String, OnDevice>,
         options: List<PlayOnOption>,
         colours: Map<String, Long>,
-        phoneItemId: String?,
+        phone: PhoneNow?,
+        playedOn: Map<String, PlayedOn> = emptyMap(),
     ): Map<String, DeviceMark> {
-        if (options.size <= 1) return emptyMap()
         val result = LinkedHashMap<String, DeviceMark>()
-        if (phoneItemId != null) result[phoneItemId] = markOf(PlayOn.phone, colours)
-        playingOn.forEach { (itemId, target) -> result[itemId] = markOf(target, colours) }
+        if (options.size > 1) {
+            liveMarks(onDevices, colours, phone).forEach { (itemId, mark) -> result.putIfAbsent(itemId, mark) }
+        }
+        playedOn.forEach { (itemId, on) ->
+            result.putIfAbsent(
+                itemId,
+                DeviceMark(on.deviceId, on.label, TargetColours.of(colours, on.deviceId), DeviceMarkState.PLAYED),
+            )
+        }
         return result
     }
 
-    private fun markOf(target: Target, colours: Map<String, Long>): DeviceMark = DeviceMark(
-        target.id,
-        "${target.kind.label.substringBefore(' ')} ${target.label}",
-        TargetColours.of(colours, target.id),
-    )
+    private fun liveMarks(
+        onDevices: Map<String, OnDevice>,
+        colours: Map<String, Long>,
+        phone: PhoneNow?,
+    ): List<Pair<String, DeviceMark>> {
+        val devices = onDevices.map { (itemId, on) ->
+            itemId to markOf(on.target, colours, on.state.asMarkState(), on.positionMs)
+        }
+        val here = phone?.let {
+            val state = if (it.playing) DeviceMarkState.PLAYING else DeviceMarkState.PAUSED
+            listOf(it.itemId to markOf(PlayOn.phone, colours, state, 0))
+        }.orEmpty()
+        return (devices + here).sortedBy { (_, mark) -> mark.state.ordinal }
+    }
+
+    private fun markOf(target: Target, colours: Map<String, Long>, state: DeviceMarkState, positionMs: Long) =
+        DeviceMark(target.id, target.markLabel(), TargetColours.of(colours, target.id), state, positionMs)
+
+    private fun OnDeviceState.asMarkState(): DeviceMarkState = when (this) {
+        OnDeviceState.PLAYING -> DeviceMarkState.PLAYING
+        OnDeviceState.STARTING -> DeviceMarkState.STARTING
+        OnDeviceState.PAUSED -> DeviceMarkState.PAUSED
+    }
 }
 
-class DeviceMarks(targets: TargetsRepository, phoneItemId: Flow<String?>, scope: CoroutineScope) {
+class DeviceMarks(
+    targets: TargetsRepository,
+    phone: Flow<PhoneNow?>,
+    playedOn: Flow<Map<String, PlayedOn>>,
+    scope: CoroutineScope,
+) {
     val marks: StateFlow<Map<String, DeviceMark>> = combine(
-        targets.playingOn,
+        targets.targets,
+        targets.atHome,
         targets.options,
         targets.colours,
-        phoneItemId,
-    ) { playingOn, options, colours, phone ->
-        DeviceMarkRules.marks(playingOn, options, colours, phone)
-    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+        combine(phone, playedOn) { now, played -> now to played },
+    ) { listed, atHome, options, colours, (now, played) ->
+        val onDevices = if (atHome) TargetPlacement.itemsOnDevices(listed) else emptyMap()
+        DeviceMarkRules.marks(onDevices, options, colours, now, played)
+    }.distinctUntilChanged().onEach { Diag.log("targets", "dewidebug device marks now ${summary(it)}") }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    private fun summary(marks: Map<String, DeviceMark>): String {
+        val byState = marks.values.groupingBy { it.state }.eachCount()
+        return DeviceMarkState.entries.joinToString(" ") { "${it.name.lowercase()}=${byState[it] ?: 0}" }
+    }
 }

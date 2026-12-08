@@ -6,8 +6,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
-import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.ui.common.HeldRemoval
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
@@ -15,7 +15,7 @@ import com.dewijones92.totum.ui.common.removeAndHold
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-typealias HeldHistory = HeldRemoval<Int, List<PlayableItem>>
+typealias HeldHistory = HeldRemoval<Int, List<HistoryEntry>>
 
 class HistoryClearing(private val store: PlayHistoryStore, private val scope: CoroutineScope) {
 

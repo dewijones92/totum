@@ -10,6 +10,7 @@ private val COLUMNS_ADDED_AT: Map<Int, List<Pair<String, String>>> = mapOf(
     28 to listOf("queue_items" to "addedAtEpochMs"),
     29 to listOf("podcast_episodes" to "availableUntilEpochMs"),
     30 to listOf("downloads" to "videoHeight"),
+    31 to listOf("play_history" to "playedOnId", "play_history" to "playedOnLabel"),
 )
 
 internal fun SupportSQLiteDatabase.rollBackTo(version: Int) {

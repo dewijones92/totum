@@ -21,6 +21,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.ui.common.ItemCopyActions
 import com.dewijones92.totum.ui.common.LocalNow
+import com.dewijones92.totum.ui.common.deviceMarkOf
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.homeJobOf
 import com.dewijones92.totum.ui.common.liveTagFor
@@ -28,6 +29,7 @@ import com.dewijones92.totum.ui.common.liveTagLabel
 import com.dewijones92.totum.ui.common.publishedDateAndAge
 import com.dewijones92.totum.ui.common.rememberCopyBytes
 import com.dewijones92.totum.ui.common.transferText
+import com.dewijones92.totum.ui.common.words
 import com.dewijones92.totum.video.LiveTag
 
 val LocalPlayingItem = compositionLocalOf<MediaItem?> { null }
@@ -37,7 +39,8 @@ internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instan
     val item = LocalPlayingItem.current?.takeIf { it.id == state.itemId }
     val offline = downloadStateOf(state.itemId)
     val home = homeJobOf(state.itemId)
-    val facts = itemFacts(item, state, offline, rememberCopyBytes(offline), pagePublished, home)
+    val device = deviceMarkOf(state.itemId)
+    val facts = itemFacts(item, state, offline, rememberCopyBytes(offline), pagePublished, home, device)
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
     if (facts.isEmpty()) return
     Spacer(Modifier.height(24.dp))
@@ -86,6 +89,7 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Copy -> fact.placeLabel() to fact.what()
     is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
+    is ItemFact.Device -> stringResource(R.string.item_fact_device) to fact.mark.words()
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.dewijones92.totum.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -127,7 +128,9 @@ class TargetsRepositoryTest {
         resumePointMs = { id -> resumePoints[id.value] },
         handOver = { item -> HandedResolve(item.item.id.value, "stored-lookup") },
         phoneFiles = phoneFiles,
+        playLog = { item, on -> recorded += item.item.id.value to on },
     )
+    private val recorded = mutableListOf<Pair<String, PlayedOn>>()
     private val resumePoints = mutableMapOf<String, Long>()
     private var fade = 20.seconds
 
@@ -1151,5 +1154,65 @@ class TargetsRepositoryTest {
         val (id, control) = api.controlled.single()
         assertEquals("lg-tv", id)
         assertEquals(TargetAction.SWITCH_OFF, control.action)
+    }
+
+    private fun playingOn(target: Target, id: String, playing: Boolean = true) = TargetState(
+        target,
+        entries = listOf(TargetEntry(item(id).toBackup())),
+        at = 0,
+        playing = playing,
+    )
+
+    @Test
+    fun `the first read of the devices only learns what is already playing and records nothing`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(playingOn(tv.target, "a"))))
+
+        repository.refresh("first")
+
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `an item that begins playing on a device later is recorded against that device`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("first")
+
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(playingOn(tv.target, "a"), bar)))
+        repository.refresh("second")
+
+        assertEquals(listOf("a" to PlayedOn("lg-tv", "📺 LG TV")), recorded)
+    }
+
+    @Test
+    fun `reading the same playing item again does not record it twice`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        repository.refresh("first")
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(playingOn(tv.target, "a"))))
+
+        repository.refresh("second")
+        repository.refresh("third")
+
+        assertEquals(1, recorded.size)
+    }
+
+    @Test
+    fun `a play sent to a device from the phone is recorded when its answer shows it playing`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("first")
+
+        repository.queue("lg-tv", TargetQueueRequest(listOf(item("a").toBackup()), QueueMode.REPLACE))
+
+        assertEquals(listOf("a" to PlayedOn("lg-tv", "📺 lg-tv")), recorded)
+    }
+
+    @Test
+    fun `a device that is only paused on an item records nothing`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        repository.refresh("first")
+
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(playingOn(tv.target, "a", playing = false))))
+        repository.refresh("second")
+
+        assertTrue(recorded.isEmpty())
     }
 }

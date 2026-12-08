@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.targets.DeviceMark
 import java.time.Instant
 
 sealed interface ItemFact {
@@ -29,6 +30,7 @@ sealed interface ItemFact {
     data class Copy(val place: CopyPlace, val audioOnly: Boolean, val height: Int?, val bytes: Long?) : ItemFact
     data class Downloading(val transfer: Transfer) : ItemFact
     data class Source(val host: String) : ItemFact
+    data class Device(val mark: DeviceMark) : ItemFact
 }
 
 enum class CopyPlace { PHONE, PI }
@@ -79,7 +81,9 @@ fun itemFacts(
     bytes: Long?,
     pagePublished: java.time.Instant? = null,
     home: HomeJob? = null,
-): List<ItemFact> = whenAndHowLong(item, state, pagePublished) + whoAndWhat(item, state) +
+    device: DeviceMark? = null,
+): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device)) + whenAndHowLong(item, state, pagePublished) +
+    whoAndWhat(item, state) +
     whatPlaybackKnows(item, state, inFlight(offline, home) + itemCopies(offline, bytes, home))
 
 fun inFlight(phone: DownloadState, home: HomeJob?): List<ItemFact.Downloading> =
