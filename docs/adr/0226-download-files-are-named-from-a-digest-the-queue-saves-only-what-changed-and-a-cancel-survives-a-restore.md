@@ -20,6 +20,10 @@ updated: 2026-12-08
    the textbook pair), so two items could be fetched into the same file, and deleting one deleted the other's bytes. On
    Dewi's phone (773 download records in the 3 Dec dump) no two ids collide today, so this was latent, not seen.
 
+2. **Every queue save rewrote the whole queue.** `RoomQueueStore.save` and `replace` called `dao.replaceAll` (delete every
+   row, insert every row) in one transaction. Dewi's queue is about 5,857 rows (the 3 Dec dump), so advancing the cursor
+   by one item wrote 12,000 rows (6,000 deletes and 6,000 inserts, counted for a 6,000-row queue).
+
 ## Decision
 
 ### 1. File names come from a SHA-256 of the id; old files keep their old names
@@ -50,6 +54,28 @@ updated: 2026-12-08
   `LiveNotifier`'s 32-bit request code needs two live videos to share a hash (about one in four billion per pair). The
   16-bit buckets of `DownloadCancelReceiver` (10 of the 773 ids on the 3 Dec dump share a bucket with another) matter only
   while both downloads run at once, and are listed in the todo for a one-line fix with an intent URI.
+
+### 2. A queue save writes only what differs from what is stored, with no schema change
+
+- `RoomQueueStore` holds a mirror of `queue_items` (row ids included), set by `load()` and by every write. `save` and
+  `replace` plan a diff against it (`QueueRowDiff`): rows are matched by item id; a row is unchanged, **moved** (only its
+  position differs), **updated** (anything else differs) or **inserted**; stored rows with no match are **deleted**. One
+  `@Transaction` (`QueueDao.applyChanges`) runs the deletes, the position-only updates, the full updates, then the inserts.
+- **The table is identical to the old write.** Positions stay dense (`0..n-1`) and every column is the value the whole-queue
+  write would have stored, so nothing that reads the table changes and Room's schema is untouched (no migration, no
+  `RollBack.kt`). Row ids are not part of the table's meaning (nothing reads them), so a diff keeps a row's id where the
+  old write issued a new one.
+- **Duplicates:** an id present twice is matched in order, so two rows of one item stay two rows.
+- **Fail closed:** the mirror is cleared before a write and set only after it finishes. A write that throws, or no mirror
+  (before `load()`, after a failed write), makes the next save the whole-queue write once, which rebuilds the mirror. The
+  store-side refusal to save before a successful `load()` (ADR 56 amendment) is unchanged. A mutex serialises writes.
+- **Limit, chosen:** dense positions mean a mid-queue insert or removal writes one position-only update per later row (at
+  worst the whole queue, one column each). Cursor advance, append, remove-last, no-change and a one-row edit are 0 to 2
+  rows. Gapped positions would make the rest one row, but change what the column means: listed in
+  `docs/todos/sparse-queue-positions.md`, not built.
+- **Proof:** `QueueSavesOnlyWhatChangedTest` runs 40 seeds of 60 random edits (insert, remove, move, replace, shuffle,
+  duplicate, clear, append, cursor jumps) and compares the table with the one a whole-queue write produces for the same
+  snapshot, ignoring row ids, then reloads it. Row counts for 6,000 rows are in the commit message.
 
 ## Consequences
 
