@@ -29,7 +29,7 @@ class ExsurgeMachineTest {
 
     private val zone = ZoneId.of("Europe/London")
     private val mondayTen = ZonedDateTime.of(2026, 10, 5, 10, 0, 0, 0, zone).toInstant()
-    private val on = ExsurgeSettings(enabled = true)
+    private val on = ExsurgeSettings(enabled = true, stepAwareClock = true)
     private val context = ExsurgeContext(on, zone, stepsAvailable = true)
 
     private fun apply(memory: ExsurgeMemory, event: ExsurgeEvent, at: Instant, ctx: ExsurgeContext = context) =

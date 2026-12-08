@@ -31,7 +31,10 @@ class ExsurgeControllerTest {
     }
 
     private fun ExsurgeController.turnOn(change: ExsurgeSettings.() -> ExsurgeSettings = { this }) =
-        updateSettings("test") { it.copy(enabled = true).change() }
+        updateSettings("test") { it.copy(enabled = true, stepAwareClock = true).change() }
+
+    private fun ExsurgeController.turnOnPlain(change: ExsurgeSettings.() -> ExsurgeSettings = { this }) =
+        updateSettings("test") { it.copy(enabled = true, stepAwareClock = false).change() }
 
     @Test
     fun `turning it on starts the clock and arms an alarm for thirty minutes`() {
@@ -181,6 +184,69 @@ class ExsurgeControllerTest {
         exsurge.onStepCounter(5120)
         assertEquals(ExsurgeState.Sitting(now, walkedAt = now), exsurge.view.value.memory.state)
         assertEquals(now.plus(Duration.ofMinutes(30)), ports.wakes.last())
+    }
+
+    @Test
+    fun `walking does not reset a plain timer, which counts down and summons on time`() {
+        val exsurge = controller()
+        exsurge.turnOnPlain { copy(sittingMinutes = 15) }
+        val since = now
+        advance(minutes = 5)
+        exsurge.onStepCounter(5000)
+        advance(minutes = 2)
+        exsurge.onStepCounter(5120)
+        advance(minutes = 2)
+        exsurge.onStepCounter(5260)
+        assertEquals(ExsurgeState.Sitting(since), exsurge.view.value.memory.state)
+        assertEquals(since.plus(Duration.ofMinutes(15)), ports.wakes.last())
+        assertTrue(exsurge.view.value.banner is BannerLine.Sitting)
+        assertEquals(Mood.CONTENT, exsurge.view.value.mood)
+
+        now = since.plus(Duration.ofMinutes(15))
+        exsurge.dispatch(ExsurgeEvent.Tick, "alarm")
+        assertTrue(exsurge.view.value.memory.state is ExsurgeState.Summoned)
+    }
+
+    @Test
+    fun `five steady minutes of walking change nothing on a plain timer`() {
+        val exsurge = controller()
+        exsurge.turnOnPlain()
+        val since = now
+        exsurge.onStepCounter(stepTotal)
+        exsurge.walk(seconds = 6 * 60, perMinute = 84)
+        assertTrue(store.outcomes.isEmpty())
+        assertEquals(ExsurgeState.Sitting(since), exsurge.view.value.memory.state)
+        assertEquals(0, exsurge.view.value.steadyMinutes)
+        assertTrue(Cue.FREE !in ports.cues)
+    }
+
+    @Test
+    fun `the clock mode is remembered, and a new controller reads it back`() {
+        val first = controller()
+        first.turnOnPlain()
+        assertFalse(store.settings.stepAwareClock)
+        first.updateSettings("settings page: switch exsurge_settings_step_aware") { it.copy(stepAwareClock = true) }
+        assertTrue(store.settings.stepAwareClock)
+        assertTrue(controller().view.value.settings.stepAwareClock)
+        assertEquals("step-aware clock", controller().diagnostics.getValue("exsurge.clockMode"))
+        first.updateSettings("settings page: switch exsurge_settings_step_aware") { it.copy(stepAwareClock = false) }
+        assertEquals("plain timer", controller().diagnostics.getValue("exsurge.clockMode"))
+        assertTrue(first.settingsHistory.any { it.diff.contains("stepAwareClock false -> true") })
+    }
+
+    @Test
+    fun `switching to the plain timer after a walk puts the sitting banner back at once`() {
+        val exsurge = controller()
+        exsurge.turnOn()
+        advance(minutes = 10)
+        exsurge.onStepCounter(5000)
+        advance(minutes = 2)
+        exsurge.onStepCounter(5120)
+        assertTrue(exsurge.view.value.banner is BannerLine.Walking)
+        exsurge.updateSettings("test") { it.copy(stepAwareClock = false) }
+        assertTrue(exsurge.view.value.banner is BannerLine.Sitting)
+        assertEquals(Mood.CONTENT, exsurge.view.value.mood)
+        assertEquals(0, exsurge.view.value.steadyMinutes)
     }
 
     @Test
@@ -521,6 +587,7 @@ class ExsurgeControllerTest {
     @Test
     fun `a manual one-off clock with the schedule off earns nothing for a steady walk`() {
         val exsurge = controller()
+        exsurge.updateSettings("test") { it.copy(stepAwareClock = true) }
         exsurge.dispatch(ExsurgeEvent.RestartClock(), "banner")
         exsurge.onStepCounter(stepTotal)
         exsurge.walk(seconds = 6 * 60, perMinute = 84)

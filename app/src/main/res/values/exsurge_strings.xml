@@ -71,6 +71,9 @@
     <string name="exsurge_settings_from">From</string>
     <string name="exsurge_settings_until">Until</string>
     <string name="exsurge_settings_timing">Timing</string>
+    <string name="exsurge_settings_step_aware">Let walking change the clock</string>
+    <string name="exsurge_settings_step_aware_on">🚶 Step-aware clock: walking restarts the sitting clock (steps needed: %1$d; window: %2$d min), and a steady walk (%3$d min) counts as a finished break</string>
+    <string name="exsurge_settings_step_aware_off">⏱️ Plain timer: the sitting clock counts down its limit and ends; steps never restart or change it</string>
     <string name="exsurge_settings_sitting">Sitting limit (minutes)</string>
     <string name="exsurge_settings_break">Break length (minutes)</string>
     <string name="exsurge_settings_steps">Steps to prove you are up</string>

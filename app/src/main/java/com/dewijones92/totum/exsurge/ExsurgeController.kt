@@ -69,7 +69,7 @@ data class ExsurgeView(
     val steadyMinutes: Int = 0,
 ) {
     val context: ExsurgeContext get() = ExsurgeContext(settings, zone, stepsAvailable)
-    val mood: Mood get() = moodOf(memory.state, at)
+    val mood: Mood get() = moodOf(memory.state, at, settings.stepAwareClock)
     val banner: BannerLine get() = bannerLineOf(memory.state, at, context, steadyMinutes)
     val pauseAvailable: Boolean get() = settings.enabled && ExsurgeMachine.canPause(memory, at, zone)
     val actions: List<BannerAction> get() = bannerActionsOf(memory.state, settings.enabled, pauseAvailable)
@@ -93,6 +93,7 @@ class ExsurgeController(
     private var lastEnabledChange: EnabledChange? = null
     private var simulatedSteps = false
     private var stepReadings = 0L
+    private val plainTimer = PlainTimerWatch()
     private var lastStepTotal: Long? = null
     private var lastEvent = "none"
 
@@ -115,12 +116,16 @@ class ExsurgeController(
             val view = viewAt(clock())
             put("exsurge.enabled", settings.enabled.toString())
             put("exsurge.state", memory.state.label())
+            put("exsurge.clockMode", settings.clockMode)
             put("exsurge.nextWake", view.nextWake?.toString() ?: "-")
             put("exsurge.stepsAvailable", "${view.stepsAvailable} (simulated=$simulatedSteps, readings=$stepReadings)")
             put("exsurge.lastEvent", lastEvent)
             put(
                 "exsurge.steadyWalk",
-                steadyWalk.describe(settings, tracked = settings.enabled && memory.state is ExsurgeState.Sitting),
+                steadyWalk.describe(
+                    settings,
+                    tracked = settings.enabled && settings.stepAwareClock && memory.state is ExsurgeState.Sitting,
+                ),
             )
             put("exsurge.today", view.stats.today.toString())
             put("exsurge.streakDays", view.stats.streakDays.toString())
@@ -179,7 +184,7 @@ class ExsurgeController(
         if (event !is ExsurgeEvent.StepsCounted || transition.effects.isNotEmpty()) {
             Diag.log(
                 TAG,
-                "dewidebug exsurge $event from=$source state=${memory.state.label()} " +
+                "dewidebug exsurge $event from=$source state=${memory.state.label()} clock=${settings.clockMode} " +
                     "notes=[$noteText] effects=[$effectText]"
             )
         }
@@ -210,6 +215,15 @@ class ExsurgeController(
         val before = settings
         Diag.log(TAG, "dewidebug exsurge settings from=$source ${ExsurgeCodec.settingsDiff(settings, next)}")
         if (next.walkWindow != settings.walkWindow) stepWindow = StepWindow(next.walkWindow)
+        if (next.stepAwareClock != settings.stepAwareClock) {
+            stepWindow = StepWindow(next.walkWindow)
+            steadyWalk.clear()
+            Diag.log(
+                TAG,
+                "dewidebug exsurge clock mode changed from ${settings.clockMode} to ${next.clockMode} " +
+                    "(from=$source, state=${memory.state.label()}); the step window and any steady walk start again"
+            )
+        }
         if (next.steadyWalkMinutes != settings.steadyWalkMinutes ||
             next.steadyWalkStepsPerMinute != settings.steadyWalkStepsPerMinute
         ) {
@@ -273,16 +287,18 @@ class ExsurgeController(
             Diag.log(
                 TAG,
                 "dewidebug exsurge steps reading#$stepReadings total=$total inWindow=$inWindow " +
-                    "state=${memory.state.label()} source=$source"
+                    "state=${memory.state.label()} clock=${settings.clockMode} source=$source"
             )
         }
         when (memory.state) {
-            is ExsurgeState.Sitting -> {
+            is ExsurgeState.Sitting -> if (settings.stepAwareClock) {
                 if (settings.walkResetSteps in 1..inWindow) {
                     stepWindow.clear()
                     dispatch(ExsurgeEvent.Walked, "$source inWindow=$inWindow")
                 }
                 trackSteadyWalk(total, at, source)
+            } else {
+                plainTimer.stepsIgnored(settings, inWindow)
             }
             is ExsurgeState.Rising, is ExsurgeState.OnBreak -> dispatch(ExsurgeEvent.StepsCounted(total), source)
             else -> Unit

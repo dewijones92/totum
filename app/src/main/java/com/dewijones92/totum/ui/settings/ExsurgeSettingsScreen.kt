@@ -78,7 +78,6 @@ fun ExsurgeSettingsScreen(exsurge: ExsurgeController, onBack: () -> Unit, modifi
     KeepScreenAwake("exsurge page")
     val view by exsurge.view.collectAsStateWithLifecycle()
     val settings = view.settings
-    val resources = LocalResources.current
     val update: Update = { source, change ->
         exsurge.updateSettings("settings page: $source") { it.change() }
     }
@@ -107,20 +106,11 @@ fun ExsurgeSettingsScreen(exsurge: ExsurgeController, onBack: () -> Unit, modifi
                 HoursSection(settings, update)
             }
             QuestCard(Icons.Outlined.Timer, stringResource(R.string.exsurge_settings_timing)) {
+                TIMING_SWITCHES.forEach { spec -> SpecSwitch(spec, settings, update) }
                 TIMING.forEach { spec -> Stepper(spec, settings, update) }
             }
             QuestCard(Icons.Outlined.Tune, stringResource(R.string.exsurge_settings_behaviour)) {
-                BEHAVIOUR.forEach { spec ->
-                    SwitchRow(
-                        label = stringResource(spec.label),
-                        summary = stringResource(spec.summary),
-                        checked = spec.get(settings),
-                        onCheckedChange = { v ->
-                            update("switch ${resources.getResourceEntryName(spec.label)}") { spec.set(this, v) }
-                        },
-                        inset = 0.dp,
-                    )
-                }
+                BEHAVIOUR.forEach { spec -> SpecSwitch(spec, settings, update) }
                 Stepper(VOLUME, settings, update)
             }
             QuestCard(Icons.Outlined.VerifiedUser, stringResource(R.string.exsurge_settings_permissions)) {
@@ -158,10 +148,26 @@ private class StepperSpec(
 
 private class SwitchSpec(
     val label: Int,
-    val summary: Int,
+    val summary: @Composable (ExsurgeSettings) -> String,
     val get: (ExsurgeSettings) -> Boolean,
     val set: ExsurgeSettings.(Boolean) -> ExsurgeSettings,
 )
+
+private fun fixedSummary(res: Int): @Composable (ExsurgeSettings) -> String = { stringResource(res) }
+
+@Composable
+private fun SpecSwitch(spec: SwitchSpec, settings: ExsurgeSettings, update: Update) {
+    val resources = LocalResources.current
+    SwitchRow(
+        label = stringResource(spec.label),
+        summary = spec.summary(settings),
+        checked = spec.get(settings),
+        onCheckedChange = { v ->
+            update("switch ${resources.getResourceEntryName(spec.label)}") { spec.set(this, v) }
+        },
+        inset = 0.dp,
+    )
+}
 
 private val TIMING = listOf(
     StepperSpec(
@@ -294,33 +300,66 @@ private val VOLUME =
         copy(voiceVolumePercent = it)
     }
 
+private val TIMING_SWITCHES = listOf(
+    SwitchSpec(
+        R.string.exsurge_settings_step_aware,
+        { s ->
+            if (s.stepAwareClock) {
+                stringResource(
+                    R.string.exsurge_settings_step_aware_on,
+                    s.walkResetSteps,
+                    s.walkWindowMinutes,
+                    s.steadyWalkMinutes,
+                )
+            } else {
+                stringResource(R.string.exsurge_settings_step_aware_off)
+            }
+        },
+        { it.stepAwareClock },
+    ) {
+        copy(stepAwareClock = it)
+    },
+)
+
 private val BEHAVIOUR = listOf(
-    SwitchSpec(R.string.exsurge_settings_escalate, R.string.exsurge_settings_escalate_summary, { it.escalate }) {
+    SwitchSpec(
+        R.string.exsurge_settings_escalate,
+        fixedSummary(R.string.exsurge_settings_escalate_summary),
+        { it.escalate },
+    ) {
         copy(escalate = it)
     },
-    SwitchSpec(R.string.exsurge_settings_mid_cue, R.string.exsurge_settings_mid_cue_summary, { it.midBreakCue }) {
+    SwitchSpec(
+        R.string.exsurge_settings_mid_cue,
+        fixedSummary(R.string.exsurge_settings_mid_cue_summary),
+        { it.midBreakCue },
+    ) {
         copy(midBreakCue = it)
     },
-    SwitchSpec(R.string.exsurge_settings_quiet, R.string.exsurge_settings_quiet_summary, { it.quietOffice }) {
+    SwitchSpec(
+        R.string.exsurge_settings_quiet,
+        fixedSummary(R.string.exsurge_settings_quiet_summary),
+        { it.quietOffice },
+    ) {
         copy(quietOffice = it)
     },
     SwitchSpec(
         R.string.exsurge_settings_pause_playback,
-        R.string.exsurge_settings_pause_playback_summary,
+        fixedSummary(R.string.exsurge_settings_pause_playback_summary),
         { it.pausePlayback },
     ) {
         copy(pausePlayback = it)
     },
     SwitchSpec(
         R.string.exsurge_settings_flat_nudge,
-        R.string.exsurge_settings_flat_nudge_summary,
+        fixedSummary(R.string.exsurge_settings_flat_nudge_summary),
         { it.flatNudge },
     ) {
         copy(flatNudge = it)
     },
     SwitchSpec(
         R.string.exsurge_settings_over_apps,
-        R.string.exsurge_settings_over_apps_summary,
+        fixedSummary(R.string.exsurge_settings_over_apps_summary),
         { it.takeoverOverApps },
     ) {
         copy(takeoverOverApps = it)
