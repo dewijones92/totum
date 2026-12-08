@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -140,6 +141,8 @@ public class FakeDownloadManager : DownloadManager {
         requestedHeights += maxHeight
         val media = item.item
         val path = "/fake/${media.id.value}.media"
+        val marked = markedAutomatic.remove(media.id) or markedWifiOnly.remove(media.id)
+        if (!marked) cancelMemory.update { it - media.id }
         requested.add(media.id to audioOnly)
         lastItem = item
         known.update { it + (media.id to item) }
@@ -187,18 +190,33 @@ public class FakeDownloadManager : DownloadManager {
 
     public val automatic: MutableList<MediaItemId> = mutableListOf()
 
+    private val markedAutomatic = mutableSetOf<MediaItemId>()
+
     override fun markAutomatic(id: MediaItemId) {
         automatic += id
+        markedAutomatic += id
+    }
+
+    private val cancelMemory = MutableStateFlow<Set<MediaItemId>>(emptySet())
+
+    override val cancelledByUser: StateFlow<Set<MediaItemId>> = cancelMemory
+
+    override fun forgetCancelled(ids: Collection<MediaItemId>) {
+        cancelMemory.update { it - ids.toSet() }
     }
 
     public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
 
+    private val markedWifiOnly = mutableSetOf<MediaItemId>()
+
     override fun markWifiOnly(id: MediaItemId) {
         wifiOnly += id
+        markedWifiOnly += id
     }
 
     override suspend fun cancel(id: MediaItemId) {
         cancelled += id
+        if (downloads.value[id] is DownloadState.Downloading) cancelMemory.update { it + id }
         downloads.update { it - id }
         completed.update { done -> done.filterNot { it.item.id == id } }
     }
@@ -216,6 +234,7 @@ public class FakeDownloadManager : DownloadManager {
     }
 
     override suspend fun delete(id: MediaItemId) {
+        cancelMemory.update { it - id }
         downloads.update { it - id }
         completed.update { done -> done.filterNot { it.item.id == id } }
     }

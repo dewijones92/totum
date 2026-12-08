@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # Offline queue
@@ -42,6 +42,13 @@ several seconds after the play began, so the playing item (first in the pass) wa
 the tee existed (`ttiLcMUQq80`: download at 23:15:34.740, `PLAY wanted` at 23:15:35.379). It is now told when the route is decided
 (`StreamingIntent`; log `<id> is about to stream; the auto-download is told now`), and released a moment after the call that plays it
 returns if the player never took it, or 1.5 s after a pause or the end, so nothing flickers it off between the call and the player.
+
+**A cancel sticks, and a film the Pi keeps is never fetched (2026-12-08, [ADR 218](../adr/0218-a-cancel-is-remembered-and-a-film-the-pi-keeps-is-never-fetched-by-the-queue.md)).**
+Cancelling a running download is remembered (`DownloadManager.cancelledByUser`, kept in `download-notes.txt`), and the pass
+skips that item with the reason "you cancelled its download" until you tap Download for it, delete it, or it leaves the
+queue; the queue banner counts it as downloadable only if asked and the report carries `downloads.cancelledByYou`. A torrent
+or Jellyfin item (`keptOnTheHomeServer`) has no audio-only fetch, so the queue never copies it to the phone; the skip is logged
+once and counted as "no audio-only fetch".
 
 **Every skip is counted (2026-11-27, [ADR 197](../adr/0197-the-auto-downloader-counts-every-skip-and-restarts-a-download-nothing-is-running.md)).**
 A pass ends with one `dewidebug pass skips:` line giving a count per reason (already on the phone, a local file, downloading

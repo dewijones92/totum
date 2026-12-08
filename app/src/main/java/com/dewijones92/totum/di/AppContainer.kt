@@ -1685,6 +1685,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 backup = { driveBackup.diagnostics() + groupNews.diagnostics() },
                 screen = { screenReadiness?.diagnostics().orEmpty() },
                 groupDownloads = { groupDownloads },
+                cancelledDownloads = { downloadManager.cancelledByUser.value },
                 repeat = ::repeatNow,
                 modes = { activeModes.value },
                 liveStreams = liveStates::diagnostics,

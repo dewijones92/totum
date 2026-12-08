@@ -78,6 +78,16 @@ class GroupDownloadsTest {
     }
 
     @Test
+    fun `an item whose download you cancelled is not fetched automatically, in a group or out of one`() {
+        val choices = mapOf("album:a" to GroupDownload.YES)
+        val cancelled = setOf(MediaItemId("t1"), MediaItemId("single"))
+
+        assertFalse(GroupDownloads.fetchesAutomatically(entry("t1", album), choices, cancelled))
+        assertFalse(GroupDownloads.fetchesAutomatically(entry("single"), choices, cancelled))
+        assertTrue(GroupDownloads.fetchesAutomatically(entry("t2", album), choices, cancelled))
+    }
+
+    @Test
     fun `choices survive a restart, and the groups already queued on the first run keep downloading`() = runTest {
         val file = temp.root.resolve("group-downloads.txt")
         val queue = MutableStateFlow(QueueSnapshot(listOf(entry("t1", album))))

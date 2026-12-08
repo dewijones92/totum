@@ -55,6 +55,7 @@ internal class DiagnosticSnapshot(
         val backup: () -> Map<String, String> = { emptyMap() },
         val screen: () -> Map<String, String> = { emptyMap() },
         val groupDownloads: () -> GroupDownloads? = { null },
+        val cancelledDownloads: () -> Set<MediaItemId> = { emptySet() },
         val repeat: () -> RepeatMode = { RepeatMode.OFF },
         val modes: () -> List<ActiveMode> = { emptyList() },
         val liveStreams: () -> Map<String, String> = { emptyMap() },
@@ -216,14 +217,21 @@ internal class DiagnosticSnapshot(
     private fun MutableMap<String, String>.putDownloadState(entries: List<QueueEntry>, currentIndex: Int) {
         val states = live.downloadStates()
         val byId = entries.associateBy { it.item.item.id }
+        val cancelled = live.cancelledDownloads()
         val readiness = OfflineReadiness.of(
             entries.map { it.item.item.id },
             stateOf = { id -> states[id] ?: DownloadState.NotDownloaded },
             fetchedAutomatically = { id ->
                 byId[id]?.let { entry ->
-                    live.groupDownloads()?.fetchesAutomatically(entry) ?: entry.item.hasAudioOnlyFetch
+                    live.groupDownloads()?.fetchesAutomatically(entry, cancelled)
+                        ?: (entry.item.hasAudioOnlyFetch && id !in cancelled)
                 } ?: true
             },
+        )
+        put(
+            "downloads.cancelledByYou",
+            "${cancelled.size} (${cancelled.count { id -> id in byId }} still queued, so not fetched by the queue " +
+                "until you tap Download)",
         )
         val choices = live.groupDownloads()?.choices?.value.orEmpty()
         put(

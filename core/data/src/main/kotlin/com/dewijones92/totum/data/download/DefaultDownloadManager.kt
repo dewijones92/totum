@@ -17,7 +17,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -57,6 +60,18 @@ public class DefaultDownloadManager(
     private val phases = DownloadPhases(clockMs)
 
     private val marked = ConcurrentHashMap<MediaItemId, DownloadOrigin>()
+
+    private val cancelledMemory = MutableStateFlow(notes.cancelledIds())
+
+    override val cancelledByUser: StateFlow<Set<MediaItemId>> = cancelledMemory.asStateFlow()
+
+    override fun forgetCancelled(ids: Collection<MediaItemId>) {
+        val gone = ids.filter { it in cancelledMemory.value }
+        if (gone.isEmpty()) return
+        notes.askedAgain(gone)
+        cancelledMemory.value = notes.cancelledIds()
+        Diag.log("download", "dewidebug forgot ${gone.size} cancel(s) for items that left the queue")
+    }
 
     override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = phases.plans
 
@@ -350,8 +365,16 @@ public class DefaultDownloadManager(
             notes.asked(media.id, maxHeight)
             val origin = marked.remove(media.id) ?: DownloadOrigin.HAND
             notes.origin(media.id, origin)
+            forgetCancelOnTap(media, origin)
             running[media.id] = fetch(item, audioOnly, maxHeight, origin)
         }
+    }
+
+    private fun forgetCancelOnTap(media: MediaItem, origin: DownloadOrigin) {
+        if (origin != DownloadOrigin.HAND || media.id !in cancelledMemory.value) return
+        notes.askedAgain(listOf(media.id))
+        cancelledMemory.value = notes.cancelledIds()
+        Diag.log("download", "dewidebug \"${media.title}\": asked for by hand, so its earlier cancel is forgotten")
     }
 
     /** Starts the coroutine that fetches [item] and records it. Called only while holding the lock. */
@@ -498,6 +521,8 @@ public class DefaultDownloadManager(
             return
         }
         job?.cancelAndJoin()
+        notes.cancelledNow(id)
+        cancelledMemory.value = notes.cancelledIds()
         // The partial file goes too. Leaving it would be invisible bytes: no record points at it,
         // so nothing in the app could ever show it or delete it.
         val target = File(downloadDir, id.fileName())
@@ -580,6 +605,7 @@ public class DefaultDownloadManager(
         }
         store.remove(id)
         notes.forget(id)
+        cancelledMemory.value = notes.cancelledIds()
     }
 
     private suspend fun deleteIfOurs(id: MediaItemId, file: File) {
