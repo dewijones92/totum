@@ -173,7 +173,41 @@ internal class TargetDeck(
 
     private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
 
+    private class PlayerRead(val itemId: String, val placeMs: Long)
+
+    @Volatile
+    private var lastPlayerRead: PlayerRead? = null
+
+    @Volatile
+    private var advancingWhilePausedLogged = false
+
+    private fun notePlayerRead(read: Long?) {
+        val itemId = queue.current?.itemId() ?: return
+        if (read == null || read <= 0 || loadingPlace.isLoading) return
+        val climbedFrom = lastPlayerRead?.takeIf { it.itemId == itemId }?.placeMs
+            ?.takeIf { read >= it + ADVANCING_MIN_MS }
+        if (!playing && !advancingWhilePausedLogged && climbedFrom != null) {
+            advancingWhilePausedLogged = true
+            Diag.warn(
+                "targets",
+                "dewidebug ${target.id}: the player's place went ${climbedFrom}ms -> ${read}ms while the deck " +
+                    "believes it paused, so the device is playing on its own (a remote, not this phone) " +
+                    "[item=$itemId heldPlace=${placeMs}ms]",
+            )
+        }
+        lastPlayerRead = PlayerRead(itemId, read)
+    }
+
+    private fun forgetPlayerRead(why: String) {
+        if (lastPlayerRead != null) {
+            Diag.log("targets", "dewidebug ${target.id}: forgetting the player's last place ($why)")
+        }
+        lastPlayerRead = null
+        advancingWhilePausedLogged = false
+    }
+
     private fun playerPlace(): Long? {
+        notePlayerRead(player.positionMs)
         val wasLoading = loadingPlace.isLoading
         val place = loadingPlace.place(player.positionMs, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
@@ -448,6 +482,7 @@ internal class TargetDeck(
                 Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
                 player.seek(it)
                 placeMs = it
+                forgetPlayerRead("a seek to ${it}ms")
                 if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
                 lastSeenMs = null
             }
@@ -476,6 +511,7 @@ internal class TargetDeck(
         captureThePlace()
         player.pause(true)
         playing = false
+        advancingWhilePausedLogged = false
     }
 
     private suspend fun switchedOff() {
@@ -617,7 +653,8 @@ internal class TargetDeck(
             )
             return true
         }
-        val lastPlace = player.positionMs?.takeIf { it > 0 } ?: placeMs
+        val remembered = lastPlayerRead?.takeIf { it.itemId == item }?.placeMs
+        val lastPlace = player.positionMs?.takeIf { it > 0 } ?: remembered ?: placeMs
         val length = if (isLive()) {
             null
         } else {
@@ -625,7 +662,8 @@ internal class TargetDeck(
         }
         val nearlyFinished = length != null && isNearlyFinished(lastPlace, length)
         val inputs = "[playing=false linked=true failed=$failed lastPlace=${lastPlace}ms length=${length}ms " +
-            "nearlyFinished=$nearlyFinished heldPlace=${placeMs}ms]"
+            "nearlyFinished=$nearlyFinished playerNow=${player.positionMs}ms remembered=${remembered}ms " +
+            "heldPlace=${placeMs}ms]"
         if (!failed && nearlyFinished) {
             Diag.log(
                 "targets",
@@ -1090,6 +1128,7 @@ internal class TargetDeck(
 
     private fun forgetPlace() {
         placeMs = 0
+        forgetPlayerRead("the place was forgotten")
         loadingPlace.clear("the place was forgotten")
     }
 
@@ -1204,6 +1243,7 @@ internal class TargetDeck(
             val startPoint = startPointFor(item, asked)
             val startAtMs = startPoint.ms
             placeMs = startAtMs
+            forgetPlayerRead("a load from ${startAtMs}ms")
             val playBegan = clock()
             player.play(
                 PlayRequest(
@@ -1364,6 +1404,8 @@ private const val LINK_MISSES_TO_LOSE = 2
 private const val AUDIO_RETRY_WITHIN_MS = 15_000L
 
 private const val AUDIO_RETRY_COOLDOWN_MS = 60_000L
+
+private const val ADVANCING_MIN_MS = 1_000L
 
 private val REACH_TROUBLES = setOf(
     TroubleKind.NOT_CONNECTED,

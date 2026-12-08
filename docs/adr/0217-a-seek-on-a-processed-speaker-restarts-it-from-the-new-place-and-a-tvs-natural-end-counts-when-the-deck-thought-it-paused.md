@@ -45,7 +45,8 @@ ignored"), so the end of a film the deck still held was dropped as stale: not co
 - **A player's natural end counts when the deck still holds a loaded item, even if the deck believed it paused**
   (`TargetDeck.endIsIgnored`, `holdsItem()`: `queue.current != null && destination != null`, the same test `resume()` uses).
   A deck that believed itself paused treats an end as the item finishing only when it is **not failed and the player's last
-  place was nearly at the item's length**: the last non-zero place the player reported (else the held place) against
+  place was nearly at the item's length**: the player's place now, else the last non-zero place it reported for this item (the
+  second amendment below), else the held place, against
   `player.durationMs`, or the item's own length, by `isNearlyFinished` in `:core:domain` (the threshold the app already uses
   for "finished": within the lesser of 15 s and 10% of the length). Then the item is marked played and the deck moves on.
   Anything else on a paused deck is not an end: a player that dies (mpv's sink lost or crash, `failed=true`), a clean end
@@ -62,12 +63,28 @@ ignored"), so the end of a film the deck still held was dropped as stale: not co
 
 ## Amendment, 2026-12-08 (orchestrator review of the first commit)
 
+**Second amendment, 2026-12-08 (report 20261207T202135-08c7d3e9 replayed): the player's last place is remembered.** The
+narrowed rule still missed finding 305 itself. After the PAUSE at 19:58 (held place 415 000 ms) the TV was resumed by its
+remote and the deck's published place climbed (403 813, 406 268, 408 793 ... of a 1 710 000 ms film); at the end at 20:20 the
+receiver read 0, the rule fell back to the held place 415 000 ms, found it nowhere near the length, and held the item. The
+deck now remembers the last non-zero place the PLAYER reported on every read it already does (`playerPlace()`, which `state()`,
+the pause and the 5 s watch all go through; `notePlayerRead`), for the current item only, and `endIsIgnored` uses the
+player's place now, else that remembered place, else the held place. The memory is forgotten on a seek, a load
+(`startAt`) and `forgetPlace()` (next, previous, jump), is not written while a load is still holding the asked-for place
+(`LoadingPlace`, when a receiver still reads the previous item), and is keyed by item id. A paused deck whose player place
+rises by 1 s or more between reads says so once per pause (`the player's place went A -> B while the deck believes it paused,
+so the device is playing on its own`). **Not done:** letting the deck's `playing` flag follow the device. `playerPlace()` runs
+from `state()` outside the deck's lock and the 5 s watch does not run while paused, so flipping `playing` there is a race and
+a larger change; the end is correct without it. `TargetDeckEndWhilePausedTest` replays the 305 sequence (pause at 415 s,
+readings climbing to 1 705 000 ms, then 0 and a clean end).
+
 The first version counted every end on a paused deck as finished. That was too wide: a paused mpv that dies, or a paused
 Chromecast or DLNA renderer that drops to idle after a long pause, would have started the next item on a device the user had
 paused. The bullet above is the narrowed rule: finished only when not failed and the last place was nearly at the length;
-otherwise the deck stays paused and held. The limit it accepts: a receiver that reads 0 and has no earlier place from the
-player leaves the held place as the only evidence, and a held place from before the phone paused is mid-item, so such a film
-that really ended is held rather than advanced (the safe side; the user presses play or next).
+otherwise the deck stays paused and held. The limit it accepted, that a receiver reading 0 at the end left only the held
+(pause-time) place as evidence, was the reason finding 305 was still open; the second amendment closes it. Where the
+deck has no earlier reading of the player at all, the film is still held rather than advanced (the safe side; the user
+presses play or next).
 
 ## Consequences
 

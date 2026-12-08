@@ -196,7 +196,8 @@ Still owed, with the reason:
 - ADR 217 on the real LG bar and a TV (owed to Dewi's phone after the Pi deploy): drag the seek bar on the soundbar with
   Boost on and with it off (the sound jumps and the bar follows; Pi log `seek to Nms is not something mpv can do in place`
   or `mpv took the seek`); pause on the phone, resume with the TV remote and let a short film end (it is marked played and
-  the queue moves on; Pi log `the player ended ... while the deck believed it paused`). Also still open: the deck's
-  `playing` flag does not follow a TV resumed from its own remote.
+  the queue moves on; Pi log `the player ended ... at its end while the deck believed it paused`, and earlier `the device
+  is playing on its own`). Also still open: the deck's `playing` flag does not follow a TV resumed from its own remote
+  (the read path runs outside the deck's lock and the watch does not run while paused, so it is a larger change).
 - Compose: `RemoteQueue` rows and `SendToButton` (device).
 - `PyCastControl` against a real Chromecast and the real `chromecast_helper.py` (the Pi).

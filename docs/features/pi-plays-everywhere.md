@@ -219,7 +219,9 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   refusal is logged with its reason (`mpv did not take seek=...`, `seek to Nms is not something mpv can do in place (...)`).
   `PyCastControl.seek` logs `sent=`. `TargetDeck.endIsIgnored`: a deck that believed itself paused but still holds a loaded item
   counts a player's end as the item finishing only when it is not failed and the player's last place was nearly at the item's
-  length (`isNearlyFinished`, the app's own threshold); a phone PAUSE then a TV-remote resume that ran the film to its end is
+  length (`isNearlyFinished`, the app's own threshold; the deck remembers the last non-zero place the player reported for this
+  item on every read, because a receiver reads 0 once it is idle, and says once when a paused deck's player place climbs: `the
+  device is playing on its own`); a phone PAUSE then a TV-remote resume that ran the film to its end is
   now marked played (finding 305). A paused player that dies, or ends mid-item, leaves the deck paused with the item held:
   nothing finished, nothing started, a failure says "couldn't play". An end with nothing loaded is still ignored. Look for
   `the player ended ... at its end while the deck believed it paused`, `... so it is not finished and nothing advances` and

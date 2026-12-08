@@ -38,7 +38,7 @@ internal class RecordingPlayer : TargetPlayer {
         stopped = true
     }
     override var positionMs: Long? = 1_000
-    override val durationMs: Long? = 60_000
+    override var durationMs: Long? = 60_000
     override var onEnded: (failed: Boolean) -> Unit = {}
     override var onLost: (reason: String) -> Unit = {}
     override var audioOutputFailed: Boolean = false
