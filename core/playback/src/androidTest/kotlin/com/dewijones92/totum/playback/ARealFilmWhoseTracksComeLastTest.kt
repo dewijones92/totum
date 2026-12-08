@@ -204,7 +204,8 @@ class ARealFilmWhoseTracksComeLastTest {
 
             android.util.Log.i(
                 "dewidebug",
-                "real film: tracks=$mimes requests=${server.requests} zero-filled bytes served=${server.zeroBytesServed}",
+                "real film: tracks=$mimes requests=${server.requests} " +
+                    "zero-filled bytes served=${server.zeroBytesServed}",
             )
             assertTrue("no video track in $mimes", mimes.any { it.startsWith("video/") })
             assertTrue("no audio track in $mimes", mimes.any { it.startsWith("audio/") })
