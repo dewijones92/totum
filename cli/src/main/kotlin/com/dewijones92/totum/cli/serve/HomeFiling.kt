@@ -71,6 +71,7 @@ internal class HomeFiling(
 
     private fun handle(records: List<DownloadRecord>, scope: CoroutineScope) {
         val home = downloadDir.canonicalFile
+        val waitingToBeFiled = HashSet<String>()
         records.forEach { record ->
             val done = record.state as? DownloadState.Downloaded ?: return@forEach
             if (done.audioOnly) return@forEach
@@ -85,6 +86,7 @@ internal class HomeFiling(
                 warmSubtitles(file, scope)
                 return@forEach
             }
+            waitingToBeFiled += item.item.id.value
             if (!tried.add(item.item.id.value)) return@forEach
             val name = if (torrent) torrentFileName(item) else "${item.item.title}.${file.extension}"
             val from = if (torrent) item.item.author else "$YOUTUBE_FROM ${item.item.author ?: "unknown"}"
@@ -104,6 +106,18 @@ internal class HomeFiling(
                 ready?.let { warmSubtitles(it, scope) }
             }
         }
+        forgetWhatIsNoLongerWaiting(waitingToBeFiled)
+    }
+
+    private fun forgetWhatIsNoLongerWaiting(waitingToBeFiled: Set<String>) {
+        val forgotten = tried.filterNot { it in waitingToBeFiled }
+        if (forgotten.isEmpty()) return
+        tried.removeAll(forgotten.toSet())
+        Diag.log(
+            "filing",
+            "dewidebug ${forgotten.size} item(s) no longer sit unfiled in the download folder, so a " +
+                "later download of them will be offered to the filer again: ${forgotten.joinToString()}",
+        )
     }
 
     private fun warmSubtitles(file: File, scope: CoroutineScope) {
