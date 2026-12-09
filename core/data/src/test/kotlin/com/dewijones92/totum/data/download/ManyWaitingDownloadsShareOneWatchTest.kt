@@ -51,10 +51,7 @@ class ManyWaitingDownloadsShareOneWatchTest {
         val manager = manager(lands, offline)
         val items = (1..WAITING).map(::media)
 
-        items.forEach {
-            manager.markAutomatic(it.id)
-            manager.download(it)
-        }
+        items.forEach { withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(it) } }
         runCurrent()
         advanceTimeBy(FIVE_MINUTES_MS)
         runCurrent()
@@ -75,10 +72,7 @@ class ManyWaitingDownloadsShareOneWatchTest {
         val connectivity = CountingConnectivity(Signal(online = false, metered = true))
         val manager = manager(lands, connectivity)
         val items = (1..WAITING).map(::media)
-        items.forEach {
-            manager.markAutomatic(it.id)
-            manager.download(it)
-        }
+        items.forEach { withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(it) } }
         runCurrent()
 
         connectivity.comeBack()

@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.IOException
 
 class RoomQueueStoreTest {
 
@@ -61,31 +60,6 @@ class RoomQueueStoreTest {
         PlayHandle.Podcast(),
     )
 
-    private class FakeQueueDao(initial: List<QueueEntity>) : QueueDao {
-        val rows = initial.toMutableList()
-        var replaceAllCalls = 0
-        var failAll = false
-
-        override suspend fun all(): List<QueueEntity> {
-            if (failAll) throw IOException("sqlite busy")
-            return rows.toList()
-        }
-
-        override suspend fun replaceAll(entries: List<QueueEntity>) {
-            replaceAllCalls++
-            deleteAll()
-            insertAll(entries)
-        }
-
-        override suspend fun deleteAll() {
-            rows.clear()
-        }
-
-        override suspend fun insertAll(entries: List<QueueEntity>) {
-            rows.addAll(entries)
-        }
-    }
-
     @Test
     fun `save before load is refused and leaves stored rows untouched`() = runTest {
         val dao = FakeQueueDao((0 until 50).map(::entity))
@@ -121,9 +95,9 @@ class RoomQueueStoreTest {
 
         store.save(QueueSnapshot(listOf(QueueEntry(item("only-one"))), currentIndex = 0))
 
-        assertEquals(1, dao.replaceAllCalls)
         assertEquals(1, dao.rows.size)
         assertEquals("only-one", dao.rows.single().itemId)
+        assertEquals("the 50 old rows go and the one new row comes", 51, dao.rowsWritten)
     }
 
     @Test

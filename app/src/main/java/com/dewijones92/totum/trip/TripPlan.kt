@@ -23,6 +23,7 @@ data class TripInputs(
     val finished: (PlayableItem) -> Boolean,
     val fetchesAudioOnly: (PlayableItem) -> Boolean,
     val atHome: (PlayableItem) -> Boolean,
+    val cancelled: Set<MediaItemId> = emptySet(),
     val maxAttempts: Int = MAX_ATTEMPTS,
     val reserveBytes: Long = RESERVE_BYTES,
 )
@@ -92,6 +93,7 @@ private fun skipReason(item: PlayableItem, state: DownloadState?, inputs: TripIn
 }
 
 private fun givenUpReason(id: MediaItemId, state: DownloadState?, inputs: TripInputs): String? = when {
+    id in inputs.cancelled -> "you cancelled its download, so the trip leaves it; Copy now still copies it"
     state is DownloadState.Failed && state.isPermanent -> "asking again cannot help: ${state.reason.take(REASON_CHARS)}"
     state is DownloadState.Failed && (inputs.attempts[id] ?: 0) >= inputs.maxAttempts ->
         "gave up after ${inputs.attempts[id]} attempts"

@@ -6,8 +6,12 @@ import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.queue.QueueStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
+
+private const val NANOS_PER_MS = 1_000_000L
 
 /** [QueueStore] backed by Room, reusing the shared playable-item column mapping. */
 public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
@@ -15,8 +19,14 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
     @Volatile
     private var loaded: Boolean = false
 
+    private val writing = Mutex()
+
+    /** The table as this store last left it, ids included; null when it cannot be vouched for. */
+    private var onDisk: List<QueueEntity>? = null
+
     override suspend fun load(): QueueSnapshot {
         val rows = dao.all()
+        writing.withLock { onDisk = rows }
         return withContext(Dispatchers.Default) { snapshotOf(rows) }.also { loaded = true }
     }
 
@@ -43,7 +53,7 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
             )
             return
         }
-        dao.replaceAll(withContext(Dispatchers.Default) { rowsOf(snapshot) })
+        write(snapshot)
     }
 
     override suspend fun replace(snapshot: QueueSnapshot) {
@@ -52,8 +62,62 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
             "dewidebug replacing Room queue: size=${snapshot.entries.size} " +
                 "cursor=${snapshot.currentIndex} [loaded=$loaded]",
         )
-        dao.replaceAll(withContext(Dispatchers.Default) { rowsOf(snapshot) })
+        write(snapshot)
     }
+
+    private suspend fun write(snapshot: QueueSnapshot) = writing.withLock {
+        val wanted = withContext(Dispatchers.Default) { rowsOf(snapshot) }
+        val stored = onDisk
+        val startedAt = System.nanoTime()
+        onDisk = null
+        var written = false
+        try {
+            when (stored) {
+                null -> writeWhole(snapshot, wanted, startedAt)
+                else -> writeDiff(snapshot, stored, wanted, startedAt)
+            }
+            written = true
+        } finally {
+            if (!written) {
+                Diag.warn(
+                    "queue",
+                    "dewidebug queue write did not finish; the next save writes the whole queue " +
+                        "[wanted=${wanted.size} rows, was=${stored?.size ?: "unknown"} ${tookMs(startedAt)}]",
+                )
+            }
+        }
+    }
+
+    private suspend fun writeWhole(snapshot: QueueSnapshot, wanted: List<QueueEntity>, startedAt: Long) {
+        val ids = dao.replaceAll(wanted)
+        onDisk = wanted.mapIndexed { index, row -> row.copy(rowId = ids[index]) }
+        Diag.log(
+            "queue",
+            "dewidebug queue written whole: ${wanted.size} rows, cursor=${snapshot.currentIndex} " +
+                "[why=this store holds no copy of the table, loaded=$loaded ${tookMs(startedAt)}]",
+        )
+    }
+
+    private suspend fun writeDiff(
+        snapshot: QueueSnapshot,
+        stored: List<QueueEntity>,
+        wanted: List<QueueEntity>,
+        startedAt: Long,
+    ) {
+        val plan = withContext(Dispatchers.Default) { QueueRowDiff.plan(stored, wanted) }
+        val changes = plan.changes
+        val ids = if (changes.written == 0) emptyList() else dao.applyChanges(changes)
+        onDisk = plan.afterwards(ids)
+        Diag.log(
+            "queue",
+            "dewidebug queue written as a diff: ${wanted.size} rows, cursor=${snapshot.currentIndex}, " +
+                "inserted=${changes.inserts.size} updated=${changes.updates.size} " +
+                "moved=${changes.moves.size} deleted=${changes.deletes.size} " +
+                "unchanged=${changes.unchanged} [was=${stored.size} rows ${tookMs(startedAt)}]",
+        )
+    }
+
+    private fun tookMs(startedAt: Long) = "took=${(System.nanoTime() - startedAt) / NANOS_PER_MS}ms"
 
     private fun rowsOf(snapshot: QueueSnapshot): List<QueueEntity> =
         snapshot.entries.mapIndexed { index, entry ->

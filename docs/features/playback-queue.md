@@ -423,6 +423,23 @@ Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendmen
   (~6,123 items), hydration no longer triggers a redundant save-on-load, and a cold-start share waits ~1.5 s behind `⏳`
   and lands right after the loaded place with every stored entry intact.
 
+## A save writes only what changed (2026-12-08, ADR 226)
+
+- `RoomQueueStore` keeps a mirror of `queue_items` (row ids included) from `load()` and from each write. A `save` diffs
+  the snapshot against the mirror by item id and writes only the rows that differ, in one transaction: deletes, then
+  position-only updates, then full updates, then inserts. The table is identical to what the old delete-and-reinsert
+  wrote (dense positions `0..n-1`), so there is no schema change.
+- After a failed write, or with no mirror yet, the next save writes the whole queue once and rebuilds the mirror.
+- **Rows written for a 6,000-row queue:** cursor advance 2 (was 12,000), append 1 (was 12,001), no-change save 0
+  (was 12,000), one text edit 1, remove the last row 1. A removal or insert in the middle shifts every later position,
+  so it writes one delete plus one position-only update per later row (at worst the whole queue, still one column per
+  row; sparse positions would cut that, see `docs/todos/sparse-queue-positions.md`).
+- **Logged:** `dewidebug queue written as a diff: ... inserted= updated= moved= deleted= unchanged= [was=.. took=..ms]`,
+  and a warning when a write did not finish (the next save then writes the whole queue).
+- **Tests:** `QueueSavesOnlyWhatChangedTest` (`:core:database`): row counts above, and 40 seeds of 60 random edits
+  (insert, remove, move, replace, shuffle, duplicate, clear, append) each compared with the table a whole-queue write
+  produces, plus a failed-write recovery test.
+
 ## Up next says what will be passed over (2026-11-27)
 
 Report 20261121T061753: "86 queued" in the player's Up next, with most of them finished. `skipWhy` (`queue/QueuePlace.kt`)

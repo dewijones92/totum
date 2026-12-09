@@ -69,6 +69,15 @@ class BackupCodecTest {
         assertEquals(emptyList<BackupPlaylist>(), (result as BackupReadResult.Ok).backup.playlists)
     }
 
+    @Test
+    fun `cancelled downloads round trip, and a file written before they existed reads as none`() {
+        val withCancels = backup.copy(cancelledDownloads = listOf("film-a", "film-b"))
+        assertEquals(BackupReadResult.Ok(withCancels), BackupCodec.decode(BackupCodec.encode(withCancels)))
+
+        val old = BackupCodec.decode("""{"version":1,"queue":[]}""") as BackupReadResult.Ok
+        assertEquals(emptyList<String>(), old.backup.cancelledDownloads)
+    }
+
     /** Arbitrary bytes a user pointed at us are an answer, not a crash. */
     @Test
     fun `something that is not a backup is reported rather than thrown`() {

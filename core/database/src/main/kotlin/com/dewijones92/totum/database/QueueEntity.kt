@@ -1,11 +1,13 @@
 package com.dewijones92.totum.database
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 
 /**
  * One saved up-next entry. Denormalized on the same [PlaylistItemColumns] contract
@@ -50,19 +52,36 @@ public interface QueueDao {
     public suspend fun all(): List<QueueEntity>
 
     /**
-     * Replaces the whole queue in one transaction. The queue is small and every
-     * mutation reorders it, so a wholesale replace is simpler — and atomically
-     * correct — versus diffing positions.
+     * Replaces the whole queue in one transaction. Only the store's first write (it holds no copy of the
+     * table yet) and a write after a failure come here; every other save goes through [applyChanges].
      */
     @Transaction
-    public suspend fun replaceAll(entries: List<QueueEntity>) {
+    public suspend fun replaceAll(entries: List<QueueEntity>): List<Long> {
         deleteAll()
-        insertAll(entries)
+        return insertAll(entries)
+    }
+
+    /** Writes exactly [changes] in one transaction and returns the row ids of the inserts, in order. */
+    @Transaction
+    public suspend fun applyChanges(changes: QueueChanges): List<Long> {
+        deleteRows(changes.deletes)
+        changes.moves.forEach { setPosition(it.rowId, it.position) }
+        updateRows(changes.updates)
+        return insertAll(changes.inserts)
     }
 
     @Query("DELETE FROM queue_items")
     public suspend fun deleteAll()
 
     @Insert
-    public suspend fun insertAll(entries: List<QueueEntity>)
+    public suspend fun insertAll(entries: List<QueueEntity>): List<Long>
+
+    @Delete
+    public suspend fun deleteRows(rows: List<QueueEntity>)
+
+    @Update
+    public suspend fun updateRows(rows: List<QueueEntity>)
+
+    @Query("UPDATE queue_items SET position = :position WHERE rowId = :rowId")
+    public suspend fun setPosition(rowId: Long, position: Long)
 }

@@ -1278,6 +1278,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
                 history = playHistoryStore,
+                downloads = downloadManager,
                 others = listOf(
                     "not-for-me" to notForMe.items,
                     "bedtime" to bedtime.settings,

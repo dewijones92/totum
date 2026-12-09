@@ -237,3 +237,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 228 | [When the phone and the Pi cannot reach each other, the phone says what it last heard, holds what you sent, and can hand a failed download home](0228-when-the-phone-and-the-pi-cannot-reach-each-other.md) | Accepted |
 | 229 | [One player for every destination: the device is a colour and a line, not a second player](0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md) | Accepted |
 | 225 | [Wave E robustness pack](0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md) | Accepted |
+| 226 | [Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) | Accepted |

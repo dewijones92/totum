@@ -2,7 +2,9 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.StrandedDownloads
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.DownloadPhase
@@ -13,7 +15,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.diagnosticName
 import com.dewijones92.totum.domain.isPaused
-import com.dewijones92.totum.domain.isPermanent
+import com.dewijones92.totum.downloads.FailedAskGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -117,7 +119,7 @@ class QueueAutoDownloader(
      * owns every retry; this is only the one fresh ask a new launch deserves, and not persisted
      * for that reason.
      */
-    private val askedAgainThisSession: MutableSet<MediaItemId> = ConcurrentHashMap.newKeySet()
+    private val failedAsks = FailedAskGate(REASON_CHARS)
 
     @Volatile
     private var streaming: MediaItemId? = null
@@ -367,9 +369,8 @@ class QueueAutoDownloader(
             )
         }
         announceBeside(item)
-        downloads.markAutomatic(item.id)
         // The whole entry, handle included, so the video route gets its watch URL.
-        downloads.download(entry.item, audioOnly = true)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { downloads.download(entry.item, audioOnly = true) }
         awaitSettled(item.id)
         return true
     }
@@ -519,17 +520,8 @@ class QueueAutoDownloader(
      * in a 59-item queue were re-attempted on every launch for days — in every diagnostics
      * report sent on 2026-07-28.
      */
-    private fun failureSkip(id: MediaItemId, state: DownloadState.Failed): Skip? = when {
-        state.isPermanent -> Skip(
-            "failed for good",
-            "asking again cannot help — ${state.reason.take(REASON_CHARS)}",
-        )
-        !askedAgainThisSession.add(id) -> Skip(
-            "gave up for this session",
-            "the download manager gave up on it, and asking again this session did not help either",
-        )
-        else -> null
-    }
+    private fun failureSkip(id: MediaItemId, state: DownloadState.Failed): Skip? =
+        failedAsks.skipFor(id, state)?.let { Skip(it.label, it.say) }
 
     internal companion object {
         /**

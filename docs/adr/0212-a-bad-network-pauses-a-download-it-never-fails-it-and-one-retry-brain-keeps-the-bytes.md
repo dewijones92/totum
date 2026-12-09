@@ -57,7 +57,7 @@ stuck on "⬇️ Web → 📱 Phone · starting…". The reports and the code ga
   The only gate is the existing **Wi-Fi only** setting, which applies to **automatic** downloads (the queue
   auto-downloader, Trip Mode's fills): when it is on and only mobile data is available the row shows
   **📶 Waiting for Wi-Fi** and goes on by itself. A download Dewi started by hand, and a retry of one, uses any network.
-  `DownloadOrigin` (`HAND` or `AUTOMATIC`) is passed through `markAutomatic` and persisted in `DownloadNotes`, so a
+  `DownloadOrigin` (`HAND` or `AUTOMATIC`) is passed through the asking call's context (`withDownloadOrigin`; was `markAutomatic`, ADR 226) and persisted in `DownloadNotes`, so a
   download restarted after the app died keeps its origin.
 - **One connectivity seam.** `Connectivity` (`signal()` of `online` and `metered`, `now()`, `changes()`), implemented on the
   phone by `NetworkConnectivity` over `NetworkStatus` and as `ALWAYS_ONLINE` on the Pi. `awaitUsable` rechecks every 30 s
@@ -129,7 +129,7 @@ the code before it was fixed.
   `ForegroundServiceDidNotStopInTimeException`.
 - **A Pi copy and a trip fetch stay Wi-Fi only through their retries (I4).** `HomeFollower` and `TripMode` check for an
   unmetered network when they start, then the copy ran as a `HAND` download and its retries went on over mobile data.
-  `DownloadOrigin.WIFI_ONLY` (`markWifiOnly`, persisted in `DownloadNotes`, restored after a restart) makes `awaitUsable`
+  `DownloadOrigin.WIFI_ONLY` (set by `withDownloadOrigin`, was `markWifiOnly`; persisted in `DownloadNotes`, restored after a restart) makes `awaitUsable`
   wait with **📶 Waiting for Wi-Fi** whenever the connection is metered, independent of the Wi-Fi only setting. This
   corrects the Decision above, which said Trip Mode's fills were `AUTOMATIC`: they were not marked at all.
 - **"Download again" replaces (I1).** `download` dedupes on the held copy's kind only (a video request is satisfied by any

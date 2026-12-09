@@ -19,6 +19,11 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   (definitions only), as keys of the settings map (`bedtime.v1`, `workapps.v1`, `recorder.v1`, `dailyalarms.v1`). Restore
   puts bedtime and recorder choices back as saved; work-app groups and alarms are merged (see
   [ADR 53](../adr/0053-google-drive-backup.md)) and the alarms re-scheduled.
+- **Also (2026-12-08, ADR 226):** the cancel memory (ADR 218): the ids of downloads you cancelled, as
+  `cancelledDownloads` (optional, so older files read as none and no version bump). A restore adds them to this phone's
+  own (nothing is removed), so a restored queue does not fetch again what you stopped. A change to the memory triggers a
+  backup like any other signal (`"cancelledDownloads"` in `changes()`). A restored cancel is forgotten the same way as
+  any other: when its item leaves the queue the sweep saw it in, or when you ask for it again.
 - **Not in a backup (transient):** a work-app group's pause in progress, bedtime's "off for tonight", an alarm's state
   for today, the recorded "Show taps was switched on by us" value and the snoozed notification keys.
 - **Not in a backup, by decision (2026-11-07, my call, found by the end-of-batch review):** trip mode's settings

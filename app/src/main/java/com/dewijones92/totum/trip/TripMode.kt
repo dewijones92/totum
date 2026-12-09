@@ -101,6 +101,7 @@ class TripPorts(
     val finished: (PlayableItem) -> Boolean,
     val fetchesAudioOnly: (PlayableItem) -> Boolean,
     val atHome: (PlayableItem) -> Boolean,
+    val cancelled: () -> Set<MediaItemId> = { emptySet() },
     val choice: () -> DownloadChoice,
     val piFiles: () -> List<PiFile>,
     val copyFromPi: (MediaItemId) -> Unit,
@@ -236,6 +237,7 @@ class TripMode(
         finished = ports.finished,
         fetchesAudioOnly = ports.fetchesAudioOnly,
         atHome = ports.atHome,
+        cancelled = ports.cancelled(),
     )
 
     private fun act(plan: TripPlan, why: String) {
