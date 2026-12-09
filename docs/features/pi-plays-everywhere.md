@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -384,3 +384,12 @@ batch with anything else in it plays on the phone. Not run against a real client
 The adapter that answers HA's `:8099` URLs by asking these targets has been live since 2026-11-07; its contract with `GET
 /targets` and `POST /targets/queue` is two golden fixtures checked from both sides
 ([backlog item](../todos/home-assistant-sounds-through-totum.md)).
+
+**2026-12-09 (Wave E, builder F):**
+- A send whose answer was lost no longer takes off what the target already held before the send (`Redirected.heldBefore`):
+  the add is accepted when the Pi holds what this send added, and only those items are removed on a fall back
+  (`TargetsRepositoryTest`). A read that failed no longer counts as a fresh read (`lastReadAtMs` is stamped on success only;
+  `RemoteSessionBridgeTest`).
+- `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
+  connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
+- `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).

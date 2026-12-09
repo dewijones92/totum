@@ -3,7 +3,7 @@ title: Managing downloads — cancel, retry, sort, and see what failed
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Managing downloads
@@ -397,3 +397,7 @@ has one; a copy made before this change, or a file ffprobe could not read, says 
 `dewidebug … height probe failed`). Rows and the About card show it (`📱 Video · 720p · 412 MB`), and the item page can
 remove a copy or download again. Tests: `ADownloadedVideoRemembersItsHeightTest`, `JsonDownloadStoreTest`, `VideoHeightProbeTest`,
 instrumented `RoomDownloadStoreTest`.
+
+**2026-12-09 (Wave E, builder F):** an upgrade to video is not reported Done while the sound copies it replaces are all that
+is on the phone: `EpisodeDownloads.fetchBatch` follows the replaced items to a non-audio copy, and a started-then-back-to-sound
+item counts as failed. Test: `EpisodeBatchEndTest`.

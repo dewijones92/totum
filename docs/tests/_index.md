@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Testing
@@ -23,6 +23,37 @@ an order of magnitude out.
 `:core:cast` was exempt until its tests reached 75% and is now held by the gate: 63.8% on 2026-11-07
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
+
+## Wave E, builder F: bugs found by reading, each made red first (9 Dec 2026)
+
+Each row was run against the code before its fix and failed at the assertion named. JVM only; nothing here was run on a
+device or the Pi.
+
+| Bug | Test | Red at |
+|---|---|---|
+| A failed file drops the whole torrent | `:cli` `HomeTorrentJobsTest` (2) | `the torrent was reset under the other file` / `...under the target` |
+| A film downloaded again after filing is never filed again | `:cli` `HomeFilingTest` | `the second download was never offered to the filer ... expected:<2> but was:<1>` |
+| A wake is skipped on a device still answering after switch-off | `:cli` `SteppedPowerSwitchOffTest` | `the wake was skipped on a device that was only still answering: [] expected:<1> but was:<0>` |
+| A lost connection overrides a wake in progress | `:cli` `SteppedPowerLostDuringWakeTest` | `the old connection's loss overrode the wake in progress expected:<WAKING> but was:<ASLEEP>` |
+| Gapless arm refused after a recovery replay; arm kept after a newer choice | `:app` `GaplessQueueTest` (2) | `the crossover to b was refused though no newer choice was made` / `the arm was put in line behind a newer choice` |
+| A play-all starts whatever sits at its old index | `:app` `PlayAllStartsTheChosenItemTest` | `the index chosen before the shift played another item expected:<[c]> but was:<[x]>` |
+| A send with a lost answer strips what the target held | `:app` `TargetsRepositoryTest` (2) | `expected:<[a]> but was:<[x, a]>`; `expected:<Done(count=2...)> but was:<Failed(...)>` |
+| A failed read counts as fresh | `:app` `RemoteSessionBridgeTest` | `a failed read was counted as fresh data expected:<FAILED> but was:<FRESH_ENOUGH>` |
+| An upgrade-to-video batch reports Done on the sound copies | `:app` `EpisodeBatchEndTest` | `the batch ended on the sound copies` |
+| A finished item played again is not journaled | `:core:data` `TargetPlayTrackerTest` | `the replay of a finished item was not journaled expected:<[a]> but was:<[]>` |
+| A torrent server page that is not JSON throws | `:core:data` `HttpHomeTorrentServerTest` | `JsonDecodingException: Unexpected JSON token ... <html>` |
+| The outgoing item's place is not saved when another replaces it | `:core:playback` `OutgoingPlaceTest` (the rule; `Media3PlaybackController.play` calls it, which no JVM test reaches) | `expected:<Save> but was:<Keep(why=not decided yet)>` |
+
+Looked at and not changed: `JsonDownloadStore` keeps one `audioOnly` per row, so a Downloaded state reads what was asked for
+rather than the copy that landed (reproduced red: `the request overrode the copy that landed expected:<false> but was:<true>`);
+the obvious fix breaks `HomeJellyfinDedupeTest`, which records "what was asked for, sound only included" on purpose for a
+Pi pointer at a library file, so the real fix is a second persisted field and is not built; a refused peek (red: `the refused peek took the queue off the playing item expected:<1> but was:<-1>`;
+not fixed, because every play, queued or peeked, records the item as current before routing it, so changing that is a
+behaviour change to something shipped and not this batch's call), `TorrentSidecarSubtitles.fileListOf` (a test with an instantly answering server passed, so no
+recursive-update fault was reproduced), `LockingDownloadManager.markUnreadable`/`retry` (bypassing the lock is by design),
+`DownloadFolds` with one active file of a torrent (shown as a single row; a product call), `MatroskaHead` SeekHead edges (no
+failing input found by reading), `VideoIdMigration` orphan file and `Media3PlaybackController.announceEnd`'s 3 s window
+(both need an Android test), `LoadingPlace` stale reading (no failing input without the receiver's item id).
 
 ## Batch A testing stretch (7 Nov 2026)
 
