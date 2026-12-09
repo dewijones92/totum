@@ -17,6 +17,7 @@ import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -158,6 +159,63 @@ class GaplessQueueTest {
     }
 
     @Test
+    fun `a recovery replay of the playing item is not a newer choice, so the crossover is still adopted`() =
+        runTest(dispatcher) {
+            var slowA = false
+            val q = PlaybackQueue(
+                controller,
+                launcher,
+                CoroutineScope(dispatcher),
+                InMemoryQueueStore(),
+                localCopy = { id ->
+                    if (id.value == "a" && slowA) delay(DECIDING_MS)
+                    null
+                },
+            )
+            q.playAll(listOf(podcast("a"), podcast("b"), podcast("c")))
+            advanceUntilIdle()
+            q.armNext(allowStream = true)
+            advanceUntilIdle()
+            slowA = true
+
+            val replaying = launch { q.replayCurrent(positionMs = REPLAY_AT_MS, expected = MediaItemId("a")) }
+            advanceTimeBy(DECIDING_MS + DECIDING_MS / 2)
+            controller.crossOver(finished = true)
+            val adopted = q.adoptCrossover(MediaItemId("b"))
+            advanceUntilIdle()
+            replaying.join()
+
+            assertTrue("the crossover to b was refused though no newer choice was made", adopted)
+            assertEquals("b", q.nowPlaying.value?.item?.id?.value)
+            assertEquals(1, q.state.value.currentIndex)
+        }
+
+    @Test
+    fun `a choice made while the next item's route is decided means it is not put in line`() =
+        runTest(dispatcher) {
+            val slowDecisions = PlaybackQueue(
+                controller,
+                launcher,
+                CoroutineScope(dispatcher),
+                InMemoryQueueStore(),
+                localCopy = { id ->
+                    if (id.value == "b") delay(DECIDING_MS)
+                    null
+                },
+            )
+            slowDecisions.playAll(listOf(podcast("a"), podcast("b"), podcast("c")))
+            advanceUntilIdle()
+
+            val arming = async { slowDecisions.armNext(allowStream = true) }
+            advanceTimeBy(DECIDING_MS / 2)
+            launch { slowDecisions.playNow(podcast("c")) }
+            advanceUntilIdle()
+
+            assertFalse("the arm was put in line behind a newer choice", arming.await())
+            assertNull(controller.armedItem)
+        }
+
+    @Test
     fun `a crossover to something no longer queued is not adopted`() = runTest(dispatcher) {
         val q = queue()
         q.playAll(listOf(podcast("a"), podcast("b")))
@@ -168,6 +226,7 @@ class GaplessQueueTest {
 
     private companion object {
         const val DECIDING_MS = 100L
+        const val REPLAY_AT_MS = 30_000L
     }
 
     private fun podcast(id: String) = PlayableItem(
