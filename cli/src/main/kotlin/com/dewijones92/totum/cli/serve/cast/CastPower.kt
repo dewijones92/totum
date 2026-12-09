@@ -24,6 +24,7 @@ import com.dewijones92.totum.cli.serve.power.WolStep
 import com.dewijones92.totum.cli.serve.speakers.Shell
 import com.dewijones92.totum.cli.serve.speakers.SystemShell
 import com.dewijones92.totum.common.Diag
+import kotlinx.coroutines.delay
 import java.io.File
 
 internal class AdbTarget(val address: String, val where: String)
@@ -58,6 +59,9 @@ internal class PowerTiming(
     val cecSettleMs: Long = CecNudge.SETTLE_MS,
     val cecMinGapMs: Long = CecNudge.MIN_GAP_MS,
     val cecWakeTimeoutMs: Long = CEC_WAKE_TIMEOUT_MS,
+    val pause: suspend (Long) -> Unit = { delay(it) },
+    val clock: () -> Long = System::currentTimeMillis,
+    val watches: Boolean = true,
 ) {
     companion object {
         const val CEC_AFTER_WOL_MS = 5_000L
@@ -205,7 +209,9 @@ internal class DevicePowers(
                 cec.isNotEmpty() -> config.timing.cecWakeTimeoutMs
                 else -> SteppedPower.WAKE_TIMEOUT_MS
             },
-        ).also { it.watch() }
+            pause = config.timing.pause,
+            clock = config.timing.clock,
+        ).also { if (config.timing.watches) it.watch() }
     }
 
     private fun nudgeFor(id: String): CecNudge? {
@@ -216,6 +222,8 @@ internal class DevicePowers(
                 Adb(stick.address, config.shell, config.adbBinary),
                 config.timing.cecSettleMs,
                 config.timing.cecMinGapMs,
+                config.timing.pause,
+                config.timing.clock,
             )
         }
     }

@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions")
 internal class MpvPlayer(
     private val id: String,
     private val dir: File,
@@ -29,10 +29,13 @@ internal class MpvPlayer(
     private val lengthMsOf: (url: String) -> Long? = { url -> processed.durationUs(url)?.let { it / US_PER_MS } },
     private val link: LinkProbe? = null,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / US_PER_MS },
+    private val exitObserved: () -> Unit = {},
 ) : TargetPlayer {
     private val socket = File(dir, "mpv-$id.sock")
     private val ipc = MpvIpc(id, socket) { process != null }
     private val underruns = UnderrunCounter(File(dir, "mpv-$id.log"))
+
+    private val lifecycle = Any()
 
     @Volatile
     private var process: Process? = null
@@ -70,7 +73,10 @@ internal class MpvPlayer(
 
     override fun play(request: PlayRequest) = launch(request, startPaused = false)
 
-    private fun launch(request: PlayRequest, startPaused: Boolean) {
+    private fun launch(request: PlayRequest, startPaused: Boolean) =
+        synchronized(lifecycle) { launchLocked(request, startPaused) }
+
+    private fun launchLocked(request: PlayRequest, startPaused: Boolean) {
         stop()
         dir.mkdirs()
         socket.delete()
@@ -115,7 +121,12 @@ internal class MpvPlayer(
         )
         thread(name = "mpv-$id", isDaemon = true) {
             val code = started.waitFor()
-            if (process === started) ended(started, log, code)
+            synchronized(lifecycle) {
+                if (process === started) {
+                    exitObserved()
+                    ended(started, log, code)
+                }
+            }
         }
     }
 
@@ -229,7 +240,9 @@ internal class MpvPlayer(
         ipc.set("volume", JsonPrimitive(percent))
     }
 
-    override fun stop() {
+    override fun stop() = synchronized(lifecycle) { stopLocked() }
+
+    private fun stopLocked() {
         val playing = process ?: return
         process = null
         pipeline?.stop()

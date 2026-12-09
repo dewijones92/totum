@@ -219,8 +219,15 @@ card. The layout the rest of this page described is gone; the facts below are wh
   60th), the watch tick refreshes the place every 5 s, and `TargetDecks.saveOnShutdown()` saves every deck when the JVM gets
   SIGTERM (`saving for shutdown`, then `saving N deck(s) before the process ends`). A seek the deck is asked for is logged
   (`seek to <ms>ms asked`). A power cut still loses up to 5 s. `DeckStore.restore` copies a queue file it cannot read to
-  `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. Not done: the deck still holds its lock across
-  stream lookups ([todo](../todos/deck-lock-held-across-lookups.md)).
+  `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. The deck's lock is not held across
+  stream lookups since 2026-12-08 ([ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
+  section 3): Pause, Stop and Jump are answered while a look-up runs, and a look-up that returns after one is dropped
+  (`the look-up of <id> came back after Nms but was superseded meanwhile` in a report). Also from
+  [ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
+  sections 7 to 9: a paused current item that is removed is unloaded from the device and Play starts the item that followed
+  it (the place is saved as `anchor`, a queue that ran out as `ranOut`, both only when set); a sound change while paused is
+  applied by the next Play at the saved place (`play restarts item N ... (the sound changed while it was paused)`); an end
+  that arrives while a start waits is ignored (`an end ... arrived while the start of <id> is waiting`).
 
 - **A seek on a soundbar lands, and a TV's natural end counts even when the deck thought it paused (2026-12-08,
   [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)).**

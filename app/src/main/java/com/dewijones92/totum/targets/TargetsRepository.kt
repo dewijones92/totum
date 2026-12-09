@@ -11,8 +11,6 @@ import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
 import com.dewijones92.totum.data.targets.InMemoryPlayCursor
-import com.dewijones92.totum.data.targets.PhoneFiles
-import com.dewijones92.totum.data.targets.PhoneShare
 import com.dewijones92.totum.data.targets.PiPlayCollector
 import com.dewijones92.totum.data.targets.PlayCursorStore
 import com.dewijones92.totum.data.targets.PlayOn
@@ -195,6 +193,7 @@ class TargetsRepository(
     }
 
     private var lastReadAtMs: Long? = null
+    private val order = RequestOrder()
 
     suspend fun refreshIfOlderThan(maxAgeMs: Long, why: String): Polled {
         val age = lastReadAtMs?.let { nowMs() - it }
@@ -204,8 +203,11 @@ class TargetsRepository(
 
     suspend fun refresh(why: String): Boolean {
         val home = client ?: return false
+        val seq = order.issue()
         lastReadAtMs = nowMs()
-        return when (val answer = home.targets()) {
+        val answer = home.targets()
+        if (!order.admitsRead(seq, why, ok = answer is HomeAnswer.Ok)) return answer is HomeAnswer.Ok
+        return when (answer) {
             is HomeAnswer.No -> {
                 trouble.value = describe(answer)
                 troubleFromRead = true
@@ -225,15 +227,16 @@ class TargetsRepository(
                 failures = 0
                 noteOutage()
                 if (troubleFromRead) trouble.value = null
-                live.value = answer.value.targets
+                val read = order.newestOnly(answer.value.targets, live.value, seq, why)
+                live.value = read
                 collector?.collect(why)
-                recorder.noteWholeRead(answer.value.targets, why)
-                listedAny.value = answer.value.targets.isNotEmpty()
+                recorder.noteWholeRead(read, why)
+                listedAny.value = read.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
                 markHome(why)
-                showWakes(answer.value.targets)
-                paint(answer.value.targets.map { it.target })
-                val summary = answer.value.targets.joinToString { "${it.target.label}[${it.entries.size}]" }
+                showWakes(read)
+                paint(read.map { it.target })
+                val summary = read.joinToString { "${it.target.label}[${it.entries.size}]" }
                 if (summary != lastSummary) {
                     lastSummary = summary
                     Diag.log("targets", "read ($why): $summary")
@@ -265,40 +268,9 @@ class TargetsRepository(
         }
     }
 
-    private sealed interface Prepared {
-        data class Send(val request: TargetQueueRequest) : Prepared
-        data class Refuse(val reason: String) : Prepared
-    }
-
-    private suspend fun preparePhoneFiles(id: String, request: TargetQueueRequest): Prepared {
-        val files = request.items.count { PhoneFiles.localPathOf(it) != null }
-        if (files == 0) return Prepared.Send(request)
-        val label = targetOf(id)?.label ?: id
-        val onHomeWifi = phoneFiles.onHomeWifi()
-        Diag.log(
-            "targets",
-            "dewidebug $label: $files of ${request.items.size} item(s) are files on this phone; " +
-                "on the home Wi-Fi = ${onHomeWifi ?: "not known (no home address learned yet), so allowed"}",
-        )
-        if (onHomeWifi == false) {
-            Diag.warn("targets", "dewidebug $label: refusing $files phone file(s): this phone is not on the home Wi-Fi")
-            return Prepared.Refuse(PhoneFiles.HOME_WIFI_ONLY)
-        }
-        return when (val shared = PhoneFiles.share(request.items, phoneFiles::share)) {
-            is PhoneShare.Ready -> {
-                Diag.log("targets", "dewidebug $label: ${shared.shared} phone file(s) shared at a keyed home address")
-                Prepared.Send(request.copy(items = shared.items))
-            }
-            is PhoneShare.Refused -> {
-                Diag.warn("targets", "dewidebug $label: ${shared.itemId} could not be shared; nothing is sent")
-                Prepared.Refuse(shared.reason)
-            }
-        }
-    }
-
     suspend fun queue(id: String, asked: TargetQueueRequest): HomeAnswer<TargetState> {
         val home = client ?: return HomeAnswer.No("❌ No home server set")
-        val request = when (val prepared = preparePhoneFiles(id, asked)) {
+        val request = when (val prepared = phoneFiles.prepared(targetOf(id)?.label ?: id, asked)) {
             is Prepared.Send -> prepared.request
             is Prepared.Refuse -> return HomeAnswer.No(prepared.reason, PHONE_FILES_REFUSED)
         }
@@ -309,10 +281,11 @@ class TargetsRepository(
                 "startAtMs=${request.startAtMs ?: "none, the Pi resumes as usual"} " +
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
+        val seq = order.issue()
         val answer = home.queue(id, request.copy(understandsStarting = true))
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         if (answer is HomeAnswer.Ok) {
-            replace(answer.value)
+            replace(answer.value, seq)
             markHome("$id answered")
             if (!troubleFromRead) trouble.value = null
         }
@@ -327,10 +300,11 @@ class TargetsRepository(
                 "itemIds=${control.itemIds?.size} positionMs=${control.positionMs} volume=${control.volume} " +
                 "repeat=${control.repeat} sound=${control.sound}",
         )
+        val seq = order.issue()
         val answer = home.control(id, control)
         logAnswer(id, control.action.name, answer)
         if (answer is HomeAnswer.Ok) {
-            replace(answer.value)
+            replace(answer.value, seq)
             markHome("$id answered")
             if (!troubleFromRead) trouble.value = null
         }
@@ -474,6 +448,7 @@ class TargetsRepository(
             "${play.label} gave no clear answer to ${play.mode} of ${play.items.size} (${answer.reason}); " +
                 "reading it before playing here, in case it took them",
         )
+        val seq = order.issue()
         val read = client?.targets()
         val seen = (read as? HomeAnswer.Ok)?.value?.targets?.firstOrNull { it.target.id == play.id }
         val asked = play.items.mapTo(HashSet()) { it.item.id.value }
@@ -483,7 +458,7 @@ class TargetsRepository(
                 "targets",
                 "${play.label} had taken them after all (starting=${seen.starting} playing=${seen.playing})"
             )
-            replace(seen)
+            replace(seen, seq)
             return settle(play, seen, progress)
         }
         return fallBack(play, describe(answer), removeFromPi = read !is HomeAnswer.Ok || holds)
@@ -692,7 +667,8 @@ class TargetsRepository(
     private fun optionOf(id: String): PlayOnOption? =
         PlayOn.options(live.value, homeNow.value).firstOrNull { it.id == id }
 
-    private fun replace(state: TargetState) {
+    private fun replace(state: TargetState, seq: Long) {
+        if (!order.admitsAnswer(state, seq)) return
         lastReadAtMs = nowMs()
         listedAny.value = true
         live.update { all ->

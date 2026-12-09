@@ -141,6 +141,28 @@ class PlayJournalKeeperTest {
     }
 
     @Test
+    fun `a play whose line could not be appended is not given its number again after a restart`() {
+        val first = open()
+        first.noteOne(playing("a"))
+        file.setWritable(false)
+        first.noteOne(playing("b"))
+        file.setWritable(true)
+        val handedOut = first.answer(0).latest
+
+        val second = open()
+        second.noteOne(playing("c"))
+
+        assertEquals(2L, handedOut)
+        val after = second.answer(handedOut)
+        assertEquals(
+            "c is collected by a phone whose cursor is $handedOut",
+            listOf("c"),
+            after.plays.map { it.item.itemId }
+        )
+        assertTrue(after.plays.single().seq > handedOut)
+    }
+
+    @Test
     fun `a file with no readable header is kept aside and a new log with a new epoch starts`() {
         file.writeText("this is not a journal\n")
 

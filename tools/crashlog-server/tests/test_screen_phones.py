@@ -95,10 +95,10 @@ class PhonesTest(unittest.TestCase):
 
     def test_the_bookmark_target_is_only_ever_a_redirect(self):
         self.put(a=entry(5, address=url(42)))
-        self.assertEqual(url(42), main.screen_target())
+        self.assertEqual(url(42), main.screen_target(NOW))
 
         self.put(a=entry(5), b=entry(6))
-        self.assertIsNone(main.screen_target())
+        self.assertIsNone(main.screen_target(NOW))
 
     def test_freshness_ends_after_seventy_five_minutes(self):
         self.put(edge=entry(75), over=entry(76))

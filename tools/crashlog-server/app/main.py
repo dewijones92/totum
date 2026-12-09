@@ -398,8 +398,8 @@ def screen_decision(phones: list[dict[str, Any]], choose: bool = False) -> tuple
     return "choose", phones
 
 
-def screen_target() -> str | None:
-    kind, value = screen_decision(screen_phones())
+def screen_target(now: datetime | None = None) -> str | None:
+    kind, value = screen_decision(screen_phones(now))
     return value if kind == "redirect" else None
 
 

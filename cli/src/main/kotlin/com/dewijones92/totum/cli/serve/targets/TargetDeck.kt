@@ -48,10 +48,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.math.abs
@@ -100,10 +102,13 @@ internal class TargetDeck(
     private var playMs = 0L
     private var early: EarlyLookUp? = null
     private var sound = SoundSettings()
+    private var loadedSound: SoundSettings? = null
     private var repeat = RepeatMode.OFF
     private var captionChoice = CaptionChoice()
     private var drops = 0
     private var startedAtMs = 0L
+    private var startGeneration = 0L
+    private var resolving: Resolving? = null
 
     private var stillTold = false
     private var linkMisses = 0
@@ -325,6 +330,7 @@ internal class TargetDeck(
                 if (starts) "the run starts" else "the run only queues",
         )
         if (starts) {
+            supersedeStart("a new run was queued to start")
             val first = queue.entries.indexOfFirst {
                 it.item.item.id.value == (request.startItemId ?: wanted.first().item.id.value)
             }
@@ -404,18 +410,23 @@ internal class TargetDeck(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val entry = queue.entries.getOrNull(index)
             Diag.warn(
                 "targets",
-                "dewidebug ${target.id}: starting item $index ($because) threw and was caught; the deck stays up " +
-                    "and shows it as a problem",
+                "dewidebug ${target.id}: starting item $index ${entry?.itemId()} ($because) threw and was caught; " +
+                    "the deck stays up, stops what the device was playing and shows it as a problem " +
+                    "[wasPlaying=$playing at=${queue.currentIndex} queue=${queue.entries.size} item(s)]",
                 e,
             )
-            val entry = queue.entries.getOrNull(index)
             problem = TroubleWords.problem(
                 target.label,
                 TargetTrouble(TroubleKind.COULD_NOT_PLAY, entry?.itemId(), "${e.message}"),
                 entry?.item?.item?.title,
             )
+            runCatching { player.stop() }.onFailure {
+                Diag.warn("targets", "dewidebug ${target.id}: the player could not be stopped after that", it)
+            }
+            loadingPlace.clear("the start of item $index threw")
             playing = false
         }
     }
@@ -532,6 +543,13 @@ internal class TargetDeck(
 
     private suspend fun pausePlaying() {
         cancelPending("paused")
+        val looking = resolving
+        if (looking != null) {
+            indexOfItem(looking.itemId, queue.currentIndex)?.let { queue = queue.copy(currentIndex = it) }
+            finish("paused while ${looking.itemId} was being looked up", report = false, keepPlace = false)
+            return
+        }
+        supersedeStart("paused")
         if (!playing) return
         reportProgress(finished = false)
         captureThePlace()
@@ -669,6 +687,25 @@ internal class TargetDeck(
     }
 
     private fun endIsIgnored(failed: Boolean): Boolean {
+        val looking = resolving
+        if (looking != null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: an end (failed=$failed) arrived while ${looking.itemId} is being looked up, " +
+                    "so it is the old item's again and is ignored [playing=$playing at=${queue.currentIndex}]",
+            )
+            return true
+        }
+        val waiting = pending
+        if (waiting != null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: an end (failed=$failed) arrived while the start of ${waiting.itemId} is " +
+                    "waiting, so it is the old item's and is ignored; the waiting start plays " +
+                    "[playing=$playing at=${queue.currentIndex}]",
+            )
+            return true
+        }
         if (playing) return false
         val item = queue.current?.itemId()
         if (!holdsItem()) {
@@ -847,6 +884,7 @@ internal class TargetDeck(
         if (!link.checkedWhileHeld) return false
         if (looked(because) != LinkPresence.Gone) return false
         lock.withLock {
+            supersedeStart("the link it held is gone")
             captureThePlace()
             Diag.warn(
                 "targets",
@@ -914,7 +952,7 @@ internal class TargetDeck(
         if (!playing) return
         volumeControl?.refresh()
         lock.withLock {
-            if (playing) {
+            if (playing && resolving == null) {
                 reportProgress(finished = false)
                 captureThePlace()
                 save()
@@ -933,11 +971,11 @@ internal class TargetDeck(
     }
 
     suspend fun watch() {
-        if (lock.isLocked) return
+        if (lock.isLocked || resolving != null) return
         val probe = probeHeldLink()
         if (!lock.tryLock()) return
         try {
-            if (heldLinkStillThereLocked(probe)) {
+            if (resolving == null && heldLinkStillThereLocked(probe)) {
                 watchLocked()
                 dwellLocked()
             }
@@ -1048,6 +1086,11 @@ internal class TargetDeck(
         val now = clock()
         captureThePlace()
         askAboutThePicture(now, position)
+        if (pictureJudge.isStarting) {
+            lastSeenMs = position
+            movedAtMs = now
+            return
+        }
         if (position == null || position != lastSeenMs) {
             lastSeenMs = position
             movedAtMs = now
@@ -1097,6 +1140,7 @@ internal class TargetDeck(
                 "after ${verdict.idleMs}ms with the position stuck at ${position}ms",
         )
         if (note != null) {
+            pictureJudge.loaded(clock(), from)
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
             lastSeenMs = null
             movedAtMs = clock()
@@ -1107,6 +1151,7 @@ internal class TargetDeck(
 
     private suspend fun lostLocked(reason: String) {
         cancelPending("connection lost: $reason")
+        supersedeStart("connection lost: $reason")
         if (!playing && destination == null) {
             Diag.log("targets", "${target.id}: connection lost ($reason) with nothing playing, ignored")
             return
@@ -1170,9 +1215,10 @@ internal class TargetDeck(
     private suspend fun moveTo(index: Int) {
         cancelPending("moved to item $index")
         problem = null
-        if (playing) reportProgress(finished = false)
+        if (playing && resolving == null) reportProgress(finished = false)
+        supersedeStart("a move to item $index")
         forgetPlace()
-        startAt(index)
+        startGuarded(index, 0, "a move to item $index")
     }
 
     private fun holdsItem(): Boolean = queue.current != null && destination != null
@@ -1183,21 +1229,27 @@ internal class TargetDeck(
             Diag.log("targets", "${target.id}: play asked while a start is waiting for the link; that start plays it")
             return
         }
-        if (holdsItem()) {
+        val held = holdsItem()
+        if (held && sound == loadedSound) {
             player.pause(false)
             playing = true
             lastSeenMs = null
-        } else {
-            val index = queue.place.coerceAtLeast(0)
-            val live = queue.entries.getOrNull(index)?.item?.item?.contentKind == MediaContentKind.LIVE
-            Diag.log(
-                "targets",
-                "${target.id}: play from the saved place ${if (live) "(live, at the edge)" else "${placeMs}ms"} " +
-                    "of item $index",
-            )
-            startAt(index, if (live) 0 else placeMs)
+            return
         }
+        val index = if (held) queue.currentIndex else placeToStartFrom()
+        val live = queue.entries.getOrNull(index)?.item?.item?.contentKind == MediaContentKind.LIVE
+        val why = if (held) "the sound changed while it was paused" else "a play from the saved place"
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: play restarts item $index at ${if (live) "the live edge" else "${placeMs}ms"} " +
+                "($why) [held=$held sound=$sound loadedSound=$loadedSound place=${queue.placeHow} " +
+                "queue=${queue.entries.size} item(s)]",
+        )
+        startGuarded(index, if (live) 0 else placeMs, why)
     }
+
+    private fun placeToStartFrom(): Int =
+        if (queue.currentIndex >= 0) queue.place else (queue.place + 1).coerceAtLeast(0)
 
     private suspend fun changeSound(wanted: SoundSettings) {
         if (wanted == sound) return
@@ -1207,7 +1259,15 @@ internal class TargetDeck(
             "targets",
             "${target.id}: sound -> $wanted, current item ${if (playing) "restarts at ${where}ms" else "unchanged"}"
         )
-        if (playing && queue.current != null) startAt(queue.currentIndex, where)
+        if (resolving != null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the sound changed while ${resolving?.itemId} was being looked up; the item " +
+                    "about to start takes it, no second start",
+            )
+            return
+        }
+        if (playing && queue.current != null) startGuarded(queue.currentIndex, where, "the new sound")
     }
 
     private suspend fun lookUp(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?> {
@@ -1215,14 +1275,54 @@ internal class TargetDeck(
         return if (refusal != null) null to refusal else sounds.streamFor(item, picture) to null
     }
 
-    private suspend fun lookUpBesideTheLinkOrNow(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?> {
+    private suspend fun lookUpWithTheDeckUnlocked(item: PlayableItem, picture: Boolean): Pair<TargetStream?, String?>? {
         val lookedUpAt = clock()
         val beside = early?.takeIf { it.itemId == item.item.id.value && it.picture == picture }
         early = null
-        val found = beside?.result?.await()?.getOrThrow() ?: lookUp(item, picture)
-        resolveMs += clock() - (beside?.beganAtMs ?: lookedUpAt)
-        resolveWaitedMs += clock() - lookedUpAt
-        return found
+        val mine = Resolving(item.item.id.value, ++startGeneration, lookedUpAt)
+        resolving = mine
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: looking up ${mine.itemId} with the deck unlocked, so a control is answered " +
+                "meanwhile [generation=${mine.generation} beside-the-link=${beside != null} picture=$picture " +
+                "playing=$playing at=${queue.currentIndex}]",
+        )
+        lock.unlock()
+        val outcome = try {
+            runCatching { beside?.result?.await()?.getOrThrow() ?: lookUp(item, picture) }
+        } finally {
+            withContext(NonCancellable) { lock.lock() }
+        }
+        if (resolving === mine) resolving = null
+        outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+        val doneAt = clock()
+        resolveMs += doneAt - (beside?.beganAtMs ?: lookedUpAt)
+        resolveWaitedMs += doneAt - lookedUpAt
+        if (mine.generation != startGeneration) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the look-up of ${mine.itemId} came back after ${doneAt - lookedUpAt}ms but " +
+                    "was superseded meanwhile (generation ${mine.generation}, now $startGeneration, " +
+                    "${if (outcome.isSuccess) "found" else "failed"}); dropped, nothing is played from it",
+            )
+            return null
+        }
+        return outcome.getOrThrow()
+    }
+
+    private fun supersedeStart(why: String) {
+        startGeneration++
+        val was = resolving ?: return
+        resolving = null
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: the look-up of ${was.itemId} is superseded ($why), its result will be dropped",
+        )
+    }
+
+    private fun indexOfItem(itemId: String, near: Int): Int? {
+        val ids = queue.entries.map { it.itemId() }
+        return ids.indices.filter { ids[it] == itemId }.minByOrNull { abs(it - near) }
     }
 
     private fun startPointFor(item: PlayableItem, asked: Long?): StartPoint {
@@ -1249,31 +1349,48 @@ internal class TargetDeck(
         )
     }
 
+    private fun holdUnreachable(at: Int) {
+        queue = queue.copy(currentIndex = at)
+        problem = unreachableProblem()
+        playing = false
+        Diag.warn(
+            "targets",
+            "${target.id}: target unreachable, holding at $at before looking anything up: ${problem?.text}"
+        )
+        save()
+    }
+
+    private fun whereItWent(itemId: String, at: Int): Int? {
+        val now = indexOfItem(itemId, at)
+        if (now == null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: $itemId left the queue during its look-up; carrying on with whatever now " +
+                    "sits at $at [queue=${queue.entries.size} item(s)]",
+            )
+        } else if (now != at) {
+            Diag.log("targets", "dewidebug ${target.id}: $itemId moved from $at to $now during its look-up")
+        }
+        return now
+    }
+
     private suspend fun startAt(index: Int, asked: Long? = 0) {
         var at = index
         while (at in queue.entries.indices) {
             val reached = destination ?: reachedAhead
-            if (reached == null) {
-                queue = queue.copy(currentIndex = at)
-                problem = unreachableProblem()
-                playing = false
-                Diag.warn(
-                    "targets",
-                    "${target.id}: target unreachable, holding at $at before looking anything up: ${problem?.text}"
-                )
-                save()
-                return
-            }
+            if (reached == null) return holdUnreachable(at)
             destination = reached
             val item = queue.entries[at].item
             val picture = wantsPicture(item)
-            val itemSound = sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence))
-            val (stream, refusal) = lookUpBesideTheLinkOrNow(item, picture)
-            if (stream == null) {
-                passOverForNoStream(item, picture, refusal)
-                at++
+            val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
+            val now = whereItWent(item.item.id.value, at)
+            if (now == null || stream == null) {
+                if (now != null) passOverForNoStream(item, picture, refusal)
+                at = if (now == null) at.coerceAtMost(queue.entries.size) else now + 1
                 continue
             }
+            at = now
+            val itemSound = sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence))
             queue = queue.copy(currentIndex = at)
             val startPoint = startPointFor(item, asked)
             val startAtMs = startPoint.ms
@@ -1298,11 +1415,12 @@ internal class TargetDeck(
             loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")
             playing = true
             ended = false
+            loadedSound = sound
             lastSeenMs = null
             movedAtMs = clock()
             startedAtMs = clock()
             showsPicture = picture
-            pictureJudge.reset()
+            pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(
@@ -1342,15 +1460,27 @@ internal class TargetDeck(
     private suspend fun remove(index: Int) {
         if (index !in queue.entries.indices) return
         val wasCurrent = index == queue.currentIndex
+        val wasPlaying = playing
         queue = queue.removingAt(index)
         dropPendingIfGone()
         if (wasCurrent) forgetPlace()
-        if (wasCurrent && playing) startAt(index)
+        if (wasCurrent && wasPlaying) startGuarded(index, 0, "the playing item was removed")
+        if (wasCurrent && !wasPlaying) unloadRemoved("the paused item was removed")
+    }
+
+    private suspend fun unloadRemoved(why: String) {
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: $why, so the device is emptied and Play starts what followed it " +
+                "[place=${queue.placeHow} linked=${destination != null}]",
+        )
+        finish(why, report = false, keepPlace = false)
     }
 
     private suspend fun removeIds(ids: List<String>, stopIfCurrent: Boolean) {
         val gone = ids.mapTo(HashSet()) { MediaItemId(it) }
         val wasCurrent = queue.current?.item?.item?.id in gone
+        val wasPlaying = playing
         val keptBefore = queue.entries.take(queue.currentIndex.coerceAtLeast(0)).count { it.item.item.id !in gone }
         val before = queue.entries.size
         queue = queue.removingAll(gone)
@@ -1361,13 +1491,14 @@ internal class TargetDeck(
                 "wasCurrent=$wasCurrent playing=$playing stopIfCurrent=$stopIfCurrent",
         )
         if (wasCurrent) forgetPlace()
-        if (wasCurrent && playing) {
+        if (wasCurrent && wasPlaying) {
             if (stopIfCurrent) {
                 finish("the sent item was withdrawn", report = false, keepPlace = false)
             } else {
-                startAt(keptBefore)
+                startGuarded(keptBefore, 0, "the playing item was removed by id")
             }
         }
+        if (wasCurrent && !wasPlaying) unloadRemoved("the paused item was withdrawn")
     }
 
     private suspend fun finish(
@@ -1377,6 +1508,7 @@ internal class TargetDeck(
         ranOut: Boolean = false,
     ) {
         cancelPending(why)
+        supersedeStart(why)
         ended = ranOut
         val wasLinked = destination != null
         if (report && playing) reportProgress(finished = false)
@@ -1408,6 +1540,8 @@ internal class TargetDeck(
             canSwitchOff = false,
             powerNote = null,
             captions = TargetCaptions(captionChoice.on, captionChoice.language),
+            anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
+            ranOut = ended,
         ),
         target.id
     )
@@ -1420,7 +1554,14 @@ internal class TargetDeck(
         captionChoice = CaptionChoice(on = saved.captions.on, language = saved.captions.language)
         provenance.restore(saved.entries)
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
-        Diag.log("targets", "${target.id}: restored ${queue.entries.size} item(s), paused at ${queue.currentIndex}")
+        val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
+        if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))
+        ended = saved.ranOut && queue.current != null
+        Diag.log(
+            "targets",
+            "${target.id}: restored ${queue.entries.size} item(s), paused at ${queue.currentIndex} " +
+                "[place=${queue.placeHow} ranOut=$ended]",
+        )
     }
 }
 
@@ -1456,6 +1597,8 @@ private class HeldProbe(val presence: LinkPresence, val startedAtMs: Long)
 private class PendingStart(val itemId: String, val index: Int, val startAtMs: Long?, val acceptedAtMs: Long)
 
 private class StartPoint(val ms: Long, val from: String)
+
+private class Resolving(val itemId: String, val generation: Long, val beganAtMs: Long)
 
 private class EarlyLookUp(
     val itemId: String,

@@ -24,6 +24,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.net.ServerSocket
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 class DevicePowersTest {
@@ -62,11 +63,16 @@ class DevicePowersTest {
         }
     }
 
+    private val virtualNowMs = AtomicLong(0)
+
     private val fastTiming = PowerTiming(
         cecAfterWolMs = 50,
         cecSettleMs = 10,
         cecMinGapMs = 60_000,
         cecWakeTimeoutMs = 1_500,
+        pause = { virtualNowMs.addAndGet(it) },
+        clock = { virtualNowMs.get() },
+        watches = false,
     )
 
     private val recordingSender = WakeSender { _, address, port -> events += "wol $address:$port" }
@@ -80,7 +86,7 @@ class DevicePowersTest {
         apps: String? = null,
         shown: String? = null,
         webos: String? = null,
-        timing: PowerTiming = PowerTiming(),
+        timing: PowerTiming = PowerTiming(watches = false),
     ) = PowerConfig(
         webos = knownCastsFrom(webos).associateBy { castIdOf(it.name) },
         adb = adbTargetsFrom(adbSpec),
@@ -508,6 +514,39 @@ class DevicePowersTest {
     }
 
     @Test
+    fun `a power built in a test starts no background watcher to log into the next test`() {
+        fun watchers() = Thread.getAllStackTraces().keys.count { it.name.startsWith("device-power-") }
+        val before = watchers()
+
+        powers(config(webos = "LG TV=127.0.0.1")).of("LG TV")
+
+        assertEquals(before, watchers())
+    }
+
+    @Test
+    fun `a CEC cycle that is slow on a loaded machine does not make the wake time out`() = runBlocking {
+        lgMac = "02:00:00:00:00:01"
+        pairTv()
+        tv.powerState = "Active Standby"
+        adb.wakefulness = "mWakefulness=Awake"
+        adb.onSleepKey = {
+            events += "sleep"
+            Thread.sleep(SLOW_STEP_MS)
+        }
+        adb.onWakeKey = {
+            events += "wake"
+            tv.powerState = "Active"
+        }
+        val power = powers(
+            config(adbSpec = kodiAdb, shown = "Kodi=LG TV@HDMI_1", webos = "LG TV=127.0.0.1", timing = fastTiming),
+        ).of("LG TV")!!
+
+        assertTrue(logged.toString(), power.ensureAwake())
+
+        assertEquals(listOf("sleep", "wake"), events.filter { it == "sleep" || it == "wake" })
+    }
+
+    @Test
     fun `a wake-on-LAN that works leaves the stick alone`() = runBlocking {
         lgMac = "02:00:00:00:00:01"
         pairTv()
@@ -644,5 +683,6 @@ class DevicePowersTest {
         const val STEADY_CHECKS = 4
         const val REFRESH_TRIES = 100
         const val REFRESH_WAIT_MS = 20L
+        const val SLOW_STEP_MS = 1_800L
     }
 }

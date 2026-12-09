@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.targets.Requester
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -61,8 +62,7 @@ internal class YouTubeOwnership(private val file: File) {
     }
 
     private fun record(from: Requester) {
-        file.parentFile?.mkdirs()
-        file.writeText(Json.encodeToString(Requester.serializer(), from))
+        file.writeTextReplacing(Json.encodeToString(Requester.serializer(), from), durable = true)
     }
 
     private fun refuse(why: String, current: Requester?, from: Requester?): Admission {

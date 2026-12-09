@@ -4,7 +4,10 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.targets.QueueMode
+import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.domain.MediaContentKind
@@ -91,7 +94,7 @@ class TargetDeckPictureStepDownTest {
     }
 
     @Test
-    fun `after a step it waits a whole window before it asks again`() = runBlocking {
+    fun `after a step the reload is a load, so a second step waits for the start timeout`() = runBlocking {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf(video("aaaaaaaaaaa")), QueueMode.REPLACE))
         deck.watch()
@@ -103,9 +106,9 @@ class TargetDeckPictureStepDownTest {
         deck.watch()
         now += 8_000
         deck.watch()
-        assertEquals("a second step needs its own ten seconds", 1, player.steps)
+        assertEquals("the reload is still loading, not stalled", 1, player.steps)
 
-        now += 2_000
+        now += 40_000
         deck.watch()
         assertEquals(2, player.steps)
     }
@@ -130,6 +133,71 @@ class TargetDeckPictureStepDownTest {
         deck.watch()
         now += 30_000
         deck.watch()
+
+        assertEquals(0, player.steps)
+    }
+
+    @Test
+    fun `a reload that has not moved off its start place in 12 seconds is a load, not a stall`() = runBlocking {
+        player.position = 129_162
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(video("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 129_162))
+        deck.watch()
+        repeat(6) {
+            now += 2_000
+            deck.watch()
+        }
+
+        assertEquals("twelve seconds on the start place is a slow load", 0, player.steps)
+    }
+
+    @Test
+    fun `a load that never moves off its start place steps down once the start timeout is over`() = runBlocking {
+        player.position = 129_162
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(video("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 129_162))
+        deck.watch()
+        now += 40_000
+        deck.watch()
+        assertEquals("still inside the 45 s start timeout", 0, player.steps)
+
+        now += 6_000
+        deck.watch()
+
+        assertEquals(1, player.steps)
+    }
+
+    @Test
+    fun `a slow reload after a sound change is not stepped down while it loads`() = runBlocking {
+        player.position = 129_162
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(video("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 129_162))
+        deck.control(TargetControl(TargetAction.SOUND, sound = SoundSettings(skipSilence = true)))
+        deck.watch()
+        repeat(6) {
+            now += 2_000
+            deck.watch()
+        }
+
+        assertEquals(2, player.requests)
+        assertEquals(0, player.steps)
+    }
+
+    @Test
+    fun `a load that moves after twelve seconds is never stepped down, however long it then plays`() = runBlocking {
+        player.position = 129_162
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(video("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 129_162))
+        deck.watch()
+        repeat(6) {
+            now += 2_000
+            deck.watch()
+        }
+        repeat(20) {
+            now += 5_000
+            player.position = (player.position ?: 0) + 5_000
+            deck.watch()
+        }
 
         assertEquals(0, player.steps)
     }

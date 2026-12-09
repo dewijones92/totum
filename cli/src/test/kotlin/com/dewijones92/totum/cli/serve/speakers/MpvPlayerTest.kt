@@ -48,9 +48,18 @@ class MpvPlayerTest {
         ffmpeg: String? = null,
         locally: (String, String) -> String = { _, url -> url },
         lengthMsOf: (String) -> Long? = { null },
+        exitObserved: () -> Unit = {},
     ): MpvPlayer {
         val processed = ffmpeg?.let { ProcessedSound(it) { null } } ?: ProcessedSound("ffmpeg-not-used") { null }
-        return MpvPlayer("bar", dir, script("mpv.sh", body), processed, locally, lengthMsOf).also {
+        return MpvPlayer(
+            "bar",
+            dir,
+            script("mpv.sh", body),
+            processed,
+            locally,
+            lengthMsOf,
+            exitObserved = exitObserved,
+        ).also {
             it.onEnded = { failed ->
                 ended += failed
                 latch.countDown()
@@ -317,6 +326,36 @@ class MpvPlayerTest {
         val lasts = dir.listFiles { f -> f.name.startsWith("argv-") }!!.map { it.readLines().last() }.toSet()
         assertEquals(setOf("https://example.com/one.mp3", "https://example.com/two.mp3"), lasts)
         assertTrue(ended.toList().toString(), ended.isEmpty())
+    }
+
+    @Test
+    fun `an end seen just as the next item starts does not take the new item's player with it`() {
+        val seen = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val marker = "${dir.path}/second"
+        val body = """if [ -f "$marker" ]; then echo ${'$'}${'$'} > "$marker.pid"; exec sleep 30; """ +
+            """else touch "$marker"; exit 0; fi"""
+        val p = mpv(body, exitObserved = {
+            seen.countDown()
+            release.await(WAIT_S, TimeUnit.SECONDS)
+        })
+        p.play(request(url = "https://example.com/one.mp3"))
+        assertTrue(seen.await(WAIT_S, TimeUnit.SECONDS))
+
+        val starting = Thread { p.play(request(url = "https://example.com/two.mp3")) }.also { it.start() }
+        Thread.sleep(SETTLE_MS)
+        release.countDown()
+        starting.join(WAIT_S * 1_000)
+        waitFor { File(dir, "second.pid").isFile && File(dir, "second.pid").length() > 0 }
+        waitFor { latch.count == 0L }
+        val second = File(dir, "second.pid").readText().trim().toLong()
+        assertTrue("the second item is running", ProcessHandle.of(second).map { it.isAlive }.orElse(false))
+
+        p.stop()
+        waitFor { !ProcessHandle.of(second).map { it.isAlive }.orElse(false) }
+
+        assertFalse("stop reaches the second item", ProcessHandle.of(second).map { it.isAlive }.orElse(false))
+        assertEquals(listOf(false), ended.toList())
     }
 
     @Test
