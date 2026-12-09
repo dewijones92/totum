@@ -20,6 +20,7 @@ import com.dewijones92.totum.playback.cast.EmbeddedSubtitles
 import com.dewijones92.totum.playback.cast.MediaTools
 import com.dewijones92.totum.polite.Politeness
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -209,6 +210,23 @@ class HomeFilingTest {
         assertTrue(said.toString(), said.any { "ep3" in it && "filing carries on" in it })
         assertTrue(said.toString(), said.any { "torrent:abc:1" in it && "filing carries on" in it })
     }
+
+    @Test
+    fun `a film downloaded again after it was filed is filed again`() = runBlocking {
+        val records = MutableStateFlow(listOf(DownloadRecord(torrent, DownloadState.Downloaded(fresh("first").path))))
+        HomeFiling(JsonDownloadStore(File(data, "downloads.json")), downloads, filer).start(scope, records)
+        until("the first copy to be offered to the filer") { asked.size == 1 }
+
+        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(filed.path)))
+        delay(300)
+        records.value = listOf(DownloadRecord(torrent, DownloadState.Downloaded(fresh("second").path)))
+        delay(600)
+
+        assertEquals("the second download was never offered to the filer: $asked", 2, asked.size)
+    }
+
+    private fun fresh(text: String) = File(downloads, "abc.media").apply { writeText(text) }
 
     @Test
     fun `after filing a finished torrent, its embedded subtitles are pre-extracted once for the TV`() = runBlocking {

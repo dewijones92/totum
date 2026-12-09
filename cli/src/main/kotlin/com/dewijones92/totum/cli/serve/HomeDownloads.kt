@@ -28,6 +28,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.isTorrent
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
@@ -125,7 +126,10 @@ internal class HomeDownloads(
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
         .apply { transport?.let(::addInterceptor) }.build()
     private val torrentHttp = http.newBuilder().readTimeout(torrentReadTimeoutS, TimeUnit.SECONDS).build()
-    private val torrServer = TorrServerReset(http)
+
+    @Volatile
+    var itemsPlayingOnTargets: suspend () -> Set<String> = { emptySet() }
+    private val torrServer = TorrServerReset(http, ::otherFilesOfTorrentInUse)
     private val engine: YtDlpEngine = polite.gated(RescueWatchingEngine.forSystemYtDlp(rawEngine))
     private val tokens = FileTokenStore(File(dataDir, "youtube.json"))
     private val ownership = YouTubeOwnership(File(dataDir, "youtube-owner.json"))
@@ -169,6 +173,15 @@ internal class HomeDownloads(
     init {
         HomeFiling(store, downloadDir, filer, mediaTools).start(scope, manager.observeRecords())
         scope.launch { posters.repair(manager.observeRecords().first()) }
+    }
+
+    private suspend fun otherFilesOfTorrentInUse(hash: String, exceptItemId: String): List<String> {
+        fun sameTorrent(id: String) = id != exceptItemId && TorrentIds.hashOf(id) == hash.lowercase()
+        val downloading = manager.observeRecords().first()
+            .filter { it.state is DownloadState.Downloading && sameTorrent(it.item.item.id.value) }
+            .map { it.item.item.id.value }
+        val playing = itemsPlayingOnTargets().filter(::sameTorrent)
+        return (downloading + playing).distinct()
     }
 
     private fun PlayableItem.fetchedAt(): PlayableItem {

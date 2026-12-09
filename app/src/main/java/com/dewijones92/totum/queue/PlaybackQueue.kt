@@ -761,9 +761,30 @@ class PlaybackQueue(
                 "(${placeBefore.placeHow}); place after: ${_state.value.place}]",
         )
         scope.launch {
-            val played = playAt(index, reason = reason, existingAttempt = existingAttempt)
+            val played = playChosenByIdentity(start, index, reason, existingAttempt)
             if (played && byYou) pictureOffers.started(start, "play all")
         }
+    }
+
+    private suspend fun playChosenByIdentity(
+        start: PlayableItem,
+        chosenAt: Int,
+        reason: PlayReason,
+        existingAttempt: Starting?,
+    ): Boolean {
+        val now = _state.value.entries.indexOfFirst { it.item.item.id == start.item.id }
+        if (now < 0) {
+            Diag.log("queue", "dewidebug play-all: ${start.item.id.value} left the queue before it could start")
+            return false
+        }
+        if (now != chosenAt) {
+            Diag.log(
+                "queue",
+                "dewidebug play-all: ${start.item.id.value} was at #$chosenAt when chosen and is at #$now as it " +
+                    "starts (the queue changed in between); starting it by identity",
+            )
+        }
+        return playAt(now, reason = reason, existingAttempt = existingAttempt)
     }
 
     suspend fun peek(item: PlayableItem, reason: PlayReason = PlayReason.Chosen(ChosenWay.PEEK)): Boolean {
@@ -1035,8 +1056,17 @@ class PlaybackQueue(
     suspend fun armNext(allowStream: Boolean): Boolean {
         val queued = (peekNext() ?: return false).withSourceArtwork(sourceArtwork())
             .labelledForPlay(_state.value, liveRadioGroup())
+        val chosenBefore = choices
         val decision = decide(queued)
-        armedAtPlay = plays
+        if (chosenBefore != choices) {
+            Diag.log(
+                "gapless",
+                "dewidebug not arming ${queued.item.id.value}: a newer choice was made while its route was " +
+                    "decided (choice #$choices, started at #$chosenBefore)",
+            )
+            return false
+        }
+        armedAtChoice = choices
         return QueueArming(controller, launcher).arm(
             queued,
             decision.route,
@@ -1048,11 +1078,11 @@ class PlaybackQueue(
 
     suspend fun adoptCrossover(to: MediaItemId): Boolean {
         loadGuard.awaitLoad("adopt-crossover ${to.value}")
-        if (armedAtPlay != plays) {
+        if (armedAtChoice != choices) {
             Diag.log(
                 "gapless",
                 "not adopting ${to.value}: something newer was chosen after it was put in line " +
-                    "(play #$plays, armed at #${armedAtPlay ?: "none"}); that choice plays instead",
+                    "(choice #$choices, armed at #${armedAtChoice ?: "none"}); that choice plays instead",
             )
             return false
         }
@@ -1311,10 +1341,12 @@ class PlaybackQueue(
 
     internal var plays = 0L
         private set
-    private var armedAtPlay: Long? = null
+    private var choices = 0L
+    private var armedAtChoice: Long? = null
 
     private fun becameCurrent(queued: PlayableItem, fresh: Boolean, reason: PlayReason?) {
         plays++
+        if (fresh) choices++
         deferredHandOver.drop()?.let {
             Diag.log(
                 "playback",

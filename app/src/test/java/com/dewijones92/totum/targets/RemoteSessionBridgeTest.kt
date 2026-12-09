@@ -31,12 +31,13 @@ class RemoteSessionBridgeTest {
     private class FakeApi : TargetsApi {
         var targets: List<TargetState> = emptyList()
         var reads = 0
+        var readRefused: String? = null
         val controlled = mutableListOf<TargetControl>()
         var controlAnswer: HomeAnswer<TargetState> = HomeAnswer.No("unused")
 
         override suspend fun targets(): HomeAnswer<TargetsAnswer> {
             reads++
-            return HomeAnswer.Ok(TargetsAnswer(targets))
+            return readRefused?.let { HomeAnswer.No(it) } ?: HomeAnswer.Ok(TargetsAnswer(targets))
         }
 
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
@@ -191,6 +192,18 @@ class RemoteSessionBridgeTest {
 
         now += 2_000
         assertEquals(Polled.READ, repository.refreshIfOlderThan(RemotePolling.freshEnoughMs(10_000), "x"))
+    }
+
+    @Test
+    fun `a read that failed is not a fresh read, so the next poll tries again`() = runTest {
+        api.readRefused = "home server not answering"
+        assertEquals(false, repository.refresh("test"))
+
+        now += 1_000
+        val polled = repository.refreshIfOlderThan(RemotePolling.freshEnoughMs(10_000), "x")
+
+        assertEquals("a failed read was counted as fresh data", Polled.FAILED, polled)
+        assertEquals(2, api.reads)
     }
 
     @Test

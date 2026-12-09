@@ -546,6 +546,7 @@ public class Media3PlaybackController(
                 nextInLine.forgetOnRebuild(item.id.value)
                 if (startPositionMs > 0) resumeRewind.replacedBy(item.id.value) else resumeRewind.forget()
                 Diag.log("playback", "${item.id.value} starts at ${start.positionMs}ms: ${start.why}")
+                saveOutgoingPlace(controller, item.id.value)
                 noteItemEnd(controller, ItemEndWatch.Reason.REPLACED)
                 becameCurrent(requestedContext)
                 askTheReceiver(controller, item.id.value, media3Item, start.positionMs)
@@ -1388,6 +1389,28 @@ public class Media3PlaybackController(
         }
         savedUnderStandIn = id.takeIf { standIn }
         scope.launch { progressStore.save(MediaItemId(id), position, duration, chosen) }
+    }
+
+    private fun saveOutgoingPlace(controller: MediaController, incomingId: String) {
+        val outgoing = controller.currentMediaItem?.mediaId?.ifBlank { null }
+        val position = controller.currentPosition.coerceAtLeast(0)
+        val duration = controller.duration.takeIf { it > 0 }
+        val ended = controller.playbackState == Player.STATE_ENDED
+        when (val verdict = OutgoingPlace.verdict(outgoing, incomingId, ended, position)) {
+            OutgoingPlace.Verdict.Save -> {
+                Diag.log(
+                    "playback",
+                    "dewidebug saving the place of $outgoing at ${position}ms of ${duration ?: "unknown"}ms: " +
+                        "$incomingId is replacing it before its periodic save",
+                )
+                val id = MediaItemId(outgoing.orEmpty())
+                scope.launch { progressStore.save(id, position, duration, Chosen.BY_SEEKING) }
+            }
+            is OutgoingPlace.Verdict.Keep -> Diag.log(
+                "playback",
+                "dewidebug not saving the place of ${outgoing ?: "no item"} as $incomingId replaces it: ${verdict.why}",
+            )
+        }
     }
 
     private var unsavedLogged = false

@@ -52,7 +52,7 @@ import kotlin.time.Duration
 
 enum class Polled { READ, FAILED, FRESH_ENOUGH }
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class TargetsRepository(
     private val client: TargetsApi?,
     private val requester: suspend () -> Requester,
@@ -204,7 +204,6 @@ class TargetsRepository(
     suspend fun refresh(why: String): Boolean {
         val home = client ?: return false
         val seq = order.issue()
-        lastReadAtMs = nowMs()
         val answer = home.targets()
         if (!order.admitsRead(seq, why, ok = answer is HomeAnswer.Ok)) return answer is HomeAnswer.Ok
         return when (answer) {
@@ -223,6 +222,7 @@ class TargetsRepository(
                 false
             }
             is HomeAnswer.Ok -> {
+                lastReadAtMs = nowMs()
                 if (failures > 0) Diag.log("targets", "targets read again after $failures failed read(s)")
                 failures = 0
                 noteOutage()
@@ -370,8 +370,18 @@ class TargetsRepository(
         }
         if (items.isEmpty()) return true
         Diag.log("targets", "redirecting $mode of ${items.size} to $label (the one being looked at)")
+        val sent = items.mapTo(HashSet()) { it.item.id.value }
+        val heldBefore = live.value.firstOrNull { it.target.id == id }?.entries.orEmpty()
+            .mapNotNullTo(HashSet()) { entry -> entry.item.itemId.takeIf { it in sent } }
+        if (heldBefore.isNotEmpty()) {
+            Diag.log(
+                "targets",
+                "dewidebug $label already held ${heldBefore.size} of the ${items.size} item(s) sent to it " +
+                    "($heldBefore); they are never taken off it again if this send has to be undone",
+            )
+        }
         scope.launch {
-            val play = Redirected(id, label, items, mode, group, startAt)
+            val play = Redirected(id, label, items, mode, group, startAt, heldBefore)
             val run: suspend (Operations.Progress?) -> OperationEnd = { redirect(play, it) }
             operations?.track("target:$id", OperationKind.SEND_TO_TARGET, label) { run(it) } ?: run(null)
         }
@@ -452,14 +462,17 @@ class TargetsRepository(
         val read = client?.targets()
         val seen = (read as? HomeAnswer.Ok)?.value?.targets?.firstOrNull { it.target.id == play.id }
         val asked = play.items.mapTo(HashSet()) { it.item.id.value }
-        val holds = seen?.entries?.any { it.item.itemId in asked } == true
-        if (seen != null && holds && seen.isWorkingOnIt()) {
+        val addedByThisSend = asked - play.heldBefore
+        val holds = seen?.entries?.any { it.item.itemId in addedByThisSend } == true
+        val needsToBeWorking = play.mode == QueueMode.PLAY || play.mode == QueueMode.REPLACE
+        val taken = seen?.takeIf { holds && (!needsToBeWorking || it.isWorkingOnIt()) }
+        if (taken != null) {
             Diag.log(
                 "targets",
-                "${play.label} had taken them after all (starting=${seen.starting} playing=${seen.playing})"
+                "${play.label} had taken them after all (starting=${taken.starting} playing=${taken.playing})"
             )
-            replace(seen, seq)
-            return settle(play, seen, progress)
+            replace(taken, seq)
+            return settle(play, taken, progress)
         }
         return fallBack(play, describe(answer), removeFromPi = read !is HomeAnswer.Ok || holds)
     }
@@ -559,7 +572,14 @@ class TargetsRepository(
     }
 
     private suspend fun removeSent(play: Redirected) {
-        val ids = play.items.map { it.item.id.value }
+        val ids = play.items.map { it.item.id.value }.filterNot { it in play.heldBefore }
+        if (ids.isEmpty()) {
+            Diag.log(
+                "targets",
+                "dewidebug ${play.label}: nothing to take off it, every sent item was already on it before",
+            )
+            return
+        }
         val answer = control(play.id, TargetControl(TargetAction.REMOVE, itemIds = ids, stopIfCurrent = true))
         if (answer is HomeAnswer.No) {
             Diag.warn(
@@ -722,4 +742,5 @@ internal data class Redirected(
     val mode: QueueMode,
     val group: QueueGroup?,
     val startAt: MediaItemId?,
+    val heldBefore: Set<String> = emptySet(),
 )

@@ -66,6 +66,34 @@ class TargetPlayTrackerTest {
     }
 
     @Test
+    fun `an item that played to its end and is then played again is a play again`() {
+        tracker.noteWholeRead(emptyList(), "opened")
+        tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
+        tracker.noteWholeRead(
+            listOf(stateOn(lgTv, "a", playing = false).copy(positionMs = LENGTH_MS, durationMs = LENGTH_MS)),
+            "watching",
+        )
+
+        val again = tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
+
+        assertEquals("the replay of a finished item was not journaled", listOf("a"), ids(again))
+    }
+
+    @Test
+    fun `an item paused part of the way and resumed is not a new play`() {
+        tracker.noteWholeRead(emptyList(), "opened")
+        tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
+        tracker.noteWholeRead(
+            listOf(stateOn(lgTv, "a", playing = false).copy(positionMs = LENGTH_MS / 2, durationMs = LENGTH_MS)),
+            "watching",
+        )
+
+        val resumed = tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
+
+        assertTrue(resumed.began.isEmpty())
+    }
+
+    @Test
     fun `a device that emptied and then plays the same item again is a play again`() {
         tracker.noteWholeRead(emptyList(), "opened")
         tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
@@ -74,5 +102,9 @@ class TargetPlayTrackerTest {
         val again = tracker.noteWholeRead(listOf(stateOn(lgTv, "a", playing = true)), "watching")
 
         assertEquals(listOf("a"), ids(again))
+    }
+
+    private companion object {
+        const val LENGTH_MS = 600_000L
     }
 }

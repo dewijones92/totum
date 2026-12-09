@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # Playback queue
@@ -450,3 +450,9 @@ listen to music"; the header reads "📋 86 queued · 7 will be skipped" (the pl
 the row; the filter and "➕ N more" behave as before. Recomputed whenever the queue, the playing item or any play state
 changes, and logged under `[advance]` with the counts. Tests: `UpNextViewTest` (4, including that the first unskipped row
 is what the advance and `NextLine` start). At Dewi's scale (5,857 queued) the pass is one map lookup per row.
+
+**2026-12-09 (Wave E, builder F):** gapless arming counts only fresh choices (a recovery replay of the playing item is not a
+newer choice, so its crossover is still adopted), and an arm is not put in line when a choice was made while the next item's
+route was being decided; each is a `dewidebug [gapless]` line. A play-all starts the item chosen by identity, not by the
+index it had before the queue shifted. Tests: `GaplessQueueTest`, `PlayAllStartsTheChosenItemTest`. The outgoing item's place is saved when
+another item replaces it before its periodic save (`OutgoingPlace`, `OutgoingPlaceTest`).

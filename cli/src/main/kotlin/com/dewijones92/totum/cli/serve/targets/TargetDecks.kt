@@ -138,6 +138,11 @@ internal class TargetDecks(
 
     suspend fun all(): List<TargetState> = found(fresh = false).map { deckFor(it).state() }
 
+    fun itemsInUse(): Set<String> = decks.values.map { it.state() }
+        .filter { it.playing || it.starting || it.linked }
+        .mapNotNull { it.current?.item?.itemId }
+        .toSet()
+
     suspend fun deck(id: String): TargetDeck? {
         val found = found(fresh = false).firstOrNull { it.target.id == id }
         if (found == null) {
