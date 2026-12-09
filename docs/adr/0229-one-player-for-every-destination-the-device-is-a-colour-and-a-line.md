@@ -2,13 +2,13 @@
 title: One player for every destination: the device is a colour and a line, not a second player
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 229. One player for every destination: the device is a colour and a line, not a second player
 
-- Status: Accepted (JVM-proved for the mapping, the control set and the routing; the Compose screens compile but were not looked at from
-  here, so the orchestrator's screenshots are the check)
+- Status: Accepted (JVM-proved for the mapping, the control set and the routing; `UnifiedPlayerTest`, `TargetBarAcrossTabsTest` and
+  `RemoteQueueTest` pass on `totum-api35` since 2026-12-09; the screens themselves were not looked at by the builder)
 - Date: 2026-12-08
 - Supersedes: [ADR 180](0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md) for the page layout: the
   remote card with its own transport, seek bar, volume line and Controls row, the device's own bar (`TargetNowPlayingBar`) and the
@@ -84,6 +84,20 @@ parameters. The three emptied files are left as a bare `package` line for the or
 - **"16% Not known" is gone.** `TargetState.volumeWording` is `HARDWARE` ("Speaker"), `SOFTWARE` ("Totum") or `PERCENT_ONLY`, which draws
   the percentage and no owner label; the info dialog for an unknown owner says what is unknown in plain words
   (`target_volume_why_unknown`). `TargetFeaturesTest` pins the three.
+
+- **A device's player has no "📶 0s buffered ahead" line** (amended 2026-12-09, seen on the emulator with the LG soundbar selected).
+  The line is the phone player's own buffer gauge; a device's state carries no buffer figure, so the gauge read zero and said so.
+  `rememberBufferAhead` returns nothing while `LocalPlayerDestination` is set, the same signal the mini player and the strip already
+  read, and logs once per device and item (`dewidebug <device>: no phone buffer line …`). No device-side buffer fact was invented:
+  `TargetState` has none. `UnifiedPlayerTest.aDevicesPlayerNeverShowsThePhonesBufferLine` (seen red: `expected:<false> but was:<true>`)
+  has a phone control, `thePhonesPlayerSaysHowFarAheadItHasBuffered`, so a pass cannot mean the instrument never sees the line.
+
+### The three instrumented classes ADR 229 left unrun (amended 2026-12-09)
+
+CI run 48348790769 (v0.1.1060) failed nine of them; all nine were wrong tests, not wrong code. `TargetBarAcrossTabsTest` looked for the
+badge in the merged tree, where the mini player's click target absorbs it (`useUnmergedTree = true` now); `UnifiedPlayerTest` did not
+provide `LocalQueueSkip`, which both real hosts provide, so no Skip button was drawn; `RemoteQueueTest.showStrip` read the device before
+the first poll had landed. All three classes pass on `totum-api35`.
 
 ### Kept from ADR 180
 

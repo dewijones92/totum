@@ -105,7 +105,8 @@ class RemoteQueueTest {
     private fun show(state: TargetState): Pi = render(state) { RemoteQueue(repo, "lg-tv") }
 
     private fun showStrip(state: TargetState): Pi = render(state) {
-        val shown = repo.targets.collectAsStateWithLifecycle().value.first { it.target.id == "lg-tv" }
+        val shown = repo.targets.collectAsStateWithLifecycle().value.firstOrNull { it.target.id == "lg-tv" }
+            ?: return@render
         TargetStrip(repo, shown, Color.Blue, switchOff = false, onSwitchOff = {})
     }
 

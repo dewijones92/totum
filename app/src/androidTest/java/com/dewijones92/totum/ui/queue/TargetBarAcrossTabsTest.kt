@@ -110,7 +110,9 @@ class TargetBarAcrossTabsTest {
     private fun tab(label: Int) =
         compose.onNode(hasText(context.getString(label)) and hasClickAction()).performClick()
 
-    private fun badgeCount() = compose.onAllNodesWithTag(DESTINATION_BADGE_TAG).fetchSemanticsNodes().size
+    private fun badges() = compose.onAllNodesWithTag(DESTINATION_BADGE_TAG, useUnmergedTree = true)
+
+    private fun badgeCount() = badges().fetchSemanticsNodes().size
 
     private fun miniPlayerCount() =
         compose.onAllNodesWithContentDescription(context.getString(R.string.skip_to_next)).fetchSemanticsNodes().size
@@ -161,7 +163,7 @@ class TargetBarAcrossTabsTest {
 
         compose.onNodeWithContentDescription(context.getString(R.string.pause)).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.skip_to_next)).performClick()
-        compose.onNodeWithTag(DESTINATION_BADGE_TAG).performClick()
+        badges().onFirst().performClick()
         compose.waitUntil(WAIT_MS) { describedCount(R.string.seek_back) > 0 }
         compose.onNodeWithContentDescription(context.getString(R.string.seek_back)).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.seek_forward)).performClick()
@@ -183,7 +185,7 @@ class TargetBarAcrossTabsTest {
         compose.waitForIdle()
         assertEquals(0, describedCount(R.string.seek_back))
 
-        compose.onNodeWithTag(DESTINATION_BADGE_TAG).performClick()
+        badges().onFirst().performClick()
         compose.waitUntil(WAIT_MS) { describedCount(R.string.seek_back) > 0 }
 
         assertEquals("lg-tv", container.targets.selected.value)
