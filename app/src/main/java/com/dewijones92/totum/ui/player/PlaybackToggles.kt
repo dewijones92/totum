@@ -1,5 +1,8 @@
 package com.dewijones92.totum.ui.player
 
+import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.playback.VolumeBoost
+
 /** The full player's on/off playback preferences, bundled so they thread as one. */
 data class PlaybackToggles(
     val skipSilence: Boolean = false,
@@ -9,8 +12,9 @@ data class PlaybackToggles(
     /** Experimental fast start over SABR. Off by default; it cannot seek yet. */
     val sabrPlayback: Boolean = false,
     val onSetSabrPlayback: (Boolean) -> Unit = {},
-    val onSetVolumeBoost: (com.dewijones92.totum.playback.VolumeBoost) -> Unit = {},
-    val repeatMode: com.dewijones92.totum.domain.RepeatMode = com.dewijones92.totum.domain.RepeatMode.OFF,
-    val onSetRepeatMode: (com.dewijones92.totum.domain.RepeatMode) -> Unit = {},
+    val onSetVolumeBoost: (VolumeBoost) -> Unit = {},
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val onSetRepeatMode: (RepeatMode) -> Unit = {},
+    val repeatOptions: List<RepeatMode> = RepeatMode.entries,
     val onKidLock: (() -> Unit)? = null,
 )

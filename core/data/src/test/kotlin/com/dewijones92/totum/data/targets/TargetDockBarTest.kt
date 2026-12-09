@@ -14,29 +14,19 @@ class TargetDockBarTest {
     private fun playingTv() = TargetState(tv, entries = listOf(TargetEntry(item)), at = 0, playing = true)
 
     @Test
-    fun `on any tab but the Queue the selected device that has something to show owns the bar`() {
+    fun `the selected device that has something to show owns the player, on every tab alike`() {
         val listed = listOf(playingTv(), TargetState(bar))
 
-        val chosen = listed.dockBarFor("lg-tv", onQueueTab = false)
-
-        assertEquals(DockBar.Remote(listed.first()), chosen)
+        assertEquals(DockPlayer.Remote(listed.first()), listed.dockPlayerFor("lg-tv"))
     }
 
     @Test
-    fun `on the Queue tab the remote page already carries the same controls, so no bar is drawn at all`() {
+    fun `the phone's own player stays when nothing remote has anything to show`() {
         val listed = listOf(playingTv(), TargetState(bar))
 
-        assertSame(DockBar.Hidden, listed.dockBarFor("lg-tv", onQueueTab = true))
-    }
-
-    @Test
-    fun `the phone's own bar stays when nothing remote has anything to show, on every tab`() {
-        val listed = listOf(playingTv(), TargetState(bar))
-
-        assertSame(DockBar.Phone, listed.dockBarFor("bar", onQueueTab = false))
-        assertSame(DockBar.Phone, listed.dockBarFor("bar", onQueueTab = true))
-        assertSame(DockBar.Phone, listed.dockBarFor(null, onQueueTab = true))
-        assertSame(DockBar.Phone, listed.dockBarFor("gone", onQueueTab = false))
+        assertSame(DockPlayer.Phone, listed.dockPlayerFor("bar"))
+        assertSame(DockPlayer.Phone, listed.dockPlayerFor(null))
+        assertSame(DockPlayer.Phone, listed.dockPlayerFor("gone"))
     }
 
     @Test

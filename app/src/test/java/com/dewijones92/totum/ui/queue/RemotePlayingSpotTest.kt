@@ -25,11 +25,11 @@ class RemotePlayingSpotTest {
     private val queue = listOf(entry("a"), entry("b1", "B"), entry("b2", "B"), entry("c"), entry("a"))
 
     @Test
-    fun `the playing entry is the lazy item below now playing, controls and the queue heading`() {
-        assertEquals(3, REMOTE_ITEMS_ABOVE_ENTRIES)
-        assertEquals(3, remotePlayingSpot(queue, 0)?.row)
-        assertEquals(5, remotePlayingSpot(queue, 2)?.row)
-        assertEquals(7, remotePlayingSpot(queue, 4)?.row)
+    fun `the playing entry is the lazy item below the status strip and the queue heading`() {
+        assertEquals(2, REMOTE_ITEMS_ABOVE_ENTRIES)
+        assertEquals(2, remotePlayingSpot(queue, 0)?.row)
+        assertEquals(4, remotePlayingSpot(queue, 2)?.row)
+        assertEquals(6, remotePlayingSpot(queue, 4)?.row)
     }
 
     @Test

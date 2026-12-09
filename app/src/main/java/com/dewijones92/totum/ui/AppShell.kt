@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package com.dewijones92.totum.ui
 
 import androidx.compose.animation.AnimatedContent
@@ -65,6 +67,8 @@ import com.dewijones92.totum.ui.player.FullPlayerOverlay
 import com.dewijones92.totum.ui.player.LocalPlayerLinks
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import com.dewijones92.totum.ui.player.OpenVideoOnLandscape
+import com.dewijones92.totum.ui.player.PhonePlayerActions
+import com.dewijones92.totum.ui.player.PhoneSleep
 import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
@@ -73,7 +77,6 @@ import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
 import com.dewijones92.totum.ui.queue.QueueScreen
-import com.dewijones92.totum.ui.queue.TargetNowPlayingBar
 import com.dewijones92.totum.ui.queue.rememberDockShown
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
@@ -179,8 +182,8 @@ fun AppShell(
                 ShellOverlays(container, shellSource, onCloseSource = { shellSource = null })
                 // Full player overlays the whole app (above the mini player + nav) when
                 // expanded; the mini player keeps the audio/video running underneath.
-                if (shell != null && showFullPlayer) {
-                    FullPlayerHost(controller, container, watchViewModel) { showFullPlayer = false }
+                if (showFullPlayer) {
+                    PlayerHost(shell != null, controller, container, watchViewModel) { showFullPlayer = false }
                 }
 
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
@@ -290,36 +293,30 @@ private fun BottomBar(
         mapOf(TopLevelDestination.Library to fresh, TopLevelDestination.Podcasts to newEpisodes),
         selected,
     )
-    val dock = rememberDockShown(container.targets, onQueueTab = selected == TopLevelDestination.Queue)
+    val dock = rememberDockShown(container.targets)
     val remote = (dock as? DockShown.Remote)?.remote
+    val target = remote?.let { rememberTargetPlayer(container, it) }
     val row by container.playbackQueue.nowPlaying.collectAsStateWithLifecycle()
     SteadyPlayback(
         container.playbackController
     ) { session ->
-        val state = rememberFacedFrom(session, row?.item, "mini player")
-        DockFor(
-            state,
-            starting,
-            selected,
-            onTogglePlayPause,
-            onExpand,
-            onSelect,
-            onSkipNext,
-            badges,
-            remote?.let { shown ->
-                {
-                    TargetNowPlayingBar(
-                        container.targets,
-                        shown,
-                        onOpen = {
-                            Diag.log("nav", "tab $selected -> Queue: the ${shown.state.target.label} bar was tapped")
-                            onSelect(TopLevelDestination.Queue)
-                        },
-                    )
-                }
-            },
-            showPlayer = dock != DockShown.Hidden,
-        )
+        if (target != null) {
+            ProvideTargetPlayer(target) {
+                DockFor(
+                    target.state,
+                    null,
+                    selected,
+                    target.actions::togglePlayPause,
+                    onExpand,
+                    onSelect,
+                    target.actions::skipNext,
+                    badges,
+                )
+            }
+        } else {
+            val state = rememberFacedFrom(session, row?.item, "mini player")
+            DockFor(state, starting, selected, onTogglePlayPause, onExpand, onSelect, onSkipNext, badges)
+        }
     }
 }
 
@@ -334,8 +331,6 @@ private fun DockFor(
     onSelect: (TopLevelDestination) -> Unit,
     onSkipNext: () -> Unit,
     badges: Map<TopLevelDestination, Int>,
-    remoteBar: (@Composable () -> Unit)?,
-    showPlayer: Boolean,
 ) {
     Dock(
         state = state,
@@ -351,9 +346,23 @@ private fun DockFor(
         onExpand = onExpand,
         onSkipNext = onSkipNext,
         badges = badges,
-        remoteBar = remoteBar,
-        showPlayer = showPlayer,
     )
+}
+
+@Composable
+private fun PlayerHost(
+    phonePlaying: Boolean,
+    controller: PlaybackController,
+    container: AppContainer,
+    watchViewModel: WatchViewModel,
+    onDismiss: () -> Unit,
+) {
+    val dock = rememberDockShown(container.targets)
+    val remote = (dock as? DockShown.Remote)?.remote
+    when {
+        remote != null -> TargetPlayerHost(container, remote, onDismiss)
+        phonePlaying -> FullPlayerHost(controller, container, watchViewModel, onDismiss)
+    }
 }
 
 /** Hosts the full-player overlay, wiring it to the one playback controller. */
@@ -397,6 +406,18 @@ private fun FullPlayerFor(
     val playing = nowPlaying ?: queueState.current?.item
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
+    val actions = remember(controller, container) {
+        PhonePlayerActions(
+            controller = controller,
+            skip = { direction -> container.queueSkips.skip(direction, "the player") },
+            repeat = container.appPreferences::setRepeatMode,
+            sleep = PhoneSleep(
+                container.sleepTimer::start,
+                container.sleepTimer::stopAfterCurrentItem,
+                container.sleepTimer::cancel,
+            ),
+        )
+    }
 
     CompositionLocalProvider(
         LocalPlayingItem provides playing?.item,
@@ -424,16 +445,8 @@ private fun FullPlayerFor(
             sleepTimer = sleepTimer,
             onDismiss = onDismiss,
             onPlayRelated = watchViewModel::playRelated,
-            onStartSleep = container.sleepTimer::start,
-            onStopSleepAfterItem = container.sleepTimer::stopAfterCurrentItem,
-            onCancelSleep = container.sleepTimer::cancel,
-            onTogglePlayPause = controller::togglePlayPause,
-            onSeekTo = controller::seekTo,
-            onSeekBackward = controller::seekBackward,
-            onSeekForward = controller::seekForward,
-            onSetSpeed = controller::setSpeed,
-            onSetSubtitleLanguage = controller::setSubtitleLanguage,
-            toggles = playbackToggles(state, controller, container, settings),
+            actions = actions,
+            toggles = playbackToggles(state, actions, container, settings),
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )
@@ -452,7 +465,7 @@ private fun FullPlayerFor(
  * between screens in the first place.
  */
 @Composable
-private fun PlayingItemSheet(
+internal fun PlayingItemSheet(
     playing: PlayableItem?,
     visible: Boolean,
     onDismiss: () -> Unit,

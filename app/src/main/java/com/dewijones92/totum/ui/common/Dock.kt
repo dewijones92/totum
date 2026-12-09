@@ -34,6 +34,9 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.queue.Starting
+import com.dewijones92.totum.ui.player.LocalPlayerDestination
+import com.dewijones92.totum.ui.player.PlayerDestinationTheme
+import com.dewijones92.totum.ui.player.destinationFrame
 
 @Composable
 fun Dock(
@@ -46,8 +49,6 @@ fun Dock(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
     badges: Map<TopLevelDestination, Int> = emptyMap(),
-    remoteBar: (@Composable () -> Unit)? = null,
-    showPlayer: Boolean = true,
 ) {
     CountRecompositions("dock")
     Surface(
@@ -61,29 +62,29 @@ fun Dock(
             .fillMaxWidth(),
     ) {
         Column {
-            if (remoteBar != null) {
-                remoteBar()
-            } else if (showPlayer) {
-                if (state == null && starting != null) {
-                    StartingBar(starting)
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DOCK_BORDER_ALPHA),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-                state?.let {
+            if (state == null && starting != null) {
+                StartingBar(starting)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DOCK_BORDER_ALPHA),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            state?.let {
+                val destination = LocalPlayerDestination.current
+                PlayerDestinationTheme(destination) {
                     MiniPlayerBar(
                         state = it,
                         starting = starting,
                         onTogglePlayPause = onTogglePlayPause,
                         onExpand = onExpand,
                         onSkipNext = onSkipNext,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DOCK_BORDER_ALPHA),
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.destinationFrame(destination),
                     )
                 }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DOCK_BORDER_ALPHA),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
             DockNavigation(selected, onSelect, badges)
         }

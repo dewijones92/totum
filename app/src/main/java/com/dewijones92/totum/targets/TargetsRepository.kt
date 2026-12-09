@@ -73,7 +73,7 @@ class TargetsRepository(
     playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
     known: KnownItems = KnownItems.NONE,
-) : QueueDestination {
+) : QueueDestination, TargetDeck {
 
     val available: Boolean get() = client != null
 
@@ -351,7 +351,7 @@ class TargetsRepository(
         }
     }
 
-    fun act(id: String, control: TargetControl) {
+    override fun act(id: String, control: TargetControl) {
         scope.launch {
             val answer = control(id, control)
             if (answer is HomeAnswer.No) {
@@ -596,12 +596,12 @@ class TargetsRepository(
 
     fun command(id: String, action: TargetAction) = act(id, TargetControl(action))
 
-    fun startSleep(id: String, duration: Duration, switchOff: Boolean = false) = sleep(
+    override fun startSleep(id: String, duration: Duration, switchOff: Boolean) = sleep(
         id,
         TargetSleepAsk(SleepKind.AFTER_TIME, duration.inWholeSeconds.toInt(), fadeSeconds(), switchOff = switchOff),
     )
 
-    fun sleepAfterItems(id: String, itemIds: List<String>, title: String?, switchOff: Boolean = false) = sleep(
+    override fun sleepAfterItems(id: String, itemIds: List<String>, title: String?, switchOff: Boolean) = sleep(
         id,
         TargetSleepAsk(
             SleepKind.AFTER_ITEMS,
@@ -612,7 +612,7 @@ class TargetsRepository(
         ),
     )
 
-    fun cancelSleep(id: String) = sleep(id, TargetSleepAsk(SleepKind.OFF))
+    override fun cancelSleep(id: String) = sleep(id, TargetSleepAsk(SleepKind.OFF))
 
     fun fadeSeconds(): Int = sleepFade().inWholeSeconds.toInt()
 

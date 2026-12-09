@@ -143,19 +143,6 @@ public val TargetState.connection: TargetConnection
 public fun List<TargetState>.barFor(selected: String?): TargetState? =
     firstOrNull { it.target.id == selected }?.takeIf { it.current != null }
 
-public sealed interface DockBar {
-    public data class Remote(val state: TargetState) : DockBar
-
-    public data object Phone : DockBar
-
-    public data object Hidden : DockBar
-}
-
-public fun List<TargetState>.dockBarFor(selected: String?, onQueueTab: Boolean): DockBar {
-    val remote = barFor(selected) ?: return DockBar.Phone
-    return if (onQueueTab) DockBar.Hidden else DockBar.Remote(remote)
-}
-
 public enum class Doing { STARTING, PLAYING, PAUSED, IDLE }
 
 public val TargetState.doing: Doing

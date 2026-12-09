@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,16 +12,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
-import com.dewijones92.totum.data.home.HomeAnswer
-import com.dewijones92.totum.data.home.TargetsApi
-import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
-import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
-import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
-import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.ItemShield
@@ -35,9 +28,7 @@ import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.durations.VideoLengths
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.playback.PlaybackState
-import com.dewijones92.totum.targets.ContextTargetWords
-import com.dewijones92.totum.targets.InMemoryTargetColours
-import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.toPlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.LocalLengthBackfill
@@ -46,13 +37,11 @@ import com.dewijones92.totum.ui.common.MiniPlayerBar
 import com.dewijones92.totum.ui.common.PinActions
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.pinnedSection
+import com.dewijones92.totum.ui.common.steady
 import com.dewijones92.totum.ui.library.DownloadCardHeader
 import com.dewijones92.totum.ui.player.UpNextSection
-import com.dewijones92.totum.ui.queue.SelectedRemote
-import com.dewijones92.totum.ui.queue.TargetNowPlayingBar
 import com.dewijones92.totum.video.LengthCheck
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -212,7 +201,7 @@ class CompactThumbnailLengthTest {
     }
 
     @Test
-    fun theTargetBarsThumbnailSaysTheLengthTheDeviceReports() {
+    fun theMiniPlayersThumbnailSaysTheLengthTheDeviceReportsWhenPlayingOnATarget() {
         val tv = TargetState(
             Target("lg-tv", "LG TV", TargetKind.TV),
             entries = listOf(TargetEntry(backupItem("tv000000001"))),
@@ -221,24 +210,11 @@ class CompactThumbnailLengthTest {
             positionMs = 1_000,
             durationMs = 888_000,
         )
-        val repo = TargetsRepository(
-            object : TargetsApi {
-                override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
-                override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
-                    HomeAnswer.No("unused")
-                override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
-                    HomeAnswer.No("unused")
-            },
-            { Requester("me", "My phone") },
-            InMemoryTargetColours(),
-            scope,
-            words = ContextTargetWords(context),
-        )
-        runBlocking { repo.refresh("test") }
-        shown { TargetNowPlayingBar(repo, SelectedRemote(tv, Color.Cyan), onOpen = {}) }
+        val mapped = tv.toPlaybackState(ItemFace("Tennis rally", null, null))!!
+        shown { MiniPlayerBar(mapped.steady(), onTogglePlayPause = {}, onExpand = {}) }
 
         compose.onNodeWithText("14:48").assertExists()
-        TestShots.take("compact-length-target-bar")
+        TestShots.take("compact-length-target-mini-player")
     }
 
     @Composable

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
@@ -80,11 +81,17 @@ internal fun PlayerTabs(state: PlaybackState, content: PlayerTabContent) {
             }
             PlayerTab.RELATED -> {
                 ExploreLine()
-                RelatedSection(content.related, content.onPlayRelated)
+                val why = unavailableReason(PlayerFeature.RELATED)
+                if (why != null) PlayerNote(why) else RelatedSection(content.related, content.onPlayRelated)
             }
             PlayerTab.COMMENTS -> {
-                LaunchedEffect(state.itemId) { content.replies.onWanted() }
-                CommentsSection(content.comments, content.watchActions, content.replies)
+                val why = unavailableReason(PlayerFeature.COMMENTS)
+                if (why != null) {
+                    PlayerNote(why)
+                } else {
+                    LaunchedEffect(state.itemId) { content.replies.onWanted() }
+                    CommentsSection(content.comments, content.watchActions, content.replies)
+                }
             }
             PlayerTab.TRANSCRIPT -> TranscriptSection(state, content.onSeekTo)
             PlayerTab.DETAILS -> {
