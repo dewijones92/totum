@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.targets
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isNearlyFinished
 
@@ -37,6 +38,12 @@ public object TargetPlacement {
     }
 }
 
+private fun finished(state: TargetState): Boolean {
+    if (state.positionMs <= 0 || state.isLive) return false
+    val length = state.durationMs?.takeIf { it > 0 } ?: return false
+    return isNearlyFinished(state.positionMs, length)
+}
+
 public data class TargetPlayBegan(val target: Target, val item: PlayableItem)
 
 public data class TargetPlaysSeen(val began: List<TargetPlayBegan>, val playing: Map<String, String>)
@@ -53,6 +60,14 @@ public object TargetPlayLog {
                 playing[state.target.id] = itemId
                 val item = entry.toQueueEntry()?.item
                 if (before[state.target.id] != itemId && item != null) began += TargetPlayBegan(state.target, item)
+            } else if (finished(state)) {
+                if (before[state.target.id] != null) {
+                    Diag.log(
+                        "targets",
+                        "dewidebug ${state.target.label}: $itemId played to its end (position=${state.positionMs}ms " +
+                            "of ${state.durationMs}ms), so playing it again counts as a new play",
+                    )
+                }
             } else {
                 before[state.target.id]?.let { playing[state.target.id] = it }
             }
