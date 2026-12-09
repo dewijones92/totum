@@ -135,6 +135,15 @@ the polling cadence while a device is selected; the Pi-side BlueZ and keep-awake
   later, it joins this header. Tests: `RemoteQueueHeaderToolsTest` (the jump rule; `:app` unit; its first run was a compile error
   because the rule did not exist, not an assertion) and `RemoteQueueKeepsItsTitleTest` (device; compiled by the gate, not run from
   here).
+- **"Up next" counts the same thing in both places (amended 2026-12-09, wave E pack G).** The Queue page heading
+  ("📋 Up next on LG TV · N") counted every entry, played and current included, while the player's "N items queued after this" counted
+  only what follows the current one, so a device with 1,510 entries and 31 played read 1,510 against 1,478 on the emulator. Both now
+  mean "still to come, after the current one", from one helper, `TargetState.stillToCome()` (entries after `at`, kept with their place
+  in the whole queue, minus any the phone cannot play): `targetQueueControls` builds the player's list from it and the heading counts it.
+  The list under the heading still shows every entry, so the played rows above the current one are not counted in the number. With nothing
+  current every entry is still to come; with the last one current the heading reads 0. Logged when the count changes
+  (`dewidebug the queue heading on target <id> counts N still to come [entries=… current=…]`). Test: `StillToComeTest` (`:app` unit; red
+  before the fix on the played-entries, ran-out and unplayable cases) and `RemoteQueueTest.theQueueIsHeadedWithTheDeviceAndHowManyItemsAreStillToComeAfterTheCurrentOne`.
 
 ## Consequences
 

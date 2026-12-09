@@ -4,7 +4,7 @@ kind: todo
 area: queue/casting
 priority: medium
 status: open 2026-12-03 (Dewi's request, 3 Dec 2026; for refining, not built; the 🎯 jump to what's playing is the one gap already closed)
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # 📋 Other devices' queues match the phone's
@@ -16,7 +16,9 @@ wherever it appears") applied to the remote queue, which ADR 108 has so far left
 
 **Done already:** 🎯 jump to what's playing is on the remote page too, through the phone's own helper and button
 ([ADR 180](../adr/0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended 2026-12-02;
-`RemoteQueue.kt:100-102` mounts `RemoteQueueHeader(jump)` from `rememberJumpToPlayingOnTarget`).
+`RemoteQueue.kt:100-102` mounts `RemoteQueueHeader(jump)` from `rememberJumpToPlayingOnTarget`). Since 2026-12-09 the page also wears the
+shared "Queue" title row (`ActionsHeader`) in every state with Jump as its only tool, and its "Up next" number counts what is still to
+come, as the player does ([ADR 229](../adr/0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md)); each tool below joins that header when its `TargetAction` exists.
 
 ## What the phone's queue does and a Pi target's does not
 

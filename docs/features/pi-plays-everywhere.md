@@ -32,7 +32,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
 - **The Queue tab** keeps its "Queue" title with Jump to what's playing as its only tool while a device is selected (2026-12-09, ADR
   229; sort, filter, shuffle, collapse, clear and send-to are left out because the device's list cannot do them). It shows a slim
   status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
-  ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own.
+  ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own. The number is what is still to come after the
+  current item, the same count as the player's "N items queued after this" (`TargetState.stillToCome()`, 2026-12-09), not every entry.
 - **Volume** shows an icon, the slider, the percentage and an owner word only where the owner is known (`Speaker`, `Totum`); an unknown
   owner shows the percentage alone, with the reason behind the info tap.
 - **How to reach it:** pick a device in the Queue tab's chips; the mini player is then the device's on every tab; tap it for the full player.

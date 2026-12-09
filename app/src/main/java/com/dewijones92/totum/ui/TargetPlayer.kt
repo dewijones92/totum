@@ -37,6 +37,7 @@ import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.activeModesOf
 import com.dewijones92.totum.targets.TargetDeck
 import com.dewijones92.totum.targets.asTimerState
+import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.targets.toPlaybackState
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.LivePosition
@@ -188,10 +189,7 @@ internal fun ProvideTargetPlayer(player: TargetPlayer, content: @Composable () -
 }
 
 internal fun targetQueueControls(state: TargetState, deck: TargetDeck): QueueControls {
-    val upNext: List<Pair<Int, TargetEntry>> = state.entries.withIndex()
-        .drop(state.at + 1)
-        .filter { it.value.toQueueEntry() != null }
-        .map { it.index to it.value }
+    val upNext: List<Pair<Int, TargetEntry>> = state.stillToCome().map { it.index to it.value }
     val entries: List<QueueEntry> = upNext.mapNotNull { it.second.toQueueEntry() }
     val id = state.target.id
     return QueueControls(

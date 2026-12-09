@@ -31,8 +31,10 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.rowFacts
@@ -80,15 +82,7 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                     )
                 }
             } else {
-                item(key = "queue-heading") {
-                    Text(
-                        stringResource(R.string.target_queue_heading, state.target.label, state.entries.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
-                            .testTag(REMOTE_QUEUE_HEADING_TAG),
-                    )
-                }
+                item(key = "queue-heading") { RemoteQueueHeading(state) }
                 itemsIndexed(state.entries, key = { index, entry -> remoteRowKey(entry, index) }) { index, entry ->
                     val previous = state.entries.getOrNull(index - 1)
                     val group = entry.groupId
@@ -112,6 +106,25 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
             }
         }
     }
+}
+
+@Composable
+private fun RemoteQueueHeading(state: TargetState) {
+    val stillToCome = state.stillToCome().size
+    LaunchedEffect(state.target.id, stillToCome, state.entries.size, state.at) {
+        Diag.log(
+            "queue",
+            "dewidebug the queue heading on target ${state.target.id} counts $stillToCome still to come " +
+                "[entries=${state.entries.size} current=${state.at}]; the player's Up next counts the same",
+        )
+    }
+    Text(
+        stringResource(R.string.target_queue_heading, state.target.label, stillToCome),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+            .testTag(REMOTE_QUEUE_HEADING_TAG),
+    )
 }
 
 @Composable
