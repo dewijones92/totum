@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -284,6 +285,9 @@ public class HttpHomeTorrentServer(
         }
     } catch (e: IOException) {
         Diag.warn("torrent", "POST $url could not reach the home server", e)
+        null
+    } catch (e: SerializationException) {
+        Diag.warn("torrent", "POST $url answered something that is not JSON, so it counts as no answer", e)
         null
     }
 

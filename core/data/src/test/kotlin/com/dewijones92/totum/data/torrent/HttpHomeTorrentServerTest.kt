@@ -557,6 +557,16 @@ class HttpHomeTorrentServerTest {
         assertEquals(null, prepared)
     }
 
+    @Test
+    fun `a page that is not JSON from the torrent server is a failed prepare, not a crash`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("<html><body>Sign in to continue</body></html>").build())
+
+        val prepared = serverWith(token = { "t" }, key = { "k" })
+            .prepare(TorrentLink.Magnet("magnet:?xt=urn:btih:abc"))
+
+        assertEquals(null, prepared)
+    }
+
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val SLOW_INDEXER_MS = 800L
