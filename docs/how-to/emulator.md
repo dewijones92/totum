@@ -1,7 +1,7 @@
 ---
 title: The emulator totum-api35 and its perishable YouTube sign-in
 kind: reference
-updated: 2026-11-28
+updated: 2026-12-09
 ---
 
 # The emulator
@@ -57,6 +57,8 @@ code is single-use and short-lived. So treat the token as an asset:
 - To sign in without the UI, run `SignInOnThisDeviceTest` and watch logcat for `dewidebug signin code`.
   It drives the real `YouTubeAccount.signIn()`, which persists the tokens itself — and it early-returns
   when already signed in, so it doubles as the signed-in assertion. Back the token up again afterwards.
+
+**Run every new or changed instrumented UI test at 320x640 @ 160 dpi before pushing** (CI's emulator, the `android-emulator-runner` default), as well as at the emulator's own 1080x2400 @ 420: inside one `flock /tmp/totum-emulator.lock` hold, `adb shell wm size 320x640 && adb shell wm density 160`, run the class with `am instrument`, then ALWAYS `adb shell wm size reset && adb shell wm density reset`. A control below the fold of a scrollable screen is clipped to `Rect(0,0,0,0)` there and `performClick` taps nothing, so the test needs `performScrollTo()` first (`TargetBarAcrossTabsTest`, red on CI run 48364867967, 2026-12-09).
 
 **A Compose change is not verified until the screen has been LOOKED AT.** 2026-09-07: eleven queue UI
 tests were green while every queue row shipped solid red with its drag handle hidden (cbf9916). A test

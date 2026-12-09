@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -165,8 +166,8 @@ class TargetBarAcrossTabsTest {
         compose.onNodeWithContentDescription(context.getString(R.string.skip_to_next)).performClick()
         badges().onFirst().performClick()
         compose.waitUntil(WAIT_MS) { describedCount(R.string.seek_back) > 0 }
-        compose.onNodeWithContentDescription(context.getString(R.string.seek_back)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.seek_forward)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.seek_back)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.seek_forward)).performScrollTo().performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.size == 4 }
 
         assertEquals(
