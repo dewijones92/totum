@@ -791,11 +791,30 @@ class PlaybackQueue(
         if (item.handle is PlayHandle.External) return openInTheirOwnApp(item, "peek")
         return withWaitingAttempt(item.item) {
             loadGuard.awaitLoad("peek ${item.item.id.value}")
+            val cursorBefore = _state.value.currentIndex
+            val anchorBefore = _state.value.anchor
+            val playingBefore = _nowPlaying.value
             mutate("peek (the queue keeps its place)") {
                 it.copy(currentIndex = NOTHING_PLAYING, anchor = it.current?.item?.item?.id ?: it.anchor)
             }
-            play(item, reason = reason).also { started -> if (!started) refusals.announce(item.item) }
+            val started = play(item, reason = reason)
+            if (!started) {
+                refusals.announce(item.item)
+                Diag.log(
+                    "queue",
+                    "dewidebug refused peek of ${item.item.id.value}: it would not play, so " +
+                        "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" stays the playing item " +
+                        "(cursor back to $cursorBefore, remembered place ${anchorBefore?.value ?: "none"})",
+                )
+                putBack("refused-peek-rolled-back", cursorBefore, anchorBefore, playingBefore)
+            }
+            started
         }
+    }
+
+    private fun putBack(why: String, cursor: Int, anchor: MediaItemId?, playing: PlayableItem?) {
+        mutate(why) { it.copy(currentIndex = cursor, anchor = anchor) }
+        _nowPlaying.value = playing
     }
 
     fun restorePlace(id: MediaItemId) {
@@ -1149,8 +1168,7 @@ class PlaybackQueue(
                     "(remembered place ${anchorBefore?.value ?: "none"}) and " +
                     "\"${playingBefore?.item?.title?.take(TITLE_CHARS) ?: "nothing"}\" back as playing",
             )
-            mutate("play-at-$index-rolled-back") { it.copy(currentIndex = cursorBefore, anchor = anchorBefore) }
-            _nowPlaying.value = playingBefore
+            putBack("play-at-$index-rolled-back", cursorBefore, anchorBefore, playingBefore)
         }
         return false
     }

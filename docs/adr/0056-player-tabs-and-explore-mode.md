@@ -2,7 +2,7 @@
 title: Player tabs, and Explore mode
 kind: adr
 status: accepted
-updated: 2026-11-29
+updated: 2026-12-09
 ---
 
 # 56. Player tabs, and Explore mode
@@ -117,6 +117,21 @@ A different hazard, noted not fixed (it needs Dewi's call, because it changes wh
 play that arrives before the saved queue has loaded (a share that cold-starts the app; the load takes ~1.5 s at 6,100
 entries) makes the loaded queue be discarded and then overwrites it in the store. It did not happen in this report (the
 queue was 6,123 long), and it is now logged as `… before the saved queue has loaded: the saved queue will be discarded`.
+
+## Amended 2026-12-09: a refused peek leaves the playing item current (Dewi's decision, 9 Dec 2026)
+
+- **Found (wave E, builder F) and seen red:** a peek recorded the item as current before routing it, so a peek that was refused
+  (no stream, offline, a kid-lock refusal) left the queue with no current item while the item that was playing kept playing. The
+  queue's cursor read `-1`, Up next listed the whole queue, Next had no place to go on from, and the next peek recorded no place.
+- **Decided by Dewi on 9 Dec 2026 ("yes"):** a refused peek leaves the previous current item current. `PlaybackQueue.peek` takes
+  the cursor, the remembered place and the playing item before it clears the cursor, and when the play is refused puts all three
+  back through the same `putBack` that `playAt`'s refused advance already used (one rollback, not a second copy), after the
+  refusal is announced. A peek that starts is unchanged. A peek over an earlier peek keeps that earlier peek and the place it left.
+- **Log:** `dewidebug refused peek of <id>: it would not play, so "<title>" stays the playing item (cursor back to N, remembered
+  place <id|none>)`, then the usual `queue` line for `refused-peek-rolled-back`.
+- **Tests:** `ARefusedPeekKeepsThePlayingItemTest` (`:app`, 4; three seen red: `the refused peek took the queue off the playing
+  item expected:<1> but was:<-1>`, `expected:<MediaItemId(value=first-peek)> but was:<MediaItemId(value=stream-only)>`, and no
+  `refused peek` log line).
 
 ## Amended 2026-11-29: a change arriving before the saved queue loads waits for the load and never overwrites the store
 
