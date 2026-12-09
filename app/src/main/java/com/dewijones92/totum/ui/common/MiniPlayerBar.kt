@@ -51,6 +51,9 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.isLoading
 import com.dewijones92.totum.queue.Starting
 import com.dewijones92.totum.ui.cast.CastStrip
+import com.dewijones92.totum.ui.player.DestinationBadge
+import com.dewijones92.totum.ui.player.LocalPlayerDestination
+import com.dewijones92.totum.ui.queue.icon
 
 /**
  * Persistent now-playing bar shown above the bottom navigation whenever
@@ -76,7 +79,12 @@ fun MiniPlayerBar(
         modifier = modifier,
         onLongClick = { menuOpen = true },
         strips = {
-            CastStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+            val destination = LocalPlayerDestination.current
+            if (destination != null) {
+                DestinationBadge(destination, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+            } else {
+                CastStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+            }
             PictureOfferStrip(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
         },
         // Artwork, because this bar is the app's most-seen surface and a row of text
@@ -211,7 +219,8 @@ private fun ArtworkWithPillarBadge(state: PlaybackState) {
     ArtworkWithBadge(
         url = state.artworkUrl?.let(HttpUrl::parse),
         playing = state.isPlaying,
-        glyph = shownAs(state.itemId, state.kind, state.contentKind).icon,
+        glyph = LocalPlayerDestination.current?.kind?.icon()
+            ?: shownAs(state.itemId, state.kind, state.contentKind).icon,
         durationLabel = state.lengthChipLabel(),
     )
 }

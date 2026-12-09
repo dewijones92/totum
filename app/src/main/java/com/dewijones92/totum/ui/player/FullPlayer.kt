@@ -256,6 +256,7 @@ private fun DraggablePlayerContent(
         modifier = Modifier
             .fillMaxSize()
             .then(backdrop.modifier)
+            .destinationWash(LocalPlayerDestination.current)
             .systemBarsPadding()
             .then(drag.contentOffset)
             .verticalScroll(rememberScrollState())
@@ -388,8 +389,12 @@ private fun PlayerDetails(
     toggles: PlaybackToggles,
 ) {
     Spacer(Modifier.height(if (state.hasVideo) 16.dp else 32.dp))
-    CastStrip(state, Modifier.padding(bottom = 12.dp)) {
-        if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings)
+    val subtitleMenu: @Composable () -> Unit = { if (settings.subtitles.isNotEmpty()) SubtitleMenu(settings) }
+    val destinationStrip = LocalDestinationStrip.current
+    if (destinationStrip != null) {
+        destinationStrip(Modifier.padding(bottom = 12.dp), subtitleMenu)
+    } else {
+        CastStrip(state, Modifier.padding(bottom = 12.dp), subtitleMenu)
     }
     TitleBlock(state)
 
@@ -605,17 +610,20 @@ private fun DescriptionSection(description: String, onSeekTo: (Long) -> Unit) {
 @Composable
 private fun ArtworkStage(state: PlaybackState) {
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val destination = LocalPlayerDestination.current
+    val pictureShape = destination != null && state.kind == MediaKind.VIDEO
+    val squareWidth = minOf(ARTWORK_MAX_WIDTH, screenHeight * ARTWORK_SCREEN_SHARE)
     Box(contentAlignment = Alignment.Center) {
         MediaThumbnail(
             url = HttpUrl.parse(state.artworkUrl.orEmpty()),
             contentDescription = state.title,
-            modifier = Modifier
-                .widthIn(max = minOf(ARTWORK_MAX_WIDTH, screenHeight * ARTWORK_SCREEN_SHARE))
+            modifier = (if (pictureShape) Modifier else Modifier.widthIn(max = squareWidth))
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(if (pictureShape) DEFAULT_VIDEO_ASPECT_RATIO else 1f),
         )
         // Spinner over the artwork while audio is buffering, mirroring the video stage.
         LoadingOverlay(state.isLoading())
+        if (pictureShape) destination?.let { DestinationBadge(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
     }
 }
 

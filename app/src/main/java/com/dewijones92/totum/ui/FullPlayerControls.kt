@@ -8,7 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.di.AppContainer
-import com.dewijones92.totum.playback.PlaybackController
+import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.SkipWhy
@@ -17,6 +17,7 @@ import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.LocalPlayStates
 import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.player.PlaybackToggles
+import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
 import com.dewijones92.totum.ui.player.QueueControls
 import com.dewijones92.totum.ui.player.WatchViewModel
@@ -82,18 +83,21 @@ internal fun qualityControl(
 
 internal fun playbackToggles(
     state: PlaybackState,
-    controller: PlaybackController,
+    actions: PlayerActions,
     container: AppContainer,
     settings: AppPreferences.Settings,
+    repeatMode: RepeatMode = settings.repeatMode,
+    repeatOptions: List<RepeatMode> = RepeatMode.entries,
 ) = PlaybackToggles(
     skipSilence = state.skipSilence,
-    onSetSkipSilence = controller::setSkipSilence,
+    onSetSkipSilence = actions::setSkipSilence,
     autoPlayNext = settings.autoPlayNext,
     onSetAutoPlayNext = container.appPreferences::setAutoPlayNext,
     sabrPlayback = settings.sabrPlayback,
     onSetSabrPlayback = container.appPreferences::setSabrPlayback,
-    onSetVolumeBoost = controller::setVolumeBoost,
-    repeatMode = settings.repeatMode,
-    onSetRepeatMode = container.appPreferences::setRepeatMode,
+    onSetVolumeBoost = actions::setVolumeBoost,
+    repeatMode = repeatMode,
+    onSetRepeatMode = actions::setRepeatMode,
+    repeatOptions = repeatOptions,
     onKidLock = { container.kidLock.lock("the player's Kid lock tile") },
 )

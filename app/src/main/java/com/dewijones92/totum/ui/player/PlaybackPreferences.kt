@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.playback.VolumeBoost
 
@@ -52,7 +53,14 @@ internal fun speedLabel(speed: Float): String =
 // audio and video together, so the old audio-only restriction is gone.
 @Composable
 internal fun SkipSilenceTile(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    ToggleTile(Icons.Outlined.GraphicEq, stringResource(R.string.skip_silence), checked, onChange, modifier)
+    ToggleTile(
+        Icons.Outlined.GraphicEq,
+        stringResource(R.string.skip_silence),
+        checked,
+        onChange,
+        modifier,
+        disabledReason = unavailableReason(PlayerFeature.SKIP_SILENCE),
+    )
 }
 
 @Composable
@@ -62,7 +70,8 @@ internal fun AutoPlayNextTile(checked: Boolean, onChange: (Boolean) -> Unit, mod
         stringResource(R.string.auto_play_next),
         checked,
         onChange,
-        modifier
+        modifier,
+        disabledReason = unavailableReason(PlayerFeature.AUTO_PLAY_NEXT),
     )
 }
 
@@ -77,6 +86,7 @@ internal fun FastStartTile(checked: Boolean, onChange: (Boolean) -> Unit, modifi
         onChange,
         modifier,
         detail = stringResource(R.string.sabr_playback_detail),
+        disabledReason = unavailableReason(PlayerFeature.FAST_START),
     )
 }
 
@@ -176,6 +186,7 @@ internal fun SpeedTile(speed: Float, onSetSpeed: (Float) -> Unit, modifier: Modi
         onSelect = onSetSpeed,
         active = speed != 1f,
         modifier = modifier,
+        disabledReason = unavailableReason(PlayerFeature.SPEED),
     )
 }
 

@@ -13,15 +13,26 @@ The Pi holds one queue per target and plays it; the phone shows and controls tho
 colours, who reports to YouTube) and [ADR 153](../adr/0153-the-pi-runs-the-phones-sound-processing.md) (the phone's own
 sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-everywhere.md).
 
-## The selected device's bar and the remote page (ADR 180, 2026-11-20)
+## One player for every destination (ADR 229, 2026-12-08)
 
-- **A bar for the chosen device on every tab.** While the device picked in Play on… has something to show, the dock's bar is that device's,
-  not the phone's mini player: its art, `📺 LG TV · ▶️ Playing`, the title, back 10, a filled play/pause, forward 30 and skip, tinted and
-  bordered in the device's colour. A tap opens its remote page. An idle chosen device leaves the phone's own bar alone.
-- **The remote page is one scrolling list.** A compact card first (a heading that names the link state, the title, a seek bar with elapsed
-  and total at its ends, previous, back 10, play/pause, forward 30, next, volume with its owner and an info tap for the reason; Stop is an
-  icon at the heading's end), then a "⚙️ Controls" row (Repeat, Sleep, Skip silences, Boost, Colour, all the player's own tiles), then
-  "📋 Up next on LG TV · 54" and the queue.
+Dewi: *"exactly the same as playing on the phone... just a different colour, like blue"*. This replaces ADR 180's device bar and remote
+card. The layout the rest of this page described is gone; the facts below are what is there now.
+
+- **The phone's player is the device's player.** While the device picked in Play on… has something to show (`dockPlayerFor`), the mini
+  player on every tab (including Queue) and the full player a tap opens are the phone's own composables, fed the device's deck as a
+  `PlaybackState` (`TargetState.toPlaybackState`) and driven through `PlayerActions` (`TargetPlayerActions` over `TargetDeck`, the phone's
+  being `PhonePlayerActions`). Layout, sizes, order, chips, seek bar, time labels, `SeekSteps` (back 10, forward 30), Up next and the mini
+  player are identical.
+- **Only these differ.** The device's colour tints the accent, controls and a background wash (and frames the mini player); a
+  "▶️ Playing on LG TV · 🟢 Linked" line in the strip and a "📺 LG TV" badge on the mini player and over a picture; a control the device cannot do stays in its
+  place, disabled, with the reason (speed, skip silences under a picture, auto-play next, fast start, Explore, and the phone-only Related
+  and Comments tabs); and the target-only actions (captions, volume, Switch off, Colour, "🔌 Stop and switch off when the timer ends", the
+  power, keep-awake and trouble lines) sit in one strip in the slot the phone's cast strip uses.
+- **The Queue tab** shows a slim status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
+  ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own.
+- **Volume** shows an icon, the slider, the percentage and an owner word only where the owner is known (`Speaker`, `Totum`); an unknown
+  owner shows the percentage alone, with the reason behind the info tap.
+- **How to reach it:** pick a device in the Queue tab's chips; the mini player is then the device's on every tab; tap it for the full player.
 - **Chips carry a connection dot** (linked, ready, waking, reconnecting, asleep, problem), hint at more chips off the edge, wear a glyph
   per kind (📱 🔈 📺 📽️ 🖥️), and a long-press opens the colour choices (48 dp swatches).
 
@@ -44,11 +55,10 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
 
 ## One set of controls, boost under a picture, what each device is doing, and a measured link (ADRs 180 and 191, amended 2026-11-27)
 
-- **No bar over the page.** On the Queue tab the chosen device's remote card already carries its transport, so the dock draws neither the
-  device's bar nor the phone's mini player there (`dockBarFor`). On every other tab nothing changes: a tap on the bar opens that device's page.
-- **The card's tiles are the phone's, in the device's colour.** Repeat, Sleep, Skip silences, Boost, Captions (when the receiver lists
-  tracks) and Colour. Not offered, and why: playback speed (no speed stage in the Pi's sound chain or the Chromecast's stream), Listen/Watch
-  (the device's kind decides), Explore and history (phone queue features).
+- **No bar over the page (superseded by ADR 229).** This was `dockBarFor`; the one player now draws on every tab, the Queue tab included.
+- **The player's tiles are the phone's, in the device's colour.** Repeat, Sleep, Skip silences, Boost, Captions (when the receiver lists
+  tracks) and Colour. Not offered, and why: playback speed (no speed stage in the Pi's sound chain or the Chromecast's stream, now a
+  disabled tile with the reason), Listen/Watch (the device's kind decides), Explore and history (phone queue features).
 - **Boost under a picture.** A TV showing a picture is offered Boost (the Pi re-encodes the audio for it anyway) but not Skip silences.
 - **Chips say the state, the Play on menu says what each device plays.** A device's chip (the Queue's row and the Play on row's chip) reads
   `▶️ Playing`, `⏸️ Paused`, `⏳ Starting` or `⚪ Idle` under its name, so every chip is one height and the Queue's chip row has no blank under a
@@ -65,8 +75,7 @@ sound processing on the Pi). Brief: [pi-plays-everywhere.md](../todos/pi-plays-e
   emoji: 🔈 speaker, 📺 TV or Chromecast, 🖥️ browser), and ➕ Play on… for targets with nothing queued (a sleeping one is woken when picked, and 🖥️ Add a browser… is in it). The chips show
   once the home server lists at least one target.
 - **A target's queue is the same list.** The same `MediaItemRow`, group headings, jump (tap), remove (menu) as the
-  phone's own queue; above it what plays, the position, ⏮ ⏯ ⏭ ⏹️, a volume slider, ✂️ Skip silences and 🔊 Boost (the
-  phone's own processing, run on the Pi), and 🎨 Colour. Each row says "➕ Added by …" when the phone that added it is known.
+  phone's own queue; above it a slim status line with Stop (the controls are the one player's, ADR 229). Each row says "➕ Added by …" when the phone that added it is known.
   **The ⌖ jump to what's playing is there too** (2026-12-02, ADR 180): the phone's own button and helper, in a slim row above the
   list that slides away on scrolling down. It scrolls only and sends the target nothing; it is absent when the queue is empty or
   the cursor is off it.

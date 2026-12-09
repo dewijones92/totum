@@ -37,6 +37,7 @@ import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.player.DESTINATION_BADGE_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -109,109 +110,105 @@ class TargetBarAcrossTabsTest {
     private fun tab(label: Int) =
         compose.onNode(hasText(context.getString(label)) and hasClickAction()).performClick()
 
-    private fun barCount() = compose.onAllNodesWithTag(TARGET_BAR_TAG).fetchSemanticsNodes().size
+    private fun badgeCount() = compose.onAllNodesWithTag(DESTINATION_BADGE_TAG).fetchSemanticsNodes().size
 
-    private fun phoneSkipCount() =
+    private fun miniPlayerCount() =
         compose.onAllNodesWithContentDescription(context.getString(R.string.skip_to_next)).fetchSemanticsNodes().size
 
+    private fun describedCount(res: Int) =
+        compose.onAllNodesWithContentDescription(context.getString(res)).fetchSemanticsNodes().size
+
     @Test
-    fun aChosenDeviceThatIsPlayingReplacesThePhonesBarOnEveryTab() {
+    fun aChosenDeviceThatIsPlayingIsTheOnePlayerOnEveryTab() {
         val container = start(Pi(listOf(lg, soundbar)), select = null)
-        assertEquals("before a device is chosen the phone's own bar is there", 0, barCount())
-        assertTrue(phoneSkipCount() > 0)
+        assertEquals("before a device is chosen the phone's own player is there", 0, badgeCount())
+        assertEquals(1, miniPlayerCount())
 
         container.targets.select("lg-tv")
         compose.waitForIdle()
-        listOf(R.string.destination_videos, R.string.destination_library).forEach { tab ->
+        listOf(R.string.destination_videos, R.string.destination_library, R.string.destination_queue).forEach { tab ->
             tab(tab)
             compose.waitForIdle()
-            assertEquals("the device's bar is on the tab $tab", 1, barCount())
-            assertEquals("the phone's own bar is gone on the tab $tab", 0, phoneSkipCount())
+            assertEquals("the device's player says where it plays on the tab $tab", 1, badgeCount())
+            assertEquals("there is exactly one mini player on the tab $tab", 1, miniPlayerCount())
         }
-        tab(R.string.destination_queue)
-        compose.waitForIdle()
-        assertEquals("the remote page carries the controls, so no bar is drawn on the Queue tab", 0, barCount())
-        assertEquals("and the phone's own bar does not come back under the page", 0, phoneSkipCount())
 
         container.targets.select(null)
         compose.waitForIdle()
-        assertEquals(0, barCount())
-        assertTrue(phoneSkipCount() > 0)
+        assertEquals(0, badgeCount())
+        assertEquals(1, miniPlayerCount())
     }
 
     @Test
-    fun theBarNamesTheDeviceItIsDrivingInItsOwnColour() {
+    fun theMiniPlayerNamesTheDeviceItPlaysOnInItsOwnColour() {
         val container = start(Pi(listOf(lg, soundbar)))
         tab(R.string.destination_videos)
         compose.waitForIdle()
 
-        TestShots.take("target-bar-videos-tab")
-        compose.onNodeWithText("📺 LG TV · ▶️ Playing").assertIsDisplayed()
+        TestShots.take("one-player-mini-videos-tab")
+        compose.onNodeWithText("📺 LG TV").assertIsDisplayed()
         compose.onNodeWithText("Episode one").assertIsDisplayed()
         val colour = TargetColours.of(container.targets.colours.value, "lg-tv")
         assertTrue("the device has a colour of its own, not the phone's", colour != TargetColours.PHONE)
     }
 
     @Test
-    fun theBarsButtonsDriveTheDeviceAndSeekByTheSharedSteps() {
+    fun theMiniPlayersButtonsDriveTheDeviceAndTheFullPlayersSeekByTheSharedSteps() {
         val pi = Pi(listOf(lg, soundbar))
         start(pi)
         tab(R.string.destination_videos)
         compose.waitForIdle()
 
-        compose.onNodeWithTag(TARGET_BAR_PLAY_TAG).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.target_seek_back)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.target_seek_forward)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.target_next)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.pause)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.skip_to_next)).performClick()
+        compose.onNodeWithTag(DESTINATION_BADGE_TAG).performClick()
+        compose.waitUntil(WAIT_MS) { describedCount(R.string.seek_back) > 0 }
+        compose.onNodeWithContentDescription(context.getString(R.string.seek_back)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.seek_forward)).performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.size == 4 }
 
         assertEquals(
-            listOf(TargetAction.PAUSE, TargetAction.SEEK, TargetAction.SEEK, TargetAction.NEXT),
+            listOf(TargetAction.PAUSE, TargetAction.NEXT, TargetAction.SEEK, TargetAction.SEEK),
             pi.controls.map { it.action },
         )
-        assertEquals(125_000 - SeekSteps.BACK_MS, pi.controls[1].positionMs)
-        assertEquals(125_000 + SeekSteps.FORWARD_MS, pi.controls[2].positionMs)
+        assertEquals(125_000 - SeekSteps.BACK_MS, pi.controls[2].positionMs)
+        assertEquals(125_000 + SeekSteps.FORWARD_MS, pi.controls[3].positionMs)
+        TestShots.take("one-player-full-on-target")
     }
 
     @Test
-    fun tappingTheBarOpensThatDevicesRemotePage() {
+    fun tappingTheMiniPlayerOpensTheFullPlayerStillPlayingOnThatDevice() {
         val container = start(Pi(listOf(lg, soundbar)))
         tab(R.string.destination_videos)
         compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithTag(REMOTE_HEADING_TAG).fetchSemanticsNodes().size)
+        assertEquals(0, describedCount(R.string.seek_back))
 
-        compose.onNodeWithTag(TARGET_BAR_TAG).performClick()
-        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(REMOTE_HEADING_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(DESTINATION_BADGE_TAG).performClick()
+        compose.waitUntil(WAIT_MS) { describedCount(R.string.seek_back) > 0 }
 
         assertEquals("lg-tv", container.targets.selected.value)
     }
 
     @Test
-    fun aChosenDeviceWithNothingToShowLeavesThePhonesBarWhereItIs() {
+    fun aChosenDeviceWithNothingToShowLeavesThePhonesPlayerWhereItIs() {
         start(Pi(listOf(lg.copy(entries = emptyList(), at = -1, playing = false), soundbar)))
 
-        assertEquals(0, barCount())
-        assertTrue(phoneSkipCount() > 0)
+        assertEquals(0, badgeCount())
+        assertEquals(1, miniPlayerCount())
     }
 
     @Test
-    fun theQueueTabHasOneSetOfControlsForTheChosenDevice() {
+    fun theQueueTabHasTheOnePlayerAndASlimStatusPageWithNoSecondSetOfControls() {
         val pi = Pi(listOf(lg.copy(playing = false), soundbar))
         start(pi)
         tab(R.string.destination_queue)
-        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(REMOTE_PLAY_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(REMOTE_HEADING_TAG).fetchSemanticsNodes().isNotEmpty() }
 
-        val play = context.getString(R.string.target_play)
-        val shown = compose.onAllNodesWithContentDescription(play).fetchSemanticsNodes().size
-        assertEquals("only the page offers Play on the Queue tab, and nothing offers Pause: $shown", 1, shown)
-        assertEquals("no second set of controls beside the page", 0, barCount())
-        assertEquals(
-            0,
-            compose.onAllNodesWithContentDescription(
-                context.getString(R.string.target_pause)
-            ).fetchSemanticsNodes().size
-        )
-        TestShots.take("target-bar-queue-tab")
+        assertEquals("the one player is drawn on the Queue tab too", 1, badgeCount())
+        assertEquals("only the one player offers Play", 1, describedCount(R.string.play))
+        assertEquals("the page has no seek buttons of its own", 0, describedCount(R.string.seek_back))
+        assertEquals(0, describedCount(R.string.seek_forward))
+        TestShots.take("one-player-queue-tab")
     }
 
     @Test

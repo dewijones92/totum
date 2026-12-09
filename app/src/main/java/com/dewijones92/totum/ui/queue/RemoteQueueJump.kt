@@ -15,7 +15,7 @@ import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.ui.common.scrollsAway
 
-internal const val REMOTE_ITEMS_ABOVE_ENTRIES = 3
+internal const val REMOTE_ITEMS_ABOVE_ENTRIES = 2
 
 internal fun remoteRowKey(entry: TargetEntry, index: Int): String = "${entry.item.itemId}#$index"
 

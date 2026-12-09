@@ -1,5 +1,7 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.backup.BackupItem
@@ -39,15 +42,14 @@ import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.JUMP_TO_PLAYING_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_CARD_TAG
-import com.dewijones92.totum.ui.queue.REMOTE_CONTROLS_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_HEADING_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_LIST_TAG
-import com.dewijones92.totum.ui.queue.REMOTE_PLAY_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_QUEUE_HEADING_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_ROW_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_VOLUME_TAG
 import com.dewijones92.totum.ui.queue.RemoteQueue
 import com.dewijones92.totum.ui.queue.SWATCH_TAG_PREFIX
+import com.dewijones92.totum.ui.queue.TargetStrip
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -100,7 +102,14 @@ class RemoteQueueTest {
 
     private lateinit var repo: TargetsRepository
 
-    private fun show(state: TargetState): Pi {
+    private fun show(state: TargetState): Pi = render(state) { RemoteQueue(repo, "lg-tv") }
+
+    private fun showStrip(state: TargetState): Pi = render(state) {
+        val shown = repo.targets.collectAsStateWithLifecycle().value.first { it.target.id == "lg-tv" }
+        TargetStrip(repo, shown, Color.Blue, switchOff = false, onSwitchOff = {})
+    }
+
+    private fun render(state: TargetState, content: @Composable () -> Unit): Pi {
         val pi = Pi(listOf(state))
         repo = TargetsRepository(
             pi,
@@ -109,7 +118,7 @@ class RemoteQueueTest {
             scope,
             words = ContextTargetWords(context),
         )
-        compose.setContent { TotumTheme { RemoteQueue(repo, "lg-tv") } }
+        compose.setContent { TotumTheme { content() } }
         runBlocking { repo.refresh("test") }
         compose.waitUntil(WAIT_MS) { repo.targets.value.isNotEmpty() }
         compose.waitForIdle()
@@ -120,18 +129,6 @@ class RemoteQueueTest {
     private fun hold() {
         val ms = InstrumentationRegistry.getArguments().getString("holdMs")?.toLongOrNull() ?: 0
         if (ms > 0) Thread.sleep(ms)
-    }
-
-    @Test
-    fun theSeekRowSendsASeekFromWhereTheTargetIs() {
-        val pi = show(tv)
-
-        compose.onNodeWithContentDescription(context.getString(R.string.target_seek_back)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.target_seek_forward)).performClick()
-        compose.waitUntil(WAIT_MS) { pi.controls.size == 2 }
-
-        assertEquals(listOf(TargetAction.SEEK, TargetAction.SEEK), pi.controls.map { it.action })
-        assertEquals(listOf(115_000L, 155_000L), pi.controls.map { it.positionMs })
     }
 
     @Test
@@ -183,41 +180,32 @@ class RemoteQueueTest {
     }
 
     @Test
-    fun theNowPlayingCardIsOneItemOfTheListAndLeavesMostOfTheScreenToTheQueue() {
+    fun theStatusCardIsSlimAndHasNoSecondSetOfPlayerControls() {
         show(tv)
 
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val card = compose.onNodeWithTag(REMOTE_CARD_TAG).fetchSemanticsNode().boundsInRoot.height
-        val controls = compose.onNodeWithTag(REMOTE_CONTROLS_TAG).fetchSemanticsNode().boundsInRoot
         val row = compose.onNodeWithTag("$REMOTE_ROW_TAG-0").fetchSemanticsNode().boundsInRoot
         assertTrue("the card takes ${card / screen} of the screen", card / screen < MAX_CARD_SHARE)
-        assertTrue("the controls row is under the card, not beside it", controls.top >= 0)
         assertTrue("a queue row is on screen with the card", row.bottom <= screen)
-    }
-
-    @Test
-    fun repeatSleepSilencesBoostAndColourAreBehindOneControlsRowAndOneKindOfTile() {
-        show(tv)
+        listOf(R.string.repeat, R.string.skip_silence, R.string.volume_boost, R.string.sleep_timer).forEach { label ->
+            assertEquals(
+                "the page has no ${text(label)} tile of its own",
+                0,
+                compose.onAllNodesWithContentDescription(text(label)).fetchSemanticsNodes().size,
+            )
+        }
         assertEquals(
             0,
-            compose.onAllNodesWithContentDescription(text(R.string.repeat)).fetchSemanticsNodes().size,
+            compose.onAllNodesWithContentDescription(text(R.string.seek_back)).fetchSemanticsNodes().size
         )
-
-        compose.onNodeWithTag(REMOTE_CONTROLS_TAG).performClick()
-        compose.waitForIdle()
-
-        listOf(R.string.repeat, R.string.skip_silence, R.string.volume_boost, R.string.sleep_timer).forEach { label ->
-            compose.onNodeWithContentDescription(text(label)).assertIsDisplayed()
-        }
-        compose.onNodeWithContentDescription(text(R.string.target_colour)).assertIsDisplayed()
-        TestShots.take("remote-page-controls")
+        TestShots.take("remote-page")
     }
 
     @Test
     fun theColourSwatchesAreBigEnoughToHit() {
         show(tv)
-        compose.onNodeWithTag(REMOTE_CONTROLS_TAG).performClick()
-        compose.onNodeWithContentDescription(text(R.string.target_colour)).performClick()
+        compose.onNodeWithText(text(R.string.target_colour)).performClick()
         compose.waitForIdle()
 
         val density = compose.density.density
@@ -237,7 +225,7 @@ class RemoteQueueTest {
 
     @Test
     fun theVolumeLineIsAnIconAPercentageAndAShortLabelWithTheReasonBehindAnInfoTap() {
-        show(tv.copy(volume = 54, volumeMode = VolumeMode.HARDWARE))
+        showStrip(tv.copy(volume = 54, volumeMode = VolumeMode.HARDWARE))
 
         compose.onNodeWithTag(REMOTE_VOLUME_TAG).assertTextContains("54%")
         compose.onNodeWithTag(REMOTE_VOLUME_TAG).assertTextContains("Speaker")
@@ -254,7 +242,7 @@ class RemoteQueueTest {
 
     @Test
     fun theSoftwareVolumeSaysWhyItIsNotTheSpeakersOwn() {
-        show(tv.copy(volume = 30, volumeMode = VolumeMode.SOFTWARE))
+        showStrip(tv.copy(volume = 30, volumeMode = VolumeMode.SOFTWARE))
 
         compose.onNodeWithTag(REMOTE_VOLUME_TAG).assertTextContains("Totum")
         compose.onNodeWithContentDescription(text(R.string.target_volume_why)).performClick()
@@ -262,10 +250,21 @@ class RemoteQueueTest {
     }
 
     @Test
-    fun theTransportHasOneFilledPlayAndAnIconOnlyStop() {
+    fun aVolumeNobodyKnowsTheKindOfShowsOnlyThePercentageAndNoNotKnownLabel() {
+        showStrip(tv.copy(volume = 16, volumeMode = null))
+
+        compose.onNodeWithTag(REMOTE_VOLUME_TAG).assertTextContains("16%")
+        assertEquals(
+            0,
+            compose.onAllNodesWithText("Not known", substring = true).fetchSemanticsNodes().size,
+        )
+    }
+
+    @Test
+    fun theStatusCardHasAnIconOnlyStopAndNoSecondPlay() {
         val pi = show(tv)
 
-        compose.onNodeWithTag(REMOTE_PLAY_TAG).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithContentDescription(text(R.string.play)).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription(text(R.string.target_stop)).performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 

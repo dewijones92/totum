@@ -7,7 +7,9 @@ updated: 2026-12-02
 
 # 180. The selected device owns the dock's now-playing bar on every tab, and its remote page is one scrolling list with a compact card on top
 
-- Status: Accepted (built and unit-tested; screenshots at 1080x2400 and 320x640@160; not driven against a real TV or soundbar from here)
+- Status: Accepted; the page layout (the remote card, the device's own bar, no bar on the Queue tab) is superseded by
+  [ADR 229](0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md) on 2026-12-08, and what still holds is listed
+  there under "Kept from ADR 180" (built and unit-tested; screenshots at 1080x2400 and 320x640@160; not driven against a real TV or soundbar from here)
 - Date: 2026-11-20
 - Amends: [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) (the remote page, the chips and the
   colour editing), [ADR 165](0165-a-speaker-is-kept-awake-and-has-one-volume-its-own.md) (the BlueZ transport path and the

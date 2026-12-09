@@ -25,12 +25,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.ui.common.CheckedOptionsMenu
@@ -56,6 +60,7 @@ internal fun ControlTile(
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
     description: String? = null,
+    disabledReason: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = LocalTileAccent.current
@@ -64,6 +69,10 @@ internal fun ControlTile(
         label = "tile-container",
     )
     val content = if (active) accent?.readableOn() ?: scheme.onPrimaryContainer else scheme.onSurface
+    if (disabledReason != null) {
+        DisabledTile(icon, label, shortLabel, disabledReason, modifier)
+        return
+    }
     val interaction = when {
         onToggle != null -> Modifier.toggleable(value = active, role = Role.Switch, onValueChange = onToggle)
         onClick != null && onLongClick != null -> Modifier.combinedClickable(
@@ -123,6 +132,30 @@ internal fun ControlTile(
 }
 
 @Composable
+private fun DisabledTile(
+    icon: ImageVector,
+    label: String,
+    shortLabel: String?,
+    reason: String,
+    modifier: Modifier,
+) {
+    ControlTile(
+        icon = icon,
+        label = label,
+        value = reason,
+        active = false,
+        shortLabel = shortLabel,
+        modifier = modifier
+            .alpha(DISABLED_TILE_ALPHA)
+            .semantics {
+                disabled()
+                stateDescription = reason
+            }
+            .testTag(DISABLED_TILE_TAG_PREFIX + label),
+    )
+}
+
+@Composable
 private fun CompactTile(
     icon: ImageVector,
     text: String,
@@ -157,6 +190,7 @@ internal fun ToggleTile(
     modifier: Modifier = Modifier,
     detail: String? = null,
     shortLabel: String? = null,
+    disabledReason: String? = null,
 ) {
     val state = stringResource(if (checked) R.string.control_on else R.string.control_off)
     ControlTile(
@@ -167,6 +201,7 @@ internal fun ToggleTile(
         onToggle = onCheckedChange,
         modifier = modifier,
         shortLabel = shortLabel,
+        disabledReason = disabledReason,
     )
 }
 
@@ -181,6 +216,7 @@ internal fun <T> PickerTile(
     active: Boolean,
     modifier: Modifier = Modifier,
     shortLabel: String? = null,
+    disabledReason: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -193,6 +229,7 @@ internal fun <T> PickerTile(
             iconDescription = label,
             modifier = if (LocalCompactTiles.current) Modifier else Modifier.fillMaxSize(),
             shortLabel = shortLabel,
+            disabledReason = disabledReason,
         )
         CheckedOptionsMenu(
             expanded = open,
@@ -208,3 +245,5 @@ internal fun <T> PickerTile(
 private val TILE_MIN_HEIGHT = 64.dp
 private val ICON_BUBBLE = 36.dp
 private const val IDLE_TILE_ALPHA = 0.75f
+private const val DISABLED_TILE_ALPHA = 0.6f
+internal const val DISABLED_TILE_TAG_PREFIX = "disabled-tile:"

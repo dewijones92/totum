@@ -119,7 +119,7 @@ internal fun PlayerTopActions(onMore: (() -> Unit)?, onDark: Boolean = false) {
 internal fun SecondaryControls(toggles: PlaybackToggles) {
     val tiles = buildList<Pair<String, @Composable (Modifier) -> Unit>> {
         add("autoplay" to { m -> AutoPlayNextTile(toggles.autoPlayNext, toggles.onSetAutoPlayNext, m) })
-        add("repeat" to { m -> RepeatTile(toggles.repeatMode, toggles.onSetRepeatMode, m) })
+        add("repeat" to { m -> RepeatTile(toggles.repeatMode, toggles.onSetRepeatMode, m, toggles.repeatOptions) })
         add("fast-start" to { m -> FastStartTile(toggles.sabrPlayback, toggles.onSetSabrPlayback, m) })
         toggles.onKidLock?.let { lock -> add("kid-lock" to { m -> KidLockTile(lock, m) }) }
     }

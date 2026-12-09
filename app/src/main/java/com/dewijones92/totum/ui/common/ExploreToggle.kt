@@ -15,9 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.targets.PlayerFeature
 import com.dewijones92.totum.playback.ExploreMode
+import com.dewijones92.totum.ui.player.unavailableReason
 
 internal val LocalExploreMode = staticCompositionLocalOf<ExploreMode?> { null }
 
@@ -28,13 +32,15 @@ fun ExploreToggle(from: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val saidOn = stringResource(R.string.explore_on)
     val saidOff = stringResource(R.string.explore_off)
+    val reason = unavailableReason(PlayerFeature.EXPLORE)
     IconToggleButton(
         checked = on,
+        enabled = reason == null,
         onCheckedChange = { enabled ->
             explore.set(enabled, from)
             Toast.makeText(context, if (enabled) saidOn else saidOff, Toast.LENGTH_SHORT).show()
         },
-        modifier = modifier.testTag("$EXPLORE_TOGGLE_TAG:$from"),
+        modifier = modifier.testTag("$EXPLORE_TOGGLE_TAG:$from").semantics { reason?.let { stateDescription = it } },
     ) {
         Icon(
             imageVector = if (on) Icons.Filled.Explore else Icons.Outlined.Explore,

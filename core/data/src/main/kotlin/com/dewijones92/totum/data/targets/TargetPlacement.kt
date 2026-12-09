@@ -3,7 +3,9 @@ package com.dewijones92.totum.data.targets
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.isNearlyFinished
 
-public fun Target.markLabel(): String = "${kind.label.substringBefore(' ')} $label"
+public val Target.kindEmoji: String get() = kind.label.substringBefore(' ')
+
+public fun Target.markLabel(): String = "$kindEmoji $label"
 
 public enum class OnDeviceState { PLAYING, STARTING, PAUSED }
 
