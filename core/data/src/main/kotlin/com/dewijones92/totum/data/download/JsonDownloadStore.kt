@@ -39,6 +39,7 @@ public class JsonDownloadStore(
         val item: BackupItem,
         val state: String,
         val audioOnly: Boolean,
+        val landedAudioOnly: Boolean? = null,
         val bytes: Long = 0,
         val totalBytes: Long? = null,
         val path: String? = null,
@@ -105,6 +106,7 @@ public class JsonDownloadStore(
             item.toBackup(),
             state = state.kind(),
             audioOnly = audioOnly,
+            landedAudioOnly = (state as? DownloadState.Downloaded)?.audioOnly,
             bytes = (state as? DownloadState.Downloading)?.downloadedBytes ?: 0,
             totalBytes = (state as? DownloadState.Downloading)?.totalBytes,
             path = (state as? DownloadState.Downloaded)?.localPath,
@@ -121,6 +123,14 @@ public class JsonDownloadStore(
             Diag.log(
                 "download",
                 "dewidebug ${item.item.id.value} finished at $stamped; queued at ${queuedAtMs ?: "an unrecorded time"}",
+            )
+        }
+        if (state is DownloadState.Downloaded && state.audioOnly != audioOnly) {
+            Diag.log(
+                "download",
+                "dewidebug ${item.item.id.value} landed as a ${if (state.audioOnly) "sound" else "full"} copy though " +
+                    "a ${if (audioOnly) "sound" else "full"} copy was asked for; " +
+                    "the copy that landed is what it reads as",
             )
         }
         all.filterNot { it.item.itemId == row.item.itemId } + row
@@ -235,8 +245,10 @@ public class JsonDownloadStore(
 
     private fun Row.state(): DownloadState = when (state) {
         DOWNLOADING -> DownloadState.Downloading(bytes, totalBytes?.takeIf { it >= bytes })
-        DOWNLOADED -> path?.let { DownloadState.Downloaded(it, audioOnly, height = height.takeUnless { audioOnly }) }
-            ?: DownloadState.Failed("no file recorded")
+        DOWNLOADED -> path?.let { onDisk ->
+            val landed = landedAudioOnly ?: audioOnly
+            DownloadState.Downloaded(onDisk, landed, height = height.takeUnless { landed })
+        } ?: DownloadState.Failed("no file recorded")
         FAILED -> DownloadState.Failed(reason ?: "failed")
         else -> DownloadState.NotDownloaded
     }

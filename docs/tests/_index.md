@@ -61,6 +61,7 @@ was not run (builders cannot use the emulator).
 | Change | Test | Red at |
 |---|---|---|
 | A refused peek leaves the playing item current (ADR 56) | `:app` `ARefusedPeekKeepsThePlayingItemTest` (4) | `the refused peek took the queue off the playing item expected:<1> but was:<-1>`; `expected:<MediaItemId(value=first-peek)> but was:<MediaItemId(value=stream-only)>`; no `refused peek` log line |
+| A finished download records the copy that landed (ADR 226 section 7) | `:core:data` `JsonDownloadStoreTest` (4 new) | `the request overrode the copy that landed expected:<false> but was:<true>`; `a sound copy that landed from a request for the picture reads as sound expected:<true> but was:<false>`; the old-file test failed because the written row had no `landedAudioOnly` key; the unfinished-row test is a guard and passes before and after |
 
 ## Batch A testing stretch (7 Nov 2026)
 

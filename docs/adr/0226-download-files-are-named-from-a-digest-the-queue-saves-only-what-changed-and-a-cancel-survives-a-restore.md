@@ -2,7 +2,7 @@
 title: Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 226. Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
@@ -143,6 +143,31 @@ updated: 2026-12-08
   `LockingDownloadManager` and `PendingDownloadDeletes` delegate in the same coroutine, so the element reaches `start`
   unchanged. A call that finds the item already fetching is answered "already fetching" and its origin is dropped with it.
 - Log: `dewidebug "<title>": starting with origin=<origin>, from the asking call`.
+
+### 7. A finished download records the copy that actually landed (9 Dec 2026, wave E pack G)
+
+- Found by builder F and left open ("a second persisted field"); built on Dewi's go of 9 Dec 2026. `JsonDownloadStore` kept one
+  `audioOnly` per row, the one **asked for**, so a Downloaded state read what was asked for rather than what was on disk
+  (`the request overrode the copy that landed expected:<false> but was:<true>`). Every reader of a Pi job's Downloaded state was
+  wrong whenever the two differed.
+- Now `Row` carries a second, nullable `landedAudioOnly`, written from `DownloadState.Downloaded.audioOnly` on `put` and read by
+  `Row.state()` for a Downloaded row (a full copy's `height` is read only when the copy that landed is not sound). The asked-for
+  `audioOnly` stays as it was and is what `request()` returns, so a retry, a resume and `HomeJellyfinDedupeTest` (which records
+  "what was asked for, sound only included" on purpose for a Pi pointer at a library file) are unchanged and unedited.
+- **Old files:** a row with no `landedAudioOnly` key reads it as the asked-for flag, which is what every old row meant, so nothing
+  already on the Pi changes meaning. Only a row written after this change carries the key, and only a Downloaded row (`null`
+  otherwise, so it is not encoded).
+- **The phone's `RoomDownloadStore`** already stored the landed value in its one column, so it needed nothing. In
+  `DefaultDownloadManager` the upgrade path's log word ("the sound copy is kept") now comes from the kept copy's own flag rather
+  than the request's; the flag it writes back with the kept copy stays the asked-for one.
+- Log: `dewidebug <id> landed as a <sound|full> copy though a <sound|full> copy was asked for; the copy that landed is what it
+  reads as`, once per such write.
+- Tests: `JsonDownloadStoreTest` (4 new: a film that landed from a sound request reads as full while `request()` keeps what was
+  asked for; a sound copy that landed from a request for the picture reads as sound; a file written before the field reads as it
+  always did; an unfinished row records no landed copy). Red at `the request overrode the copy that landed expected:<false> but
+  was:<true>`, `a sound copy that landed from a request for the picture reads as sound expected:<true> but was:<false>` and, for
+  the old-file test, the written row had no `landedAudioOnly` key (the test asserts the key is there before removing it); the
+  unfinished-row test passes before and after by design (it guards the key not being written).
 
 ## Consequences
 

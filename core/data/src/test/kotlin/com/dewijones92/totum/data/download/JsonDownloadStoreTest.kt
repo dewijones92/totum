@@ -56,6 +56,56 @@ class JsonDownloadStoreTest {
     }
 
     @Test
+    fun `a finished download reads as the copy that landed while the request keeps what was asked for`() = runTest {
+        val store = JsonDownloadStore(file)
+        val film = DownloadState.Downloaded("/library/film.mkv", audioOnly = false, height = 1080)
+        store.put(item, film, audioOnly = true)
+
+        val id = MediaItemId("ep-1")
+        listOf(store, JsonDownloadStore(file)).forEach { read ->
+            val landed = read.get(id) as DownloadState.Downloaded
+            assertEquals("the request overrode the copy that landed", false, landed.audioOnly)
+            assertEquals(1080, landed.height)
+            assertEquals(false, read.observeDownloaded().first().single().audioOnly)
+            assertEquals(false, (read.observeAll().first().getValue(id) as DownloadState.Downloaded).audioOnly)
+            assertEquals(false, (read.observeRecords().first().single().state as DownloadState.Downloaded).audioOnly)
+            assertEquals("what was asked for is kept", true, read.request(id)?.audioOnly)
+        }
+    }
+
+    @Test
+    fun `a sound copy that landed from a request for the picture reads as sound`() = runTest {
+        JsonDownloadStore(file).put(item, DownloadState.Downloaded("/d/a.media", audioOnly = true), audioOnly = false)
+
+        val again = JsonDownloadStore(file)
+
+        assertEquals(true, (again.get(MediaItemId("ep-1")) as DownloadState.Downloaded).audioOnly)
+        assertEquals(false, again.request(MediaItemId("ep-1"))?.audioOnly)
+    }
+
+    @Test
+    fun `a file written before the landed copy was recorded reads as it always did`() = runTest {
+        JsonDownloadStore(file).put(item, DownloadState.Downloaded("/d/a.media", audioOnly = false), audioOnly = true)
+        assertTrue(file.readText(), "\"landedAudioOnly\":false" in file.readText())
+        file.writeText(file.readText().replace(Regex(",?\"landedAudioOnly\":false"), ""))
+
+        val old = JsonDownloadStore(file)
+
+        assertEquals(true, (old.get(MediaItemId("ep-1")) as DownloadState.Downloaded).audioOnly)
+        assertEquals(true, old.request(MediaItemId("ep-1"))?.audioOnly)
+        old.put(item, DownloadState.Downloaded("/d/b.media", audioOnly = false), audioOnly = false)
+        assertEquals(false, (old.get(MediaItemId("ep-1")) as DownloadState.Downloaded).audioOnly)
+    }
+
+    @Test
+    fun `a row that is not finished records no landed copy`() = runTest {
+        JsonDownloadStore(file).put(item, DownloadState.Downloading(1, 10), audioOnly = true)
+
+        assertTrue(file.readText(), "landedAudioOnly" !in file.readText())
+        assertEquals(true, JsonDownloadStore(file).request(MediaItemId("ep-1"))?.audioOnly)
+    }
+
+    @Test
     fun `progress and failures are kept, and removing forgets`() = runTest {
         val store = JsonDownloadStore(file)
         store.put(item, DownloadState.Downloading(10, 100), audioOnly = false)
