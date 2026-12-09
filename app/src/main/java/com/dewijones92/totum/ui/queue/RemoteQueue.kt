@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,19 +43,31 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     val colours by targets.colours.collectAsStateWithLifecycle()
     val state = states.firstOrNull { it.target.id == id }
     val colour = TargetColours.of(colours, id).asColour()
-    if (state == null) {
-        EmptyState(
-            icon = Icons.AutoMirrored.Filled.QueueMusic,
-            headline = stringResource(R.string.target_waiting_headline, targets.targetOf(id)?.label ?: id),
-            supportingText = stringResource(R.string.target_waiting_hint),
-            modifier = modifier,
+    val showsJump = state?.let(::remoteQueueShowsJump) == true
+    LaunchedEffect(id, state != null, showsJump) {
+        Diag.log(
+            "queue",
+            "dewidebug the queue header on target $id shows the title " +
+                "[jump=$showsJump known=${state != null}]; sort, filter, shuffle, collapse, clear and " +
+                "send-to are not offered because the device's list takes only play, pause, jump and remove",
         )
+    }
+    if (state == null) {
+        Column(modifier = modifier.fillMaxWidth()) {
+            RemoteQueueHeader(onJump = null)
+            EmptyState(
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                headline = stringResource(R.string.target_waiting_headline, targets.targetOf(id)?.label ?: id),
+                supportingText = stringResource(R.string.target_waiting_hint),
+                modifier = Modifier.weight(1f),
+            )
+        }
         return
     }
     val listState = rememberLazyListState()
     val jump = rememberJumpToPlayingOnTarget(listState, state)
     Column(modifier = modifier.fillMaxWidth()) {
-        if (state.at in state.entries.indices) RemoteQueueHeader(jump)
+        RemoteQueueHeader(onJump = jump.takeIf { showsJump })
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().testTag(REMOTE_LIST_TAG)) {
             item(key = "status") { RemoteStatus(targets, state, colour) }
             if (state.entries.isEmpty()) {

@@ -28,7 +28,9 @@ card. The layout the rest of this page described is gone; the facts below are wh
   place, disabled, with the reason (speed, skip silences under a picture, auto-play next, fast start, Explore, and the phone-only Related
   and Comments tabs); and the target-only actions (captions, volume, Switch off, Colour, "🔌 Stop and switch off when the timer ends", the
   power, keep-awake and trouble lines) sit in one strip in the slot the phone's cast strip uses.
-- **The Queue tab** shows a slim status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
+- **The Queue tab** keeps its "Queue" title with Jump to what's playing as its only tool while a device is selected (2026-12-09, ADR
+  229; sort, filter, shuffle, collapse, clear and send-to are left out because the device's list cannot do them). It shows a slim
+  status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
   ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own.
 - **Volume** shows an icon, the slider, the percentage and an owner word only where the owner is known (`Speaker`, `Totum`); an unknown
   owner shows the percentage alone, with the reason behind the info tap.

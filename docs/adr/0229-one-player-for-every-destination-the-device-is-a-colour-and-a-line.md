@@ -2,7 +2,7 @@
 title: One player for every destination: the device is a colour and a line, not a second player
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 229. One player for every destination: the device is a colour and a line, not a second player
@@ -107,6 +107,20 @@ the polling cadence while a device is selected; the Pi-side BlueZ and keep-awake
   sits, so the slot is the same on every destination. The phone shows no volume slider of its own there (its volume is the hardware
   keys), rather than a new phone-only control.
 - Kid lock stays as on the phone. Speed is disabled with a reason on a device (the Pi has no speed stage, as in ADR 180).
+- **The Queue tab keeps its "Queue" title when a device is selected (amended 2026-12-09, wave E pack G; Claude's call, Dewi
+  delegated the choice, for him to overturn).** Dewi's report: selecting a device took the Queue title and the page's tools away.
+  ADR 229 never said the header was phone-only (it removed the page's Play and seek buttons, not its title), and ADR 66 gives
+  every list one `ActionsHeader` title row, so the device's page now wears the same `ActionsHeader` with the same
+  "Queue" title in all three of its states (device answered with a playing item, answered with nothing current, not answered yet).
+  Of the phone's tools only **Jump to what's playing** is offered, and only while the device has a current item
+  (`remoteQueueShowsJump`: `at` inside the entries). The rest are left out on purpose, not greyed, because a device's list takes only
+  play, pause, jump and remove (`TargetAction`): sort and filter would reorder or hide the Pi's own list, which is its play order;
+  shuffle, clear, collapse and send-to have no action to send; and a disabled button for each would be eight dead controls
+  above a list. The reason is logged once per selection: `dewidebug the queue header on target <id> shows the title [jump=…
+  known=…]; sort, filter, shuffle, collapse, clear and send-to are not offered because …`. If one of those becomes a `TargetAction`
+  later, it joins this header. Tests: `RemoteQueueHeaderToolsTest` (the jump rule; `:app` unit; its first run was a compile error
+  because the rule did not exist, not an assertion) and `RemoteQueueKeepsItsTitleTest` (device; compiled by the gate, not run from
+  here).
 
 ## Consequences
 

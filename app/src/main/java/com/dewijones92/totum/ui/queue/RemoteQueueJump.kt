@@ -1,18 +1,16 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.ui.common.ActionsHeader
 import com.dewijones92.totum.ui.common.scrollsAway
 
 internal const val REMOTE_ITEMS_ABOVE_ENTRIES = 2
@@ -23,6 +21,8 @@ internal fun remotePlayingSpot(entries: List<TargetEntry>, at: Int): PlayingSpot
     val entry = entries.getOrNull(at) ?: return null
     return PlayingSpot(REMOTE_ITEMS_ABOVE_ENTRIES + at, remoteRowKey(entry, at))
 }
+
+internal fun remoteQueueShowsJump(state: TargetState): Boolean = state.at in state.entries.indices
 
 @Composable
 internal fun rememberJumpToPlayingOnTarget(listState: LazyListState, state: TargetState): () -> Unit {
@@ -39,11 +39,8 @@ internal fun rememberJumpToPlayingOnTarget(listState: LazyListState, state: Targ
 }
 
 @Composable
-internal fun RemoteQueueHeader(onJump: () -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.End,
-        modifier = Modifier.scrollsAway().padding(end = 8.dp).fillMaxWidth(),
-    ) {
-        JumpToPlayingButton(onJump)
+internal fun RemoteQueueHeader(onJump: (() -> Unit)?) {
+    ActionsHeader(title = stringResource(R.string.queue_title), modifier = Modifier.scrollsAway()) {
+        onJump?.let { JumpToPlayingButton(it) }
     }
 }
