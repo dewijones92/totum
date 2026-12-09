@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +26,8 @@ import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.VolumeBoost
 import com.dewijones92.totum.targets.toPlaybackState
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.LocalQueueSkip
+import com.dewijones92.totum.ui.common.QueueSkip
 import com.dewijones92.totum.ui.common.steady
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
@@ -86,6 +89,7 @@ class UnifiedPlayerTest {
         at = 0,
         playing = true,
         positionMs = 125_000,
+        durationMs = 4_860_000,
     )
     private val face = ItemFace("Toy Story", HttpUrl.of("https://example.com/film.jpg"), null)
 
@@ -115,7 +119,12 @@ class UnifiedPlayerTest {
             val current = shown.value
             val destination = current.destination
             TotumTheme {
-                androidx.compose.runtime.CompositionLocalProvider(LocalPlayerDestination provides destination) {
+                val skip =
+                    remember(current.actions) { QueueSkip(current.actions::skipPrevious, current.actions::skipNext) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPlayerDestination provides destination,
+                    LocalQueueSkip provides skip,
+                ) {
                     PlayerDestinationTheme(destination) {
                         FullPlayerOverlay(
                             state = current.state.steady(),
@@ -156,6 +165,32 @@ class UnifiedPlayerTest {
         assertEquals("the phone's player offers every control checked", controls, onPhone)
     }
 
+    private fun bufferLinePresent(): Boolean =
+        compose.onAllNodesWithText(context.getString(R.string.buffer_ahead, 0), substring = true)
+            .fetchSemanticsNodes().isNotEmpty()
+
+    private fun bufferLineAppearsWithin(ms: Long): Boolean =
+        runCatching { compose.waitUntil(ms) { bufferLinePresent() } }.isSuccess
+
+    @Test
+    fun thePhonesPlayerSaysHowFarAheadItHasBuffered() {
+        start()
+
+        assertEquals(true, bufferLineAppearsWithin(BUFFER_LINE_WAIT_MS))
+    }
+
+    @Test
+    fun aDevicesPlayerNeverShowsThePhonesBufferLine() {
+        shown.value = Shown(
+            tv.toPlaybackState(face)!!,
+            Recording(),
+            PlayerDestination("lg", "LG TV", "📺", TargetKind.TV, Color.Blue),
+        )
+        start()
+
+        assertEquals("a device has no phone buffer to report", false, bufferLineAppearsWithin(BUFFER_LINE_WAIT_MS))
+    }
+
     @Test
     fun eachControlOnADevicesPlayerReachesTheDevicesActionsAndNothingElse() {
         start()
@@ -165,5 +200,9 @@ class UnifiedPlayerTest {
         controls.forEach { res -> compose.onNodeWithContentDescription(context.getString(res)).performClick() }
 
         assertEquals(listOf("toggle", "back", "forward", "next"), actions.calls.toList())
+    }
+
+    private companion object {
+        const val BUFFER_LINE_WAIT_MS = 6_000L
     }
 }

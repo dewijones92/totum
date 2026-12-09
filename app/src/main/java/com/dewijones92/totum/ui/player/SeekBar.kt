@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.BufferAhead
@@ -309,5 +310,15 @@ internal fun rememberBufferAhead(steady: PlaybackState): BufferAhead? {
             wokenAt = SystemClock.elapsedRealtime()
         }
     }
-    return ahead
+    val destination = LocalPlayerDestination.current
+    LaunchedEffect(destination?.id, state.itemId) {
+        if (destination != null) {
+            Diag.log(
+                "buffer",
+                "dewidebug ${destination.id}: no phone buffer line on the player for ${state.itemId.value}; " +
+                    "a device has no phone buffer and its state carries no buffer figure",
+            )
+        }
+    }
+    return ahead.takeIf { destination == null }
 }
