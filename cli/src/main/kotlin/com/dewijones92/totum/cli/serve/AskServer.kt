@@ -301,6 +301,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
         warmDecks = keepAwake.any,
         plays = PlayJournalKeeper.open(File(targetsDir, "plays.jsonl")),
     )
+    home.itemsPlayingOnTargets = { targets.itemsInUse() }
     targets.saveOnShutdown()
     browsers.onEvicted = { screenId -> targets.forget(BrowserSource.idOf(screenId)) }
     browsers.keepWatching(this, targets::sourcesChanged)

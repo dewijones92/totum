@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class HomeTorrentJobsTest {
 
@@ -45,6 +46,7 @@ class HomeTorrentJobsTest {
 
     @After
     fun stop() {
+        holdOpen.countDown()
         try {
             scope.shutDown()
         } finally {
@@ -52,10 +54,16 @@ class HomeTorrentJobsTest {
         }
     }
 
+    private val holdOpen = java.util.concurrent.CountDownLatch(1)
+    private var heldIndex: String? = null
+
     private val transport = Interceptor { chain ->
         val request = chain.request()
         val body = request.body?.let { okio.Buffer().also { buffer -> it.writeTo(buffer) }.readUtf8() }.orEmpty()
         seen += "${request.method} ${request.url} $body".trim()
+        if (request.method == "GET" && heldIndex?.let { it in request.url.toString() } == true) {
+            holdOpen.await(WAIT_MS, TimeUnit.MILLISECONDS)
+        }
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(answer).message("answer")
             .body("{}".toResponseBody("application/json".toMediaType())).build()
     }
@@ -146,6 +154,33 @@ class HomeTorrentJobsTest {
         assertEquals(seen.toString(), 2, resets.size)
         assertTrue(resets[0], "\"action\":\"drop\"" in resets[0] && "\"hash\":\"abc123\"" in resets[0])
         assertTrue(resets[1], "\"action\":\"add\"" in resets[1] && "\"link\":\"abc123\"" in resets[1])
+    }
+
+    @Test
+    fun `a failing file does not drop the torrent while another file of it is being read`() {
+        val home = home()
+        heldIndex = "index=2"
+        val otherFile = "https://totum.home/ts/stream/extras.mkv?link=abc123&index=2&play"
+        runBlocking { home.start(request(torrent(otherFile, id = "torrent:abc123:2"))) }
+        until("the other file to be read") { seen.any { it.startsWith("GET") && "index=2" in it } }
+
+        runBlocking { home.start(request(torrent(publicStream))) }
+        until("the failing file to fail") { home.job("torrent:abc123:1")?.retry != null }
+
+        val resets = seen.filter { it.startsWith("POST http://gluetun:8090/torrents") }
+        assertTrue("the torrent was reset under the other file: $resets", resets.isEmpty())
+    }
+
+    @Test
+    fun `a failing file does not drop the torrent while a target is playing another file of it`() {
+        val home = home()
+        home.itemsPlayingOnTargets = { setOf("torrent:abc123:2") }
+
+        runBlocking { home.start(request(torrent(publicStream))) }
+        until("the failing file to fail") { home.job("torrent:abc123:1")?.retry != null }
+
+        val resets = seen.filter { it.startsWith("POST http://gluetun:8090/torrents") }
+        assertTrue("the torrent was reset under the target: $resets", resets.isEmpty())
     }
 
     @Test
