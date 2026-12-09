@@ -226,6 +226,11 @@ gapless, auto-advance, Next and recovery all carry on from the item after it, Up
 survives a restart. Choosing a queue item clears it. Gapless also stays off while Explore is on ("Explore is on: a
 related video follows, not the queue's next"). See ADR 56.
 
+**A refused peek leaves the playing item current** (Dewi's decision, 9 Dec 2026). If the peek will not play (no stream,
+offline, a refusal), the cursor, the remembered place and the playing item go back to what they were, so Up next, Next and
+the next peek carry on as before; a peek that starts is unchanged. Logged as `dewidebug refused peek of <id>: …`. Test:
+`ARefusedPeekKeepsThePlayingItemTest`.
+
 ## New uploads (2026-10-15)
 
 A shuffle-all group keeps receiving its sources' new uploads, next in the group (when the whole group is behind

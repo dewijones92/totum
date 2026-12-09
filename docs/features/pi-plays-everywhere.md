@@ -29,8 +29,11 @@ card. The layout the rest of this page described is gone; the facts below are wh
   and Comments tabs); and the target-only actions (captions, volume, Switch off, Colour, "🔌 Stop and switch off when the timer ends", the
   power, keep-awake and trouble lines) sit in one strip in the slot the phone's cast strip uses. The phone's "📶 Ns buffered ahead" line
   under the seek bar is not drawn for a device (2026-12-09): a device's state has no buffer figure, so it always read "0s".
-- **The Queue tab** shows a slim status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
-  ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own.
+- **The Queue tab** keeps its "Queue" title with Jump to what's playing as its only tool while a device is selected (2026-12-09, ADR
+  229; sort, filter, shuffle, collapse, clear and send-to are left out because the device's list cannot do them). It shows a slim
+  status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
+  ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own. The number is what is still to come after the
+  current item, the same count as the player's "N items queued after this" (`TargetState.stillToCome()`, 2026-12-09), not every entry.
 - **Volume** shows an icon, the slider, the percentage and an owner word only where the owner is known (`Speaker`, `Totum`); an unknown
   owner shows the percentage alone, with the reason behind the info tap.
 - **How to reach it:** pick a device in the Queue tab's chips; the mini player is then the device's on every tab; tap it for the full player.
@@ -137,7 +140,10 @@ card. The layout the rest of this page described is gone; the facts below are wh
   ramps the target's volume down over the fade length (Bedtime page, default 20 s, steady in how loud it sounds, never
   above the level it began at), pauses (or stops, when the last item ends), then puts the volume back after a second.
   A volume you set during the fade is followed down, never up. A target whose volume is not known is not faded and
-  still stops. Not saved with the queue: a Pi restart forgets it.
+  still stops. Not saved with the queue: a Pi restart forgets it. "After this item" still stops the deck when that item failed
+  (nothing plays after it, as promised), and the failed item stays the place so Play tries it again instead of skipping it
+  unheard (2026-12-09, ADR 225 section 11; Claude's call, for Dewi to overturn). Two sound changes a moment apart still reload
+  twice (ADR 225 section 12; [todo](../todos/coalesce-quick-sound-changes.md)).
 - **TV sound switches** are greyed, with a note, while the TV is showing a picture.
 - **A TV that is off is listed and wakes on a play.** `TOTUM_CAST_TARGETS` accepts `name=address@aa:bb:cc:dd:ee:ff`; such a
   TV shows 💤 on its chip and "💤 Off · tap to wake" in its header while it is off. Playing to it (or tapping that) sends

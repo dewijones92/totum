@@ -225,7 +225,7 @@ public class DefaultDownloadManager(
     private val running = mutableMapOf<MediaItemId, Job>()
 
     private data class Kept(val copy: DownloadState.Downloaded, val audioOnly: Boolean) {
-        val word: String get() = if (audioOnly) "sound" else "full"
+        val word: String get() = if (copy.audioOnly) "sound" else "full"
     }
 
     private val upgrading = ConcurrentHashMap<MediaItemId, Kept>()

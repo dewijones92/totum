@@ -44,16 +44,27 @@ device or the Pi.
 | A torrent server page that is not JSON throws | `:core:data` `HttpHomeTorrentServerTest` | `JsonDecodingException: Unexpected JSON token ... <html>` |
 | The outgoing item's place is not saved when another replaces it | `:core:playback` `OutgoingPlaceTest` (the rule; `Media3PlaybackController.play` calls it, which no JVM test reaches) | `expected:<Save> but was:<Keep(why=not decided yet)>` |
 
-Looked at and not changed: `JsonDownloadStore` keeps one `audioOnly` per row, so a Downloaded state reads what was asked for
-rather than the copy that landed (reproduced red: `the request overrode the copy that landed expected:<false> but was:<true>`);
-the obvious fix breaks `HomeJellyfinDedupeTest`, which records "what was asked for, sound only included" on purpose for a
-Pi pointer at a library file, so the real fix is a second persisted field and is not built; a refused peek (red: `the refused peek took the queue off the playing item expected:<1> but was:<-1>`;
-not fixed, because every play, queued or peeked, records the item as current before routing it, so changing that is a
-behaviour change to something shipped and not this batch's call), `TorrentSidecarSubtitles.fileListOf` (a test with an instantly answering server passed, so no
+A "Wave E, pack G" table below records the two findings this paragraph first left open (the landed download copy and the
+refused peek), both fixed on 9 Dec 2026.
+
+Looked at and not changed: `TorrentSidecarSubtitles.fileListOf` (a test with an instantly answering server passed, so no
 recursive-update fault was reproduced), `LockingDownloadManager.markUnreadable`/`retry` (bypassing the lock is by design),
 `DownloadFolds` with one active file of a torrent (shown as a single row; a product call), `MatroskaHead` SeekHead edges (no
 failing input found by reading), `VideoIdMigration` orphan file and `Media3PlaybackController.announceEnd`'s 3 s window
 (both need an Android test), `LoadingPlace` stale reading (no failing input without the receiver's item id).
+
+## Wave E, pack G: the follow-up pack (9 Dec 2026)
+
+Each fix row was run against the old code and failed at the assertion named. JVM only; the device test compiles in the gate and
+was not run (builders cannot use the emulator).
+
+| Change | Test | Red at |
+|---|---|---|
+| A refused peek leaves the playing item current (ADR 56) | `:app` `ARefusedPeekKeepsThePlayingItemTest` (4) | `the refused peek took the queue off the playing item expected:<1> but was:<-1>`; `expected:<MediaItemId(value=first-peek)> but was:<MediaItemId(value=stream-only)>`; no `refused peek` log line |
+| A finished download records the copy that landed (ADR 226 section 7) | `:core:data` `JsonDownloadStoreTest` (4 new) | `the request overrode the copy that landed expected:<false> but was:<true>`; `a sound copy that landed from a request for the picture reads as sound expected:<true> but was:<false>`; the old-file test failed because the written row had no `landedAudioOnly` key; the unfinished-row test is a guard and passes before and after |
+| A sleep timer's failed item stays the place (ADR 225 section 11) | `:cli` `TargetDeckSleepTest` (2 new) | `the failed item is the place, not the one after it expected:<0> but was:<1>` (the second, last-of-queue test is a guard against marking the queue run out) |
+| The Queue tab keeps its title on a device (ADR 229) | `:app` `RemoteQueueHeaderToolsTest` (the jump rule; its first run was a compile error because the rule did not exist), `RemoteQueueKeepsItsTitleTest` (device, compiled by the gate, not run) | not seen red by assertion: a Compose test cannot run here |
+| "Up next" counts what is still to come, in the Queue heading and the player (ADR 229) | `:app` `StillToComeTest` (4), `RemoteQueueTest.theQueueIsHeadedWithTheDeviceAndHowManyItemsAreStillToComeAfterTheCurrentOne` (device, compiled by the gate, not run) | `expected:<[d, e]> but was:<[a, b, c, d, e]>`; `expected:<[]> but was:<[a, b]>`; `expected:<[b, c]> but was:<[a, b, broken, c]>` (that run's "unplayable" entry was a placeholder type that turned out playable, so the test was re-pointed at a `VIDEO` entry with no handle and not re-seen red; the with-nothing-current test is a guard and passes before and after) |
 
 ## Batch A testing stretch (7 Nov 2026)
 

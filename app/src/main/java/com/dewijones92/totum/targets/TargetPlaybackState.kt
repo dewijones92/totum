@@ -1,5 +1,6 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.isLive
 import com.dewijones92.totum.data.targets.shownLengthMs
@@ -14,6 +15,10 @@ import java.util.Locale
 internal fun TargetState.playingItem(): MediaItem? = current?.toQueueEntry()?.item?.item
 
 internal fun TargetState.playingKind(): MediaKind? = current?.toQueueEntry()?.item?.pillar
+
+internal fun TargetState.stillToCome(): List<IndexedValue<TargetEntry>> = entries.withIndex()
+    .drop(at + 1)
+    .filter { it.value.toQueueEntry() != null }
 
 internal fun TargetState.toPlaybackState(face: ItemFace): PlaybackState? {
     val queued = current?.toQueueEntry()?.item ?: return null

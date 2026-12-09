@@ -265,6 +265,38 @@ class TargetDeckSleepTest {
     }
 
     @Test
+    fun `an item that failed still stops the deck, and stays the place to try again`() = runTest {
+        val deck = deck()
+        deck.playing("a", "b")
+        deck.control(afterItems("a"))
+        runCurrent()
+
+        deck.ended(failed = true)
+
+        assertEquals("b was not started", 1, player.requests.size)
+        assertFalse(deck.state().playing)
+        assertTrue(player.stopped)
+        assertEquals("the failed item is the place, not the one after it", 0, deck.state().at)
+        assertNotNull("the failure is still shown", deck.state().problem)
+        assertNull(deck.state().sleep)
+    }
+
+    @Test
+    fun `an item that failed as the last of the queue is not treated as a run-out queue`() = runTest {
+        val deck = deck()
+        deck.playing("a")
+        deck.control(afterItems("a"))
+        runCurrent()
+
+        deck.ended(failed = true)
+        deck.control(TargetControl(TargetAction.PLAY))
+        runCurrent()
+
+        assertEquals("Play tries the failed item again", 2, player.requests.size)
+        assertEquals("https://sound/a", player.requests.last().url)
+    }
+
+    @Test
     fun `an item with no known length is never faded, though the timer still stops it`() = runTest {
         player.durationValue = null
         val deck = deck()

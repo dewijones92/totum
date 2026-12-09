@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,8 +31,10 @@ import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.targets.TargetsRepository
+import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.rowFacts
@@ -42,19 +45,31 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     val colours by targets.colours.collectAsStateWithLifecycle()
     val state = states.firstOrNull { it.target.id == id }
     val colour = TargetColours.of(colours, id).asColour()
-    if (state == null) {
-        EmptyState(
-            icon = Icons.AutoMirrored.Filled.QueueMusic,
-            headline = stringResource(R.string.target_waiting_headline, targets.targetOf(id)?.label ?: id),
-            supportingText = stringResource(R.string.target_waiting_hint),
-            modifier = modifier,
+    val showsJump = state?.let(::remoteQueueShowsJump) == true
+    LaunchedEffect(id, state != null, showsJump) {
+        Diag.log(
+            "queue",
+            "dewidebug the queue header on target $id shows the title " +
+                "[jump=$showsJump known=${state != null}]; sort, filter, shuffle, collapse, clear and " +
+                "send-to are not offered because the device's list takes only play, pause, jump and remove",
         )
+    }
+    if (state == null) {
+        Column(modifier = modifier.fillMaxWidth()) {
+            RemoteQueueHeader(onJump = null)
+            EmptyState(
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                headline = stringResource(R.string.target_waiting_headline, targets.targetOf(id)?.label ?: id),
+                supportingText = stringResource(R.string.target_waiting_hint),
+                modifier = Modifier.weight(1f),
+            )
+        }
         return
     }
     val listState = rememberLazyListState()
     val jump = rememberJumpToPlayingOnTarget(listState, state)
     Column(modifier = modifier.fillMaxWidth()) {
-        if (state.at in state.entries.indices) RemoteQueueHeader(jump)
+        RemoteQueueHeader(onJump = jump.takeIf { showsJump })
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().testTag(REMOTE_LIST_TAG)) {
             item(key = "status") { RemoteStatus(targets, state, colour) }
             if (state.entries.isEmpty()) {
@@ -67,15 +82,7 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                     )
                 }
             } else {
-                item(key = "queue-heading") {
-                    Text(
-                        stringResource(R.string.target_queue_heading, state.target.label, state.entries.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
-                            .testTag(REMOTE_QUEUE_HEADING_TAG),
-                    )
-                }
+                item(key = "queue-heading") { RemoteQueueHeading(state) }
                 itemsIndexed(state.entries, key = { index, entry -> remoteRowKey(entry, index) }) { index, entry ->
                     val previous = state.entries.getOrNull(index - 1)
                     val group = entry.groupId
@@ -99,6 +106,25 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
             }
         }
     }
+}
+
+@Composable
+private fun RemoteQueueHeading(state: TargetState) {
+    val stillToCome = state.stillToCome().size
+    LaunchedEffect(state.target.id, stillToCome, state.entries.size, state.at) {
+        Diag.log(
+            "queue",
+            "dewidebug the queue heading on target ${state.target.id} counts $stillToCome still to come " +
+                "[entries=${state.entries.size} current=${state.at}]; the player's Up next counts the same",
+        )
+    }
+    Text(
+        stringResource(R.string.target_queue_heading, state.target.label, stillToCome),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)
+            .testTag(REMOTE_QUEUE_HEADING_TAG),
+    )
 }
 
 @Composable

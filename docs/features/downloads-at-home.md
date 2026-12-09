@@ -71,6 +71,10 @@ phone now, or when you turn on the setting below. ADR 110.
   as an unmounted disk's mount point is, forgets nothing and the log says why) and its file has been missing for 2 minutes of
   reads; asking again for an item the Pi already holds as its own copy leaves that copy tracked, so deleting the job still
   deletes it; and a pointer records whether sound only was asked for.
+- **A finished job records the copy that landed as well as the one asked for** (2026-12-09, ADR 226 section 7): the Pi's store
+  keeps `audioOnly` (asked for, what a retry and the Jellyfin pointer use) and `landedAudioOnly` (what is on disk, what a
+  Downloaded state reads as); a file from before the field reads the landed copy as the asked-for one. Test:
+  `JsonDownloadStoreTest`.
 
 ## Seams
 
