@@ -136,7 +136,10 @@ card. The layout the rest of this page described is gone; the facts below are wh
   ramps the target's volume down over the fade length (Bedtime page, default 20 s, steady in how loud it sounds, never
   above the level it began at), pauses (or stops, when the last item ends), then puts the volume back after a second.
   A volume you set during the fade is followed down, never up. A target whose volume is not known is not faded and
-  still stops. Not saved with the queue: a Pi restart forgets it.
+  still stops. Not saved with the queue: a Pi restart forgets it. "After this item" still stops the deck when that item failed
+  (nothing plays after it, as promised), and the failed item stays the place so Play tries it again instead of skipping it
+  unheard (2026-12-09, ADR 225 section 11; Claude's call, for Dewi to overturn). Two sound changes a moment apart still reload
+  twice (ADR 225 section 12; [todo](../todos/coalesce-quick-sound-changes.md)).
 - **TV sound switches** are greyed, with a note, while the TV is showing a picture.
 - **A TV that is off is listed and wakes on a play.** `TOTUM_CAST_TARGETS` accepts `name=address@aa:bb:cc:dd:ee:ff`; such a
   TV shows 💤 on its chip and "💤 Off · tap to wake" in its header while it is off. Playing to it (or tapping that) sends

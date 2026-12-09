@@ -786,7 +786,7 @@ internal class TargetDeck(
             problem = null
             reportProgress(finished = true)
         }
-        if (stoppedBySleepTimer(next, title) || endedTheTreat(next, title)) return
+        if (stoppedBySleepTimer(next, title, failed) || endedTheTreat(next, title)) return
         startGuarded(next, 0, "the item that ended was followed by this one")
     }
 
@@ -800,15 +800,26 @@ internal class TargetDeck(
         return true
     }
 
-    private suspend fun stoppedBySleepTimer(next: Int, title: String?): Boolean {
-        if (queue.current?.itemId()?.let(sleep::endsWith) != true) return false
+    private suspend fun stoppedBySleepTimer(next: Int, title: String?, failed: Boolean): Boolean {
+        val itemId = queue.current?.itemId()?.takeIf(sleep::endsWith) ?: return false
         val switchOff = sleep.switchesOff()
-        if (next in queue.entries.indices) queue = queue.copy(currentIndex = next)
+        val movesOn = !failed && next in queue.entries.indices
+        val outcome = if (failed) {
+            "FAILED, so the failed item stays the place (Play tries it again) [next would have been $next]"
+        } else {
+            "finished, so the place moves on to ${if (movesOn) next else "nothing (the queue ran out)"}"
+        }
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: the sleep timer stopped the deck after \"$title\" ($itemId) which $outcome " +
+                "[switchOff=$switchOff]",
+        )
+        if (movesOn) queue = queue.copy(currentIndex = next)
         finish(
             "the sleep timer stopped it after $title",
             report = false,
             keepPlace = false,
-            ranOut = next !in queue.entries.indices,
+            ranOut = !failed && next !in queue.entries.indices,
         )
         if (switchOff && link.canSwitchOff) powerOff()
         return true

@@ -2,7 +2,7 @@
 title: Wave E robustness pack: the newest reply wins, state files are replaced whole, a deck's lock is not held across a lookup, a start that throws is a visible problem, and the crash-log server's tests run in CI
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 225. Wave E robustness pack
@@ -139,7 +139,7 @@ item at the saved place with the new sound, and one whose sound was changed and 
 - **a. A sleep timer "after this item" stops the deck when the item failed (not changed).** `stoppedBySleepTimer` does not
   look at `failed`. Whether a failed item should count as "the item ended" is a product choice, not a defect I can show
   red: stopping keeps the promise "do not keep playing after this", skipping to the next item would not. Left as is and put
-  to Dewi.
+  to Dewi; decided in section 11 (it still stops, and the failed item stays the place).
 - **b. `ended` is persisted.** After a Pi restart a deck whose queue had run out read as loaded and paused, so "After this
   one" and "End" only queued instead of starting. `save()` writes `TargetState.ranOut` (only when true) and `restore()`
   reads it back. Seen red: End after a restart played `a` again where `b` was expected.
@@ -183,10 +183,40 @@ the 720p reload the position moved at once.
   Jump back to it). It is in memory, so a Pi restart forgets it, and another item has another id. So a wrong step-down could
   not reach later items or sessions; it lasted for the rest of that item, or until its next reload. The fix is at the source,
   so no "proved false later" undo exists: moving at once after a step-down is what a real step-down looks like too.
-- Not done (🚧, the two quick sound changes coalescing into one reload): needs a short settle delay before a sound change
+- Not done (the two quick sound changes coalescing into one reload): needs a short settle delay before a sound change
   reloads, which makes every sound change take effect later and changes the contract `TargetDeckLoadingPlaceTest` pins
-  (two changes, two reloads, the second reading the first's asked-for place). A decision for Dewi; see the report.
+  (two changes, two reloads, the second reading the first's asked-for place). Decided in section 12.
 - Tests: `TargetDeckPictureStepDownTest` (3 new, seen red at the "0 steps" assertions: a load on its start place for 12 s, the
   same after a sound change, a load that moves after 12 s) and the existing second-step test now needs the start timeout;
   `PictureStallJudgeTest` (4 new). A report shows `picture judge says STARTING (...)` and, after the timeout or the first move,
   the next verdict.
+
+## 11. A sleep timer "after this item" still stops the deck when the item failed, and the failed item stays the place
+
+Item 9a above was left open. Dewi delegated the choice on 9 Dec 2026 ("decide the right behaviour"), so this is **Claude's call, for him to
+overturn**. The timer's promise is "nothing plays after this item", and someone asleep wants silence (and the TV off, when "🔌 Stop and
+switch off" is on) whether or not the last item played to its end, so **a failed last item still stops the deck**; skipping on to the next
+item would break the promise. What was wrong was what the stop did to the place: `stoppedBySleepTimer` moved the place on to the item after
+it, so Play in the morning started the following item and the one that never played was skipped without ever having been heard (an
+audiobook chapter, say). And on a failed LAST item of the queue it marked the queue as run out.
+
+Now, for a failed item, the place stays on it (`currentIndex` is not advanced and the queue is not marked run out), so Play tries it again
+from 0; the "could not play" problem is still shown; a finished item behaves exactly as before (the place moves to the next one). One
+line says which it was: `dewidebug <id>: the sleep timer stopped the deck after "<title>" which FAILED, so the failed item stays the
+place (Play tries it again)` or `... which finished, so the place moves on to <index>`. Seen red: after the failed item `deck.state().at`
+was 1 where 0 was expected (the first assertion to fail; the later ones in that test only ran after the fix). The second test, a
+failed last item that Play then retries, passed before and after: it guards the new `ranOut = !failed && ...` rule rather than
+proving a bug.
+
+Not changed: an earlier failed item of a timer's group is skipped as any failed item is (the stop is only at the timer's last item), and
+the fade, the volume put-back and "switch off" are the same for a failed item as for a finished one.
+
+## 12. Two quick sound changes are not coalesced
+
+Dewi's condition (9 Dec 2026): coalesce only if a 300 to 500 ms settle is clean and testable on a virtual clock. It is not: the deck's tests
+that change sound (18 calls in 7 classes) are all `runBlocking` on the real clock and assert the reload straight after the control,
+`TargetDeckLoadingPlaceTest` pins "two changes, two reloads", a pending reload would be a third waiting state (beside `pending` and
+`resolving`) for Pause, Stop, Next, Jump, Remove, Seek, a natural end, a lost link and a restore to each cancel or keep, and every single
+sound change would take effect 300 to 500 ms later to save one reload on a rare double tap, whose harm (the wrong 720p step-down) section
+10 already fixed. Skipped, with the cheaper option (the phone's sound tile sends one control for two taps inside about 400 ms) written
+in [`docs/todos/coalesce-quick-sound-changes.md`](../todos/coalesce-quick-sound-changes.md).
