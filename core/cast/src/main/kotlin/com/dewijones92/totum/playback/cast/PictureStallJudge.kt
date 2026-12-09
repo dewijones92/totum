@@ -144,7 +144,12 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
             clearWindow()
             return Verdict(kind, 0L, why, windowNote = "window reset: $why")
         }
-        starvedDecoder(sample)?.let { return it }
+        if (!gaveUp && !gaveUpOnDrops) {
+            starvedDecoder(sample)?.let {
+                lastStepWasDrops = true
+                return it
+            }
+        }
         val started = pause
         if (started == null) {
             pause = Pause(sample.atMs, sample.rendered, sample.droppedLate, sample.skipped)
@@ -160,15 +165,6 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         if (bufferedMs <= BUFFERING_RESET_MS) return Verdict(kind, 0L, why)
         clearWindow()
         return Verdict(kind, 0L, why, windowNote = capNote(bufferedMs))
-    }
-
-    private fun starvedDecoder(sample: Sample): Verdict? {
-        if (gaveUp || gaveUpOnDrops || sample.rendered == null) return null
-        if (BufferingCause.of(sample.aheadMs) != BufferingCause.Culprit.DECODER) return null
-        lastStepWasDrops = true
-        val why = "${BufferingCause.describe(sample.aheadMs)} " +
-            "(rendered=${sample.rendered} droppedLate=${sample.droppedLate ?: "n/a"} while the sound froze)"
-        return Verdict(Kind.STEP_DOWN, 0L, why, decoder = true)
     }
 
     private fun resumeFromPause(sample: Sample): String? {
@@ -328,6 +324,14 @@ private fun blockedBy(sample: PictureStallJudge.Sample): Pair<PictureStallJudge.
     sample.buffering -> PictureStallJudge.Kind.BUFFERING to "buffering, so nothing is expected to draw"
     !sample.playing -> PictureStallJudge.Kind.NOT_PLAYING to "not playing, so nothing is expected to draw"
     else -> null
+}
+
+private fun starvedDecoder(sample: PictureStallJudge.Sample): PictureStallJudge.Verdict? {
+    if (sample.rendered == null) return null
+    if (BufferingCause.of(sample.aheadMs) != BufferingCause.Culprit.DECODER) return null
+    val why = "${BufferingCause.describe(sample.aheadMs)} " +
+        "(rendered=${sample.rendered} droppedLate=${sample.droppedLate ?: "n/a"} while the sound froze)"
+    return PictureStallJudge.Verdict(PictureStallJudge.Kind.STEP_DOWN, 0L, why, decoder = true)
 }
 
 private fun describe(sample: PictureStallJudge.Sample): String =
