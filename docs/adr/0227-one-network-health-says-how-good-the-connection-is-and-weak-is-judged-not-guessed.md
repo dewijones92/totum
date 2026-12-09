@@ -1,0 +1,86 @@
+---
+title: One network health says how good the connection is, and weak is judged, not guessed
+kind: adr
+status: accepted
+updated: 2026-12-08
+---
+
+# 227. One network health says how good the connection is, and weak is judged, not guessed
+
+- Status: Accepted
+- Date: 2026-12-08
+- Amends: [ADR 212](0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md)
+  (the connectivity seam it made), [ADR 204](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md)
+  (the picture ladder the stall rescue steps down), [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)
+  (the departure verdict)
+
+## Context
+
+Wave E, 8 Dec 2026, the theme "life on a bad connection". After the train of 3 Dec (ADR 212) the app knew two things
+about a connection: online or not (`Connectivity`, ADR 212) and metered or not. A connection that is up but poor, which
+is most of a train journey, looked identical to a good one, so every feature that should behave differently on it
+(the picture height a rescue asks for, how many downloads run at once, what a failed stream says) had nothing to ask.
+
+Several places also asked the system directly ("is the network ok / metered"): `NetworkStatus.isMetered()` /
+`isOnline()` called from `AppContainer` (nine places), `TripWiring`, `TotumApplication` and the diagnostics snapshot.
+
+## Decision
+
+- **One seam, `NetworkHealth` (`:core:data`, `data.network`).** `now()` answers a `LinkHealth(quality, metered)` with
+  `quality` one of `GOOD`, `WEAK`, `NONE`; `changes()` is the same as a flow (distinct, and it re-judges every 15 s so a
+  link that recovers by itself is noticed); `noteTrouble(LinkTrouble)` is how a caller reports evidence. Pure JVM;
+  `NetworkHealth.ALWAYS_GOOD` is the default every test double and the `AppContainer` interface fall back to.
+- **It wraps the existing seam, it does not sit beside it.** `JudgedNetworkHealth` takes the existing `Connectivity`
+  (ADR 212: `NetworkConnectivity` over `NetworkStatus`) and adds only the judgement. `NetworkStatus` gained one
+  method, `downstreamKbps()` (the active network's `linkDownstreamBandwidthKbps`, `null` when the system says 0 or
+  nothing).
+- **`NONE` is the raw "no validated connection" answer and is never delayed.**
+- **`WEAK` is judged from evidence the app already has, held by hysteresis** (`LinkJudge`):
+  - enter `WEAK` when the link's own bandwidth estimate is **under 1500 kbps**, or when **two troubles** were noted in
+    the last **120 s** (a trouble is a lost connection the judge saw itself, a stream the recovery could not reach, a
+    playback stall, a download that failed on the network);
+  - leave `WEAK` only when the estimate is **over 2500 kbps** (a wider band than the entry, so a link wobbling around one
+    number does not flap) **and** no trouble has been seen for **60 s**;
+  - an unknown estimate (the system reports 0 or nothing) is evidence of nothing: it neither enters nor holds `WEAK`.
+- **Every verdict change is logged with its inputs and the reason**: `dewidebug network health GOOD -> WEAK: [online=true
+  metered=true linkKbps=900 troubles=0 held=GOOD at=…]`, and every noted trouble is logged. A steady link logs nothing.
+  The diagnostics snapshot carries `network.health`.
+- **Straight swaps go through the seam**: the metered reads in `AppContainer` (preload, auto-download, listening mode,
+  picture cap, trip, length backfill, torrent warm-up), `isOffline`, `offlineChanges`, the held-progress edge sampler,
+  `TripWiring`, `TotumApplication` and the diagnostics `network.metered`. Not swapped, on purpose: `awaitOnline`
+  (a callback wait, not a read), `PlaybackService.activeNetworkIsMetered` (the service's own low-level read, which
+  `NetworkStatus` itself calls), and the Wi-Fi/transport probes (`CastHost`, `ScreenReadyNotice`,
+  `AndroidNearbyScanner`), which ask which kind of link and not how good it is.
+
+- **Evidence goes in through `noteTrouble`**: `StreamRecovery` reports an unreachable stream, `StallWatchdog` a stall it
+  rescues, `DownloadRetryLoop` a network failure that happened with a connection, and the judge sees a lost connection
+  itself. A refused stream (403) and a decoder that cannot keep up are not
+  link trouble and are never reported.
+
+- **A held stream says so, through the one progress strip.** When `StreamRecovery` meets an unreachable stream and the
+  health says `NONE`, the wait for the network is wrapped in an `OperationKind.HOLD_PLACE` task (`holdThePlace`, wired
+  by `Operations?.holdingThePlace`): "⏸️ Lost the connection: holding your place at 12:34, resuming when it's back", a
+  result toast "▶️ The connection is back: resuming at 12:34" when it ends, and Cancel, which stops the wait and leaves
+  playback stopped where it was (`recover` returns without a replay). It runs in its own child coroutine, so Cancel
+  cannot cancel the failure collector. There is one place a phone player's stream fails (`Media3PlaybackController.
+  streamFailures`, every video and every sound), so every phone player shows it the same way; Pi targets play on the Pi
+  and have no stream recovery of the phone's to report.
+- **Trip mode's departure verdict is a notification built from the same plan** (amends
+  [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)): at the departure time `TripMode`
+  works out `TripVerdict` (wanted, on the phone, still to come, skipped with the reason, low space) from `planTrip` and
+  hands it to `TripNotice`, one notification on the downloads channel. Stopping by hand or from the strip says nothing,
+  and neither does an empty queue.
+
+## Consequences
+
+- **Features read one answer.** Wave E builds on it: the stall rescue steps the picture down on `WEAK` (amends
+  [ADR 204](0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md)), the download
+  manager runs fewer at once on `WEAK` and goes back up on `GOOD`, and a held stream reports through the progress
+  strip. Each of those amends its own ADR and links here.
+- **The numbers are a first judgement, not a measurement.** 1500 / 2500 kbps and 2 troubles in 120 s are chosen so a
+  train link the app has already failed twice on reads as weak and a steady 4G link does not; they are constants in
+  `LinkJudge`, covered by tests, and the log line carries what they were judged from so the next report can move them.
+- **A link-estimate of 0 or missing is "unknown", never "weak"**: some radios never report one, and judging them weak
+  would slow every download on those phones.
+- At Dewi's scale (about 509 downloads, 5,857 queued items) the seam adds one cheap read per ask and one re-judge per
+  15 s while a collector is subscribed; nothing is started or fetched by asking.

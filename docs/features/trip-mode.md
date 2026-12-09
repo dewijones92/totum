@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-11-07
+updated: 2026-12-09
 ---
 
 # 🧳 Trip mode
@@ -32,7 +32,10 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
   Copy now on the item still copies it), or anything when under 2 GB is free. A cancelled item is left out of the
   fetch, the queued Pi copy and the other Pi files alike, and `trip: not fetching "<title>": you cancelled its download`
   says so once.
-- It ends at the departure time. There is no notification; the tile shows readiness while the app is open.
+- It ends at the departure time, and says how it went (9 December 2026, [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)
+  amended): one notification, "🧳 Ready to go: all 12 items are on the phone", or "⚠️ Not all ready: 9 of 12 are on the phone"
+  with how many are still to come and up to three items that were not fetched, each with its reason. Stopping the trip, or
+  cancelling its batch in the strip, says nothing; neither does an empty queue.
 
 ## Seams
 
@@ -55,7 +58,8 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 
 - Not run on a phone. First checks: arm with a queue of mixed groups on Wi-Fi, switch to mobile data and back, kill the
   app and see the 15-minute job carry on, and arm with a Pi that has finished files.
-- No notification at departure ("✅ ready"); the tile is the only readout.
+- The departure verdict is seen by the app while it is open or by the 15-minute job, which needs Wi-Fi: a phone that was
+  off Wi-Fi with the app closed across the departure time gets no verdict. Not run on a phone.
 - The hour and count choices, the 2 GB reserve and two attempts per item are the builder's calls. The two attempts apply
   to fetches, Pi copies and other Pi files alike, and are saved with the trip, so a restart does not reset them.
 
@@ -65,4 +69,6 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 `EpisodeDownloads.fetchBatch` (some failed ends done but partial, all failed ends nothing, the quality passed to every
 item, tracked as a download batch).
 
-Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi; no departure notification yet.
+`TripVerdictTest` and three `TripModeTest` cases cover the departure verdict (9 December 2026).
+
+Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.

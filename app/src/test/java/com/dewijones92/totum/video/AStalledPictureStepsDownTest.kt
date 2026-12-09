@@ -3,6 +3,7 @@ package com.dewijones92.totum.video
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.DecodeLimits
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PictureCeiling
@@ -25,6 +26,10 @@ class AStalledPictureStepsDownTest {
     private val playback = FakePlaybackController()
     private val choices = StreamChoices(deviceLanguages = { listOf("en") })
 
+    private var speed = 1f
+    private val learned = mutableListOf<String>()
+    private val decodeLimits = DecodeLimits()
+
     private fun launcher(maxHeight: Int = Int.MAX_VALUE) = VideoPlaybackLauncher(
         resolver = VideoResolver(
             LadderEngine(),
@@ -36,6 +41,10 @@ class AStalledPictureStepsDownTest {
         playHistory = InMemoryPlayHistoryStore(),
         preferredMaxHeight = { maxHeight },
         choices = choices,
+        playbackSpeed = { speed },
+        decodeLimits = decodeLimits,
+        onDecodeLimitsLearned = { learned += it.export() },
+        clockMs = { NOW_MS },
     )
 
     private fun playedRung(): String? = playback.lastItem?.mediaUrl?.value?.substringAfterLast("/")
@@ -149,6 +158,58 @@ class AStalledPictureStepsDownTest {
         assertEquals("1080p60", playedRung())
     }
 
+    @Test
+    fun `a decoder that starved at double speed makes the next video at double speed open lower`() = runTest {
+        speed = 2f
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        assertEquals("1080p60", playedRung())
+
+        launcher.stepPictureDown(FIRST, IDLE_MS, WHY, decoderSpeed = 2f)
+        launcher.play(listing(SECOND), watch(SECOND))
+
+        assertEquals("the device is not trusted with 1080p60 at 2x again", "1080p30", playedRung())
+        assertEquals("and the lesson was handed on to be stored", 1, learned.size)
+    }
+
+    @Test
+    fun `the same device is still trusted with the full picture at normal speed`() = runTest {
+        speed = 2f
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        launcher.stepPictureDown(FIRST, IDLE_MS, WHY, decoderSpeed = 2f)
+
+        speed = 1f
+        launcher.play(listing(SECOND), watch(SECOND))
+
+        assertEquals("1080p60", playedRung())
+    }
+
+    @Test
+    fun `a step for a weak network teaches the device nothing`() = runTest {
+        speed = 2f
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+
+        launcher.stepPictureDown(FIRST, IDLE_MS, WHY)
+        launcher.play(listing(SECOND), watch(SECOND))
+
+        assertEquals("1080p60", playedRung())
+        assertEquals(emptyList<String>(), learned)
+    }
+
+    @Test
+    fun `a rung the device refused is not offered back by a hand pick`() = runTest {
+        speed = 2f
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        launcher.stepPictureDown(FIRST, IDLE_MS, WHY, decoderSpeed = 2f)
+
+        launcher.selectQuality("1080")
+
+        assertEquals("a hand pick is the viewer's call", "1080p60", playedRung())
+    }
+
     private class LadderEngine : YtDlpEngine by FakeYtDlpEngine() {
         override suspend fun extract(url: HttpUrl): ExtractionResult {
             val id = url.value.substringAfterLast('=')
@@ -185,6 +246,7 @@ class AStalledPictureStepsDownTest {
         const val FIRST = "aaa"
         const val SECOND = "bbb"
         const val IDLE_MS = 10_000L
+        const val NOW_MS = 1_000_000L
         const val WHY = "test"
         const val STEPS_TO_THE_BOTTOM = 3
 

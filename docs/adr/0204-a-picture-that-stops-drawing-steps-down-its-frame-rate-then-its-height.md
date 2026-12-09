@@ -221,3 +221,34 @@ failed item still queued keeps its "couldn't play" problem. A problem with no it
 wake) is a target problem and stays until its own rule clears it. Neither the player's note nor the deck's `problem` field is
 changed, so nothing can go stale by a path nobody thought of. Each hidden problem is logged once per change
 (`dewidebug <target>: not showing …`). Tested at deck level by `TargetDeckStaleProblemTest`, 4 of 7 seen red first.
+
+## Amendment, 8 December 2026: a failed stream on a weak link steps one height down before it gives up the picture ([ADR 227](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md))
+
+`StreamRecovery`'s ladder, once the retries are spent, was: the copy on the disk, SABR, the sound without the picture, move
+on. A video whose stream kept failing on a poor connection went to sound-only without ever trying a smaller picture.
+A new rung sits after the disk and before SABR: when `NetworkHealth` says `WEAK` and the item is a video with a lower
+height on offer, recovery replays the same video one **height** lower from the position it failed at
+(`VideoPlaybackLauncher.stepOneHeightDown`, through the same `PictureLadder.stepDown` and the same per-video
+`pictureCeilings` as this ADR's stall step, with `heightOnly = true` so the frame-rate rung is skipped: a weak link needs
+fewer bytes, and a 30 fps picture is not much fewer). It is tried **once per stuck point** (its own flag, not the rescue
+counter, so SABR and the sound stay reachable and the ladder still ends at `moveOn`), never on a good link, and the
+decision and its inputs are logged (`dewidebug link is WEAK: stepped … [reason= spent= rescues=]`, or why it did not).
+The network cap and the height picked by hand are untouched, as above.
+Tested by `AWeakLinkStepsThePictureDownBeforeTheSoundTest` (4 of 6 seen red on their assertions before the rung existed:
+the rung order disk, step down, SABR, sound; the place kept; once per stuck point; a refusal is not reported to the health,
+an unreachable stream is) and `PictureCeilingTest` (`heightOnly`).
+
+## Amendment, 8 December 2026: buffering with plenty loaded is the decoder, and the device remembers what it could not decode
+
+A 2160p60 AV1 video at 2x on a Pixel 7 froze the sound repeatedly while 46 s was already buffered. The judge needs a 10 s
+window and each buffering pause paused that window, so it took about 25 s of freezes to step down. Now `BufferingCause`
+reads how much is loaded ahead when playback goes BUFFERING: 10 s or more is the decoder, under 1 s is the network. A
+decoder-caused pause is picture-stall evidence at once, with no window to wait for, once per stuck point and not again after
+the judge has given up. The step is the one this ADR already defines, shared with the weak-network rung above (one step-down
+path, two causes); the buffering line in the report names the cause. A decoder-caused step also records what the device
+could not do: `DecodeLimits` keeps codec family, height, frame rate and speed band, a rung is refused when it is at least as
+demanding as one that starved, in the same family, at the same speed band or a slower one (a failure at 1x refuses 2x, a
+failure at 2x says nothing about 1x), entries last 30 days and are stored by `SharedPrefsDecodeLimits`. The starting rung
+for the next video is the per-video ceiling tightened by those limits (`PictureCeiling.tighter`); a height picked by hand
+bypasses them. A decoder cause is never reported to `NetworkHealth` (ADR 227): it says nothing about the link.
+Tested by `PictureStallJudgeTest`, `DecodeLimitsTest`, `PictureStallStepperTest` and `AStalledPictureStepsDownTest`.

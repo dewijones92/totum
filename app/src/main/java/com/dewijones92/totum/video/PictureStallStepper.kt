@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 
 class PictureStallStepper(
     private val scope: CoroutineScope,
-    private val stepDown: (mediaId: String, idleMs: Long, why: String) -> PictureRung?,
+    private val stepDown: (mediaId: String, idleMs: Long, why: String, decoderSpeed: Float?) -> PictureRung?,
     private val announce: (PictureRung) -> Unit,
     private val handled: (stepped: Boolean) -> Unit,
 ) {
@@ -20,9 +20,10 @@ class PictureStallStepper(
     fun onStall(stall: PictureStall) {
         Diag.log(
             "playback",
-            "dewidebug picture stall reported for ${stall.mediaId} after ${stall.idleMs}ms: ${stall.why}",
+            "dewidebug picture stall reported for ${stall.mediaId} after ${stall.idleMs}ms: ${stall.why} " +
+                "[cause=${if (stall.decoderSpeed != null) "decoder at ${stall.decoderSpeed}x" else "not the decoder"}]",
         )
-        val now = stepDown(stall.mediaId, stall.idleMs, stall.why)
+        val now = stepDown(stall.mediaId, stall.idleMs, stall.why, stall.decoderSpeed)
         if (now != null) announce(now)
         handled(now != null)
     }

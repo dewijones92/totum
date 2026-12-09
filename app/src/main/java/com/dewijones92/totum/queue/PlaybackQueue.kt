@@ -1448,6 +1448,33 @@ class PlaybackQueue(
         return rescued
     }
 
+    suspend fun playCurrentOneHeightLower(positionMs: Long): Boolean {
+        val id = playingNow?.item?.id ?: return false
+        return rescueIntent.keeping(id, "step-down rescue") { playCurrentOneHeightLowerNow(positionMs) }
+    }
+
+    private fun playCurrentOneHeightLowerNow(positionMs: Long): Boolean {
+        val item = playingNow ?: return false
+        val handle = item.handle
+        if (handle !is PlayHandle.Video) {
+            Diag.log(
+                "playback",
+                "no step-down rescue for ${item.item.id.value}: a ${handle.pillar} item has no picture ladder",
+            )
+            return false
+        }
+        val rung = launcher.stepOneHeightDown(item.item.id.value, positionMs, "weak link after a failed stream")
+        Diag.log(
+            "playback",
+            if (rung != null) {
+                "dewidebug stepped ${item.item.id.value} down to ${rung.text}, keeping the place at ${positionMs}ms"
+            } else {
+                "dewidebug no lower height to step ${item.item.id.value} to"
+            },
+        )
+        return rung != null
+    }
+
     suspend fun playCurrentWithoutItsStream(positionMs: Long): Boolean {
         val id = playingNow?.item?.id ?: return false
         return rescueIntent.keeping(id, "rescue from the disk") { playCurrentWithoutItsStreamNow(positionMs) }

@@ -2,7 +2,7 @@
 title: A bad network pauses a download and never fails it, and one retry brain keeps the bytes
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 212. A bad network pauses a download and never fails it, and one retry brain keeps the bytes
@@ -166,3 +166,15 @@ failure, out of space, and when stale), `DownloadFailureCauseTest`, `StrandedDow
 `AFailedDownloadIsTriedAgainTest` and `QueueAutoDownloaderTest` (the auto-downloader no longer retries),
 `DownloadNoticeTrackerTest`, `TransferTest` and the androidTest `TransferTextTest` (the phase words), `totum_ytdlp_test.py`
 (`BadLinkDownloadOptionsTest`).
+
+## Amendment, 8 December 2026: fewer downloads at once on a weak link ([ADR 227](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md))
+
+The four-at-once cap is no longer a constant. `DownloadRetryLoop` holds its slots in `AdjustableSlots`, a first-come
+first-served limiter whose limit `DefaultDownloadManager` follows from `NetworkHealth`: four on a good link, two while the
+link is `WEAK` (`DOWNLOADS_AT_ONCE_GOOD`, `DOWNLOADS_AT_ONCE_WEAK`), back to four when it recovers. Parallel downloads
+share one weak link's bytes, so each crawls and times out; two finish. Lowering the limit **never stops a download that is
+running**: the ones in flight carry on and only the next waits, so a flapping link cannot churn work. A waiting download
+that is cancelled gives nothing away. Every change is logged (`dewidebug downloads at once 4 -> 2: the link is WEAK
+[running= metered=]`) and the *waiting for a free slot* line now says the limit and the link in force. A network failure
+that happens **with** a connection is reported to the health (`DOWNLOAD_NETWORK_FAILURE`), one with no connection is not,
+because that is `NONE`, not weak. Tested by `AdjustableSlotsTest` and `ADownloadOnAWeakLinkTakesFewerAtOnceTest`.

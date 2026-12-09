@@ -780,7 +780,7 @@ public class PlaybackService : MediaSessionService() {
     private val pictureWatch = PictureWatch({ player }, { currentPlayer }, onStall = ::askTheAppToStepThePictureDown)
 
     @UnstableApi
-    private fun askTheAppToStepThePictureDown(mediaId: String, idleMs: Long, why: String) {
+    private fun askTheAppToStepThePictureDown(mediaId: String, idleMs: Long, why: String, decoderSpeed: Float?) {
         val session = mediaSession ?: return
         val apps = session.connectedControllers.filter {
             it.packageName == packageName && !session.isMediaNotificationController(it)
@@ -791,12 +791,14 @@ public class PlaybackService : MediaSessionService() {
                 "to send a lower picture ($why)",
         )
         if (apps.isEmpty()) pictureWatch.handled(stepped = false)
+        val extras = bundleOf(
+            EXTRA_PICTURE_MEDIA_ID to mediaId,
+            EXTRA_PICTURE_IDLE_MS to idleMs,
+            EXTRA_PICTURE_WHY to why
+        )
+        decoderSpeed?.let { extras.putFloat(EXTRA_PICTURE_DECODER_SPEED, it) }
         apps.forEach {
-            session.sendCustomCommand(
-                it,
-                SessionCommand(ACTION_PICTURE_STALLED, Bundle.EMPTY),
-                bundleOf(EXTRA_PICTURE_MEDIA_ID to mediaId, EXTRA_PICTURE_IDLE_MS to idleMs, EXTRA_PICTURE_WHY to why),
-            )
+            session.sendCustomCommand(it, SessionCommand(ACTION_PICTURE_STALLED, Bundle.EMPTY), extras)
         }
     }
 
@@ -949,6 +951,7 @@ internal const val ACTION_PICTURE_HANDLED: String = "com.dewijones92.totum.PICTU
 internal const val EXTRA_PICTURE_MEDIA_ID: String = "picture_media_id"
 internal const val EXTRA_PICTURE_IDLE_MS: String = "picture_idle_ms"
 internal const val EXTRA_PICTURE_WHY: String = "picture_why"
+internal const val EXTRA_PICTURE_DECODER_SPEED: String = "picture_decoder_speed"
 internal const val EXTRA_PICTURE_STEPPED: String = "picture_stepped"
 private const val SCREEN_PREFS = "totum_screen"
 internal const val ACTION_SILENCE_MODE: String = "com.dewijones92.totum.SILENCE_MODE"

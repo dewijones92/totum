@@ -199,6 +199,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
     OperationKind.IMPORT_PHOTOS -> stringResource(R.string.ops_import_photos, operation.subject)
     OperationKind.START_TARGET_APP -> stringResource(R.string.ops_start_target_app, operation.subject)
     OperationKind.TREAT -> stringResource(R.string.ops_treat, operation.subject)
+    OperationKind.HOLD_PLACE -> stringResource(R.string.ops_hold_place, operation.subject)
 }
 
 @Composable
@@ -266,6 +267,7 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
     is OperationEnd.Cancelled -> context.getString(
         when {
             ended.kind == OperationKind.TREAT -> R.string.ops_treat_stopped
+            ended.kind == OperationKind.HOLD_PLACE -> R.string.ops_hold_place_stopped
             end.playing -> R.string.ops_cancelled_playing
             else -> R.string.ops_cancelled
         },
@@ -273,6 +275,7 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
     )
 }
 
+@Suppress("CyclomaticComplexMethod")
 private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.SHUFFLE_ARTIST, OperationKind.SHUFFLE_SOURCES, OperationKind.OPEN_PAGE, OperationKind.TASK ->
         if (partial) R.plurals.ops_done_partial else R.plurals.ops_done
@@ -286,6 +289,7 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.IMPORT_PHOTOS -> R.plurals.ops_import_photos_done
     OperationKind.START_TARGET_APP -> R.plurals.ops_start_app_done
     OperationKind.TREAT -> R.plurals.ops_treat_done
+    OperationKind.HOLD_PLACE -> R.plurals.ops_hold_place_done
 }
 
 private const val SHOW_AFTER_MS = 1_000L

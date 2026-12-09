@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-08-20
+updated: 2026-12-08
 ---
 
 # Making video actually play
@@ -506,3 +506,42 @@ and nothing else. See [../todos/sabr-stops-at-one-megabyte.md](../todos/sabr-sto
 [../todos/sabr-as-a-chunk-source.md](../todos/sabr-as-a-chunk-source.md), which deletes this byte
 machinery outright. They were landed first on purpose: step 5 of that plan must not be the thing that
 fixes them, or no test ever saw them fail.
+
+## Network health: a weak link is told apart from a good one (8 Dec 2026, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md))
+
+`NetworkHealth` (`:core:data`) is the one answer to "how good is the connection right now": `GOOD`, `WEAK` or `NONE`, plus
+metered. `NONE` is the raw "no validated connection". `WEAK` is judged by `LinkJudge` from the link's own bandwidth estimate
+(under 1500 kbps) or two troubles in 120 s (a lost connection, an unreachable stream, a playback stall, a download that
+failed on the network), and released only above 2500 kbps after 60 s without a trouble, so it does not flap. An estimate
+the system does not report counts for nothing. Each change is logged as `dewidebug network health GOOD -> WEAK: [online=
+metered= linkKbps= troubles= held= at=]`, and the diagnostics report carries `network.health`. The rescue, the downloader and
+the stream message below read it; nothing else decides "weak".
+
+**The rescue steps one height down on a weak link.** The ladder after the retries is now: the copy on the disk, **one height
+lower (WEAK link, video, a lower height on offer; once per stuck point)**, SABR, the sound without the picture, move on.
+It replays from the failed position at the next lower height (`PlaybackQueue.playCurrentOneHeightLower` ->
+`VideoPlaybackLauncher.stepOneHeightDown`, the same ladder and per-video ceiling as the picture-stall step of ADR 204, minus its
+frame-rate rung). `StreamRecovery` reports an unreachable stream, and `StallWatchdog` a stall it rescues, to the health as
+evidence; a 403 is not reported, it says nothing about the link. Log: `dewidebug link is WEAK: stepped <id> down one height and
+kept the place at <ms> [reason= spent= rescues=]`.
+
+**A buffering freeze with plenty loaded is the decoder, and the device remembers it.** Media3 goes BUFFERING when the
+decoder cannot keep up even with the bytes already in hand, and the sound freezes with it. When 10 s or more is loaded ahead
+(`BufferingCause`: under 1 s ahead is the network, in between is unclear) the picture judge counts the pause as stall evidence
+and steps down at once instead of pausing its window; the buffering line in the report now says
+`[cause=the decoder, not the network (46 s loaded ahead)]` or the network's. The step is the same one a network cause takes
+(`VideoPlaybackLauncher.stepDown`); a decoder-caused step also records a `DecodeLimits` entry for the codec family, rung and
+speed band, kept 30 days in `SharedPrefsDecodeLimits`. The next video's starting rung is the per-video ceiling tightened by
+those limits (`dewidebug device decode limit learned ...`, and `deviceLimits=` on every `whyThisQuality` line), so a 2160p60
+AV1 that starved at 2x is not started at 2x again, while 1x is unaffected: playing faster halves the decoder's headroom, so a
+failure at 1x also refuses 2x and a failure at 2x says nothing about 1x. A height picked by hand bypasses the limits. A
+decoder cause is never reported to `NetworkHealth`.
+
+**A stream that lost its connection says so (9 December 2026, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md)).**
+The place was already kept (`StreamRecovery` waits for the network and resumes at the failed position); now the wait shows
+on the progress strip as "⏸️ Lost the connection: holding your place at 12:34, resuming when it's back", with Cancel, and a
+toast "▶️ The connection is back: resuming at 12:34" when it ends. Cancel stops the wait and leaves playback stopped where it
+was. It appears only when there is no connection (a failure with one already there has no wait to show), after the strip's
+one-second grace. Phone video and sound share this path; the Pi's targets have none of their own to report. Log lines:
+`dewidebug stream unreachable at …ms — waiting for a network [connected= shown=]` and `dewidebug the wait … was stopped from
+the strip`. Tested by `AStreamThatLostItsConnectionSaysSoTest` and `HoldingThePlaceShowsOnTheStripTest`.

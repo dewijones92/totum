@@ -40,6 +40,12 @@ class NetworkStatus(private val context: Context) {
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
+    fun downstreamKbps(): Int? {
+        val cm = context.getSystemService<ConnectivityManager>() ?: return null
+        val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return null
+        return caps.linkDownstreamBandwidthKbps.takeIf { it > 0 }
+    }
+
     /**
      * Suspends until there is a validated connection, returning at once when there already
      * is one.

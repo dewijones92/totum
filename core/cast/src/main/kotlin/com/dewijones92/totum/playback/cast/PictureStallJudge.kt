@@ -14,6 +14,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         val rendered: Int? = null,
         val droppedLate: Int? = null,
         val skipped: Int? = null,
+        val aheadMs: Long? = null,
     )
 
     public enum class Kind {
@@ -34,6 +35,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         public val why: String,
         public val dropRatio: Double? = null,
         public val windowNote: String? = null,
+        public val decoder: Boolean = false,
     ) {
         public val stepDown: Boolean get() = kind == Kind.STEP_DOWN
     }
@@ -142,6 +144,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
             clearWindow()
             return Verdict(kind, 0L, why, windowNote = "window reset: $why")
         }
+        starvedDecoder(sample)?.let { return it }
         val started = pause
         if (started == null) {
             pause = Pause(sample.atMs, sample.rendered, sample.droppedLate, sample.skipped)
@@ -157,6 +160,15 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         if (bufferedMs <= BUFFERING_RESET_MS) return Verdict(kind, 0L, why)
         clearWindow()
         return Verdict(kind, 0L, why, windowNote = capNote(bufferedMs))
+    }
+
+    private fun starvedDecoder(sample: Sample): Verdict? {
+        if (gaveUp || gaveUpOnDrops || sample.rendered == null) return null
+        if (BufferingCause.of(sample.aheadMs) != BufferingCause.Culprit.DECODER) return null
+        lastStepWasDrops = true
+        val why = "${BufferingCause.describe(sample.aheadMs)} " +
+            "(rendered=${sample.rendered} droppedLate=${sample.droppedLate ?: "n/a"} while the sound froze)"
+        return Verdict(Kind.STEP_DOWN, 0L, why, decoder = true)
     }
 
     private fun resumeFromPause(sample: Sample): String? {
@@ -239,10 +251,11 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
                     window.elapsedMs,
                     "frames draw but the decoder drops ${window.percent}% of them while sound plays " +
                         "(${window.summary})",
+                    decoder = true,
                 )
             }
         }
-        return Verdict(verdict.kind, verdict.idleMs, verdict.why, window.ratio)
+        return Verdict(verdict.kind, verdict.idleMs, verdict.why, window.ratio, decoder = verdict.decoder)
     }
 
     private fun judgeFrames(sample: Sample): Verdict {
@@ -260,7 +273,12 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
             idle < windowMs -> Verdict(Kind.WAITING, idle, "no frame yet, window ${windowMs}ms ($summary)")
             droppedSince != null && droppedSince <= 0 ->
                 Verdict(Kind.NOTHING_TO_DRAW, idle, "no frames and none dropped either, so nothing to draw ($summary)")
-            else -> Verdict(Kind.STEP_DOWN, idle, "sound plays but no frame drawn while the decoder drops ($summary)")
+            else -> Verdict(
+                Kind.STEP_DOWN,
+                idle,
+                "sound plays but no frame drawn while the decoder drops ($summary)",
+                decoder = true,
+            )
         }
     }
 
@@ -322,4 +340,4 @@ private fun capNote(bufferedMs: Long): String =
 private fun countedSince(now: Int?, then: Int?): Int = if (now == null || then == null) 0 else now - then
 
 private fun PictureStallJudge.Verdict.noted(note: String?): PictureStallJudge.Verdict =
-    if (note == null) this else PictureStallJudge.Verdict(kind, idleMs, why, dropRatio, note)
+    if (note == null) this else PictureStallJudge.Verdict(kind, idleMs, why, dropRatio, note, decoder)

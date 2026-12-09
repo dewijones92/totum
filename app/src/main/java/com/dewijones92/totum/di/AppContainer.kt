@@ -76,6 +76,9 @@ import com.dewijones92.totum.data.importexport.SubscriptionImportParser
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.net.TimedCacheFetcher
+import com.dewijones92.totum.data.network.JudgedNetworkHealth
+import com.dewijones92.totum.data.network.LinkTrouble
+import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.data.notforme.FileNotForMeStore
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.phone.google.GooglePhotosConfig
@@ -408,6 +411,7 @@ import com.dewijones92.totum.video.PlayedStateRepair
 import com.dewijones92.totum.video.ProgressOutboxDrain
 import com.dewijones92.totum.video.ReadyAhead
 import com.dewijones92.totum.video.ResolveHandOver
+import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
@@ -513,6 +517,9 @@ interface AppContainer {
     fun isOffline(): Boolean
 
     val offlineChanges: Flow<Boolean>
+
+    /** How good the connection is right now: the one answer to "is the network ok / metered / weak". */
+    val networkHealth: NetworkHealth get() = NetworkHealth.ALWAYS_GOOD
 
     /** Recent search queries, offered again in the search screen's idle state. */
     val searchHistoryStore: SearchHistoryStore
@@ -1081,7 +1088,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             words = ContextTargetWords(context),
             sleepFade = { bedtime.fade },
             playOn = PrefsPlayOn(context),
-            unmetered = { !networkStatus.isMetered() },
+            unmetered = { !networkHealth.now().metered },
             resumePointMs = ::resumePointFor,
             handOver = resolveHandOver::offer,
             phoneFiles = HomeWifiPhoneFiles(controller = playbackController),
@@ -1161,7 +1168,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             phone = PhoneSide(
                 youTubeTokens = { SharedPrefsTokenStore(context).load() },
                 decoders = { PlatformVideoCodecSupport().snapshot() },
-                unmetered = { !networkStatus.isMetered() },
+                unmetered = { !networkHealth.now().metered },
                 copyOnWifi = { appPreferences.settings.value.copyHomeOnWifi },
                 kept = PrefsKeptAtHome(context),
                 moving = PrefsKeptAtHome(context, "totum_moving_home"),
@@ -1313,14 +1320,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         longOnesOf(
             this,
             context.filesDir,
-            unmetered = { !networkStatus.isMetered() },
+            unmetered = { !networkHealth.now().metered },
             playStates = { playStatesNow.value },
             lengths = lengthBackfill.lengths,
         )
     }
 
     override val lengthBackfill: LengthBackfill by lazy {
-        lengthBackfillOf(this, context.filesDir, unmetered = { !networkStatus.isMetered() }, scope = applicationScope)
+        lengthBackfillOf(this, context.filesDir, unmetered = { !networkHealth.now().metered }, scope = applicationScope)
     }
 
     override val downloadChooser: DownloadChooser by lazy {
@@ -1365,6 +1372,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             heightOf = { file -> withContext(Dispatchers.IO) { videoHeightProbe.heightOf(file) } },
             connectivity = NetworkConnectivity(networkStatus),
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
+            health = networkHealth,
         )
     }
 
@@ -1665,6 +1673,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             isEnabled = autoPlayNextEnabled,
             scope = applicationScope,
             holdsItsPlace = { id -> id.value.startsWith(TorrentProgress.ITEM_PREFIX) },
+            noteStall = { networkHealth.noteTrouble(LinkTrouble.PLAYBACK_STALL) },
         ).start()
         // Resolving one item ahead, defined ONCE. Two things want it for the same reason —
         // an extraction costs 20-25s on a phone, and any second of that spent while the user is
@@ -1693,6 +1702,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             prefetchOne,
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
+            health = networkHealth,
+            operations = operations,
         )
         playbackQueue.handOverFinishedDownloads(downloadManager, applicationScope)
         // `transferClient`, not `httpClient`: the latter carries BusyInterceptor and drives the
@@ -1731,7 +1742,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 reconciledAccountProgress = accountReportValues::actedOn,
                 stuckAccountUpdates = accountReportValues::stuckUpdates,
                 refusedAccountVideos = progressOutboxDrain::refusedVideos,
-                isMetered = networkStatus::isMetered,
+                isMetered = { networkHealth.now().metered },
+                networkHealth = { networkHealth.now() },
                 exsurge = {
                     exsurge.diagnostics + ExsurgeLiveUpdate.diagnostics(context) + dailyAlarms.diagnostics +
                         workApps.diagnostics + bedtime.diagnostics + phoneUse.diagnostics +
@@ -1999,6 +2011,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val networkStatus by lazy { NetworkStatus(context) }
 
+    override val networkHealth: NetworkHealth by lazy {
+        JudgedNetworkHealth(NetworkConnectivity(networkStatus), networkStatus::downstreamKbps)
+    }
+
     /**
      * Whether playback should be audio-only right now.
      *
@@ -2036,7 +2052,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val listeningNow: Boolean
-        get() = listeningIn(appPreferences.settings.value.playbackMode, networkStatus.isMetered())
+        get() = listeningIn(appPreferences.settings.value.playbackMode, networkHealth.now().metered)
 
     private fun audioPlaybackPreferred(): Boolean = listeningNow
 
@@ -2046,7 +2062,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         if (handle.audioUrl == null || handle.localPath != null) return
         when {
             listeningNow -> Diag.log("torrent", "not warming the picture of ${item.item.id.value}: listening")
-            networkStatus.isMetered() -> Diag.log(
+            networkHealth.now().metered -> Diag.log(
                 "torrent",
                 "not warming the picture of ${item.item.id.value}: on metered data"
             )
@@ -2061,7 +2077,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * explains why nothing is downloading, and a second copy of this rule would eventually
      * explain the wrong reason.
      */
-    override fun autoDownloadAllowedNow(): Boolean = autoDownloadAllowedOn(metered = networkStatus.isMetered())
+    override fun autoDownloadAllowedNow(): Boolean = autoDownloadAllowedOn(metered = networkHealth.now().metered)
 
     private fun autoDownloadAllowedOn(metered: Boolean): Boolean =
         !appPreferences.settings.value.autoDownloadWifiOnly || !metered
@@ -2130,16 +2146,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         captions: List<SubtitleTrack> = emptyList(),
     ) {
         if (url == null) return
-        if (networkStatus.isMetered()) {
+        if (networkHealth.now().metered) {
             Diag.log("preload", "not preloading $itemId: on metered data")
             return
         }
         playbackController.preloadNext(itemId, url, audioUrl, captions)
     }
 
-    override fun isOffline(): Boolean = !networkStatus.isOnline()
+    override fun isOffline(): Boolean = !networkHealth.now().online
 
-    override val offlineChanges: Flow<Boolean> get() = networkStatus.onlineChanges().map { !it }
+    override val offlineChanges: Flow<Boolean>
+        get() = networkHealth.changes().map { !it.online }.distinctUntilChanged()
 
     override val videoPlaybackLauncher: VideoPlaybackLauncher by lazy {
         VideoPlaybackLauncher(
@@ -2153,7 +2170,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             preferredMaxHeight = {
                 val settings = appPreferences.settings.value
                 CastTarget.screen?.maxHeight
-                    ?: if (networkStatus.isMetered()) settings.cellularMaxHeight else settings.wifiMaxHeight
+                    ?: if (networkHealth.now().metered) settings.cellularMaxHeight else settings.wifiMaxHeight
             },
             choices = streamChoices,
             onResolved = { playbackQueue.adoptFacts(it) },
@@ -2161,7 +2178,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             onPlayBegun = { applicationScope.launch { accountResumePositions.refreshAhead() } },
             sidecarSubtitles = { item -> torrentSubtitles?.forItem(item).orEmpty() },
             playedOn = targets::phonePlayedOn,
+            playbackSpeed = { playbackSpeedStore.chosen.value },
+            decodeLimits = decodeLimitsStore.load(),
+            onDecodeLimitsLearned = decodeLimitsStore::save,
         )
+    }
+
+    private val decodeLimitsStore by lazy {
+        SharedPrefsDecodeLimits(context.getSharedPreferences("totum_decode_limits", Context.MODE_PRIVATE))
     }
 
     /** Progress the account has not been told about yet; drained by [progressOutboxDrain]. */
@@ -2198,10 +2222,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // a network round trip per held item, so only a genuine offline-to-online edge earns one.
         progressOutboxDrain.kick()
         applicationScope.launch {
-            var wasOnline = networkStatus.isOnline()
+            var wasOnline = networkHealth.now().online
             while (true) {
                 delay(NETWORK_EDGE_SAMPLE_MS)
-                val online = networkStatus.isOnline()
+                val online = networkHealth.now().online
                 if (online && !wasOnline) {
                     Diag.log("yt-sync", "network is back — trying to send held progress")
                     progressOutboxDrain.kick()

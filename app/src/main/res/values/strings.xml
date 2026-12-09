@@ -1324,6 +1324,12 @@
     <string name="ops_prepare_torrent">🧲 Preparing %1$s</string>
     <string name="ops_download_batch">⬇️ Downloading %1$s</string>
     <string name="ops_task">⏳ %1$s</string>
+    <string name="ops_hold_place">⏸️ Lost the connection: holding your place at %1$s, resuming when it\'s back</string>
+    <string name="ops_hold_place_stopped">⏹️ Stopped waiting for the connection: playback stays paused at %1$s</string>
+    <plurals name="ops_hold_place_done">
+        <item quantity="one">▶️ The connection is back: resuming at %2$s</item>
+        <item quantity="other">▶️ The connection is back: resuming at %2$s</item>
+    </plurals>
     <string name="ops_queue_load">Loading your queue</string>
     <string name="ops_ask">✨ Asking: %1$s</string>
     <string name="pin_kind_item">▶️ Item</string>

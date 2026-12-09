@@ -6,6 +6,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.playback.cast.BufferingCause
 import androidx.media3.common.MediaItem as Media3MediaItem
 
 /**
@@ -198,9 +199,10 @@ internal class PlaybackDiagnostics(
                 // Chunk size and the oldest in-flight load turn "it buffered" into a diagnosis:
                 // small chunks arriving slowly is a throttled stream, one load sat there for
                 // minutes is the player waiting on a request that will never land.
+                val cause = BufferingCause.describe(stallOnset?.aheadMs)
                 Diag.log(
                     "playback",
-                    "buffering at ${position()}" + (kbps?.let { " (was ~${it}kbps" } ?: " (") +
+                    "buffering at ${position()} [$cause]" + (kbps?.let { " (was ~${it}kbps" } ?: " (") +
                         ", $outstanding load(s) in flight" +
                         ", oldest ${oldestLoadAge(vitals["playback.oldestLoadStartedAt"])}" +
                         ", ~${vitals["playback.avgChunkKb"] ?: "?"}KB chunks)",

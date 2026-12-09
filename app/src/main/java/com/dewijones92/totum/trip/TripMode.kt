@@ -110,6 +110,7 @@ class TripPorts(
     val batchRunning: () -> Boolean,
     val batchCancelled: Flow<Unit>,
     val batchTitle: String,
+    val announce: (TripVerdict) -> Unit = {},
 )
 
 class TripMode(
@@ -210,6 +211,9 @@ class TripMode(
         val current = saved.value
         val departure = current.departureAtMs ?: return@withLock "not armed"
         if (now >= departure) {
+            runCatching { verdictOf(planTrip(inputsFor(current))) }
+                .onFailure { Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict", it) }
+                .onSuccess { ports.announceVerdict(it) }
             disarm("the departure time came")
             return@withLock "departure time came"
         }

@@ -76,6 +76,7 @@ class TripModeTest {
         var cancelledByYou: Set<String> = emptySet()
         val fetched = mutableListOf<List<String>>()
         val copied = mutableListOf<String>()
+        val announced = mutableListOf<TripVerdict>()
 
         val trip = TripMode(
             store = store,
@@ -96,6 +97,7 @@ class TripModeTest {
                 batchRunning = { batchRunning },
                 batchCancelled = cancelled,
                 batchTitle = "the trip",
+                announce = { announced += it },
             ),
             scope = scope,
             clock = { now.value },
@@ -238,6 +240,59 @@ class TripModeTest {
         assertEquals("departure time came", answer)
         assertEquals(TripStatus.Off, rig.trip.status.value)
         assertFalse(rig.store.read().armed)
+    }
+
+    @Test
+    fun `at departure it says what is on the phone and what is not`() = tripTest {
+        val rig = rig("a", "b", "c")
+        rig.states = mapOf(MediaItemId("a") to DownloadState.Downloaded("/f/a.mp3"))
+        rig.trip.arm(START + HOUR, perGroup = 3, why = "test")
+        runCurrent()
+        assertTrue("nothing is said while the trip is running", rig.announced.isEmpty())
+
+        rig.now.value = START + HOUR
+        rig.trip.passNow("test")
+
+        val verdict = rig.announced.single()
+        assertEquals(3, verdict.wanted)
+        assertEquals(1, verdict.ready)
+        assertEquals(2, verdict.stillToCome)
+        assertFalse(verdict.allReady)
+    }
+
+    @Test
+    fun `at departure with everything on the phone it says ready`() = tripTest {
+        val rig = rig("a", "b")
+        rig.states = listOf("a", "b").associate { MediaItemId(it) to DownloadState.Downloaded("/f/$it.mp3") }
+        rig.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+
+        rig.now.value = START + HOUR
+        rig.trip.passNow("test")
+
+        assertTrue(rig.announced.single().allReady)
+    }
+
+    @Test
+    fun `stopping it by hand or from the strip says nothing, and an empty queue has nothing to say`() = tripTest {
+        val stopped = rig("a")
+        stopped.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        stopped.trip.disarm("by hand")
+        val cancelled = rig("a")
+        cancelled.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        cancelled.cancelled.tryEmit(Unit)
+        runCurrent()
+        val empty = rig()
+        empty.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        empty.now.value = START + HOUR
+        empty.trip.passNow("test")
+
+        assertTrue(stopped.announced.isEmpty())
+        assertTrue(cancelled.announced.isEmpty())
+        assertTrue(empty.announced.isEmpty())
     }
 
     @Test

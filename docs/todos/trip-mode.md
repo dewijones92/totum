@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written; not run on a device)
 batch: A (2026-11)
 priority: low
-updated: 2026-11-07
+updated: 2026-12-09
 ---
 
 # Trip mode
@@ -26,4 +26,9 @@ over Wi-Fi as one progress-strip task, and copies what the Pi has ready through 
 `EpisodeDownloads.fetchBatch` (some failed ends done but partial, all failed ends nothing, the quality passed to every
 item, tracked as a download batch).
 
-Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi; no departure notification yet.
+## Departure verdict (9 December 2026, [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md) amended)
+
+Built: at the departure time one notification says what is on the phone and what is not (`TripVerdict`, `TripNotice`).
+`TripVerdictTest` and three `TripModeTest` cases.
+
+Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.

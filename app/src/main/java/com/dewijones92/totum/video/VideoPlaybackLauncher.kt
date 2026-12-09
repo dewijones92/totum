@@ -7,6 +7,8 @@ import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.domain.DecodeCandidate
+import com.dewijones92.totum.domain.DecodeLimits
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -79,6 +81,10 @@ class VideoPlaybackLauncher(
     private val onPlayBegun: () -> Unit = {},
     private val sidecarSubtitles: suspend (MediaItem) -> List<SubtitleTrack> = { emptyList() },
     private val playedOn: () -> PlayedOn? = { null },
+    private val playbackSpeed: () -> Float = { 1f },
+    private val decodeLimits: DecodeLimits = DecodeLimits(),
+    private val onDecodeLimitsLearned: (DecodeLimits) -> Unit = {},
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
     /** The current video's quality options and which one is playing. */
     data class QualityState(
@@ -380,7 +386,21 @@ class VideoPlaybackLauncher(
      * what [playVideoQuality] does.
      */
     private fun chosenQuality(resolved: VideoResolver.Resolved): VideoQuality? =
-        choices.qualityFrom(resolved.qualities, preferredMaxHeight(), pictureCeilings[resolved.item.id.value])
+        choices.qualityFrom(resolved.qualities, preferredMaxHeight(), ceilingFor(resolved))
+
+    private fun ceilingFor(resolved: VideoResolver.Resolved): PictureCeiling? {
+        val video = pictureCeilings[resolved.item.id.value]
+        val device = deviceCeiling(resolved) ?: return video
+        return video?.tighter(device) ?: device
+    }
+
+    private fun deviceCeiling(resolved: VideoResolver.Resolved): PictureCeiling? {
+        val cap = preferredMaxHeight()
+        val offered = resolved.qualities.filter { it.height <= cap }
+            .flatMap { it.frameRateRungs }
+            .map { DecodeCandidate(it.codec, it.rung) }
+        return decodeLimits.ceilingFor(offered, playbackSpeed(), clockMs())
+    }
 
     fun pictureCeilingOf(mediaId: String): PictureCeiling? = pictureCeilings[mediaId]
 
@@ -391,7 +411,10 @@ class VideoPlaybackLauncher(
         val cap = preferredMaxHeight().takeIf { it != Int.MAX_VALUE }?.let { "${it}p" } ?: "none"
         val remembered = choices.height?.let { "${it}p" } ?: "none"
         val ceiling = pictureCeilings[resolved.item.id.value]?.text ?: "none"
-        return "[offered=${offered.ifEmpty { "none" }} networkCap=$cap remembered=$remembered pictureCeiling=$ceiling]"
+        val speed = playbackSpeed()
+        val device = decodeLimits.explain(speed, clockMs())
+        return "[offered=${offered.ifEmpty { "none" }} networkCap=$cap remembered=$remembered " +
+            "pictureCeiling=$ceiling speed=${speed}x deviceLimits=$device]"
     }
 
     /**
@@ -667,15 +690,21 @@ class VideoPlaybackLauncher(
      * Never calls [StreamChoices.chooseHeight]: the drop belongs to this video alone, and the height
      * you chose by hand and the network cap are left exactly as they were.
      */
-    fun stepPictureDown(mediaId: String, idleMs: Long, why: String): PictureRung? {
+    fun stepPictureDown(mediaId: String, idleMs: Long, why: String, decoderSpeed: Float? = null): PictureRung? =
+        stepDown(mediaId, "idle=${idleMs}ms judge said: $why", heightOnly = false, fromMs = null, decoderSpeed)
+
+    fun stepOneHeightDown(mediaId: String, fromMs: Long, why: String): PictureRung? =
+        stepDown(mediaId, "from=${fromMs}ms $why", heightOnly = true, fromMs = fromMs, decoderSpeed = null)
+
+    private fun stepDown(
+        mediaId: String,
+        detail: String,
+        heightOnly: Boolean,
+        fromMs: Long?,
+        decoderSpeed: Float?,
+    ): PictureRung? {
         val resolved = current
-        val refusal = when {
-            resolved == null -> "nothing from this launcher is resolved"
-            resolved.item.id.value != mediaId -> "the launcher holds ${resolved.item.id.value}, not $mediaId"
-            _quality.value.listening -> "it is listening, so there is no picture to lower"
-            resolved.isOneStream -> "it is one stream with no ladder to step within"
-            else -> null
-        }
+        val refusal = whyNotToStep(resolved, mediaId)
         if (refusal != null || resolved == null) {
             Diag.log("playback", "dewidebug picture stall on $mediaId not stepped: $refusal")
             return null
@@ -683,13 +712,15 @@ class VideoPlaybackLauncher(
         val cap = preferredMaxHeight()
         val offered = resolved.qualities.filter { it.height <= cap }.flatMap { it.frameRateRungs }.map { it.rung }
         val held = pictureCeilings[mediaId]
-        val playing = playingQuality(resolved)?.rung
-        val next = playing?.let { PictureLadder.stepDown(offered, it, held) }
+        val playingNow = playingQuality(resolved)
+        val playing = playingNow?.rung
+        if (playing != null && decoderSpeed != null) learnDecodeLimit(playingNow.codec, playing, decoderSpeed, mediaId)
+        val next = playing?.let { PictureLadder.stepDown(offered, it, held, heightOnly) }
         if (playing == null || next == null) {
             Diag.log(
                 "playback",
                 "dewidebug picture stall on $mediaId not stepped: ${playing?.text ?: "no rung"} is the lowest " +
-                    "rung on offer ${whyThisQuality(resolved)} [idle=${idleMs}ms judge said: $why]",
+                    "rung on offer ${whyThisQuality(resolved)} [$detail]",
             )
             return null
         }
@@ -698,12 +729,31 @@ class VideoPlaybackLauncher(
         Diag.log(
             "playback",
             "dewidebug picture stall on $mediaId stepped down ${playing.text} -> ${quality.rung.text} " +
-                "(ceiling ${held?.text ?: "none"} -> ${next.text}) ${whyThisQuality(resolved)} " +
-                "[idle=${idleMs}ms judge said: $why]",
+                "(ceiling ${held?.text ?: "none"} -> ${next.text}) ${whyThisQuality(resolved)} [$detail]",
         )
         _quality.update { it.copy(selectedId = quality.id) }
-        playQuality(resolved, quality)
+        playQuality(resolved, quality, fromMs ?: whereWeAre())
         return quality.rung
+    }
+
+    private fun learnDecodeLimit(codec: String?, rung: PictureRung, speed: Float, mediaId: String) {
+        decodeLimits.noteStarved(codec, rung, speed, clockMs())
+        onDecodeLimitsLearned(decodeLimits)
+        Diag.log(
+            "playback",
+            "dewidebug device decode limit learned for $mediaId: ${DecodeLimits.familyOf(codec)} ${rung.text} " +
+                "starved the decoder at ${speed}x (band ${DecodeLimits.speedBand(speed)}x), so this rung and " +
+                "anything more demanding is refused at this speed or faster " +
+                "[limits=${decodeLimits.explain(speed, clockMs())}]",
+        )
+    }
+
+    private fun whyNotToStep(resolved: VideoResolver.Resolved?, mediaId: String): String? = when {
+        resolved == null -> "nothing from this launcher is resolved"
+        resolved.item.id.value != mediaId -> "the launcher holds ${resolved.item.id.value}, not $mediaId"
+        _quality.value.listening -> "it is listening, so there is no picture to lower"
+        resolved.isOneStream -> "it is one stream with no ladder to step within"
+        else -> null
     }
 
     private fun playingQuality(resolved: VideoResolver.Resolved): VideoQuality? {
@@ -716,13 +766,13 @@ class VideoPlaybackLauncher(
         }
     }
 
-    private fun playQuality(resolved: VideoResolver.Resolved, quality: VideoQuality) {
+    private fun playQuality(resolved: VideoResolver.Resolved, quality: VideoQuality, fromMs: Long = whereWeAre()) {
         playback.play(
             resolved.item.copy(mediaUrl = quality.videoUrl),
             skipSegments = resolved.skipSegments,
             audioUrl = quality.audioUrl,
             subtitles = resolved.subtitles,
-            startPositionMs = whereWeAre(),
+            startPositionMs = fromMs,
             videoLadder = resolved.castLadder(),
         )
     }
