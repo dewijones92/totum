@@ -2,7 +2,7 @@
 title: Trip mode fills the phone over Wi-Fi through the existing download paths
 kind: adr
 status: accepted
-updated: 2026-11-07
+updated: 2026-12-09
 ---
 
 # 149. Trip mode fills the phone over Wi-Fi through the existing download paths
@@ -61,8 +61,8 @@ than only queued ones, the 15-minute job, the unmetered test, and no notificatio
 - Nothing is downloaded by trip mode unless a trip is armed; arming is one deliberate action.
 - Two kinds of file can reach the phone that the person did not individually choose: the next few per group, and Pi
   files that fit. The strip and the page say how many, and Cancel in the strip stops the lot and switches trip mode off.
-- There is no notification at departure: the tile and page show readiness. A notification ("✅ ready: 18 items") is the
-  obvious next step and is not built.
+- There is no notification at departure in this first version: the tile and page show readiness. (Built 9 December 2026,
+  see the amendment below.)
 - Not run on a device in this change (no device was touched); the 15-minute job and the Pi copies are untested live.
 
 ## Tests
@@ -76,3 +76,14 @@ exhausted failures left alone, Pi copies for queued and other files within free 
 
 A Compose test of the tile and page; a live run on a phone (a real Wi-Fi to mobile switch, a kill and the 15-minute job,
 a Pi with ready files); `EpisodeDownloads.fetchBatch` through the download manager with a fake.
+
+## Amendment, 9 December 2026: a verdict at departure ([ADR 227](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md))
+
+The notification this ADR called "the obvious next step" is built. When the departure time comes, `TripMode` works out a
+`TripVerdict` from the same `planTrip` (wanted, on the phone, still to come, skipped with the reason, low space) and
+`TripNotice` posts it as one notification on the downloads channel: "🧳 Ready to go: all 12 items are on the phone", or
+"⚠️ Not all ready: 9 of 12 are on the phone" with what is still to come and up to three items that were not fetched and
+why. Stopping the trip by hand or cancelling its batch says nothing, and an empty queue has nothing to say. The moment is
+seen by the app while it is open or by the 15-minute job (which needs Wi-Fi), so a phone that was off Wi-Fi and closed
+across the departure time gets no verdict. Logged as `dewidebug trip departure verdict` with its numbers. Tested by
+`TripVerdictTest` and three new `TripModeTest` cases.

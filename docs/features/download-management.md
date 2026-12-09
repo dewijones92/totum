@@ -299,6 +299,11 @@ downloads were already three lanes; a tapped download bypassed that. `DefaultDow
 slots for every download, both pillars, whoever asked; a fifth waits and the log says *waiting for a free slot*.
 `DefaultDownloadManagerTest` (six started, four ran; red on the old code).
 
+**On a weak link, two at once (8 December 2026, [ADR 212](../adr/0212-a-bad-network-pauses-a-download-it-never-fails-it-and-one-retry-brain-keeps-the-bytes.md) amended, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md)).**
+The cap follows `NetworkHealth`: four while the link is good, two while it is `WEAK`, four again when it recovers
+(`AdjustableSlots`, first come first served). A running download is never stopped to get under a lower limit. The log
+says `downloads at once 4 -> 2: the link is WEAK`, and *waiting for a free slot* names the limit and the link.
+
 ⚠️ Correction to the section above: the once-a-second progress write did not end the lag. Report
 `20261014T195237` (0.1.614, *"laggy just now?"*) still shows ~100 MB collections every 1–3 s and eight
 "Skipped frames" while Shorts finished every 2–3 s, with the throttle visibly working. The cause is still open

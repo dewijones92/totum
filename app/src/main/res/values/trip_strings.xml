@@ -28,6 +28,23 @@
         <item quantity="other">❌ %1$d items failed and will not be asked for again</item>
     </plurals>
     <string name="trip_low_space">⚠️ Under 2 GB is free, so nothing more is fetched</string>
+    <plurals name="trip_notice_ready">
+        <item quantity="one">🧳 Ready to go: %1$d item is on the phone</item>
+        <item quantity="other">🧳 Ready to go: all %1$d items are on the phone</item>
+    </plurals>
+    <plurals name="trip_notice_partial">
+        <item quantity="one">⚠️ Not all ready: %1$d of %2$d is on the phone</item>
+        <item quantity="other">⚠️ Not all ready: %1$d of %2$d are on the phone</item>
+    </plurals>
+    <plurals name="trip_notice_still_to_come">
+        <item quantity="one">⬇️ %1$d more is still to come, and will finish on Wi-Fi</item>
+        <item quantity="other">⬇️ %1$d more are still to come, and will finish on Wi-Fi</item>
+    </plurals>
+    <string name="trip_notice_not_fetched">⚠️ Not on the phone: %1$s (%2$s)</string>
+    <plurals name="trip_notice_more_not_fetched">
+        <item quantity="one">⚠️ And %1$d more that was not fetched</item>
+        <item quantity="other">⚠️ And %1$d more that were not fetched</item>
+    </plurals>
     <string name="trip_leaving_in">When are you leaving?</string>
     <plurals name="trip_hours">
         <item quantity="one">In %1$d hour</item>

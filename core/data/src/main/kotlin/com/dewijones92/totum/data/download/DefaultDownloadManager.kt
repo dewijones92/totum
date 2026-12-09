@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
@@ -53,6 +54,7 @@ public class DefaultDownloadManager(
     private val connectivity: Connectivity = Connectivity.ALWAYS_ONLINE,
     private val automaticMayUse: (Signal) -> Boolean = { true },
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
@@ -96,7 +98,12 @@ public class DefaultDownloadManager(
         SharedConnectivity.of(connectivity, scope),
         automaticMayUse,
         clockMs,
+        health,
     ) { _events.tryEmit(it) }
+
+    init {
+        scope.launch { health.changes().collect(retryLoop::adaptTo) }
+    }
 
     private suspend fun fetchIn(
         item: PlayableItem,

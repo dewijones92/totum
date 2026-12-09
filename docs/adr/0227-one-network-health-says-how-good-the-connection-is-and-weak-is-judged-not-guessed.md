@@ -53,8 +53,23 @@ Several places also asked the system directly ("is the network ok / metered"): `
   `AndroidNearbyScanner`), which ask which kind of link and not how good it is.
 
 - **Evidence goes in through `noteTrouble`**: `StreamRecovery` reports an unreachable stream, `StallWatchdog` a stall it
-  rescues, and the judge sees a lost connection itself. A refused stream (403) and a decoder that cannot keep up are not
+  rescues, `DownloadRetryLoop` a network failure that happened with a connection, and the judge sees a lost connection
+  itself. A refused stream (403) and a decoder that cannot keep up are not
   link trouble and are never reported.
+
+- **A held stream says so, through the one progress strip.** When `StreamRecovery` meets an unreachable stream and the
+  health says `NONE`, the wait for the network is wrapped in an `OperationKind.HOLD_PLACE` task (`holdThePlace`, wired
+  by `Operations?.holdingThePlace`): "⏸️ Lost the connection: holding your place at 12:34, resuming when it's back", a
+  result toast "▶️ The connection is back: resuming at 12:34" when it ends, and Cancel, which stops the wait and leaves
+  playback stopped where it was (`recover` returns without a replay). It runs in its own child coroutine, so Cancel
+  cannot cancel the failure collector. There is one place a phone player's stream fails (`Media3PlaybackController.
+  streamFailures`, every video and every sound), so every phone player shows it the same way; Pi targets play on the Pi
+  and have no stream recovery of the phone's to report.
+- **Trip mode's departure verdict is a notification built from the same plan** (amends
+  [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)): at the departure time `TripMode`
+  works out `TripVerdict` (wanted, on the phone, still to come, skipped with the reason, low space) from `planTrip` and
+  hands it to `TripNotice`, one notification on the downloads channel. Stopping by hand or from the strip says nothing,
+  and neither does an empty queue.
 
 ## Consequences
 

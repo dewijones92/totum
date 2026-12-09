@@ -5,12 +5,19 @@ import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.operations.OperationEnd
+import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.settings.NetworkStatus
+import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.video.VideoResolver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("LongParameterList")
 internal fun PlaybackQueue.startStreamRecovery(
@@ -22,6 +29,7 @@ internal fun PlaybackQueue.startStreamRecovery(
     scope: CoroutineScope,
     dropUnreadableCopy: suspend (MediaItemId, String) -> Unit = { _, _ -> },
     health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
+    operations: Operations? = null,
 ) {
     StreamRecovery(
         failures = controller.streamFailures,
@@ -42,6 +50,8 @@ internal fun PlaybackQueue.startStreamRecovery(
         linkQuality = { health.now().quality },
         playOneHeightLower = { at -> playCurrentOneHeightLower(at) },
         noteTrouble = health::noteTrouble,
+        isOnline = { health.now().online },
+        holdThePlace = { at, wait -> operations.holdingThePlace(controller.state.value?.itemId, at, wait) },
         // Choosing something by hand is a new stuck point. Without this the budget carried
         // over from the give-up, and report 0.1.383's two hand-taps of a failed video were
         // each refused on their first error, with no retry and no re-resolve.
@@ -63,6 +73,24 @@ internal fun PlaybackQueue.startStreamRecovery(
         awaitNetwork = network::awaitOnline,
         scope = scope,
     ).start()
+}
+
+internal suspend fun Operations?.holdingThePlace(
+    itemId: MediaItemId?,
+    positionMs: Long,
+    wait: suspend () -> Unit,
+): Boolean {
+    var resumed = false
+    coroutineScope {
+        launch {
+            tracking("hold-place:${itemId?.value}", OperationKind.HOLD_PLACE, formatClock(positionMs.milliseconds)) {
+                wait()
+                resumed = true
+                OperationEnd.Done(1)
+            }
+        }.join()
+    }
+    return resumed
 }
 
 internal fun PlaybackQueue.handOverFinishedDownloads(downloads: DownloadManager, scope: CoroutineScope) {

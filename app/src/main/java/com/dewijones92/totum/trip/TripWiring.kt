@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.merge
 
 internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
     val title = context.getString(R.string.trip_batch_title)
+    val notice = TripNotice(context)
     val ports = TripPorts(
         queue = c.playbackQueue.state,
         changes = merge(c.playbackQueue.state.map { }, c.homeDownloads.jobs.map { }),
@@ -41,6 +42,7 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
         batchRunning = { c.operations.isRunning(EpisodeDownloads.batchKey(title)) },
         batchCancelled = c.operations.ended.filter { it.isCancelledBatch(title) }.map { },
         batchTitle = title,
+        announce = notice::post,
     )
     return TripMode(SharedPrefsTripStore(context), ports, c.applicationScope)
 }

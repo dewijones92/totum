@@ -1,6 +1,10 @@
 package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.network.LinkHealth
+import com.dewijones92.totum.data.network.LinkTrouble
+import com.dewijones92.totum.data.network.NetworkHealth
+import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -8,8 +12,6 @@ import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface Attempt {
@@ -23,12 +25,27 @@ internal class DownloadRetryLoop(
     private val connectivity: Connectivity,
     private val automaticMayUse: (Signal) -> Boolean,
     private val clockMs: () -> Long,
+    private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
     private val emit: (DownloadEvent) -> Unit,
 ) {
 
-    private val slots = Semaphore(MAX_AT_ONCE)
+    private val slots = AdjustableSlots(health.now().downloadsAtOnce())
 
     private val policy = RetryPolicy()
+
+    fun adaptTo(link: LinkHealth) {
+        val next = link.downloadsAtOnce()
+        val before = slots.limit
+        slots.limitTo(next)
+        if (before != next) {
+            Diag.log(
+                "download",
+                "dewidebug downloads at once $before -> $next: the link is ${link.quality} " +
+                    "[running=${slots.running} metered=${link.metered}]; a running download is never stopped " +
+                    "for this, only the next one waits",
+            )
+        }
+    }
 
     suspend fun run(media: MediaItem, origin: DownloadOrigin, fetch: suspend () -> Attempt): Attempt.Failed? {
         val tally = AttemptTally()
@@ -48,6 +65,9 @@ internal class DownloadRetryLoop(
             }
             kept = failed.bytesKept
             total = failed.totalBytes
+            if (failed.failure.cause == DownloadFailureCause.NETWORK && connectivity.now().online) {
+                health.noteTrouble(LinkTrouble.DOWNLOAD_NETWORK_FAILURE)
+            }
             when (val next = policy.decide(failed.failure, connectivity.now().online, tally)) {
                 is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
                 is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
@@ -140,16 +160,17 @@ internal class DownloadRetryLoop(
     }
 
     private suspend fun <T> withSlot(media: MediaItem, onStart: () -> Unit, block: suspend () -> T): T {
-        val queued = slots.availablePermits == 0
+        val queued = slots.isFull
         if (queued) {
             val ahead = phases.enqueue(media.id)
             Diag.log(
                 "download",
-                "waiting for a free slot: ${media.title} ($ahead ahead of it; at most $MAX_AT_ONCE at once)",
+                "waiting for a free slot: ${media.title} ($ahead ahead of it; at most ${slots.limit} at once " +
+                    "while the link is ${health.now().quality})",
             )
         }
         try {
-            return slots.withPermit {
+            return slots.withSlot {
                 phases.dequeue(media.id)
                 phases.set(media.id, DownloadPhase.LookingUp(clockMs()))
                 onStart()
@@ -215,7 +236,11 @@ internal class DownloadRetryLoop(
     }
 }
 
-private const val MAX_AT_ONCE = 4
+internal const val DOWNLOADS_AT_ONCE_GOOD = 4
+internal const val DOWNLOADS_AT_ONCE_WEAK = 2
+
+private fun LinkHealth.downloadsAtOnce(): Int = if (weak) DOWNLOADS_AT_ONCE_WEAK else DOWNLOADS_AT_ONCE_GOOD
+
 private const val RECHECK_MS = 30_000L
 private const val RESUME_SETTLE_MS = 2_000L
 private const val MS_PER_S = 1_000L

@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Testing
@@ -1492,3 +1492,8 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
 | 🧊 What this device could not decode: a failure refuses that codec family, rung and every more demanding rung at the same speed band or faster, never a slower one; the ceiling it makes keeps the best allowed rung and caps the frame rate only when a faster one exists below; entries expire after 30 days and survive an export and restore | JVM unit | `:core:domain` `DecodeLimitsTest` (16) |
 | 🧊 A decoder-caused step carries its speed to the one step-down path and a network-caused step carries none | JVM unit | `:app` `PictureStallStepperTest` |
 | 🧊 A decoder that starved at 2x makes the next video at 2x open one rung lower, 1x still opens at the full picture, a weak-network step teaches the device nothing, a hand pick is the viewer's call | JVM unit | `:app` `AStalledPictureStepsDownTest` (13) |
+| 📥 The adjustable slots: only the limit run and the rest wait in order, lowering the limit never stops a running one, raising it starts waiters at once, a cancelled waiter gives nothing away, a limit below one is held at one | JVM unit | `:core:data` `AdjustableSlotsTest` (5) |
+| 📥 Four downloads at once on a good link, two on a weak one, a link turning weak stops none of the four running and starts no fifth, a recovered link starts the waiting ones, a network failure with a connection is reported to the health | JVM unit | `:core:data` `ADownloadOnAWeakLinkTakesFewerAtOnceTest` (5) |
+| ⏸️ A stream that fails with no connection holds the place and waits (shown), one with a connection waits for nothing, stopping the wait does not replay | JVM unit | `:app` `AStreamThatLostItsConnectionSaysSoTest` (3) |
+| ⏸️ The held place shows on the strip as HOLD_PLACE with the clock, ends with the connection, Cancel answers false without killing the caller, no strip still waits | JVM unit | `:app` `HoldingThePlaceShowsOnTheStripTest` (3) |
+| 🧳 The departure verdict: ready, still to come, skipped named, low space never ready; announced once at departure, never on stop, strip cancel or an empty queue | JVM unit | `:app` `TripVerdictTest` (3), `TripModeTest` (+3) |

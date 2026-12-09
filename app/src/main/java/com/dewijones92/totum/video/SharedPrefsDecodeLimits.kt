@@ -1,6 +1,7 @@
 package com.dewijones92.totum.video
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DecodeLimits
 
@@ -16,7 +17,7 @@ class SharedPrefsDecodeLimits(private val prefs: SharedPreferences) {
     }
 
     fun save(limits: DecodeLimits) {
-        prefs.edit().putString(KEY, limits.export()).apply()
+        prefs.edit { putString(KEY, limits.export()) }
     }
 
     private companion object {

@@ -1357,6 +1357,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             heightOf = { file -> withContext(Dispatchers.IO) { videoHeightProbe.heightOf(file) } },
             connectivity = NetworkConnectivity(networkStatus),
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
+            health = networkHealth,
         )
     }
 
@@ -1687,6 +1688,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             applicationScope,
             dropUnreadableCopy = downloadManager::markUnreadable,
             health = networkHealth,
+            operations = operations,
         )
         playbackQueue.handOverFinishedDownloads(downloadManager, applicationScope)
         // `transferClient`, not `httpClient`: the latter carries BusyInterceptor and drives the

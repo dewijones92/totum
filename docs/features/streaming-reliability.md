@@ -536,3 +536,12 @@ those limits (`dewidebug device decode limit learned ...`, and `deviceLimits=` o
 AV1 that starved at 2x is not started at 2x again, while 1x is unaffected: playing faster halves the decoder's headroom, so a
 failure at 1x also refuses 2x and a failure at 2x says nothing about 1x. A height picked by hand bypasses the limits. A
 decoder cause is never reported to `NetworkHealth`.
+
+**A stream that lost its connection says so (9 December 2026, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md)).**
+The place was already kept (`StreamRecovery` waits for the network and resumes at the failed position); now the wait shows
+on the progress strip as "⏸️ Lost the connection: holding your place at 12:34, resuming when it's back", with Cancel, and a
+toast "▶️ The connection is back: resuming at 12:34" when it ends. Cancel stops the wait and leaves playback stopped where it
+was. It appears only when there is no connection (a failure with one already there has no wait to show), after the strip's
+one-second grace. Phone video and sound share this path; the Pi's targets have none of their own to report. Log lines:
+`dewidebug stream unreachable at …ms — waiting for a network [connected= shown=]` and `dewidebug the wait … was stopped from
+the strip`. Tested by `AStreamThatLostItsConnectionSaysSoTest` and `HoldingThePlaceShowsOnTheStripTest`.

@@ -33,6 +33,7 @@ enum class OperationKind(val toastsResult: Boolean = true) {
     IMPORT_PHOTOS,
     START_TARGET_APP,
     TREAT,
+    HOLD_PLACE,
 }
 
 data class Operation(
