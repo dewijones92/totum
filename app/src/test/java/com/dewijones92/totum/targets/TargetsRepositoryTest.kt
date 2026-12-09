@@ -996,6 +996,50 @@ class TargetsRepositoryTest {
     }
 
     @Test
+    fun `taking off what was sent never takes what the target already held`() = runTest {
+        api.queueAnswer = HomeAnswer.No("❌ The home server didn't answer")
+        api.answer = HomeAnswer.No("❌ The home server didn't answer")
+
+        repository.redirect(
+            Redirected(
+                "lg-tv",
+                "LG TV",
+                listOf(item("x"), item("a")),
+                QueueMode.END,
+                null,
+                null,
+                heldBefore = setOf("x")
+            ),
+        )
+
+        assertEquals(listOf("a"), api.controlled.single().second.itemIds)
+    }
+
+    @Test
+    fun `an add whose answer was lost but which the Pi holds is accepted, not undone`() = runTest {
+        api.queueAnswer = HomeAnswer.No("❌ The home server didn't answer")
+        api.answer = HomeAnswer.Ok(
+            TargetsAnswer(listOf(tv.copy(entries = listOf("x", "a").map { TargetEntry(item(it).toBackup()) }, at = 0))),
+        )
+
+        val end = repository.redirect(
+            Redirected(
+                "lg-tv",
+                "LG TV",
+                listOf(item("x"), item("a")),
+                QueueMode.END,
+                null,
+                null,
+                heldBefore = setOf("x")
+            ),
+        )
+
+        assertEquals(OperationEnd.Done(2), end)
+        assertTrue("the Pi had accepted the add, so it is not played here", playedHere.isEmpty())
+        assertTrue("and nothing is taken off it", api.controlled.isEmpty())
+    }
+
+    @Test
     fun `a clear refusal is played here with nothing to take off`() = runTest {
         api.queueAnswer = HomeAnswer.No("❌ Nothing in that was playable on LG TV", 422)
 
