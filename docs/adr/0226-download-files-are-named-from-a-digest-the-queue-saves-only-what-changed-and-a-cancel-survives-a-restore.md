@@ -129,15 +129,20 @@ updated: 2026-12-08
 
 - The completion handler uses `running.remove(media.id, job)`, which removes the entry only while it still holds this job.
 
-### 6. Found and verified, not fixed: a hand tap can take an automatic mark
+### 6. A download's origin travels with its call, so a hand tap cannot take an automatic mark
 
-- `markAutomatic`/`markWifiOnly` leave a mark in `DefaultDownloadManager.marked` that the next `start` for that id removes,
-  whoever called. The four automatic callers mark and then `download` as two steps, and `start` first awaits `store.get`, so
-  a hand tap that reaches the lock inside that window is recorded as `WIFI_ONLY` or `AUTOMATIC`.
-- `AHandTapKeepsItsOwnOriginTest` reproduces it (`expected:<HAND> but was:<WIFI_ONLY>`, seen red) and is `@Ignore`d so the
-  suite stays green; [the todo](../todos/a-hand-tap-can-take-an-automatic-mark.md) holds the fix design (the origin travels
-  as a coroutine-context element and `markX` goes away), which touches the four callers and about ten tests and so waits for
-  Dewi's go.
+- Found and seen red first: `markAutomatic`/`markWifiOnly` left a mark in `DefaultDownloadManager.marked` that the next
+  `start` for that id removed, whoever called. The automatic callers marked and then called `download` as two steps, and
+  `start` first awaits `store.get`, so a hand tap that reached the lock inside that window was recorded as `WIFI_ONLY` or
+  `AUTOMATIC` (`expected:<HAND> but was:<WIFI_ONLY>` in `AHandTapKeepsItsOwnOriginTest`).
+- Fixed (Dewi's go, wave E): the origin is a coroutine-context element, `DownloadOriginMark`, set with
+  `withDownloadOrigin(origin) { download(...) }` and read by `start` through `currentDownloadOrigin()` (default `HAND`).
+  `QueueAutoDownloader` (`AUTOMATIC`), `HomeFollower`, `HomeDownloads.copyNow` and `EpisodeDownloads` (`WIFI_ONLY`, or `HAND`
+  when not asked for Wi-Fi) wrap their own call; `resumeOrFail` re-asks under the persisted origin. `markAutomatic`,
+  `markWifiOnly` and the `marked` map are gone, so there is one way to say it and nothing to take by another caller.
+  `LockingDownloadManager` and `PendingDownloadDeletes` delegate in the same coroutine, so the element reaches `start`
+  unchanged. A call that finds the item already fetching is answered "already fetching" and its origin is dropped with it.
+- Log: `dewidebug "<title>": starting with origin=<origin>, from the asking call`.
 
 ## Consequences
 

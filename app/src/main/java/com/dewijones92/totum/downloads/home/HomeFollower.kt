@@ -4,6 +4,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobFolds
 import com.dewijones92.totum.data.home.HomeJobState
@@ -116,8 +118,7 @@ internal class HomeFollower(
                     TAG,
                     "\"${job.item.title}\": copying from home to the phone (unmetered; Wi-Fi only if it retries)"
                 )
-                downloads.markWifiOnly(item.item.id)
-                downloads.download(item, audioOnly = job.audioOnly)
+                withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { downloads.download(item, audioOnly = job.audioOnly) }
             }
     }
 

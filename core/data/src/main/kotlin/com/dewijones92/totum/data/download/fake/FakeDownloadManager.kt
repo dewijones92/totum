@@ -2,9 +2,11 @@ package com.dewijones92.totum.data.download.fake
 
 import com.dewijones92.totum.data.download.DownloadEvent
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.StrandedDownloads
+import com.dewijones92.totum.data.download.currentDownloadOrigin
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
@@ -141,8 +143,11 @@ public class FakeDownloadManager : DownloadManager {
         requestedHeights += maxHeight
         val media = item.item
         val path = "/fake/${media.id.value}.media"
-        val marked = markedAutomatic.remove(media.id) or markedWifiOnly.remove(media.id)
-        if (!marked) cancelMemory.update { it - media.id }
+        when (currentDownloadOrigin()) {
+            DownloadOrigin.AUTOMATIC -> automatic += media.id
+            DownloadOrigin.WIFI_ONLY -> wifiOnly += media.id
+            DownloadOrigin.HAND -> cancelMemory.update { it - media.id }
+        }
         requested.add(media.id to audioOnly)
         lastItem = item
         known.update { it + (media.id to item) }
@@ -190,13 +195,6 @@ public class FakeDownloadManager : DownloadManager {
 
     public val automatic: MutableList<MediaItemId> = mutableListOf()
 
-    private val markedAutomatic = mutableSetOf<MediaItemId>()
-
-    override fun markAutomatic(id: MediaItemId) {
-        automatic += id
-        markedAutomatic += id
-    }
-
     private val cancelMemory = MutableStateFlow<Set<MediaItemId>>(emptySet())
 
     override val cancelledByUser: StateFlow<Set<MediaItemId>> = cancelMemory
@@ -210,13 +208,6 @@ public class FakeDownloadManager : DownloadManager {
     }
 
     public val wifiOnly: MutableList<MediaItemId> = mutableListOf()
-
-    private val markedWifiOnly = mutableSetOf<MediaItemId>()
-
-    override fun markWifiOnly(id: MediaItemId) {
-        wifiOnly += id
-        markedWifiOnly += id
-    }
 
     override suspend fun cancel(id: MediaItemId) {
         cancelled += id

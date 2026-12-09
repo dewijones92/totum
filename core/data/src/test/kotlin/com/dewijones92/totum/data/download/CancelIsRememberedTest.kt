@@ -90,8 +90,7 @@ class CancelIsRememberedTest {
         val manager = manager(strategy, this)
         startedAndCancelled(manager, strategy)
 
-        manager.markAutomatic(id)
-        manager.download(item, audioOnly = true)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(item, audioOnly = true) }
         assertEquals("the automatic pass must not undo a cancel", setOf(id), manager.cancelledByUser.value)
         manager.cancel(id)
         advanceUntilIdle()
@@ -109,8 +108,7 @@ class CancelIsRememberedTest {
         val manager = manager(strategy, this)
         startedAndCancelled(manager, strategy)
 
-        manager.markWifiOnly(id)
-        manager.download(item)
+        withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { manager.download(item) }
         strategy.finish()
         advanceUntilIdle()
 

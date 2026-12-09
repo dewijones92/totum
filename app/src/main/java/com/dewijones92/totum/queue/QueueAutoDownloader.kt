@@ -2,7 +2,9 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
 import com.dewijones92.totum.data.download.StrandedDownloads
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.DownloadPhase
@@ -367,9 +369,8 @@ class QueueAutoDownloader(
             )
         }
         announceBeside(item)
-        downloads.markAutomatic(item.id)
         // The whole entry, handle included, so the video route gets its watch URL.
-        downloads.download(entry.item, audioOnly = true)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { downloads.download(entry.item, audioOnly = true) }
         awaitSettled(item.id)
         return true
     }

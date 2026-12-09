@@ -264,8 +264,7 @@ class ABadConnectionPausesADownloadTest {
         val onMobileData = ControllableConnectivity(Signal(online = true, metered = true))
         val manager = manager(strategy, onMobileData) { !it.metered }
 
-        manager.markAutomatic(item.id)
-        manager.download(item)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(item) }
         runCurrent()
 
         val phase = manager.phaseOf(item.id)
@@ -295,8 +294,7 @@ class ABadConnectionPausesADownloadTest {
         }
         val manager = manager(strategy, connectivity) { !it.metered }
 
-        manager.markAutomatic(item.id)
-        manager.download(item)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(item) }
         runCurrent()
         advanceTimeBy(firstWaitMs + 1_000)
         runCurrent()
@@ -326,8 +324,7 @@ class ABadConnectionPausesADownloadTest {
         }
         val manager = manager(strategy, connectivity)
 
-        manager.markWifiOnly(item.id)
-        manager.download(item)
+        withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { manager.download(item) }
         runCurrent()
         advanceTimeBy(firstWaitMs + 1_000)
         runCurrent()
@@ -378,8 +375,7 @@ class ABadConnectionPausesADownloadTest {
         }
         runCurrent()
 
-        manager.markAutomatic(item.id)
-        manager.download(item)
+        withDownloadOrigin(DownloadOrigin.AUTOMATIC) { manager.download(item) }
         runCurrent()
         connectivity.comeBack(metered = false)
         advanceTimeBy(RESUME_MS)

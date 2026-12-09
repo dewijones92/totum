@@ -3,6 +3,8 @@ package com.dewijones92.totum.downloads
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.torrent.TorrentFileDetail
 import com.dewijones92.totum.data.torrent.TorrentFileRole
 import com.dewijones92.totum.data.torrent.TorrentPlayables
@@ -137,11 +139,11 @@ class EpisodeDownloads(
 
     private suspend fun enqueue(picked: List<PlayableItem>, choice: DownloadChoice, wifiOnly: Boolean) {
         picked.forEach { item ->
-            if (wifiOnly) downloads.markWifiOnly(item.item.id)
             val asSound = item.handle is PlayHandle.Video && (item.isSong || choice == DownloadChoice.Sound)
             val picture = item.handle is PlayHandle.Video && !asSound
             val height = (choice as? DownloadChoice.Video)?.maxHeight?.takeIf { picture }
-            downloads.download(item, audioOnly = asSound, maxHeight = height)
+            val origin = if (wifiOnly) DownloadOrigin.WIFI_ONLY else DownloadOrigin.HAND
+            withDownloadOrigin(origin) { downloads.download(item, audioOnly = asSound, maxHeight = height) }
         }
     }
 

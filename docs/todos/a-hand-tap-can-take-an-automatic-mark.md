@@ -1,16 +1,20 @@
 ---
 title: A hand tap can take the Wi-Fi-only or automatic mark an automatic download left for itself
 kind: todo
-status: open
+status: done
 area: downloads
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # A hand tap can take the Wi-Fi-only or automatic mark an automatic download left for itself
 
 Found while verifying a bug-hunt claim for [ADR 226](../adr/0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md).
 
-**Verified real, seen red, not fixed (needs Dewi's call).** `DownloadManager.markAutomatic(id)` and `markWifiOnly(id)` leave a
+**Done 2026-12-09 (Dewi's go, wave E, [ADR 226](../adr/0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) section 6):** the design below was built as written. `DownloadOriginMark` is the
+coroutine-context element, `withDownloadOrigin` wraps the four callers, `markAutomatic`/`markWifiOnly` and `marked` are gone,
+and `AHandTapKeepsItsOwnOriginTest` is un-ignored and green. What follows is the original finding.
+
+**Verified real, seen red.** `DownloadManager.markAutomatic(id)` and `markWifiOnly(id)` leave a
 mark in `DefaultDownloadManager.marked`, and the next `start` for that id removes it, whoever that caller is. The four
 automatic callers (`QueueAutoDownloader`, `HomeFollower`, `HomeDownloads.copyNow`, `EpisodeDownloads.fetchBatch`) mark and then
 call `download` as two separate steps, and `start` first awaits `store.get` (Room). A hand tap on the same item that reaches the

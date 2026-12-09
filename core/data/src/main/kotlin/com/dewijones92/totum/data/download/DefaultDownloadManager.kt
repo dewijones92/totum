@@ -59,8 +59,6 @@ public class DefaultDownloadManager(
 
     private val phases = DownloadPhases(clockMs)
 
-    private val marked = ConcurrentHashMap<MediaItemId, DownloadOrigin>()
-
     private val cancelledMemory = MutableStateFlow(notes.cancelledIds())
 
     override val cancelledByUser: StateFlow<Set<MediaItemId>> = cancelledMemory.asStateFlow()
@@ -74,14 +72,6 @@ public class DefaultDownloadManager(
     }
 
     override fun retryPlans(): Flow<Map<MediaItemId, RetryPlan>> = phases.plans
-
-    override fun markAutomatic(id: MediaItemId) {
-        marked.merge(id, DownloadOrigin.AUTOMATIC) { old, new -> if (old == DownloadOrigin.WIFI_ONLY) old else new }
-    }
-
-    override fun markWifiOnly(id: MediaItemId) {
-        marked[id] = DownloadOrigin.WIFI_ONLY
-    }
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = store.learnFacts(resolved)
 
@@ -318,8 +308,7 @@ public class DefaultDownloadManager(
                 "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
         )
         store.remove(id)
-        notes.originOf(id).takeIf { it != DownloadOrigin.HAND }?.let { marked[id] = it }
-        download(request.item, request.audioOnly, height)
+        withDownloadOrigin(notes.originOf(id)) { download(request.item, request.audioOnly, height) }
         return true
     }
 
@@ -336,7 +325,6 @@ public class DefaultDownloadManager(
         if (coveredByHeld) {
             val where = if (held is DownloadState.Downloading) "already being downloaded" else "already on the phone"
             Diag.log("download", "\"${media.title}\": $where as asked (audioOnly=$audioOnly); not fetched again")
-            marked.remove(media.id)
             return
         }
         if (replacing && held is DownloadState.Downloaded) {
@@ -359,11 +347,11 @@ public class DefaultDownloadManager(
         runningLock.withLock {
             if (running.containsKey(media.id)) {
                 Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
-                marked.remove(media.id)
                 return
             }
             notes.asked(media.id, maxHeight)
-            val origin = marked.remove(media.id) ?: DownloadOrigin.HAND
+            val origin = currentDownloadOrigin()
+            Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
             notes.origin(media.id, origin)
             forgetCancelOnTap(media, origin)
             running[media.id] = fetch(item, audioOnly, maxHeight, origin)
@@ -514,7 +502,6 @@ public class DefaultDownloadManager(
     }
 
     private suspend fun stop(id: MediaItemId): Boolean {
-        marked.remove(id)
         val job = takeRunning(id)
         try {
             return cancelStopped(id, job)
@@ -599,7 +586,6 @@ public class DefaultDownloadManager(
     }
 
     override suspend fun delete(id: MediaItemId) {
-        marked.remove(id)
         val job = takeRunning(id)
         try {
             deleteStopped(id, job)

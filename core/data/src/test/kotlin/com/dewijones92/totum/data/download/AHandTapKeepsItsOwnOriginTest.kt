@@ -19,7 +19,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,9 +54,8 @@ class AHandTapKeepsItsOwnOriginTest {
         }
     }
 
-    @Ignore("Fails today; see todos/a-hand-tap-can-take-an-automatic-mark.md")
     @Test
-    fun `a hand tap that lands between an automatic mark and its download is still a hand tap`() = runTest {
+    fun `a hand tap that lands beside a Wi-Fi only copy of the same item is still a hand tap`() = runTest {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
         val store = SlowToAnswer(InMemoryDownloadStore())
         val manager = DefaultDownloadManager(temp.root, store, NeverFinishes, scope)
@@ -65,13 +63,30 @@ class AHandTapKeepsItsOwnOriginTest {
 
         launch { manager.download(item) }
         runCurrent()
-        manager.markWifiOnly(id)
-        launch { manager.download(item) }
+        launch { withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { manager.download(item) } }
         runCurrent()
         store.answer.complete(Unit)
         runCurrent()
 
         assertEquals(DownloadOrigin.HAND, DownloadNotes(File(temp.root, "download-notes.txt")).originOf(id))
+        scope.cancel()
+    }
+
+    @Test
+    fun `a Wi-Fi only copy that lands beside a hand tap of the same item keeps its own origin`() = runTest {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
+        val store = SlowToAnswer(InMemoryDownloadStore())
+        val manager = DefaultDownloadManager(temp.root, store, NeverFinishes, scope)
+        val id = item.item.id
+
+        launch { withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { manager.download(item) } }
+        runCurrent()
+        launch { manager.download(item) }
+        runCurrent()
+        store.answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(DownloadOrigin.WIFI_ONLY, DownloadNotes(File(temp.root, "download-notes.txt")).originOf(id))
         scope.cancel()
     }
 }

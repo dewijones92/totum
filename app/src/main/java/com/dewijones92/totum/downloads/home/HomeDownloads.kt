@@ -4,6 +4,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadOrigin
+import com.dewijones92.totum.data.download.withDownloadOrigin
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobFolds
@@ -215,8 +217,8 @@ class HomeDownloads(
                 if (wifiOnly) "asked by trip mode; Wi-Fi only, retries included)" else "asked; whatever the network)",
         )
         scope.launch {
-            if (wifiOnly) phoneDownloads.markWifiOnly(id)
-            phoneDownloads.download(item, audioOnly = job.audioOnly)
+            val origin = if (wifiOnly) DownloadOrigin.WIFI_ONLY else DownloadOrigin.HAND
+            withDownloadOrigin(origin) { phoneDownloads.download(item, audioOnly = job.audioOnly) }
         }
     }
 
