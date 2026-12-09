@@ -82,6 +82,32 @@ class EpisodeBatchEndTest {
     }
 
     @Test
+    fun `an upgrade to video is not done while the sound copies it replaces are all that is on the phone`() = runTest {
+        val fake = FakeDownloadManager()
+        items.forEach { fake.download(it, audioOnly = true, maxHeight = null) }
+        val parked = object : DownloadManager by fake {
+            override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?) = Unit
+        }
+        val operations = Operations(clock = { 0L })
+        val ended = endsOf(operations)
+
+        EpisodeDownloads(parked, this, operations).fetchBatch("Trip", items, DownloadChoice.Video(480))
+        advanceUntilIdle()
+
+        assertTrue("the batch ended on the sound copies: $ended", ended.isEmpty())
+        assertEquals(1, operations.running.value.size)
+
+        items.forEach { fake.setDownloading(it.item.id, 10, 100) }
+        advanceUntilIdle()
+        assertTrue("still downloading, so still running: $ended", ended.isEmpty())
+
+        items.forEach { fake.download(it, audioOnly = false, maxHeight = 480) }
+        advanceUntilIdle()
+
+        assertEquals(OperationEnd.Done(3), ended.single().end)
+    }
+
+    @Test
     fun `a batch is tracked under its title and goes at the chosen quality`() = runTest {
         val fake = FakeDownloadManager()
         val operations = Operations(clock = { 0L })
