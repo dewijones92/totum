@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -27,7 +27,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   "▶️ Playing on LG TV · 🟢 Linked" line in the strip and a "📺 LG TV" badge on the mini player and over a picture; a control the device cannot do stays in its
   place, disabled, with the reason (speed, skip silences under a picture, auto-play next, fast start, Explore, and the phone-only Related
   and Comments tabs); and the target-only actions (captions, volume, Switch off, Colour, "🔌 Stop and switch off when the timer ends", the
-  power, keep-awake and trouble lines) sit in one strip in the slot the phone's cast strip uses.
+  power, keep-awake and trouble lines) sit in one strip in the slot the phone's cast strip uses. The phone's "📶 Ns buffered ahead" line
+  under the seek bar is not drawn for a device (2026-12-09): a device's state has no buffer figure, so it always read "0s".
 - **The Queue tab** shows a slim status (heading with the link state, Stop, Switch off, Colour, status lines) and the Up next list
   ("📋 Up next on LG TV · 54"); it has no transport, seek bar or Controls row of its own.
 - **Volume** shows an icon, the slider, the percentage and an owner word only where the owner is known (`Speaker`, `Totum`); an unknown
