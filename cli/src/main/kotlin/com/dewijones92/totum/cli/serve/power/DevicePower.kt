@@ -124,8 +124,19 @@ internal class SteppedPower(
 
     override suspend fun signOfLife(): String? = signsOfLife()
 
+    private suspend fun answersAwake(): Boolean {
+        if (!answers()) return false
+        if (clock() >= offSettledUntil) return true
+        Diag.log("cast-target", "$label: still answering, but it was switched off just now; not counted as awake")
+        return false
+    }
+
     override fun markAsleep() {
         if (power == TargetPower.ASLEEP) return
+        if (power == TargetPower.WAKING) {
+            Diag.log("cast-target", "$label: a lost connection did not make it ASLEEP, because a wake is in progress")
+            return
+        }
         Diag.log("cast-target", "$label: ${power.name} -> ASLEEP (its connection was lost)")
         power = TargetPower.ASLEEP
     }
@@ -133,7 +144,7 @@ internal class SteppedPower(
     override suspend fun ensureAwake(): Boolean = lock.withLock {
         sentWake = false
         note = null
-        if (answers()) {
+        if (answersAwake()) {
             power = TargetPower.ON
             failure = null
             runReady()
@@ -155,7 +166,7 @@ internal class SteppedPower(
         wakeSteps.forEachIndexed { index, step -> if (begun[index]) runStep(step, "the wake") }
         while (clock() - startedAt < timeoutMs) {
             pause(POLL_MS)
-            if (answers()) {
+            if (answersAwake()) {
                 power = TargetPower.ON
                 note = null
                 Diag.log(
