@@ -587,8 +587,8 @@ class MusicRadio(
         val derived = setOfNotNull(artistKey(firstQueued))
         Diag.log(
             "radio",
-            "dewidebug \"${group.title}\": no saved seed artist, so the artist of its first queued song is exempt from " +
-                "the cap of $MAX_SONGS_PER_ARTIST [exempt=${derived.ifEmpty { setOf("none") }}]",
+            "dewidebug \"${group.title}\": no saved seed artist, so the artist of its first queued song is exempt " +
+                "from the cap of $MAX_SONGS_PER_ARTIST [exempt=${derived.ifEmpty { setOf("none") }}]",
         )
         return derived
     }
