@@ -31,10 +31,10 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class MusicRadioTest {
 
-    private fun song(id: String) = MusicSong(
+    private fun song(id: String, artist: String = "artist of $id") = MusicSong(
         videoId = id,
         title = "song $id",
-        artist = "someone",
+        artist = artist,
         album = null,
         durationSeconds = 180,
         thumbnailUrl = null,
@@ -231,6 +231,83 @@ class MusicRadioTest {
         assertEquals("radio:mix:x+y+z", entries.first().group?.id)
         assertEquals("Radio · Ex, Why + 1 more", entries.first().group?.title)
         assertTrue(radio.describe().contains("continuation=yes"))
+        rig.work.cancel()
+    }
+
+    private fun busy(count: Int, artist: String = "Busy Band", prefix: String = "busy") =
+        (1..count).map { song("$prefix$it", artist) }
+
+    @Test
+    fun `a start batch with six songs by one other artist queues three of them, and still counts all six as offered`() =
+        runTest {
+            val first = listOf(song("seed", "Seed Singer")) + busy(6) + listOf(song("o1"), song("o2"))
+            val catalogue = FakeYouTubeMusicCatalogue(radioBatches = listOf(RadioBatch(first, "${TOKEN}1")))
+            val rig = Rig(this, catalogue)
+
+            rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+            advanceUntilIdle()
+
+            val queued = rig.queue.state.value.entries.map { it.item.item.id.value }
+            assertEquals(listOf("seed", "busy1", "busy2", "busy3", "o1", "o2"), queued)
+            assertTrue(rig.radio.describe(), rig.radio.describe().contains("offered=9"))
+            rig.work.cancel()
+        }
+
+    @Test
+    fun `the seed song's own artist keeps every song of a batch`() = runTest {
+        val first = listOf(song("seed", "Seed Singer")) + busy(6, artist = "Seed Singer", prefix = "own")
+        val rig = Rig(this, FakeYouTubeMusicCatalogue(radioBatches = listOf(RadioBatch(first, null))))
+
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        advanceUntilIdle()
+
+        assertEquals(7, rig.queue.state.value.entries.size)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a top-up batch is capped per artist too, and the seed artist stays exempt in it`() = runTest {
+        val first = listOf(song("seed", "Seed Singer"), song("a1"), song("a2"))
+        val more = busy(5) + busy(4, artist = "Seed Singer", prefix = "own") + listOf(song("z1"))
+        val catalogue = FakeYouTubeMusicCatalogue(
+            radioBatches = listOf(RadioBatch(first, "${TOKEN}1"), RadioBatch(more, null)),
+        )
+        val rig = Rig(this, catalogue)
+        rig.radio.start(RadioSeed.forSong("seed"), "Feeling Good")
+        advanceUntilIdle()
+
+        rig.queue.jumpTo(1)
+        advanceUntilIdle()
+
+        val queued = rig.queue.state.value.entries.map { it.item.item.id.value }
+        assertEquals(
+            listOf("seed", "a1", "a2", "busy1", "busy2", "busy3", "own1", "own2", "own3", "own4", "z1"),
+            queued,
+        )
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a mix caps each artist at three and keeps each seed's own artist whole`() = runTest {
+        val catalogue = perSeed(
+            mapOf(
+                "x" to MusicResult.Success(
+                    RadioBatch(listOf(song("x", "Ex Singer")) + busy(6, "Ex Singer", "ex") + busy(5), null),
+                ),
+                "y" to MusicResult.Success(
+                    RadioBatch(listOf(song("y", "Why Singer")) + busy(4, prefix = "other"), null),
+                ),
+            ),
+        )
+        val rig = Rig(this, FakeYouTubeMusicCatalogue())
+        val radio = MusicRadio(catalogue, rig.queue, rig.work)
+
+        radio.startMix(listOf("x" to "Ex", "y" to "Why"))
+        advanceUntilIdle()
+
+        val queued = rig.queue.state.value.entries.map { it.item.item.id.value }
+        assertEquals(7, queued.count { it.startsWith("ex") || it == "x" })
+        assertEquals(3, queued.count { it.startsWith("busy") || it.startsWith("other") })
         rig.work.cancel()
     }
 

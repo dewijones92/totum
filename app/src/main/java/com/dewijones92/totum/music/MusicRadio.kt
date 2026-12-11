@@ -59,8 +59,19 @@ class MusicRadio(
         return picked
     }
 
-    private fun List<MusicSong>.wanted(why: String): List<MusicSong> =
-        notForMe.without(this, "radio $why") { MediaItemId(it.videoId) }
+    private fun List<MusicSong>.wanted(why: String, seedArtists: Set<String>): List<MusicSong> {
+        val unsuppressed = notForMe.without(this, "radio $why") { MediaItemId(it.videoId) }
+        val capped = capPerArtist(unsuppressed, seedArtists)
+        val inputs = "[batch before=${unsuppressed.size} after=${capped.kept.size} cap=$MAX_SONGS_PER_ARTIST " +
+            "exempt=${seedArtists.ifEmpty { setOf("none") }}]"
+        capped.cut.forEach { (artist, count) ->
+            Diag.log("radio", "dewidebug radio $why: capped $count song(s) from $artist $inputs")
+        }
+        if (capped.cut.isEmpty()) {
+            Diag.log("radio", "dewidebug radio $why: no artist over the cap of $MAX_SONGS_PER_ARTIST $inputs")
+        }
+        return capped.kept
+    }
 
     private data class Station(
         val seed: RadioSeed,
@@ -70,6 +81,7 @@ class MusicRadio(
         val reachedPlayhead: Boolean = false,
         val exhaustedLogged: Boolean = false,
         val walk: DiscoverWalk? = null,
+        val seedArtists: Set<String> = emptySet(),
     )
 
     private val liveGroup = MutableStateFlow<String?>(null)
@@ -133,7 +145,14 @@ class MusicRadio(
         }
         val source = MusicSources.radio(seed.playlistId)
         fetching?.cancel()
-        station = Station(seed, group, batch.continuation, batch.songs.mapTo(mutableSetOf()) { it.videoId })
+        val seedArtists = seedArtists(batch.songs, seed.videoId)
+        station = Station(
+            seed,
+            group,
+            batch.continuation,
+            batch.songs.mapTo(mutableSetOf()) { it.videoId },
+            seedArtists = seedArtists,
+        )
         save()
         Diag.log(
             "radio",
@@ -141,7 +160,7 @@ class MusicRadio(
         )
         queue.placeAll(
             where,
-            batch.songs.wanted("start").map { it.toPlayable(source) },
+            batch.songs.wanted("start", seedArtists).map { it.toPlayable(source) },
             group,
             reason = PlayReason.Radio(group.title),
         )
@@ -192,7 +211,14 @@ class MusicRadio(
         )
         val continuation = (results.first() as? MusicResult.Success)?.value?.continuation
         fetching?.cancel()
-        station = Station(first, group, continuation, mixed.mapTo(mutableSetOf()) { it.videoId })
+        val mixSeedArtists = seeds.indices.flatMapTo(mutableSetOf()) { seedArtists(batches[it], seeds[it].first) }
+        station = Station(
+            first,
+            group,
+            continuation,
+            mixed.mapTo(mutableSetOf()) { it.videoId },
+            seedArtists = mixSeedArtists,
+        )
         save()
         Diag.log(
             "radio",
@@ -202,7 +228,7 @@ class MusicRadio(
         )
         queue.placeAll(
             where,
-            mixed.wanted("mix").map { it.toPlayable(MusicSources.radio(first.playlistId)) },
+            mixed.wanted("mix", mixSeedArtists).map { it.toPlayable(MusicSources.radio(first.playlistId)) },
             group,
             reason = PlayReason.Radio(group.title),
         )
@@ -460,7 +486,8 @@ class MusicRadio(
         }
         val fresh = batch.songs.filterNot { it.videoId in from.offered }
         val source = MusicSources.radio(from.seed.playlistId)
-        val added = queue.addToGroup(from.group, fresh.wanted("top-up").map { it.toPlayable(source) }, byYou = false)
+        val wanted = fresh.wanted("top-up", from.seedArtists).map { it.toPlayable(source) }
+        val added = queue.addToGroup(from.group, wanted, byYou = false)
         val updated = from.copy(
             continuation = batch.continuation,
             offered = from.offered + batch.songs.map { it.videoId }
@@ -507,6 +534,7 @@ class MusicRadio(
                         if (now.walk != null) DISCOVER_KIND else "",
                         now.walk?.seed?.id.orEmpty(),
                         now.walk?.seed?.name.orEmpty(),
+                        now.seedArtists.joinToString(SEED_ARTIST_SEPARATOR),
                     ).joinToString("\n"),
                 )
             }
@@ -546,8 +574,23 @@ class MusicRadio(
             offered = offered,
             reachedPlayhead = true,
             walk = walk,
+            seedArtists = restoredSeedArtists(lines, group),
         )
         Diag.log("radio", "restored \"${group.title}\" after a restart: ${describe()}")
+    }
+
+    private fun restoredSeedArtists(lines: List<String>, group: QueueGroup): Set<String> {
+        val saved = lines.getOrNull(Saved.SEED_ARTISTS.ordinal).orEmpty()
+            .split(SEED_ARTIST_SEPARATOR).filter { it.isNotEmpty() }.toSet()
+        if (saved.isNotEmpty()) return saved
+        val firstQueued = queue.state.value.entries.firstOrNull { it.group?.id == group.id }?.item?.item?.author
+        val derived = setOfNotNull(artistKey(firstQueued))
+        Diag.log(
+            "radio",
+            "dewidebug \"${group.title}\": no saved seed artist, so the artist of its first queued song is exempt from " +
+                "the cap of $MAX_SONGS_PER_ARTIST [exempt=${derived.ifEmpty { setOf("none") }}]",
+        )
+        return derived
     }
 
     private fun restoredWalk(lines: List<String>, group: QueueGroup, offered: Set<String>): DiscoverWalk? {
@@ -588,4 +631,7 @@ private enum class Saved {
     KIND,
     ARTIST_ID,
     ARTIST_NAME,
+    SEED_ARTISTS,
 }
+
+private const val SEED_ARTIST_SEPARATOR = "\u001F"

@@ -3,7 +3,7 @@ title: YouTube Music
 kind: feature
 status: shipped
 area: music
-updated: 2026-11-27
+updated: 2026-12-11
 ---
 
 # YouTube Music: a Music tab, albums, artists, radio and your library
@@ -19,7 +19,7 @@ and [27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md); this page 
 | Search everywhere | `ui/common/ShellNavigation.kt`, `ui/TabNavigation.kt` | 🔍 in every tab header; opens over the tab with the dock visible |
 | Album page | `ui/music/MusicAlbumScreen.kt` | Play / Shuffle insert after what is playing as a group (and switch Repeat one off, saying so: [ADR 27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md)); Add to end; Download (audio); Radio; "N of M songs on this phone". Every track carries its artist (the album's when its own row has none), and `SharedMetadataRepair` fills it in on stored queue and download rows |
 | Artist page | `ui/music/MusicArtistScreen.kt` | Top songs, albums, singles, fans also like; **Shuffle all songs** walks every page of the artist's song list into one shuffled group (`music/ArtistShuffle.kt`, also the All songs page's Shuffle, and a Recently entry); **Shuffle radio** and **Mix** are YouTube Music's own stations, the Shuffle one now sent with its button's `params` |
-| Radio | `music/MusicRadio.kt` | Tops itself up from the continuation when ≤3 left; `[radio]` log lines say every decision |
+| Radio | `music/MusicRadio.kt` | Tops itself up from the continuation when ≤3 left; every fetched batch (start, mix, top-up) keeps at most 3 songs per credited artist, the seed's own artist exempt (`capPerArtist` in `music/RadioMix.kt`, [ADR 27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md), 11 Dec 2026); `[radio]` log lines say every decision, including `capped N song(s) from <artist>` |
 | Plays as sound | `queue/PictureChoices.kt` | `MediaContentKind.MUSIC`; Watch asks for the picture |
 | Shared album links | `SharedLink.kt`, `MainActivity` | `list=OLAK5uy_…` opens the album; a song inside one also plays |
 | Repeat, shuffle up next | `playback/AutoAdvancer.kt`, `QueueScreen` | For both pillars |
@@ -125,7 +125,8 @@ songs would put rows in the list that do nothing when tapped.
 | unit | `lib/innertube/…/MusicPageParserTest` | album, artist, radio and library pages against real trimmed fixtures (2026-10-09) |
 | unit | `lib/innertube/…/HttpYouTubeMusicTest` | the requests: filters, the two-call album link, the radio continuation, TV-client library with the token |
 | live | `lib/innertube/…/LiveMusicCatalogueTest` | albums, an album link, an artist, a radio's second batch — 4/4 on 2026-10-09 |
-| unit | `app/…/MusicRadioTest`, `MusicPlaysAsSoundTest`, `OneSongOneIdTest` | top-up, stop, no repeats offered; music routed and armed as sound; one id per song |
+| unit | `app/…/MusicRadioTest`, `MusicPlaysAsSoundTest`, `OneSongOneIdTest` | top-up, stop, no repeats offered; music routed and armed as sound; one id per song; the per-artist cap in a start, a top-up and a mix (11 Dec 2026) |
+| unit | `app/…/RadioMixTest` | the cap helper: three kept in order, the seed artist exempt, case and spaces ignored, no artist never capped, the seed artist found |
 | unit | `app/…/SearchViewModelTest` | the Music scope asks only music; global search never asks for albums or artists |
 | unit | `app/…/MusicFavouritesTest` | each write read back until the account shows it (a lagging read still counts), refusals, signed out, no playlist |
 | unit | `lib/innertube/…/HttpYouTubeActionsTest`, `HttpYouTubeMusicTest` | album save/remove requests; the liked count from the header, not a song titled "12 songs" |
