@@ -2,7 +2,7 @@
 title: Radio tops itself up; repeat and shuffle are queue features, for both pillars
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-11
 ---
 
 # 27. Radio tops itself up; repeat and shuffle are queue features, for both pillars
@@ -98,6 +98,41 @@ stay as they were. Under the kid lock the rule leaves the chosen mode alone, bec
 (`KidRules.repeat`) and saying "off" there would be false. A single tapped item (`playNow`) and a run with no group
 (history replay) are not runs and keep Repeat one. The Shorts reel is a run too (2026-11-06, Dewi): it passes its own
 `endsRepeatOne` flag while staying "not by you" for the listen offers, once per opening. Every decision is logged under `[queue]`.
+
+## Amended 2026-12-11 (a radio batch keeps at most three songs of any one artist)
+
+Dewi, 9 December 2026, on report `20261209T182953-9ae4114a`: a radio or mix is "very predictable, it's just playing songs of
+it a million times". YouTube Music's radio endpoint takes no temperature, so the only control Totum has is what it keeps of
+each batch it is handed. Measured on the 9 December state dump, one credited artist filled 21% to 60% of a radio block (a
+guitar radio was 60% one composer). Dewi approved option (a) of
+[the todo](../todos/radio-variety-and-discover-nothing.md) on 11 December 2026 ("Yeah, they sound good. Crack on."):
+
+- **The cap.** `capPerArtist` (`music/RadioMix.kt`, beside `interleaveRadios`) keeps the first `MAX_SONGS_PER_ARTIST` = 3
+  songs of each credited artist in a fetched batch, in the order they came, and reports who was cut and how many. One call
+  site, `MusicRadio.wanted`, serves all three paths: start, mix and every top-up. Discover has its own walk and is not
+  touched.
+- **Same artist** means the credited `artist` text, trimmed and lower-cased. A song with no credited artist is never capped.
+  Only the first credited artist is used (`MusicSong.artist`), so a feature credit does not count towards the other
+  artist's three. Claude's call.
+- **The seed's own artist is exempt**, so a Pepe Romero radio can stay mostly Pepe Romero. `seedArtists` takes the artist of
+  the song whose id is the seed if the batch holds it, and otherwise the artist of the batch's first song (an artist, album
+  or playlist radio has no seed song; its first song is the best available guess). A mix exempts each seed's artist. Claude's
+  call; the todo left "the seed artist exempt" to be settled and Dewi chose it.
+- **The exemption travels with the station.** `Station.seedArtists` is saved as an extra last line of the radio file, so a
+  top-up after a restart still exempts them. A file saved before this change has no such line: restore falls back to the
+  artist of the group's first queued song.
+- **Cut songs count as offered.** The station already marks the whole fetched batch offered, so a cut song does not come
+  back in a later top-up. The cap runs after the not-for-me filter, so a suppressed song does not use up one of the three.
+- **Per batch, not per station**, as in the todo: a station's earlier songs are not counted (a station-wide cap needs the
+  artist counts saved too; option (c), not done). Two top-ups can therefore each add three of one artist.
+- **Logs.** Every batch writes `dewidebug radio <start|mix|top-up>: capped N song(s) from <artist> [batch before=B after=A
+  cap=3 exempt=...]` for each artist cut, or `no artist over the cap of 3` with the same inputs, so a report says whether the
+  cap acted and what it was judged from.
+- **Not proven in the wild.** Batch sizes were not measured, so how much variety three buys depends on them; the next report
+  with a `capped` line will show it. Discover "couldn't find anything" stays uninvestigated: there is no evidence in the
+  report (see the todo).
+
+Tested by `RadioMixTest` (the helper) and `MusicRadioTest` (start, top-up and mix), see `docs/tests/_index.md`.
 
 ## Amended 2026-11-27 (only the live station is called endless)
 

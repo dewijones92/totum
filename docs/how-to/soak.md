@@ -1,7 +1,7 @@
 ---
 title: Soaking a playback or extraction change against the build before
 kind: reference
-updated: 2026-11-28
+updated: 2026-12-11
 ---
 
 # Soak procedure
@@ -79,3 +79,10 @@ Keep the emulator honest: its header line lists the app's other running services
 service masks foreground-service bugs (it hid ADR 14's freeze for a week). YouTube's experiments vary by
 visitor and by day, so a soak cannot prove the phone will behave; it catches what a session on the same
 network would. One tap proves a mechanism; it never proves the app.
+
+**The soak has no picture on screen** (11 Dec 2026, ADR 204): it plays links without opening a surface, so after 3 s the
+service switches the video track off (`video track off: no surface for …`). The rows are unaffected: `quality` is the app's
+`<id> stream <quality>` line, the start is the first sound, and `videoDecoded` counts the video decoder's `format` line that the
+first 3 s still write. A row also carries `videoParked` (printed `parked=`), and a parked row is never called "no picture". A
+soak therefore says nothing about decoding frames; look at the picture on a screen for that. If `stallsAfterStart` rises
+together with `parked=1`, the switch itself is making the player buffer.

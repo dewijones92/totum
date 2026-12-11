@@ -115,6 +115,7 @@ def measure(video, events):
         "extraction": clients.group(1) if clients else "cache or none",
         "sabrDegraded": count(r"formats have been skipped as they are missing a URL"),
         "videoDecoded": count(r"^video ", "format"),
+        "videoParked": count(rf"video track off: .*item={re.escape(video)}", "playback"),
         "watching": bool(route and "video" in route.group(1) and "audio" not in route.group(1)),
         "only360": count(rf"{re.escape(video)} offered one quality"),
         "tvDirectAsk": count(rf"{re.escape(video)} resolved as the signed-in TV client"),
@@ -136,7 +137,7 @@ def verdict(row, budget_ms):
         problems.append("never started")
     elif started > budget_ms:
         problems.append(f"slow start {started}ms")
-    if row["watching"] and not row["videoDecoded"]:
+    if row["watching"] and not row["videoDecoded"] and not row["videoParked"]:
         problems.append("no picture")
     for key in ("fatal403", "gaveUp", "fellBackToDisk", "stallsAfterStart", "underruns", "only360"):
         if row[key]:
@@ -182,7 +183,7 @@ def run(args):
         row["verdict"] = verdict(row, args.start_budget_ms)
         rows.append(row)
         print(f"{time.strftime('%T')}   -> {row['verdict']} sound={row['soundMs']} video={row['videoDecoded']} "
-              f"quality={row['quality']} young403={row['young403Retries']}", flush=True)
+              f"parked={row['videoParked']} quality={row['quality']} young403={row['young403Retries']}", flush=True)
     adb("shell", "cmd", "media_session", "dispatch", "pause")
     report = {"facts": facts, "label": args.label, "rows": rows, "at": time.strftime("%F %T"),
               "budgetMs": args.start_budget_ms}

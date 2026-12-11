@@ -73,6 +73,17 @@ internal class PictureWatch(
         handler.removeCallbacksAndMessages(null)
     }
 
+    fun videoSwitched(on: Boolean) {
+        judge.reset()
+        lastKind = null
+        Diag.log(
+            "playback",
+            "dewidebug picture window reset: the video track was switched ${if (on) "on" else "off"} because " +
+                "${if (on) "a picture is wanted again" else "no picture was on screen"}; time with it off is " +
+                "never judged, and the 10 s count starts again",
+        )
+    }
+
     fun handled(stepped: Boolean) {
         askedAtMs = null
         judge.handled(stepped)

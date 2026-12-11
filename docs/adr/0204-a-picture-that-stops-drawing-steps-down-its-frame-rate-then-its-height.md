@@ -296,3 +296,71 @@ first picture arrived at 17:20:00 it was 256x144. The arm path (`VideoPlaybackLa
 `arm` now logs `dewidebug <id> armed as <label> <codec> <rung> [offered= networkCap= remembered= pictureCeiling= speed=
 deviceLimits=]` (or `as sound only (picture refused earlier= listening mode=)`) through the same `pictureLine` the play line
 uses, so the next report can prove it. Tested by `AGaplessPickSaysWhichPictureItChoseTest` (2, seen red).
+
+## Amendment, 11 December 2026: with no picture on screen for 3 seconds the video track goes off, and comes back with the surface
+
+Dewi approved this on 11 December 2026 ("Yeah, they sound good. Crack on."), reversing the amendment above's "not done here"
+([the todo](../todos/picture-off-screen-video-track.md)). With the player page closed or the app in the background the
+service's player kept decoding a picture nobody saw (report `20261210T084050-2a13aa38`: `rendered=0`, about 1,100 frames
+skipped in 30 s). The phone now stops it, and with separate video and audio streams it stops fetching the video too.
+
+- **The Listen/Watch seam already had the switch, so it is reused, not duplicated.** [ADR 70](0070-listen-and-watch-follow-the-picture-not-the-pillar.md)'s
+  "listening plays the same address with the video track switched off" is `TrackSelectionParameters.setTrackTypeDisabled(
+  TRACK_TYPE_VIDEO)` set by the service on each item (`EXTRA_AUDIO_ONLY`). Both reasons now go through one place,
+  `VideoTrackSwitch` (`set`, `disabled`, `itemListensOnly`): the service's item transition and the new `HiddenPicture` use it,
+  and the effective state is "the item listens only, or the picture is parked".
+- **The rule is `HiddenPictureGate`**, pure JVM, in `:core:playback`. It is given a look (the time, whether a surface is attached,
+  whether the local player is the one in use, whether the item has no picture, whether the stream has a video track) and answers
+  `Off(noSurfaceMs)`, `On(why)` or nothing. Off needs **no surface for `GRACE_MS` = 3 s** with the local player in use, an item
+  with a picture and a stream that holds a video track. On comes at once when a surface returns, or when any of those stop being
+  true (a hand-over to a cast, Pi or TV target, an audio-only item, a stream with no video). **A new item restarts the grace**
+  (`itemChanged`): a video opened from a link or a notification starts while the player page is still attaching its surface,
+  and a clock left running from before would switch the track off and straight back on for every such video. So a video
+  started while hidden decodes for its first 3 s and then goes off. A rotation or a page transition detaches and re-attaches
+  inside the grace and never flaps.
+- **`HiddenPicture` is the glue** (service side, next to `PictureWatch`): it looks on `onSurfaceSizeChanged`, `onTracksChanged`
+  and a timer for the end of the grace, so it needs no polling. The surface signal is the one the judge already uses,
+  `PictureSurface.of(player).attached`. It never runs per frame or per UI tick (ADR 61).
+- **Never on a cast, Pi or TV target.** `switchTo` calls `hiddenPicture.handOver(...)` first, which puts the track back before
+  the player's `trackSelectionParameters` are copied to the new target (otherwise a TV would have been sent no picture), and the
+  gate refuses whenever the service's current player is not the local one. The Pi's own picture path is unchanged.
+- **Picture-in-picture.** A picture shown in picture-in-picture has a surface, so the gate never fires. The service is not told
+  about PiP, so the log line says that rather than printing a `pip=` flag it cannot know. The 3 s grace covers the surface
+  being recreated on the way in and out.
+- **The app must still show the screen that brings the picture back.** Almost every screen is gated on `PlaybackState.hasVideo`
+  (`isTypeSelected(VIDEO)`): the full player composes its `VideoSurface` only when it is true, so a disabled track would have
+  made the surface unreachable and the picture could never come back (and the player would have looked like an audio item). The
+  service therefore publishes `picture_parked` in the session extras (`CastStatus.EXTRA_PICTURE_PARKED`, the one extras
+  publisher) **before** the track goes off, and withdraws it once the track is selected again (or after 3 s, or on a new item),
+  and the controller reports `hasVideo = trackSelected || parked` (`HiddenPictureGate.hasVideo`). So every screen, the watch
+  stats and the Listen/Watch switch behave exactly as when the picture was decoding unseen. `PlaybackState.picturePark` and the
+  report key `playing.pictureParkedOff` carry it.
+- **Something else re-enabling the track is put right.** The app re-applies its video and caption choice on every item and
+  caption change through its controller; while parked, `HiddenPicture` turns the track off again and logs it.
+- **The picture judge does not count the off time.** While the track is off the judge already reads `NOT_WATCHING` (no surface,
+  and no video format), and `PictureWatch.videoSwitched` also resets its window at each switch (`dewidebug picture window
+  reset: the video track was switched off|on`), so the 10 s count starts afresh after the picture returns.
+- **Re-sync.** Re-enabling a track type makes ExoPlayer select the video renderer again at the current playback position, so the
+  picture joins where the sound is. This is Media3's own behaviour and was not seen on a device. The log line for the switch
+  carries the position, and `onRenderedFirstFrame` logs how long the first picture frame took.
+- **Logs.** `dewidebug video track off: no surface for 3012ms [item= casting=false pip=... positionMs= playing= speed= graceMs=
+  trigger= decoder=]`, `dewidebug video track on: <why> [item= positionMs= playing= casting=]`, `dewidebug video track on: the
+  first picture frame came Nms after the switch`, `dewidebug picture parked=true|false for the app: <why>`, and the controller's
+  `the service says the picture is parked off|back on`.
+- **The emulator soak.** `tools/emulator/soak.py` plays links with no surface, so its rows now see the switch. What it reads is
+  unaffected: `quality` is the app's own `<id> stream <quality>` line, and the start time is the first sound (the first
+  picture frame is only the fallback). `videoDecoded` counts `format` lines for the video decoder, which an item still
+  writes while its first 3 s decode; a start slower than that would have been called "no picture". The soak now also counts
+  `video track off` lines per video (`videoParked`, printed in each row as `parked=`) and does not call a parked row "no
+  picture". Not known without a run: whether switching the track off makes the player report a short buffering, which the soak
+  counts as `stallsAfterStart`; the first soak after this change must be read for that.
+- **Claude's calls, for Dewi to change:** the 3 s grace; that a new item restarts it; that paused or ended players
+  are treated the same as playing ones (a paused player gets its video track off too, harmlessly); that `hasVideo` stays true
+  while parked (the alternative, a state of its own on every screen, touches the player, the shell, shorts, stats and the kid
+  lock).
+- **Not measured, not run on a device.** Battery and heat saved (the todo's "check a hidden decode on the Pixel 7 with a battery
+  trace" is still undone), the re-sync glitch when the page opens, that the video group stays in `currentTracks` while its type
+  is disabled (ADR 70 relies on the same fact), and the PiP transition. The gate and the `hasVideo` rule are JVM-tested; the
+  service glue is not (it needs a player).
+
+Tested by `HiddenPictureGateTest` (10; the cases are in `docs/tests/_index.md`).

@@ -3,7 +3,7 @@ title: Radio and mix are predictable, and Discover sometimes says it found nothi
 kind: todo
 area: music
 priority: medium
-status: open 2026-12-11 (wave E pack K4; investigated from report 20261209T182953-9ae4114a, nothing built)
+status: radio variety built 2026-12-11 (wave E pack M, option (a), ADR 27 amendment); Discover "nothing" open, not reproducible from the report
 updated: 2026-12-11
 ---
 
@@ -37,7 +37,17 @@ and none lists anyone new), or YouTube Music not answering (shown as a failure, 
 (`"<title>": nothing queued near <artist> (dry=…, failure=…, reason=…)`), so the next report that has a Discover attempt in its
 trail settles which one it was. Nothing was changed.
 
-## Proposal (one change, not built)
+## Update, 11 December 2026: option (a) built
+
+Dewi chose option (a) ("Yeah, they sound good. Crack on."). `capPerArtist` caps each credited artist at 3 songs in every fetched
+batch (start, mix and each top-up), the seed's own artist exempt, cut songs counted as offered, `capped N song(s) from <artist>`
+logged; see the 11 December amendment of [ADR 27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md) for the exact
+rules and the calls Claude made. `MusicRadioTest`'s fixtures now use a different artist per song, so its batch-size assertions
+do not pass only because everything is exempt as "the seed's artist". Still open: option (c), a station-wide cap (needs the
+artist counts saved), and **Discover**: nothing was investigated or changed, there is still no Discover attempt in any report
+to read. The next report with a `[discover]` line settles which ending the toast was.
+
+## Proposal (as written before it was built)
 
 **Cap each credited artist in a fetched radio batch (start, mix and every top-up) at 3 songs.** One helper (`capPerArtist`, next to
 `interleaveRadios` in `RadioMix.kt`) applied inside `MusicRadio.wanted`, the one place the three paths already share, logging
