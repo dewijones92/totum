@@ -2,7 +2,7 @@
 title: Trip mode fills the phone over Wi-Fi through the existing download paths
 kind: adr
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 149. Trip mode fills the phone over Wi-Fi through the existing download paths
@@ -87,3 +87,10 @@ why. Stopping the trip by hand or cancelling its batch says nothing, and an empt
 seen by the app while it is open or by the 15-minute job (which needs Wi-Fi), so a phone that was off Wi-Fi and closed
 across the departure time gets no verdict. Logged as `dewidebug trip departure verdict` with its numbers. Tested by
 `TripVerdictTest` and three new `TripModeTest` cases.
+
+## Amendment, 11 December 2026: the notice's titles go through the spoiler shield (Wave E, pack H)
+
+The "not on the phone" lines named each item by `item.item.title`, the real title, on a lock-screen notification: a
+leak past the one seam every title shown or sent anywhere goes through ([ADR 141](0141-a-spoiler-shield-hides-results-in-titles-pictures-and-lengths.md)).
+`notFetchedLines` now asks `ItemShields.titleOf`; the log keeps the real title. Tested by `TripNoticeTest` (a shield that
+rewrites titles).

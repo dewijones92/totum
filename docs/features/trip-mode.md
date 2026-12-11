@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 🧳 Trip mode
@@ -35,7 +35,8 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
 - It ends at the departure time, and says how it went (9 December 2026, [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)
   amended): one notification, "🧳 Ready to go: all 12 items are on the phone", or "⚠️ Not all ready: 9 of 12 are on the phone"
   with how many are still to come and up to three items that were not fetched, each with its reason. Stopping the trip, or
-  cancelling its batch in the strip, says nothing; neither does an empty queue.
+  cancelling its batch in the strip, says nothing; neither does an empty queue. The titles in it go through the spoiler
+  shield (`ItemShields.titleOf`, ADR 141), so a notification on the lock screen never shows a result.
 
 ## Seams
 
