@@ -69,6 +69,8 @@ public class DiagnosticsUploader(
     private val stateCache = StateCache(stateCacheFile, now)
     private val uploadLock = Mutex()
     private val waitingNow = MutableStateFlow(WaitingReports.NONE)
+    private var lastWait: WaitReason? = null
+    private var gatherFailure: Throwable? = null
     public val waiting: StateFlow<WaitingReports> = waitingNow.asStateFlow()
 
     /** Whether a report that cannot go now will be tried again without anyone asking. */
@@ -140,6 +142,7 @@ public class DiagnosticsUploader(
             statesOnly = owed,
             kb = files.sumOf { it.length() } / BYTES_PER_KB,
             willSendByItself = canSendByItself(),
+            why = lastWait,
         )
     }
 
@@ -162,8 +165,12 @@ public class DiagnosticsUploader(
                 "${trigger.label}: ${waiting.size} item(s), $waitingKb KB waiting ($owed owed a state); " +
                     "the phone has no network, so nothing is posted now",
             )
-            if (trigger != DrainTrigger.BACKGROUND) askForRetry(trigger, "no network", delayMs = 0)
-            return DrainReport(kept, delivered = 0, suppressed = false)
+            lastWait = WaitReason.NO_NETWORK
+            Diag.log("diagnostics", "dewidebug ${trigger.label}: waiting because ${WaitReason.NO_NETWORK.logWords}")
+            if (trigger != DrainTrigger.BACKGROUND) {
+                askForRetry(trigger, "no network", delayMs = 0, WaitReason.NO_NETWORK)
+            }
+            return DrainReport(kept.copy(why = WaitReason.NO_NETWORK), delivered = 0, suppressed = false)
         }
         Diag.log(
             "diagnostics",
@@ -175,7 +182,15 @@ public class DiagnosticsUploader(
         sendOwedStates(pass)
         val left = pending()
         if (left.none { ReportReceipt(it).read() != null }) stateCache.clear()
-        val outcome = UploadOutcome(sent = pass.settled, kept = left.size, refused = pass.refused)
+        val why = pass.why.takeIf { left.isNotEmpty() }
+        lastWait = why
+        val outcome = UploadOutcome(sent = pass.settled, kept = left.size, refused = pass.refused, why = why)
+        if (why != null) {
+            Diag.log(
+                "diagnostics",
+                "dewidebug ${trigger.label}: ${left.size} report(s) still waiting because ${why.logWords}",
+            )
+        }
         Diag.log(
             "diagnostics",
             "${trigger.label}: pass over, ${pass.delivered} report(s) newly accepted, ${pass.settled} settled, " +
@@ -191,11 +206,7 @@ public class DiagnosticsUploader(
             }
         }
         if (left.isNotEmpty() && trigger != DrainTrigger.BACKGROUND) {
-            askForRetry(
-                trigger,
-                "${left.size} left",
-                RETRY_DELAY_MS
-            )
+            askForRetry(trigger, "${left.size} left", RETRY_DELAY_MS, why)
         }
         return DrainReport(outcome, pass.delivered, suppressed = false)
     }
@@ -232,7 +243,7 @@ public class DiagnosticsUploader(
         return false
     }
 
-    private fun askForRetry(trigger: DrainTrigger, why: String, delayMs: Long) {
+    private fun askForRetry(trigger: DrainTrigger, why: String, delayMs: Long, reason: WaitReason?) {
         if (!canSendByItself()) {
             Diag.log("diagnostics", "no retry queued after ${trigger.label} ($why): sending by itself is off here")
             return
@@ -242,13 +253,14 @@ public class DiagnosticsUploader(
                 Diag.log(
                     "diagnostics",
                     "retry queued after ${trigger.label} ($why), in at least ${delayMs / MS_PER_SECOND} s " +
-                        "once there is signal",
+                        "(waiting because ${reason?.logWords ?: "no reason was recorded"})",
                 )
             }
             .warnOnFailure("a retry could not be queued after ${trigger.label} ($why)")
     }
 
     private class Pass(val trigger: DrainTrigger, val startedMs: Long) {
+        var why: WaitReason? = null
         var settled = 0
         var delivered = 0
         var attempted = 0
@@ -294,6 +306,7 @@ public class DiagnosticsUploader(
                 if (reply.accepted) "" else "; kept on the phone, goes again with the same key",
         )
         if (!reply.accepted) {
+            if (!reply.refusesThisReport) pass.why = waitReasonFor(reply)
             if (reply.refusesThisReport) {
                 val why = "the sink refused it with HTTP ${reply.code}, which it would refuse again"
                 if (DiagnosticsStore.setAside(file, why) != null) pass.refused++
@@ -346,6 +359,7 @@ public class DiagnosticsUploader(
                 .maxByOrNull { it.name } ?: return
             handled += file.name
             val outcome = settleState(file)
+            outcome.why?.let { pass.why = it }
             if (outcome.settled) pass.settled++
             silent = if (outcome.noReply) silent + 1 else 0
             if (silent >= MAX_SILENT_STATES) {
@@ -358,7 +372,13 @@ public class DiagnosticsUploader(
         }
     }
 
-    private class Settled(val settled: Boolean, val noReply: Boolean)
+    private class Settled(val settled: Boolean, val noReply: Boolean, val why: WaitReason? = null)
+
+    private fun waitReasonFor(reply: SinkReply): WaitReason = when {
+        !hasNetwork() -> WaitReason.NO_NETWORK
+        reply.code == null -> WaitReason.PI_NO_REPLY
+        else -> WaitReason.PI_ERROR
+    }
 
     private suspend fun settleState(file: File): Settled {
         val receipt = ReportReceipt(file)
@@ -407,7 +427,7 @@ public class DiagnosticsUploader(
                 "state for report $label failed (${verdict.why}); not counted against its $MAX_STATE_ATTEMPTS " +
                     "attempts, because the phone has no network; kept pending with its report",
             )
-            return Settled(settled = false, noReply = verdict.noReply)
+            return Settled(settled = false, noReply = verdict.noReply, why = WaitReason.NO_NETWORK)
         }
         if (attempt < MAX_STATE_ATTEMPTS) {
             runCatching { receipt.write(held.copy(stateAttempts = attempt)) }.onFailure { error ->
@@ -416,9 +436,9 @@ public class DiagnosticsUploader(
             Diag.log(
                 "diagnostics",
                 "state for report $label failed (${verdict.why}); kept pending with its report, " +
-                    "attempt $attempt of $MAX_STATE_ATTEMPTS",
+                    "attempt $attempt of $MAX_STATE_ATTEMPTS; waiting because ${verdict.reason.logWords}",
             )
-            return Settled(settled = false, noReply = verdict.noReply)
+            return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
         }
         Diag.warn(
             "diagnostics",
@@ -432,7 +452,7 @@ public class DiagnosticsUploader(
 
     private suspend fun tryState(file: File, reportId: String?): StateVerdict {
         val held = stateCache.bytes { gather() }
-            ?: return StateVerdict.Retry("the dump could not be gathered", noReply = false)
+            ?: return StateVerdict.Retry("the dump could not be gathered", noReply = false, gatherFailureReason())
         val bytes = held.bytes
         if (bytes.size > stateLimitBytes) {
             return StateVerdict.GiveUp(
@@ -452,7 +472,8 @@ public class DiagnosticsUploader(
             reply.accepted -> StateVerdict.Sent(bytes.size)
             reply.retryable -> StateVerdict.Retry(
                 reply.code?.let { "HTTP $it" } ?: "no reply",
-                noReply = reply.code == null
+                noReply = reply.code == null,
+                waitReasonFor(reply),
             )
             else -> StateVerdict.GiveUp(
                 "refused with HTTP ${reply.code}${if (reply.code == HTTP_TOO_LARGE) " (state too large)" else ""}, " +
@@ -479,14 +500,21 @@ public class DiagnosticsUploader(
         return if (reply.accepted) StateSend.Sent(bytes.size) else StateSend.Refused
     }
 
-    private suspend fun gather(): ByteArray? = runCatching { dump() }.getOrElse { error ->
-        Diag.warn("diagnostics", "state not sent: the dump could not be gathered", error)
-        null
+    private suspend fun gather(): ByteArray? {
+        gatherFailure = null
+        return runCatching { dump() }.getOrElse { error ->
+            gatherFailure = error
+            Diag.warn("diagnostics", "state not sent: the dump could not be gathered", error)
+            null
+        }
     }
+
+    private fun gatherFailureReason(): WaitReason =
+        if (gatherFailure is OutOfMemoryError) WaitReason.OUT_OF_MEMORY else WaitReason.STATE_NOT_GATHERED
 
     private sealed interface StateVerdict {
         data class Sent(val bytes: Int) : StateVerdict
-        data class Retry(val why: String, val noReply: Boolean) : StateVerdict
+        data class Retry(val why: String, val noReply: Boolean, val reason: WaitReason) : StateVerdict
         data class GiveUp(val why: String) : StateVerdict
     }
 
@@ -536,7 +564,12 @@ public enum class DrainTrigger(val label: String) {
 
 internal data class DrainReport(val outcome: UploadOutcome, val delivered: Int, val suppressed: Boolean)
 
-public data class UploadOutcome(val sent: Int, val kept: Int, val refused: Int = 0)
+public data class UploadOutcome(
+    val sent: Int,
+    val kept: Int,
+    val refused: Int = 0,
+    val why: WaitReason? = null,
+)
 
 public sealed interface StateSend {
     public data class Sent(val bytes: Int) : StateSend

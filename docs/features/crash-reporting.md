@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # Crash reporting
@@ -334,6 +334,31 @@ until seven minutes after the item ended, when the app returned to the foregroun
 kept arriving throughout — so the contrast between the two trails is what localised it. A
 lone trail says what happened; two trails disagreeing say *where*.
 
+## A report that waits says why, and its state is streamed (2026-12-11)
+
+Report `20261210T070542-1431a264`: on good Wi-Fi the phone said a report was "waiting for good signal". The real cause, at
+07:03:30, was `state not sent: the dump could not be gathered - java.lang.OutOfMemoryError: Failed to allocate a 41029184 byte
+allocation ... growth limit 268435456`, retried three times in two minutes with the same result. The queue had about 6,800
+items, and `StateDump.build` wrote `json.toString()` and then `toByteArray()`: two copies of a 20-40 MB document, each a single
+contiguous allocation, before gzip made it 1.6 MB.
+
+- **Streamed.** `StateDump.writeJson` writes the tree through `Json.encodeToStream` into the `GZIPOutputStream`
+  (`StateDump.packJson`), and `AskStateWire.pack` does the same, so the document never exists as one string or byte array. The
+  Ask log line no longer builds a string only to print its length. Not streamed: the scrub (`StateScrub.clean`) still copies the
+  tree, and `BackupCodec.encode` still makes the queue's pretty-printed text once (a few MB); both are many small objects or a
+  string a fraction of the old one, not a 41 MB block. **Peak heap was not measured on a phone**; the test pins the shape
+  (no single write over 1 MiB for a 14 MB document) rather than the number.
+- **Why it waits is a `WaitReason`:** `NO_NETWORK`, `OUT_OF_MEMORY`, `STATE_NOT_GATHERED`, `PI_NO_REPLY`, `PI_ERROR`. The
+  uploader records it where the failure happens (`uploadFresh`, `tryState`/`retryState`, the no-network branch), carries it on
+  `UploadOutcome.why`, `ReportFate.WillRetry.why` and `WaitingReports.why`, and logs `dewidebug <trigger>: N report(s) still
+  waiting because <reason>`. The toast, the Settings row, the Settings reason line and the crash screen use one mapping
+  (`WaitReason?.waitingText()`); only `NO_NETWORK` says "signal". With no reason recorded the text is "it will try again by
+  itself". "Sending by itself is off" is unchanged and does not claim a reason. The `retry queued` log line no longer says
+  "once there is signal"; it names the reason.
+- Tests: `StateDumpTest` (the 14 MB write seen red at one 14,397,791-byte write, and the streamed dump unpacking to the same
+  JSON), `DiagnosticsUploaderTest` (OOM, other gather failure, no reply, HTTP 503, no network; five seen red) and
+  `ReportWordingTest` (one wording per reason, seen red).
+
 ## Tests
 
 `lib/common/src/test/kotlin/.../DiagTest.kt` — breadcrumb recording, sink routing, warn
@@ -621,7 +646,7 @@ attempt and went before the newer reports, and one report was stored twice after
 | `SendBudget` | `:app` | the time allowed per post: 30 s plus the body at 4 KB/s, 45 s to 6 min |
 | `StateCache` | `:app` | the state dump built once and saved to `diagnostics/state-cache.gz`; reused for 3 hours; deleted when nothing waits for it |
 | `DiagnosticsStore.prune` | `:app` | caps: 50 reports, 40 MB, 14 days, oldest first, every drop logged with its reason |
-| `WaitingReports` | `:app` | what Settings shows: "📤 3 reports waiting, will send when there's signal" |
+| `WaitingReports` | `:app` | what Settings shows: "📤 3 reports waiting, it will try again by itself", plus one line for the reason (`WaitReason`) |
 | `POST /ingest/gz`, `X-Totum-Report-Key` | `tools/crashlog-server` | the gzipped route, and the key that makes a repeat post answer with the first id |
 
 What happens on a bad link: the report is written; if the send fails (or there is no network) a worker is queued; when the phone

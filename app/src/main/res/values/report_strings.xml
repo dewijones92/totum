@@ -49,19 +49,24 @@
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
     <string name="report_toast_sent">📨 Report sent</string>
     <string name="report_refused">❌ Your Pi refused the report, so it is set aside on the phone and will not be sent again</string>
-    <string name="report_waiting_by_itself">📤 Report waiting, will send when there\'s signal</string>
+    <string name="report_waiting_by_itself">📤 Report waiting, it will try again by itself</string>
+    <string name="report_waiting_no_network">📤 Report waiting, will send when there\'s signal</string>
+    <string name="report_waiting_out_of_memory">⚠️ Report saved, but the phone ran out of memory gathering its state. It will try again by itself</string>
+    <string name="report_waiting_state_not_gathered">⚠️ Report saved, but its state could not be gathered on the phone. It will try again by itself</string>
+    <string name="report_waiting_pi_no_reply">⚠️ Report waiting, your Pi did not answer. It will try again by itself</string>
+    <string name="report_waiting_pi_error">⚠️ Report waiting, your Pi answered with an error. It will try again by itself</string>
     <string name="report_waiting_by_hand">📤 Report waiting. Sending by itself is off, so tap send when you have signal</string>
     <plurals name="settings_waiting_reports_by_itself">
-        <item quantity="one">📤 %1$d report waiting (%2$d KB), will send when there\'s signal</item>
-        <item quantity="other">📤 %1$d reports waiting (%2$d KB), will send when there\'s signal</item>
+        <item quantity="one">📤 %1$d report waiting (%2$d KB), it will try again by itself</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d KB), it will try again by itself</item>
     </plurals>
     <plurals name="settings_waiting_reports_by_hand">
         <item quantity="one">📤 %1$d report waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
         <item quantity="other">📤 %1$d reports waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
     </plurals>
     <plurals name="settings_waiting_states_by_itself">
-        <item quantity="one">📤 %1$d report is still waiting to send its state, will send when there\'s signal</item>
-        <item quantity="other">📤 %1$d reports are still waiting to send their state, will send when there\'s signal</item>
+        <item quantity="one">📤 %1$d report is still waiting to send its state, it will try again by itself</item>
+        <item quantity="other">📤 %1$d reports are still waiting to send their state, it will try again by itself</item>
     </plurals>
     <plurals name="settings_waiting_states_by_hand">
         <item quantity="one">📤 %1$d report is still waiting to send its state. Sending by itself is off, so tap send when you have signal</item>

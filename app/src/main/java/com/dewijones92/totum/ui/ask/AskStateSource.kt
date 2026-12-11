@@ -61,7 +61,7 @@ class AskStateSource(
         val took = now() - began
         Diag.log(
             "ask",
-            "state packed in ${took}ms: ${built.json.toString().length} chars, ${packed.size} bytes gzipped, " +
+            "state packed in ${took}ms: ${packed.size} bytes gzipped, " +
                 "counts ${built.counts}, ${built.droppedKeys} secret key(s) dropped, " +
                 "${built.redactedValues} value(s) redacted, ${built.items.size} item ids resolvable",
         )

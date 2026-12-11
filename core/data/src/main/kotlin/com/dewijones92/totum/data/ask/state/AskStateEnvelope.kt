@@ -1,7 +1,9 @@
 package com.dewijones92.totum.data.ask.state
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -19,10 +21,12 @@ public object AskStateWire {
     public const val MAX_COMPRESSED_BYTES: Long = 48L * 1024 * 1024
     public const val MAX_BYTES: Long = 128L * 1024 * 1024
 
+    @OptIn(ExperimentalSerializationApi::class)
     public fun pack(built: BuiltState): ByteArray {
         val envelope = AskStateEnvelope(StateSchema.of(AppState.serializer().descriptor, built.json), built.json)
-        val raw = StateJson.encodeToString(AskStateEnvelope.serializer(), envelope).toByteArray(Charsets.UTF_8)
-        return ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(raw) } }.toByteArray()
+        return ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { StateJson.encodeToStream(AskStateEnvelope.serializer(), envelope, it) }
+        }.toByteArray()
     }
 
     public fun unpack(compressed: InputStream): AskStateEnvelope {

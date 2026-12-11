@@ -5,6 +5,7 @@ public data class WaitingReports(
     val statesOnly: Int,
     val kb: Long,
     val willSendByItself: Boolean,
+    val why: WaitReason? = null,
 ) {
     val any: Boolean get() = reports > 0 || statesOnly > 0
 
