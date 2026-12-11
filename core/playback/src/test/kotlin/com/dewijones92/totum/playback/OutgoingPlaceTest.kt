@@ -10,7 +10,7 @@ class OutgoingPlaceTest {
     fun `an item being switched away from mid-way has its place saved`() {
         val verdict = OutgoingPlace.verdict("a", "b", ended = false, positionMs = 42_000)
 
-        assertEquals(OutgoingPlace.Verdict.Save, verdict)
+        assertEquals(OutgoingPlace.Verdict.Save(Chosen.NO), verdict)
     }
 
     @Test

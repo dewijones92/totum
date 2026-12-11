@@ -465,3 +465,10 @@ newer choice, so its crossover is still adopted), and an arm is not put in line 
 route was being decided; each is a `dewidebug [gapless]` line. A play-all starts the item chosen by identity, not by the
 index it had before the queue shifted. Tests: `GaplessQueueTest`, `PlayAllStartsTheChosenItemTest`. The outgoing item's place is saved when
 another item replaces it before its periodic save (`OutgoingPlace`, `OutgoingPlaceTest`).
+
+**2026-12-11 (Wave E, pack H):** that save is an ORDINARY save (`Chosen.NO`, carried by `OutgoingPlace.Verdict.Save.chosen` and
+read by `Media3PlaybackController.saveOutgoingPlace`), not a seek. It was `Chosen.BY_SEEKING`, which skips the 5 s floor,
+clears completion and so reopened a Played item as in progress at 3 s whenever it was restarted and skipped; now the floor
+and the completed-item rule apply (a rewind of an item that has a place still moves the place back). The log line says
+`[chosen=NO]`. Test: `OutgoingPlaceSavesThroughTheStoreTest` (`:core:database`, the verdict fed to the real
+`RoomPlaybackProgressStore` over a fake DAO).

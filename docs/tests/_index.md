@@ -43,6 +43,7 @@ device or the Pi.
 | A finished item played again is not journaled | `:core:data` `TargetPlayTrackerTest` | `the replay of a finished item was not journaled expected:<[a]> but was:<[]>` |
 | A torrent server page that is not JSON throws | `:core:data` `HttpHomeTorrentServerTest` | `JsonDecodingException: Unexpected JSON token ... <html>` |
 | The outgoing item's place is not saved when another replaces it | `:core:playback` `OutgoingPlaceTest` (the rule; `Media3PlaybackController.play` calls it, which no JVM test reaches) | `expected:<Save> but was:<Keep(why=not decided yet)>` |
+| The outgoing item's place is an ordinary save, so a Played item restarted for 3 s and skipped stays Played (pack H, 11 Dec 2026) | JVM unit | `:core:database` `OutgoingPlaceSavesThroughTheStoreTest` (4; the verdict's `Chosen` fed to `RoomPlaybackProgressStore` over `FakePlaybackProgressDao`), `OutgoingPlaceTest` asserts the verdict is `Save(Chosen.NO)`. Seen red: `expected:<Played> but was:<InProgress(positionMs=3000, durationMs=600000)>` and `expected:<Unplayed> but was:<InProgress(...)>`; the other two (a mid-way place kept, a rewind moves the place back) pass before and after by design. Not covered: `Media3PlaybackController` itself passing the verdict's `Chosen` on |
 
 A "Wave E, pack G" table below records the two findings this paragraph first left open (the landed download copy and the
 refused peek), both fixed on 9 Dec 2026.
