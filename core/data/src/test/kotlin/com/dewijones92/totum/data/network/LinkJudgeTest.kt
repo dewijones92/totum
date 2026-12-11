@@ -117,6 +117,25 @@ class LinkJudgeTest {
     }
 
     @Test
+    fun `a single new trouble during the calm holds weak until a minute after it`() {
+        judge.noteTrouble(LinkTrouble.PLAYBACK_STALL, nowMs = 0)
+        judge.noteTrouble(LinkTrouble.PLAYBACK_STALL, nowMs = 1_000)
+        assertEquals(WEAK, quality(fine(), at = 2_000))
+        val agedOut = LinkJudge.TROUBLE_WINDOW_MS + 2_000
+        quality(fine(), at = agedOut)
+        val lone = agedOut + 30_000
+        judge.noteTrouble(LinkTrouble.DOWNLOAD_NETWORK_FAILURE, nowMs = lone)
+
+        assertEquals(
+            "the calm began at agedOut, but a trouble 30 s ago is not calm",
+            WEAK,
+            quality(fine(), at = agedOut + LinkJudge.CALM_FOR_MS),
+        )
+        assertEquals(WEAK, quality(fine(), at = lone + LinkJudge.CALM_FOR_MS - 1))
+        assertEquals(GOOD, quality(fine(), at = lone + LinkJudge.CALM_FOR_MS))
+    }
+
+    @Test
     fun `it does not flap on a link that wobbles around the weak limit`() {
         val seen = mutableListOf<LinkQuality>()
         listOf(1_600, 1_400, 1_600, 1_450, 1_700, 1_300, 1_900, 1_550).forEachIndexed { i, kbps ->

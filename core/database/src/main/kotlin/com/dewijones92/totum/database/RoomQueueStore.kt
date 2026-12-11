@@ -25,8 +25,11 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
     private var onDisk: List<QueueEntity>? = null
 
     override suspend fun load(): QueueSnapshot {
-        val rows = dao.all()
-        writing.withLock { onDisk = rows }
+        val rows = writing.withLock { dao.all().also { onDisk = it } }
+        Diag.log(
+            "queue",
+            "dewidebug queue read under the write lock: ${rows.size} rows, now the copy this store diffs against",
+        )
         return withContext(Dispatchers.Default) { snapshotOf(rows) }.also { loaded = true }
     }
 

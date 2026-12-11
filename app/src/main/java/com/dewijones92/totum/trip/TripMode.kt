@@ -145,8 +145,14 @@ class TripMode(
         val now = saved.value
         val departure = now.departureAtMs ?: return Diag.log(TAG, "trip mode is off at launch")
         if (departure <= clock()) {
-            Diag.log(TAG, "trip mode was armed for $departure but that time has passed; switching it off")
-            return clear("the departure time had passed while the app was closed")
+            Diag.log(
+                TAG,
+                "trip mode was armed for $departure but that time has passed; giving the late verdict, then " +
+                    "switching it off",
+            )
+            clear("the departure time had passed while the app was closed")
+            scope.launch { announceDeparture(now, late = true) }
+            return
         }
         Diag.log(TAG, "trip mode resumes at launch: leaving at $departure, ${now.perGroup} per group")
         state.value = TripStatus.On(departure, now.perGroup, null, waitingForWifi = false)
@@ -211,9 +217,7 @@ class TripMode(
         val current = saved.value
         val departure = current.departureAtMs ?: return@withLock "not armed"
         if (now >= departure) {
-            runCatching { verdictOf(planTrip(inputsFor(current))) }
-                .onFailure { Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict", it) }
-                .onSuccess { ports.announceVerdict(it) }
+            announceDeparture(current, late = false)
             disarm("the departure time came")
             return@withLock "departure time came"
         }
@@ -229,6 +233,12 @@ class TripMode(
         state.value = TripStatus.On(departure, current.perGroup, progress, waitingForWifi = false)
         sayOnce("pass", summaryLine(plan, progress), why)
         "${progress.onPhone} of ${progress.wanted} on the phone"
+    }
+
+    private suspend fun announceDeparture(current: TripSettings, late: Boolean) {
+        runCatching { verdictOf(planTrip(inputsFor(current))) }
+            .onFailure { Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict (late=$late)", it) }
+            .onSuccess { ports.announceVerdict(it, late) }
     }
 
     private suspend fun inputsFor(current: TripSettings) = TripInputs(
@@ -283,22 +293,6 @@ class TripMode(
         }
     }
 
-    private fun progressOf(plan: TripPlan) = TripProgress(
-        wanted = plan.wanted.size,
-        onPhone = plan.onPhone,
-        fetching = plan.fetching + plan.fetch.size + plan.copyFromPi.size,
-        failed = plan.failed,
-        skipped = plan.skipped.size,
-        fromPi = plan.copyFromPi.size + plan.piExtras.size,
-        lowSpace = plan.lowSpace,
-    )
-
-    private fun summaryLine(plan: TripPlan, progress: TripProgress): String =
-        "trip pass: ${progress.onPhone} of ${progress.wanted} wanted on the phone, " +
-            "${progress.fetching} on the way, to fetch ${plan.fetch.size}, copy ${plan.copyFromPi.size} queued and " +
-            "${plan.piExtras.size} other from the Pi, skipped ${plan.skipped.size}, failed ${progress.failed}, " +
-            "low space=${plan.lowSpace}"
-
     private fun sayOnce(key: String, line: String, why: String) {
         if (said[key] == line) return
         said[key] = line
@@ -311,3 +305,19 @@ class TripMode(
         const val MS_PER_MINUTE = 60_000L
     }
 }
+
+private fun progressOf(plan: TripPlan) = TripProgress(
+    wanted = plan.wanted.size,
+    onPhone = plan.onPhone,
+    fetching = plan.fetching + plan.fetch.size + plan.copyFromPi.size,
+    failed = plan.failed,
+    skipped = plan.skipped.size,
+    fromPi = plan.copyFromPi.size + plan.piExtras.size,
+    lowSpace = plan.lowSpace,
+)
+
+private fun summaryLine(plan: TripPlan, progress: TripProgress): String =
+    "trip pass: ${progress.onPhone} of ${progress.wanted} wanted on the phone, " +
+        "${progress.fetching} on the way, to fetch ${plan.fetch.size}, copy ${plan.copyFromPi.size} queued and " +
+        "${plan.piExtras.size} other from the Pi, skipped ${plan.skipped.size}, failed ${progress.failed}, " +
+        "low space=${plan.lowSpace}"

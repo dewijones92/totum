@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
+import com.dewijones92.totum.targets.stillToCome
 
 @Suppress("LongParameterList")
 internal fun featureDiagnostics(
@@ -36,7 +37,8 @@ internal fun featureDiagnostics(
     targets.forEach { state ->
         put(
             "targets.${state.target.id}",
-            "${state.target.label} linked=${state.linked} playing=${state.playing} queued=${state.entries.size} " +
+            "${state.target.label} linked=${state.linked} playing=${state.playing} " +
+                "entries=${state.entries.size} stillToCome=${state.stillToCome().size} " +
                 "problem=${state.problem ?: "none"}",
         )
     }

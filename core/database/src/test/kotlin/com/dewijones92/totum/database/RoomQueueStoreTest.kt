@@ -9,7 +9,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,6 +102,27 @@ class RoomQueueStoreTest {
         assertEquals("only-one", dao.rows.single().itemId)
         assertEquals("the 50 old rows go and the one new row comes", 51, dao.rowsWritten)
     }
+
+    @Test
+    fun `a save that lands while load is reading the table does not leave the store believing a stale table`() =
+        runTest {
+            val dao = FakeQueueDao()
+            val store = RoomQueueStore(dao)
+            store.replace(QueueSnapshot(listOf("q0", "q1", "q2").map { QueueEntry(item(it)) }, currentIndex = 0))
+            store.load()
+            var concurrentSave: Job? = null
+            dao.afterRead = {
+                concurrentSave = launch { store.save(QueueSnapshot(listOf(QueueEntry(item("q1"))), currentIndex = 0)) }
+                yield()
+            }
+
+            store.load()
+            dao.afterRead = null
+            concurrentSave!!.join()
+            store.save(QueueSnapshot(listOf("q0", "q1", "q2").map { QueueEntry(item(it)) }, currentIndex = 0))
+
+            assertEquals(listOf("q0", "q1", "q2"), dao.table().map { it.itemId })
+        }
 
     @Test
     fun `replace writes from backup before load without unlocking ordinary save`() = runTest {

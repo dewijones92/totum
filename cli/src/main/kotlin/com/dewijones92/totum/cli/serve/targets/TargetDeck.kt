@@ -109,6 +109,7 @@ internal class TargetDeck(
     private var startedAtMs = 0L
     private var startGeneration = 0L
     private var resolving: Resolving? = null
+    private var attemptedIndex: Int? = null
 
     private var stillTold = false
     private var linkMisses = 0
@@ -304,13 +305,15 @@ internal class TargetDeck(
         problem = null
         request.repeat?.let(::setRepeat)
         provenance.note(wanted, request.from, ownerId(), request.loop)
+        val lookingUp = placedOnTheItemBeingLookedUp(request)
+        val currentEnded = ended && !lookingUp
         val hasCurrentItem = queue.current != null || pending != null
         queue = if (request.mode == QueueMode.REPLACE) {
             QueueSnapshot(wanted.map { QueueEntry(it, group) })
         } else {
             queue.placingRun(PlayPlacement.of(request.mode), wanted, group)
         }
-        val somethingLoaded = PlayPlacement.somethingLoaded(hasCurrentItem, currentEnded = ended)
+        val somethingLoaded = PlayPlacement.somethingLoaded(hasCurrentItem, currentEnded = currentEnded)
         val starts = request.mode == QueueMode.REPLACE ||
             PlayPlacement.of(request.mode).startsRun(somethingPlaying = somethingLoaded)
         Diag.log(
@@ -324,7 +327,7 @@ internal class TargetDeck(
         Diag.log(
             "targets",
             "dewidebug ${target.id}: place-all ${request.mode} x${wanted.size}: " +
-                "${PlayPlacement.loadedReason(hasCurrentItem, currentEnded = ended)} " +
+                "${PlayPlacement.loadedReason(hasCurrentItem, currentEnded = currentEnded)} " +
                 "[playing=$playing hadCurrentItem=$hasCurrentItem startWaiting=${pending != null} " +
                 "currentEnded=$ended] -> " +
                 if (starts) "the run starts" else "the run only queues",
@@ -341,6 +344,20 @@ internal class TargetDeck(
         }
         save()
         return EnqueueResult.Accepted(state())
+    }
+
+    private fun placedOnTheItemBeingLookedUp(request: TargetQueueRequest): Boolean {
+        val lookingUp = resolving ?: return false
+        val lookingUpAt = indexOfItem(lookingUp.itemId, queue.currentIndex.coerceAtLeast(0)) ?: return false
+        if (lookingUpAt != queue.currentIndex) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: ${request.mode} arrived while ${lookingUp.itemId} (#$lookingUpAt) is being " +
+                    "looked up, so that item is the place, not #${queue.currentIndex} [playing=$playing]",
+            )
+            queue = queue.copy(currentIndex = lookingUpAt)
+        }
+        return true
     }
 
     suspend fun startPending() {
@@ -405,15 +422,18 @@ internal class TargetDeck(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun startGuarded(index: Int, asked: Long?, because: String) {
+        attemptedIndex = null
         try {
             startAt(index, asked)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val entry = queue.entries.getOrNull(index)
+            val failedAt = attemptedIndex ?: index
+            val entry = queue.entries.getOrNull(failedAt)
             Diag.warn(
                 "targets",
-                "dewidebug ${target.id}: starting item $index ${entry?.itemId()} ($because) threw and was caught; " +
+                "dewidebug ${target.id}: starting item $failedAt ${entry?.itemId()} ($because, began at item " +
+                    "$index) threw and was caught; " +
                     "the deck stays up, stops what the device was playing and shows it as a problem " +
                     "[wasPlaying=$playing at=${queue.currentIndex} queue=${queue.entries.size} item(s)]",
                 e,
@@ -426,7 +446,7 @@ internal class TargetDeck(
             runCatching { player.stop() }.onFailure {
                 Diag.warn("targets", "dewidebug ${target.id}: the player could not be stopped after that", it)
             }
-            loadingPlace.clear("the start of item $index threw")
+            loadingPlace.clear("the start of item $failedAt threw")
             playing = false
         }
     }
@@ -1391,6 +1411,7 @@ internal class TargetDeck(
             val reached = destination ?: reachedAhead
             if (reached == null) return holdUnreachable(at)
             destination = reached
+            attemptedIndex = at
             val item = queue.entries[at].item
             val picture = wantsPicture(item)
             val (stream, refusal) = lookUpWithTheDeckUnlocked(item, picture) ?: return
@@ -1401,6 +1422,7 @@ internal class TargetDeck(
                 continue
             }
             at = now
+            attemptedIndex = at
             val itemSound = sound.copy(skipSilence = item.item.contentKind.skipsSilence(sound.skipSilence))
             queue = queue.copy(currentIndex = at)
             val startPoint = startPointFor(item, asked)

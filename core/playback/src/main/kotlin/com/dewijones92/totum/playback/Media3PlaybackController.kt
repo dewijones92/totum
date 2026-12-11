@@ -1397,14 +1397,14 @@ public class Media3PlaybackController(
         val duration = controller.duration.takeIf { it > 0 }
         val ended = controller.playbackState == Player.STATE_ENDED
         when (val verdict = OutgoingPlace.verdict(outgoing, incomingId, ended, position)) {
-            OutgoingPlace.Verdict.Save -> {
+            is OutgoingPlace.Verdict.Save -> {
                 Diag.log(
                     "playback",
-                    "dewidebug saving the place of $outgoing at ${position}ms of ${duration ?: "unknown"}ms: " +
-                        "$incomingId is replacing it before its periodic save",
+                    "dewidebug saving the place of $outgoing at ${position}ms of ${duration ?: "unknown"}ms " +
+                        "[chosen=${verdict.chosen}]: $incomingId is replacing it before its periodic save",
                 )
                 val id = MediaItemId(outgoing.orEmpty())
-                scope.launch { progressStore.save(id, position, duration, Chosen.BY_SEEKING) }
+                scope.launch { progressStore.save(id, position, duration, verdict.chosen) }
             }
             is OutgoingPlace.Verdict.Keep -> Diag.log(
                 "playback",

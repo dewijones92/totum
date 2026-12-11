@@ -15,6 +15,7 @@ internal class FakeQueueDao(initial: List<QueueEntity> = emptyList()) : QueueDao
     var rowsDeleted = 0
     var failAll = false
     var failNextWrite = false
+    var afterRead: (suspend () -> Unit)? = null
 
     val rowsWritten: Int get() = rowsInserted + rowsUpdated + rowsMoved + rowsDeleted
 
@@ -38,7 +39,9 @@ internal class FakeQueueDao(initial: List<QueueEntity> = emptyList()) : QueueDao
 
     override suspend fun all(): List<QueueEntity> {
         if (failAll) throw IOException("sqlite busy")
-        return table()
+        val read = table()
+        afterRead?.invoke()
+        return read
     }
 
     override suspend fun replaceAll(entries: List<QueueEntity>): List<Long> {

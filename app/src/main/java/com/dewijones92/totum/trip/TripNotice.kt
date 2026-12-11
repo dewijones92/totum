@@ -11,29 +11,39 @@ import androidx.core.content.ContextCompat
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.ItemShield
+import com.dewijones92.totum.domain.ItemShields
+import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.notifications.DownloadNotifications
 
 private const val MAX_LISTED = 3
 
 internal data class TripNoticeText(val title: String, val lines: List<String>)
 
+internal data class NotFetchedLine(val title: String, val why: String)
+
+internal fun notFetchedLines(verdict: TripVerdict, shield: ItemShield = ItemShields): List<NotFetchedLine> =
+    verdict.notFetched.take(MAX_LISTED).map { NotFetchedLine(shield.titleOf(it.item.item), it.why) }
+
 internal fun tripNoticeText(context: Context, verdict: TripVerdict): TripNoticeText {
     val res = context.resources
-    val title = if (verdict.allReady) {
-        res.getQuantityString(R.plurals.trip_notice_ready, verdict.ready, verdict.ready)
-    } else {
-        res.getQuantityString(R.plurals.trip_notice_partial, verdict.ready, verdict.ready, verdict.wanted)
+    val title = when (verdict.readiness) {
+        Readiness.READY -> res.getQuantityString(R.plurals.trip_notice_ready, verdict.ready, verdict.ready)
+        Readiness.EVERYTHING_BUT_LOW_SPACE ->
+            res.getQuantityString(R.plurals.trip_notice_ready_low_space, verdict.ready, verdict.ready)
+        Readiness.NOT_ALL ->
+            res.getQuantityString(R.plurals.trip_notice_partial, verdict.ready, verdict.ready, verdict.wanted)
     }
     val lines = buildList {
         if (verdict.stillToCome > 0) {
             add(res.getQuantityString(R.plurals.trip_notice_still_to_come, verdict.stillToCome, verdict.stillToCome))
         }
-        verdict.notFetched.take(MAX_LISTED).forEach {
-            add(context.getString(R.string.trip_notice_not_fetched, it.item.item.title, it.why))
+        notFetchedLines(verdict).forEach {
+            add(context.getString(R.string.trip_notice_not_fetched, it.title, it.why))
         }
         val more = verdict.notFetched.size - MAX_LISTED
         if (more > 0) add(res.getQuantityString(R.plurals.trip_notice_more_not_fetched, more, more))
-        if (verdict.lowSpace) add(context.getString(R.string.trip_low_space))
+        if (verdict.lowSpace && verdict.readiness == Readiness.NOT_ALL) add(context.getString(R.string.trip_low_space))
     }
     return TripNoticeText(title, lines)
 }

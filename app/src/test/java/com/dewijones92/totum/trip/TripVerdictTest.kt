@@ -66,4 +66,20 @@ class TripVerdictTest {
     fun `low space is never called ready even when every wanted item is there`() {
         assertFalse(verdictOf(plan(listOf(item("a")), onPhone = 1, lowSpace = true)).allReady)
     }
+
+    @Test
+    fun `everything on the phone with low space is its own case, not a shortfall`() {
+        val verdict = verdictOf(plan(listOf(item("a"), item("b")), onPhone = 2, lowSpace = true))
+
+        assertEquals(Readiness.EVERYTHING_BUT_LOW_SPACE, verdict.readiness)
+    }
+
+    @Test
+    fun `readiness is ready, short, or everything but low space`() {
+        val both = listOf(item("a"), item("b"))
+
+        assertEquals(Readiness.READY, verdictOf(plan(both, onPhone = 2)).readiness)
+        assertEquals(Readiness.NOT_ALL, verdictOf(plan(both, onPhone = 1)).readiness)
+        assertEquals(Readiness.NOT_ALL, verdictOf(plan(both, onPhone = 1, lowSpace = true)).readiness)
+    }
 }

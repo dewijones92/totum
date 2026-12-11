@@ -2,7 +2,7 @@
 title: Wave E robustness pack: the newest reply wins, state files are replaced whole, a deck's lock is not held across a lookup, a start that throws is a visible problem, and the crash-log server's tests run in CI
 kind: adr
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 225. Wave E robustness pack
@@ -220,3 +220,23 @@ that change sound (18 calls in 7 classes) are all `runBlocking` on the real cloc
 sound change would take effect 300 to 500 ms later to save one reload on a rare double tap, whose harm (the wrong 720p step-down) section
 10 already fixed. Skipped, with the cheaper option (the phone's sound tile sends one control for two taps inside about 400 ms) written
 in [`docs/todos/coalesce-quick-sound-changes.md`](../todos/coalesce-quick-sound-changes.md).
+
+## 13. A control that arrives during a look-up sees the item being started as the place (pack H, 11 Dec 2026)
+
+The end-of-batch review found that section 3 left the queue's place on the OLD item while a look-up ran: a Jump, or a Play on an
+idle deck, had not yet moved `currentIndex`, so a control that placed against it put things in the wrong spot.
+
+- **Found, seen red.** Playing `a` in `[a, b, c]`, a Jump to `c` with `c`'s look-up held and then Play next `x` gave
+  `[a, x, b, c]` (`expected:<[a, b, c, x]> but was:<[a, x, b, c]>`). On an idle deck, a Play of `a` with its look-up held and then
+  Add to the end `b` found no current item, so the Add "started a run" and took over (`expected:<[https://sound/a]> but
+  was:<[https://sound/b]>`).
+- **`acceptLocked` now treats the item being looked up as current.** When `resolving` names an item that is not at
+  `queue.currentIndex`, the index is moved to it (found by id, nearest the old place) before `placingRun` and before the
+  "is something loaded" test, and an `ended` flag left from before the start no longer counts (`currentEnded = ended` only when no
+  look-up runs). It is the same move `pausePlaying` already makes, so Pause, Play next, Add and Replace agree on what "current" is.
+  Logged: `dewidebug <id>: <mode> arrived while <item> (#n) is being looked up, so that item is the place, not #m [playing=...]`.
+- **`startGuarded` names the item whose start threw.** Its catch used the index the start began at, so a Next that passed over
+  an unplayable `b` and then threw on `c` showed the problem on `b` (`expected:<c> but was:<b>`). `startAt` now records the index it
+  last tried (`attemptedIndex`, reset at the start of every guarded start); the warning, the `COULD_NOT_PLAY` problem and the loading
+  hold use it, and the warning still says where the start began.
+- Tests: `TargetDeckLookupLockTest` (2 new) and `TargetDeckGuardedStartTest` (1 new), each seen red on the assertions above.

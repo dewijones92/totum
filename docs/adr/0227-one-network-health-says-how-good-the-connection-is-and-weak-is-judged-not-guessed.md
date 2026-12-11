@@ -2,7 +2,7 @@
 title: One network health says how good the connection is, and weak is judged, not guessed
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # 227. One network health says how good the connection is, and weak is judged, not guessed
@@ -40,13 +40,19 @@ Several places also asked the system directly ("is the network ok / metered"): `
     the last **120 s** (a trouble is a lost connection the judge saw itself, a stream the recovery could not reach, a
     playback stall, a download that failed on the network);
   - leave `WEAK` only when the estimate is **over 2500 kbps** (a wider band than the entry, so a link wobbling around one
-    number does not flap) **and** no trouble has been seen for **60 s**;
+    number does not flap) **and** no trouble has been seen for **60 s**. The code used to count the 60 s from the first
+    reading with fewer than two troubles in the window, so one trouble noted during that calm did not restart it and
+    `WEAK` could be left 30 s after a trouble; corrected on 11 December 2026 to the wording here (the ADR and the
+    "a new trouble during the calm starts the calm again" test both meant any trouble), so the last trouble must also be
+    at least 60 s old. The code was changed, not the ADR;
   - an unknown estimate (the system reports 0 or nothing) is evidence of nothing: it neither enters nor holds `WEAK`.
 - **Every verdict change is logged with its inputs and the reason**: `dewidebug network health GOOD -> WEAK: [online=true
   metered=true linkKbps=900 troubles=0 held=GOOD at=…]`, and every noted trouble is logged. A steady link logs nothing.
   The diagnostics snapshot carries `network.health`.
 - **Straight swaps go through the seam**: the metered reads in `AppContainer` (preload, auto-download, listening mode,
-  picture cap, trip, length backfill, torrent warm-up), `isOffline`, `offlineChanges`, the held-progress edge sampler,
+  picture cap, trip, length backfill, torrent warm-up, and, added 11 December 2026, `MeteredAudioSwitch`,
+  `MobileDataMeter`, `ReadyAhead` and `DownloadChooser`, which had still been reading `networkStatus::isMetered`
+  directly; `tools/ci/preflight.py` now fails any direct `networkStatus.isMetered` read left in `AppContainer`), `isOffline`, `offlineChanges`, the held-progress edge sampler,
   `TripWiring`, `TotumApplication` and the diagnostics `network.metered`. Not swapped, on purpose: `awaitOnline`
   (a callback wait, not a read), `PlaybackService.activeNetworkIsMetered` (the service's own low-level read, which
   `NetworkStatus` itself calls), and the Wi-Fi/transport probes (`CastHost`, `ScreenReadyNotice`,
@@ -69,7 +75,9 @@ Several places also asked the system directly ("is the network ok / metered"): `
   [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)): at the departure time `TripMode`
   works out `TripVerdict` (wanted, on the phone, still to come, skipped with the reason, low space) from `planTrip` and
   hands it to `TripNotice`, one notification on the downloads channel. Stopping by hand or from the strip says nothing,
-  and neither does an empty queue.
+  and neither does an empty queue. A departure that passed while the app was closed is announced as a late verdict when
+  the app next starts (amended 11 December 2026; it used to be cleared silently), and "everything on the phone, under
+  2 GB free" has its own title instead of "Not all ready: 12 of 12".
 
 ## Consequences
 

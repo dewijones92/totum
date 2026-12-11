@@ -3,7 +3,7 @@ title: Trip mode: fill the phone before you leave
 kind: feature
 area: downloads
 status: built 2026-11-07, Batch A (tests written; not run on a device)
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 🧳 Trip mode
@@ -35,7 +35,8 @@ Decision: [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-d
 - It ends at the departure time, and says how it went (9 December 2026, [ADR 149](../adr/0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)
   amended): one notification, "🧳 Ready to go: all 12 items are on the phone", or "⚠️ Not all ready: 9 of 12 are on the phone"
   with how many are still to come and up to three items that were not fetched, each with its reason. Stopping the trip, or
-  cancelling its batch in the strip, says nothing; neither does an empty queue.
+  cancelling its batch in the strip, says nothing; neither does an empty queue. The titles in it go through the spoiler
+  shield (`ItemShields.titleOf`, ADR 141), so a notification on the lock screen never shows a result.
 
 ## Seams
 
@@ -58,8 +59,12 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 
 - Not run on a phone. First checks: arm with a queue of mixed groups on Wi-Fi, switch to mobile data and back, kill the
   app and see the 15-minute job carry on, and arm with a Pi that has finished files.
-- The departure verdict is seen by the app while it is open or by the 15-minute job, which needs Wi-Fi: a phone that was
-  off Wi-Fi with the app closed across the departure time gets no verdict. Not run on a phone.
+- The departure verdict is seen by the app while it is open or by the 15-minute job, which needs Wi-Fi. A phone that was
+  off Wi-Fi with the app closed across the departure time gets a LATE verdict the next time the app starts (11 Dec 2026:
+  `TripMode.start()` used to clear the trip silently): the same notification, worked out from the plan as it is then, and
+  logged as `dewidebug trip departure verdict (late: the departure passed while the app was closed)`. Not run on a phone.
+- Everything on the phone with under 2 GB free reads "⚠️ All 12 items are on the phone, but under 2 GB is free"
+  (`Readiness.EVERYTHING_BUT_LOW_SPACE`), not "Not all ready: 12 of 12".
 - The hour and count choices, the 2 GB reserve and two attempts per item are the builder's calls. The two attempts apply
   to fetches, Pi copies and other Pi files alike, and are saved with the trip, so a restart does not reset them.
 

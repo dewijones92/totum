@@ -32,6 +32,10 @@
         <item quantity="one">🧳 Ready to go: %1$d item is on the phone</item>
         <item quantity="other">🧳 Ready to go: all %1$d items are on the phone</item>
     </plurals>
+    <plurals name="trip_notice_ready_low_space">
+        <item quantity="one">⚠️ The %1$d item is on the phone, but under 2 GB is free</item>
+        <item quantity="other">⚠️ All %1$d items are on the phone, but under 2 GB is free</item>
+    </plurals>
     <plurals name="trip_notice_partial">
         <item quantity="one">⚠️ Not all ready: %1$d of %2$d is on the phone</item>
         <item quantity="other">⚠️ Not all ready: %1$d of %2$d are on the phone</item>

@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Playback queue
@@ -444,6 +444,10 @@ Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendmen
 - **Tests:** `QueueSavesOnlyWhatChangedTest` (`:core:database`): row counts above, and 40 seeds of 60 random edits
   (insert, remove, move, replace, shuffle, duplicate, clear, append) each compared with the table a whole-queue write
   produces, plus a failed-write recovery test.
+- **`load()` reads the table under the write lock (ADR 226 section 8, 11 Dec 2026).** `BackupService` calls `load()` at runtime,
+  and a save landing between its read and the mirror's assignment left the mirror stale, so the next diff lost or duplicated rows.
+  Logged: `queue read under the write lock: N rows, now the copy this store diffs against`. Test: `RoomQueueStoreTest` (a save
+  that lands between the read and the assignment).
 
 ## Up next says what will be passed over (2026-11-27)
 
@@ -461,3 +465,10 @@ newer choice, so its crossover is still adopted), and an arm is not put in line 
 route was being decided; each is a `dewidebug [gapless]` line. A play-all starts the item chosen by identity, not by the
 index it had before the queue shifted. Tests: `GaplessQueueTest`, `PlayAllStartsTheChosenItemTest`. The outgoing item's place is saved when
 another item replaces it before its periodic save (`OutgoingPlace`, `OutgoingPlaceTest`).
+
+**2026-12-11 (Wave E, pack H):** that save is an ORDINARY save (`Chosen.NO`, carried by `OutgoingPlace.Verdict.Save.chosen` and
+read by `Media3PlaybackController.saveOutgoingPlace`), not a seek. It was `Chosen.BY_SEEKING`, which skips the 5 s floor,
+clears completion and so reopened a Played item as in progress at 3 s whenever it was restarted and skipped; now the floor
+and the completed-item rule apply (a rewind of an item that has a place still moves the place back). The log line says
+`[chosen=NO]`. Test: `OutgoingPlaceSavesThroughTheStoreTest` (`:core:database`, the verdict fed to the real
+`RoomPlaybackProgressStore` over a fake DAO).

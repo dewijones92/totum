@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 🏠 Downloads at home
@@ -178,7 +178,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   sends through the same path as any send (outbox, refusal wording, idempotency), with the remembered "Download at home"
   choice, and records the hand-off in `totum_handed_off_home` until the Pi lists the job; then the phone's failed row is
   removed (the id is kept at home, not copied back by itself). A refused or held hand-off leaves the row as it was; a copy
-  that finished on the phone meanwhile is never deleted. Diagnostics: `home.handedOff`, `dewidebug hand-off:` lines.
+  that finished on the phone meanwhile is never deleted. Diagnostics: `home.handedOff`, `dewidebug hand-off:` lines
+  (11 Dec 2026: "is not a job at home yet" once per item; the settled line says whether the file is at home, will be, or
+  the job failed so there is none; withdrawing a held hand-off releases its record).
   Test: `HomeHandOffTest`. At Dewi's scale only the Failed rows are touched (a handful), never the 509 downloads.
 ## Wave E, builder F fixes (2026-12-09)
 

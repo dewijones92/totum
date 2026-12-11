@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -229,7 +229,10 @@ card. The layout the rest of this page described is gone; the facts below are wh
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. The deck's lock is not held across
   stream lookups since 2026-12-08 ([ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
   section 3): Pause, Stop and Jump are answered while a look-up runs, and a look-up that returns after one is dropped
-  (`the look-up of <id> came back after Nms but was superseded meanwhile` in a report). Also from
+  (`the look-up of <id> came back after Nms but was superseded meanwhile` in a report). While a look-up runs the item being
+  started is the deck's place (ADR 225 section 13, 11 Dec 2026): a Play next or an Add to the end that arrives then lands after
+  it, not after the item still playing, and cannot take over an idle deck's first start (`<mode> arrived while <id> (#n) is being
+  looked up, so that item is the place` in a report). Also from
   [ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
   sections 7 to 9: a paused current item that is removed is unloaded from the device and Play starts the item that followed
   it (the place is saved as `anchor`, a queue that ran out as `ranOut`, both only when set); a sound change while paused is
@@ -413,6 +416,15 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   the add is accepted when the Pi holds what this send added, and only those items are removed on a fall back
   (`TargetsRepositoryTest`). A read that failed no longer counts as a fresh read (`lastReadAtMs` is stamped on success only;
   `RemoteSessionBridgeTest`).
+- **2026-12-11 (pack H):** for a Play or a Replace the read-back accepts the Pi when its CURRENT entry is one of the items
+  asked for and it is starting or playing, whether or not it held them before (every asked item already held used to leave
+  "added by this send" empty, so a Pi that had taken the Play was never accepted and the phone played it too); a Pi that
+  plays some other item is not accepted. An add keeps the narrow rule (an item this send added is queued). Logged as
+  `read-back of a lost answer to <mode> [asked heldBefore addedByThisSend current starting playing]: taken | not taken`.
+- **2026-12-11 (pack H), diagnostics wording:** the report's `targets.<id>` line reads `entries=` (all it holds) and
+  `stillToCome=` where it said `queued=`, and the "answered" line reads `askedHeld=` (of the items just sent, how many it
+  holds) with `entries=` and `stillToCome=`; the old `queued=` meant two different counts
+  (`FeatureDiagnosticsTest`, `TargetsRepositoryTest`).
 - `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
   connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).
