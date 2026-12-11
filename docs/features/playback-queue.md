@@ -82,7 +82,7 @@ the right order. I want to specify: that item is position number one, that is po
 assign first, second, third, fourth without dragging … use sensible decisions"*. The choices are Claude's, from "sensible
 decisions", and none was put to Dewi.
 
-- **How:** the Queue header's **🔢 Put in order** (offered when the list has two or more items) starts a numbering mode. Tap a
+- **How:** the Queue header's **Put in order** icon (a numbered list; offered when the list has two or more items) starts a numbering mode. Tap a
   row and it gets the next number, a badge over its artwork; tap a numbered row and its number goes and the later ones move
   down. A bar under the header says "🔢 3 in order" and that tapping a row to play it is paused, with **Done**, **Clear** and
   **Cancel** (Back is Cancel; Done waits for at least one number). A row's ⋮ menu offers **🔢 Put in order from here**, which

@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,8 +109,8 @@ fun rememberOrderPicks(queueName: String): OrderPicks {
 
 @Composable
 internal fun PutInOrderButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PutInOrderPadding, modifier = Modifier.testTag(PUT_IN_ORDER_TAG)) {
-        Text(stringResource(R.string.queue_put_in_order))
+    IconButton(onClick = onClick, modifier = Modifier.testTag(PUT_IN_ORDER_TAG)) {
+        Icon(Icons.Filled.FormatListNumbered, contentDescription = stringResource(R.string.queue_put_in_order))
     }
 }
 
@@ -179,4 +182,3 @@ const val PUT_IN_ORDER_CLEAR_TAG = "queue-put-in-order-clear"
 const val PUT_IN_ORDER_CANCEL_TAG = "queue-put-in-order-cancel"
 private const val SAVED_ACTIVE = "numbering"
 private val ORDER_BADGE_SIZE = 44.dp
-private val PutInOrderPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
