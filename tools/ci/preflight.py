@@ -33,6 +33,8 @@ Checks, cheapest first:
 11. Releases follow the two channels of ADR 202: every `gh release create` is `--prerelease --latest=false`,
     anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
+12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
+    `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 """
 import fnmatch
 import pathlib
@@ -604,6 +606,27 @@ def check_exsurge_paths() -> int:
     return len(missing)
 
 
+APP_CONTAINER = ROOT / "app/src/main/java/com/dewijones92/totum/di/AppContainer.kt"
+DIRECT_METERED_READ = re.compile(r"\bnetworkStatus(?:::|\.)isMetered\b")
+
+
+def direct_metered_reads(source: str) -> list[int]:
+    code = code_only(source)
+    return [number for number, line in enumerate(code.splitlines(), start=1) if DIRECT_METERED_READ.search(line)]
+
+
+def check_metered_reads_go_through_network_health() -> int:
+    problems = 0
+    for line in direct_metered_reads(APP_CONTAINER.read_text()):
+        problems += fail(
+            f"{APP_CONTAINER.relative_to(ROOT)}:{line}: reads networkStatus.isMetered directly. Metered is read through "
+            "the NetworkHealth seam (`networkHealth.now().metered`, ADR 227) so every feature hears the same answer."
+        )
+    if not problems:
+        print("  ok: AppContainer reads metered only through NetworkHealth")
+    return problems
+
+
 def main() -> int:
     print(f"preflight: {WORKFLOW.relative_to(ROOT)}")
     problems, workflow = check_yaml()
@@ -632,6 +655,7 @@ def main() -> int:
     problems += check_compose_tests_stay_on_the_main_thread()
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
+    problems += check_metered_reads_go_through_network_health()
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1

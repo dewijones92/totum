@@ -37,6 +37,12 @@ public class LinkJudge(
             return Verdict(LinkQuality.WEAK, "${reasons.joinToString("; ")} $inputs")
         }
         if (held != LinkQuality.WEAK) return Verdict(LinkQuality.GOOD, "no trouble $inputs")
+        val lastTroubleAt = troubles.lastOrNull()?.first
+        if (lastTroubleAt != null && nowMs - lastTroubleAt < calmForMs) {
+            val ago = (nowMs - lastTroubleAt) / MS_PER_S
+            val needed = calmForMs / MS_PER_S
+            return Verdict(LinkQuality.WEAK, "still weak: a trouble was ${ago}s ago, ${needed}s of none needed $inputs")
+        }
         val since = calmSinceMs ?: nowMs.also { calmSinceMs = it }
         if (nowMs - since < calmForMs) {
             val calm = "${(nowMs - since) / MS_PER_S}s of the ${calmForMs / MS_PER_S}s"

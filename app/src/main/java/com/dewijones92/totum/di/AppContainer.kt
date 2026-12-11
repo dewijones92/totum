@@ -1336,7 +1336,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             downloadManager,
             applicationScope,
             homeDownloads,
-            networkStatus::isMetered,
+            { networkHealth.now().metered },
             knownQualities = { item -> item.asPlayable().fetchUrl?.let(videoResolver::knownQualities).orEmpty() },
         )
     }
@@ -1640,7 +1640,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // Protects mobile data when the phone walks off Wi-Fi mid-video: 15.2 MB/min against 2.1
         // for the audio alone, measured. Holds before acting, so a lift or a tunnel is a no-op.
         MeteredAudioSwitch(
-            metered = networkStatus::isMetered,
+            metered = { networkHealth.now().metered },
             // Only something actually SHOWING video can be downgraded. Already-audio, paused and
             // stopped all report nothing here, so none of them provokes a pointless re-prepare.
             playingVideoId = {
@@ -1871,8 +1871,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val readyAhead: ReadyAhead by lazy {
-        ReadyAhead(networkStatus::isMetered, videoResolver::prefetch, applicationScope, throttled = { polite.quiet })
-            .also { it.start() }
+        ReadyAhead(
+            { networkHealth.now().metered },
+            videoResolver::prefetch,
+            applicationScope,
+            throttled = { polite.quiet },
+        ).also { it.start() }
     }
 
     override val playbackQueue: PlaybackQueue by lazy {
@@ -2358,7 +2362,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         MobileDataMeter(
             store = SharedPrefsMobileDataStore(context.getSharedPreferences("totum_mobile_data", Context.MODE_PRIVATE)),
             scope = applicationScope,
-            metered = networkStatus::isMetered,
+            metered = { networkHealth.now().metered },
             limitMb = { appPreferences.settings.value.dataLimitMb },
         ).also { it.start() }
     }
