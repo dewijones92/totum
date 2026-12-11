@@ -19,6 +19,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AStalledPictureStepsDownTest {
@@ -170,6 +171,20 @@ class AStalledPictureStepsDownTest {
 
         assertEquals("the device is not trusted with 1080p60 at 2x again", "1080p30", playedRung())
         assertEquals("and the lesson was handed on to be stored", 1, learned.size)
+    }
+
+    @Test
+    fun `what the device has learned is spelled out for the diagnostics report`() = runTest {
+        speed = 2f
+        val launcher = launcher()
+        assertEquals("not learned yet reads as none", "none", launcher.decodeLimitsExplained())
+        launcher.play(listing(FIRST), watch(FIRST))
+
+        launcher.stepPictureDown(FIRST, IDLE_MS, WHY, decoderSpeed = 2f)
+
+        val report = launcher.decodeLimitsExplained()
+        assertEquals("the same string the starved line prints", decodeLimits.explain(2f, NOW_MS), report)
+        assertTrue("the learned limit and where it applies: $report", "1080p" in report && "2.0x" in report)
     }
 
     @Test
