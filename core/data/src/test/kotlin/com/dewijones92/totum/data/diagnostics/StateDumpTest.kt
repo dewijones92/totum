@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.state.StateTestData
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -10,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 
 class StateDumpTest {
@@ -59,6 +62,39 @@ class StateDumpTest {
 
     private fun gunzip(bytes: ByteArray): String =
         GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes().toString(Charsets.UTF_8) }
+
+    private class WriteSizes : OutputStream() {
+        var largest = 0
+        var total = 0L
+        override fun write(b: Int) {
+            total += 1
+            largest = maxOf(largest, 1)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            total += len
+            largest = maxOf(largest, len)
+        }
+    }
+
+    @Test
+    fun `a dump of tens of megabytes is written in small pieces, never as one allocation`() {
+        val rows = (0 until BIG_ROWS).associate { "item-$it" to JsonPrimitive("x".repeat(BIG_ROW_CHARS) + it) }
+        val json = JsonObject(mapOf("queue" to JsonObject(rows)))
+        val sizes = WriteSizes()
+
+        StateDump.writeJson(json, sizes)
+
+        assertTrue("only ${sizes.total} bytes were written", sizes.total > MIB * 10)
+        assertTrue("one write of ${sizes.largest} bytes", sizes.largest <= MIB)
+    }
+
+    @Test
+    fun `a streamed dump unpacks to exactly the json that was built`() {
+        val dump = built()
+
+        assertEquals(dump.json, StateDump.unpack(dump.gzipped))
+    }
 
     @Test
     fun `the dump is gzip and holds the backup, the ask state and the preferences`() {
@@ -140,5 +176,11 @@ class StateDumpTest {
     @Test
     fun `something that is not a dump has no backup`() {
         assertNull(StateDump.backupOf(StateDump.unpack(StateDump.packText("""{"hello":1}"""))))
+    }
+
+    private companion object {
+        const val MIB = 1024 * 1024
+        const val BIG_ROWS = 20_000
+        const val BIG_ROW_CHARS = 700
     }
 }

@@ -23,6 +23,7 @@ internal class PictureWatch(
     private var judgedMediaId: String? = null
     private var lastKind: PictureStallJudge.Kind? = null
     private var askedAtMs: Long? = null
+    private var lastSurface: String? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -93,20 +94,34 @@ internal class PictureWatch(
         }
         val asked = askedAtMs
         if (asked != null && clock() - asked < ANSWER_WAIT_MS) return
-        val verdict = judge.judge(sampleOf(player))
-        logIfWorthIt(mediaId, player, verdict)
+        val surface = PictureSurface.of(player)
+        noteSurface(mediaId, player, surface)
+        val verdict = judge.judge(sampleOf(player, surface))
+        logIfWorthIt(mediaId, player, verdict, surface)
         if (verdict.stepDown && mediaId != null) {
             askedAtMs = clock()
             onStall(
                 mediaId,
                 verdict.idleMs,
-                verdict.why,
+                "${verdict.why} [surface=${surface.text}]",
                 player.playbackParameters.speed.takeIf { verdict.decoder },
             )
         }
     }
 
-    private fun sampleOf(player: ExoPlayer): PictureStallJudge.Sample {
+    private fun noteSurface(mediaId: String?, player: ExoPlayer, surface: PictureSurface) {
+        val now = surface.text
+        if (now == lastSurface) return
+        Diag.log(
+            "playback",
+            "dewidebug picture surface for $mediaId: ${lastSurface ?: "first look"} -> $now " +
+                "[playing=${player.isPlaying} positionMs=${player.currentPosition}; " +
+                "while it is none the judge does not judge, and its ten seconds start again when a surface returns]",
+        )
+        lastSurface = now
+    }
+
+    private fun sampleOf(player: ExoPlayer, surface: PictureSurface): PictureStallJudge.Sample {
         val counts = player.videoDecoderCounters?.let(FrameCounts::of)
         return PictureStallJudge.Sample(
             atMs = clock(),
@@ -115,6 +130,7 @@ internal class PictureWatch(
             positionMs = player.currentPosition,
             hasVideo = player.videoFormat != null && counts != null,
             shown = current() === player,
+            onScreen = surface.attached,
             rendered = counts?.rendered,
             droppedLate = counts?.droppedLate,
             skipped = counts?.skipped,
@@ -122,20 +138,27 @@ internal class PictureWatch(
         )
     }
 
-    private fun logIfWorthIt(mediaId: String?, player: ExoPlayer, verdict: PictureStallJudge.Verdict) {
+    private fun logIfWorthIt(
+        mediaId: String?,
+        player: ExoPlayer,
+        verdict: PictureStallJudge.Verdict,
+        surface: PictureSurface,
+    ) {
         val dropRatio = verdict.dropRatio
         val windowNote = verdict.windowNote
-        val worthALine = verdict.kind != lastKind || windowNote != null ||
+        val worthALine = verdict.kind != lastKind || windowNote != null || verdict.stepDown ||
             (dropRatio != null && dropRatio >= LOG_DROP_RATIO)
         if (!worthALine) return
         lastKind = verdict.kind
+        val counts = player.videoDecoderCounters?.let(FrameCounts::of)
         Diag.log(
             "playback",
             "dewidebug picture judge for $mediaId says ${verdict.kind}: ${verdict.why} " +
                 "[dropRatio=${dropRatio?.let { "%.2f".format(it) } ?: "n/a"} " +
                 "limit=${PictureStallJudge.DROPPED_PERCENT_LIMIT}% " +
                 "speed=${player.playbackParameters.speed} skipSilence=${player.skipSilenceEnabled} " +
-                "decoder=${player.videoFormat?.sampleMimeType ?: "none"}]" +
+                "decoder=${player.videoFormat?.sampleMimeType ?: "none"} " +
+                "surface=${surface.text} skippedFrames=${counts?.skipped ?: "n/a"}]" +
                 (windowNote?.let { " | $it" } ?: ""),
         )
     }

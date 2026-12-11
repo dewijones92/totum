@@ -8,7 +8,18 @@ import com.dewijones92.totum.domain.DecodeLimits
 class SharedPrefsDecodeLimits(private val prefs: SharedPreferences) {
 
     fun load(): DecodeLimits {
-        val limits = DecodeLimits.restore(prefs.getString(KEY, "").orEmpty())
+        val saved = prefs.getString(KEY, "").orEmpty()
+        val limits = DecodeLimits.restore(saved)
+        val legacy = DecodeLimits.legacyEntryCount(saved)
+        if (legacy > 0) {
+            save(limits)
+            Diag.log(
+                "playback",
+                "dewidebug device decode limits: dropped $legacy limit(s) learned before the picture-on-screen " +
+                    "check, because a picture nobody could see was judged as a stall and taught them; " +
+                    "each is learned again only from a stall with a picture on screen"
+            )
+        }
         Diag.log(
             "playback",
             "dewidebug device decode limits restored [limits=${limits.explain(1f, System.currentTimeMillis())}]"

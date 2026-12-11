@@ -10,6 +10,7 @@ internal fun phone(
     buffering: Boolean = false,
     hasVideo: Boolean = true,
     shown: Boolean = true,
+    onScreen: Boolean = true,
     skipped: Int? = null,
     ahead: Long? = null,
 ) = Sample(
@@ -19,6 +20,7 @@ internal fun phone(
     positionMs = at,
     hasVideo = hasVideo,
     shown = shown,
+    onScreen = onScreen,
     rendered = rendered,
     droppedLate = dropped,
     skipped = skipped,

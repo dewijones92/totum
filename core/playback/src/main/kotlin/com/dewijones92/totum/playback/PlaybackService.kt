@@ -211,6 +211,12 @@ public class PlaybackService : MediaSessionService() {
         cachedPreloader = preloader
         sourceFactory().heldSourceFor = preloader::takeFor
         setUpCast(player)
+        player.clearVideoSurface()
+        Diag.log(
+            "playback",
+            "dewidebug the service's player starts with no video surface, so the picture judge reads " +
+                "\"none\" until the app attaches one (${PictureSurface.of(player).text})",
+        )
         pictureWatch.start()
         mediaSession = MediaSession.Builder(this, currentPlayer ?: player)
             .setBitmapLoader(bitmapLoader())

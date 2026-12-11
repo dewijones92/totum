@@ -44,6 +44,7 @@ import com.dewijones92.totum.diagnostics.WaitingLine
 import com.dewijones92.totum.diagnostics.WaitingReports
 import com.dewijones92.totum.diagnostics.diagnosticsNote
 import com.dewijones92.totum.diagnostics.rowText
+import com.dewijones92.totum.diagnostics.waitingText
 import com.dewijones92.totum.phoneuse.PhoneUseScreen
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.BackHeader
@@ -382,6 +383,13 @@ private fun DiagnosticsRow(container: AppContainer) {
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.testTag(WAITING_REPORTS_TAG),
                     )
+                    waiting.why?.takeIf { waiting.willSendByItself }?.let { why ->
+                        Text(
+                            text = stringResource(why.waitingText()),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag(WAITING_WHY_TAG),
+                        )
+                    }
                 }
             }
         }
@@ -389,6 +397,7 @@ private fun DiagnosticsRow(container: AppContainer) {
 }
 
 internal const val WAITING_REPORTS_TAG = "diagnostics-waiting"
+internal const val WAITING_WHY_TAG = "diagnostics-waiting-why"
 
 @Composable
 private fun waitingText(line: WaitingLine, waiting: WaitingReports): String = when (line) {

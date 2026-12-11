@@ -141,11 +141,32 @@ class DecodeLimitsTest {
 
     @Test
     fun `unreadable saved lines are ignored, the readable ones kept`() {
-        val text = "garbage\nav01|2160|60|2|$now\n|||\nav01|x|60|2|$now\n"
+        val text = "${DecodeLimits.TRUSTED_MARK}\ngarbage\nav01|2160|60|2|$now\n|||\nav01|x|60|2|$now\n"
 
         val restored = DecodeLimits.restore(text)
 
         assertTrue(restored.refuses(av1, PictureRung(2160, 60), 2.0f, now))
+    }
+
+    @Test
+    fun `limits saved before the off-screen fix are not trusted and are counted`() {
+        val saved = "av01|1080|25|2|$now\navc1|360|30|2|$now\n"
+
+        val restored = DecodeLimits.restore(saved)
+
+        assertFalse(restored.refuses(av1, PictureRung(1080, 25), 2.0f, now))
+        assertEquals("none", restored.explain(2.0f, now))
+        assertEquals(2, DecodeLimits.legacyEntryCount(saved))
+    }
+
+    @Test
+    fun `limits saved by this version are trusted and not counted as legacy`() {
+        starveAv1At2160p60AtDoubleSpeed()
+        val saved = limits.export()
+
+        assertEquals(0, DecodeLimits.legacyEntryCount(saved))
+        assertEquals(0, DecodeLimits.legacyEntryCount(""))
+        assertTrue(DecodeLimits.restore(saved).refuses(av1, PictureRung(2160, 60), 2.0f, now))
     }
 
     @Test

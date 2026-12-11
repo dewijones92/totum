@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -34,6 +35,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.CrashRecord
 import com.dewijones92.totum.diagnostics.CrashRecords
 import com.dewijones92.totum.diagnostics.reportRedactorFor
+import com.dewijones92.totum.diagnostics.waitingText
 import com.dewijones92.totum.ui.common.rememberSuspendCopier
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -141,12 +143,7 @@ private fun SendToPiButton(container: AppContainer) {
     val sending = stringResource(R.string.crash_sending)
     val sent = stringResource(R.string.crash_sent)
     val refused = stringResource(R.string.report_refused)
-    val keptText = if (container.homeReports.retriesByItself()) {
-        R.string.report_waiting_by_itself
-    } else {
-        R.string.report_waiting_by_hand
-    }
-    val kept = stringResource(keptText)
+    val resources = LocalResources.current
     OutlinedButton(
         enabled = status != sending,
         onClick = {
@@ -156,7 +153,13 @@ private fun SendToPiButton(container: AppContainer) {
                 status = when {
                     outcome.refused > 0 -> refused
                     outcome.kept == 0 && outcome.sent > 0 -> sent
-                    else -> kept
+                    else -> resources.getString(
+                        if (container.homeReports.retriesByItself()) {
+                            outcome.why.waitingText()
+                        } else {
+                            R.string.report_waiting_by_hand
+                        },
+                    )
                 }
                 Diag.log("diagnostics", "crash screen: send to my Pi finished: $outcome")
             }

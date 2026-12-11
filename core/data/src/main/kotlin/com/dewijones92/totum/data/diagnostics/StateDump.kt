@@ -9,12 +9,15 @@ import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.BackupReadResult
 import com.dewijones92.totum.data.backup.toBackup
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -68,7 +71,7 @@ public object StateDump {
         val json = scrubbed.element as JsonObject
         return Built(
             json = json,
-            gzipped = packText(json.toString()),
+            gzipped = packJson(json),
             counts = state.counts,
             skippedFiles = skipped.map { it.key }.sorted(),
             droppedKeys = scrubbed.droppedKeys + state.droppedKeys,
@@ -80,6 +83,14 @@ public object StateDump {
         GZIPInputStream(ByteArrayInputStream(gzipped)).use { it.readBytes() }
             .toString(Charsets.UTF_8)
             .let { StateJson.parseToJsonElement(it) as JsonObject }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    public fun writeJson(json: JsonElement, out: OutputStream) {
+        StateJson.encodeToStream(JsonElement.serializer(), json, out)
+    }
+
+    public fun packJson(json: JsonElement): ByteArray =
+        ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { writeJson(json, it) } }.toByteArray()
 
     public fun packText(text: String): ByteArray =
         ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.toByteArray(Charsets.UTF_8)) } }

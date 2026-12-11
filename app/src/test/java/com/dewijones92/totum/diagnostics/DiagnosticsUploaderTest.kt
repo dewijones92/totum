@@ -252,7 +252,7 @@ class DiagnosticsUploaderTest {
 
         assertTrue(file.exists())
         assertEquals(Receipt(REPORT_ID, stateAttempts = 1), receipt(file))
-        assertEquals(UploadOutcome(sent = 0, kept = 1), outcome)
+        assertEquals(UploadOutcome(sent = 0, kept = 1, why = WaitReason.PI_ERROR), outcome)
         assertTrue(logged.any { "HTTP 503" in it && REPORT_ID in it && "kept pending" in it })
     }
 
@@ -308,6 +308,62 @@ class DiagnosticsUploaderTest {
 
         assertEquals(2, server.requestCount)
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `a phone that ran out of memory gathering the state says so, not that it waits for signal`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+
+        val outcome = uploader(
+            listOf(file),
+            dump = { throw OutOfMemoryError("Failed to allocate a 41029184 byte allocation") },
+        ).upload(becauseSomeoneAsked = true)
+
+        assertEquals(WaitReason.OUT_OF_MEMORY, outcome.why)
+        val said = logged.filter { "waiting because" in it }
+        assertTrue(logged.toString(), said.any { "ran out of memory" in it })
+        assertTrue(logged.toString(), logged.none { "signal" in it && "retry queued" in it })
+    }
+
+    @Test
+    fun `a dump that fails for another reason is not called out of memory`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+
+        val outcome = uploader(listOf(file), dump = { error("the database is closed") })
+            .upload(becauseSomeoneAsked = true)
+
+        assertEquals(WaitReason.STATE_NOT_GATHERED, outcome.why)
+    }
+
+    @Test
+    fun `a report the Pi never answers waits because of the Pi, not the signal`() = runBlocking {
+        server.close()
+        val file = report("diagnostics")
+
+        val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = true)
+
+        assertEquals(WaitReason.PI_NO_REPLY, outcome.why)
+    }
+
+    @Test
+    fun `a report the Pi answers with an error waits because of the Pi's error`() = runBlocking {
+        answer(503)
+        val file = report("diagnostics")
+
+        val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = true)
+
+        assertEquals(WaitReason.PI_ERROR, outcome.why)
+    }
+
+    @Test
+    fun `no network is the only reason that says it is waiting for the network`() = runBlocking {
+        val file = report("diagnostics")
+
+        val outcome = uploader(listOf(file), hasNetwork = { false }).upload(becauseSomeoneAsked = false)
+
+        assertEquals(WaitReason.NO_NETWORK, outcome.why)
     }
 
     @Test
@@ -536,7 +592,7 @@ class DiagnosticsUploaderTest {
 
         assertTrue("the newest, which timed out, is kept", newer.exists())
         assertFalse("the older one still got through", older.exists())
-        assertEquals(UploadOutcome(sent = 1, kept = 1), outcome)
+        assertEquals(UploadOutcome(sent = 1, kept = 1, why = WaitReason.PI_NO_REPLY), outcome)
         assertEquals(2, server.requestCount)
     }
 
@@ -551,7 +607,7 @@ class DiagnosticsUploaderTest {
 
         assertEquals(1, server.requestCount)
         assertEquals(0, dumpAsked)
-        assertEquals(UploadOutcome(sent = 0, kept = 2), outcome)
+        assertEquals(UploadOutcome(sent = 0, kept = 2, why = WaitReason.PI_NO_REPLY), outcome)
         assertTrue(logged.any { "no report was answered" in it && "states wait" in it })
     }
 

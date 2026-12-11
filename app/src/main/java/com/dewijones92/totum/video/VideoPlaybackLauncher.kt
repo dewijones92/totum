@@ -283,6 +283,7 @@ class VideoPlaybackLauncher(
                 Diag.log("gapless", "not arming ${listing.id.value}: nothing playable in its resolution")
                 return false
             }
+        Diag.log("gapless", "dewidebug ${listing.id.value} armed ${armedPick(resolved, url, audioOnly)}")
         playback.armNext(
             resolved.item.copy(mediaUrl = url),
             skipSegments = resolved.skipSegments,
@@ -291,6 +292,18 @@ class VideoPlaybackLauncher(
         )
         return true
     }
+
+    private fun armedPick(resolved: VideoResolver.Resolved, url: HttpUrl, pictureRefused: Boolean): String {
+        if (url == resolved.audioOnlyUrl) {
+            return "as sound only (picture refused earlier=$pictureRefused, listening mode=${audioPreferred()}) " +
+                whyThisQuality(resolved)
+        }
+        return "as ${pictureLine(resolved, chosenQuality(resolved))}"
+    }
+
+    private fun pictureLine(resolved: VideoResolver.Resolved, chosen: VideoQuality?): String =
+        "${chosen?.label ?: "default"}" + (chosen?.codec?.let { " $it" } ?: "") +
+            " ${chosen?.rung?.text ?: "no rung"} ${whyThisQuality(resolved)}"
 
     /** One play's inputs, grouped so the shared body does not need a six-argument signature. */
     private data class Attempt(
@@ -466,9 +479,7 @@ class VideoPlaybackLauncher(
         // different rule was what played (report 0.1.373, an English talk in German).
         Diag.log(
             "playback",
-            "${resolved.item.id.value} stream ${chosen?.label ?: "default"}" +
-                (chosen?.codec?.let { " $it" } ?: "") +
-                " ${chosen?.rung?.text ?: "no rung"} ${whyThisQuality(resolved)}" +
+            "${resolved.item.id.value} stream ${pictureLine(resolved, chosen)}" +
                 " audio ${(chosen?.audio ?: AudioTrackTag.Unknown).label}" +
                 (if (chosen?.audioUrl != null) " (merged)" else " (one stream)") +
                 "; ${resolved.audioTracks.size} track(s) offered" +

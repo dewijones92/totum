@@ -45,9 +45,11 @@ public class DecodeLimits(private val ttlMs: Long = TTL_MS) {
     }
 
     @Synchronized
-    public fun export(): String = entries.joinToString("\n") {
-        "${it.family}|${it.height}|${it.fps}|${it.band}|${it.atMs}"
-    }
+    public fun export(): String = (
+        listOf(TRUSTED_MARK) + entries.map {
+            "${it.family}|${it.height}|${it.fps}|${it.band}|${it.atMs}"
+        }
+        ).joinToString("\n")
 
     private fun refusedBy(codec: String?, rung: PictureRung, speed: Float, nowMs: Long): Entry? {
         val family = familyOf(codec)
@@ -67,6 +69,7 @@ public class DecodeLimits(private val ttlMs: Long = TTL_MS) {
         private const val DEFAULT_FPS = 30
         private const val BAND_ONE_UP_TO = 1.25f
         private const val BAND_TWO_UP_TO = 2.0f
+        public const val TRUSTED_MARK: String = "#learned-with-a-picture-on-screen"
         private const val FIELDS = 5
         private const val BAND_NORMAL = 1
         private const val BAND_DOUBLE = 2
@@ -74,20 +77,26 @@ public class DecodeLimits(private val ttlMs: Long = TTL_MS) {
 
         public fun restore(text: String, ttlMs: Long = TTL_MS): DecodeLimits {
             val limits = DecodeLimits(ttlMs)
-            text.lineSequence().forEach { line ->
-                val parts = line.split('|')
-                if (parts.size != FIELDS) return@forEach
-                val field = parts.iterator()
-                val family = field.next()
-                val height = field.next().toIntOrNull() ?: return@forEach
-                val fps = field.next().toIntOrNull() ?: return@forEach
-                val band = field.next().toIntOrNull() ?: return@forEach
-                val atMs = field.next().toLongOrNull() ?: return@forEach
-                if (family.isBlank()) return@forEach
-                limits.entries += Entry(family, height, fps, band, atMs)
-            }
+            if (isTrusted(text)) limits.entries += parse(text)
             return limits
         }
+
+        public fun legacyEntryCount(text: String): Int = if (isTrusted(text)) 0 else parse(text).size
+
+        private fun isTrusted(text: String): Boolean = text.lineSequence().firstOrNull() == TRUSTED_MARK
+
+        private fun parse(text: String): List<Entry> = text.lineSequence().mapNotNull { line ->
+            val parts = line.split('|')
+            if (parts.size != FIELDS) return@mapNotNull null
+            val field = parts.iterator()
+            val family = field.next()
+            val height = field.next().toIntOrNull() ?: return@mapNotNull null
+            val fps = field.next().toIntOrNull() ?: return@mapNotNull null
+            val band = field.next().toIntOrNull() ?: return@mapNotNull null
+            val atMs = field.next().toLongOrNull() ?: return@mapNotNull null
+            if (family.isBlank()) return@mapNotNull null
+            Entry(family, height, fps, band, atMs)
+        }.toList()
 
         public fun speedBand(speed: Float): Int = when {
             speed <= BAND_ONE_UP_TO -> BAND_NORMAL
