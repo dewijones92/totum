@@ -6,9 +6,11 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.placingInOrder
 import com.dewijones92.totum.data.queue.placingRun
 import com.dewijones92.totum.data.queue.removingAll
 import com.dewijones92.totum.data.queue.removingAt
+import com.dewijones92.totum.data.queue.restoringOrder
 import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
@@ -556,6 +558,8 @@ internal class TargetDeck(
             TargetAction.SLEEP -> control.sleep?.let { armSleep(it) }
             TargetAction.SWITCH_OFF -> switchedOff()
             TargetAction.CAPTIONS -> control.captions?.let(::changeCaptions)
+            TargetAction.PLACE_IN_ORDER -> control.itemIds?.let(::placeInOrder)
+            TargetAction.RESTORE_ORDER -> control.itemIds?.let(::restoreOrder)
         }
         save()
         return state()
@@ -1499,6 +1503,14 @@ internal class TargetDeck(
         if (wasCurrent) forgetPlace()
         if (wasCurrent && wasPlaying) startGuarded(index, 0, "the playing item was removed")
         if (wasCurrent && !wasPlaying) unloadRemoved("the paused item was removed")
+    }
+
+    private fun placeInOrder(ids: List<String>) {
+        queue = queue.placingInOrder(ids.map(::MediaItemId), target.id).snapshot
+    }
+
+    private fun restoreOrder(ids: List<String>) {
+        queue = queue.restoringOrder(ids.map(::MediaItemId), target.id)
     }
 
     private suspend fun unloadRemoved(why: String) {
