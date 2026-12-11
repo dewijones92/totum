@@ -115,6 +115,7 @@ class HomeDownloads(
     private val scope: CoroutineScope,
     private val pacing: Pacing = Pacing(),
     private val memory: HomeMemory = HomeMemory(),
+    phoneVersion: String? = null,
 ) {
     private val saver = LastHeardSaver(memory)
     private val outbox = SendOutbox(memory, operations, scope) { notices.waitingWords(it) }
@@ -137,7 +138,7 @@ class HomeDownloads(
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
     private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastFold: String? = null
-    private val status = HomeStatus(notices)
+    private val status = HomeStatus(notices, phoneVersion)
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
     val available: Boolean get() = client != null

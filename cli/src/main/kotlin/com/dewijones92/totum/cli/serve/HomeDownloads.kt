@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.cli.serve.filing.LibraryFiler
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
@@ -274,6 +275,7 @@ internal class HomeDownloads(
             health?.problems(jobs, signedIn).orEmpty(),
             uploadLimit(),
             youTubeOwner = ownership.owner()?.label?.takeIf { signedIn },
+            piVersion = BuildInfo.VERSION,
         )
     }
 

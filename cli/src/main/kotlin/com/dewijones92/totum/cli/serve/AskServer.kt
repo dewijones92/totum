@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.cli.Command
 import com.dewijones92.totum.cli.serve.ai.AiServer
 import com.dewijones92.totum.cli.serve.ai.ClaudeCodeCompleter
@@ -120,6 +121,7 @@ internal class AskServer(
         val homeJobs = home?.let { runBlocking { it.jobs() } }
         return buildJsonObject {
             put("ok", true)
+            put("version", BuildInfo.VERSION)
             put("jobs", board.size)
             youTube?.let { put("youTube", youTubeState(it)) }
             homeJobs?.let { h ->

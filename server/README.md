@@ -84,6 +84,12 @@ cd server/<service> && sudo docker compose up -d --force-recreate    # torrserve
 cd server/totum-audio && sudo docker compose up -d --build --force-recreate   # after changing server.py
 ```
 
+To update `totum-fetch` without cutting off a film, run `tools/pi/deploy-when-idle.sh 0.1.N` by hand on the Pi: it waits until no
+target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes (`docker logs`), printing
+each decision, then runs the same `git pull` and `docker compose up -d --build`. It never runs by itself (no timer, no cron);
+`--check` only says whether the Pi is quiet ([ADR 235](../docs/adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)).
+`GET /health` carries `version`, and the phone shows a banner when its release and the Pi's are more than one apart.
+
 Each compose file pins its project `name:`, so the project (and `totum-audio`'s image) keeps its name whichever
 directory it runs from. `updatepi.sh` finds these projects through docker's own labels and updates them weekly.
 

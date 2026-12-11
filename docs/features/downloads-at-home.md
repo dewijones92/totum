@@ -143,6 +143,11 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   `HomeDownloadsTest`.
 - **Filing**: a late-Tracks MKV is remuxed with `ffmpeg -c copy`; an unwritable target folder is skipped for a fresh
   clean-named one; either failure is a home problem on the health banner.
+- **Pi version banner** (11 Dec 2026, [ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)):
+  the Pi sends its release on `/health` and in every job list; when it is more than one release from the phone's, the
+  banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>` updates the Pi
+  by hand once nothing plays and nothing was served for 10 minutes. Tests: `PiVersionCheckTest`, `PiVersionBannerTest`,
+  `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
 - **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
   2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too

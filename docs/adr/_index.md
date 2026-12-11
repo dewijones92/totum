@@ -242,3 +242,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
 | 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |
 | 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted |
+| 235 | [The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones](0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md) | Accepted |

@@ -1196,6 +1196,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 io = Dispatchers.IO,
                 outbox = FileOutbox(File(context.filesDir, "home/send-home-outbox.json")),
             ),
+            phoneVersion = BuildConfig.VERSION_NAME,
         ).also {
             it.shareSender = { text -> sendHome().send(text) }
             it.watch()
