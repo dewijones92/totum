@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.TargetAction
@@ -146,6 +147,70 @@ class TargetDeckLookupLockTest {
         assertEquals(1, deck.state().at)
         assertTrue(deck.state().playing)
     }
+
+    private fun TargetDeck.order() = state().entries.map { it.item.itemId }
+
+    private fun <T> loggingDiag(block: (CopyOnWriteArrayList<String>) -> T): T {
+        val logged = CopyOnWriteArrayList<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        try {
+            return block(logged)
+        } finally {
+            Diag.sink = Diag.Sink { _, _, _, _ -> }
+        }
+    }
+
+    private suspend fun waitForUnlockedLookUp(logged: List<String>, id: String) =
+        waitFor("the deck to be unlocked for the look-up of $id") {
+            logged.any { "looking up $id with the deck unlocked" in it }
+        }
+
+    @Test
+    fun `a play next during the look-up of a jump lands after the item being started, not after the old one`() =
+        loggingDiag { logged ->
+            runBlocking {
+                val deck = playing("a", "b", "c")
+                gates["c"] = CompletableDeferred()
+                val jump = CoroutineScope(Dispatchers.Default).launch {
+                    deck.control(TargetControl(TargetAction.JUMP, index = 2))
+                }
+                waitForUnlockedLookUp(logged, "c")
+
+                promptly("Play next") {
+                    deck.enqueue(TargetQueueRequest(listOf(podcastItem("x")), QueueMode.NEXT))
+                }
+                gates.getValue("c").complete(Unit)
+                jump.join()
+
+                assertEquals(listOf("a", "b", "c", "x"), deck.order())
+                assertEquals(2, deck.state().at)
+                assertEquals(listOf("https://sound/a", "https://sound/c"), player.requests.map { it.url })
+            }
+        }
+
+    @Test
+    fun `an add to the end while the first item of a play is being looked up queues it and does not take over`() =
+        loggingDiag { logged ->
+            runBlocking {
+                val deck = deck()
+                gates["a"] = CompletableDeferred()
+                val play = CoroutineScope(Dispatchers.Default).launch {
+                    deck.enqueue(TargetQueueRequest(listOf(podcastItem("a")), QueueMode.PLAY))
+                }
+                waitForUnlockedLookUp(logged, "a")
+
+                promptly("Add to the end") {
+                    deck.enqueue(TargetQueueRequest(listOf(podcastItem("b")), QueueMode.END))
+                }
+                gates.getValue("a").complete(Unit)
+                play.join()
+
+                assertEquals(listOf("a", "b"), deck.order())
+                assertEquals(listOf("https://sound/a"), player.requests.map { it.url })
+                assertEquals(0, deck.state().at)
+                assertTrue(deck.state().playing)
+            }
+        }
 
     private companion object {
         const val WAIT_MS = 5_000L

@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -229,7 +229,10 @@ card. The layout the rest of this page described is gone; the facts below are wh
   `target-<id>.json.unreadable-<UTC time>` before the next save replaces it. The deck's lock is not held across
   stream lookups since 2026-12-08 ([ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
   section 3): Pause, Stop and Jump are answered while a look-up runs, and a look-up that returns after one is dropped
-  (`the look-up of <id> came back after Nms but was superseded meanwhile` in a report). Also from
+  (`the look-up of <id> came back after Nms but was superseded meanwhile` in a report). While a look-up runs the item being
+  started is the deck's place (ADR 225 section 13, 11 Dec 2026): a Play next or an Add to the end that arrives then lands after
+  it, not after the item still playing, and cannot take over an idle deck's first start (`<mode> arrived while <id> (#n) is being
+  looked up, so that item is the place` in a report). Also from
   [ADR 225](../adr/0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md)
   sections 7 to 9: a paused current item that is removed is unloaded from the device and Play starts the item that followed
   it (the place is saved as `anchor`, a queue that ran out as `ranOut`, both only when set); a sound change while paused is
