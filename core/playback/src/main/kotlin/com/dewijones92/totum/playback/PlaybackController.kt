@@ -179,6 +179,9 @@ public interface PlaybackController {
 
     public val skipRequests: Flow<SkipDirection>
 
+    /** A tap on one of the playback notification's item buttons (Play next, Add, Download, Save moment). */
+    public val itemActionRequests: Flow<ItemActionRequest> get() = emptyFlow()
+
     public fun showSwitchButton(to: Listening?)
 
     public fun setPlaybackContext(context: PlaybackContext)

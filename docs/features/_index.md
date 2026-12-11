@@ -85,7 +85,8 @@ alone until they need more.
 | Tabs remember where you were (per-destination saved state) | ui | shipped | — |
 | Shorts reel (full-screen vertical pager) | video | shipped | — |
 | Skip-silence: pauses over 150ms cut to 40ms, podcasts and video, picture follows the sound; Standard and Smart (speech-detecting) modes with a test player in Settings | playback | shipped | [skip-silence.md](skip-silence.md) |
-| Sleep timer (every timer fades out over its last 20 s; Bedtime arms it at night) | playback | shipped | [bedtime-sleep-timer.md](bedtime-sleep-timer.md) |
+| Sleep timer (every timer fades out over its last 20 s; Bedtime arms it at night; "end of chapter" for an item with chapters) | playback | shipped | [bedtime-sleep-timer.md](bedtime-sleep-timer.md) |
+| Notification actions (Play next, Add, Download, Save this moment) and Moments (a saved place in an item) | player | built 2026-12-11 (wave E pack I1; ADR 236; not seen on a device) | [notification-actions-and-moments.md](notification-actions-and-moments.md) |
 | Per-source playback-speed memory | playback | shipped | — |
 | New-content notifications (background refresh, both pillars; per-kind and per-group switches) | notifications | shipped | [new-content-notifications.md](new-content-notifications.md) |
 | Import / export subscriptions (OPML / NewPipe / Takeout) | subscriptions | shipped | — |

@@ -182,4 +182,40 @@ class DownloadChooserTest {
         assertEquals(0, plain.asked.size)
         assertEquals(listOf(MediaItemId("ep") to false), plain.downloads.requested)
     }
+
+    @Test
+    fun `without asking, a remembered choice is used and nothing is put to the person`() = runTest {
+        val rig = Rig(this)
+        rig.prefs.setDownloadChoice(DownloadChoice.Video(720))
+
+        val started = rig.chooser.requestWithoutAsking(listOf(video), "a notification")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, started)
+        assertEquals(0, rig.asked.size)
+        assertEquals(listOf<Int?>(720), rig.downloads.requestedHeights)
+    }
+
+    @Test
+    fun `without asking and with nothing remembered, a video takes its sound, the cheap default`() = runTest {
+        val rig = Rig(this)
+
+        rig.chooser.requestWithoutAsking(listOf(video, episode), "a notification")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0, rig.asked.size)
+        assertEquals(listOf(MediaItemId("peppa") to true, MediaItemId("ep") to false), rig.downloads.requested)
+    }
+
+    @Test
+    fun `without asking, a home server and no remembered place still ask nothing`() = runTest {
+        val rig = Rig(this, withHome = true)
+        rig.prefs.setDownloadChoice(DownloadChoice.Sound)
+
+        rig.chooser.requestWithoutAsking(listOf(video), "a notification")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("the where-question needs a dialog too", 0, rig.asked.size)
+        assertEquals(listOf(MediaItemId("peppa") to true), rig.downloads.requested)
+    }
 }

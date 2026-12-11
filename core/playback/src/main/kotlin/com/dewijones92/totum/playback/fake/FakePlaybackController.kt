@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
+import com.dewijones92.totum.playback.ItemActionRequest
 import com.dewijones92.totum.playback.PlaybackContext
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
@@ -42,6 +43,8 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     override val switchRequests: Flow<String> = switches
     public val skips: MutableSharedFlow<SkipDirection> = MutableSharedFlow(extraBufferCapacity = 8)
     override val skipRequests: Flow<SkipDirection> = skips
+    public val itemActions: MutableSharedFlow<ItemActionRequest> = MutableSharedFlow(extraBufferCapacity = 8)
+    override val itemActionRequests: Flow<ItemActionRequest> = itemActions
 
     public var switchButton: Listening? = null
         private set

@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Download notifications
@@ -109,3 +109,11 @@ on completion the progress notification is **cancelled** and replaced by an `AUT
 One lint note worth keeping: the `POST_NOTIFICATIONS` check is written **inline** rather
 than extracted into a helper, because lint's dataflow can't see through a helper and
 suppressing `MissingPermission` would hide the real thing it guards.
+
+## Play next and Add to queue (2026-12-11, [ADR 236](../adr/0236-notification-actions-an-end-of-chapter-sleep-and-moments.md))
+
+The per-item running notification and the aggregate progress notification carry **Play next** and **Add to queue** beside
+Cancel (`addQueueActions`, `ItemActionReceiver`); the aggregate one applies them to every item still active in it. They end
+at `ItemNotificationActions` like the playback notification's buttons, see
+[notification-actions-and-moments](notification-actions-and-moments.md). No Download button: they are already downloading.
+Not seen on a device.

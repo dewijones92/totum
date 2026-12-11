@@ -9,7 +9,7 @@ public class InOrderPlacement internal constructor(
 )
 
 /**
- * The one "put these in order" rule (ADR 232). Puts the numbered [ids], in the order given, straight after the
+ * The one "put these in order" rule (ADR 233). Puts the numbered [ids], in the order given, straight after the
  * queue's place: the item that is playing, or the remembered place after a peek, or the very top when there is
  * neither. The place entry is never moved, so it keeps playing where it is; every other entry keeps its relative
  * order behind the numbered ones. An id that is no longer queued, a repeated id and the place's own id are left

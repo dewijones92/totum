@@ -85,6 +85,7 @@ internal fun DetailsSection(item: MediaItem) {
         open = !open
         if (open) Diag.log("details", "details opened for ${item.id.value}")
     }
+    MomentsList(item, Modifier.padding(horizontal = 24.dp))
     if (open) {
         Column(Modifier.padding(horizontal = 24.dp).testTag(DETAILS_LIST_TAG)) {
             val linkColor = MaterialTheme.colorScheme.primary

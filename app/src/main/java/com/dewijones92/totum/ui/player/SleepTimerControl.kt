@@ -45,8 +45,10 @@ internal fun SleepTimerControl(
         // No countdown to show — it ends when the item does.
         SleepTimerState.AfterCurrentItem -> stringResource(R.string.sleep_after_item_short)
         is SleepTimerState.AtEndOf -> pluralStringResource(R.plurals.sleep_songs_left, state.songsLeft, state.songsLeft)
+        is SleepTimerState.AtEndOfChapter -> stringResource(R.string.sleep_end_of_chapter_short)
     }
     val endOfGroup = LocalPlayerLinks.current.endOfGroup
+    val endOfChapter = LocalPlayerLinks.current.endOfChapter
     Box(modifier) {
         ControlTile(
             icon = Icons.Outlined.Bedtime,
@@ -71,6 +73,15 @@ internal fun SleepTimerControl(
                     menuOpen = false
                 },
             )
+            endOfChapter?.let { chapter ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sleep_end_of_chapter)) },
+                    onClick = {
+                        chapter.start()
+                        menuOpen = false
+                    },
+                )
+            }
             endOfGroup?.let { group ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sleep_end_of_group, group.title)) },

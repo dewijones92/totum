@@ -1,6 +1,10 @@
 package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.Chapter
+import com.dewijones92.totum.domain.ChapterBoundaries
+import com.dewijones92.totum.domain.ChapterEnd
+import com.dewijones92.totum.domain.ChapterStopVerdict
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,6 +31,7 @@ import kotlin.time.Duration.Companion.seconds
  * you actually want falling asleep to a podcast: a fixed 30 minutes either cuts the
  * episode off mid-sentence or runs on into the next one.
  */
+@Suppress("TooManyFunctions")
 public class SleepTimer(
     private val controller: PlaybackController,
     private val scope: CoroutineScope,
@@ -74,6 +79,104 @@ public class SleepTimer(
     public fun stopAfterCurrentItem(owner: Any? = null) {
         val current = controller.state.value?.itemId ?: return
         stopAfterLastOf(listOf(current), owner) { SleepTimerState.AfterCurrentItem }
+    }
+
+    /**
+     * Stops where the chapter playing now ends, through the same fade as every other timer.
+     *
+     * Returns false, arming nothing, when the item has no chapters. The last chapter ends with the
+     * item, so it rides the queue's own "does the timer stop here" question rather than watching the
+     * position, which would run past an item that ends before the next tick.
+     */
+    public fun stopAtEndOfChapter(owner: Any? = null): Boolean {
+        val state = controller.state.value
+        val end = state?.let { ChapterBoundaries.endOfChapterAt(it.chapters, it.positionMs, it.durationMs) }
+        if (state == null || end == null) {
+            Diag.log(
+                "sleep",
+                "dewidebug end-of-chapter sleep refused: ${state?.itemId?.value ?: "nothing playing"} has " +
+                    "${state?.chapters?.size ?: 0} chapter(s), so there is no boundary to stop at",
+            )
+            return false
+        }
+        Diag.log(
+            "sleep",
+            "dewidebug sleep timer set to stop at the end of chapter \"${end.title}\" of ${state.itemId.value} " +
+                "[chapters=${state.chapters.size} positionMs=${state.positionMs} " +
+                "boundaryMs=${end.boundaryMs ?: "the end of the item"} last=${end.last}]",
+        )
+        if (end.last) {
+            stopAfterLastOf(listOf(state.itemId), owner) { SleepTimerState.AtEndOfChapter(end.title) }
+        } else {
+            armChapter(state.itemId, state.chapters, end, owner)
+        }
+        return true
+    }
+
+    private fun armChapter(itemId: MediaItemId, chapters: List<Chapter>, first: ChapterEnd, owner: Any?) {
+        release()
+        armedBy = owner
+        ramp = FadeRamp(fade())
+        var armed = first
+        job = scope.launch {
+            controller.state.collect { state ->
+                if (state == null || state.itemId != itemId) {
+                    if (state?.isPlaying == true) controller.togglePlayPause()
+                    armedBy = null
+                    restoreVolume("playback moved off the item the chapter timer was waiting on")
+                    _state.value = SleepTimerState.Off
+                    job?.cancel()
+                    return@collect
+                }
+                val known = state.chapters.ifEmpty { chapters }
+                val slack = (state.speed * SLACK_PER_SPEED_MS).toLong().coerceAtLeast(MIN_SLACK_MS)
+                when (val verdict = ChapterBoundaries.judge(armed, known, state.positionMs, state.durationMs, slack)) {
+                    is ChapterStopVerdict.Wait -> {
+                        _state.value = SleepTimerState.AtEndOfChapter(armed.title)
+                        armed.boundaryMs?.let { boundary ->
+                            val speed = state.speed.takeIf { it > 0f } ?: 1f
+                            fadeTo(((boundary - state.positionMs) / speed).toLong().milliseconds)
+                        }
+                    }
+                    ChapterStopVerdict.Fire -> {
+                        Diag.log(
+                            "sleep",
+                            "dewidebug sleep timer fires: chapter \"${armed.title}\" of ${itemId.value} ended " +
+                                "[boundaryMs=${armed.boundaryMs} positionMs=${state.positionMs}]",
+                        )
+                        if (state.isPlaying) controller.togglePlayPause()
+                        armedBy = null
+                        restoreVolume("the chapter ended")
+                        _state.value = SleepTimerState.Off
+                        job?.cancel()
+                    }
+                    is ChapterStopVerdict.Retarget -> retarget(itemId, verdict.end, state, owner) { armed = it }
+                }
+            }
+        }
+    }
+
+    private fun retarget(
+        itemId: MediaItemId,
+        end: ChapterEnd,
+        state: PlaybackState,
+        owner: Any?,
+        keep: (ChapterEnd) -> Unit,
+    ) {
+        Diag.log(
+            "sleep",
+            "dewidebug chapter sleep timer moved to chapter \"${end.title}\" of ${itemId.value}: playback is at " +
+                "${state.positionMs}ms, outside the chapter it was set for " +
+                "[boundaryMs=${end.boundaryMs ?: "item end"}]",
+        )
+        if (end.last) {
+            stopAfterLastOf(listOf(itemId), owner) { SleepTimerState.AtEndOfChapter(end.title) }
+            return
+        }
+        restoreVolume("a seek moved the chapter boundary")
+        ramp = FadeRamp(fade())
+        keep(end)
+        _state.value = SleepTimerState.AtEndOfChapter(end.title)
     }
 
     /** Stops when the last of [itemIds], the rest of an album or playlist in play order, finishes. */
@@ -204,6 +307,8 @@ public class SleepTimer(
         val FADE_TICK: Duration = 250.milliseconds
         const val FULL = 1f
         const val PERCENT = 100
+        const val MIN_SLACK_MS = 2_000L
+        const val SLACK_PER_SPEED_MS = 1_500f
     }
 }
 
@@ -219,4 +324,7 @@ public sealed interface SleepTimerState {
 
     /** Ends with the last song of [title]; [songsLeft] counts the one playing. */
     public data class AtEndOf(val title: String, val songsLeft: Int) : SleepTimerState
+
+    /** Ends where the chapter called [title] ends; empty for the lead-in before the first chapter. */
+    public data class AtEndOfChapter(val title: String) : SleepTimerState
 }

@@ -75,6 +75,7 @@ import com.dewijones92.totum.queue.SkipWhy
 import com.dewijones92.totum.ui.cast.CastStrip
 import com.dewijones92.totum.ui.common.KeepScreenOnForVideo
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.MomentsList
 import com.dewijones92.totum.ui.common.SkipNextButton
 import com.dewijones92.totum.ui.common.SkipPreviousButton
 import com.dewijones92.totum.ui.common.rememberLinkOpener
@@ -445,6 +446,9 @@ internal fun NotesChaptersAndSponsors(
     if (!description.isNullOrBlank()) {
         Spacer(Modifier.height(24.dp))
         DescriptionSection(description, onSeekTo)
+    }
+    LocalPlayingItem.current?.takeIf { it.id == state.itemId }?.let { playing ->
+        MomentsList(playing, Modifier.padding(top = 24.dp))
     }
     if (state.chapters.isNotEmpty()) {
         Spacer(Modifier.height(24.dp))

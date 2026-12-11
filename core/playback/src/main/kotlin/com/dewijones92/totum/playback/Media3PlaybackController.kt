@@ -257,6 +257,8 @@ public class Media3PlaybackController(
     override val switchRequests: Flow<String> = _switchRequests.asSharedFlow()
     private val _skipRequests = MutableSharedFlow<SkipDirection>(extraBufferCapacity = EVENT_BUFFER)
     override val skipRequests: Flow<SkipDirection> = _skipRequests.asSharedFlow()
+    private val _itemActionRequests = MutableSharedFlow<ItemActionRequest>(extraBufferCapacity = EVENT_BUFFER)
+    override val itemActionRequests: Flow<ItemActionRequest> = _itemActionRequests.asSharedFlow()
 
     private var controller: MediaController? = null
     override val player: Player? get() = controller
@@ -1172,6 +1174,27 @@ public class Media3PlaybackController(
                 Diag.log(
                     "queue",
                     "queue $direction requested from $from; delivered=${_skipRequests.tryEmit(direction)}"
+                )
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (command.customAction == ACTION_ITEM_ACTION_REQUEST) {
+                val action = args.getString(EXTRA_ITEM_ACTION)
+                    ?.let { name -> ItemAction.entries.firstOrNull { it.name == name } }
+                val itemId = args.getString(EXTRA_ITEM_ACTION_ID)
+                if (action == null || itemId == null) {
+                    Diag.warn("item-actions", "dewidebug an item action arrived unreadable: action=$action id=$itemId")
+                    return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                }
+                val request = ItemActionRequest(
+                    action,
+                    MediaItemId(itemId),
+                    args.getLong(EXTRA_ITEM_ACTION_POSITION),
+                    "the notification",
+                )
+                Diag.log(
+                    "item-actions",
+                    "dewidebug $action for $itemId at ${request.positionMs}ms reached the app; " +
+                        "delivered=${_itemActionRequests.tryEmit(request)}",
                 )
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
