@@ -427,6 +427,7 @@ private fun FullPlayerFor(
             queueState.entries,
             currentIndex,
             container.sleepTimer,
+            state.chapters,
         )
     ) {
         FullPlayerOverlay(

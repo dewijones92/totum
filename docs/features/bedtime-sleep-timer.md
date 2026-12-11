@@ -3,7 +3,7 @@ title: Bedtime sleep timer — the sleep timer arms itself at night, and every s
 kind: feature
 area: player
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; the fade is on (20 s) for every sleep timer
-updated: 2026-11-07
+updated: 2026-12-11
 ---
 
 # 🌙 Bedtime sleep timer
@@ -77,3 +77,19 @@ volume ramped from where it was and put back, a TV with no volume, who armed a c
 failing with the volume restore removed and the decline no longer saved.
 
 Still owed: the audible fade on a phone, the Bedtime page, the page's status line moving at a boundary while open.
+
+## End of chapter (2026-12-11, wave E pack I1, [ADR 232](../adr/0232-notification-actions-an-end-of-chapter-sleep-and-moments.md))
+
+The sleep menu gains "end of chapter" when, and only when, the playing item has chapters (podcast or video alike). It stops
+at the end of the chapter playing now through the same fade as every other sleep timer. The player's value reads
+`SleepTimerState.AtEndOfChapter(title)`.
+
+- `ChapterBoundaries` (`:core:domain`) holds the rule: a chapter ends where the next starts, the last ends with the item
+  (so it re-uses stop-after-this-item). `SleepTimer.stopAtEndOfChapter` watches the position and asks `judge`: wait, fire
+  (within `max(2000, speed * 1500)` ms of the boundary, because the position ticks every 500 ms), or retarget (the position
+  jumped past, so the chapter now playing is the target; the fade resets and the volume is restored first).
+- Logged (`dewidebug`): the chapter chosen with its title and start, the boundary in ms, each retarget, the firing with the
+  position and slack, and a refusal when there are no chapters.
+- Tests: `ChapterBoundariesTest`, `SleepTimerChapterTest` (seen failing with the new method returning false),
+  `EndOfChapterSleepTest`.
+- A Pi target's sleep timer does not offer it ([todo](../todos/chapter-sleep-on-targets.md)). Not heard on a device.

@@ -208,6 +208,30 @@
         <item quantity="one">⬇️ Show %1$d more</item>
         <item quantity="other">⬇️ Show %1$d more</item>
     </plurals>
+    <plurals name="item_action_next">
+        <item quantity="one">⏭️ Plays next: %2$s</item>
+        <item quantity="other">⏭️ %1$d items play next</item>
+    </plurals>
+    <plurals name="item_action_added">
+        <item quantity="one">➕ Added to the queue: %2$s</item>
+        <item quantity="other">➕ %1$d items added to the queue</item>
+    </plurals>
+    <plurals name="item_action_downloading">
+        <item quantity="one">⬇️ Downloading: %2$s</item>
+        <item quantity="other">⬇️ Downloading %1$d items</item>
+    </plurals>
+    <string name="item_action_not_queued">📭 Not added: already in the queue, or it cannot be queued</string>
+    <string name="item_action_moment_saved">🔖 Saved: %1$s</string>
+    <string name="item_action_moment_held">🔖 Already saved: %1$s</string>
+    <string name="item_action_nothing_found">⚠️ Could not find what that notification was about</string>
+    <string name="item_action_play_next">Play next</string>
+    <string name="item_action_add_to_queue">Add to queue</string>
+    <string name="moment_default_label">Moment at %1$s</string>
+    <string name="moment_save">🔖 Save this moment</string>
+    <string name="moment_save_short">🔖 Moment</string>
+    <string name="moments_title">🔖 Moments</string>
+    <string name="moment_removed">🔖 Moment removed</string>
+    <string name="moment_remove">Remove this moment</string>
     <plurals name="download_waiting_line">
         <item quantity="one">⏳ %1$d waiting for a free slot</item>
         <item quantity="other">⏳ %1$d waiting for a free slot</item>
@@ -444,6 +468,8 @@
     <string name="sleep_after_item">⏹️ End of this item</string>
     <string name="sleep_after_item_short">⏹️ End of item</string>
     <string name="sleep_end_of_group">⏹️ End of %1$s</string>
+    <string name="sleep_end_of_chapter">⏹️ End of this chapter</string>
+    <string name="sleep_end_of_chapter_short">⏹️ End of chapter</string>
     <plurals name="sleep_songs_left">
         <item quantity="one">🎵 Last song</item>
         <item quantity="other">🎵 %d songs left</item>

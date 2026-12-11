@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -19,9 +20,17 @@ internal data class PlayerLinks(
     val onAlbum: (() -> Unit)? = null,
     val lyrics: LyricsLoader? = null,
     val endOfGroup: EndOfGroupSleep? = null,
+    val endOfChapter: EndOfChapterSleep? = null,
 )
 
 internal data class EndOfGroupSleep(val title: String, val songs: Int, val start: () -> Unit)
+
+internal data class EndOfChapterSleep(val chapters: Int, val start: () -> Unit)
+
+internal fun endOfChapterSleep(chapters: List<Chapter>, timer: SleepTimer): EndOfChapterSleep? {
+    if (chapters.isEmpty()) return null
+    return EndOfChapterSleep(chapters.size) { timer.stopAtEndOfChapter() }
+}
 
 internal fun endOfGroupSleep(entries: List<QueueEntry>, currentIndex: Int, timer: SleepTimer): EndOfGroupSleep? =
     endOfGroupSleep(entries, currentIndex) { ids, title -> timer.stopAtEndOf(ids, title) }
@@ -49,12 +58,14 @@ internal fun playerLinksFor(
     queue: List<QueueEntry>,
     currentIndex: Int,
     timer: SleepTimer,
+    chapters: List<Chapter> = emptyList(),
 ): PlayerLinks {
     val actions = LocalItemActions.current
-    return remember(item, actions, catalogue, queue, currentIndex, timer) {
+    return remember(item, actions, catalogue, queue, currentIndex, timer, chapters) {
         val endOfGroup = endOfGroupSleep(queue, currentIndex, timer)
+        val endOfChapter = endOfChapterSleep(chapters, timer)
         if (item == null || actions == null) {
-            PlayerLinks(endOfGroup = endOfGroup)
+            PlayerLinks(endOfGroup = endOfGroup, endOfChapter = endOfChapter)
         } else {
             PlayerLinks(
                 onArtist = actions.sourceLink(item),
@@ -64,6 +75,7 @@ internal fun playerLinksFor(
                     ?.let { it.mediaUrl?.youTubeVideoId() ?: it.id.value }
                     ?.let { LyricsLoader(it, catalogue) },
                 endOfGroup = endOfGroup,
+                endOfChapter = endOfChapter,
             )
         }
     }
