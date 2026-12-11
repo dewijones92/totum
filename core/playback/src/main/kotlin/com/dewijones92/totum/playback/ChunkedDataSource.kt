@@ -9,6 +9,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.common.Vitals
 
 /**
@@ -39,6 +40,7 @@ internal class ChunkedDataSource(
     private val upstream: DataSource,
     private val chunkBytes: Long = DEFAULT_CHUNK_BYTES,
     private val drip: DripWatch = DripWatch(RangeSpeeds.shared, SystemClock::elapsedRealtime),
+    private val throttles: ThrottleLedger = ThrottleLedger.shared,
 ) : DataSource {
 
     private var spec: DataSpec? = null
@@ -130,12 +132,28 @@ internal class ChunkedDataSource(
 
     private fun reaskIfDripping(cursor: ChunkedRead) {
         if (!remote || !cursor.rangeOpen) return
-        val dripping = drip.drip() ?: return
+        val dripping = drip.drip() ?: run {
+            reportThrottleIfStillDripping(cursor)
+            return
+        }
         Diag.warn("chunked", "range dripping: ${dripping.describe()} — ${cursor.describe()}")
         Vitals.add("playback.dripsReasked")
         closeRange()
         cursor.abandonRange()
         openNextRange(cursor, fresh = false)
+    }
+
+    private fun reportThrottleIfStillDripping(cursor: ChunkedRead) {
+        val throttled = drip.throttled() ?: return
+        val url = spec?.uri?.toString() ?: return
+        Diag.warn(
+            "chunked",
+            "dewidebug range still dripping after ${throttled.limit} re-asks, so the server is holding this stream " +
+                "back, not the network: ${throttled.bytes / BYTES_PER_KB}KB in ${throttled.elapsedMs}ms " +
+                "(~${throttled.bytesPerSecond / BYTES_PER_KB}KB/s, below ${throttled.threshold / BYTES_PER_KB}KB/s, " +
+                "time inside reads only) — ${cursor.describe()}",
+        )
+        throttles.report(url, throttled.bytesPerSecond)
     }
 
     private fun rangeDone() {

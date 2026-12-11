@@ -41,12 +41,14 @@ internal class DripWatch(
 
     private var readMs = 0L
     private var bytes = 0L
+    private var throttleReported = false
     var reasks = 0
         private set
 
     fun rangeOpened(fresh: Boolean) {
         readMs = 0
         bytes = 0
+        throttleReported = false
         if (fresh) reasks = 0
     }
 
@@ -80,6 +82,17 @@ internal class DripWatch(
         val threshold = threshold()
         if (rate >= threshold) return null
         reasks++
+        return Drip(bytes, elapsed, rate, threshold, reasks, maxReasks)
+    }
+
+    fun throttled(): Drip? {
+        if (reasks < maxReasks || throttleReported) return null
+        val elapsed = readMs
+        if (elapsed < graceMs) return null
+        val rate = bytes * MS_PER_SECOND / elapsed
+        val threshold = threshold()
+        if (rate >= threshold) return null
+        throttleReported = true
         return Drip(bytes, elapsed, rate, threshold, reasks, maxReasks)
     }
 
