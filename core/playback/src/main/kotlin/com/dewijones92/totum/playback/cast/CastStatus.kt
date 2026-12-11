@@ -30,6 +30,7 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
     private var nearbyDevice: String? = null
     private var nearbyProblem: String? = null
     private var nearbyVolume: Int? = null
+    private var pictureParked = false
 
     override fun current(): CastTv? = tv
 
@@ -84,6 +85,12 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
             stage = next
             publish()
         }
+    }
+
+    fun pictureParked(parked: Boolean) {
+        if (pictureParked == parked) return
+        pictureParked = parked
+        publish()
     }
 
     fun screens(present: List<Screen>) {
@@ -159,6 +166,7 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
             putBundle(EXTRA_SCREENS, Bundle().apply { screens.forEach { putString(it.id, it.name) } })
             screenPage?.let { putString(EXTRA_SCREEN_PAGE, it) }
             putNearby()
+            putBoolean(EXTRA_PICTURE_PARKED, pictureParked)
         }
         session()?.setSessionExtras(extras)
     }
@@ -202,5 +210,6 @@ internal class CastStatus(private val session: () -> MediaSession?) : CastTvPort
         const val EXTRA_NEARBY_DEVICE: String = "nearby_device"
         const val EXTRA_NEARBY_PROBLEM: String = "nearby_problem"
         const val EXTRA_NEARBY_VOLUME: String = "nearby_volume"
+        const val EXTRA_PICTURE_PARKED: String = "picture_parked"
     }
 }

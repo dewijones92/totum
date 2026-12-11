@@ -12,7 +12,6 @@ import android.os.SystemClock
 import androidx.core.os.bundleOf
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -171,9 +170,8 @@ public class PlaybackService : MediaSessionService() {
                 // transition it ASKED for, which is not evidence the player made it.
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val audioOnly = mediaItem?.requestMetadata?.extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
-                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
-                        .build()
+                    hiddenPicture.itemChanged()
+                    VideoTrackSwitch.set(player, audioOnly)
                     Diag.log(
                         "playback",
                         "${mediaItem?.mediaId}: video track ${if (audioOnly) "disabled" else "enabled"}"
@@ -218,6 +216,7 @@ public class PlaybackService : MediaSessionService() {
                 "\"none\" until the app attaches one (${PictureSurface.of(player).text})",
         )
         pictureWatch.start()
+        hiddenPicture.start()
         mediaSession = MediaSession.Builder(this, currentPlayer ?: player)
             .setBitmapLoader(bitmapLoader())
             .setCallback(SkipSilenceCallback())
@@ -652,6 +651,7 @@ public class PlaybackService : MediaSessionService() {
     private fun switchTo(target: Player) {
         val previous = currentPlayer ?: return
         if (previous === target) return
+        hiddenPicture.handOver(targetKind(target))
         // On disconnect the CastPlayer has already torn its queue down, so its
         // currentMediaItem is null — fall back to the item/position kept current while casting,
         // so ending a cast resumes locally where the TV was instead of dying.
@@ -786,6 +786,14 @@ public class PlaybackService : MediaSessionService() {
     private val pictureWatch = PictureWatch({ player }, { currentPlayer }, onStall = ::askTheAppToStepThePictureDown)
 
     @UnstableApi
+    private val hiddenPicture = HiddenPicture(
+        local = { player },
+        current = { currentPlayer },
+        tellTheApp = { castStatus.pictureParked(it) },
+        onSwitched = { pictureWatch.videoSwitched(it) },
+    )
+
+    @UnstableApi
     private fun askTheAppToStepThePictureDown(mediaId: String, idleMs: Long, why: String, decoderSpeed: Float?) {
         val session = mediaSession ?: return
         val apps = session.connectedControllers.filter {
@@ -884,6 +892,7 @@ public class PlaybackService : MediaSessionService() {
         remoteSession?.stop()
         remoteSession = null
         mediaSession?.release()
+        hiddenPicture.stop()
         player?.release()
         pictureWatch.stop()
         nearby?.release()

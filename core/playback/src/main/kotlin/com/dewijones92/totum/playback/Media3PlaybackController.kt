@@ -270,6 +270,7 @@ public class Media3PlaybackController(
     @Volatile
     private var castRefused: Map<String, String> = emptyMap()
     private var castProblem: CastProblem? = null
+    private var picturePark = false
     private var castFailedItem: String? = null
     private var castFailedReason: String? = null
     private var castStageItem: String? = null
@@ -1082,8 +1083,21 @@ public class Media3PlaybackController(
             pageUrl = extras.getString(CastStatus.EXTRA_SCREEN_PAGE),
         )
         applyNearbyExtras(extras)
+        applyPictureExtras(extras)
         logCastStatus()
         _state.value = controller.currentPlaybackState()
+    }
+
+    private fun applyPictureExtras(extras: Bundle) {
+        val parked = extras.getBoolean(CastStatus.EXTRA_PICTURE_PARKED)
+        if (parked == picturePark) return
+        picturePark = parked
+        Diag.log(
+            "playback",
+            "dewidebug the service says the picture is ${if (parked) "parked off" else "back on"}: " +
+                "hasVideo stays true while it is parked, so the screen that would show it is still offered " +
+                "[item=${controller?.currentMediaItem?.mediaId}]",
+        )
     }
 
     private fun applyNearbyExtras(extras: Bundle) {
@@ -1709,8 +1723,9 @@ public class Media3PlaybackController(
             // dead air at up to 8x, and reporting that made the speed button flick to "4x" during
             // every pause in speech — the app appearing to change a setting nobody touched.
             speed = userSpeed,
-            hasVideo = currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO),
+            hasVideo = HiddenPictureGate.hasVideo(currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO), picturePark),
             hasPictureTrack = currentTracks.containsType(C.TRACK_TYPE_VIDEO),
+            picturePark = picturePark,
             videoAspectRatio = videoSize.takeIf { it.width > 0 && it.height > 0 }
                 ?.let { it.width * it.pixelWidthHeightRatio / it.height },
             hasEnded = playbackState == Player.STATE_ENDED,

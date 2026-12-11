@@ -82,6 +82,7 @@ internal class DiagnosticSnapshot(
             put("playing.kind", state?.kind?.name ?: "-")
             put("playing.positionMs", state?.positionMs?.toString() ?: "-")
             put("playing.hasVideo", state?.hasVideo?.toString() ?: "-")
+            put("playing.pictureParkedOff", state?.picturePark?.toString() ?: "-")
             putWhyPlaying(state)
             // WHICH ROUTE, which a report could not previously answer: "it stopped" reads the same
             // whether the bytes came over SABR, HLS or a plain URL, and those have different causes

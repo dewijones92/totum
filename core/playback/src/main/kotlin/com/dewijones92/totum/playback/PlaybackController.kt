@@ -314,6 +314,7 @@ public data class PlaybackState(
     val castStage: CastStage? = null,
     val castStagePercent: Int? = null,
     val hasPictureTrack: Boolean = false,
+    val picturePark: Boolean = false,
     val castLoading: Boolean = false,
     val live: Boolean = false,
     /** Skip (e.g. SponsorBlock) segments for the current item — drawn on the seek bar. */

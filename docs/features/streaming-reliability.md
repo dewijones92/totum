@@ -579,3 +579,22 @@ re-resolved through the same client, and two stalls turned the network health WE
 - Not proven: that yt-dlp's URLs for the same video are served freely on that phone (the next report's
   `route chosen after a throttle` lines will say), and the `ChunkedDataSource` to ledger hand-off is covered only through
   `DripWatch.throttled()` and the ledger, not through a socket.
+
+## No picture on screen: the video track goes off (11 December 2026, [ADR 204](../adr/0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md))
+
+With the player page closed or the app in the background the service no longer decodes (or, with separate video and audio
+streams, fetches) a picture nobody sees.
+
+- **When.** No video surface for 3 s (`HiddenPictureGate.GRACE_MS`), the local player in use, an item with a picture, a stream
+  with a video track. A new item restarts the 3 s. A surface returning, a hand-over to a cast, Pi or TV target, or an
+  audio-only item puts the track back at once.
+- **How.** The one switch Listen mode already used (`TRACK_TYPE_VIDEO` disabled in `TrackSelectionParameters`), now behind
+  `VideoTrackSwitch` for both reasons. `HiddenPicture` in the service reacts to the player's surface-size, track and parameter
+  callbacks and one timer; nothing runs per frame.
+- **What the app sees.** `hasVideo` stays true while the picture is parked (`picture_parked` in the session extras), so the
+  screens that attach the surface still appear; the report carries `playing.pictureParkedOff`.
+- **The picture judge** does not count the off time (it reads `NOT_WATCHING`, and its window resets at each switch).
+- **In a report.** `video track off: no surface for Nms [item= casting=false pip=... positionMs= ...]`, `video track on: <why>`,
+  `video track on: the first picture frame came Nms after the switch`, `picture parked=true|false for the app`.
+- **Not proven on a device:** the battery and heat saved, the join when the page reopens, picture-in-picture, and whether the
+  switch makes the player report a brief buffering.
