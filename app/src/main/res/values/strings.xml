@@ -83,7 +83,7 @@
     <string name="queue_now_playing">▶️ Now playing</string>
     <string name="queue_now_playing_in_collapsed">📂 In %1$s, collapsed above</string>
     <string name="queue_clear_all">🧹 Clear all</string>
-    <string name="queue_put_in_order">🔢 Put in order</string>
+    <string name="queue_put_in_order">Put in order</string>
     <string name="queue_put_in_order_from_here">🔢 Put in order from here</string>
     <plurals name="queue_in_order_count">
         <item quantity="one">🔢 %1$d in order</item>

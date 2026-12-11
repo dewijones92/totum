@@ -41,8 +41,8 @@ orchestrator's design with Dewi's "sensible decisions" as the brief; none of the
   the deck applies `QueueSnapshot.restoringOrder` (entries named go back in that order, entries added since follow, ids that
   have gone are skipped, the playing entry is followed by identity). That second operation exists only because the phone
   cannot hand a device a snapshot.
-- **The mode, on the Queue tab only.** The header (`TitleAndActions`) gains "🔢 Put in order" when the list has two or more
-  items. It starts `OrderPicks` (`ui/queue/OrderPicks.kt`): tapping a row gives it the next number as a badge over its artwork
+- **The mode, on the Queue tab only.** The header (`TitleAndActions`) gains a "Put in order" icon button when the list has two or
+  more items. It starts `OrderPicks` (`ui/queue/OrderPicks.kt`): tapping a row gives it the next number as a badge over its artwork
   (`MediaItemRow.thumbnailOverlay`); tapping a numbered row takes its number away and the later numbers move down. A bar under
   the header (`PutInOrderBar`) says "🔢 3 in order" and that tapping to play is paused, with **Done**, **Clear** and **Cancel**;
   Back is Cancel. Done is disabled with nothing numbered. A row's ⋮ menu offers "🔢 Put in order from here", which starts the
@@ -70,8 +70,9 @@ orchestrator's design with Dewi's "sensible decisions" as the brief; none of the
   phone shows the control's failure like any other and nothing changes on the device.
 - A device's undo restores by ids and does not check that the device is exactly as Done left it (the phone's list of a device
   is a poll, so it cannot know); what was added since follows at the end and nothing is removed.
-- The header gains a text button. The queue header wraps (ADR 66/198) and slides away on scrolling down; whether it stays at
-  two lines at 411 dp with the new button is a question for a device, not something the unit tests can answer
-  (`TheQueueTabSpendsItsHeightOnTheListTest` asserts it).
+- The header's entry is an icon button (a numbered list, described to a screen reader as "Put in order"), not a labelled one.
+  It started as a text button "🔢 Put in order"; on the emulator the phone's Queue header then ran to three lines at 411 dp
+  (`TheQueueTabSpendsItsHeightOnTheListTest`: `[76, 124, 172]`), where the header is held to two, so it became an icon like
+  the jump and collapse buttons beside it.
 - Tests: `PlacingInOrderTest` (`:core:data`, 13, 10 red against a no-op), `PutInOrderOnThePhoneTest` (`:app`, 9),
   `TargetDeckPutInOrderTest` (`:cli`, 5, 3 red against a no-op), `PutInOrderTest` (instrumented, 4: not run by the author).

@@ -19,7 +19,7 @@ wherever it appears") applied to the remote queue, which ADR 108 has so far left
 `RemoteQueue.kt:100-102` mounts `RemoteQueueHeader(jump)` from `rememberJumpToPlayingOnTarget`). Since 2026-12-09 the page also wears the
 shared "Queue" title row (`ActionsHeader`) in every state with Jump as its only tool, and its "Up next" number counts what is still to
 come, as the player does ([ADR 229](../adr/0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md)); each tool below joins that header when its `TargetAction` exists.
-Since 2026-12-11 the page's header also has **🔢 Put in order** (`TargetAction.PLACE_IN_ORDER` and its undo `RESTORE_ORDER`,
+Since 2026-12-11 the page's header also has a **Put in order** icon (`TargetAction.PLACE_IN_ORDER` and its undo `RESTORE_ORDER`,
 [ADR 233](../adr/0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md)): the first order-changing
 action on a device's list, sharing `OrderPicks`, the bar and `QueueSnapshot.placingInOrder` with the phone. The table below still
 lists drag, move to top or bottom, shuffle, clear, sort, filter and select as gaps; none of them is covered by it.
