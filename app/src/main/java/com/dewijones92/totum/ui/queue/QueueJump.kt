@@ -39,6 +39,15 @@ private fun LazyListState.isFullyShown(key: Any): Boolean {
 internal fun toggledAll(groups: Set<String>, collapsed: Set<String>): Set<String> =
     if (groups.all { it in collapsed }) collapsed - groups else collapsed + groups
 
+internal fun collapseAllLogged(groups: Set<String>, collapsed: Set<String>): Set<String> =
+    toggledAll(groups, collapsed).also {
+        Diag.log(
+            "queue",
+            "collapse all: ${it.size} of ${groups.size} group(s) now collapsed; " +
+                "the playing item stays shown in its group",
+        )
+    }
+
 internal suspend fun LazyListState.jumpTo(
     queue: String,
     row: Int,

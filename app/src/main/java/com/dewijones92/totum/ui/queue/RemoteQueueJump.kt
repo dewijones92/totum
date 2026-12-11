@@ -39,8 +39,9 @@ internal fun rememberJumpToPlayingOnTarget(listState: LazyListState, state: Targ
 }
 
 @Composable
-internal fun RemoteQueueHeader(onJump: (() -> Unit)?) {
+internal fun RemoteQueueHeader(onJump: (() -> Unit)?, onPutInOrder: (() -> Unit)? = null) {
     ActionsHeader(title = stringResource(R.string.queue_title), modifier = Modifier.scrollsAway()) {
         onJump?.let { JumpToPlayingButton(it) }
+        onPutInOrder?.let { PutInOrderButton(it) }
     }
 }

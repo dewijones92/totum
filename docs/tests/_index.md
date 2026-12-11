@@ -73,6 +73,18 @@ was not run (builders cannot use the emulator).
 | The Queue tab keeps its title on a device (ADR 229) | `:app` `RemoteQueueHeaderToolsTest` (the jump rule; its first run was a compile error because the rule did not exist), `RemoteQueueKeepsItsTitleTest` (device, compiled by the gate, not run) | not seen red by assertion: a Compose test cannot run here |
 | "Up next" counts what is still to come, in the Queue heading and the player (ADR 229) | `:app` `StillToComeTest` (4), `RemoteQueueTest.theQueueIsHeadedWithTheDeviceAndHowManyItemsAreStillToComeAfterTheCurrentOne` (device, compiled by the gate, not run) | `expected:<[d, e]> but was:<[a, b, c, d, e]>`; `expected:<[]> but was:<[a, b]>`; `expected:<[b, c]> but was:<[a, b, broken, c]>` (that run's "unplayable" entry was a placeholder type that turned out playable, so the test was re-pointed at a `VIDEO` entry with no handle and not re-seen red; the with-nothing-current test is a guard and passes before and after) |
 
+## Wave E, pack N: put in order (11 Dec 2026)
+
+A new feature, so "red" means the operation was first a no-op and the assertions failed against it; the Compose test was
+compiled by the gate and not run (builders cannot use the emulator).
+
+| Change | Test | Red at |
+|---|---|---|
+| The numbered rows go after the playing item, in order; the place never moves; unknown, repeated and the place's own ids are left out and logged; groups and `addedAt` kept; the play-next chain cleared; the undo order restored (ADR 233) | `:core:data` `PlacingInOrderTest` (13; 10 red against a no-op) | `expected:<[playing, d, b, e, a, c]> but was:<[playing, a, b, c, d, e]>`; `expected:<[done2, playing, b, done1, a]> but was:<[done1, done2, playing, a, b]>`; `expected:<[b, peeked, d, a, c]> but was:<[a, b, peeked, c, d]>`; no log line for the skipped ids |
+| A device applies the same operation and its undo, and keeps the result across a restart (ADR 233) | `:cli` `TargetDeckPutInOrderTest` (5; 3 red against a deck that ignored the actions) | `expected:<[now, d, b, a, c]> but was:<[now, a, b, c, d]>`; `expected:<[now, c, a, b]> but was:<[now, a, b, c]>` |
+| Tapping numbers rows in tap order, untapping closes the gap, Clear keeps the mode, Cancel and Done with nothing numbered leave the queue alone, Done places and Undo restores (ADR 233) | `:app` `PutInOrderOnThePhoneTest` (9, the state holder and the real `PlaybackQueue`) | written after the operation, so not seen red |
+| The mode on the real Queue tab, phone and device (ADR 233) | `:app` instrumented `PutInOrderTest` (4) | not run: a Compose test cannot run here |
+
 ## Batch A testing stretch (7 Nov 2026)
 
 Code went first in Batch A and these tests came after, in one stretch. Every row is JVM unless it says otherwise.

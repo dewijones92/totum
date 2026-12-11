@@ -228,6 +228,8 @@ public enum class TargetAction {
     SLEEP,
     SWITCH_OFF,
     CAPTIONS,
+    PLACE_IN_ORDER,
+    RESTORE_ORDER,
 }
 
 @Serializable
