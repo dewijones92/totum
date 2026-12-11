@@ -39,6 +39,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_SILENT_TAIL to silentTailEnds.toString(),
                 KEY_CAPTIONS_ON to captions.on.toString(),
                 KEY_CAPTION_LANGUAGE to captions.language,
+                KEY_SECOND_CAPTION_LANGUAGE to secondCaptionLanguage.orEmpty(),
                 KEY_INBOX_ALL to inboxAll.toString(),
                 KEY_INBOX_SOURCES to inboxSources.sorted().joinToString("\n"),
                 KEY_QUIET_GROUPS to quietGroups.sorted().joinToString("\n"),
@@ -79,6 +80,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                     ),
                 )
             }
+            values[KEY_SECOND_CAPTION_LANGUAGE]?.let { setSecondCaptionLanguage(it.takeIf(String::isNotBlank)) }
             values[KEY_INBOX_ALL]?.toBooleanStrictOrNull()?.let(::setInboxAll)
             values[KEY_INBOX_SOURCES]?.lines()?.filter { it.isNotBlank() }?.forEach {
                 setInboxSource(
@@ -116,6 +118,7 @@ private const val KEY_REWIND = "rewindOnResume"
 private const val KEY_SILENT_TAIL = "silentTailEnds"
 private const val KEY_CAPTIONS_ON = "captionsOn"
 private const val KEY_CAPTION_LANGUAGE = "captionLanguage"
+private const val KEY_SECOND_CAPTION_LANGUAGE = "secondCaptionLanguage"
 private const val KEY_INBOX_ALL = "inboxAll"
 private const val KEY_QUIET_GROUPS = "quietGroups"
 private const val KEY_YOUTUBE_ALERTS = "youTubeUploadAlerts"

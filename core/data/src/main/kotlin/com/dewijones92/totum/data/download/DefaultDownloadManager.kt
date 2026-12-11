@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.download
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.network.NetworkHealth
 import com.dewijones92.totum.domain.DownloadFailureCause
 import com.dewijones92.totum.domain.DownloadPhase
@@ -55,6 +56,7 @@ public class DefaultDownloadManager(
     private val automaticMayUse: (Signal) -> Boolean = { true },
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val health: NetworkHealth = NetworkHealth.ALWAYS_GOOD,
+    private val captions: CaptionKeeper = CaptionKeeper.NONE,
 ) : DownloadManager {
 
     private val notes = DownloadNotes(File(downloadDir, NOTES_FILE))
@@ -174,8 +176,27 @@ public class DefaultDownloadManager(
                 notes.madeProgress(media.id)
                 Diag.log("download", "done ${media.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
                 onDownloaded(item)
+                keepCaptionsInTheBackground(item, state.audioOnly)
             }
             else -> Unit
+        }
+    }
+
+    private fun keepCaptionsInTheBackground(item: PlayableItem, audioOnly: Boolean) {
+        val id = item.item.id
+        scope.launch {
+            runCatching { captions.keep(item, audioOnly) }.onFailure {
+                if (it is CancellationException) throw it
+                Diag.warn("captions", "dewidebug ${id.value} keeping its captions failed; the download stands", it)
+                Vitals.add("captions.keepThrew")
+            }
+            if (store.get(id) !is DownloadState.Downloaded) {
+                Diag.log(
+                    "captions",
+                    "dewidebug ${id.value} was deleted while its captions were being kept; removing them",
+                )
+                captions.forget(id)
+            }
         }
     }
 
@@ -612,6 +633,7 @@ public class DefaultDownloadManager(
         // the same item long after this one was deleted.
         upgrading.remove(id)
         leftoversOf(id).forEach { it.scrub() }
+        captions.forget(id)
         store.remove(id)
         notes.forget(id)
         cancelledMemory.value = notes.cancelledIds()
@@ -707,6 +729,7 @@ public class DefaultDownloadManager(
         notes.madeProgress(media.id)
         Diag.log("download", "adopted a file sent in for \"${media.title}\": ${final.length()}B audioOnly=$audioOnly")
         onDownloaded(item)
+        keepCaptionsInTheBackground(item, audioOnly)
         return Adopted.STORED
     }
 
@@ -720,6 +743,7 @@ public class DefaultDownloadManager(
         val file = (store.get(id) as? DownloadState.Downloaded)?.localPath?.let(::File)
         val bytes = file?.length() ?: 0L
         file?.let { deleteIfOurs(id, it) }
+        captions.forget(id)
         store.put(request.item, DownloadState.Failed(why), request.audioOnly)
         Diag.warn(
             "download",

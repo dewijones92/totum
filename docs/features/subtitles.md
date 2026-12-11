@@ -3,7 +3,7 @@ title: Subtitles and captions
 kind: feature
 status: shipped
 area: playback
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 # Subtitles
@@ -65,6 +65,28 @@ the bare `en` is that Arabic transcription machine-translated to English; the re
 later as `en-orig`. Keeping the first per language offered the translation, which YouTube answered
 with 429 while `en-orig` answered 200 from the same network. Test: `a transcription in the language
 wins over a translation into it`.
+
+## Downloads keep their captions, and a second language (ADR 232, 11 Dec 2026)
+
+A NEW download (video or podcast episode with a transcript) saves its caption file(s) in
+`<digest>.captions/` beside the media: the caption language setting, else the item's original language, else English,
+else nothing, and the log says which and why. Existing downloads are not back-filled. Offline play side-loads the
+saved file through the same `CaptionConfigs` path streaming uses (`SubtitleTrack.savedPath`, `playUri`); the transcript
+tab reads it too; deleting the download deletes it (ADR 75's `LockingDownloadManager` in front). Fetches go through
+the polite gate. A sound-only copy of a video keeps captions only when a lookup is already held (no extra extraction).
+
+**Second caption language** (Settings, Captions; off by default): a second line under the first, drawn in the one
+`SubtitleCues` renderer from cues we parse (Media3 shows one track), picked by `SecondCaptionPick`. Also kept with a
+new download.
+
+| Piece | Where |
+|---|---|
+| `CaptionKeepPlan`, `SecondCaptionPick`, `CaptionOffers` routing | `:core:data` `captions/` |
+| `DownloadedCaptions` (keep, `tracksFor`, `forget`) | `:core:data` `download/` |
+| `VideoCaptionOffers` | `:core:video` |
+| Second line, settings row | `:app` `SecondCaptionLine.kt`, `CaptionSettings.kt` |
+
+Status: built and tested on the JVM; not yet looked at on a device (offline `file:` caption, the second line's look).
 
 ## Playback details worth knowing
 

@@ -95,6 +95,12 @@ internal enum class SettingsRow(
         R.string.settings_auto_download_wifi_summary,
         "mobile data cellular",
     ),
+    SECOND_CAPTION(
+        R.string.settings_second_caption,
+        R.string.settings_captions_section,
+        R.string.settings_second_caption_summary,
+        "subtitles two lines bilingual translation language",
+    ),
     COPY_HOME(
         R.string.settings_copy_home,
         R.string.settings_downloads_section,

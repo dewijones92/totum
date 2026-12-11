@@ -6,6 +6,7 @@ import java.security.MessageDigest
 internal const val MEDIA_SUFFIX = ".media"
 internal const val UPGRADE_SUFFIX = ".upgrade.media"
 internal const val INCOMING_SUFFIX = ".incoming.part"
+internal const val CAPTIONS_SUFFIX = ".captions"
 
 /**
  * The one place a download's file name is made from its item id (ADR 226).
@@ -26,6 +27,8 @@ internal object DownloadFileNames {
     fun currentUpgrade(id: MediaItemId): String = digest(id) + UPGRADE_SUFFIX
 
     fun currentIncoming(id: MediaItemId): String = digest(id) + INCOMING_SUFFIX
+
+    fun currentCaptions(id: MediaItemId): String = digest(id) + CAPTIONS_SUFFIX
 
     fun legacy(id: MediaItemId): String = id.value.hashCode().toUInt().toString() + MEDIA_SUFFIX
 

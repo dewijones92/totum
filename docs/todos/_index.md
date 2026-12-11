@@ -195,7 +195,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [auto-download-queue](auto-download-queue.md) | downloads | high | shipped |
 | [autoplay-next-guaranteed](autoplay-next-guaranteed.md) | playback | medium | shipped |
 | [volume-boost-normalize](volume-boost-normalize.md) | playback | medium | shipped |
-| [subtitles-captions](subtitles-captions.md) | playback | medium | shipped (video; podcast transcripts open) |
+| [subtitles-captions](subtitles-captions.md) | playback | medium | shipped (video and podcast transcripts); 2026-12-11 downloads keep captions and a second caption language built (ADR 232), device look owed |
 | [youtube-progress-two-way-sync](youtube-progress-two-way-sync.md) | video | medium | **shipped** → [features/progress-sync.md](../features/progress-sync.md) |
 | [ui-polish](ui-polish.md) | ui | medium | partly shipped — quality/speed overlay, mini player, motion, queue marker; the channel avatar on the go-to action and any wider sweep are open |
 | [rebrand](rebrand.md) | branding | medium | shipped as **Totum** |

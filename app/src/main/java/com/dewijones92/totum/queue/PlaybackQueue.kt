@@ -1089,7 +1089,7 @@ class PlaybackQueue(
         return QueueArming(controller, launcher).arm(
             queued,
             decision.route,
-            skipSegments = decision.onDisk?.skipSegments.orEmpty(),
+            onDisk = decision.onDisk,
             sound = ArmedSound(pictureRefused = pictures.soundOnly(queued), listening = decision.audio),
             allowStream = allowStream,
         )
@@ -1743,6 +1743,7 @@ class PlaybackQueue(
                     kind = queued.pillar,
                     audioOnly = audioOnly,
                     picture = queued.pictureForSwitching,
+                    subtitles = onDisk?.captions.orEmpty(),
                 )
                 refreshSkips(route.playable.item.id)
                 if (audioOnly && queued.pillar == MediaKind.VIDEO) scope.launch { readyThePicture(queued) }

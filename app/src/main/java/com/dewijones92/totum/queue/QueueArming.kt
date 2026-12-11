@@ -1,9 +1,9 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.LocalCopy
 import com.dewijones92.totum.domain.PlayRoute
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.domain.listensWithThePictureOff
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.video.VideoPlaybackLauncher
@@ -13,7 +13,7 @@ internal class QueueArming(private val controller: PlaybackController, private v
     suspend fun arm(
         queued: PlayableItem,
         route: PlayRoute,
-        skipSegments: List<SkipSegment>,
+        onDisk: LocalCopy?,
         sound: ArmedSound,
         allowStream: Boolean,
     ): Boolean {
@@ -28,8 +28,9 @@ internal class QueueArming(private val controller: PlaybackController, private v
                 controller.armNext(
                     route.playable.item,
                     queued.pillar,
-                    skipSegments = skipSegments,
+                    skipSegments = onDisk?.skipSegments.orEmpty(),
                     localPath = route.path,
+                    subtitles = onDisk?.captions.orEmpty(),
                     audioOnly = route.audioOnly,
                 )
                 true

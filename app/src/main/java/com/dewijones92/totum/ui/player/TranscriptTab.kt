@@ -72,9 +72,11 @@ internal fun rememberHasTranscript(state: PlaybackState): Boolean {
     val loader = LocalTranscripts.current ?: return false
     val has by produceState(false, state.itemId, state.subtitles.size, state.kind) {
         value = false
-        val answer = when (state.kind) {
-            MediaKind.VIDEO -> loader.forVideoAvailability(state.subtitles, language)
-            MediaKind.PODCAST -> state.showKey?.value?.let(HttpUrl::parse)
+        val saved = loader.savedAvailability(state.subtitles, language)
+        val answer = when {
+            saved.available -> saved
+            state.kind == MediaKind.VIDEO -> loader.forVideoAvailability(state.subtitles, language)
+            else -> state.showKey?.value?.let(HttpUrl::parse)
                 ?.let { loader.episodeAvailability(state.itemId.value, it) }
                 ?: TranscriptAvailability(false, "the episode names no feed (show ${state.showKey?.value})")
         }
@@ -96,9 +98,11 @@ internal fun TranscriptSection(state: PlaybackState, onSeekTo: (Long) -> Unit) {
     }
     val result by produceState<TranscriptResult?>(null, state.itemId) {
         value = null
-        value = when (state.kind) {
-            MediaKind.VIDEO -> loader.forVideo(state.itemId.value, state.subtitles, language)
-            MediaKind.PODCAST -> state.showKey?.value?.let(HttpUrl::parse)
+        val saved = loader.savedAvailability(state.subtitles, language)
+        value = when {
+            saved.available -> loader.forSaved(state.itemId.value, state.subtitles, language)
+            state.kind == MediaKind.VIDEO -> loader.forVideo(state.itemId.value, state.subtitles, language)
+            else -> state.showKey?.value?.let(HttpUrl::parse)
                 ?.let { loader.forEpisode(state.itemId.value, it) }
                 ?: TranscriptResult.None("the episode names no feed")
         }

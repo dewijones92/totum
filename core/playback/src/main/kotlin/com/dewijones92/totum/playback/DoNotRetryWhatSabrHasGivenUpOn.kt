@@ -81,6 +81,7 @@ internal fun Throwable.httpStatus(): Int? {
 private const val HTTP_FORBIDDEN = 403
 
 internal fun captionLanguage(url: String): String {
+    if (url.startsWith("file:")) return "\"${url.substringAfterLast('/')}\" (saved on this phone)"
     val lang = Regex("""[?&]lang=([^&]+)""").find(url)?.groupValues?.get(1) ?: "unnamed"
     val translated = Regex("""[?&]tlang=([^&]+)""").find(url)?.groupValues?.get(1)
     return if (translated == null) "\"$lang\"" else "\"$lang\" translated to \"$translated\""

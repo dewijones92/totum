@@ -143,6 +143,30 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `the second caption language is off by default, and a chosen one reaches a backup and comes back`() {
+        assertEquals(null, InMemoryAppPreferences().settings.value.secondCaptionLanguage)
+        val phone = InMemoryAppPreferences().apply { setSecondCaptionLanguage("de") }
+        val other = InMemoryAppPreferences()
+
+        other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+        assertEquals("de", other.settings.value.secondCaptionLanguage)
+    }
+
+    @Test
+    fun `an off second language restores as off, and a backup from before it existed leaves it as it was`() {
+        val other = InMemoryAppPreferences().apply { setSecondCaptionLanguage("fr") }
+        other.asBackupSettings().restore(InMemoryAppPreferences().asBackupSettings().export())
+        assertEquals(null, other.settings.value.secondCaptionLanguage)
+
+        val kept = InMemoryAppPreferences().apply { setSecondCaptionLanguage("fr") }
+        kept.asBackupSettings().restore(
+            InMemoryAppPreferences().asBackupSettings().export() - "secondCaptionLanguage",
+        )
+        assertEquals("fr", kept.settings.value.secondCaptionLanguage)
+    }
+
+    @Test
     fun `clearing both halves forgets the show`() {
         val prefs = InMemoryAppPreferences()
         prefs.setSourceSkips(SourceId("show"), SourceSkips(introEndMs = 83_000))

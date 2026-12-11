@@ -7,10 +7,10 @@ import androidx.media3.common.MediaItem
 import com.dewijones92.totum.common.SubtitleTrack
 
 internal fun SubtitleTrack.toSubtitleConfiguration(): MediaItem.SubtitleConfiguration =
-    captionConfiguration(url.value, format.mimeType, languageCode, label)
+    captionConfiguration(playUri, format.mimeType, languageCode, label)
 
 internal fun SubtitleTrack.toBundle(): Bundle =
-    bundleOf(URL to url.value, MIME to format.mimeType, LANGUAGE to languageCode, LABEL to label)
+    bundleOf(URL to playUri, MIME to format.mimeType, LANGUAGE to languageCode, LABEL to label)
 
 internal fun Bundle.toSubtitleConfiguration(): MediaItem.SubtitleConfiguration? {
     val url = getString(URL) ?: return null
