@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.jobs.PeriodicJob
 import com.dewijones92.totum.longones.LongOnesRun
+import com.dewijones92.totum.longones.freshenChannels
 import java.time.Duration
 
 class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -17,6 +18,8 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val container = (applicationContext as TotumApplication).container
         return JOB.run(container.lastRuns) {
             container.newUploads.check("every $INTERVAL_HOURS h")
+            runCatching { freshenChannels(container, "new-uploads job, every $INTERVAL_HOURS h") }
+                .onFailure { Diag.warn("longones", "channel freshen from the new-uploads job failed", it) }
             val longOnes = runCatching { container.longOnes?.refresh("new-uploads job, every $INTERVAL_HOURS h") }
                 .onFailure { Diag.warn("longones", "refresh from the new-uploads job failed", it) }
                 .getOrNull()

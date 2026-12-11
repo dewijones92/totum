@@ -48,13 +48,34 @@ private suspend fun longOnesPoolOf(c: AppContainer): LongOnesPool {
     val uploads = c.channelLatestUploads.latest().first()
         .filter { it.sourceUrl?.youTubeChannelId in channelIds }
     val episodes = c.podcastRepository.observeEpisodes().first().filter { it.sourceId.value in shows }
+    val stale = c.channelLatestUploads.staleCount(channelIds.toList())
     Diag.log(
         TAG,
         "dewidebug pool read: subscribedChannels=${channelIds.size} subscribedShows=${shows.size} " +
-            "feed=${feed.size} uploads=${uploads.size} episodes=${episodes.size}",
+            "feed=${feed.size} uploads=${uploads.size} episodes=${episodes.size} " +
+            "channelsNotCheckedInTheLast6h=$stale",
     )
-    return LongOnesPool(feed = feed, uploads = uploads, episodes = episodes)
+    return LongOnesPool(feed = feed, uploads = uploads, episodes = episodes, staleChannels = stale)
 }
+
+suspend fun freshenChannels(c: AppContainer, why: String) {
+    val ids = c.accountSubscriptions.channels.value.mapNotNull { it.youTubeChannelId }
+    if (ids.isEmpty()) {
+        return Diag.log(TAG, "dewidebug channel freshen ($why): no subscribed channels known yet; nothing checked")
+    }
+    val before = c.channelLatestUploads.staleCount(ids)
+    val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { c.channelLatestUploads.refresh(ids) }
+    val after = c.channelLatestUploads.staleCount(ids)
+    val outcome = summary?.let { "finished: $it" }
+        ?: "stopped at the ${FRESHEN_BUDGET_MS / MS_PER_MINUTE}-minute budget; the rest are checked next run"
+    Diag.log(
+        TAG,
+        "dewidebug channel freshen ($why): ${ids.size} channels, stale before=$before after=$after, $outcome",
+    )
+}
+
+private const val FRESHEN_BUDGET_MS = 8 * 60_000L
+private const val MS_PER_MINUTE = 60_000L
 
 private const val CHANNELS_WAIT_MS = 10_000L
 private const val TAG = "longones"

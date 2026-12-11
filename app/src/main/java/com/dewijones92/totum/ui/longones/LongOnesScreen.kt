@@ -103,6 +103,12 @@ private fun LongOnesList(container: AppContainer, tools: ListTools, all: List<Me
                 Note(pluralStringResource(R.plurals.longones_lengths_waiting, waiting, waiting))
             }
         }
+        if (state.staleChannels > 0) {
+            item {
+                val stale = state.staleChannels
+                Note(pluralStringResource(R.plurals.longones_stale_channels, stale, stale))
+            }
+        }
         listToolsField(tools, items.size, all.size)
         if (all.isEmpty()) {
             item {

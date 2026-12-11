@@ -22,6 +22,7 @@ import com.dewijones92.totum.jobs.BackupCheckWorker
 import com.dewijones92.totum.jobs.MorningWorker
 import com.dewijones92.totum.jobs.QueueTidyWorker
 import com.dewijones92.totum.jobs.TripWorker
+import com.dewijones92.totum.longones.freshenChannels
 import com.dewijones92.totum.notifications.NewContentWorker
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.startGapless
@@ -92,6 +93,8 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             } else {
                 runCatching { container.newUploads.check("app opened") }
                     .onFailure { Diag.warn("uploads", "check on opening failed", it) }
+                runCatching { freshenChannels(container, "app opened") }
+                    .onFailure { Diag.warn("longones", "channel freshen on opening failed", it) }
                 runCatching { container.longOnes?.refresh("app opened") }
                     .onFailure { Diag.warn("longones", "refresh on opening failed", it) }
             }

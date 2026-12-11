@@ -21,7 +21,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
-data class LongOnesPool(val feed: List<MediaItem>, val uploads: List<MediaItem>, val episodes: List<MediaItem>) {
+data class LongOnesPool(
+    val feed: List<MediaItem>,
+    val uploads: List<MediaItem>,
+    val episodes: List<MediaItem>,
+    val staleChannels: Int = 0,
+) {
     val all: List<MediaItem> get() = uploads + feed + episodes
 
     fun merged(): List<MediaItem> {
@@ -38,6 +43,7 @@ data class LongOnesState(
     val lengthsWaiting: Int = 0,
     val waitingForWifi: Boolean = false,
     val builtAtMs: Long? = null,
+    val staleChannels: Int = 0,
 )
 
 sealed interface LongOnesRun {
@@ -87,7 +93,11 @@ class LongOnes(
 
     private class Eligible(val items: List<MediaItem>, val played: Int, val notForMe: Int, val live: Int)
 
-    private class Round(val eligible: List<MediaItem>, val known: HashMap<MediaItemId, Duration>) {
+    private class Round(
+        val eligible: List<MediaItem>,
+        val known: HashMap<MediaItemId, Duration>,
+        val staleChannels: Int,
+    ) {
         var pick = LongOnesPick(emptyList(), emptyList(), 0, 0, 0)
         val tried = mutableSetOf<MediaItemId>()
         val outcomes = Outcomes()
@@ -105,7 +115,7 @@ class LongOnes(
             gathered.feed.filter { it.contentKind.keepsItsLength() }
                 .mapNotNull { item -> item.duration?.let { item.id.value to it } }.toMap(),
         )
-        val round = Round(left.items, HashMap())
+        val round = Round(left.items, HashMap(), gathered.staleChannels)
         left.items.forEach { item -> lengthOf(item)?.let { round.known[item.id] = it } }
         repick(round)
         publish(round)
@@ -177,7 +187,7 @@ class LongOnes(
         item.duration?.takeIf { it.isPositive() } ?: lengths.cached(item.id.value) ?: sources.freeLength(item)
 
     private fun publish(round: Round) {
-        _state.value = LongOnesState(round.pick.chosen, round.waiting(), round.wifi, now())
+        _state.value = LongOnesState(round.pick.chosen, round.waiting(), round.wifi, now(), round.staleChannels)
     }
 
     private class Outcomes {
@@ -215,7 +225,10 @@ class LongOnes(
         val outcomes = round.outcomes
         val pick = round.pick
         val line = "refresh ($why): pool=${gathered.all.size} (uploads=${gathered.uploads.size} " +
-            "feed=${gathered.feed.size} episodes=${gathered.episodes.size}) eligible=${eligible.items.size} " +
+            "feed=${gathered.feed.size} episodes=${gathered.episodes.size}) " +
+            "newestInPool=${gathered.all.mapNotNull { it.publishedAt }.maxOrNull() ?: "none"} " +
+            "newestChosen=${pick.chosen.mapNotNull { it.publishedAt }.maxOrNull() ?: "none"} " +
+            "channelsNotCheckedInTheLast6h=${gathered.staleChannels} eligible=${eligible.items.size} " +
             "(left out: played=${eligible.played} notForMe=${eligible.notForMe} liveStreams=${eligible.live} " +
             "streamsFoundByLookUp=${round.streamsFound.size}) " +
             "lengthsKnown=${round.known.size} askedYouTube=${outcomes.asked} (known=${outcomes.known} " +

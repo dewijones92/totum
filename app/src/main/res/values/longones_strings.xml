@@ -15,6 +15,10 @@
         <item quantity="one">⏳ %1$d video length is still being looked up</item>
         <item quantity="other">⏳ %1$d video lengths are still being looked up</item>
     </plurals>
+    <plurals name="longones_stale_channels">
+        <item quantity="one">🕒 %1$d channel has not been checked for new uploads in the last 6 hours, so its newest video may be missing here. Channels are checked in the background on Wi-Fi.</item>
+        <item quantity="other">🕒 %1$d channels have not been checked for new uploads in the last 6 hours, so their newest videos may be missing here. Channels are checked in the background on Wi-Fi.</item>
+    </plurals>
     <plurals name="longones_wifi">
         <item quantity="one">📶 Waiting for Wi-Fi: %1$d more video length to look up</item>
         <item quantity="other">📶 Waiting for Wi-Fi: %1$d more video lengths to look up</item>

@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.domain.MediaItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -68,6 +69,9 @@ public class ChannelLatestUploads(
 
     public fun latest(): Flow<List<MediaItem>> = store.observe().map { rows -> rows.mapNotNull { it.latest } }
 
+    public suspend fun staleCount(channelIds: List<String>): Int =
+        staleOf(channelIds.distinct(), force = false, clock.instant()).size
+
     public suspend fun refresh(channelIds: List<String>, force: Boolean = false): ChannelCheckSummary {
         if (!running.tryLock()) {
             Diag.log("subs", "channel check already running — not starting a second")
@@ -99,29 +103,32 @@ public class ChannelLatestUploads(
         val lock = Mutex()
         _progress.value = ChannelCheckProgress(0, due.size)
         val gate = Semaphore(concurrency)
-        val results = coroutineScope {
-            due.map { id ->
-                async {
-                    val outcome = gate.withPermit { fetch(id, bytes, known[id]) }
-                    lock.withLock {
-                        when (outcome) {
-                            is Outcome.Checked -> {
-                                pending += outcome.row
-                                failedAt.remove(id)
+        val results = try {
+            coroutineScope {
+                due.map { id ->
+                    async {
+                        val outcome = gate.withPermit { fetch(id, bytes, known[id]) }
+                        lock.withLock {
+                            when (outcome) {
+                                is Outcome.Checked -> {
+                                    pending += outcome.row
+                                    failedAt.remove(id)
+                                }
+                                is Outcome.Failed -> {
+                                    failures += "$id: ${outcome.detail}"
+                                    failedAt[id] = now
+                                }
                             }
-                            is Outcome.Failed -> {
-                                failures += "$id: ${outcome.detail}"
-                                failedAt[id] = now
-                            }
+                            if (pending.size >= batchSize) flush(pending)
                         }
-                        if (pending.size >= batchSize) flush(pending)
+                        _progress.value = ChannelCheckProgress(done.incrementAndGet(), due.size)
+                        outcome
                     }
-                    _progress.value = ChannelCheckProgress(done.incrementAndGet(), due.size)
-                    outcome
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
+        } finally {
+            withContext(NonCancellable) { lock.withLock { flush(pending) } }
         }
-        lock.withLock { flush(pending) }
         val checked = results.filterIsInstance<Outcome.Checked>()
         val summary = ChannelCheckSummary.Done(
             due = due.size,
