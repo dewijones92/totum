@@ -12,7 +12,6 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |
-| [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | open 2026-12-11 (wave E pack K4; radio concentration measured, a per-batch artist cap proposed and not built; Discover not reproducible from the report) |
 | [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | radio variety built 2026-12-11 (wave E pack M, ADR 27: 3 songs per artist per batch, seed artist exempt); Discover "nothing" open, not reproducible from the report |
 | [🐌 A throttled client could start the next item on another route](throttled-client-penalty-across-items.md) | playback | medium | open 2026-12-11 (wave E pack L; ADR 231 remembers a throttle per item only; the per-client counts decide whether to widen it) |
 | [Hand-off and outbox follow-ups (ADR 228)](hand-off-follow-ups.md) | downloads/home | low | open 2026-12-08 (offer vs automatic hand-off, a pausing retry, members-only on the Pi, a pass on a phone and the real Pi) |
