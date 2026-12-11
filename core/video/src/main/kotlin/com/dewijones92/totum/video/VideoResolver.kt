@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.AudioTrackTag
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.common.formatViewCount
 import com.dewijones92.totum.common.youTubeChannelUrl
@@ -23,6 +24,8 @@ import com.dewijones92.totum.innertube.player.NetworkUnreachable
 import com.dewijones92.totum.innertube.player.PlayerDetails
 import com.dewijones92.totum.innertube.player.UpcomingLive
 import com.dewijones92.totum.innertube.player.chaptersFromDescription
+import com.dewijones92.totum.video.ThrottledRoutes.Route.EXTRACTION
+import com.dewijones92.totum.video.ThrottledRoutes.Route.SABR
 import com.dewijones92.totum.ytdlp.ExtractionResult
 import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.YtDlpEngine
@@ -46,7 +49,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 // One method per resolve strategy plus their small helpers; the count tracks how many ways
 // there are to get a stream, which is the domain rather than any complexity.
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class VideoResolver(
     private val engine: YtDlpEngine,
     private val skipSegments: SkipSegmentSource,
@@ -85,10 +88,14 @@ class VideoResolver(
     private val lookupStore: LookupStore? = null,
     private val streamStatus: suspend (HttpUrl) -> Int? = { null },
     private val liveStates: LiveStates? = null,
+    throttles: ThrottleLedger = ThrottleLedger.shared,
+    linkKbps: () -> Int? = { null },
     online: () -> Boolean = { true },
     awaitOnline: suspend (timeoutMs: Long) -> Boolean = { true },
 ) {
     private val network = ResolveNetwork(online, awaitOnline, now)
+
+    private val routes = ThrottledRoutes(throttles, linkKbps, now)
 
     /**
      * The most recently resolved video, reused until it goes stale.
@@ -260,7 +267,11 @@ class VideoResolver(
         asked: String,
         titleKnown: Boolean,
     ): Resolved? {
-        fresh(watchUrl)?.takeIf { titleKnown || it.item.titleIsKnown }?.let { hit ->
+        val videoId = watchUrl.youTubeVideoId()
+        val blocked = videoId?.let(routes::blocked).orEmpty()
+        fresh(watchUrl)?.takeIf {
+            (titleKnown || it.item.titleIsKnown) && !routes.holdsBlocked(videoId, blocked)
+        }?.let { hit ->
             // Kept, not consumed. It used to be cleared on first use, which was right when an
             // extraction cost ~1.7s and the cache existed only to hand a prefetched result to
             // the next play. With a JS runtime an extraction costs 10-14s on a real phone, so
@@ -275,7 +286,7 @@ class VideoResolver(
             )
             return hit
         }
-        fromStore(watchUrl, asked)?.takeIf { titleKnown || it.item.titleIsKnown }?.let { return it }
+        storedAnswer(watchUrl, asked, titleKnown, blocked)?.let { return routes.servedBy(videoId, EXTRACTION, it) }
         val startedAt = now()
         val id = watchUrl.youTubeVideoId() ?: watchUrl.value.takeLast(ID_CHARS)
         if (!network.isOnline() && !network.waitFor(id, asked, "the phone is offline")) {
@@ -286,7 +297,7 @@ class VideoResolver(
             )
             return null
         }
-        overSabr(watchUrl, sourceId, asked, startedAt)?.let { return it }
+        overSabr(watchUrl, sourceId, asked, startedAt)?.let { return routes.servedBy(videoId, SABR, it) }
         // Signed in, the account answers first (ADR 50). Otherwise extraction, with the anonymous player
         // response only as a fallback. Asking YouTube first was
         // tried and reverted on the evidence of report 0.1.312, which measured it on a real
@@ -301,18 +312,38 @@ class VideoResolver(
         // Slower AND broken, against an extraction path that works. The machinery it added is
         // kept and still earns its place — [fromDirectStreams] is what finally made
         // age-restricted videos play, via the recovery path below.
-        val request = PlayerRequest(watchUrl.youTubeVideoId().orEmpty(), sourceId, watchUrl, asked, startedAt)
-        val signedIn = try {
-            bySignedInFirst(request, titleKnown)
+        val request = PlayerRequest(videoId.orEmpty(), sourceId, watchUrl, asked, startedAt)
+        val ways = ThrottledRoutes.Ways(
+            signedIn = { signedInWithRetry(request, titleKnown) },
+            extraction = { byExtraction(watchUrl, sourceId, asked, startedAt) },
+            rescue = { resolveAsRescue(watchUrl, sourceId) },
+            sabrStalled = { stalledOverSabr(request.id) },
+        )
+        return routes.choose(request.id, asked, blocked, ways)
+    }
+
+    private suspend fun storedAnswer(
+        watchUrl: HttpUrl,
+        asked: String,
+        titleKnown: Boolean,
+        blocked: Set<ThrottledRoutes.Route>,
+    ): Resolved? {
+        if (EXTRACTION in blocked) return null
+        return fromStore(watchUrl, asked)?.takeIf { titleKnown || it.item.titleIsKnown }
+    }
+
+    private suspend fun signedInWithRetry(request: PlayerRequest, titleKnown: Boolean): ThrottledRoutes.SignedIn =
+        try {
+            ThrottledRoutes.SignedIn.Answer(bySignedInFirst(request, titleKnown))
         } catch (unreachable: NetworkUnreachable) {
-            val retry = network.askAgain(request.id, asked, unreachable) { bySignedInFirst(request, titleKnown) }
+            val retry = network.askAgain(request.id, request.asked, unreachable) {
+                bySignedInFirst(request, titleKnown)
+            }
             when (retry) {
-                is ResolveNetwork.Retry.GaveUp -> return null
-                is ResolveNetwork.Retry.Answer -> retry.value
+                is ResolveNetwork.Retry.GaveUp -> ThrottledRoutes.SignedIn.GaveUp
+                is ResolveNetwork.Retry.Answer -> ThrottledRoutes.SignedIn.Answer(retry.value)
             }
         }
-        return signedIn ?: byExtraction(watchUrl, sourceId, asked, startedAt)
-    }
 
     private suspend fun bySignedInFirst(request: PlayerRequest, titleKnown: Boolean): Resolved? {
         val id = request.id.takeIf { it.isNotEmpty() } ?: return null

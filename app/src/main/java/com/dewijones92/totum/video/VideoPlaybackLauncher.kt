@@ -417,6 +417,8 @@ class VideoPlaybackLauncher(
 
     fun pictureCeilingOf(mediaId: String): PictureCeiling? = pictureCeilings[mediaId]
 
+    fun decodeLimitsExplained(): String = decodeLimits.explain(playbackSpeed(), clockMs())
+
     private fun whyThisQuality(resolved: VideoResolver.Resolved): String {
         val offered = resolved.qualities.joinToString("/") { quality ->
             quality.frameRateRungs.joinToString("|") { it.rung.text }

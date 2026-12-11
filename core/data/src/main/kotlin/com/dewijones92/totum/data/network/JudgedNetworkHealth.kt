@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.network
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.download.Connectivity
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -18,6 +19,7 @@ public class JudgedNetworkHealth(
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val judge: LinkJudge = LinkJudge(),
     private val recheckMs: Long = RECHECK_MS,
+    private val serverBlamed: () -> Boolean = { false },
 ) : NetworkHealth {
 
     private val nudges = MutableSharedFlow<Unit>(
@@ -42,9 +44,24 @@ public class JudgedNetworkHealth(
         .distinctUntilChanged()
 
     override fun noteTrouble(trouble: LinkTrouble) {
+        if (trouble == LinkTrouble.PLAYBACK_STALL && stallIsTheServers()) return
         judge.noteTrouble(trouble, clockMs())
         Diag.log("network", "dewidebug network trouble noted: $trouble")
         nudges.tryEmit(Unit)
+    }
+
+    private fun stallIsTheServers(): Boolean {
+        val kbps = downstreamKbps()
+        val blamed = serverBlamed()
+        Diag.log(
+            "network",
+            "dewidebug network trouble PLAYBACK_STALL ${if (blamed && LinkJudge.linkIsFast(kbps)) "NOT " else ""}" +
+                "counted against the link [serverBlamed=$blamed linkKbps=${kbps ?: "unknown"} " +
+                "fastFrom=${LinkJudge.GOOD_ABOVE_KBPS}]",
+        )
+        if (!blamed || !LinkJudge.linkIsFast(kbps)) return false
+        Vitals.add("network.stallsBlamedOnTheServer")
+        return true
     }
 
     private fun rechecks(): Flow<Unit> = flow {

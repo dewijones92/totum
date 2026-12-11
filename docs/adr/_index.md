@@ -240,3 +240,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 226 | [Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) | Accepted |
 | 227 | [One network health says how good the connection is, and weak is judged, not guessed](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md) | Accepted |
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
+| 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |

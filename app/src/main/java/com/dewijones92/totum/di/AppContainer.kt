@@ -29,6 +29,7 @@ import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SubtitleTrack
+import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
 import com.dewijones92.totum.dailyalarms.dailyAlarmController
 import com.dewijones92.totum.dailyalarms.withDailyAlarms
@@ -1442,6 +1443,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             lookupStore = resolveLookups,
             streamStatus = StreamStatus(httpClient)::of,
             liveStates = liveStates,
+            linkKbps = networkStatus::downstreamKbps,
             online = networkStatus::isOnline,
             awaitOnline = { timeoutMs ->
                 kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { networkStatus.awaitOnline() } != null
@@ -1777,6 +1779,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 radio = { mapOf("radio.live" to musicRadio.liveSummary()) },
                 home = { homeDownloads.diagnostics() },
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
+                decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2031,7 +2034,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val networkStatus by lazy { NetworkStatus(context) }
 
     override val networkHealth: NetworkHealth by lazy {
-        JudgedNetworkHealth(NetworkConnectivity(networkStatus), networkStatus::downstreamKbps)
+        JudgedNetworkHealth(
+            NetworkConnectivity(networkStatus),
+            networkStatus::downstreamKbps,
+            serverBlamed = { ThrottleLedger.shared.blamedWithin() },
+        )
     }
 
     /**

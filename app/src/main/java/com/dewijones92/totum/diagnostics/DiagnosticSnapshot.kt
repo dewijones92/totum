@@ -64,6 +64,7 @@ internal class DiagnosticSnapshot(
         val liveStreams: () -> Map<String, String> = { emptyMap() },
         val radio: () -> Map<String, String> = { emptyMap() },
         val pictureCeiling: (mediaId: String) -> String? = { null },
+        val decodeLimits: () -> String = { "unavailable" },
         val features: () -> Map<String, String> = { emptyMap() },
         val home: () -> Map<String, String> = { emptyMap() },
     )
@@ -121,6 +122,7 @@ internal class DiagnosticSnapshot(
         runCatching { putAccountState(entries) }
         runCatching { put("playback.repeatNow", live.repeat().name) }
         runCatching { put("playback.activeModes", live.modes().describe()) }
+        runCatching { put("playback.decodeLimits", live.decodeLimits()) }
         runCatching { put("network.metered", live.isMetered().toString()) }
         runCatching { put("network.health", live.networkHealth().quality.name) }
         runCatching { putAll(live.exsurge()) }
