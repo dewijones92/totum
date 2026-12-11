@@ -3,11 +3,12 @@ package com.dewijones92.totum.ui.queue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -66,9 +67,21 @@ class PutInOrderTest {
         compose.waitForIdle()
     }
 
-    private fun tap(id: String) = compose.onNodeWithText("Item $id").performScrollTo().performClick()
+    private fun scrollTo(id: String, list: String = QUEUE_LIST_TAG) {
+        compose.onNodeWithTag(list).performScrollToNode(hasText("Item $id"))
+    }
+
+    private fun tap(id: String, list: String = QUEUE_LIST_TAG) {
+        scrollTo(id, list)
+        compose.onNodeWithText("Item $id").performClick()
+    }
 
     private fun badge(number: Int) = compose.onNodeWithTag(orderBadgeTag(number), useUnmergedTree = true)
+
+    private fun assertBadgeOn(id: String, number: Int) {
+        scrollTo(id)
+        badge(number).assertExists()
+    }
 
     private fun startNumbering() {
         compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
@@ -85,9 +98,9 @@ class PutInOrderTest {
         tap("b")
         tap("c")
 
-        badge(1).assertExists()
-        badge(2).assertExists()
-        badge(3).assertExists()
+        assertBadgeOn("d", 1)
+        assertBadgeOn("b", 2)
+        assertBadgeOn("c", 3)
         badge(4).assertDoesNotExist()
         compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
             .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 3, 3))
@@ -95,8 +108,9 @@ class PutInOrderTest {
 
         tap("d")
 
+        assertBadgeOn("b", 1)
+        assertBadgeOn("c", 2)
         badge(3).assertDoesNotExist()
-        badge(2).assertExists()
         compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
             .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 2, 2))
     }
@@ -172,8 +186,8 @@ class PutInOrderTest {
         compose.waitForIdle()
         startNumbering()
 
-        tap("c")
-        tap("a")
+        tap("c", REMOTE_LIST_TAG)
+        tap("a", REMOTE_LIST_TAG)
         compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
