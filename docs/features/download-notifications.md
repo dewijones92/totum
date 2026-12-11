@@ -3,7 +3,7 @@ title: Download notifications
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Download notifications
@@ -47,6 +47,8 @@ notice has a Cancel for its job. All go through `DownloadCancelReceiver` (a non-
 the screens use; a Cancel on a notice whose job has since finished is a logged no-op. The summary's and holding notice's Cancel all
 list only the phone's downloads, so they stop only those (`CancelScope.PHONE_ONLY`): a Pi job the notice never showed keeps
 running. The Pi "started" notice and the per-download notices cancel their one item wherever it runs.
+
+Fixed 2026-12-11: each Cancel intent now carries a per-item data URI (`Uri.fromParts("totum-download-cancel", id.value, null)`) and one fixed request code (100), so two downloads can no longer share a `PendingIntent` and Cancel the wrong one — the colliding pair `"video-190"` / `"video-3205"` (both `hashCode() and 0xFFFF == 0x92b6`) proved it. `DownloadCancelReceiverTest` pins this. The sibling cosmetic clash in `RunningDownloadNotifications.childId` is a follow-up, not bundled here.
 
 ## The one design decision worth defending
 
@@ -98,6 +100,8 @@ session.
 transitions, progress averaging, indeterminate when any size is unknown, batch boundaries,
 accumulation within a batch, `NotDownloaded` being non-news, retry clearing a failure, and
 repeated progress not duplicating a row.
+
+`DownloadCancelReceiverTest` (instrumented) — the colliding ids `"video-190"` / `"video-3205"` get different Cancel intents, the same id twice returns the same intent, each intent carries its own `totum-download-cancel:<id>` data URI, and real-shaped ids (a YouTube video id, an RSS guid URL) get different intents.
 
 ## Verified on-device
 
