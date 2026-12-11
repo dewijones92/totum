@@ -42,6 +42,8 @@ class MayCreditSeveralChannelsTest {
 
     @Test
     fun `an episode of a podcast has one feed, whatever its name says`() {
-        assertFalse(video("Tom and Jerry Show", mediaUrl = "https://cdn.example/episode.mp3").mayCreditSeveralChannels())
+        assertFalse(
+            video("Tom and Jerry Show", mediaUrl = "https://cdn.example/episode.mp3").mayCreditSeveralChannels(),
+        )
     }
 }

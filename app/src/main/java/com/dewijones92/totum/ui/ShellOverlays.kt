@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
-import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.domain.youTubeChannelId
+import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.ui.cast.AirPlayPinDialog
 import com.dewijones92.totum.ui.cast.NearbyProtocolChooserDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen

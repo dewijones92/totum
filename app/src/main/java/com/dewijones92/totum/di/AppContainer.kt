@@ -240,8 +240,8 @@ import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.player.HttpEmbedHostFlagsSource
 import com.dewijones92.totum.innertube.player.HttpSignatureTimestampSource
-import com.dewijones92.totum.innertube.player.HttpYouTubeChannelCredits
 import com.dewijones92.totum.innertube.player.HttpVisitorIdSource
+import com.dewijones92.totum.innertube.player.HttpYouTubeChannelCredits
 import com.dewijones92.totum.innertube.player.MemoisedNSolver
 import com.dewijones92.totum.innertube.player.NSolver
 import com.dewijones92.totum.innertube.player.SignatureSolver

@@ -266,7 +266,7 @@ class RemoteTargetSessionTest {
         val tinted = manager.activeNotifications.first { it.id == REMOTE_NOTIFICATION_ID }.notification
 
         assertEquals("Episode two", shown.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertEquals(TargetColours.assign(listOf(lg.target), emptyMap()).getValue("lg-tv").toInt(), tinted.color)
+        assertEquals(TargetColours.resolve(listOf(lg.target), emptyMap()).getValue("lg-tv").toInt(), tinted.color)
         val actions = tinted.actions?.size ?: 0
         assertTrue("play or pause, back, forward and next: $actions", actions >= MIN_ACTIONS)
         assertFalse(
