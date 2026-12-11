@@ -1,12 +1,20 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.morning.InboxEntry
 import com.dewijones92.totum.data.morning.MorningState
 import com.dewijones92.totum.data.spoiler.ShieldState
 import com.dewijones92.totum.data.spoiler.ShieldedChannel
 import com.dewijones92.totum.data.spoiler.StoredTitle
 import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.jobs.LastRun
 import com.dewijones92.totum.targets.DeviceMark
 import com.dewijones92.totum.targets.DeviceMarkState
@@ -43,8 +51,34 @@ class FeatureDiagnosticsTest {
         assertEquals("2", out["spoiler.safeTitlesKnown"])
         assertEquals("false", out["spoiler.canWriteSafeTitles"])
         assertEquals("FAILED 2 min ago: ❌ No home server", out["job.morning"])
-        assertEquals("Kitchen linked=true playing=false queued=0 problem=no answer", out["targets.kitchen"])
+        assertEquals(
+            "Kitchen linked=true playing=false entries=0 stillToCome=0 problem=no answer",
+            out["targets.kitchen"],
+        )
     }
+
+    @Test
+    fun `a target says how many entries it holds and how many of them are still to come, as two numbers`() {
+        val entries = listOf("a", "b", "c").map { TargetEntry(podcast(it).toBackup()) }
+        val out = featureDiagnostics(
+            morning = MorningState(),
+            shield = ShieldState(),
+            signedInToHome = true,
+            jobs = emptyMap(),
+            targets = listOf(TargetState(Target("lg-tv", "LG TV"), entries = entries, at = 1, playing = true)),
+            nowMs = 0,
+        )
+
+        assertEquals(
+            "LG TV linked=false playing=true entries=3 stillToCome=1 problem=none",
+            out["targets.lg-tv"],
+        )
+    }
+
+    private fun podcast(id: String) = PlayableItem(
+        MediaItem(MediaItemId(id), SourceId("feed"), "Episode $id", publishedAt = null, duration = null),
+        PlayHandle.Podcast(audioUrl = HttpUrl.of("https://example.com/$id.mp3")),
+    )
 
     @Test
     fun `a report says which device each marked item shows, so a missing or wrong badge can be found`() {

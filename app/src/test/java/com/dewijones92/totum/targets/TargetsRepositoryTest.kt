@@ -1140,6 +1140,27 @@ class TargetsRepositoryTest {
     }
 
     @Test
+    fun `the answered line names what each number counts, not a bare queued`() = runTest {
+        val logged = mutableListOf<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        try {
+            api.queueAnswer = HomeAnswer.Ok(started(true, null, "x", "a", "b").value.targets.single())
+            val end = repository.redirect(
+                Redirected("lg-tv", "LG TV", listOf(item("a")), QueueMode.PLAY, null, null, heldBefore = setOf("x")),
+            )
+
+            assertEquals(OperationEnd.Done(1), end)
+            val lines = logged.filter { "LG TV answered PLAY of 1" in it }
+            assertEquals(lines.toString(), 1, lines.size)
+            val line = lines.single()
+            assertTrue(line, "askedHeld=1" in line && "entries=3" in line && "stillToCome=" in line)
+            assertFalse(line, "queued=" in line)
+        } finally {
+            Diag.sink = Diag.Sink { _, _, _, _ -> }
+        }
+    }
+
+    @Test
     fun `a clear refusal is played here with nothing to take off`() = runTest {
         api.queueAnswer = HomeAnswer.No("❌ Nothing in that was playable on LG TV", 422)
 

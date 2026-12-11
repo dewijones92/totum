@@ -1,7 +1,7 @@
 ---
 title: Logging and diagnostics: log generously, provable in the wild
 kind: reference
-updated: 2026-11-28
+updated: 2026-12-11
 ---
 
 # Logging and diagnostics
@@ -45,6 +45,11 @@ The rule itself is in `CLAUDE.md` (the two logging laws and the `dewidebug` rule
   - **Write it to be read months later by someone with no context**: name the field
     (`playing=`, `copy=`), spell the units, prefer a whole phrase over a flag, and never
     let two different situations produce the same line.
+  - **A count is named for what it counts** (11 Dec 2026). A target's diagnostics said `queued=3` and the "answered"
+    line said `queued=1`: the first was every entry the device holds, the second how many of the items just sent it
+    holds, so the same word gave two numbers for one device. They are now `entries=` (everything it holds),
+    `stillToCome=` (`TargetState.stillToCome()`: what is after the current item and playable) and `askedHeld=` (of the items
+    just sent, how many it holds). Pick the word for the set, never the generic "queued".
 - Debug logging must be prefixed `dewidebug`. **Keep it committed** until Dewi says
   otherwise (his standing rule, which reverses the earlier strip-before-commit one):
   these lines are often useful again. Make a chatty one reasonable — log only the

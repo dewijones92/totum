@@ -421,6 +421,10 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   "added by this send" empty, so a Pi that had taken the Play was never accepted and the phone played it too); a Pi that
   plays some other item is not accepted. An add keeps the narrow rule (an item this send added is queued). Logged as
   `read-back of a lost answer to <mode> [asked heldBefore addedByThisSend current starting playing]: taken | not taken`.
+- **2026-12-11 (pack H), diagnostics wording:** the report's `targets.<id>` line reads `entries=` (all it holds) and
+  `stillToCome=` where it said `queued=`, and the "answered" line reads `askedHeld=` (of the items just sent, how many it
+  holds) with `entries=` and `stillToCome=`; the old `queued=` meant two different counts
+  (`FeatureDiagnosticsTest`, `TargetsRepositoryTest`).
 - `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
   connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).
