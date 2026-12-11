@@ -1583,6 +1583,7 @@
     <string name="target_colour">🎨 Colour</string>
     <string name="target_colour_menu">🎨 Colour of %1$s</string>
     <string name="target_colour_swatch">Colour %1$d</string>
+    <string name="target_colour_reset">↩️ Use the colour %1$s\'s name gives it</string>
     <string name="target_colour_long_press">Change colour</string>
     <string name="target_queue_heading">📋 Up next on %1$s · %2$d</string>
     <string name="target_heading_with_link">%1$s · %2$s</string>

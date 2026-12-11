@@ -3,7 +3,7 @@ title: Long ones: unwatched videos over 20 minutes from what you follow
 kind: feature
 area: library
 status: built 2026-11-20 (unit tests green; seen on totum-api35 with the real account, not yet on a phone)
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # 🧘 Long ones
@@ -49,6 +49,16 @@ file, one set of set-aside windows, one `[durations]` log tag, so a length Long 
 **Refreshes:** opening the page, its 🔄, 20 s after the app opens on an unmetered network, and the 2-hourly `new-uploads` job
 (`NewUploadsWorker`). No loop of its own.
 
+**Keeping the channel table fresh (2026-12-11, wave E pack K3).** Dewi: sorted newest first, the newest shown was three weeks old.
+Nothing on the Long ones path ever fetched a channel's new uploads: the table was refilled only when the All subscriptions page
+opened (the 9-10 Dec report's trail has two page refreshes, the 06:30 `new-uploads` job and no `[subs] channel check` line). The
+app-open path and the 2-hourly job now first run `freshenChannels` (`LongOnesWiring.kt`): the channels not checked in the last
+6 hours, through the same `ChannelLatestUploads.refresh` the All subscriptions page uses, unmetered only, stopped at 8 minutes
+(a WorkManager window is 10). A check that is stopped keeps every channel it had finished (it used to drop up to 49), so the next
+run carries on with the rest. The page says how many channels are still older than 6 hours ("🕒 N channels have not been
+checked…"), and the refresh line now carries `newestInPool=`, `newestChosen=` and `channelsNotCheckedInTheLast6h=`.
+The page's own refresh still reads the table without fetching: a 1,600-channel check takes about 13 minutes.
+
 ## Diagnostics
 
 `[longones]` lines: the pool read (`subscribedChannels= subscribedShows= feed= uploads= episodes=`), each ask
@@ -74,6 +84,9 @@ See [the tests index](../tests/_index.md), 2026-11-20 entry. Nothing here is cov
 
 ## Known limits
 
-- Its depth is the newest-upload table, refreshed only when the All subscriptions page checks channels (ADR 185).
+- Its depth is the newest-upload table: ONE upload per channel. A channel whose newest upload is short hides its earlier long
+  one. Since 2026-12-11 the table is also refilled by the app-open path and the 2-hourly job, not only the All subscriptions page.
+  Whether the three-week-old newest in the 9-10 Dec report was a stale table or this shallowness could not be told from the report
+  (it carried no pool dates); `newestInPool=` in the next report settles it.
 - A newer upload from a channel can push an older, already-listed one out of the list when its length is found; rows are not
   held in place the way a feed is (ADR 98) because the list is a ranking, not a feed.

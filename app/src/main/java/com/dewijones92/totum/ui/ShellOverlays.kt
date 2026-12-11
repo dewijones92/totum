@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.ui.cast.AirPlayPinDialog
 import com.dewijones92.totum.ui.cast.NearbyProtocolChooserDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen
+import com.dewijones92.totum.ui.common.ChannelChoiceAsk
 import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
@@ -38,6 +40,11 @@ internal fun ShellOverlays(
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
     PlacementChoiceAsk(container.placementChooser)
+    val subscribedChannels by container.accountSubscriptions.channels.collectAsStateWithLifecycle()
+    ChannelChoiceAsk(
+        container.channelChooser,
+        remember(subscribedChannels) { subscribedChannels.mapNotNull { it.youTubeChannelId }.toSet() },
+    )
     AirPlayPinDialog(container.nearbyDevices)
     NearbyProtocolChooserDialog(container.nearbyDevices)
     EpisodePicker(

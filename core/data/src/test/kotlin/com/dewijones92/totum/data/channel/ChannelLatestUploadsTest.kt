@@ -2,10 +2,14 @@ package com.dewijones92.totum.data.channel
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -153,6 +157,36 @@ class ChannelLatestUploadsTest {
         }).refresh((1..20).map { "UC$it" })
 
         assertEquals(3, peak)
+    }
+
+    @Test
+    fun `a check cut short keeps the channels it had already finished`() = runTest {
+        val reachedSecond = CompletableDeferred<Unit>()
+        val uploads = uploads(
+            concurrency = 1,
+            answer = { id ->
+                if (id == "UCb") {
+                    reachedSecond.complete(Unit)
+                    awaitCancellation()
+                }
+                FetchResult.Success(realFeed)
+            },
+        )
+        val check = launch { uploads.refresh(listOf("UCa", "UCb")) }
+        reachedSecond.await()
+        yield()
+        yield()
+        check.cancelAndJoin()
+
+        assertEquals(setOf("UCa"), store.checkedAt().keys)
+    }
+
+    @Test
+    fun `channels not checked within the freshness window are counted as stale`() = runTest {
+        store.put(listOf(CheckedChannel("UCa", null, now.minus(Duration.ofHours(1)))))
+        store.put(listOf(CheckedChannel("UCb", null, now.minus(Duration.ofHours(7)))))
+
+        assertEquals(2, uploads().staleCount(listOf("UCa", "UCb", "UCc")))
     }
 
     @Test

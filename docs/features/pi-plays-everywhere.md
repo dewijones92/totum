@@ -291,6 +291,12 @@ the phone records an item it reads playing (the first read after launch only lea
   name in nginx, pairing so that only a browser the phone approved is a target, an uplink decision) is in the ADR. Not built.
 - **A device switched on by hand says so**: "🔌 Off · switch it on by hand" in the picker, no wake sent when it is picked,
   `TOTUM_SPEAKERS_SWITCHED_ON_BY_HAND` on the Pi; and one colour per device on every surface (`TargetColours.of`).
+- **A device's colour comes from its name (2026-12-11, wave E pack K1, [ADR 170](../adr/0170-a-browser-is-a-target-the-pi-plays-to-found-by-opening-its-address.md)).**
+  `TargetColours.forName(label)` hashes the lower-cased, space-collapsed name into a 14-swatch palette, so "LG TV" is the same colour on
+  every phone and nothing about a colour is saved unless Dewi chose it (long-press a chip, or Colour in the device strip; "↩️ Use the
+  colour <name>'s name gives it" clears the choice). The phone stays tangerine. Choices are in the Drive backup (`target-colours.v1`).
+  Two names can still share a swatch (the birthday problem); a diagnostics line `colour clash: …` says when two listed devices do.
+  Colours the phone saved before this change are not read.
 
 ## Power: how a device comes on and goes off (ADR 177)
 
@@ -371,7 +377,8 @@ ADR 170 (amended 2026-11-14: `ScreenLinkTest`, `ChromecastPlayerTest`, and the a
 still needed on the phone's, rename and arrival tell the list, a cap on listed screens), `BrowserControlTest` (load, reports, stale
 loads, one end, seek and volume, reachability, lost), `BrowserSourceTest`, `BrowserServingTest` (the real page over a real socket, a
 browser listed at once and renamed in place), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
-`TargetStateWireTest`, `TargetRulesTest` (core/data), `TargetsRepositoryTest`, `DeviceMarksTest`, `DeviceColourRuleTest` (app),
+`TargetStateWireTest`, `TargetRulesTest`, `TargetColoursTest` (core/data), `TargetsRepositoryTest`, `DeviceMarksTest`,
+`DeviceColourRuleTest`, `DeviceColourPaletteTest`, `TargetColoursBackupTest` (app),
 instrumented `PlayOnPickerTest` and `DeviceColourSurfacesTest`.
 
 ADR 220: `TargetPlacementTest`, `TargetPlayLogTest` (core/data), `DeviceMarksTest`, `TargetsRepositoryTest`, `ItemFactsTest`,

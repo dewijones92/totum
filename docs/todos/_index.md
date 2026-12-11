@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Backlog
@@ -11,6 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | open 2026-12-11 (wave E pack K4; radio concentration measured, a per-batch artist cap proposed and not built; Discover not reproducible from the report) |
 | [Hand-off and outbox follow-ups (ADR 228)](hand-off-follow-ups.md) | downloads/home | low | open 2026-12-08 (offer vs automatic hand-off, a pausing retry, members-only on the Pi, a pass on a phone and the real Pi) |
 | [A hand tap can take the Wi-Fi-only or automatic mark an automatic download left for itself](a-hand-tap-can-take-an-automatic-mark.md) | downloads | low | done 2026-12-09 (ADR 226: the origin is a coroutine-context element, `markX` removed; seen red in `AHandTapKeepsItsOwnOriginTest` first) |
 | [A mid-queue insert or removal still rewrites every later row's position](sparse-queue-positions.md) | queue/persistence | low | open 2026-12-08 (found building ADR 226's diff write; dense positions mean a front-of-queue edit writes one position per later row; gapped positions would fix it but change what the column means) |

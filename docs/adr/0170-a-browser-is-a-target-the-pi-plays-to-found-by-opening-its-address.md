@@ -2,7 +2,7 @@
 title: A browser is a target the Pi plays to, found by opening the Pi's address; Play on… says how a device comes on
 kind: adr
 status: accepted
-updated: 2026-11-14
+updated: 2026-12-11
 ---
 
 # 170. A browser is a target the Pi plays to, found by opening the Pi's address
@@ -141,6 +141,42 @@ If Dewi wants it, it is one nginx block, one approval route and one key check, a
   `asColour()`; none of them disagreed before, but each wrote its own fallback and one used a different conversion. One
   real gap was found and fixed: a device first met in the answer to a queue request had no colour until the next read, so
   it showed in the phone's tangerine in between (`replace` now paints).
+
+### A device's colour comes from its name, the same on every phone (amended 2026-12-11, wave E pack K1)
+
+Dewi, from the report of 2026-12-10: *"maybe the color should be derived from the name … some sort of string to color hex code map but
+limit the output map to nice colors … so then it's the same from any phone."* Until now `TargetColours.assign` gave a new device the
+first free swatch from a hash of its **id**, then every phone saved what it had been given (`totum_target_colours`), so two phones
+showed the same soundbar in two colours, and a device that went missing for a minute lost its colour.
+
+- **The default is `TargetColours.forName(label)`**: the label is trimmed, lower-cased and has its runs of spaces collapsed, then hashed
+  (FNV-1a, 32 bit, over UTF-8, one fixed seed) into a palette of 14 curated swatches. A pure function of the name: no phone state, no
+  order, no other device, so every phone (and the Pi, if it ever colours anything: `:core:data` is plain JVM) gets the same colour.
+  The phone itself stays the brand tangerine (`PHONE`), outside the palette.
+- **The palette** is hand-picked, not generated: every swatch reaches contrast 3 or more on the light surface (`Sand99`) and the dark one
+  (`Sand10`), has a readable label colour (4.5 or more, through `readableOn`), is at least ΔE 17 from every other swatch and at least
+  ΔE 30 from the phone's tangerine, so ADR 229's tint (a washed container, a framed mini player, a badge) works in both themes.
+  `DeviceColourPaletteTest` computes all four from `Color.kt`. The two muddy browns the old palette had (and that painted a Soundbar and
+  a TV in screenshot-brown) are gone.
+- **The seed was chosen against the devices on Dewi's home network** (LG TV, LG AirPlay, Kodi, Kodi DLNA, Living Room, the LG S65Q
+  soundbar, the Soundmic): of the seeds tried, 211 gave all seven different swatches at the widest spacing (ΔE 33). That is the one place
+  the function is tuned to data; `TargetColoursTest` ("the devices on the home network all get a colour of their own") pins it, so a palette or hash
+  change that makes two of them clash fails.
+- **A pure function cannot promise distinct colours for any set of names.** With 14 swatches two of seven random names share one more
+  often than not (the birthday problem), so a new device can land on a colour another already wears. This is accepted, not hidden:
+  `paint` logs `dewidebug colour clash: … are all <hex>` whenever two listed devices resolve alike, and the long-press menu fixes it for
+  one phone. Resolving clashes across the listed set (probing in name order) would make colours distinct but would let a device's colour
+  change when another device appears; Dewi's call, see the pack K report.
+- **The deliberate override stays and is now the only thing saved.** Long-press a chip (or Colour in the device strip) still picks any
+  swatch; `TargetColourStore` now holds only those choices (`choices.v1`), not what the phone derived. A new row in that menu,
+  "↩️ Use the colour <name>'s name gives it", clears a choice. A choice beats the name for that device id on that phone; it does not
+  stop another device deriving the same swatch (the old "not given to anyone else" rule needed state and is gone). A choice for a
+  device the Pi does not list this minute is kept, where `paint` used to drop it. Choices travel in the Drive backup
+  (`target-colours.v1`, through `withExtra`) and a restore adds them without replacing what the phone already chose.
+- **Old saved colours are not read.** What an older build saved cannot be told from a deliberate pick, and reading it would pin every
+  device to its old hash colour for ever, so the old key (`colours`) is ignored and logged once. A deliberate colour chosen before this
+  change has to be chosen again.
+- A rename on the Pi changes the colour with the name (unless a choice was made), by design: the name is the whole key.
 
 ## Consequences
 

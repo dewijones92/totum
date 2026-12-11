@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -40,13 +41,17 @@ import com.dewijones92.totum.domain.Following
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.ui.subscriptions.SourceFollowing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 const val FOLLOW_MARK_TAG = "follow-mark"
 
-class FollowMarkSpec(val following: Following, val onSet: ((Following, Boolean) -> Unit)?)
+class FollowMarkSpec(val following: Following, val onSet: ((Following, Boolean) -> Unit)?) {
+    internal var asksWhich: ((otherwise: () -> Unit) -> Unit)? = null
+}
 
 internal class RowFollowing(
     private val followed: FollowedSources,
@@ -54,9 +59,21 @@ internal class RowFollowing(
 ) {
     private val noted = mutableSetOf<String>()
 
+    var chooseChannel: ((MediaItem, otherwise: () -> Unit) -> Unit)? = null
+
+    var mayCreditSeveral: (MediaItem) -> Boolean = { false }
+
     fun markFor(item: MediaItem, pillar: MediaKind): FollowMarkSpec? {
         val nothingToFollow = FollowedSources.nothingToFollow(item)
-        if (nothingToFollow == null) return FollowMarkSpec(of(item, pillar), set)
+        if (nothingToFollow == null) {
+            return FollowMarkSpec(of(item, pillar), set).also { spec ->
+                val choose = chooseChannel
+                val known = spec.following !is Following.Unknown
+                if (choose != null && known && mayCreditSeveral(item)) {
+                    spec.asksWhich = { otherwise -> choose(item, otherwise) }
+                }
+            }
+        }
         if (noted.add(nothingToFollow)) Diag.log("follow", "no follow mark on $nothingToFollow")
         return null
     }
@@ -131,8 +148,54 @@ internal fun ProvideFollowing(container: AppContainer, content: @Composable () -
             Unit
         }
     }
-    val rowFollowing = remember(followed, set) { RowFollowing(followed, set) }
+    val chooser = container.channelChooser
+    val subscribedIds = remember(channels) { channels.mapNotNull { it.youTubeChannelId }.toSet() }
+    val currentSubscribedIds by rememberUpdatedState(subscribedIds)
+    val chooseChannel = remember(following, scope, context, words, chooser) {
+        channelQuestion(
+            following,
+            scope,
+            chooser,
+            subscribedIds = { currentSubscribedIds },
+            onFailed = { subscribing, name ->
+                toast(context, (if (subscribing) words.failedSubscribe else words.failedUnsubscribe).format(name))
+            },
+        )
+    }
+    val rowFollowing = remember(followed, set, chooseChannel, chooser) {
+        RowFollowing(followed, set).also {
+            it.chooseChannel = chooseChannel
+            it.mayCreditSeveral = chooser::mayAsk
+        }
+    }
     CompositionLocalProvider(LocalRowFollowing provides rowFollowing, content = content)
+}
+
+private fun channelQuestion(
+    following: SourceFollowing,
+    scope: CoroutineScope,
+    chooser: ChannelChooser,
+    subscribedIds: () -> Set<String>,
+    onFailed: (subscribing: Boolean, name: String) -> Unit,
+): (MediaItem, () -> Unit) -> Unit = { item, otherwise ->
+    scope.launch {
+        when (val picked = chooser.choose(item, ChannelChooser.Purpose.FOLLOW)) {
+            is ChannelChooser.Choice.Picked -> {
+                val channel = picked.channel
+                val on = channel.youTubeChannelId !in subscribedIds()
+                if (!following.set(channel, on, from = "the which-channel question for \"${item.title}\"")) {
+                    onFailed(on, channel.title)
+                }
+            }
+            ChannelChooser.Choice.Dismissed ->
+                Diag.log("follow", "which-channel question for \"${item.title}\" was dismissed; nothing changed")
+            else -> {
+                Diag.log("follow", "no which-channel answer for \"${item.title}\" ($picked); the mark acts as before")
+                otherwise()
+            }
+        }
+    }
+    Unit
 }
 
 private data class FollowWords(val lookingUp: String, val failedSubscribe: String, val failedUnsubscribe: String)
@@ -158,19 +221,20 @@ internal fun FollowMark(spec: FollowMarkSpec, modifier: Modifier = Modifier) {
             MarkLook(R.string.follow_not_subscribed, scheme.primary, scheme.primary)
         is Following.Unknown -> MarkLook(R.string.follow_unknown, scheme.onSurfaceVariant, scheme.outlineVariant)
     }
-    val tap: (() -> Unit)? = onSetFollowing?.takeUnless { isSelecting() }?.let { set ->
+    val plainTap: (() -> Unit)? = onSetFollowing?.takeUnless { isSelecting() }?.let { set ->
         when (following) {
             is Following.Subscribed -> ({ confirming = following })
             is Following.NotSubscribed, is Following.NotSubscribedByName -> ({ set(following, true) })
             is Following.Unknown -> null
         }
     }
-    val clickLabel = when (following) {
-        is Following.Subscribed -> stringResource(R.string.follow_click_unsubscribe, following.source.title)
-        is Following.NotSubscribed, is Following.NotSubscribedByName ->
-            stringResource(R.string.follow_click_subscribe, following.name())
-        is Following.Unknown -> null
+    val asksWhich = spec.asksWhich?.takeIf { onSetFollowing != null && !isSelecting() }
+    val tap: (() -> Unit)? = if (asksWhich != null) {
+        { asksWhich { plainTap?.invoke() } }
+    } else {
+        plainTap
     }
+    val clickLabel = clickLabelOf(following, asksWhich != null)
     Text(
         text = stringResource(look.text),
         style = MaterialTheme.typography.labelSmall,
@@ -201,6 +265,15 @@ internal fun FollowMark(spec: FollowMarkSpec, modifier: Modifier = Modifier) {
             },
         )
     }
+}
+
+@Composable
+private fun clickLabelOf(following: Following, asksWhich: Boolean): String? = when {
+    asksWhich -> stringResource(R.string.follow_click_which)
+    following is Following.Subscribed -> stringResource(R.string.follow_click_unsubscribe, following.source.title)
+    following is Following.NotSubscribed || following is Following.NotSubscribedByName ->
+        stringResource(R.string.follow_click_subscribe, following.name())
+    else -> null
 }
 
 private class MarkLook(val text: Int, val textColour: Color, val border: Color)

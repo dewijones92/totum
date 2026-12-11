@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Architecture decision records
@@ -239,3 +239,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 225 | [Wave E robustness pack](0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md) | Accepted |
 | 226 | [Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) | Accepted |
 | 227 | [One network health says how good the connection is, and weak is judged, not guessed](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md) | Accepted |
+| 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |

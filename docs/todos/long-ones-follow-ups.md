@@ -4,7 +4,7 @@ kind: todo
 area: library
 priority: medium
 status: open 2026-11-20
-updated: 2026-11-27
+updated: 2026-12-11
 ---
 
 # 🧘 Long ones follow-ups
@@ -12,9 +12,11 @@ updated: 2026-11-27
 Built in [ADR 185](../adr/0185-long-ones-are-built-from-what-is-cached-and-fill-in-lengths-lazily.md); feature doc
 [long-ones](../features/long-ones.md).
 
-- [ ] **Keep the channel table fresh without the Subscriptions page.** Long ones reads each followed channel's newest upload from
-  the Room table that only the All subscriptions page refills (6 h, ~13 minutes of trickle for 1,609 channels). A background
-  refill needs its own design (a WorkManager window is 10 minutes). Dewi's call.
+- [x] **Keep the channel table fresh without the Subscriptions page** (2026-12-11, wave E pack K3, after Dewi's "the newest is 3
+  weeks old"). The app-open path and the 2-hourly job refill the stale channels (unmetered, 8-minute budget, a cut-short check
+  keeps what it finished); the page says how many are still older than 6 hours. Dewi's call still open: whether the page's own
+  refresh should also fetch (a full check is ~13 minutes), and whether a channel's second newest upload should count (the table
+  keeps one upload per channel). Check `newestInPool=` in the next report.
 - [ ] **Two vetoable calls**, both recommendations in the ADR: podcasts are included under the same per-source cap; the page does
   not obey ADR 19's dopamine-fast gate. Either is a one-line change.
 - [ ] **Check on the phone:** the emulator on the real account answered every ask (32 in 11.5 s); the phone's home IP is the one

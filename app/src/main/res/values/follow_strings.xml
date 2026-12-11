@@ -11,4 +11,12 @@
     <string name="follow_looking_up">⏳ Looking up %1$s…</string>
     <string name="follow_failed_subscribe">❌ Subscribing to %1$s failed</string>
     <string name="follow_failed_unsubscribe">❌ Unsubscribing from %1$s failed</string>
+    <string name="follow_click_which">choose which channel to subscribe to or leave</string>
+    <string name="channels_finding">🔎 Finding the channels of %1$s</string>
+    <string name="channel_choice_go_title">📺 Which channel of “%1$s”?</string>
+    <string name="channel_choice_follow_title">🔔 Which channel of “%1$s”?</string>
+    <string name="channel_choice_go_subscribed">✅ %1$s · subscribed</string>
+    <string name="channel_choice_go_not_subscribed">➕ %1$s · not subscribed</string>
+    <string name="channel_choice_subscribe">➕ Subscribe to %1$s</string>
+    <string name="channel_choice_unsubscribe">➖ Unsubscribe from %1$s</string>
 </resources>

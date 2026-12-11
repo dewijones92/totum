@@ -63,6 +63,7 @@ class MediaItemActions internal constructor(
     private val scope: CoroutineScope,
     private val mode: ListenMode,
     private val ui: UiEffects,
+    private val channels: ChannelChooser? = null,
 ) {
     /**
      * Whether we are listening, so a row can label its action "Listen only" vs "Watch with video".
@@ -149,6 +150,18 @@ class MediaItemActions internal constructor(
      */
     fun goToSource(item: MediaItem, onResolved: (MediaSource) -> Unit) {
         scope.launch {
+            when (val choice = channels?.choose(item, ChannelChooser.Purpose.GO)) {
+                is ChannelChooser.Choice.Picked -> {
+                    Diag.log("nav", "go to source \"${item.title}\": channel picked \"${choice.channel.title}\"")
+                    onResolved(choice.channel)
+                    return@launch
+                }
+                ChannelChooser.Choice.Dismissed -> {
+                    Diag.log("nav", "go to source \"${item.title}\": the which-channel question was dismissed")
+                    return@launch
+                }
+                else -> Unit
+            }
             val source = locator.locate(item)
             Diag.log(
                 "nav",
@@ -208,6 +221,7 @@ fun rememberMediaItemActions(
 
                 override fun modeMessage(audio: Boolean): String = if (audio) audioOn else videoOn
             },
+            channels = container.channelChooser,
         )
     }
 }

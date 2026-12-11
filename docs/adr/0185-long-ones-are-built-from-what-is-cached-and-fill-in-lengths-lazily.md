@@ -162,3 +162,12 @@ ended stream found by the look-up is left out of that very refresh and, after a 
 a video the Live tab listed is never chosen whatever length the feed gave it; a stream the registry knew stays out after the
 registry forgets it; a nine-hour video is left out whoever says its length). Seen red first: `expected:<[four]> but was:<[practice,
 four, five]>`, and with the in-refresh drop disabled `expected:<[talk]> but was:<[practice, talk]>`.
+
+## Amendment 2026-12-11 (wave E pack K3): the channel table is refilled off the Subscriptions page
+
+The "newest-per-channel table is the pool's depth" limit above (refilled only by the All subscriptions page) produced Dewi's report
+"sorted newest first, the newest is three weeks old". `freshenChannels` now runs before the long-ones refresh on app open and in the
+2-hourly `new-uploads` job (unmetered, 8-minute budget); `ChannelLatestUploads` keeps the channels a cut-short check had finished;
+the page counts the channels not checked in 6 hours. The page's own refresh still reads without fetching. Tests: `:core:data`
+`ChannelLatestUploadsTest` (a cut-short check keeps what it finished, seen red; the stale count, seen red), `:app` `LongOnesTest`
+(the stale count reaches the page, seen red).

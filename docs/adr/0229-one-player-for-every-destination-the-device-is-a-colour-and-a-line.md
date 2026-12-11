@@ -2,7 +2,7 @@
 title: One player for every destination: the device is a colour and a line, not a second player
 kind: adr
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 229. One player for every destination: the device is a colour and a line, not a second player
@@ -54,7 +54,10 @@ player but to have one.
 
 - **Colour.** `PlayerDestinationTheme` re-tints the player's `primary` and containers with `TargetColours.of(…)` (ADR 170's one source of
   a device's colour), `Modifier.destinationWash` washes the full player's background, and `Modifier.destinationFrame` draws the tinted,
-  bordered frame round the mini player. These are the same modifiers on both surfaces.
+  bordered frame round the mini player. These are the same modifiers on both surfaces. **Amended 2026-12-11 (wave E pack K1):** the
+  colour a device is tinted with is now derived from its name, from a palette checked for contrast on both themes (ADR 170's amendment),
+  so the tint is the same on every phone; `DeviceColourPaletteTest` guards that every swatch survives the container tint, the frame
+  and the badge label in light and dark.
 - **"▶️ Playing on LG TV · 🟢 Linked".** The strip's first line is the one device-state vocabulary (`remoteHeadingWords`, which
   `deviceStateWords` owns and `DeviceMarksTest` guards, so there is no second "Playing on" string). `DestinationBadge` (`📺 LG TV`, the
   kind's emoji from `Target.kindEmoji` and the device's name) is on the artwork where the phone would show the video surface and on

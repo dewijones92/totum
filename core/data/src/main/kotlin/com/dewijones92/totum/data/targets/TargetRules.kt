@@ -61,27 +61,44 @@ public object TargetColours {
         0xFF1E9E5AL,
         0xFFD6336CL,
         0xFF2F6FEDL,
-        0xFF8C6A00L,
         0xFF00A39BL,
-        0xFF6D4C41L,
+        0xFFC0392BL,
+        0xFFA63FBFL,
+        0xFF6B8E23L,
+        0xFF607D8BL,
+        0xFF8E6BBFL,
+        0xFF0277BDL,
+        0xFFB8527AL,
+        0xFF5470C6L,
     )
+
+    private const val FNV_OFFSET: Long = 0x811C9DC5L
+    private const val FNV_PRIME: Long = 0x01000193L
+    private const val MASK_32: Long = 0xFFFFFFFFL
+    private const val BYTE_MASK: Long = 0xFFL
+    private const val HASH_SEED: Long = 211L
+    private val whitespace = Regex("\\s+")
 
     public fun of(colours: Map<String, Long>, id: String): Long = colours[id] ?: PHONE
 
-    public fun assign(targets: List<Target>, remembered: Map<String, Long>): Map<String, Long> {
-        val result = LinkedHashMap<String, Long>()
-        result[PHONE_ID] = remembered[PHONE_ID] ?: PHONE
-        targets.filter { it.id in remembered }.forEach { result[it.id] = remembered.getValue(it.id) }
-        val used = result.values.toMutableSet()
-        targets.filter { it.id !in result }.sortedBy { it.id }.forEach { target ->
-            val start = Math.floorMod(target.id.hashCode(), palette.size)
-            val free = (0 until palette.size).map { palette[(start + it) % palette.size] }.firstOrNull { it !in used }
-                ?: palette[start]
-            result[target.id] = free
-            used += free
+    public fun forName(name: String): Long {
+        val normalised = name.trim().lowercase().replace(whitespace, " ")
+        var hash = (FNV_OFFSET xor HASH_SEED) and MASK_32
+        for (byte in normalised.toByteArray(Charsets.UTF_8)) {
+            hash = ((hash xor (byte.toLong() and BYTE_MASK)) * FNV_PRIME) and MASK_32
         }
+        return palette[(hash % palette.size).toInt()]
+    }
+
+    public fun resolve(targets: List<Target>, overrides: Map<String, Long>): Map<String, Long> {
+        val result = LinkedHashMap<String, Long>()
+        result[PHONE_ID] = overrides[PHONE_ID] ?: PHONE
+        targets.forEach { result[it.id] = overrides[it.id] ?: forName(it.label) }
         return result
     }
+
+    public fun clashes(targets: List<Target>, resolved: Map<String, Long>): List<List<String>> =
+        targets.groupBy({ resolved[it.id] }, { it.id }).filterKeys { it != null }.values.filter { it.size > 1 }
 }
 
 public data class SendPlan(

@@ -162,17 +162,20 @@ class TargetsRepositoryTest {
     )
 
     @Test
-    fun `what the Pi lists is shown, each target gets its own colour, and the colours are kept`() = runTest {
-        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+    fun `what the Pi lists is shown, each target is painted from its name, and nothing is saved that no one chose`() =
+        runTest {
+            api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
 
-        repository.refresh("test")
+            repository.refresh("test")
 
-        assertEquals(listOf("lg-tv", "bar"), repository.targets.value.map { it.target.id })
-        val painted = repository.colours.value
-        assertNotEquals(painted.getValue("lg-tv"), painted.getValue("bar"))
-        assertEquals(TargetColours.PHONE, painted.getValue(TargetColours.PHONE_ID))
-        assertEquals(painted, colours.load())
-    }
+            assertEquals(listOf("lg-tv", "bar"), repository.targets.value.map { it.target.id })
+            val painted = repository.colours.value
+            assertEquals(TargetColours.forName("LG TV"), painted.getValue("lg-tv"))
+            assertEquals(TargetColours.forName("Soundbar"), painted.getValue("bar"))
+            assertNotEquals(painted.getValue("lg-tv"), painted.getValue("bar"))
+            assertEquals(TargetColours.PHONE, painted.getValue(TargetColours.PHONE_ID))
+            assertEquals(emptyMap<String, Long>(), colours.load())
+        }
 
     @Test
     fun `an older slow read that arrives after a newer one never overwrites it`() = runTest {
@@ -478,14 +481,73 @@ class TargetsRepositoryTest {
     }
 
     @Test
-    fun `an edited colour is saved`() = runTest {
+    fun `a chosen colour is shown at once and saved, and only that choice is saved`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("test")
+        val chosen = TargetColours.palette.first { it != TargetColours.forName("LG TV") }
+
+        repository.recolour("lg-tv", chosen)
+
+        assertEquals(chosen, repository.colours.value.getValue("lg-tv"))
+        assertEquals(mapOf("lg-tv" to chosen), colours.load())
+        assertEquals(TargetColours.forName("Soundbar"), repository.colours.value.getValue("bar"))
+    }
+
+    @Test
+    fun `a chosen colour is cleared back to the one the name gives`() = runTest {
         api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
         repository.refresh("test")
+        repository.recolour("lg-tv", TargetColours.palette.first { it != TargetColours.forName("LG TV") })
 
-        repository.recolour("lg-tv", TargetColours.palette[5])
+        repository.resetColour("lg-tv")
 
-        assertEquals(TargetColours.palette[5], repository.colours.value.getValue("lg-tv"))
-        assertEquals(TargetColours.palette[5], colours.load().getValue("lg-tv"))
+        assertEquals(TargetColours.forName("LG TV"), repository.colours.value.getValue("lg-tv"))
+        assertEquals(emptyMap<String, Long>(), colours.load())
+        assertEquals(emptyMap<String, Long>(), repository.colourChoices.value)
+    }
+
+    @Test
+    fun `a choice for a device the Pi does not list this minute is kept for when it comes back`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("test")
+        val chosen = TargetColours.palette.first { it != TargetColours.forName("Soundbar") }
+        repository.recolour("bar", chosen)
+
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        repository.refresh("test")
+        assertEquals(mapOf("bar" to chosen), colours.load())
+
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("test")
+        assertEquals(chosen, repository.colours.value.getValue("bar"))
+    }
+
+    @Test
+    fun `colours restored from a backup are added, and never replace what this phone chose`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+        repository.refresh("test")
+        val mine = TargetColours.palette[0]
+        val theirs = TargetColours.palette[1]
+        repository.recolour("lg-tv", mine)
+
+        repository.restoreColourChoices(mapOf("lg-tv" to theirs, "bar" to theirs))
+
+        assertEquals(mine, repository.colours.value.getValue("lg-tv"))
+        assertEquals(theirs, repository.colours.value.getValue("bar"))
+        assertEquals(mapOf("lg-tv" to mine, "bar" to theirs), colours.load())
+    }
+
+    @Test
+    fun `a device renamed on the Pi changes colour with its name, unless a colour was chosen for it`() = runTest {
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+        repository.refresh("test")
+        val before = repository.colours.value.getValue("lg-tv")
+
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(TargetState(Target("lg-tv", "Living Room", TargetKind.TV)))))
+        repository.refresh("test")
+
+        assertEquals(TargetColours.forName("Living Room"), repository.colours.value.getValue("lg-tv"))
+        assertNotEquals(before, repository.colours.value.getValue("lg-tv"))
     }
 
     @Test
@@ -512,7 +574,8 @@ class TargetsRepositoryTest {
             assertTrue("bar has a colour", "bar" in painted)
             assertNotEquals(TargetColours.PHONE, painted.getValue("bar"))
             assertNotEquals(painted.getValue("lg-tv"), painted.getValue("bar"))
-            assertEquals(painted, colours.load())
+            assertEquals(TargetColours.forName("bar"), painted.getValue("bar"))
+            assertEquals(emptyMap<String, Long>(), colours.load())
         }
 
     @Test

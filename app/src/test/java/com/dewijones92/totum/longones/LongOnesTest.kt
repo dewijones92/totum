@@ -351,6 +351,26 @@ class LongOnesTest {
     }
 
     @Test
+    fun `the page is told how many channels have not been checked for new uploads lately`() = runTest {
+        pool = LongOnesPool(emptyList(), listOf(video("old", 'a', 500, 40.minutes)), emptyList(), staleChannels = 3)
+        val service = longOnes()
+
+        service.refresh("test")
+
+        assertEquals(3, service.state.value.staleChannels)
+    }
+
+    @Test
+    fun `a refresh with every channel recently checked says nothing is stale`() = runTest {
+        pool = LongOnesPool(emptyList(), listOf(video("new", 'a', 1, 40.minutes)), emptyList())
+        val service = longOnes()
+
+        service.refresh("test")
+
+        assertEquals(0, service.state.value.staleChannels)
+    }
+
+    @Test
     fun `a second refresh while one is running does not start another`() = runTest {
         pool = LongOnesPool(emptyList(), emptyList(), emptyList())
         val gate = CompletableDeferred<Unit>()
