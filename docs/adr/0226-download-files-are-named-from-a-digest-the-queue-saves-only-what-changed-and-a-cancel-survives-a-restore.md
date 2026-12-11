@@ -2,7 +2,7 @@
 title: Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
 kind: adr
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 226. Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
@@ -70,7 +70,7 @@ updated: 2026-12-09
   `RunningDownloadNotifications`, `GroupNewsWiring`, `HomeNotifications`) were looked at and left: a clash of
   `LiveNotifier`'s 32-bit request code needs two live videos to share a hash (about one in four billion per pair). The
   16-bit buckets of `DownloadCancelReceiver` (10 of the 773 ids on the 3 Dec dump share a bucket with another) matter only
-  while both downloads run at once, and are listed in the todo for a one-line fix with an intent URI.
+  while both downloads run at once, and are listed in the todo for a one-line fix with an intent URI. Fixed 2026-12-11: each Cancel intent now carries a per-item data URI (`Uri.fromParts("totum-download-cancel", id.value, null)`) and one fixed request code (100); `DownloadCancelReceiverTest` pins the colliding pair `"video-190"` / `"video-3205"`. The sibling cosmetic `RunningDownloadNotifications.childId` clash is a follow-up, not bundled here.
 
 ### 2. A queue save writes only what differs from what is stored, with no schema change
 
