@@ -15,15 +15,20 @@ import com.google.common.collect.ImmutableList
 internal class ListeningSwitchButton(
     private val context: Context,
     private val alwaysShown: () -> List<CommandButton> = { emptyList() },
+    private val afterTheSwitch: () -> List<CommandButton> = { emptyList() },
 ) {
 
     fun handles(action: String): Boolean = action == ACTION_SWITCH_BUTTON || action == ACTION_SWITCH_LISTENING
 
     @OptIn(UnstableApi::class)
+    fun preferences(to: Listening?): ImmutableList<CommandButton> =
+        ImmutableList.copyOf(alwaysShown() + listOfNotNull(to?.let(::button)) + afterTheSwitch())
+
+    @OptIn(UnstableApi::class)
     fun onCommand(session: MediaSession, from: MediaSession.ControllerInfo, action: String, args: Bundle) {
         if (action == ACTION_SWITCH_BUTTON) {
             val to = args.getString(EXTRA_SWITCH_TO)?.let { name -> Listening.entries.firstOrNull { it.name == name } }
-            session.setMediaButtonPreferences(ImmutableList.copyOf(alwaysShown() + listOfNotNull(to?.let(::button))))
+            session.setMediaButtonPreferences(preferences(to))
             Diag.log(TAG, "switch button -> ${to ?: "hidden"}")
             return
         }

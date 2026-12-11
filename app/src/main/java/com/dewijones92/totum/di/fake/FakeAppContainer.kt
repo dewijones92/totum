@@ -351,6 +351,17 @@ class FakeAppContainer(
     override val askChats: com.dewijones92.totum.data.ask.AskChatStore =
         com.dewijones92.totum.data.ask.InMemoryAskChats()
     override val notForMe: com.dewijones92.totum.data.notforme.NotForMe = com.dewijones92.totum.data.notforme.NotForMe()
+    override val moments: com.dewijones92.totum.data.moments.Moments = com.dewijones92.totum.data.moments.Moments()
+    override val itemNotificationActions: com.dewijones92.totum.notifications.ItemNotificationActions by lazy {
+        com.dewijones92.totum.notifications.ItemNotificationActions(
+            playbackQueue,
+            downloadChooser,
+            moments,
+            find = { emptyList() },
+            momentLabel = { "Moment" },
+            reply = {},
+        )
+    }
     override val askLatest: com.dewijones92.totum.ui.ask.AskLatest =
         com.dewijones92.totum.ui.ask.AskLatest({ emptyList() }, { null })
     override val homeAhead: com.dewijones92.totum.downloads.home.HomeAhead by lazy {

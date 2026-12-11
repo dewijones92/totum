@@ -126,6 +126,9 @@
             android:name=".notifications.DownloadCancelReceiver"
             android:exported="false" />
         <receiver
+            android:name=".notifications.ItemActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".exsurge.ExsurgeActionReceiver"
             android:exported="false">
             <intent-filter>

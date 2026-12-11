@@ -73,6 +73,7 @@ internal class RunningDownloadNotifications(
             context.getString(R.string.downloads_cancel),
             DownloadCancelReceiver.cancelIntent(context, download.item.id),
         )
+        .addQueueActions(context, listOf(download.item.id))
         .setOngoing(true)
         .setSilent(true)
         .setOnlyAlertOnce(true)

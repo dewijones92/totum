@@ -241,3 +241,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 227 | [One network health says how good the connection is, and weak is judged, not guessed](0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md) | Accepted |
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
 | 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |
+| 232 | [The notification offers Play next, Add and Download; the sleep timer can stop at a chapter's end; a moment is saved from the player or the notification](0232-notification-actions-an-end-of-chapter-sleep-and-moments.md) | Accepted |

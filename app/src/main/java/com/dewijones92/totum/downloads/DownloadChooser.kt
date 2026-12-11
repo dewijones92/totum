@@ -123,6 +123,37 @@ class DownloadChooser(
         return true
     }
 
+    fun requestWithoutAsking(items: List<MediaItem>, from: String): Int {
+        val place = suggestedPlace()
+        items.forEach { item ->
+            val (choice, why) = unaskedChoice(item)
+            Diag.log(
+                TAG,
+                "\"${item.title}\" asked for from $from, where no dialog can be shown: " +
+                    "$why ${place.where()}; not asking",
+            )
+            start(item, choice, place)
+        }
+        return items.size
+    }
+
+    private fun unaskedChoice(item: MediaItem): Pair<DownloadChoice?, String> {
+        val song = item.contentKind == MediaContentKind.MUSIC
+        if (!item.offersDownloadChoice(item.pillar)) {
+            return if (song) {
+                DownloadChoice.Sound to "no sound-or-video choice, a song's sound"
+            } else {
+                null to "no sound-or-video choice, the whole file"
+            }
+        }
+        val remembered = prefs.settings.value.downloadChoice
+        return if (remembered != null) {
+            remembered to "the remembered choice ${remembered.stored}"
+        } else {
+            DownloadChoice.Sound to "no choice remembered, so the sound (the cheap default the queue also uses)"
+        }
+    }
+
     fun choose(ask: Ask, choice: DownloadChoice?, place: DownloadPlace, remember: Boolean) {
         if (remember) {
             if (ask.askWhat && choice != null) prefs.setDownloadChoice(choice)

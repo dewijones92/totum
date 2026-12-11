@@ -71,7 +71,8 @@ public class PlaybackService : MediaSessionService() {
     @UnstableApi
     private var remoteSession: RemoteSessionController? = null
     private val queueSkip by lazy { QueueSkipButtons(this) }
-    private val switchButton by lazy { ListeningSwitchButton(this, queueSkip::buttons) }
+    private val itemActions by lazy { ItemActionButtons(this) }
+    private val switchButton by lazy { ListeningSwitchButton(this, queueSkip::buttons, itemActions::buttons) }
 
     @UnstableApi
     private var notificationProvider: ContextualNotificationProvider? = null
@@ -221,7 +222,7 @@ public class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, currentPlayer ?: player)
             .setBitmapLoader(bitmapLoader())
             .setCallback(SkipSilenceCallback())
-            .setMediaButtonPreferences(queueSkip.buttons())
+            .setMediaButtonPreferences(switchButton.preferences(null))
             .apply { openAppIntent()?.let { setSessionActivity(it) } }
             .build()
         remoteSession = RemoteSessionController(
@@ -296,6 +297,7 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_PLAYBACK_CONTEXT, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_QUEUE_PREVIOUS, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_QUEUE_NEXT, Bundle.EMPTY))
+                        .apply { ItemAction.entries.forEach { add(SessionCommand(it.command, Bundle.EMPTY)) } }
                         .add(SessionCommand(ACTION_PLAY_ON_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_SHOW_PICTURE_ON_SCREEN, Bundle.EMPTY))
                         .add(SessionCommand(ACTION_CLEAR_SCREEN, Bundle.EMPTY))
@@ -376,6 +378,10 @@ public class PlaybackService : MediaSessionService() {
         ): ListenableFuture<SessionResult> {
             if (queueSkip.handles(customCommand.customAction)) {
                 queueSkip.onCommand(session, controller, customCommand.customAction)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (itemActions.handles(customCommand.customAction)) {
+                itemActions.onCommand(session, controller, customCommand.customAction)
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (switchButton.handles(customCommand.customAction)) {

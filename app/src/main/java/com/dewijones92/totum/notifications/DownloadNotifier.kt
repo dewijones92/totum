@@ -105,6 +105,7 @@ internal class DownloadNotifier(
                 context.getString(R.string.downloads_cancel_all),
                 DownloadCancelReceiver.cancelAllIntent(context),
             )
+            .addQueueActions(context, notice.active.map { it.id })
             .setOngoing(true)
             .setSilent(true)
             .build()

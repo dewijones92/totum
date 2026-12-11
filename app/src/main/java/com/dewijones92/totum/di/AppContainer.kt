@@ -74,6 +74,8 @@ import com.dewijones92.totum.data.home.TargetsClient
 import com.dewijones92.totum.data.home.seriesRunOf
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
+import com.dewijones92.totum.data.moments.FileMomentStore
+import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.net.TimedCacheFetcher
@@ -270,6 +272,7 @@ import com.dewijones92.totum.longones.longOnesOf
 import com.dewijones92.totum.mobiledata.MobileDataMeter
 import com.dewijones92.totum.mobiledata.SharedPrefsMobileDataStore
 import com.dewijones92.totum.mobiledata.reachedLimit
+import com.dewijones92.totum.moments.withMoments
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
 import com.dewijones92.totum.music.KeptArtistSongs
@@ -280,8 +283,11 @@ import com.dewijones92.totum.music.discoverEngine
 import com.dewijones92.totum.notforme.withNotForMe
 import com.dewijones92.totum.notifications.DataSaverNotifier
 import com.dewijones92.totum.notifications.DownloadNotifier
+import com.dewijones92.totum.notifications.ItemActionToasts
+import com.dewijones92.totum.notifications.ItemNotificationActions
 import com.dewijones92.totum.notifications.SharedPrefsSeenItemsTracker
 import com.dewijones92.totum.notifications.YouTubeSubscriptionItemsSource
+import com.dewijones92.totum.notifications.findNotifiedItems
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.phonemedia.PhoneMediaServices
 import com.dewijones92.totum.phoneuse.AndroidPhoneUsePorts
@@ -389,6 +395,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
@@ -457,6 +464,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The app's dependency graph. Manual DI: construction is code, errors are compile-time. */
 interface AppContainer {
@@ -759,6 +767,8 @@ interface AppContainer {
     val askLatest: AskLatest
     val askChats: AskChatStore
     val notForMe: NotForMe
+    val moments: Moments
+    val itemNotificationActions: ItemNotificationActions
     val randomStarts: RandomStarts
     val albumYears: AlbumYears
 }
@@ -1289,7 +1299,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             ).withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
                 .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
                 .withKidTv(kidTv).withTreat(treat).withPhoneUse(phoneUse).withPlayOn { targets }
-                .withTargetColours { targets },
+                .withTargetColours { targets }.withMoments(moments),
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1297,6 +1307,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 downloads = downloadManager,
                 others = listOf(
                     "not-for-me" to notForMe.items,
+                    "moments" to moments.all,
                     "bedtime" to bedtime.settings,
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
@@ -1800,6 +1811,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private fun listCounts(): Map<String, String> = mapOf(
         "notForMe.count" to notForMe.items.value.size.toString(),
+        "moments.count" to moments.all.value.size.toString(),
         "downloads.pendingDeletes" to pendingDownloadDeletes.pending.value.size.toString(),
     )
 
@@ -2469,6 +2481,18 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
     override val askChats: AskChatStore by lazy { FileAskChats(File(context.filesDir, "ask-chats.json")) }
     override val notForMe: NotForMe by lazy { NotForMe(FileNotForMeStore(File(context.filesDir, "not-for-me.json"))) }
+    override val moments: Moments by lazy { Moments(FileMomentStore(File(context.filesDir, "moments.json"))) }
+    override val itemNotificationActions: ItemNotificationActions by lazy {
+        val toasts = ItemActionToasts(context)
+        ItemNotificationActions(
+            queue = playbackQueue,
+            downloads = downloadChooser,
+            moments = moments,
+            find = { ids -> findNotifiedItems(playbackQueue, downloadManager, ids) },
+            momentLabel = { ms -> context.getString(R.string.moment_default_label, formatClock(ms.milliseconds)) },
+            reply = toasts::say,
+        )
+    }
 
     override val askLatest: AskLatest by lazy {
         AskLatest({ subscribedSources(podcastRepository, accountSubscriptions.channels).first() }, latestUploads::of)
@@ -2664,6 +2688,16 @@ private fun followSkipRequests(c: DefaultAppContainer, context: Context) = c.app
     c.randomStarts.follow(c.playbackQueue)
     keepTheQueuesPlace(c.playbackQueue, context, c.applicationScope)
     c.queueSkips.follow(c.playbackController.skipRequests)
+    c.applicationScope.launch {
+        c.playbackController.itemActionRequests.collect { request ->
+            c.itemNotificationActions.perform(
+                request.action,
+                listOf(request.itemId),
+                request.positionMs,
+                request.from,
+            )
+        }
+    }
     PictureStallStepper(
         c.applicationScope,
         stepDown = c.videoPlaybackLauncher::stepPictureDown,

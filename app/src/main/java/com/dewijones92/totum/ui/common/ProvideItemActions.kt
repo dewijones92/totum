@@ -26,9 +26,11 @@ import com.dewijones92.totum.domain.shareLink
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.innertube.music.RadioSeed
+import com.dewijones92.totum.moments.MomentActions
 import com.dewijones92.totum.music.ArtistCredits
 import com.dewijones92.totum.music.discoverSeed
 import com.dewijones92.totum.notforme.NotForMeRejecter
+import com.dewijones92.totum.playback.ItemAction
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.group.rememberGroupPicker
@@ -113,6 +115,7 @@ internal fun ProvideItemActions(
                 startRadioMix(container, items)
             }
         },
+        LocalMoments provides remember(container) { momentsHostOf(container) },
         LocalPins provides rememberPinActions(container),
         LocalRecent provides container.recentActions,
         LocalFavourites provides remember(container) {
@@ -294,6 +297,29 @@ private class ContainerItemActions(
 }
 
 internal class ItemLinks(val copy: (String, String) -> Unit, val share: (String, String) -> Unit)
+
+private fun momentsHostOf(container: AppContainer): MomentsHost {
+    val moments = MomentActions(container.playbackController, container.playbackQueue, container.playbackProgressStore)
+    return MomentsHost(
+        moments = container.moments,
+        save = {
+            val playing = container.playbackController.state.value
+            if (playing == null) {
+                Diag.log("moments", "dewidebug the save-moment button was tapped with nothing playing; nothing saved")
+            } else {
+                container.applicationScope.launch {
+                    container.itemNotificationActions.perform(
+                        ItemAction.SAVE_MOMENT,
+                        listOf(playing.itemId),
+                        playing.positionMs,
+                        "the player",
+                    )
+                }
+            }
+        },
+        play = { item, moment -> container.applicationScope.launch { moments.play(item, moment, "the item page") } },
+    )
+}
 
 private fun startRadioMix(container: AppContainer, items: List<MediaItem>) {
     val seeds = items.mapNotNull { item -> item.radioVideoId()?.let { it to item.title } }
