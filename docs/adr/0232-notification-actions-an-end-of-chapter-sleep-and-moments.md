@@ -35,8 +35,10 @@ default below, is the builder's call. Dewi gave none of them, and none is a deci
   never shows a dialog and logs why. Titles in the toast reply go through `ItemShields.titleOf` (ADR 141); the log keeps the
   real id.
 - **Three ways in, one path.**
-  - The **playback notification** (Media3 `MediaNotification`) gets four overflow buttons (`ItemActionButtons`,
-    `:core:playback`): Save this moment, Add to queue, Play next, Download. A button is a session custom command, and the
+  - The **playback notification** (Media3 `MediaNotification`) gets two overflow buttons (`ItemActionButtons`,
+    `:core:playback`): Save this moment and Download. It offers **no queue actions**: they would act on the item playing,
+    which is always in the queue, so they would nearly always answer "already in the queue" (a builder's finding, and the
+    coordinator's call to drop them, 2026-12-11; `PlaybackNotificationButtonsTest`). A button is a session custom command, and the
     service forwards it to the app's own controller as `ACTION_ITEM_ACTION_REQUEST` carrying the playing item's id and
     position, as the queue-skip buttons already do. `Media3PlaybackController` exposes it as `itemActionRequests`, and
     `AppContainer` collects it into `perform`.
@@ -87,12 +89,13 @@ default below, is the builder's call. Dewi gave none of them, and none is a deci
 
 ## Defaults that are the builder's call
 
-- **Four overflow buttons, in this order** (moment, add, next, download). Android shows only about five actions on a media
-  notification, after Previous, Play/Pause and Next and the switch, so on a device that shows fewer some of the four may be
-  hidden or collapsed. Not seen on a device.
-- **Play next / Add on an item already in the queue** are declined by the queue's own no-duplicates rule, so during ordinary
-  queue playback those two buttons mostly answer "already in the queue". They matter for an item played on its own, from
-  search, a link, or after the queue was cleared. A button that said nothing would be worse, so it toasts the reason.
+- **Two overflow buttons on the playback notification, in this order** (moment, download). Android shows only about five
+  actions on a media notification, after Previous, Play/Pause and Next and the switch, so two is a smaller ask than the
+  first four-button shape. Not seen on a device.
+- **Play next and Add to queue are on the download notifications only**, where the items are often not queued yet. Where
+  an item is already queued, the queue's own no-duplicates rule still declines it and the toast says so. The playback
+  notification's first shape had them too (built, then dropped the same day); the enum entries stay because the download
+  notifications use them.
 - **The sound as the unasked download choice** when none is remembered.
 - **A moment within 3 s of an existing one on the same item is not saved again** (`AlreadyHeld`, said so), so a double tap
   does not make two.
@@ -111,5 +114,5 @@ default below, is the builder's call. Dewi gave none of them, and none is a deci
 
 ## Not verified
 
-No device or emulator was used (the pack's rules). Unproven: that the four overflow buttons all appear on the Pixel 7 and
+No device or emulator was used (the pack's rules). Unproven: that both overflow buttons appear on the Pixel 7 and
 Pixel 4a notification shade; the look of the quick-strip tile and the moments list; the toast on a locked screen.

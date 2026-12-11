@@ -11,7 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
-| [🔔 Which notification actions Android shows, and in what order](notification-action-slots.md) | player | low | open 2026-12-11 (wave E pack I1; ADR 232; four overflow buttons, none seen on a device) |
+| [🔔 Which notification actions Android shows, and in what order](notification-action-slots.md) | player | low | open 2026-12-11 (wave E pack I1; ADR 232; two playback overflow buttons, none seen on a device) |
 | [😴 End-of-chapter sleep, and a Moments tile, on a Pi target](chapter-sleep-on-targets.md) | player/targets | low | open 2026-12-11 (wave E pack I1; ADR 232; a protocol change, Dewi's call) |
 | [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | open 2026-12-11 (wave E pack K4; radio concentration measured, a per-batch artist cap proposed and not built; Discover not reproducible from the report) |
 | [🐌 A throttled client could start the next item on another route](throttled-client-penalty-across-items.md) | playback | medium | open 2026-12-11 (wave E pack L; ADR 231 remembers a throttle per item only; the per-client counts decide whether to widen it) |

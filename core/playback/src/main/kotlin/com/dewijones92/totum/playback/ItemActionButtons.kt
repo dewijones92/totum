@@ -18,6 +18,22 @@ public enum class ItemAction(internal val command: String) {
     DOWNLOAD(ACTION_ITEM_DOWNLOAD),
 }
 
+@OptIn(UnstableApi::class)
+internal enum class PlaybackNotificationButton(
+    val action: ItemAction,
+    val icon: Int,
+    val customIcon: Int?,
+    val label: Int,
+) {
+    SAVE_MOMENT(ItemAction.SAVE_MOMENT, CommandButton.ICON_BOOKMARK_UNFILLED, null, R.string.playback_item_save_moment),
+    DOWNLOAD(
+        ItemAction.DOWNLOAD,
+        CommandButton.ICON_UNDEFINED,
+        R.drawable.ic_item_download,
+        R.string.playback_item_download,
+    ),
+}
+
 public data class ItemActionRequest(
     val action: ItemAction,
     val itemId: MediaItemId,
@@ -60,24 +76,14 @@ internal class ItemActionButtons(private val context: Context) {
     }
 
     @OptIn(UnstableApi::class)
-    fun buttons(): List<CommandButton> = listOf(
-        button(ItemAction.SAVE_MOMENT, CommandButton.ICON_BOOKMARK_UNFILLED, null, R.string.playback_item_save_moment),
-        button(ItemAction.ADD_TO_QUEUE, CommandButton.ICON_QUEUE_ADD, null, R.string.playback_item_add_to_queue),
-        button(ItemAction.PLAY_NEXT, CommandButton.ICON_QUEUE_NEXT, null, R.string.playback_item_play_next),
-        button(
-            ItemAction.DOWNLOAD,
-            CommandButton.ICON_UNDEFINED,
-            R.drawable.ic_item_download,
-            R.string.playback_item_download
-        ),
-    )
+    fun buttons(): List<CommandButton> = PlaybackNotificationButton.entries.map { button(it) }
 
     @OptIn(UnstableApi::class)
-    private fun button(action: ItemAction, icon: Int, customIcon: Int?, name: Int): CommandButton =
-        CommandButton.Builder(icon)
-            .apply { customIcon?.let { setCustomIconResId(it) } }
-            .setDisplayName(context.getString(name))
-            .setSessionCommand(SessionCommand(action.command, Bundle.EMPTY))
+    private fun button(shown: PlaybackNotificationButton): CommandButton =
+        CommandButton.Builder(shown.icon)
+            .apply { shown.customIcon?.let { setCustomIconResId(it) } }
+            .setDisplayName(context.getString(shown.label))
+            .setSessionCommand(SessionCommand(shown.action.command, Bundle.EMPTY))
             .setSlots(CommandButton.SLOT_OVERFLOW)
             .build()
 

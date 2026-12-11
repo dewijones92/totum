@@ -15,7 +15,7 @@ From the 8 Dec 2026 ideas review. Decision and every default: [ADR 232](../adr/0
 
 | Where | What you get |
 |---|---|
-| Playback notification (overflow actions) | Save this moment, Add to queue, Play next, Download, all for the item playing |
+| Playback notification (overflow actions) | Save this moment and Download, for the item playing. No queue actions: the playing item is always queued (`PlaybackNotificationButtonsTest`) |
 | Running download notification (one item) | Play next, Add to queue, beside Cancel |
 | Download progress notification (several items) | Play next, Add to queue for every item still downloading in it, beside Cancel all |
 | Player quick strip | a 🔖 Moment tile that saves the playing item at the playing position, with a count when the item has moments |
@@ -55,10 +55,12 @@ Tags `item-actions` and `moments`, all `dewidebug`:
 
 ## Known limits
 
-- **Not seen on a device.** The four overflow buttons depend on how many actions Android shows on a media notification
-  (about five including Previous, Play/Pause and Next); some may be hidden. See the todo
+- **Not seen on a device.** The two playback overflow buttons depend on how many actions Android shows on a media
+  notification (about five including Previous, Play/Pause and Next). See the todo
   [notification-action-slots](../todos/notification-action-slots.md).
-- During ordinary queue playback the playing item is already queued, so Play next / Add answer "already in the queue".
+- Play next / Add were dropped from the playback notification the day they were built (the playing item is always queued, so
+  they would nearly always say "already in the queue"). On the download notifications an item that is already queued still
+  gets that answer.
 - The Home server's cancel notice has no item to resolve, so it has no actions.
 - A moment is local: it is backed up with the settings, but does not follow you to the Pi or another phone.
 - There is no rename screen yet (`Moments.rename` exists and is tested).
@@ -67,4 +69,5 @@ Tags `item-actions` and `moments`, all `dewidebug`:
 ## Tests
 
 See the three rows in [tests/_index](../tests/_index.md): `ItemNotificationActionsTest`, `DownloadChooserTest`,
-`MomentsTest`, `MomentActionsTest`. Not covered: the Media3 buttons, the receiver, the tile and the list on screen.
+`MomentsTest`, `MomentActionsTest`, `PlaybackNotificationButtonsTest` (`:core:playback`: the playback notification offers
+Save this moment and Download and no queue actions; seen failing against the four-button shape). Not covered: the Media3 buttons, the receiver, the tile and the list on screen.
