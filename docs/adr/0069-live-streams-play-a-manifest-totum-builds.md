@@ -2,7 +2,7 @@
 title: Live streams play a manifest Totum builds from the live head
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 # 69. Live streams play a manifest Totum builds from the live head
@@ -81,6 +81,43 @@ has the same `ItemTuning` as music (`MusicPlaysPlain`): speed 1x, no skip-silenc
 skip-silence change made while it plays is for it alone and never replaces the saved talk choices (`setSpeed` already
 honoured that guard). No silent-tail ending either (it was already off for live). The play line also names a loopback
 manifest as "a live manifest Totum built" instead of "the torrent server", which it was mistaken for.
+
+## Amended 2026-12-11: a live manifest is a ladder, and starts where an ordinary video would
+
+Report 20261211T211930 (0.1.1070): a live item played at vp9 426x240 on a good link (network health GOOD) for nine
+seconds, then at 1080p60 once the cast to the TV and back had warmed ExoPlayer's bandwidth meter; the quality menu
+offered nothing. The resolver counted the whole manifest as one "🔴 Live" quality, so none of the quality rules (the
+remembered height, the network cap, the picture ceiling, the device's decode limits) reached it, and ExoPlayer's
+adaptive selection began from its cold bandwidth estimate, which is the lowest rendition.
+
+- **The ladder.** `StreamingData.videoQualities` builds one `VideoQuality` per height of the manifest's decodable video
+  formats (the same formats `LiveDash` put in the manifest), best first, a lower frame rate at the same height as
+  `lowerFrameRates`, labelled "🔴 1080p60". Every one has the manifest as its `videoUrl`, `fromManifest = true` and
+  no codec of its own (`manifestCodec` records the codec of the format Totum would prefer, used only for the device's
+  decode limits). A manifest with no known video formats (a YouTube HLS answer) stays the single "🔴 Live".
+- **One choice.** The launcher picks with the same `chosenQuality` it uses for every video: remembered height, network
+  cap, picture ceiling and `DecodeLimits`. The quality menu appears because there is now more than one option, a
+  hand pick goes through `selectQuality` (and is remembered), and the picture judge's and the weak-link step-downs
+  (`stepDown`) walk the same ladder.
+- **One seam into the player.** `PlaybackController.play` and `armNext` take `pinnedPicture: PictureRung?`
+  (`VideoQuality.pinnedPicture`, set only for a manifest rendition). It travels in the media item's extras
+  (`EXTRA_PICTURE_PIN`, like `EXTRA_AUDIO_ONLY`) and `PlaybackService` applies it on every item transition through
+  `PicturePinning`: minimum and maximum video height both that height and a maximum frame rate, so the player cannot
+  start low. An item with no pin clears the constraints, so a live pin never leaks into the next video.
+- **Why a hard pin, not an initial bitrate estimate.** The meter is built once for the service, so a per-item seed is
+  not possible; a fixed range is deterministic and testable. The cost, said plainly: while pinned, ExoPlayer does not
+  step down by itself on a weakening link. An ordinary video has always been the same (one fixed URL), and the
+  existing step-downs (the picture judge, the weak-link rung) lower the pin through the same seam. Relaxing the
+  minimum after the first seconds is possible if Dewi wants it; it is not built.
+- **Logs.** The stream line of a live item ends `[live manifest: chose=1080p60 because remembered=1080p …]` (the limits
+  in force, or "nothing limits it, so the tallest offered"), beside the usual `offered=` and `networkCap=` and
+  `deviceLimits=`; the service logs the pin it applied; and every change of video rendition on any item logs
+  `video switch from [..] to [..]` with the player's selection reason (initial, adaptive, manual), marked `live` for a
+  manifest.
+- **Cast.** Unchanged: the TV is still handed the whole manifest (`castLadder` has no merged rungs for a live item,
+  the live qualities carry no codec for the TV checks) and picks its own.
+- Not verified on a device: that the pin starts the real stream at the chosen rendition, and that a manifest offering
+  two frame rates at one height starts at the faster.
 
 ## Amended 2026-11-06: the tag follows the stream
 

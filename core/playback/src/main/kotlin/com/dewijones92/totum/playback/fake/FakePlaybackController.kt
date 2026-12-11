@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.Listening
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SkipSegment
 import com.dewijones92.totum.playback.CastVolume
@@ -214,6 +215,12 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
     public var lastVideoLadder: List<VideoRung> = emptyList()
         private set
 
+    public var lastPinnedPicture: PictureRung? = null
+        private set
+
+    public var armedPinnedPicture: PictureRung? = null
+        private set
+
     override fun play(
         item: MediaItem,
         kind: MediaKind,
@@ -224,8 +231,10 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         startPositionMs: Long,
         audioOnly: Boolean,
         videoLadder: List<VideoRung>,
+        pinnedPicture: PictureRung?,
     ) {
         lastVideoLadder = videoLadder
+        lastPinnedPicture = pinnedPicture
         played += item.id.value
         if (adoptable?.id == item.id) adopted += item.id.value
         adoptable = null
@@ -376,7 +385,9 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         audioUrl: HttpUrl?,
         subtitles: List<SubtitleTrack>,
         audioOnly: Boolean,
+        pinnedPicture: PictureRung?,
     ) {
+        armedPinnedPicture = pinnedPicture
         armedItem = item
         armedLocalPath = localPath
         armedAudioUrl = audioUrl

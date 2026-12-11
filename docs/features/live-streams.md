@@ -3,10 +3,19 @@ title: Live streams
 kind: feature
 area: playback
 status: built 2026-11-06 (pushed; registry, live check, refresher and persistence tests written; parser, wait-schedule and watcher tests still owed; not seen on a device)
-updated: 2026-11-20
+updated: 2026-12-11
 ---
 
 # Live streams
+
+## Quality on a live item (2026-12-11, ADR 69 amended)
+
+A live item's manifest is a ladder: the quality menu lists its renditions ("🔴 1080p60", "🔴 720p60", …), the start picks
+one by the same rule as any video (remembered height, network cap, picture ceiling, device decode limits) and pins it in
+the player's track selection, and a hand pick or a step-down pins another. Report 20261211T211930: it used to start at
+240p on a good link. Logs: the stream line's `[live manifest: chose=… because …]`, the service's `picture selection`
+line, and `live video switch from [..] to [..]` with the player's reason. Not seen on a device. Open: a pinned picture
+does not step down by itself on a weakening link (the judges do it); there is no "Auto" entry in the menu for any video.
 
 > **Status correction (2026-11-14).** The status said "starts-soon wait and tag everywhere unpushed, tests owed". Both commits are on
 > `origin/main` (`a8522f5f` the starts-soon wait, `0f08709a` the registry and refresher, `270f0998` persistence; `git branch -r

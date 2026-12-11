@@ -40,8 +40,14 @@ public data class VideoQuality(
     val alternates: List<VideoQuality> = emptyList(),
     val fps: Int? = null,
     val lowerFrameRates: List<VideoQuality> = emptyList(),
+    val fromManifest: Boolean = false,
+    val manifestCodec: String? = null,
 ) {
     val rung: PictureRung get() = PictureRung(height, fps)
+
+    val decodedAs: String? get() = codec ?: manifestCodec
+
+    val pinnedPicture: PictureRung? get() = rung.takeIf { fromManifest }
 
     val frameRateRungs: List<VideoQuality> get() = listOf(this) + lowerFrameRates
 

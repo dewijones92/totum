@@ -5,6 +5,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.audioLanguagePreference
 import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.domain.PictureRung
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
@@ -388,8 +389,10 @@ internal fun StreamingData.videoQualities(
     support: VideoCodecSupport = VideoCodecSupport.Permissive,
 ): List<VideoQuality> {
     liveManifestUrl?.let { live ->
-        val height = bestOfferedHeight ?: LIVE_LABEL_HEIGHT
-        return listOf(VideoQuality(LIVE_ID, "🔴 Live", height, live, audioUrl = null))
+        return liveRenditions(live, support).ifEmpty {
+            val height = bestOfferedHeight ?: LIVE_LABEL_HEIGHT
+            listOf(VideoQuality(LIVE_ID, "🔴 Live", height, live, audioUrl = null))
+        }
     }
     val audio = bestAudioFormat(wanted)
     val byAudio = audioLanguagePreference(wanted)
@@ -440,6 +443,37 @@ internal fun StreamingData.videoQualities(
             }
         }
         .sortedByDescending { it.height }
+}
+
+private fun StreamingData.liveRenditions(manifest: HttpUrl, support: VideoCodecSupport): List<VideoQuality> {
+    val order = compareBy<PlayableFormat> { support.preference(it.videoCodec, it.width, it.height) }
+        .thenByDescending { it.bitrate ?: 0 }
+    return directlyPlayable
+        .filter { it.height != null && it.mimeType?.startsWith("video/") == true }
+        .filter { support.canDecode(it.videoCodec, it.width, it.height) }
+        .groupBy { it.height!! }
+        .map { (height, atHeight) ->
+            val perFrameRate = atHeight.groupBy { it.fps }
+                .toSortedMap(compareByDescending { it ?: 0 })
+                .values
+                .map { sameRate -> liveRendition(manifest, height, sameRate.sortedWith(order).first()) }
+            perFrameRate.first().copy(lowerFrameRates = perFrameRate.drop(1))
+        }
+        .sortedByDescending { it.height }
+}
+
+private fun liveRendition(manifest: HttpUrl, height: Int, format: PlayableFormat): VideoQuality {
+    val rung = PictureRung(height, format.fps?.takeIf { it > 0 })
+    return VideoQuality(
+        id = "$height",
+        label = "🔴 ${rung.text}",
+        height = height,
+        videoUrl = manifest,
+        audioUrl = null,
+        fps = rung.fps,
+        fromManifest = true,
+        manifestCodec = format.videoCodec,
+    )
 }
 
 /** Whether this format carries audio at all: an audio-only track, or a muxed stream. */

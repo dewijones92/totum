@@ -171,10 +171,19 @@ public class PlaybackService : MediaSessionService() {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val audioOnly = mediaItem?.requestMetadata?.extras?.getBoolean(EXTRA_AUDIO_ONLY) == true
                     hiddenPicture.itemChanged()
+                    val pin = PicturePinning.decode(mediaItem?.requestMetadata?.extras?.getString(EXTRA_PICTURE_PIN))
+                    player.trackSelectionParameters = PicturePinning
+                        .applyTo(player.trackSelectionParameters.buildUpon(), pin.takeUnless { audioOnly })
+                        .build()
                     VideoTrackSwitch.set(player, audioOnly)
                     Diag.log(
                         "playback",
                         "${mediaItem?.mediaId}: video track ${if (audioOnly) "disabled" else "enabled"}"
+                    )
+                    Diag.log(
+                        "playback",
+                        "dewidebug ${mediaItem?.mediaId}: picture selection [asked pin=${pin?.text ?: "none"} " +
+                            "audioOnly=$audioOnly] ${PicturePinning.describe(pin.takeUnless { audioOnly })}",
                     )
                     Diag.log("playback", "service now on ${mediaItem?.mediaId ?: "nothing"} (reason $reason)")
                     cachedPreloader?.releaseIfPlaying(mediaItem)
@@ -1027,6 +1036,7 @@ internal const val EXTRA_SKIP_SILENCE: String = "com.dewijones92.totum.SKIP_SILE
 
 internal const val EXTRA_START_MS: String = "com.dewijones92.totum.START_MS"
 internal const val EXTRA_AUDIO_ONLY: String = "com.dewijones92.totum.AUDIO_ONLY"
+internal const val EXTRA_PICTURE_PIN: String = "com.dewijones92.totum.PICTURE_PIN"
 
 private const val MICROS_PER_MILLI = 1_000L
 
