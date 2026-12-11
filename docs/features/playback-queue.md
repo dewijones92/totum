@@ -75,6 +75,44 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
   `PreferenceBackupTest` (`:app`), `TargetDeckPlacementTest` (`:cli`), `PlacementChoiceTest`, `PlayPlacementPreferenceTest`
   (instrumented).
 
+## Put in order (2026-12-11, [ADR 233](../adr/0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md))
+
+Dewi, 11 Dec 2026 (top priority): *"each morning I download a load of episodes from YouTube into my queue but they're not in
+the right order. I want to specify: that item is position number one, that is position number two, that is three … easily
+assign first, second, third, fourth without dragging … use sensible decisions"*. The choices are Claude's, from "sensible
+decisions", and none was put to Dewi.
+
+- **How:** the Queue header's **🔢 Put in order** (offered when the list has two or more items) starts a numbering mode. Tap a
+  row and it gets the next number, a badge over its artwork; tap a numbered row and its number goes and the later ones move
+  down. A bar under the header says "🔢 3 in order" and that tapping a row to play it is paused, with **Done**, **Clear** and
+  **Cancel** (Back is Cancel; Done waits for at least one number). A row's ⋮ menu offers **🔢 Put in order from here**, which
+  starts the mode with that row as 1. A bulk selection in progress is cleared when the mode starts; the drag grips are hidden
+  while it is on.
+- **Where the numbered rows go:** straight after the queue's place (the playing item; after a peek or a removal, the
+  remembered place; with neither, the very top), in number order. The playing item is never moved, so it keeps playing; you may
+  number it (it stays and the rest follow it). Everything not numbered keeps its relative order behind them. A numbered item
+  taken out of a group splits the run, as a drag does. The play-next chain starts again, so a Play next afterwards goes straight
+  after the playing item, before the numbered rows. One diff save writes it ([ADR 226](../adr/0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md)).
+- **Undo:** the snackbar says "🔢 N put in order at the front of the queue" with Undo (the one `SnackbarOffers`, ADR 128).
+  On the phone it restores the exact previous snapshot and is refused, with a message, once the queue has changed; on a device
+  the phone sends `RESTORE_ORDER` with the ids it held before.
+- **Every queue view:** the phone's list (filters, the offline chip and collapsed groups included: the numbering is by item)
+  and a device's list (any target: speaker, TV, Chromecast, DLNA, AirPlay, Kodi, Jellyfin app, browser) share `OrderPicks`,
+  the bar, the badge and the header button. A device is sent `PLACE_IN_ORDER` and its deck applies the same
+  `placingInOrder`; the Pi must be on this build for that. The player's Up next does not offer it.
+- **There is no sort mode to leave:** the queue's sort is a one-off reorder with an Undo ([ADR 66](../adr/0066-one-sort-and-filter-menu-everywhere.md)),
+  so Done has nothing to switch to "manual order".
+- **Logged:** `dewidebug put in order on <queue>: placed N of M numbered, after the playing item <id> | after the remembered
+  place <id> | at the top [newFirst= oldPositions= left= size= cursor=]`, a `cancelled (<why>) with N numbered` line, and a line
+  for each tap, start, Clear, send and undo.
+- **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. Numbering the morning's
+  downloads from the tail of the queue shifts the position of every row between the place and the furthest numbered row, so the
+  save is up to one position-only update per row of the whole queue in one transaction, the same cost as a Play next near the
+  front (`docs/todos/sparse-queue-positions.md`); it was not timed on a device. Numbering itself is a list of ids, and a row's
+  number is one lookup in a list as long as the numbers given.
+- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
+  `PutInOrderTest` (instrumented, compiled by the gate, not run by the builder).
+
 ## Gapless hand-over
 
 Since 2026-10-07 ([ADR 20](../adr/0020-gapless-queue-the-player-holds-the-next-item.md)): in an item's last
