@@ -2,7 +2,7 @@
 title: Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
 kind: adr
 status: accepted
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 226. Download files are named from a digest, the queue saves only what changed, and a cancel survives a restore and holds in Trip mode
@@ -168,6 +168,16 @@ updated: 2026-12-09
   was:<true>`, `a sound copy that landed from a request for the picture reads as sound expected:<true> but was:<false>` and, for
   the old-file test, the written row had no `landedAudioOnly` key (the test asserts the key is there before removing it); the
   unfinished-row test passes before and after by design (it guards the key not being written).
+
+### 8. `load()` reads the table under the write lock (pack H, 11 Dec 2026)
+
+- Found by the end-of-batch review: `load()` read `dao.all()` and only then took the write lock to set the mirror, and
+  `BackupService` calls it at runtime. A save that landed between the two left the mirror older than the table, so the next
+  diff deleted rows it believed were stored and inserted ones that already were.
+- Seen red: with a save landing between the read and the assignment, the table after the next save was `[q1]` where
+  `[q0, q1, q2]` was expected (`RoomQueueStoreTest`, through a `FakeQueueDao.afterRead` hook).
+- Now the read and the assignment are one step inside `writing.withLock`, so a save waits for the read and the mirror is what the
+  table held when the lock was released. Logged: `dewidebug queue read under the write lock: N rows, now the copy this store diffs against`.
 
 ## Consequences
 

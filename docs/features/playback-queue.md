@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Playback queue
@@ -444,6 +444,10 @@ Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendmen
 - **Tests:** `QueueSavesOnlyWhatChangedTest` (`:core:database`): row counts above, and 40 seeds of 60 random edits
   (insert, remove, move, replace, shuffle, duplicate, clear, append) each compared with the table a whole-queue write
   produces, plus a failed-write recovery test.
+- **`load()` reads the table under the write lock (ADR 226 section 8, 11 Dec 2026).** `BackupService` calls `load()` at runtime,
+  and a save landing between its read and the mirror's assignment left the mirror stale, so the next diff lost or duplicated rows.
+  Logged: `queue read under the write lock: N rows, now the copy this store diffs against`. Test: `RoomQueueStoreTest` (a save
+  that lands between the read and the assignment).
 
 ## Up next says what will be passed over (2026-11-27)
 
