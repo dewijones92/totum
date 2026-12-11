@@ -24,6 +24,8 @@ import com.dewijones92.totum.innertube.player.NetworkUnreachable
 import com.dewijones92.totum.innertube.player.PlayerDetails
 import com.dewijones92.totum.innertube.player.UpcomingLive
 import com.dewijones92.totum.innertube.player.chaptersFromDescription
+import com.dewijones92.totum.video.ThrottledRoutes.Route.EXTRACTION
+import com.dewijones92.totum.video.ThrottledRoutes.Route.SABR
 import com.dewijones92.totum.ytdlp.ExtractionResult
 import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.YtDlpEngine
@@ -47,7 +49,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 // One method per resolve strategy plus their small helpers; the count tracks how many ways
 // there are to get a stream, which is the domain rather than any complexity.
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class VideoResolver(
     private val engine: YtDlpEngine,
     private val skipSegments: SkipSegmentSource,
@@ -267,8 +269,9 @@ class VideoResolver(
     ): Resolved? {
         val videoId = watchUrl.youTubeVideoId()
         val blocked = videoId?.let(routes::blocked).orEmpty()
-        val cachedRouteBlocked = videoId?.let(routes::servedRoute)?.let { it in blocked } ?: false
-        fresh(watchUrl)?.takeIf { (titleKnown || it.item.titleIsKnown) && !cachedRouteBlocked }?.let { hit ->
+        fresh(watchUrl)?.takeIf {
+            (titleKnown || it.item.titleIsKnown) && !routes.holdsBlocked(videoId, blocked)
+        }?.let { hit ->
             // Kept, not consumed. It used to be cleared on first use, which was right when an
             // extraction cost ~1.7s and the cache existed only to hand a prefetched result to
             // the next play. With a JS runtime an extraction costs 10-14s on a real phone, so
@@ -283,12 +286,7 @@ class VideoResolver(
             )
             return hit
         }
-        if (ThrottledRoutes.Route.EXTRACTION !in blocked) {
-            fromStore(watchUrl, asked)?.takeIf { titleKnown || it.item.titleIsKnown }?.let {
-                videoId?.let { id -> routes.served(id, ThrottledRoutes.Route.EXTRACTION, it.streamUrls()) }
-                return it
-            }
-        }
+        storedAnswer(watchUrl, asked, titleKnown, blocked)?.let { return routes.servedBy(videoId, EXTRACTION, it) }
         val startedAt = now()
         val id = watchUrl.youTubeVideoId() ?: watchUrl.value.takeLast(ID_CHARS)
         if (!network.isOnline() && !network.waitFor(id, asked, "the phone is offline")) {
@@ -299,10 +297,7 @@ class VideoResolver(
             )
             return null
         }
-        overSabr(watchUrl, sourceId, asked, startedAt)?.let {
-            videoId?.let { id -> routes.served(id, ThrottledRoutes.Route.SABR, it.streamUrls()) }
-            return it
-        }
+        overSabr(watchUrl, sourceId, asked, startedAt)?.let { return routes.servedBy(videoId, SABR, it) }
         // Signed in, the account answers first (ADR 50). Otherwise extraction, with the anonymous player
         // response only as a fallback. Asking YouTube first was
         // tried and reverted on the evidence of report 0.1.312, which measured it on a real
@@ -318,65 +313,37 @@ class VideoResolver(
         // kept and still earns its place — [fromDirectStreams] is what finally made
         // age-restricted videos play, via the recovery path below.
         val request = PlayerRequest(videoId.orEmpty(), sourceId, watchUrl, asked, startedAt)
-        if (blocked.isNotEmpty()) {
-            Diag.log(
-                "resolve",
-                "dewidebug ${request.id} ($asked): routes not asked again for this item: " +
-                    "${blocked.joinToString { it.label }} [${routes.why(request.id)}]",
-            )
-        }
-        val signedIn = if (ThrottledRoutes.Route.SIGNED_IN in blocked) {
-            null
-        } else {
-            try {
+        val ways = ThrottledRoutes.Ways(
+            signedIn = { signedInWithRetry(request, titleKnown) },
+            extraction = { byExtraction(watchUrl, sourceId, asked, startedAt) },
+            rescue = { resolveAsRescue(watchUrl, sourceId) },
+            sabrStalled = { stalledOverSabr(request.id) },
+        )
+        return routes.choose(request.id, asked, blocked, ways)
+    }
+
+    private suspend fun storedAnswer(
+        watchUrl: HttpUrl,
+        asked: String,
+        titleKnown: Boolean,
+        blocked: Set<ThrottledRoutes.Route>,
+    ): Resolved? {
+        if (EXTRACTION in blocked) return null
+        return fromStore(watchUrl, asked)?.takeIf { titleKnown || it.item.titleIsKnown }
+    }
+
+    private suspend fun signedInWithRetry(request: PlayerRequest, titleKnown: Boolean): ThrottledRoutes.SignedIn =
+        try {
+            ThrottledRoutes.SignedIn.Answer(bySignedInFirst(request, titleKnown))
+        } catch (unreachable: NetworkUnreachable) {
+            val retry = network.askAgain(request.id, request.asked, unreachable) {
                 bySignedInFirst(request, titleKnown)
-            } catch (unreachable: NetworkUnreachable) {
-                val retry = network.askAgain(request.id, asked, unreachable) { bySignedInFirst(request, titleKnown) }
-                when (retry) {
-                    is ResolveNetwork.Retry.GaveUp -> return null
-                    is ResolveNetwork.Retry.Answer -> retry.value
-                }
+            }
+            when (retry) {
+                is ResolveNetwork.Retry.GaveUp -> ThrottledRoutes.SignedIn.GaveUp
+                is ResolveNetwork.Retry.Answer -> ThrottledRoutes.SignedIn.Answer(retry.value)
             }
         }
-        val afterThrottle = blocked.isNotEmpty()
-        if (signedIn != null) return chose(request, ThrottledRoutes.Route.SIGNED_IN, signedIn, afterThrottle)
-        if (ThrottledRoutes.Route.EXTRACTION in blocked) return afterEveryUrlRouteIsThrottled(request)
-        return byExtraction(watchUrl, sourceId, asked, startedAt)
-            ?.let { chose(request, ThrottledRoutes.Route.EXTRACTION, it, afterThrottle) }
-    }
-
-    private fun chose(
-        request: PlayerRequest,
-        route: ThrottledRoutes.Route,
-        resolved: Resolved,
-        afterThrottle: Boolean,
-    ): Resolved {
-        if (request.id.isNotEmpty()) routes.served(request.id, route, resolved.streamUrls())
-        if (afterThrottle) {
-            Vitals.add("resolve.afterThrottle.${route.name.lowercase()}")
-            Diag.log(
-                "resolve",
-                "dewidebug ${request.id} (${request.asked}): route chosen after a throttle: ${route.label}, " +
-                    "because ${routes.why(request.id)}",
-            )
-        }
-        return resolved
-    }
-
-    private suspend fun afterEveryUrlRouteIsThrottled(request: PlayerRequest): Resolved? {
-        val rescued = resolveAsRescue(request.watchUrl, request.sourceId)
-        if (rescued != null) {
-            return chose(request, ThrottledRoutes.Route.SABR, rescued, afterThrottle = true)
-        }
-        Vitals.add("resolve.afterThrottle.gaveUp")
-        Diag.warn(
-            "resolve",
-            "dewidebug ${request.id} (${request.asked}): giving up on this item for now: ${routes.why(request.id)}; " +
-                "SABR ${if (stalledOverSabr(request.id)) "stalled on it earlier this session" else "could not serve it"}; " +
-                "a throttled route is tried again after ${ThrottledRoutes.REMEMBER_MS / MILLIS_PER_MINUTE} minutes",
-        )
-        return null
-    }
 
     private suspend fun bySignedInFirst(request: PlayerRequest, titleKnown: Boolean): Resolved? {
         val id = request.id.takeIf { it.isNotEmpty() } ?: return null

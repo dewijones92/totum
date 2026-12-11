@@ -29,10 +29,78 @@ internal class ThrottledRoutes(
         served[videoId] = Served(route, urls.map(ThrottleLedger::keyOf).toSet())
     }
 
+    fun servedBy(videoId: String?, route: Route, resolved: VideoResolver.Resolved): VideoResolver.Resolved {
+        if (!videoId.isNullOrEmpty()) served(videoId, route, resolved.streamUrls())
+        return resolved
+    }
+
     @Synchronized
-    fun servedRoute(videoId: String): Route? {
+    fun holdsBlocked(videoId: String?, blocked: Set<Route>): Boolean {
+        if (videoId == null || blocked.isEmpty()) return false
         absorb()
-        return served[videoId]?.route
+        return served[videoId]?.route in blocked
+    }
+
+    sealed interface SignedIn {
+        data class Answer(val resolved: VideoResolver.Resolved?) : SignedIn
+
+        data object GaveUp : SignedIn
+    }
+
+    class Ways(
+        val signedIn: suspend () -> SignedIn,
+        val extraction: suspend () -> VideoResolver.Resolved?,
+        val rescue: suspend () -> VideoResolver.Resolved?,
+        val sabrStalled: () -> Boolean,
+    )
+
+    suspend fun choose(id: String, asked: String, blocked: Set<Route>, ways: Ways): VideoResolver.Resolved? {
+        val afterThrottle = blocked.isNotEmpty()
+        if (afterThrottle) {
+            Diag.log(
+                "resolve",
+                "dewidebug $id ($asked): routes not asked again for this item: " +
+                    "${blocked.joinToString { it.label }} [${why(id)}]",
+            )
+        }
+        if (Route.SIGNED_IN !in blocked) {
+            val signedIn = ways.signedIn()
+            if (signedIn is SignedIn.GaveUp) return null
+            val answer = (signedIn as SignedIn.Answer).resolved
+            if (answer != null) return chose(id, asked, Route.SIGNED_IN, answer, afterThrottle)
+        }
+        if (Route.EXTRACTION in blocked) return afterEveryUrlRoute(id, asked, ways)
+        return ways.extraction()?.let { chose(id, asked, Route.EXTRACTION, it, afterThrottle) }
+    }
+
+    private fun chose(
+        id: String,
+        asked: String,
+        route: Route,
+        resolved: VideoResolver.Resolved,
+        afterThrottle: Boolean,
+    ): VideoResolver.Resolved {
+        servedBy(id, route, resolved)
+        if (afterThrottle) {
+            Vitals.add("resolve.afterThrottle.${route.name.lowercase()}")
+            Diag.log(
+                "resolve",
+                "dewidebug $id ($asked): route chosen after a throttle: ${route.label}, because ${why(id)}",
+            )
+        }
+        return resolved
+    }
+
+    private suspend fun afterEveryUrlRoute(id: String, asked: String, ways: Ways): VideoResolver.Resolved? {
+        ways.rescue()?.let { return chose(id, asked, Route.SABR, it, afterThrottle = true) }
+        Vitals.add("resolve.afterThrottle.gaveUp")
+        val sabr = if (ways.sabrStalled()) "stalled on it earlier this session" else "could not serve it"
+        Diag.warn(
+            "resolve",
+            "dewidebug $id ($asked): giving up on this item for now: ${why(id)}; SABR $sabr; " +
+                "a throttled route is tried again after ${REMEMBER_MS / MS_PER_MINUTE} minutes",
+        )
+        return null
     }
 
     @Synchronized

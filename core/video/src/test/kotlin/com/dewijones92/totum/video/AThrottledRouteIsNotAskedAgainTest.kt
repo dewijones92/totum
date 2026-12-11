@@ -109,7 +109,10 @@ class AThrottledRouteIsNotAskedAgainTest {
         runTest {
             val resolver = resolver()
             val first = resolver.resolve(url, source, asked = "play")
-            assertTrue("the control: it starts on the signed-in TV client", "c=TVHTML5" in first?.audioOnlyUrl?.value.orEmpty())
+            assertTrue(
+                "the control: it starts on the signed-in TV client",
+                "c=TVHTML5" in first?.audioOnlyUrl?.value.orEmpty(),
+            )
 
             ledger.report(tvAudio(VIDEO), 40_000)
             resolver.forget(url)
@@ -135,7 +138,11 @@ class AThrottledRouteIsNotAskedAgainTest {
 
         val third = resolver.resolve(url, source, asked = "stall rescue")
 
-        assertEquals("both URL routes throttled, so the capped but free-flowing SABR route", FROM_SABR, third?.item?.title)
+        assertEquals(
+            "both URL routes throttled, so the capped but free-flowing SABR route",
+            FROM_SABR,
+            third?.item?.title,
+        )
         assertEquals("the extraction was not repeated either", listOf(VIDEO), extractions)
     }
 
@@ -182,7 +189,10 @@ class AThrottledRouteIsNotAskedAgainTest {
         val again = resolver.resolve(url, source, asked = "stall rescue")
 
         assertNotNull(again)
-        assertTrue("a slow link says nothing about the TV client", "c=TVHTML5" in again?.audioOnlyUrl?.value.orEmpty())
+        assertTrue(
+            "a slow link says nothing about the TV client",
+            "c=TVHTML5" in again?.audioOnlyUrl?.value.orEmpty(),
+        )
         assertEquals(listOf(VIDEO, VIDEO), signedInAsks)
     }
 
@@ -196,18 +206,23 @@ class AThrottledRouteIsNotAskedAgainTest {
 
         val later = resolver.resolve(url, source, asked = "play")
 
-        assertTrue("a throttle is about now, not for ever", "c=TVHTML5" in later?.audioOnlyUrl?.value.orEmpty())
+        assertTrue(
+            "a throttle is about now, not for ever",
+            "c=TVHTML5" in later?.audioOnlyUrl?.value.orEmpty(),
+        )
     }
 
-    private fun tvVideo(id: String) = "https://rr1.test/videoplayback?id=$id-v&expire=1900000000&c=TVHTML5&itag=137&n=solved"
+    private fun tvVideo(id: String) = "$TV?id=$id-v&expire=1900000000&c=TVHTML5&itag=137&n=solved"
 
-    private fun tvAudio(id: String) = "https://rr1.test/videoplayback?id=$id-a&expire=1900000000&c=TVHTML5&itag=140&n=solved"
+    private fun tvAudio(id: String) = "$TV?id=$id-a&expire=1900000000&c=TVHTML5&itag=140&n=solved"
 
-    private fun extracted(id: String) = "https://rr2.test/videoplayback?id=$id-x&expire=1900000100&c=WEB_EMBEDDED_PLAYER&n=solved"
+    private fun extracted(id: String) = "$WEB?id=$id-x&expire=1900000100&c=WEB_EMBEDDED_PLAYER&n=solved"
 
     private companion object {
         const val VIDEO = "dQw4w9WgXcQ"
         const val OTHER = "9bZkp7q19f0"
+        const val TV = "https://rr1.test/videoplayback"
+        const val WEB = "https://rr2.test/videoplayback"
         const val FROM_SABR = "from sabr"
         const val FROM_EXTRACTION = "from extraction"
     }
