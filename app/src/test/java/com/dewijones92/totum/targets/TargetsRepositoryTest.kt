@@ -1093,6 +1093,53 @@ class TargetsRepositoryTest {
     }
 
     @Test
+    fun `a play whose answer was lost, of an item the Pi already held, is accepted when the Pi is playing it`() =
+        runTest {
+            api.queueAnswer = HomeAnswer.No("❌ The home server didn't answer")
+            api.answer = started(true, null, "a")
+
+            val end = repository.redirect(
+                Redirected("lg-tv", "LG TV", listOf(item("a")), QueueMode.PLAY, null, null, heldBefore = setOf("a")),
+            )
+
+            assertEquals(OperationEnd.Done(1), end)
+            assertTrue("the Pi is playing it, so the phone must not also play it", playedHere.isEmpty())
+            assertTrue("and nothing is taken off it", api.controlled.isEmpty())
+        }
+
+    @Test
+    fun `a replace whose answer was lost is accepted when the Pi's current item is one it was asked for`() = runTest {
+        api.queueAnswer = HomeAnswer.No("❌ The home server didn't answer")
+        api.answer = started(true, null, "a", "b")
+
+        val end = repository.redirect(
+            Redirected(
+                "lg-tv",
+                "LG TV",
+                listOf(item("a"), item("b")),
+                QueueMode.REPLACE,
+                null,
+                null,
+                heldBefore = setOf("a", "b"),
+            ),
+        )
+
+        assertEquals(OperationEnd.Done(2), end)
+        assertTrue(playedHere.isEmpty())
+    }
+
+    @Test
+    fun `a play whose answer was lost is not accepted because the Pi plays some other item`() = runTest {
+        api.queueAnswer = HomeAnswer.No("❌ The home server didn't answer")
+        api.answer = started(true, null, "z", "a")
+
+        repository.redirect(playOn("a"))
+
+        assertEquals(listOf(Replayed(listOf("a"), QueueMode.PLAY)), playedHere)
+        assertEquals(listOf("a"), api.controlled.single().second.itemIds)
+    }
+
+    @Test
     fun `a clear refusal is played here with nothing to take off`() = runTest {
         api.queueAnswer = HomeAnswer.No("❌ Nothing in that was playable on LG TV", 422)
 

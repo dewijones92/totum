@@ -416,6 +416,11 @@ The adapter that answers HA's `:8099` URLs by asking these targets has been live
   the add is accepted when the Pi holds what this send added, and only those items are removed on a fall back
   (`TargetsRepositoryTest`). A read that failed no longer counts as a fresh read (`lastReadAtMs` is stamped on success only;
   `RemoteSessionBridgeTest`).
+- **2026-12-11 (pack H):** for a Play or a Replace the read-back accepts the Pi when its CURRENT entry is one of the items
+  asked for and it is starting or playing, whether or not it held them before (every asked item already held used to leave
+  "added by this send" empty, so a Pi that had taken the Play was never accepted and the phone played it too); a Pi that
+  plays some other item is not accepted. An add keeps the narrow rule (an item this send added is queued). Logged as
+  `read-back of a lost answer to <mode> [asked heldBefore addedByThisSend current starting playing]: taken | not taken`.
 - `SteppedPower.ensureAwake` does not take "still answering" as awake during the 10 s after a switch-off, and a lost
   connection no longer overrides a wake in progress (`SteppedPowerSwitchOffTest`, `SteppedPowerLostDuringWakeTest`).
 - `TargetPlayLog` forgets an item a device played to its end, so playing it again is journaled (`TargetPlayTrackerTest`).

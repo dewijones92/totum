@@ -464,8 +464,22 @@ class TargetsRepository(
         val asked = play.items.mapTo(HashSet()) { it.item.id.value }
         val addedByThisSend = asked - play.heldBefore
         val holds = seen?.entries?.any { it.item.itemId in addedByThisSend } == true
-        val needsToBeWorking = play.mode == QueueMode.PLAY || play.mode == QueueMode.REPLACE
-        val taken = seen?.takeIf { holds && (!needsToBeWorking || it.isWorkingOnIt()) }
+        val starts = play.mode == QueueMode.PLAY || play.mode == QueueMode.REPLACE
+        val currentId = seen?.entries?.getOrNull(seen.at)?.item?.itemId
+        val taken = seen?.takeIf { if (starts) currentId in asked && it.isWorkingOnIt() else holds }
+        val rule = if (starts) {
+            "its current item is one that was asked for and it is working on it"
+        } else {
+            "an item this send added is queued"
+        }
+        Diag.log(
+            "targets",
+            "dewidebug ${play.label} read-back of a lost answer to ${play.mode} [asked=${asked.size} " +
+                "heldBefore=${play.heldBefore.size} addedByThisSend=${addedByThisSend.size} " +
+                "read=${if (read is HomeAnswer.Ok) "answered" else "no answer"} seen=${seen != null} " +
+                "current=$currentId starting=${seen?.starting} playing=${seen?.playing}]: " +
+                "${if (taken != null) "taken" else "not taken"}, the rule is that $rule",
+        )
         if (taken != null) {
             Diag.log(
                 "targets",

@@ -38,6 +38,7 @@ device or the Pi.
 | Gapless arm refused after a recovery replay; arm kept after a newer choice | `:app` `GaplessQueueTest` (2) | `the crossover to b was refused though no newer choice was made` / `the arm was put in line behind a newer choice` |
 | A play-all starts whatever sits at its old index | `:app` `PlayAllStartsTheChosenItemTest` | `the index chosen before the shift played another item expected:<[c]> but was:<[x]>` |
 | A send with a lost answer strips what the target held | `:app` `TargetsRepositoryTest` (2) | `expected:<[a]> but was:<[x, a]>`; `expected:<Done(count=2...)> but was:<Failed(...)>` |
+| A Play or Replace whose answer was lost is accepted when the Pi's current item is one asked for and it is working on it, held before or not (pack H, 11 Dec 2026) | `:app` `TargetsRepositoryTest` (3 new) | `expected:<Done(count=1, ...)> but was:<Failed(why=... Playing on this phone instead.)>` (heldBefore = the asked item); the same for a Replace of two held items; and, against the old rule, a Pi playing some other item `z` was accepted (`expected:<[Replayed(items=[a], mode=PLAY)]> but was:<[]>`) |
 | A failed read counts as fresh | `:app` `RemoteSessionBridgeTest` | `a failed read was counted as fresh data expected:<FAILED> but was:<FRESH_ENOUGH>` |
 | An upgrade-to-video batch reports Done on the sound copies | `:app` `EpisodeBatchEndTest` | `the batch ended on the sound copies` |
 | A finished item played again is not journaled | `:core:data` `TargetPlayTrackerTest` | `the replay of a finished item was not journaled expected:<[a]> but was:<[]>` |
