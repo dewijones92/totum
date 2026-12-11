@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -171,6 +172,10 @@ fun MediaItemRow(
         },
     onStartDiscover: (() -> Unit)? =
         LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }?.let { start -> { start(item) } },
+    /** Queue-only: starts "put in order" with this row numbered 1. */
+    onPutInOrderFromHere: (() -> Unit)? = null,
+    /** Drawn over the artwork, for a state that belongs to the row (the queue's order number). */
+    thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val external = item.opensExternally
@@ -187,6 +192,7 @@ fun MediaItemRow(
         onPlayInsteadOfCurrent, playNext, addToQueue, onAddToPlaylist, onRemoveFromPlaylist, onRemoveFromQueue,
         peek, onStartRadio, onStartDiscover,
         downloadVideo, sheetDownload, sheetDeleteDownload, onGoToSource, onSetPlayed, onMoveToTop, onMoveToBottom,
+        onPutInOrderFromHere,
     ).isNotEmpty()
     val id = item.id.value
     val face = item.rowFace()
@@ -206,7 +212,7 @@ fun MediaItemRow(
             // than its artwork needed.
             .padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        ThumbnailWithProgress(item, face, playState)
+        ThumbnailWithProgress(item, face, playState, thumbnailOverlay)
         Spacer(Modifier.width(12.dp))
         TitleAndSubtitle(item, face, subtitleLines, pillar, playState, downloadState, followMark, Modifier.weight(1f))
         RowEnd(id, face.title, hasMenu, { showSheet = true }) {
@@ -238,6 +244,7 @@ fun MediaItemRow(
             played = playState.isPlayed,
             onDismiss = { showSheet = false },
             extras = sheetExtrasFor(item, onStartRadio, onStartDiscover),
+            onPutInOrderFromHere = onPutInOrderFromHere,
         )
     }
 }
@@ -285,7 +292,12 @@ private fun (() -> Unit)?.onlyWhenDownloaded(state: DownloadState): (() -> Unit)
 
 /** The artwork with a progress sliver beneath it, so "you are here" needs no words. */
 @Composable
-private fun ThumbnailWithProgress(item: MediaItem, face: ItemFace, playState: PlayState) {
+private fun ThumbnailWithProgress(
+    item: MediaItem,
+    face: ItemFace,
+    playState: PlayState,
+    overlay: (@Composable BoxScope.() -> Unit)?,
+) {
     val live = liveNow(item.id, item.contentKind)
     Column {
         Box {
@@ -297,6 +309,7 @@ private fun ThumbnailWithProgress(item: MediaItem, face: ItemFace, playState: Pl
                 blurred = face.blurThumbnail,
             )
             if (playState == PlayState.Unplayed) UnplayedDot(Modifier.align(Alignment.TopStart).padding(6.dp))
+            overlay?.invoke(this)
         }
         if (!live) PlayProgressSliver(playState, Modifier.width(THUMBNAIL_WIDTH))
     }

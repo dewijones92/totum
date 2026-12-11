@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.ui.common.EmptyState
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.rowFacts
 
@@ -46,12 +48,14 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     val state = states.firstOrNull { it.target.id == id }
     val colour = TargetColours.of(colours, id).asColour()
     val showsJump = state?.let(::remoteQueueShowsJump) == true
+    val picks = rememberOrderPicks(id)
     LaunchedEffect(id, state != null, showsJump) {
         Diag.log(
             "queue",
             "dewidebug the queue header on target $id shows the title " +
                 "[jump=$showsJump known=${state != null}]; sort, filter, shuffle, collapse, clear and " +
-                "send-to are not offered because the device's list takes only play, pause, jump and remove",
+                "send-to are not offered because the device's list takes only play, pause, jump, remove and " +
+                "put in order",
         )
     }
     if (state == null) {
@@ -68,8 +72,17 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     }
     val listState = rememberLazyListState()
     val jump = rememberJumpToPlayingOnTarget(listState, state)
+    val onOrderingDone = rememberRemoteOrderingDone(targets, picks, state, LocalSnackbarOffers.current)
+    LaunchedEffect(state.entries, picks.active) {
+        if (picks.active) picks.retainOnly(state.entries.mapTo(HashSet()) { it.item.itemId })
+    }
     Column(modifier = modifier.fillMaxWidth()) {
-        RemoteQueueHeader(onJump = jump.takeIf { showsJump })
+        RemoteQueueHeader(
+            onJump = jump.takeIf { showsJump },
+            onPutInOrder = { picks.begin(emptyList(), "the header button") }
+                .takeIf { state.entries.size > 1 && !picks.active },
+        )
+        if (picks.active) PutInOrderBar(picks, onOrderingDone)
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().testTag(REMOTE_LIST_TAG)) {
             item(key = "status") { RemoteStatus(targets, state, colour) }
             if (state.entries.isEmpty()) {
@@ -87,24 +100,37 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                     val previous = state.entries.getOrNull(index - 1)
                     val group = entry.groupId
                     if (group != null && group != previous?.groupId) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
-                        ) {
-                            Box(Modifier.size(GROUP_DOT).background(colour, CircleShape))
-                            Text(
-                                text = entry.groupTitle ?: group,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
+                        RemoteGroupHeader(entry.groupTitle ?: group, colour)
                     }
                     val playing = index == state.at
-                    RemoteRow(targets, state.target.id, index, entry, playing = playing, deckPlaying = state.playing)
+                    RemoteRow(
+                        targets,
+                        state.target.id,
+                        index,
+                        entry,
+                        playing = playing,
+                        deckPlaying = state.playing,
+                        picks = picks,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RemoteGroupHeader(title: String, colour: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
+    ) {
+        Box(Modifier.size(GROUP_DOT).background(colour, CircleShape))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 
@@ -135,8 +161,11 @@ private fun RemoteRow(
     entry: TargetEntry,
     playing: Boolean,
     deckPlaying: Boolean,
+    picks: OrderPicks,
 ) {
     val playable = entry.toQueueEntry()?.item ?: return
+    val numbering = picks.active
+    val itemId = entry.item.itemId
     Column {
         if (playing) {
             Text(
@@ -154,8 +183,13 @@ private fun RemoteRow(
                 ),
             pillar = playable.pillar,
             modifier = Modifier.testTag("$REMOTE_ROW_TAG-$index"),
+            thumbnailOverlay = picks.numberOf(itemId)?.let { n -> { OrderBadge(n) } },
+            onPutInOrderFromHere = { picks.begin(listOf(itemId), "the menu of row #$index") }
+                .takeUnless { numbering },
             onPlay = {
-                if (!playing) {
+                if (numbering) {
+                    picks.toggle(itemId)
+                } else if (!playing) {
                     targets.act(id, TargetControl(TargetAction.JUMP, index = index, itemId = entry.item.itemId))
                 } else if (!deckPlaying) {
                     targets.act(id, TargetControl(TargetAction.PLAY))

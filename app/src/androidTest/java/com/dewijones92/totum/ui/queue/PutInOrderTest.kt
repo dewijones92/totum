@@ -1,0 +1,183 @@
+package com.dewijones92.totum.ui.queue
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.targets.Target
+import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetControl
+import com.dewijones92.totum.data.targets.TargetEntry
+import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.TargetsAnswer
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.theme.TotumTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class PutInOrderTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun playable(id: String) = PlayableItem(
+        item = MediaItem(
+            id = MediaItemId(id),
+            sourceId = SourceId("s"),
+            title = "Item $id",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = HttpUrl.of("https://x.test/$id.mp3"),
+        ),
+        handle = PlayHandle.Podcast(),
+    )
+
+    private fun phoneQueue(): FakeAppContainer {
+        val container = FakeAppContainer()
+        container.playbackQueue.playAll(listOf(playable("now")))
+        container.playbackQueue.enqueueAll(listOf("a", "b", "c", "d").map(::playable))
+        return container
+    }
+
+    private fun FakeAppContainer.ids() = playbackQueue.state.value.entries.map { it.item.item.id.value }
+
+    private fun show(container: FakeAppContainer) {
+        compose.setContent { TotumTheme { QueueScreen(container) } }
+        compose.waitForIdle()
+    }
+
+    private fun tap(id: String) = compose.onNodeWithText("Item $id").performClick()
+
+    private fun startNumbering() {
+        compose.onNodeWithTag(PUT_IN_ORDER_TAG).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun tappingRowsNumbersThemInTheOrderTappedAndUntappingRenumbers() {
+        val container = phoneQueue()
+        show(container)
+        startNumbering()
+
+        tap("d")
+        tap("b")
+        tap("c")
+
+        compose.onNodeWithTag(orderBadgeTag(1)).assertIsDisplayed()
+        compose.onNodeWithTag(orderBadgeTag(3)).assertIsDisplayed()
+        compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
+            .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 3, 3))
+        assertEquals("numbering must not play", listOf("now", "a", "b", "c", "d"), container.ids())
+
+        tap("d")
+
+        compose.onNodeWithTag(orderBadgeTag(3)).assertDoesNotExist()
+        compose.onNodeWithTag(orderBadgeTag(2)).assertIsDisplayed()
+        compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
+            .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 2, 2))
+    }
+
+    @Test
+    fun doneOrdersTheQueueAfterWhatIsPlayingAndLeavesTheMode() {
+        val container = phoneQueue()
+        show(container)
+        startNumbering()
+        tap("d")
+        tap("b")
+
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("now", "d", "b", "a", "c"), container.ids())
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancelLeavesTheQueueAloneAndClearKeepsTheModeWithNoNumbers() {
+        val container = phoneQueue()
+        show(container)
+        startNumbering()
+        tap("c")
+        tap("a")
+
+        compose.onNodeWithTag(PUT_IN_ORDER_CLEAR_TAG).performClick()
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).assertIsNotEnabled()
+        tap("c")
+        compose.onNodeWithTag(PUT_IN_ORDER_CANCEL_TAG).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("now", "a", "b", "c", "d"), container.ids())
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
+    }
+
+    private class Pi(private val deck: TargetState) : TargetsApi {
+        val controls = mutableListOf<TargetControl>()
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck)))
+        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
+            HomeAnswer.No("unused")
+        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
+            controls += control
+            return HomeAnswer.Ok(deck)
+        }
+    }
+
+    private fun entry(id: String) = TargetEntry(
+        BackupItem(
+            id,
+            "feed",
+            "Item $id",
+            mediaUrl = "https://example.com/$id.mp3",
+            contentKind = "STANDARD",
+            playbackType = "AUDIO",
+        ),
+    )
+
+    @Test
+    fun onADeviceDoneSendsTheNumberedItemsInOrderToIt() {
+        val deck = TargetState(
+            Target("lg", "LG S65Q", TargetKind.SPEAKER),
+            entries = listOf("now", "a", "b", "c").map(::entry),
+            at = 0,
+        )
+        val pi = Pi(deck)
+        val container = FakeAppContainer(targetsApi = pi)
+        compose.setContent { TotumTheme { QueueScreen(container) } }
+        compose.waitUntil(WAIT_MS) { container.targets.options.value.size > 1 }
+        compose.onNodeWithText("🔈 LG S65Q").performClick()
+        compose.waitForIdle()
+        startNumbering()
+
+        tap("c")
+        tap("a")
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
+
+        val sent = pi.controls.single()
+        assertEquals(TargetAction.PLACE_IN_ORDER, sent.action)
+        assertEquals(listOf("c", "a"), sent.itemIds)
+    }
+
+    private companion object {
+        const val WAIT_MS = 10_000L
+    }
+}

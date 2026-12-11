@@ -75,6 +75,7 @@ import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalLongPressHeldElsewhere
+import com.dewijones92.totum.ui.common.LocalRowSelection
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.NoFilterMatches
@@ -134,12 +135,19 @@ internal fun PhoneQueue(container: AppContainer, modifier: Modifier = Modifier) 
     var collapsedGroups by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val groupIds = remember(entries) { entries.mapNotNullTo(linkedSetOf()) { it.group?.id } }
     val jump = rememberJumpToPlaying(listState, snapshot, collapsedGroups) { collapsedGroups = it }
+    val selection = rememberSelection("queue")
+    val ordering = rememberPhoneOrdering(queue, snackbar, scope, entries)
+    val picks = ordering.picks
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             QueueHeader(
                 entries.size,
                 onClear = onClear,
+                onPutInOrder = {
+                    selection.clear("put in order started")
+                    picks.begin(emptyList(), "the header button")
+                }.takeIf { entries.size > 1 && !picks.active },
                 listFilter = listFilter,
                 onShuffle = shuffleUpNextOrNull(container, snapshot.upNext, ask),
                 onShuffleGroups = shuffleGroupsOrNull(container, snapshot.upNext, ask),
@@ -152,6 +160,7 @@ internal fun PhoneQueue(container: AppContainer, modifier: Modifier = Modifier) 
                     SendToButton(container.sendToTarget, container.targets, snapshot.currentIndex in entries.indices)
                 },
             )
+            if (picks.active) PutInOrderBar(picks, ordering.onDone)
             if (entries.isEmpty()) {
                 EmptyQueue()
             } else {
@@ -165,6 +174,8 @@ internal fun PhoneQueue(container: AppContainer, modifier: Modifier = Modifier) 
                     onCollapsedChange = { collapsedGroups = it },
                     ask = ask,
                     sortWithUndo = sortWithUndo,
+                    selection = selection,
+                    orderPicks = picks,
                 )
                 val reorder = rememberQueueReorder(listState, queue, actions.dragSession) { snapshot }
                 FilterableQueue(
@@ -205,6 +216,8 @@ private fun rememberQueueActions(
     onCollapsedChange: (Set<String>) -> Unit,
     ask: ShuffleAsk,
     sortWithUndo: (MediaSort, String?) -> Unit,
+    selection: Selection,
+    orderPicks: OrderPicks,
 ): QueueActions {
     val dragSession = rememberQueueDragSession()
     val context = LocalContext.current
@@ -212,7 +225,6 @@ private fun rememberQueueActions(
     val groupChoices by container.groupDownloads.choices.collectAsStateWithLifecycle()
     val homeAhead by container.homeAhead.keep.collectAsStateWithLifecycle()
     val liveRadio by container.musicRadio.liveGroupId.collectAsStateWithLifecycle()
-    val selection = rememberSelection("queue")
     val startAgain = rememberStartGroupAgain(queue, snackbar, scope)
     val itemActions = LocalItemActions.current
     return QueueActions(
@@ -263,6 +275,7 @@ private fun rememberQueueActions(
         ),
         onDeleteDownload = { id -> scope.launch { container.downloadManager.deleteSoon(id) } },
         selection = selection,
+        orderPicks = orderPicks,
         onStartGroupAgain = startAgain,
         groupIdsOf = { id -> queue.idsIn(id) },
         onShareGroup = itemActions?.let { actions -> { id -> shareGroup(actions, queue, id) } },
@@ -297,6 +310,7 @@ private data class QueueActions(
     /** Which group runs are folded away. Here because it travels with the rows, like the rest. */
     val groups: GroupCollapse,
     val selection: Selection,
+    val orderPicks: OrderPicks,
     val onStartGroupAgain: (String) -> Unit,
     val groupIdsOf: (String) -> List<String>,
     val onPickGroupDownloads: (String) -> Unit,
@@ -329,15 +343,6 @@ private data class GroupCollapse(
         onChange(if (collapsing) collapsedIds + id else collapsedIds - id)
     }
 }
-
-private fun collapseAllLogged(groups: Set<String>, collapsed: Set<String>): Set<String> =
-    toggledAll(groups, collapsed).also {
-        Diag.log(
-            "queue",
-            "collapse all: ${it.size} of ${groups.size} group(s) now collapsed; " +
-                "the playing item stays shown in its group",
-        )
-    }
 
 /** Where the cursor is and how far through that item playback has got. */
 private data class NowPlaying(
@@ -532,7 +537,26 @@ private fun QueueRow(
     drag: QueueRowDrag?,
     actions: QueueActions,
 ) {
+    val selection = LocalRowSelection.current
+    CompositionLocalProvider(LocalRowSelection provides if (actions.orderPicks.active) null else selection) {
+        QueueRowBody(entry, index, entries, nowPlaying, availability, drag, actions)
+    }
+}
+
+@Composable
+private fun QueueRowBody(
+    entry: QueueEntry,
+    index: Int,
+    entries: List<QueueEntry>,
+    nowPlaying: NowPlaying,
+    availability: QueueAvailability,
+    drag: QueueRowDrag?,
+    actions: QueueActions,
+) {
     val media = entry.item.item
+    val picks = actions.orderPicks
+    val numbering = picks.active
+    val number = picks.numberOf(media.id.value)
     Column {
         if (index == nowPlaying.index) {
             NowPlayingLabel(nowPlaying.progress, nowPlaying.isPlaying.value)
@@ -567,7 +591,12 @@ private fun QueueRow(
             },
             downloadState = downloadState,
             pillar = entry.item.pillar,
-            onPlay = { actions.onPlay(index) },
+            onPlay = { if (numbering) picks.toggle(media.id.value) else actions.onPlay(index) },
+            thumbnailOverlay = number?.let { n -> { OrderBadge(n) } },
+            onPutInOrderFromHere = {
+                actions.selection.clear("put in order started")
+                picks.begin(listOf(media.id.value), "the menu of row #$index")
+            }.takeUnless { numbering },
             onDownload = { actions.onDownload(media) },
             onDeleteDownload = { actions.onDeleteDownload(media.id) },
             onRemoveFromQueue = { actions.onRemove(entry) },
@@ -578,13 +607,17 @@ private fun QueueRow(
             onMoveToTop = { actions.onMove(index, 0) }.takeIf { index > 0 },
             onMoveToBottom = { actions.onMove(index, entries.lastIndex) }
                 .takeIf { index < entries.lastIndex },
-            trailing = drag?.let { row ->
-                {
-                    QueueDragHandle(
-                        row,
-                        stringResource(R.string.queue_reorder),
-                        Modifier.testTag(queueRowGripTag(media.id.value)),
-                    )
+            trailing = if (numbering) {
+                {}
+            } else {
+                drag?.let { row ->
+                    {
+                        QueueDragHandle(
+                            row,
+                            stringResource(R.string.queue_reorder),
+                            Modifier.testTag(queueRowGripTag(media.id.value)),
+                        )
+                    }
                 }
             },
         )
@@ -610,6 +643,7 @@ private fun QueueHeader(
     count: Int,
     onClear: () -> Unit,
     listFilter: ListFilter,
+    onPutInOrder: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShuffleGroups: (() -> Unit)? = null,
     onJump: (() -> Unit)? = null,
@@ -637,6 +671,7 @@ private fun QueueHeader(
         SwitchListeningButton("queue header")
         ExploreToggle("queue header")
         onShuffle?.let { QueueShuffleButton(it, onShuffleGroups) }
+        onPutInOrder?.let { PutInOrderButton(it) }
         if (count > 0) {
             TextButton(onClick = onClear, contentPadding = ClearAllPadding) {
                 Text(stringResource(R.string.queue_clear_all))

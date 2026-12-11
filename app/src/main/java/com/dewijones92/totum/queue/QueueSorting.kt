@@ -21,7 +21,11 @@ internal fun QueueSnapshot.sortedAfterCurrent(
     return copy(entries = result)
 }
 
-class SortUndo internal constructor(internal val before: QueueSnapshot, internal val after: QueueSnapshot)
+class SortUndo internal constructor(
+    internal val before: QueueSnapshot,
+    internal val after: QueueSnapshot,
+    internal val what: String = "sort",
+)
 
 fun PlaybackQueue.sortAfterCurrent(
     why: String,
@@ -40,10 +44,10 @@ fun PlaybackQueue.undoSort(undo: SortUndo): Boolean {
     val now = state.value
     val moved = now.currentIndex != undo.after.currentIndex || now.anchor != undo.after.anchor
     if (now.entries != undo.after.entries || moved) {
-        Diag.log("queue", "not undoing the sort: the queue changed after it")
+        Diag.log("queue", "not undoing the ${undo.what}: the queue changed after it")
         return false
     }
-    reorder("undo sort") { undo.before }
-    Diag.log("queue", "sort undone: ${undo.before.entries.size} item(s) back in their old order")
+    reorder("undo ${undo.what}") { undo.before }
+    Diag.log("queue", "${undo.what} undone: ${undo.before.entries.size} item(s) back in their old order")
     return true
 }

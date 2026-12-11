@@ -83,6 +83,20 @@
     <string name="queue_now_playing">▶️ Now playing</string>
     <string name="queue_now_playing_in_collapsed">📂 In %1$s, collapsed above</string>
     <string name="queue_clear_all">🧹 Clear all</string>
+    <string name="queue_put_in_order">🔢 Put in order</string>
+    <string name="queue_put_in_order_from_here">🔢 Put in order from here</string>
+    <plurals name="queue_in_order_count">
+        <item quantity="one">🔢 %1$d in order</item>
+        <item quantity="other">🔢 %1$d in order</item>
+    </plurals>
+    <string name="queue_in_order_hint">👆 Tap rows in the order you want them to play. Tapping a row to play it is paused until you press Done or Cancel.</string>
+    <string name="queue_in_order_clear">Clear</string>
+    <plurals name="queue_in_order_done">
+        <item quantity="one">🔢 %1$d put in order at the front of the queue</item>
+        <item quantity="other">🔢 %1$d put in order at the front of the queue</item>
+    </plurals>
+    <string name="queue_in_order_nothing">ℹ️ Nothing moved: the item that is playing stays where it is</string>
+    <string name="queue_in_order_undo_refused">⚠️ Can\'t undo: the queue changed after it was put in order</string>
     <string name="queue_group_collapse_action">collapse</string>
     <string name="queue_group_expand_action">expand</string>
     <string name="queue_group_collapse">Collapse %1$s</string>

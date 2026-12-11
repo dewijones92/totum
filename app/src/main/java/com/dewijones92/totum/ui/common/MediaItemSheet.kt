@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VerticalAlignBottom
@@ -100,6 +101,7 @@ internal fun ActionSheet(
     played: Boolean,
     onDismiss: () -> Unit,
     extras: SheetExtras = SheetExtras(),
+    onPutInOrderFromHere: (() -> Unit)? = null,
 ) {
     val pins = LocalPins.current
     ModalBottomSheet(
@@ -162,8 +164,7 @@ internal fun ActionSheet(
                 if (audioMode) R.string.play_with_video else R.string.play_audio_only,
                 onDismiss,
             )
-            SheetAction(onMoveToTop, Icons.Filled.VerticalAlignTop, R.string.queue_move_to_top, onDismiss)
-            SheetAction(onMoveToBottom, Icons.Filled.VerticalAlignBottom, R.string.queue_move_to_bottom, onDismiss)
+            QueueOrderSheetActions(onMoveToTop, onMoveToBottom, onPutInOrderFromHere, onDismiss)
             SheetAction(
                 onGoToSource,
                 if (extras.music) Icons.Outlined.Person else pillarIcon(sourcePillar),
@@ -186,6 +187,18 @@ internal fun ActionSheet(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun QueueOrderSheetActions(
+    onMoveToTop: (() -> Unit)?,
+    onMoveToBottom: (() -> Unit)?,
+    onPutInOrderFromHere: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    SheetAction(onMoveToTop, Icons.Filled.VerticalAlignTop, R.string.queue_move_to_top, onDismiss)
+    SheetAction(onMoveToBottom, Icons.Filled.VerticalAlignBottom, R.string.queue_move_to_bottom, onDismiss)
+    SheetAction(onPutInOrderFromHere, Icons.Filled.FormatListNumbered, R.string.queue_put_in_order_from_here, onDismiss)
 }
 
 @Composable
