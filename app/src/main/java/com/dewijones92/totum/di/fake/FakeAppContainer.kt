@@ -49,6 +49,7 @@ import com.dewijones92.totum.data.search.SearchSource
 import com.dewijones92.totum.data.search.YtDlpVideoSearchSource
 import com.dewijones92.totum.data.search.fake.InMemorySearchHistoryStore
 import com.dewijones92.totum.data.shuffle.WholeSource
+import com.dewijones92.totum.data.source.ChannelCredits
 import com.dewijones92.totum.data.source.DefaultSourceLocator
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -93,6 +94,7 @@ import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.music.fake.FakeYouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.music.fake.FakeYouTubeMusicLibrary
+import com.dewijones92.totum.innertube.player.ChannelCreditsResult
 import com.dewijones92.totum.innertube.player.LiveCheck
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.innertube.playlists.fake.FakeYouTubePlaylists
@@ -144,6 +146,7 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.Stars
 import com.dewijones92.totum.stats.StatsLog
+import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.WhatsNew
 import com.dewijones92.totum.uploads.InboxSources
@@ -311,6 +314,10 @@ class FakeAppContainer(
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
+
+    override val channelChooser: ChannelChooser by lazy {
+        ChannelChooser(ChannelCredits { ChannelCreditsResult.Failure("the fake container has no network") }, operations)
+    }
 
     override val musicRadio: MusicRadio by lazy {
         MusicRadio(

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.innertube.player
 
 import com.dewijones92.totum.common.formatViewCount
+import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.common.viewCountFromLongText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -20,6 +21,8 @@ public data class WatchNextDetails(
     val publishedAgo: String? = null,
     val viewsText: String? = null,
 )
+
+public data class ChannelCredit(val channelId: String, val name: String)
 
 public data class WatchNextFacts(
     val description: String?,
@@ -49,6 +52,26 @@ public object WatchNextParser {
             viewsText = facts.viewsText,
         )
     }
+
+    public fun channelCredits(body: String): List<ChannelCredit> {
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() ?: return emptyList()
+        val owner = root.objectsNamed("videoOwnerRenderer").firstOrNull() ?: return emptyList()
+        val collaborators = owner.collaborators()
+        if (collaborators.isNotEmpty()) return collaborators
+        val id = owner.objectsNamed("browseEndpoint").firstNotNullOfOrNull { it.channelId() } ?: return emptyList()
+        val name = owner.readable("title") ?: return emptyList()
+        return listOf(ChannelCredit(id, name))
+    }
+
+    private fun JsonObject.collaborators(): List<ChannelCredit> =
+        objectsNamed("listItemViewModel").mapNotNull { item ->
+            val name = item.readable("title") ?: return@mapNotNull null
+            val id = item.objectsNamed("browseEndpoint").firstNotNullOfOrNull { it.channelId() }
+                ?: return@mapNotNull null
+            ChannelCredit(id, name)
+        }.distinctBy { it.channelId }.toList()
+
+    private fun JsonObject.channelId(): String? = text("browseId")?.takeIf { it.isYouTubeChannelId() }
 
     public fun facts(body: String): WatchNextFacts? =
         runCatching { json.parseToJsonElement(body) }.getOrNull()?.facts()

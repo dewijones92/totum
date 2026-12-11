@@ -3,7 +3,7 @@ title: Menus go where they say, and every source has its picture
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 # Menus go where they say, and every source has its picture
@@ -66,7 +66,20 @@ Left as they are, on purpose: the Videos, Search and Podcasts tabs keep their ow
 - **`ItemActionSheet(pillar = …)`** — defaults to `item.pillar`; the player passes the queue entry's
   `PlayHandle.pillar`. Video-only actions (switch mode, download video) are gated on it.
 
+## A video with several channels (2026-12-11, [ADR 230](../adr/0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md))
+
+A collaboration's byline ("The Daily Show and 2 more") used to title the channel page and its single Subscribe. Now
+`MediaItemActions.goToSource`, the one seam every way in uses (queue row, item page, the player's menu, Search, Videos,
+Podcasts, Ask, add to a group), asks `ChannelChooser` first when the byline may credit several channels. The chooser reads
+the watch page once per video, shows "🔎 Finding the channels of …" while it does, and asks "📺 Which channel of …?" with
+each channel's subscribed state. A pick opens that channel, Cancel opens nothing, and if YouTube cannot be asked the old
+route runs. The follow mark on such a row opens the same question ("🔔 Which channel of …?") and each row there subscribes
+to or leaves that channel alone.
+
 ## Diagnostics
+
+`[nav] channels of <id> "<byline>": …` (what the watch page credited, or why it could not be read),
+`[nav] channel chooser (GO|FOLLOW) for "<title>" offered N: picked … | dismissed`, `[follow] … which-channel question …`.
 
 `[nav] go to source "<title>" [pillar=… sourceId=…] -> podcast|channel "<name>" <url>` or
 `-> nothing found, not navigating`; `[nav] open source …`; `[nav] back from podcast …`;

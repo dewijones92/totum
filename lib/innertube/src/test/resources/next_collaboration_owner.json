@@ -1,0 +1,1863 @@
+{
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      {
+       "videoSecondaryInfoRenderer": {
+        "owner": {
+         "videoOwnerRenderer": {
+          "subscriptionButton": {
+           "type": "FREE"
+          },
+          "navigationEndpoint": {
+           "commandMetadata": {
+            "interactionLoggingCommandMetadata": {
+             "screenVisualElement": {
+              "uiType": 269990
+             }
+            }
+           },
+           "showDialogCommand": {
+            "panelLoadingStrategy": {
+             "inlineContent": {
+              "dialogViewModel": {
+               "header": {
+                "dialogHeaderViewModel": {
+                 "headline": {
+                  "content": "Collaborators"
+                 }
+                }
+               },
+               "customContent": {
+                "listViewModel": {
+                 "listItems": [
+                  {
+                   "listItemViewModel": {
+                    "title": {
+                     "content": "Himanshu Gaur",
+                     "commandRuns": [
+                      {
+                       "startIndex": 0,
+                       "length": 13,
+                       "onTap": {
+                        "innertubeCommand": {
+                         "commandMetadata": {
+                          "webCommandMetadata": {
+                           "url": "/channel/UCiCqm_Dz8v1NiSQK2ke9XMg",
+                           "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                           "rootVe": 3611,
+                           "apiUrl": "/youtubei/v1/browse"
+                          }
+                         },
+                         "browseEndpoint": {
+                          "browseId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                          "canonicalBaseUrl": "/channel/UCiCqm_Dz8v1NiSQK2ke9XMg"
+                         }
+                        }
+                       }
+                      }
+                     ],
+                     "styleRuns": [
+                      {
+                       "startIndex": 0,
+                       "length": 13
+                      },
+                      {
+                       "fontColor": 4279440147
+                      },
+                      {
+                       "weightLabel": "FONT_WEIGHT_BOLD"
+                      }
+                     ]
+                    },
+                    "subtitle": {
+                     "content": "\u200e\u2068@himanshugaur684\u2069 \u2022 \u20686.96K subscribers\u2069"
+                    },
+                    "trailingButtons": {
+                     "buttons": [
+                      {
+                       "subscribeButtonViewModel": {
+                        "subscribeButtonContent": {
+                         "buttonText": "Subscribe",
+                         "accessibilityText": "Subscribe to Himanshu Gaur.",
+                         "imageName": "ic_video_youtube",
+                         "subscribeState": {
+                          "key": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                          "subscribed": false
+                         },
+                         "onTapCommand": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                             "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                             "rootVe": 83769
+                            }
+                           },
+                           "signInEndpoint": {
+                            "nextEndpoint": {
+                             "commandMetadata": {
+                              "webCommandMetadata": {
+                               "sendPost": true,
+                               "apiUrl": "/youtubei/v1/subscription/subscribe"
+                              }
+                             },
+                             "subscribeEndpoint": {
+                              "channelIds": [
+                               "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                              ],
+                              "params": "EgIIAxgAShhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWdKGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "unsubscribeButtonContent": {
+                         "buttonText": "Subscribed",
+                         "accessibilityText": "Unsubscribe from Himanshu Gaur.",
+                         "imageName": "ic_video_youtube",
+                         "subscribeState": {
+                          "key": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                          "subscribed": true
+                         },
+                         "onTapCommand": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "sendPost": true
+                            }
+                           },
+                           "signalServiceEndpoint": {
+                            "signal": "CLIENT_SIGNAL",
+                            "actions": [
+                             {
+                              "openPopupAction": {
+                               "popup": {
+                                "confirmDialogRenderer": {
+                                 "dialogMessages": [
+                                  {
+                                   "runs": [
+                                    {
+                                     "text": "Unsubscribe from "
+                                    },
+                                    {
+                                     "text": "Himanshu Gaur"
+                                    },
+                                    {
+                                     "text": "?"
+                                    }
+                                   ]
+                                  }
+                                 ],
+                                 "confirmButton": {
+                                  "buttonRenderer": {
+                                   "style": "STYLE_BLUE_TEXT",
+                                   "size": "SIZE_DEFAULT",
+                                   "isDisabled": false,
+                                   "text": {
+                                    "runs": [
+                                     {
+                                      "text": "Unsubscribe"
+                                     }
+                                    ]
+                                   },
+                                   "serviceEndpoint": {
+                                    "commandMetadata": {
+                                     "webCommandMetadata": {
+                                      "sendPost": true,
+                                      "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                     }
+                                    },
+                                    "unsubscribeEndpoint": {
+                                     "channelIds": [
+                                      "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                                     ],
+                                     "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                    }
+                                   },
+                                   "accessibility": {
+                                    "label": "Unsubscribe"
+                                   }
+                                  }
+                                 },
+                                 "cancelButton": {
+                                  "buttonRenderer": {
+                                   "style": "STYLE_TEXT",
+                                   "size": "SIZE_DEFAULT",
+                                   "isDisabled": false,
+                                   "text": {
+                                    "runs": [
+                                     {
+                                      "text": "Cancel"
+                                     }
+                                    ]
+                                   },
+                                   "accessibility": {
+                                    "label": "Cancel"
+                                   }
+                                  }
+                                 },
+                                 "primaryIsCancel": false
+                                }
+                               },
+                               "popupType": "DIALOG"
+                              }
+                             }
+                            ]
+                           }
+                          }
+                         }
+                        },
+                        "stateEntityStoreKey": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                        "disableNotificationBell": false,
+                        "buttonStyle": {
+                         "unsubscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_UNSUBSCRIBED_STATE_STYLE_PILL",
+                         "subscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_SUBSCRIBED_STATE_STYLE_UNKNOWN",
+                         "subscribeButtonAnimationStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_ANIMATION_STYLE_CAIRO"
+                        },
+                        "isSignedOut": true,
+                        "backgroundStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_BACKGROUND_STYLE_UNKNOWN",
+                        "disableSubscribeButton": false,
+                        "onShowSubscriptionOptions": {
+                         "innertubeCommand": {
+                          "showSheetCommand": {
+                           "panelLoadingStrategy": {
+                            "inlineContent": {
+                             "sheetViewModel": {
+                              "content": {
+                               "listViewModel": {
+                                "listItems": [
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "Personalized"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "isSelected": true,
+                                   "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                        }
+                                       },
+                                       "modifyChannelNotificationPreferenceEndpoint": {
+                                        "params": "ChhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcSAggBGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 },
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "None"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "isSelected": false,
+                                   "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                        }
+                                       },
+                                       "modifyChannelNotificationPreferenceEndpoint": {
+                                        "params": "ChhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcSAggDGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 },
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "Unsubscribe"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true
+                                        }
+                                       },
+                                       "signalServiceEndpoint": {
+                                        "signal": "CLIENT_SIGNAL",
+                                        "actions": [
+                                         {
+                                          "openPopupAction": {
+                                           "popup": {
+                                            "confirmDialogRenderer": {
+                                             "dialogMessages": [
+                                              {
+                                               "runs": [
+                                                {
+                                                 "text": "Unsubscribe from "
+                                                },
+                                                {
+                                                 "text": "Himanshu Gaur"
+                                                },
+                                                {
+                                                 "text": "?"
+                                                }
+                                               ]
+                                              }
+                                             ],
+                                             "confirmButton": {
+                                              "buttonRenderer": {
+                                               "style": "STYLE_BLUE_TEXT",
+                                               "size": "SIZE_DEFAULT",
+                                               "isDisabled": false,
+                                               "text": {
+                                                "runs": [
+                                                 {
+                                                  "text": "Unsubscribe"
+                                                 }
+                                                ]
+                                               },
+                                               "serviceEndpoint": {
+                                                "commandMetadata": {
+                                                 "webCommandMetadata": {
+                                                  "sendPost": true,
+                                                  "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                                 }
+                                                },
+                                                "unsubscribeEndpoint": {
+                                                 "channelIds": [
+                                                  "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                                                 ],
+                                                 "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                                }
+                                               },
+                                               "accessibility": {
+                                                "label": "Unsubscribe"
+                                               }
+                                              }
+                                             },
+                                             "cancelButton": {
+                                              "buttonRenderer": {
+                                               "style": "STYLE_TEXT",
+                                               "size": "SIZE_DEFAULT",
+                                               "isDisabled": false,
+                                               "text": {
+                                                "runs": [
+                                                 {
+                                                  "text": "Cancel"
+                                                 }
+                                                ]
+                                               },
+                                               "accessibility": {
+                                                "label": "Cancel"
+                                               }
+                                              }
+                                             },
+                                             "primaryIsCancel": false
+                                            }
+                                           },
+                                           "popupType": "DIALOG"
+                                          }
+                                         }
+                                        ]
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                ]
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "channelId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                        "enableSubscribeButtonPostClickAnimation": true,
+                        "notificationStateEntityStoreKeys": {
+                         "subsNotificationStateKey": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgjAEoAQ%3D%3D"
+                        },
+                        "bellAccessibilityData": {
+                         "offLabel": "Current setting is receive no notifications. Tap to change your notification setting for Himanshu Gaur",
+                         "allLabel": "Current setting is all notifications. Tap to change your notification setting for Himanshu Gaur",
+                         "occasionalLabel": "Current setting is personalized notifications. Tap to change your notification setting for Himanshu Gaur",
+                         "disabledLabel": "YouTube notifications are off. Tap to change your notification setting"
+                        },
+                        "loggingDirectives": {
+                         "visibility": {
+                          "types": "12"
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    },
+                    "leadingAccessory": {
+                     "avatarViewModel": {
+                      "image": {
+                       "processor": {
+                        "borderImageProcessor": {
+                         "circular": true
+                        }
+                       }
+                      },
+                      "accessibilityText": "Himanshu Gaur. Go to channel.",
+                      "avatarImageSize": "AVATAR_SIZE_M",
+                      "endpoint": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@himanshugaur684",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                         "canonicalBaseUrl": "/@himanshugaur684"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    "rendererContext": {
+                     "accessibilityContext": {
+                      "label": "Himanshu Gaur @himanshugaur684 6.96 thousand subscribers. Go to channel"
+                     }
+                    }
+                   }
+                  },
+                  {
+                   "listItemViewModel": {
+                    "title": {
+                     "content": "Himanshu Gaur - Hindi",
+                     "commandRuns": [
+                      {
+                       "startIndex": 0,
+                       "length": 21,
+                       "onTap": {
+                        "innertubeCommand": {
+                         "commandMetadata": {
+                          "webCommandMetadata": {
+                           "url": "/channel/UCFSJSzWfh9b4PoPV38wMf8g",
+                           "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                           "rootVe": 3611,
+                           "apiUrl": "/youtubei/v1/browse"
+                          }
+                         },
+                         "browseEndpoint": {
+                          "browseId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                          "canonicalBaseUrl": "/channel/UCFSJSzWfh9b4PoPV38wMf8g"
+                         }
+                        }
+                       }
+                      }
+                     ],
+                     "styleRuns": [
+                      {
+                       "startIndex": 0,
+                       "length": 21
+                      },
+                      {
+                       "fontColor": 4279440147
+                      },
+                      {
+                       "weightLabel": "FONT_WEIGHT_BOLD"
+                      }
+                     ]
+                    },
+                    "subtitle": {
+                     "content": "\u200e\u2068@himanshugaur\u2069 \u2022 \u20686.92K subscribers\u2069"
+                    },
+                    "trailingButtons": {
+                     "buttons": [
+                      {
+                       "subscribeButtonViewModel": {
+                        "subscribeButtonContent": {
+                         "buttonText": "Subscribe",
+                         "accessibilityText": "Subscribe to Himanshu Gaur - Hindi.",
+                         "imageName": "ic_video_youtube",
+                         "subscribeState": {
+                          "key": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                          "subscribed": false
+                         },
+                         "onTapCommand": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                             "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                             "rootVe": 83769
+                            }
+                           },
+                           "signInEndpoint": {
+                            "nextEndpoint": {
+                             "commandMetadata": {
+                              "webCommandMetadata": {
+                               "sendPost": true,
+                               "apiUrl": "/youtubei/v1/subscription/subscribe"
+                              }
+                             },
+                             "subscribeEndpoint": {
+                              "channelIds": [
+                               "UCFSJSzWfh9b4PoPV38wMf8g"
+                              ],
+                              "params": "EgIIAxgAShhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWdKGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "unsubscribeButtonContent": {
+                         "buttonText": "Subscribed",
+                         "accessibilityText": "Unsubscribe from Himanshu Gaur - Hindi.",
+                         "imageName": "ic_video_youtube",
+                         "subscribeState": {
+                          "key": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                          "subscribed": true
+                         },
+                         "onTapCommand": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "sendPost": true
+                            }
+                           },
+                           "signalServiceEndpoint": {
+                            "signal": "CLIENT_SIGNAL",
+                            "actions": [
+                             {
+                              "openPopupAction": {
+                               "popup": {
+                                "confirmDialogRenderer": {
+                                 "dialogMessages": [
+                                  {
+                                   "runs": [
+                                    {
+                                     "text": "Unsubscribe from "
+                                    },
+                                    {
+                                     "text": "Himanshu Gaur - Hindi"
+                                    },
+                                    {
+                                     "text": "?"
+                                    }
+                                   ]
+                                  }
+                                 ],
+                                 "confirmButton": {
+                                  "buttonRenderer": {
+                                   "style": "STYLE_BLUE_TEXT",
+                                   "size": "SIZE_DEFAULT",
+                                   "isDisabled": false,
+                                   "text": {
+                                    "runs": [
+                                     {
+                                      "text": "Unsubscribe"
+                                     }
+                                    ]
+                                   },
+                                   "serviceEndpoint": {
+                                    "commandMetadata": {
+                                     "webCommandMetadata": {
+                                      "sendPost": true,
+                                      "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                     }
+                                    },
+                                    "unsubscribeEndpoint": {
+                                     "channelIds": [
+                                      "UCFSJSzWfh9b4PoPV38wMf8g"
+                                     ],
+                                     "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                    }
+                                   },
+                                   "accessibility": {
+                                    "label": "Unsubscribe"
+                                   }
+                                  }
+                                 },
+                                 "cancelButton": {
+                                  "buttonRenderer": {
+                                   "style": "STYLE_TEXT",
+                                   "size": "SIZE_DEFAULT",
+                                   "isDisabled": false,
+                                   "text": {
+                                    "runs": [
+                                     {
+                                      "text": "Cancel"
+                                     }
+                                    ]
+                                   },
+                                   "accessibility": {
+                                    "label": "Cancel"
+                                   }
+                                  }
+                                 },
+                                 "primaryIsCancel": false
+                                }
+                               },
+                               "popupType": "DIALOG"
+                              }
+                             }
+                            ]
+                           }
+                          }
+                         }
+                        },
+                        "stateEntityStoreKey": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                        "disableNotificationBell": false,
+                        "buttonStyle": {
+                         "unsubscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_UNSUBSCRIBED_STATE_STYLE_PILL",
+                         "subscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_SUBSCRIBED_STATE_STYLE_UNKNOWN",
+                         "subscribeButtonAnimationStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_ANIMATION_STYLE_CAIRO"
+                        },
+                        "isSignedOut": true,
+                        "backgroundStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_BACKGROUND_STYLE_UNKNOWN",
+                        "disableSubscribeButton": false,
+                        "onShowSubscriptionOptions": {
+                         "innertubeCommand": {
+                          "showSheetCommand": {
+                           "panelLoadingStrategy": {
+                            "inlineContent": {
+                             "sheetViewModel": {
+                              "content": {
+                               "listViewModel": {
+                                "listItems": [
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "Personalized"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "isSelected": true,
+                                   "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                        }
+                                       },
+                                       "modifyChannelNotificationPreferenceEndpoint": {
+                                        "params": "ChhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcSAggBGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 },
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "None"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "isSelected": false,
+                                   "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                        }
+                                       },
+                                       "modifyChannelNotificationPreferenceEndpoint": {
+                                        "params": "ChhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcSAggDGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 },
+                                 {
+                                  "listItemViewModel": {
+                                   "title": {
+                                    "content": "Unsubscribe"
+                                   },
+                                   "leadingImage": {},
+                                   "isDisabled": false,
+                                   "rendererContext": {
+                                    "loggingContext": {
+                                     "loggingDirectives": {
+                                      "visibility": {
+                                       "types": "12"
+                                      }
+                                     }
+                                    },
+                                    "commandContext": {
+                                     "onTap": {
+                                      "innertubeCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true
+                                        }
+                                       },
+                                       "signalServiceEndpoint": {
+                                        "signal": "CLIENT_SIGNAL",
+                                        "actions": [
+                                         {
+                                          "openPopupAction": {
+                                           "popup": {
+                                            "confirmDialogRenderer": {
+                                             "dialogMessages": [
+                                              {
+                                               "runs": [
+                                                {
+                                                 "text": "Unsubscribe from "
+                                                },
+                                                {
+                                                 "text": "Himanshu Gaur - Hindi"
+                                                },
+                                                {
+                                                 "text": "?"
+                                                }
+                                               ]
+                                              }
+                                             ],
+                                             "confirmButton": {
+                                              "buttonRenderer": {
+                                               "style": "STYLE_BLUE_TEXT",
+                                               "size": "SIZE_DEFAULT",
+                                               "isDisabled": false,
+                                               "text": {
+                                                "runs": [
+                                                 {
+                                                  "text": "Unsubscribe"
+                                                 }
+                                                ]
+                                               },
+                                               "serviceEndpoint": {
+                                                "commandMetadata": {
+                                                 "webCommandMetadata": {
+                                                  "sendPost": true,
+                                                  "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                                 }
+                                                },
+                                                "unsubscribeEndpoint": {
+                                                 "channelIds": [
+                                                  "UCFSJSzWfh9b4PoPV38wMf8g"
+                                                 ],
+                                                 "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                                }
+                                               },
+                                               "accessibility": {
+                                                "label": "Unsubscribe"
+                                               }
+                                              }
+                                             },
+                                             "cancelButton": {
+                                              "buttonRenderer": {
+                                               "style": "STYLE_TEXT",
+                                               "size": "SIZE_DEFAULT",
+                                               "isDisabled": false,
+                                               "text": {
+                                                "runs": [
+                                                 {
+                                                  "text": "Cancel"
+                                                 }
+                                                ]
+                                               },
+                                               "accessibility": {
+                                                "label": "Cancel"
+                                               }
+                                              }
+                                             },
+                                             "primaryIsCancel": false
+                                            }
+                                           },
+                                           "popupType": "DIALOG"
+                                          }
+                                         }
+                                        ]
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                ]
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "channelId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                        "enableSubscribeButtonPostClickAnimation": true,
+                        "notificationStateEntityStoreKeys": {
+                         "subsNotificationStateKey": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgjAEoAQ%3D%3D"
+                        },
+                        "bellAccessibilityData": {
+                         "offLabel": "Current setting is receive no notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                         "allLabel": "Current setting is all notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                         "occasionalLabel": "Current setting is personalized notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                         "disabledLabel": "YouTube notifications are off. Tap to change your notification setting"
+                        },
+                        "loggingDirectives": {
+                         "visibility": {
+                          "types": "12"
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    },
+                    "leadingAccessory": {
+                     "avatarViewModel": {
+                      "image": {
+                       "processor": {
+                        "borderImageProcessor": {
+                         "circular": true
+                        }
+                       }
+                      },
+                      "accessibilityText": "Himanshu Gaur - Hindi. Go to channel.",
+                      "avatarImageSize": "AVATAR_SIZE_M",
+                      "endpoint": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@himanshugaur",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                         "canonicalBaseUrl": "/@himanshugaur"
+                        }
+                       }
+                      }
+                     }
+                    },
+                    "rendererContext": {
+                     "accessibilityContext": {
+                      "label": "Himanshu Gaur - Hindi @himanshugaur 6.92 thousand subscribers. Go to channel"
+                     }
+                    }
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "screenVe": 269990
+            }
+           }
+          },
+          "attributedTitle": {
+           "content": "Himanshu Gaur and Himanshu Gaur - Hindi",
+           "commandRuns": [
+            {
+             "startIndex": 0,
+             "length": 39,
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "interactionLoggingCommandMetadata": {
+                 "screenVisualElement": {
+                  "uiType": 269990
+                 }
+                }
+               },
+               "showDialogCommand": {
+                "panelLoadingStrategy": {
+                 "inlineContent": {
+                  "dialogViewModel": {
+                   "header": {
+                    "dialogHeaderViewModel": {
+                     "headline": {
+                      "content": "Collaborators"
+                     }
+                    }
+                   },
+                   "customContent": {
+                    "listViewModel": {
+                     "listItems": [
+                      {
+                       "listItemViewModel": {
+                        "title": {
+                         "content": "Himanshu Gaur",
+                         "commandRuns": [
+                          {
+                           "startIndex": 0,
+                           "length": 13,
+                           "onTap": {
+                            "innertubeCommand": {
+                             "commandMetadata": {
+                              "webCommandMetadata": {
+                               "url": "/channel/UCiCqm_Dz8v1NiSQK2ke9XMg",
+                               "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                               "rootVe": 3611,
+                               "apiUrl": "/youtubei/v1/browse"
+                              }
+                             },
+                             "browseEndpoint": {
+                              "browseId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                              "canonicalBaseUrl": "/channel/UCiCqm_Dz8v1NiSQK2ke9XMg"
+                             }
+                            }
+                           }
+                          }
+                         ],
+                         "styleRuns": [
+                          {
+                           "startIndex": 0,
+                           "length": 13
+                          },
+                          {
+                           "fontColor": 4279440147
+                          },
+                          {
+                           "weightLabel": "FONT_WEIGHT_BOLD"
+                          }
+                         ]
+                        },
+                        "subtitle": {
+                         "content": "\u200e\u2068@himanshugaur684\u2069 \u2022 \u20686.96K subscribers\u2069"
+                        },
+                        "trailingButtons": {
+                         "buttons": [
+                          {
+                           "subscribeButtonViewModel": {
+                            "subscribeButtonContent": {
+                             "buttonText": "Subscribe",
+                             "accessibilityText": "Subscribe to Himanshu Gaur.",
+                             "imageName": "ic_video_youtube",
+                             "subscribeState": {
+                              "key": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                              "subscribed": false
+                             },
+                             "onTapCommand": {
+                              "innertubeCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                 "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                 "rootVe": 83769
+                                }
+                               },
+                               "signInEndpoint": {
+                                "nextEndpoint": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/subscription/subscribe"
+                                  }
+                                 },
+                                 "subscribeEndpoint": {
+                                  "channelIds": [
+                                   "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                                  ],
+                                  "params": "EgIIAxgAShhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWdKGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "unsubscribeButtonContent": {
+                             "buttonText": "Subscribed",
+                             "accessibilityText": "Unsubscribe from Himanshu Gaur.",
+                             "imageName": "ic_video_youtube",
+                             "subscribeState": {
+                              "key": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                              "subscribed": true
+                             },
+                             "onTapCommand": {
+                              "innertubeCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "sendPost": true
+                                }
+                               },
+                               "signalServiceEndpoint": {
+                                "signal": "CLIENT_SIGNAL",
+                                "actions": [
+                                 {
+                                  "openPopupAction": {
+                                   "popup": {
+                                    "confirmDialogRenderer": {
+                                     "dialogMessages": [
+                                      {
+                                       "runs": [
+                                        {
+                                         "text": "Unsubscribe from "
+                                        },
+                                        {
+                                         "text": "Himanshu Gaur"
+                                        },
+                                        {
+                                         "text": "?"
+                                        }
+                                       ]
+                                      }
+                                     ],
+                                     "confirmButton": {
+                                      "buttonRenderer": {
+                                       "style": "STYLE_BLUE_TEXT",
+                                       "size": "SIZE_DEFAULT",
+                                       "isDisabled": false,
+                                       "text": {
+                                        "runs": [
+                                         {
+                                          "text": "Unsubscribe"
+                                         }
+                                        ]
+                                       },
+                                       "serviceEndpoint": {
+                                        "commandMetadata": {
+                                         "webCommandMetadata": {
+                                          "sendPost": true,
+                                          "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                         }
+                                        },
+                                        "unsubscribeEndpoint": {
+                                         "channelIds": [
+                                          "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                                         ],
+                                         "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                        }
+                                       },
+                                       "accessibility": {
+                                        "label": "Unsubscribe"
+                                       }
+                                      }
+                                     },
+                                     "cancelButton": {
+                                      "buttonRenderer": {
+                                       "style": "STYLE_TEXT",
+                                       "size": "SIZE_DEFAULT",
+                                       "isDisabled": false,
+                                       "text": {
+                                        "runs": [
+                                         {
+                                          "text": "Cancel"
+                                         }
+                                        ]
+                                       },
+                                       "accessibility": {
+                                        "label": "Cancel"
+                                       }
+                                      }
+                                     },
+                                     "primaryIsCancel": false
+                                    }
+                                   },
+                                   "popupType": "DIALOG"
+                                  }
+                                 }
+                                ]
+                               }
+                              }
+                             }
+                            },
+                            "stateEntityStoreKey": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgMygB",
+                            "disableNotificationBell": false,
+                            "buttonStyle": {
+                             "unsubscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_UNSUBSCRIBED_STATE_STYLE_PILL",
+                             "subscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_SUBSCRIBED_STATE_STYLE_UNKNOWN",
+                             "subscribeButtonAnimationStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_ANIMATION_STYLE_CAIRO"
+                            },
+                            "isSignedOut": true,
+                            "backgroundStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_BACKGROUND_STYLE_UNKNOWN",
+                            "disableSubscribeButton": false,
+                            "onShowSubscriptionOptions": {
+                             "innertubeCommand": {
+                              "showSheetCommand": {
+                               "panelLoadingStrategy": {
+                                "inlineContent": {
+                                 "sheetViewModel": {
+                                  "content": {
+                                   "listViewModel": {
+                                    "listItems": [
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "Personalized"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "isSelected": true,
+                                       "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true,
+                                             "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                            }
+                                           },
+                                           "modifyChannelNotificationPreferenceEndpoint": {
+                                            "params": "ChhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcSAggBGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     },
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "None"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "isSelected": false,
+                                       "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true,
+                                             "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                            }
+                                           },
+                                           "modifyChannelNotificationPreferenceEndpoint": {
+                                            "params": "ChhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcSAggDGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     },
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "Unsubscribe"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true
+                                            }
+                                           },
+                                           "signalServiceEndpoint": {
+                                            "signal": "CLIENT_SIGNAL",
+                                            "actions": [
+                                             {
+                                              "openPopupAction": {
+                                               "popup": {
+                                                "confirmDialogRenderer": {
+                                                 "dialogMessages": [
+                                                  {
+                                                   "runs": [
+                                                    {
+                                                     "text": "Unsubscribe from "
+                                                    },
+                                                    {
+                                                     "text": "Himanshu Gaur"
+                                                    },
+                                                    {
+                                                     "text": "?"
+                                                    }
+                                                   ]
+                                                  }
+                                                 ],
+                                                 "confirmButton": {
+                                                  "buttonRenderer": {
+                                                   "style": "STYLE_BLUE_TEXT",
+                                                   "size": "SIZE_DEFAULT",
+                                                   "isDisabled": false,
+                                                   "text": {
+                                                    "runs": [
+                                                     {
+                                                      "text": "Unsubscribe"
+                                                     }
+                                                    ]
+                                                   },
+                                                   "serviceEndpoint": {
+                                                    "commandMetadata": {
+                                                     "webCommandMetadata": {
+                                                      "sendPost": true,
+                                                      "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                                     }
+                                                    },
+                                                    "unsubscribeEndpoint": {
+                                                     "channelIds": [
+                                                      "UCiCqm_Dz8v1NiSQK2ke9XMg"
+                                                     ],
+                                                     "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                                    }
+                                                   },
+                                                   "accessibility": {
+                                                    "label": "Unsubscribe"
+                                                   }
+                                                  }
+                                                 },
+                                                 "cancelButton": {
+                                                  "buttonRenderer": {
+                                                   "style": "STYLE_TEXT",
+                                                   "size": "SIZE_DEFAULT",
+                                                   "isDisabled": false,
+                                                   "text": {
+                                                    "runs": [
+                                                     {
+                                                      "text": "Cancel"
+                                                     }
+                                                    ]
+                                                   },
+                                                   "accessibility": {
+                                                    "label": "Cancel"
+                                                   }
+                                                  }
+                                                 },
+                                                 "primaryIsCancel": false
+                                                }
+                                               },
+                                               "popupType": "DIALOG"
+                                              }
+                                             }
+                                            ]
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     }
+                                    ]
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "channelId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                            "enableSubscribeButtonPostClickAnimation": true,
+                            "notificationStateEntityStoreKeys": {
+                             "subsNotificationStateKey": "EhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWcgjAEoAQ%3D%3D"
+                            },
+                            "bellAccessibilityData": {
+                             "offLabel": "Current setting is receive no notifications. Tap to change your notification setting for Himanshu Gaur",
+                             "allLabel": "Current setting is all notifications. Tap to change your notification setting for Himanshu Gaur",
+                             "occasionalLabel": "Current setting is personalized notifications. Tap to change your notification setting for Himanshu Gaur",
+                             "disabledLabel": "YouTube notifications are off. Tap to change your notification setting"
+                            },
+                            "loggingDirectives": {
+                             "visibility": {
+                              "types": "12"
+                             }
+                            }
+                           }
+                          }
+                         ]
+                        },
+                        "leadingAccessory": {
+                         "avatarViewModel": {
+                          "image": {
+                           "processor": {
+                            "borderImageProcessor": {
+                             "circular": true
+                            }
+                           }
+                          },
+                          "accessibilityText": "Himanshu Gaur. Go to channel.",
+                          "avatarImageSize": "AVATAR_SIZE_M",
+                          "endpoint": {
+                           "innertubeCommand": {
+                            "commandMetadata": {
+                             "webCommandMetadata": {
+                              "url": "/@himanshugaur684",
+                              "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                              "rootVe": 3611,
+                              "apiUrl": "/youtubei/v1/browse"
+                             }
+                            },
+                            "browseEndpoint": {
+                             "browseId": "UCiCqm_Dz8v1NiSQK2ke9XMg",
+                             "canonicalBaseUrl": "/@himanshugaur684"
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "rendererContext": {
+                         "accessibilityContext": {
+                          "label": "Himanshu Gaur @himanshugaur684 6.96 thousand subscribers. Go to channel"
+                         }
+                        }
+                       }
+                      },
+                      {
+                       "listItemViewModel": {
+                        "title": {
+                         "content": "Himanshu Gaur - Hindi",
+                         "commandRuns": [
+                          {
+                           "startIndex": 0,
+                           "length": 21,
+                           "onTap": {
+                            "innertubeCommand": {
+                             "commandMetadata": {
+                              "webCommandMetadata": {
+                               "url": "/channel/UCFSJSzWfh9b4PoPV38wMf8g",
+                               "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                               "rootVe": 3611,
+                               "apiUrl": "/youtubei/v1/browse"
+                              }
+                             },
+                             "browseEndpoint": {
+                              "browseId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                              "canonicalBaseUrl": "/channel/UCFSJSzWfh9b4PoPV38wMf8g"
+                             }
+                            }
+                           }
+                          }
+                         ],
+                         "styleRuns": [
+                          {
+                           "startIndex": 0,
+                           "length": 21
+                          },
+                          {
+                           "fontColor": 4279440147
+                          },
+                          {
+                           "weightLabel": "FONT_WEIGHT_BOLD"
+                          }
+                         ]
+                        },
+                        "subtitle": {
+                         "content": "\u200e\u2068@himanshugaur\u2069 \u2022 \u20686.92K subscribers\u2069"
+                        },
+                        "trailingButtons": {
+                         "buttons": [
+                          {
+                           "subscribeButtonViewModel": {
+                            "subscribeButtonContent": {
+                             "buttonText": "Subscribe",
+                             "accessibilityText": "Subscribe to Himanshu Gaur - Hindi.",
+                             "imageName": "ic_video_youtube",
+                             "subscribeState": {
+                              "key": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                              "subscribed": false
+                             },
+                             "onTapCommand": {
+                              "innertubeCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                 "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                 "rootVe": 83769
+                                }
+                               },
+                               "signInEndpoint": {
+                                "nextEndpoint": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/subscription/subscribe"
+                                  }
+                                 },
+                                 "subscribeEndpoint": {
+                                  "channelIds": [
+                                   "UCFSJSzWfh9b4PoPV38wMf8g"
+                                  ],
+                                  "params": "EgIIAxgAShhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWdKGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "unsubscribeButtonContent": {
+                             "buttonText": "Subscribed",
+                             "accessibilityText": "Unsubscribe from Himanshu Gaur - Hindi.",
+                             "imageName": "ic_video_youtube",
+                             "subscribeState": {
+                              "key": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                              "subscribed": true
+                             },
+                             "onTapCommand": {
+                              "innertubeCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "sendPost": true
+                                }
+                               },
+                               "signalServiceEndpoint": {
+                                "signal": "CLIENT_SIGNAL",
+                                "actions": [
+                                 {
+                                  "openPopupAction": {
+                                   "popup": {
+                                    "confirmDialogRenderer": {
+                                     "dialogMessages": [
+                                      {
+                                       "runs": [
+                                        {
+                                         "text": "Unsubscribe from "
+                                        },
+                                        {
+                                         "text": "Himanshu Gaur - Hindi"
+                                        },
+                                        {
+                                         "text": "?"
+                                        }
+                                       ]
+                                      }
+                                     ],
+                                     "confirmButton": {
+                                      "buttonRenderer": {
+                                       "style": "STYLE_BLUE_TEXT",
+                                       "size": "SIZE_DEFAULT",
+                                       "isDisabled": false,
+                                       "text": {
+                                        "runs": [
+                                         {
+                                          "text": "Unsubscribe"
+                                         }
+                                        ]
+                                       },
+                                       "serviceEndpoint": {
+                                        "commandMetadata": {
+                                         "webCommandMetadata": {
+                                          "sendPost": true,
+                                          "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                         }
+                                        },
+                                        "unsubscribeEndpoint": {
+                                         "channelIds": [
+                                          "UCFSJSzWfh9b4PoPV38wMf8g"
+                                         ],
+                                         "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                        }
+                                       },
+                                       "accessibility": {
+                                        "label": "Unsubscribe"
+                                       }
+                                      }
+                                     },
+                                     "cancelButton": {
+                                      "buttonRenderer": {
+                                       "style": "STYLE_TEXT",
+                                       "size": "SIZE_DEFAULT",
+                                       "isDisabled": false,
+                                       "text": {
+                                        "runs": [
+                                         {
+                                          "text": "Cancel"
+                                         }
+                                        ]
+                                       },
+                                       "accessibility": {
+                                        "label": "Cancel"
+                                       }
+                                      }
+                                     },
+                                     "primaryIsCancel": false
+                                    }
+                                   },
+                                   "popupType": "DIALOG"
+                                  }
+                                 }
+                                ]
+                               }
+                              }
+                             }
+                            },
+                            "stateEntityStoreKey": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgMygB",
+                            "disableNotificationBell": false,
+                            "buttonStyle": {
+                             "unsubscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_UNSUBSCRIBED_STATE_STYLE_PILL",
+                             "subscribedStateStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_SUBSCRIBED_STATE_STYLE_UNKNOWN",
+                             "subscribeButtonAnimationStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_ANIMATION_STYLE_CAIRO"
+                            },
+                            "isSignedOut": true,
+                            "backgroundStyle": "SUBSCRIBE_BUTTON_VIEW_MODEL_BACKGROUND_STYLE_UNKNOWN",
+                            "disableSubscribeButton": false,
+                            "onShowSubscriptionOptions": {
+                             "innertubeCommand": {
+                              "showSheetCommand": {
+                               "panelLoadingStrategy": {
+                                "inlineContent": {
+                                 "sheetViewModel": {
+                                  "content": {
+                                   "listViewModel": {
+                                    "listItems": [
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "Personalized"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "isSelected": true,
+                                       "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true,
+                                             "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                            }
+                                           },
+                                           "modifyChannelNotificationPreferenceEndpoint": {
+                                            "params": "ChhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcSAggBGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     },
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "None"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "isSelected": false,
+                                       "selectionStyle": "LIST_ITEM_SELECTION_STYLE_DEFAULT",
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true,
+                                             "apiUrl": "/youtubei/v1/notification/modify_channel_preference"
+                                            }
+                                           },
+                                           "modifyChannelNotificationPreferenceEndpoint": {
+                                            "params": "ChhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcSAggDGAAgBFI6CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     },
+                                     {
+                                      "listItemViewModel": {
+                                       "title": {
+                                        "content": "Unsubscribe"
+                                       },
+                                       "leadingImage": {},
+                                       "isDisabled": false,
+                                       "rendererContext": {
+                                        "loggingContext": {
+                                         "loggingDirectives": {
+                                          "visibility": {
+                                           "types": "12"
+                                          }
+                                         }
+                                        },
+                                        "commandContext": {
+                                         "onTap": {
+                                          "innertubeCommand": {
+                                           "commandMetadata": {
+                                            "webCommandMetadata": {
+                                             "sendPost": true
+                                            }
+                                           },
+                                           "signalServiceEndpoint": {
+                                            "signal": "CLIENT_SIGNAL",
+                                            "actions": [
+                                             {
+                                              "openPopupAction": {
+                                               "popup": {
+                                                "confirmDialogRenderer": {
+                                                 "dialogMessages": [
+                                                  {
+                                                   "runs": [
+                                                    {
+                                                     "text": "Unsubscribe from "
+                                                    },
+                                                    {
+                                                     "text": "Himanshu Gaur - Hindi"
+                                                    },
+                                                    {
+                                                     "text": "?"
+                                                    }
+                                                   ]
+                                                  }
+                                                 ],
+                                                 "confirmButton": {
+                                                  "buttonRenderer": {
+                                                   "style": "STYLE_BLUE_TEXT",
+                                                   "size": "SIZE_DEFAULT",
+                                                   "isDisabled": false,
+                                                   "text": {
+                                                    "runs": [
+                                                     {
+                                                      "text": "Unsubscribe"
+                                                     }
+                                                    ]
+                                                   },
+                                                   "serviceEndpoint": {
+                                                    "commandMetadata": {
+                                                     "webCommandMetadata": {
+                                                      "sendPost": true,
+                                                      "apiUrl": "/youtubei/v1/subscription/unsubscribe"
+                                                     }
+                                                    },
+                                                    "unsubscribeEndpoint": {
+                                                     "channelIds": [
+                                                      "UCFSJSzWfh9b4PoPV38wMf8g"
+                                                     ],
+                                                     "params": "CgIIAxgAIhhVQ2lDcW1fRHo4djFOaVNRSzJrZTlYTWciGFVDRlNKU3pXZmg5YjRQb1BWMzh3TWY4Zw%3D%3D"
+                                                    }
+                                                   },
+                                                   "accessibility": {
+                                                    "label": "Unsubscribe"
+                                                   }
+                                                  }
+                                                 },
+                                                 "cancelButton": {
+                                                  "buttonRenderer": {
+                                                   "style": "STYLE_TEXT",
+                                                   "size": "SIZE_DEFAULT",
+                                                   "isDisabled": false,
+                                                   "text": {
+                                                    "runs": [
+                                                     {
+                                                      "text": "Cancel"
+                                                     }
+                                                    ]
+                                                   },
+                                                   "accessibility": {
+                                                    "label": "Cancel"
+                                                   }
+                                                  }
+                                                 },
+                                                 "primaryIsCancel": false
+                                                }
+                                               },
+                                               "popupType": "DIALOG"
+                                              }
+                                             }
+                                            ]
+                                           }
+                                          }
+                                         }
+                                        }
+                                       }
+                                      }
+                                     }
+                                    ]
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "channelId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                            "enableSubscribeButtonPostClickAnimation": true,
+                            "notificationStateEntityStoreKeys": {
+                             "subsNotificationStateKey": "EhhVQ0ZTSlN6V2ZoOWI0UG9QVjM4d01mOGcgjAEoAQ%3D%3D"
+                            },
+                            "bellAccessibilityData": {
+                             "offLabel": "Current setting is receive no notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                             "allLabel": "Current setting is all notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                             "occasionalLabel": "Current setting is personalized notifications. Tap to change your notification setting for Himanshu Gaur - Hindi",
+                             "disabledLabel": "YouTube notifications are off. Tap to change your notification setting"
+                            },
+                            "loggingDirectives": {
+                             "visibility": {
+                              "types": "12"
+                             }
+                            }
+                           }
+                          }
+                         ]
+                        },
+                        "leadingAccessory": {
+                         "avatarViewModel": {
+                          "image": {
+                           "processor": {
+                            "borderImageProcessor": {
+                             "circular": true
+                            }
+                           }
+                          },
+                          "accessibilityText": "Himanshu Gaur - Hindi. Go to channel.",
+                          "avatarImageSize": "AVATAR_SIZE_M",
+                          "endpoint": {
+                           "innertubeCommand": {
+                            "commandMetadata": {
+                             "webCommandMetadata": {
+                              "url": "/@himanshugaur",
+                              "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                              "rootVe": 3611,
+                              "apiUrl": "/youtubei/v1/browse"
+                             }
+                            },
+                            "browseEndpoint": {
+                             "browseId": "UCFSJSzWfh9b4PoPV38wMf8g",
+                             "canonicalBaseUrl": "/@himanshugaur"
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "rendererContext": {
+                         "accessibilityContext": {
+                          "label": "Himanshu Gaur - Hindi @himanshugaur 6.92 thousand subscribers. Go to channel"
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 },
+                 "screenVe": 269990
+                }
+               }
+              }
+             }
+            }
+           ],
+           "styleRuns": [
+            {
+             "startIndex": 0,
+             "length": 39
+            },
+            {
+             "startIndex": 0,
+             "length": 39,
+             "fontColor": 4279440147
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

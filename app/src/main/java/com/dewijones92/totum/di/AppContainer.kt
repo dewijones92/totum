@@ -100,6 +100,7 @@ import com.dewijones92.totum.data.search.TorrentSearchSource
 import com.dewijones92.totum.data.search.YoursSearchSource
 import com.dewijones92.totum.data.search.YtDlpVideoSearchSource
 import com.dewijones92.totum.data.shuffle.WholeSource
+import com.dewijones92.totum.data.source.ChannelCredits
 import com.dewijones92.totum.data.source.DefaultSourceLocator
 import com.dewijones92.totum.data.source.SourceLocator
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -239,6 +240,7 @@ import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.player.HttpEmbedHostFlagsSource
 import com.dewijones92.totum.innertube.player.HttpSignatureTimestampSource
+import com.dewijones92.totum.innertube.player.HttpYouTubeChannelCredits
 import com.dewijones92.totum.innertube.player.HttpVisitorIdSource
 import com.dewijones92.totum.innertube.player.MemoisedNSolver
 import com.dewijones92.totum.innertube.player.NSolver
@@ -385,6 +387,7 @@ import com.dewijones92.totum.trip.tripModeFor
 import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
+import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
@@ -539,6 +542,7 @@ interface AppContainer {
     val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
     val placementChooser: PlacementChooser
+    val channelChooser: ChannelChooser
 
     /** Full backup / restore of everything that is not re-downloadable. */
     val backupService: BackupService
@@ -1347,6 +1351,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
+
+    override val channelChooser: ChannelChooser by lazy {
+        ChannelChooser(ChannelCredits(HttpYouTubeChannelCredits(innerTubeClient)), operations) { title ->
+            context.getString(R.string.channels_finding, title)
+        }
+    }
 
     override val lockingDownloads: LockingDownloadManager by lazy {
         LockingDownloadManager(plainDownloads, PrefsDownloadLocks(context))
