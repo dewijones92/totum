@@ -1761,7 +1761,8 @@ public class Media3PlaybackController(
         }
         val described = subtitles.joinToString(" | ") { track ->
             val fmt = runCatching { track.url.value.toUri().getQueryParameter("fmt") }.getOrNull() ?: "no fmt"
-            "${track.languageCode}/${track.label} declared=${track.format.mimeType} asks=$fmt"
+            val from = if (track.isSavedOnThisDevice) "from the copy saved on this phone" else "asks=$fmt"
+            "${track.languageCode}/${track.label} declared=${track.format.mimeType} $from"
         }
         Diag.log("subtitles", "${item.id.value}: ${subtitles.size} track(s) — $described")
     }

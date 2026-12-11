@@ -145,6 +145,28 @@ class TranscriptParserTest {
     }
 
     @Test
+    fun `cues written as WebVTT read back the same, hours and milliseconds included`() {
+        val cues = listOf(Cue(1_000, 2_500, "one"), Cue(3_723_004, 3_725_000, "two"))
+
+        val written = cues.toWebVtt()
+
+        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.500\none\n\n01:02:03.004 --> 01:02:05.000\ntwo\n\n", written)
+        assertEquals(cues, TranscriptParser.parse(written, TranscriptFormat.VTT))
+    }
+
+    @Test
+    fun `the text on screen at a position is the cue it falls in, and nothing in a gap`() {
+        val cues = listOf(Cue(1_000, 2_000, "a"), Cue(5_000, 6_000, "b"))
+
+        assertNull(cues.textAt(500))
+        assertEquals("a", cues.textAt(1_000))
+        assertNull(cues.textAt(3_000))
+        assertEquals("b", cues.textAt(5_500))
+        assertNull(cues.textAt(6_000))
+        assertNull(emptyList<Cue>().textAt(1_000))
+    }
+
+    @Test
     fun `the line playing is the last one started`() {
         val cues = listOf(Cue(0, 1_000, "a"), Cue(2_000, 3_000, "b"))
 

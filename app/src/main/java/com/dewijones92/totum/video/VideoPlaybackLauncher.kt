@@ -160,17 +160,23 @@ class VideoPlaybackLauncher(
         kind: MediaKind = MediaKind.VIDEO,
         audioOnly: Boolean = false,
         picture: Picture = if (kind == MediaKind.VIDEO) Picture.YES else Picture.NO,
+        subtitles: List<SubtitleTrack> = emptyList(),
     ) {
         beginPlay()
         current = null
         currentWatchUrl = null
         _quality.value = switchState(picture, audioOnly)
-        Diag.log("playback", "${item.id.value} plays from disk [picture=$picture listening=$audioOnly]")
+        Diag.log(
+            "playback",
+            "${item.id.value} plays from disk [picture=$picture listening=$audioOnly " +
+                "savedCaptions=${subtitles.joinToString { it.languageCode }.ifEmpty { "none" }}]",
+        )
         playback.play(
             item,
             kind,
             skipSegments = skipSegments,
             localPath = localPath,
+            subtitles = subtitles,
             startPositionMs = startPositionMs,
             audioOnly = audioOnly,
         )

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.domain
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SubtitleTrack
 
 /**
  * A finished copy of something on this device.
@@ -12,6 +13,7 @@ public data class LocalCopy(
     public val path: String,
     public val audioOnly: Boolean = false,
     public val skipSegments: List<SkipSegment> = emptyList(),
+    public val captions: List<SubtitleTrack> = emptyList(),
 )
 
 /** Why nothing was played, in the two ways that can happen. */

@@ -42,6 +42,9 @@ import com.dewijones92.totum.data.ask.HttpAskService
 import com.dewijones92.totum.data.audiobook.ArchiveBookSearchSource
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.bbc.BbcSearchSource
+import com.dewijones92.totum.data.captions.CaptionWish
+import com.dewijones92.totum.data.captions.PodcastCaptionOffers
+import com.dewijones92.totum.data.captions.RoutedCaptionOffers
 import com.dewijones92.totum.data.channel.ChannelLatestUploads
 import com.dewijones92.totum.data.channel.ChannelRepository
 import com.dewijones92.totum.data.channel.DefaultChannelRepository
@@ -50,6 +53,7 @@ import com.dewijones92.totum.data.content.PodcastSubscriptionItemsSource
 import com.dewijones92.totum.data.content.SeenItemsTracker
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadedCaptions
 import com.dewijones92.totum.data.download.HomeCopyFirst
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.LockingDownloadManager
@@ -420,6 +424,7 @@ import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
+import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
@@ -1271,6 +1276,21 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         SkipSegmentsOnDisk(sponsorBlock, RoomDownloadStore(database.downloadDao()))
     }
 
+    private val downloadedCaptions: DownloadedCaptions by lazy {
+        DownloadedCaptions(
+            downloadDir = downloadDir,
+            offers = RoutedCaptionOffers(
+                video = VideoCaptionOffers(videoResolver),
+                podcast = PodcastCaptionOffers(transcripts),
+            ),
+            fetcher = textFetcher,
+            wish = {
+                val settings = appPreferences.settings.value
+                CaptionWish(settings.captions.language, settings.secondCaptionLanguage)
+            },
+        )
+    }
+
     override fun freeDownloadSpaceBytes(): Long? =
         runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
 
@@ -1389,6 +1409,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             connectivity = NetworkConnectivity(networkStatus),
             automaticMayUse = { signal -> autoDownloadAllowedOn(metered = signal.metered) },
             health = networkHealth,
+            captions = downloadedCaptions,
         )
     }
 
@@ -2066,7 +2087,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         val recorded = (downloadManager.observe(id).first() as? DownloadState.Downloaded) ?: return null
         val file = java.io.File(recorded.localPath)
         if (file.exists() && file.length() > 0) {
-            return LocalCopy(recorded.localPath, recorded.audioOnly, skipSegmentsOnDisk.toSkip(id))
+            return LocalCopy(
+                recorded.localPath,
+                recorded.audioOnly,
+                skipSegmentsOnDisk.toSkip(id),
+                downloadedCaptions.tracksFor(id),
+            )
         }
         val why = if (file.exists()) "is empty" else "is missing"
         Diag.warn(

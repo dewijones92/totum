@@ -106,6 +106,7 @@ interface AppPreferences {
     fun setRewindOnResume(enabled: Boolean)
     fun setSilentTailEnds(enabled: Boolean)
     fun setCaptions(choice: CaptionChoice)
+    fun setSecondCaptionLanguage(language: String?)
     fun setInboxAll(enabled: Boolean)
     fun setInboxSource(source: SourceId, enabled: Boolean)
     fun setGroupNotifications(group: String, enabled: Boolean)
@@ -190,6 +191,7 @@ interface AppPreferences {
         val rewindOnResume: Boolean = true,
         val silentTailEnds: Boolean = true,
         val captions: CaptionChoice = CaptionChoice(),
+        val secondCaptionLanguage: String? = null,
         val inboxAll: Boolean = false,
         val inboxSources: Set<String> = emptySet(),
         val quietGroups: Set<String> = emptySet(),
@@ -266,6 +268,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
                 on = prefs.getBoolean(KEY_CAPTIONS_ON, true),
                 language = prefs.getString(KEY_CAPTION_LANGUAGE, null) ?: DEFAULT_CAPTION_LANGUAGE,
             ),
+            secondCaptionLanguage = prefs.getString(KEY_SECOND_CAPTION_LANGUAGE, null)?.takeIf { it.isNotBlank() },
             inboxAll = prefs.getBoolean(KEY_INBOX_ALL, false),
             inboxSources = prefs.getStringSet(KEY_INBOX_SOURCES, null).orEmpty().toSet(),
             quietGroups = prefs.getStringSet(KEY_QUIET_GROUPS, null).orEmpty().toSet(),
@@ -427,6 +430,11 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             putString(KEY_CAPTION_LANGUAGE, choice.language)
         }) { it.copy(captions = choice) }
 
+    override fun setSecondCaptionLanguage(language: String?): Unit =
+        change("secondCaptionLanguage", language ?: "off", {
+            putString(KEY_SECOND_CAPTION_LANGUAGE, language)
+        }) { it.copy(secondCaptionLanguage = language) }
+
     override fun setTidyQueue(enabled: Boolean): Unit =
         change("tidyQueue", enabled, { putBoolean(KEY_TIDY_QUEUE, enabled) }) { it.copy(tidyQueue = enabled) }
 
@@ -534,6 +542,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_SILENT_TAIL = "silent_tail_ends"
         const val KEY_CAPTIONS_ON = "captions_on"
         const val KEY_CAPTION_LANGUAGE = "caption_language"
+        const val KEY_SECOND_CAPTION_LANGUAGE = "second_caption_language"
         const val KEY_INBOX_ALL = "inbox_all"
         const val KEY_TIDY_QUEUE = "tidy_queue"
         const val KEY_TIDY_AFTER_DAYS = "tidy_after_days"
@@ -592,6 +601,8 @@ class InMemoryAppPreferences : AppPreferences {
     override fun setRewindOnResume(enabled: Boolean) = _settings.update { it.copy(rewindOnResume = enabled) }
     override fun setSilentTailEnds(enabled: Boolean) = _settings.update { it.copy(silentTailEnds = enabled) }
     override fun setCaptions(choice: CaptionChoice) = _settings.update { it.copy(captions = choice) }
+    override fun setSecondCaptionLanguage(language: String?) =
+        _settings.update { it.copy(secondCaptionLanguage = language) }
     override fun setInboxAll(enabled: Boolean) = _settings.update { it.copy(inboxAll = enabled) }
     override fun setInboxSource(source: SourceId, enabled: Boolean) = _settings.update {
         it.copy(inboxSources = if (enabled) it.inboxSources + source.value else it.inboxSources - source.value)

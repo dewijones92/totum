@@ -895,6 +895,9 @@ class VideoResolver(
 
     fun knownQualities(watchUrl: HttpUrl): List<VideoQuality> = fresh(watchUrl)?.qualities.orEmpty()
 
+    suspend fun heldLookup(watchUrl: HttpUrl, asked: String): Resolved? =
+        fresh(watchUrl) ?: fromStore(watchUrl, asked)
+
     fun knownLength(watchUrl: HttpUrl): kotlin.time.Duration? =
         lookupStore?.load(watchUrl)?.metadata?.durationSeconds?.takeIf { it > 0 }?.seconds
 

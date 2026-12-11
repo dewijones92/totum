@@ -5,7 +5,7 @@ status: shipped
 area: playback
 priority: medium
 requested: 2026-07-25
-updated: 2026-07-25
+updated: 2026-12-11
 ---
 
 # Subtitles / captions
@@ -72,3 +72,10 @@ picture. Detail in [`docs/features/subtitles.md`](../features/subtitles.md).
 
 Still open, and cheap on the same seam: **podcast transcripts** (`podcast:transcript`),
 remembering the language choice across items, and cue styling.
+
+## Update 2026-12-11 (wave E pack I2, ADR 232)
+
+Status was stale: podcast transcripts and the remembered language choice shipped earlier (ADRs 78, 123, the transcript
+tab). Now built: **downloads keep captions** (the "Downloaded media" open decision, answered: yes, for new downloads,
+whether or not captions are on) and a **second caption language** (off by default). Still open: a look on a device,
+back-filling old downloads (deliberately not done), and cue styling.

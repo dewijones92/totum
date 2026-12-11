@@ -135,3 +135,6 @@ public fun pickTranscriptTrack(tracks: List<SubtitleTrack>, language: String): S
 }
 
 public fun List<Cue>.indexAt(positionMs: Long): Int = indexOfLast { it.startMs <= positionMs }
+
+public fun List<Cue>.textAt(positionMs: Long): String? =
+    getOrNull(indexAt(positionMs))?.takeIf { positionMs < it.endMs }?.text

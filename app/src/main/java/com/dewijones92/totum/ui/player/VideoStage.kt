@@ -94,6 +94,7 @@ private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsV
     // Cues lift clear of the seek bar while the controls show, so the two never overlap.
     SubtitleCues(
         player = player,
+        secondLine = rememberSecondCaptionLine(state),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(bottom = if (controlsVisible) CUES_BOTTOM_WITH_CONTROLS else CUES_BOTTOM),
