@@ -46,6 +46,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 interface HomeNotices {
     fun started(title: String)
@@ -134,6 +135,7 @@ class HomeDownloads(
     val rows: StateFlow<List<HomeJob>> = shown.asStateFlow()
     private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
+    private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastFold: String? = null
     private val status = HomeStatus(notices)
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
@@ -253,7 +255,17 @@ class HomeDownloads(
     }
 
     fun withdraw(key: String) {
-        scope.launch { outbox.remove(key, "it was withdrawn from the Downloads list") }
+        scope.launch {
+            outbox.remove(key, "it was withdrawn from the Downloads list")
+            if (key in phone.handedOff.ids.value) {
+                phone.handedOff.release(key)
+                Diag.log(
+                    TAG,
+                    "dewidebug hand-off: $key withdrawn from the Downloads list, so its hand-off record is released"
+                )
+            }
+            notYetAtHome.remove(key)
+        }
     }
 
     fun handOff(item: PlayableItem, choice: DownloadChoice, why: String) {
@@ -273,6 +285,7 @@ class HomeDownloads(
                 )
                 is Started.Refused, Started.NoHomeServer -> {
                     phone.handedOff.release(id.value)
+                    notYetAtHome.remove(id.value)
                     Diag.warn(
                         TAG,
                         "dewidebug hand-off: \"${item.item.title}\" -> $started; the phone's row stays as it was",
@@ -290,9 +303,16 @@ class HomeDownloads(
             val id = MediaItemId(raw)
             val job = jobs[id]
             if (job == null) {
-                Diag.log(TAG, "dewidebug hand-off: $raw is not a job at home yet, so the phone's row stays")
+                if (notYetAtHome.add(raw)) {
+                    Diag.log(
+                        TAG,
+                        "dewidebug hand-off: $raw is not a job at home yet, so the phone's row stays " +
+                            "(said once; the next line about it is when it is listed or withdrawn)",
+                    )
+                }
                 return@forEach
             }
+            notYetAtHome.remove(raw)
             phone.handedOff.release(raw)
             val here = onPhone[id]
             if (here is DownloadState.Downloaded) {
@@ -302,7 +322,7 @@ class HomeDownloads(
             Diag.log(
                 TAG,
                 "dewidebug hand-off settled: home has $raw as ${job.state}; the phone's " +
-                    "${here?.javaClass?.simpleName} row is removed and the file stays at home",
+                    "${here?.javaClass?.simpleName} row is removed and ${whereTheFileIs(job.state)}",
             )
             deleteOnPhoneOnly(id)
         }
@@ -654,6 +674,12 @@ internal class JobsLog(private val everyQuietReads: Int = QUIET_READS_PER_LINE) 
 
 internal const val TAG = "home"
 internal const val PERCENT = 100
+
+internal fun whereTheFileIs(state: HomeJobState): String = when (state) {
+    HomeJobState.DONE -> "the file is at home"
+    HomeJobState.WAITING, HomeJobState.DOWNLOADING -> "home is still fetching it, so the file will be at home"
+    HomeJobState.FAILED -> "home failed to fetch it, so there is no file at home"
+}
 
 internal fun HomeJob.percent(): Int = totalBytes?.takeIf { it > 0 }?.let { (bytes * PERCENT / it).toInt() } ?: 0
 

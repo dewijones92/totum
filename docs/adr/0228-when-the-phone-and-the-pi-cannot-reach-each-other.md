@@ -2,7 +2,7 @@
 title: When the phone and the Pi cannot reach each other, the phone says what it last heard, holds what you sent, and can hand a failed download home
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # 228. When the phone and the Pi cannot reach each other
@@ -91,6 +91,12 @@ phone download that kept failing had no way to be given to the Pi, which is the 
   and sending a hand-off automatically.
 - The saved list is the Pi's job list as it was, at most a few hundred rows (Dewi's 509 downloads is about 150 KB of
   JSON), written at most once a minute, so it is not a cost per refresh.
+- Amended 11 December 2026 (Wave E, pack H): withdrawing a held hand-off from the Downloads list also releases its record in
+  `totum_handed_off_home` (it used to remove only the outbox entry, so a job of the same id listed later was settled and the
+  phone's row removed for a hand-off the person had withdrawn). "Not a job at home yet" is logged once per item until it is
+  listed or withdrawn, not on every Pi read. The settled line says what is true for the job's state (`whereTheFileIs`: done,
+  still being fetched, or failed so there is no file at home); the behaviour is unchanged, the phone's row still goes once home
+  lists the job whatever its state, and a failed job is then retried from home's own row.
 
 ## Tests
 

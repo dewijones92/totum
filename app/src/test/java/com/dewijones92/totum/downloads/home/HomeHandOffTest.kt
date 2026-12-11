@@ -1,5 +1,6 @@
 package com.dewijones92.totum.downloads.home
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.download.RetryPlan
@@ -151,6 +152,63 @@ class HomeHandOffTest {
 
         assertEquals(1, phone.observeDownloaded().first().size)
         assertTrue(handedOff.ids.value.isEmpty())
+    }
+
+    @Test
+    fun `withdrawing a held hand-off releases its record, so a job listed later is not settled`() =
+        runTest {
+            val home = home(backgroundScope)
+            failOnPhone("no space left on device")
+            api.away = true
+            handOff(home)
+            assertTrue(id.value in handedOff.ids.value)
+
+            home.withdraw(id.value)
+            runCurrent()
+
+            assertTrue("the outbox entry is gone", home.waiting.value.isEmpty())
+            assertTrue("and so is the hand-off record: ${handedOff.ids.value}", handedOff.ids.value.isEmpty())
+
+            api.away = false
+            piHas(HomeJobState.WAITING)
+            home.refresh("a job of the same id appears")
+            runCurrent()
+
+            assertEquals("the phone's row is not removed for a hand-off that was withdrawn", 1, records().size)
+        }
+
+    @Test
+    fun `a hand-off whose job home has not listed yet says so once, not on every read`() = runTest {
+        val logged = mutableListOf<String>()
+        Diag.sink = Diag.Sink { _, _, message, _ -> logged += message }
+        try {
+            val home = home(backgroundScope)
+            failOnPhone("no space left on device")
+            handOff(home)
+
+            repeat(3) {
+                home.refresh("read $it")
+                runCurrent()
+            }
+
+            val notYet = logged.filter { "is not a job at home yet" in it }
+            assertEquals(notYet.toString(), 1, notYet.size)
+
+            piHas(HomeJobState.WAITING)
+            home.refresh("listed")
+            runCurrent()
+            assertTrue(logged.any { "hand-off settled" in it })
+        } finally {
+            Diag.sink = Diag.Sink { _, _, _, _ -> }
+        }
+    }
+
+    @Test
+    fun `the settled line says where the file is for the state of the job, and a failed job has no file at home`() {
+        assertEquals("the file is at home", whereTheFileIs(HomeJobState.DONE))
+        assertEquals("home is still fetching it, so the file will be at home", whereTheFileIs(HomeJobState.DOWNLOADING))
+        assertEquals("home is still fetching it, so the file will be at home", whereTheFileIs(HomeJobState.WAITING))
+        assertEquals("home failed to fetch it, so there is no file at home", whereTheFileIs(HomeJobState.FAILED))
     }
 
     private fun failed(reason: String, retry: RetryPlan? = null) =
