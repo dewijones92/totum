@@ -358,6 +358,37 @@ class TripModeTest {
         assertFalse(stale.store.read().armed)
     }
 
+    @Test
+    fun `a departure that passed while the app was closed is announced once as a late verdict`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig("a", "b", store = stale)
+
+        rig.trip.start()
+        runCurrent()
+
+        assertEquals("the verdict is announced", 1, rig.announced.size)
+        assertEquals(2, rig.announced.single().wanted)
+        assertEquals(0, rig.announced.single().ready)
+        assertEquals(TripStatus.Off, rig.trip.status.value)
+        assertFalse(stale.read().armed)
+
+        rig.trip.start()
+        runCurrent()
+        assertEquals("and only once", 1, rig.announced.size)
+    }
+
+    @Test
+    fun `a departure that passed while the app was closed with nothing wanted announces nothing`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig(store = stale)
+
+        rig.trip.start()
+        runCurrent()
+
+        assertTrue(rig.announced.isEmpty())
+        assertFalse(stale.read().armed)
+    }
+
     private fun resumedPorts(rig: Rig) = TripPorts(
         queue = rig.queueState,
         changes = rig.changes,

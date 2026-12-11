@@ -27,10 +27,12 @@ internal fun notFetchedLines(verdict: TripVerdict, shield: ItemShield = ItemShie
 
 internal fun tripNoticeText(context: Context, verdict: TripVerdict): TripNoticeText {
     val res = context.resources
-    val title = if (verdict.allReady) {
-        res.getQuantityString(R.plurals.trip_notice_ready, verdict.ready, verdict.ready)
-    } else {
-        res.getQuantityString(R.plurals.trip_notice_partial, verdict.ready, verdict.ready, verdict.wanted)
+    val title = when (verdict.readiness) {
+        Readiness.READY -> res.getQuantityString(R.plurals.trip_notice_ready, verdict.ready, verdict.ready)
+        Readiness.EVERYTHING_BUT_LOW_SPACE ->
+            res.getQuantityString(R.plurals.trip_notice_ready_low_space, verdict.ready, verdict.ready)
+        Readiness.NOT_ALL ->
+            res.getQuantityString(R.plurals.trip_notice_partial, verdict.ready, verdict.ready, verdict.wanted)
     }
     val lines = buildList {
         if (verdict.stillToCome > 0) {
@@ -41,7 +43,7 @@ internal fun tripNoticeText(context: Context, verdict: TripVerdict): TripNoticeT
         }
         val more = verdict.notFetched.size - MAX_LISTED
         if (more > 0) add(res.getQuantityString(R.plurals.trip_notice_more_not_fetched, more, more))
-        if (verdict.lowSpace) add(context.getString(R.string.trip_low_space))
+        if (verdict.lowSpace && verdict.readiness == Readiness.NOT_ALL) add(context.getString(R.string.trip_low_space))
     }
     return TripNoticeText(title, lines)
 }

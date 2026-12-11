@@ -2,7 +2,7 @@
 title: One network health says how good the connection is, and weak is judged, not guessed
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # 227. One network health says how good the connection is, and weak is judged, not guessed
@@ -69,7 +69,9 @@ Several places also asked the system directly ("is the network ok / metered"): `
   [ADR 149](0149-trip-mode-fills-the-phone-through-the-existing-download-paths.md)): at the departure time `TripMode`
   works out `TripVerdict` (wanted, on the phone, still to come, skipped with the reason, low space) from `planTrip` and
   hands it to `TripNotice`, one notification on the downloads channel. Stopping by hand or from the strip says nothing,
-  and neither does an empty queue.
+  and neither does an empty queue. A departure that passed while the app was closed is announced as a late verdict when
+  the app next starts (amended 11 December 2026; it used to be cleared silently), and "everything on the phone, under
+  2 GB free" has its own title instead of "Not all ready: 12 of 12".
 
 ## Consequences
 

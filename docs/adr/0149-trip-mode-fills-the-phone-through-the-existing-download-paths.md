@@ -94,3 +94,10 @@ The "not on the phone" lines named each item by `item.item.title`, the real titl
 leak past the one seam every title shown or sent anywhere goes through ([ADR 141](0141-a-spoiler-shield-hides-results-in-titles-pictures-and-lengths.md)).
 `notFetchedLines` now asks `ItemShields.titleOf`; the log keeps the real title. Tested by `TripNoticeTest` (a shield that
 rewrites titles).
+
+Two more corrections the same day. The sentence above that a phone closed across the departure time "gets no verdict" is
+no longer true: `TripMode.start()` found the departure passed, cleared the trip silently and said nothing; it now clears
+the trip and then announces the verdict through the same `announceDeparture` as a pass at the departure time, logged as a
+late verdict (`TripModeTest`: announced once, and nothing when nothing was wanted). And a verdict where everything wanted
+is on the phone but under 2 GB is free was titled "Not all ready: 12 of 12 are on the phone"; `TripVerdict.readiness` has
+its own case, `EVERYTHING_BUT_LOW_SPACE`, titled "All 12 items are on the phone, but under 2 GB is free" (`TripVerdictTest`).

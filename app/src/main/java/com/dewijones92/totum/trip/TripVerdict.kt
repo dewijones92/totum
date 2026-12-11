@@ -10,7 +10,16 @@ data class TripVerdict(
     val lowSpace: Boolean,
 ) {
     val allReady: Boolean get() = ready >= wanted && !lowSpace
+
+    val readiness: Readiness
+        get() = when {
+            allReady -> Readiness.READY
+            ready >= wanted -> Readiness.EVERYTHING_BUT_LOW_SPACE
+            else -> Readiness.NOT_ALL
+        }
 }
+
+enum class Readiness { READY, EVERYTHING_BUT_LOW_SPACE, NOT_ALL }
 
 fun verdictOf(plan: TripPlan): TripVerdict = TripVerdict(
     wanted = plan.wanted.size,
@@ -20,12 +29,14 @@ fun verdictOf(plan: TripPlan): TripVerdict = TripVerdict(
     lowSpace = plan.lowSpace,
 )
 
-internal fun TripPorts.announceVerdict(verdict: TripVerdict) {
+internal fun TripPorts.announceVerdict(verdict: TripVerdict, late: Boolean = false) {
+    val lateness = if (late) " (late: the departure passed while the app was closed)" else ""
     Diag.log(
         "trip",
-        "dewidebug trip departure verdict: ready=${verdict.ready} of wanted=${verdict.wanted} " +
+        "dewidebug trip departure verdict$lateness: " +
+            "ready=${verdict.ready} of wanted=${verdict.wanted} " +
             "stillToCome=${verdict.stillToCome} notFetched=${verdict.notFetched.size} " +
-            "lowSpace=${verdict.lowSpace} allReady=${verdict.allReady}",
+            "lowSpace=${verdict.lowSpace} allReady=${verdict.allReady} readiness=${verdict.readiness}",
     )
     if (verdict.wanted == 0) {
         return Diag.log("trip", "dewidebug trip departure: nothing was wanted from the queue, so no notice")

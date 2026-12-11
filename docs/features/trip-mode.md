@@ -59,8 +59,12 @@ has `trip.armed`, `trip.departureAtMs`, `trip.perGroup`, `trip.progress`.
 
 - Not run on a phone. First checks: arm with a queue of mixed groups on Wi-Fi, switch to mobile data and back, kill the
   app and see the 15-minute job carry on, and arm with a Pi that has finished files.
-- The departure verdict is seen by the app while it is open or by the 15-minute job, which needs Wi-Fi: a phone that was
-  off Wi-Fi with the app closed across the departure time gets no verdict. Not run on a phone.
+- The departure verdict is seen by the app while it is open or by the 15-minute job, which needs Wi-Fi. A phone that was
+  off Wi-Fi with the app closed across the departure time gets a LATE verdict the next time the app starts (11 Dec 2026:
+  `TripMode.start()` used to clear the trip silently): the same notification, worked out from the plan as it is then, and
+  logged as `dewidebug trip departure verdict (late: the departure passed while the app was closed)`. Not run on a phone.
+- Everything on the phone with under 2 GB free reads "⚠️ All 12 items are on the phone, but under 2 GB is free"
+  (`Readiness.EVERYTHING_BUT_LOW_SPACE`), not "Not all ready: 12 of 12".
 - The hour and count choices, the 2 GB reserve and two attempts per item are the builder's calls. The two attempts apply
   to fetches, Pi copies and other Pi files alike, and are saved with the trip, so a restart does not reset them.
 
