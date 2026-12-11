@@ -123,6 +123,7 @@ class TheQualityMenuNamesTheCodecTest {
             liveManifestUrl = HttpUrl.of("https://x.test/live.m3u8"),
         )
 
-        assertEquals(listOf("🔴 Live"), live.videoQualities().map { it.label })
+        assertEquals(listOf("🔴 1080p"), live.videoQualities().map { it.label })
+        assertEquals(listOf<String?>(null), live.videoQualities().map { it.codec })
     }
 }

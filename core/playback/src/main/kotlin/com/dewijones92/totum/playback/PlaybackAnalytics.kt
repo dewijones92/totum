@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.common.YoungStreamUrl
+import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.sabr.SabrSessions
 import java.io.IOException
 
@@ -40,6 +41,9 @@ internal class PlaybackAnalytics(
     private val videoCounters: () -> DecoderCounters? = { null },
 ) : AnalyticsListener {
 
+    private var lastVideoFormat: String? = null
+    private var videoSelectionReason = C.SELECTION_REASON_UNKNOWN
+    private var liveItem = false
     private var speed = 1f
     private var skipSilence = false
     private var lastFrameCounts: FrameCounts? = null
@@ -87,8 +91,18 @@ internal class PlaybackAnalytics(
         format: Format,
         evaluation: DecoderReuseEvaluation?,
     ) {
-        Vitals.set("playback.videoFormat", format.describe())
-        Diag.log("format", "video ${format.describe()}")
+        val now = format.describe()
+        val before = lastVideoFormat
+        lastVideoFormat = now
+        Vitals.set("playback.videoFormat", now)
+        Diag.log("format", "video $now")
+        if (before != null && before != now) {
+            Diag.log("format", VideoSwitchLine.of(before, now, videoSelectionReason, liveItem))
+        }
+    }
+
+    override fun onDownstreamFormatChanged(eventTime: AnalyticsListener.EventTime, mediaLoadData: MediaLoadData) {
+        if (mediaLoadData.trackType == C.TRACK_TYPE_VIDEO) videoSelectionReason = mediaLoadData.trackSelectionReason
     }
 
     override fun onAudioInputFormatChanged(
@@ -283,6 +297,9 @@ internal class PlaybackAnalytics(
      * bandwidth at all for its first few chunks.
      */
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: MediaItem?, reason: Int) {
+        lastVideoFormat = null
+        videoSelectionReason = C.SELECTION_REASON_UNKNOWN
+        liveItem = LocalManifests.isLive(mediaItem?.localConfiguration?.uri?.toString())
         inFlight.clear()
         loadedTo.clear()
         outstanding = 0

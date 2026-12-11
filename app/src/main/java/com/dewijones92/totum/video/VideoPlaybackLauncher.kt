@@ -284,11 +284,13 @@ class VideoPlaybackLauncher(
                 return false
             }
         Diag.log("gapless", "dewidebug ${listing.id.value} armed ${armedPick(resolved, url, audioOnly)}")
+        val wantsPicture = !audioOnly && !audioPreferred()
         playback.armNext(
             resolved.item.copy(mediaUrl = url),
             skipSegments = resolved.skipSegments,
             audioUrl = audioUrl,
             subtitles = captionsFor(resolved, url),
+            pinnedPicture = chosenQuality(resolved)?.pinnedPicture.takeIf { wantsPicture },
         )
         return true
     }
@@ -411,7 +413,7 @@ class VideoPlaybackLauncher(
         val cap = preferredMaxHeight()
         val offered = resolved.qualities.filter { it.height <= cap }
             .flatMap { it.frameRateRungs }
-            .map { DecodeCandidate(it.codec, it.rung) }
+            .map { DecodeCandidate(it.decodedAs, it.rung) }
         return decodeLimits.ceilingFor(offered, playbackSpeed(), clockMs())
     }
 
@@ -430,6 +432,20 @@ class VideoPlaybackLauncher(
         val device = decodeLimits.explain(speed, clockMs())
         return "[offered=${offered.ifEmpty { "none" }} networkCap=$cap remembered=$remembered " +
             "pictureCeiling=$ceiling speed=${speed}x deviceLimits=$device]"
+    }
+
+    private fun liveChoice(resolved: VideoResolver.Resolved, chosen: VideoQuality?): String {
+        val pinned = chosen?.pinnedPicture ?: return ""
+        val limits = listOfNotNull(
+            choices.height?.let { "remembered=${it}p" },
+            preferredMaxHeight().takeIf { it != Int.MAX_VALUE }?.let { "networkCap=${it}p" },
+            pictureCeilings[resolved.item.id.value]?.let { "pictureCeiling=${it.text}" },
+            deviceCeiling(resolved)?.let { "deviceLimits=${it.text}" },
+        )
+        val because = limits.joinToString(" ").ifEmpty { "nothing limits it, so the tallest offered" }
+        return " [live manifest: chose=${pinned.text} because $because; pinned in the player's track selection " +
+            "(it steps down only through the picture judge); a TV, if cast, is handed the whole manifest " +
+            "and picks its own]"
     }
 
     /**
@@ -484,7 +500,7 @@ class VideoPlaybackLauncher(
             "${resolved.item.id.value} stream ${pictureLine(resolved, chosen)}" +
                 " audio ${(chosen?.audio ?: AudioTrackTag.Unknown).label}" +
                 (if (chosen?.audioUrl != null) " (merged)" else " (one stream)") +
-                "; ${resolved.audioTracks.size} track(s) offered" +
+                "; ${resolved.audioTracks.size} track(s) offered" + liveChoice(resolved, chosen) +
                 // Whether the URLs about to play have been through the `n` solve. Without this a
                 // report cannot tell "it stopped a minute in" apart from "it was never going to
                 // play past a minute", and those have completely different fixes. YouTube's
@@ -501,6 +517,7 @@ class VideoPlaybackLauncher(
                 subtitles = resolved.subtitles,
                 startPositionMs = startPositionMs,
                 videoLadder = resolved.castLadder(),
+                pinnedPicture = chosen.pinnedPicture,
             )
         } else {
             playback.play(
@@ -727,7 +744,9 @@ class VideoPlaybackLauncher(
         val held = pictureCeilings[mediaId]
         val playingNow = playingQuality(resolved)
         val playing = playingNow?.rung
-        if (playing != null && decoderSpeed != null) learnDecodeLimit(playingNow.codec, playing, decoderSpeed, mediaId)
+        if (playing != null && decoderSpeed != null) {
+            learnDecodeLimit(playingNow.decodedAs, playing, decoderSpeed, mediaId)
+        }
         val next = playing?.let { PictureLadder.stepDown(offered, it, held, heightOnly) }
         if (playing == null || next == null) {
             Diag.log(
@@ -787,6 +806,7 @@ class VideoPlaybackLauncher(
             subtitles = resolved.subtitles,
             startPositionMs = fromMs,
             videoLadder = resolved.castLadder(),
+            pinnedPicture = quality.pinnedPicture,
         )
     }
 
