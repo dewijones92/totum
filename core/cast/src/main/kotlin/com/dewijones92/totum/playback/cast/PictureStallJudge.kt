@@ -11,6 +11,7 @@ public class PictureStallJudge(private val windowMs: Long = WINDOW_MS) {
         val positionMs: Long?,
         val hasVideo: Boolean = true,
         val shown: Boolean = true,
+        val onScreen: Boolean = true,
         val rendered: Int? = null,
         val droppedLate: Int? = null,
         val skipped: Int? = null,
@@ -321,6 +322,10 @@ private fun blockedBy(sample: PictureStallJudge.Sample): Pair<PictureStallJudge.
     !sample.hasVideo || !sample.shown ->
         PictureStallJudge.Kind.NOT_WATCHING to
             "no picture is being watched (hasVideo=${sample.hasVideo} shown=${sample.shown})"
+    !sample.onScreen ->
+        PictureStallJudge.Kind.NOT_WATCHING to
+            "no picture is on screen, so a frame that is not drawn is not a stall (onScreen=false: " +
+            "the video has no surface to draw on, as when the player page is not open or the app is in the background)"
     sample.buffering -> PictureStallJudge.Kind.BUFFERING to "buffering, so nothing is expected to draw"
     !sample.playing -> PictureStallJudge.Kind.NOT_PLAYING to "not playing, so nothing is expected to draw"
     else -> null

@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Making video actually play
@@ -536,6 +536,8 @@ those limits (`dewidebug device decode limit learned ...`, and `deviceLimits=` o
 AV1 that starved at 2x is not started at 2x again, while 1x is unaffected: playing faster halves the decoder's headroom, so a
 failure at 1x also refuses 2x and a failure at 2x says nothing about 1x. A height picked by hand bypasses the limits. A
 decoder cause is never reported to `NetworkHealth`.
+
+**A picture nobody can see is not judged (11 December 2026, [ADR 204](../adr/0204-a-picture-that-stops-drawing-steps-down-its-frame-rate-then-its-height.md)).** With the player page closed or the app in the background the video has no surface, the decoder keeps decoding and drops or skips every frame, and the judge used to read that as a stalled picture: three step-downs in 24 s, each an audible rebuild, each teaching the phone a false `DecodeLimits` entry that then kept later videos at 144p. The judge now answers `NOT_WATCHING` while `PictureSurface` says the player has no surface (size 0x0), resets its window, and counts from nothing when the picture returns; the Pi deck is unaffected. Limits saved before the check are dropped once. Every picture-judge line shows `surface=`, and `arm` logs the picture it chose for the next item and why (`dewidebug <id> armed as ...`).
 
 **A stream that lost its connection says so (9 December 2026, [ADR 227](../adr/0227-one-network-health-says-how-good-the-connection-is-and-weak-is-judged-not-guessed.md)).**
 The place was already kept (`StreamRecovery` waits for the network and resumes at the failed position); now the wait shows

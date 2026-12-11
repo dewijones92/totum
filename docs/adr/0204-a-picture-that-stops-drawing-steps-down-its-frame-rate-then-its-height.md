@@ -2,7 +2,7 @@
 title: A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # 204. A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
@@ -252,3 +252,47 @@ failure at 2x says nothing about 1x), entries last 30 days and are stored by `Sh
 for the next video is the per-video ceiling tightened by those limits (`PictureCeiling.tighter`); a height picked by hand
 bypasses them. A decoder cause is never reported to `NetworkHealth` (ADR 227): it says nothing about the link.
 Tested by `PictureStallJudgeTest`, `DecodeLimitsTest`, `PictureStallStepperTest` and `AStalledPictureStepsDownTest`.
+
+## Amendment, 11 December 2026: no picture on screen means the judge does not judge, and a limit is only learned from a picture someone could see
+
+Diagnostics report `20261210T084050-2a13aa38` (Pixel 7, 1.5x, Skip silences on): Dewi was on another tab, so the video had no
+surface (`[video] screen refresh preference cleared: the video surface left the screen`), yet the decoder kept decoding
+(`rendered=0`, `skipped` climbing by about the frame rate times the speed, a few `droppedLate`). The judge read that as a
+stalled picture and said STEP_DOWN three times (08:39:45, 08:39:57, 08:40:09). Each one rebuilt the source (an audible break
+about every 12 s) and each one learned a false `DecodeLimits` entry (`av01 1080p25`, then `720p25`, then `480p25`, all in the
+2x band). Report `20261211T172028-c8b5960f` shows those entries still on the phone a day later, refusing every AV1 rung at 2x.
+
+- **`Sample.onScreen`** (new, default `true`) says whether the video has a surface to draw on. `blockedBy` answers
+  `NOT_WATCHING` for `!onScreen`, after the casting and no-video checks and **before** buffering and the starved-decoder
+  verdict, so a buffering pause while hidden is never decoder evidence either. A blocked sample resets the window (existing
+  behaviour), so the ten seconds start again when a surface returns and drops counted while hidden never count.
+- **The phone's signal is the ExoPlayer's own surface size** (`PictureSurface.of(player)`, `Player.getSurfaceSize()`): `0x0` is
+  cleared (no player page open, or the app in the background), `-1x-1` is attached with no size yet, anything else is attached.
+  The service's player is cleared once at creation (`clearVideoSurface()`) so "never attached" reads `0x0` instead of the
+  ambiguous initial unknown. The app's `VideoSurface` composable already attaches and clears through the MediaController, so
+  the app side did not change.
+- **The Pi's deck is unchanged**: `TargetDeck` builds its samples without `onScreen`, which defaults to `true` (a device's
+  picture is always on screen); a test pins that a frozen device position still steps down.
+- **Every logged verdict carries `surface=` and `skippedFrames=`**, a STEP_DOWN is always logged, the `why` handed to the
+  step-down path ends `[surface=...]`, and a surface change logs `dewidebug picture surface for <id>: old -> new`.
+- **Limits learned before this fix are not trusted.** `DecodeLimits.export()` now starts with a `#learned-with-a-picture-on-screen`
+  line and `restore` reads only text that has it, so every entry an older build saved (the false ones, and any true ones, which
+  cost one stall each to learn again) is dropped once at the next start and logged
+  (`dropped N limit(s) learned before the picture-on-screen check`).
+- A step-down can still rebuild the source while the picture is on screen; that is its purpose. Switching the video track off
+  while nothing is watching (to save battery) is not done here: `docs/todos/picture-off-screen-video-track.md`.
+
+Tested by `PictureStallOffScreenTest` (7, six seen red on their assertions: 26 step-downs in 120 s hidden, `BUFFERING` where
+`NOT_WATCHING` was expected, `STEP_DOWN` eight seconds after the picture returned), `PictureSurfaceTest` (3, the 0x0 case seen
+red) and `DecodeLimitsTest` (2 new, one seen red). Not run on a phone.
+
+## Amendment, 11 December 2026: the picture an armed (gapless) item will play says so
+
+Report `20261211T172028-c8b5960f`: item `2cVnzx6ztJo` crossed in gaplessly, was listened to with no picture, and when the
+first picture arrived at 17:20:00 it was 256x144. The arm path (`VideoPlaybackLauncher.arm`) chose the stream with the same
+`chosenQuality` as a play but wrote no line, and the report buffer no longer reached the arm. The inputs on the phone at
+17:20:08 were `speed=2.0x` with `deviceLimits` refusing every `av01` rung at the 2x band (the false entries above) and
+`avc1 360p30@2x`, which leaves only the lowest rungs allowed. That is the strongest explanation, **not proved** for 13:26.
+`arm` now logs `dewidebug <id> armed as <label> <codec> <rung> [offered= networkCap= remembered= pictureCeiling= speed=
+deviceLimits=]` (or `as sound only (picture refused earlier= listening mode=)`) through the same `pictureLine` the play line
+uses, so the next report can prove it. Tested by `AGaplessPickSaysWhichPictureItChoseTest` (2, seen red).
