@@ -2,7 +2,7 @@
 title: A range that drips is asked for again from the byte it reached
 kind: adr
 status: accepted
-updated: 2026-10-14
+updated: 2026-12-11
 ---
 
 # 33. A range that drips is asked for again from the byte it reached
@@ -35,6 +35,11 @@ stream into bounded 2 MB ranges to avoid YouTube's open-ended throttle) had no w
 - Logged as `[chunked] range dripping: …KB in …ms (~…KB/s, below …KB/s); re-asking from where it
   reached (n of 2)` with the read's position, counted in `playback.dripsReasked`, and a re-asked range's
   final speed is logged when it finishes.
+
+## Amended 2026-12-11
+
+A range that still drips after both re-asks is no longer only "left to finish": it is reported as the server holding
+that stream back, and the next rescue uses another route (see [ADR 231](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md)).
 
 ## Consequences
 

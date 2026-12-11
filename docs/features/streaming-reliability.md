@@ -549,3 +549,33 @@ was. It appears only when there is no connection (a failure with one already the
 one-second grace. Phone video and sound share this path; the Pi's targets have none of their own to report. Log lines:
 `dewidebug stream unreachable at …ms — waiting for a network [connected= shown=]` and `dewidebug the wait … was stopped from
 the strip`. Tested by `AStreamThatLostItsConnectionSaysSoTest` and `HoldingThePlaceShowsOnTheStripTest`.
+
+## A stream the server holds back: the next rescue uses another route, and the link is not blamed (11 December 2026, [ADR 231](../adr/0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md))
+
+Report 20261211T190737: the signed-in TV client's URLs dripped at 29-102 KB/s on a 67 Mbit/s link, both stall rescues
+re-resolved through the same client, and two stalls turned the network health WEAK. What happens now:
+
+- **Noticing.** A range that still drips after both ADR 33 re-asks (`DripWatch.throttled()`) is reported by `ChunkedDataSource`
+  to the shared `ThrottleLedger` (`:lib:common`), once per range, as `dewidebug range still dripping after 2 re-asks, so the
+  server is holding this stream back, not the network`. The ledger keys a stream on its file id, expiry and `c=` client and
+  counts it once: `playback.throttledStreams` and `playback.throttledStreams.<client>` in the report's counters.
+- **Remembering, per item.** `ThrottledRoutes` (`:core:video`) knows which route served each item (`SIGNED_IN`, `EXTRACTION`,
+  `SABR`) and which URLs it handed out. A ledger report on those URLs marks that route throttled for that item for 15 minutes,
+  but only when the link estimate is at least 2500 kbps (`LinkJudge.linkIsFast`); a drip on a slow or unknown link blames
+  no route (`dewidebug ... is not blamed on its route: the link estimate is ...`).
+- **Choosing.** `VideoResolver.extractAndCache` skips a throttled route and never serves its cached or stored answer. After
+  the signed-in TV client comes yt-dlp extraction, then SABR (`resolveAsRescue`: capped at 1080p30, and not where SABR has
+  stalled), then it gives up on the item with the reasons. Each choice logs `route chosen after a throttle: <route>, because
+  <client> was held to ~N KB/s Ms ago` and counts `resolve.afterThrottle.signed_in|extraction|sabr|gaveup`. The memory is per
+  item: the next item still starts on the TV client.
+- **Health.** `JudgedNetworkHealth` does not note a `PLAYBACK_STALL` when the ledger blamed the server in the last 120 s and
+  the link estimate is fast; every stall logs `dewidebug network trouble PLAYBACK_STALL [NOT ]counted against the link
+  [serverBlamed= linkKbps= fastFrom=]`, and `network.stallsBlamedOnTheServer` counts the excused ones. A lost connection or an
+  unreachable stream still counts.
+- **Report.** The state block now carries `playback.decodeLimits` (the learned limits and which apply at the current speed).
+- Tests: `AThrottledRouteIsNotAskedAgainTest` (6), `AThrottledStreamIsNotAWeakLinkTest` (4),
+  `ADrippingStreamTheServerKeepsHoldingBackIsReportedTest` (4), `ThrottleLedgerTest` (4), and the `decodeLimitsExplained`
+  test in `AStalledPictureStepsDownTest`.
+- Not proven: that yt-dlp's URLs for the same video are served freely on that phone (the next report's
+  `route chosen after a throttle` lines will say), and the `ChunkedDataSource` to ledger hand-off is covered only through
+  `DripWatch.throttled()` and the ledger, not through a socket.
