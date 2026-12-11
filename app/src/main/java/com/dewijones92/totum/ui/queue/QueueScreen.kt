@@ -495,7 +495,7 @@ private fun FilterableQueue(
                         timesLeft
                     )
                 }
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(QUEUE_LIST_TAG)) {
                     item(key = QUEUE_TOP_KEY) { Spacer(Modifier.height(0.dp)) }
                     itemsWithGroupHeaders(
                         layout = layout,
@@ -509,7 +509,7 @@ private fun FilterableQueue(
         } else if (matches.isEmpty()) {
             NoFilterMatches(listFilter.query)
         } else {
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().testTag(QUEUE_LIST_TAG)) {
                 items(matches, key = { it.value.item.item.id.value }) { (index, entry) ->
                     QueueRow(entry, index, entries, nowPlaying, availability, drag = null, actions = actions)
                 }
@@ -735,6 +735,7 @@ private val PROGRESS_HEIGHT = 2.dp
 private val ClearAllPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
 private const val DRAG_ELEVATION = 12f
 private const val QUEUE_TOP_KEY = "queue-top"
+const val QUEUE_LIST_TAG = "queue-list"
 private const val DRAG_SCALE = 1.02f
 
 private suspend fun pulled(context: Context, container: AppContainer, groupId: String): String {
