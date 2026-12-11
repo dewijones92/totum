@@ -125,8 +125,11 @@ class TargetsRepository(
         if (atHome) PlayOn.playingNow(states) else emptyMap()
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-    private val painted = MutableStateFlow(TargetColours.assign(emptyList(), colourStore.load()))
+    private val chosenColours = MutableStateFlow(colourStore.load())
+    private val painted = MutableStateFlow(TargetColours.resolve(emptyList(), chosenColours.value))
     val colours: StateFlow<Map<String, Long>> = painted.asStateFlow()
+
+    val colourChoices: StateFlow<Map<String, Long>> = chosenColours.asStateFlow()
 
     private val waking = ConcurrentHashMap.newKeySet<String>()
 
@@ -186,11 +189,47 @@ class TargetsRepository(
     fun targetOf(id: String): Target? = live.value.firstOrNull { it.target.id == id }?.target
 
     fun recolour(id: String, colour: Long) {
-        val next = painted.value + (id to colour)
-        painted.value = next
-        colourStore.save(next)
-        Diag.log("targets", "$id recoloured to ${colour.toString(HEX)}")
+        val was = painted.value[id]
+        chosenColours.value += (id to colour)
+        colourStore.save(chosenColours.value)
+        Diag.log(
+            "targets",
+            "dewidebug $id recoloured by choice to ${colour.toString(HEX)} (was ${was?.toString(HEX)}, " +
+                "its name would give ${nameColourOf(id)}); choices now ${chosenColours.value.size}",
+        )
+        paint(live.value.map { it.target })
     }
+
+    fun resetColour(id: String) {
+        if (id !in chosenColours.value) {
+            Diag.log("targets", "dewidebug $id colour reset asked but it has no chosen colour, nothing to clear")
+            return
+        }
+        chosenColours.value -= id
+        colourStore.save(chosenColours.value)
+        Diag.log(
+            "targets",
+            "dewidebug $id colour reset to the one its name gives (${nameColourOf(id)}); " +
+                "choices now ${chosenColours.value.size}",
+        )
+        paint(live.value.map { it.target })
+    }
+
+    fun restoreColourChoices(saved: Map<String, Long>) {
+        val added = saved.filterKeys { it !in chosenColours.value }
+        Diag.log(
+            "targets",
+            "dewidebug colour choices restored from a backup: ${saved.size} in the backup, ${added.size} added, " +
+                "${saved.size - added.size} already chosen on this phone and kept",
+        )
+        if (added.isEmpty()) return
+        chosenColours.value += added
+        colourStore.save(chosenColours.value)
+        paint(live.value.map { it.target })
+    }
+
+    private fun nameColourOf(id: String): String? =
+        live.value.firstOrNull { it.target.id == id }?.let { TargetColours.forName(it.target.label).toString(HEX) }
 
     private var lastReadAtMs: Long? = null
     private val order = RequestOrder()
@@ -704,11 +743,23 @@ class TargetsRepository(
     }
 
     private fun paint(known: List<Target>) {
-        val next = TargetColours.assign(known, painted.value)
-        if (next != painted.value) {
-            painted.value = next
-            colourStore.save(next)
-            Diag.log("targets", "colours now ${next.entries.joinToString { "${it.key}=${it.value.toString(HEX)}" }}")
+        val next = TargetColours.resolve(known, chosenColours.value)
+        if (next == painted.value) return
+        painted.value = next
+        val byId = known.associateBy { it.id }
+        val summary = next.entries.joinToString {
+            val label = byId[it.key]?.label ?: "this phone"
+            val origin = if (it.key in chosenColours.value) "chosen" else "from the name \"$label\""
+            "${it.key}=${it.value.toString(HEX)} ($origin)"
+        }
+        Diag.log("targets", "dewidebug colours now $summary")
+        TargetColours.clashes(known, next).forEach { ids ->
+            Diag.log(
+                "targets",
+                "dewidebug colour clash: ${ids.joinToString { "$it (${byId[it]?.label})" }} " +
+                    "are all ${next.getValue(ids.first()).toString(HEX)}; " +
+                    "a name gives the same colour on every phone, so pick another on one of them if they must differ",
+            )
         }
     }
 

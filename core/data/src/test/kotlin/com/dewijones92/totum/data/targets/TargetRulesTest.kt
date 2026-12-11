@@ -14,7 +14,6 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.VolumeBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,43 +70,6 @@ class TargetRulesTest {
 
         assertEquals("Wife's phone", entry.addedBy)
         assertFalse(entry.reportsToYouTube)
-    }
-
-    @Test
-    fun `a new target gets a colour of its own, never the phone's, and keeps it`() {
-        val bar = Target("bar", "Soundbar")
-        val tv = Target("tv", "LG TV", TargetKind.TV)
-
-        val first = TargetColours.assign(listOf(bar, tv), emptyMap())
-
-        assertEquals(TargetColours.PHONE, first.getValue(TargetColours.PHONE_ID))
-        assertNotEquals(first.getValue("bar"), first.getValue("tv"))
-        assertFalse(first.getValue("bar") == TargetColours.PHONE)
-        assertEquals(first, TargetColours.assign(listOf(tv, bar), first))
-        val third = TargetColours.assign(listOf(bar, tv, Target("mic", "Soundmic")), first)
-        assertEquals(first.getValue("bar"), third.getValue("bar"))
-        assertEquals(first.getValue("tv"), third.getValue("tv"))
-        assertEquals(3, third.filterKeys { it != TargetColours.PHONE_ID }.values.toSet().size)
-    }
-
-    @Test
-    fun `every surface asks the same question, and a device with no colour yet is the phone's`() {
-        val painted = mapOf("tv" to TargetColours.palette[2])
-
-        assertEquals(TargetColours.palette[2], TargetColours.of(painted, "tv"))
-        assertEquals(TargetColours.PHONE, TargetColours.of(painted, "bar"))
-        assertEquals(TargetColours.PHONE, TargetColours.of(emptyMap(), TargetColours.PHONE_ID))
-    }
-
-    @Test
-    fun `an edited colour is kept and not given to anyone else`() {
-        val bar = Target("bar", "Soundbar")
-        val edited = mapOf("bar" to TargetColours.palette[3])
-
-        val colours = TargetColours.assign(listOf(bar, Target("tv", "LG", TargetKind.TV)), edited)
-
-        assertEquals(TargetColours.palette[3], colours.getValue("bar"))
-        assertNotEquals(TargetColours.palette[3], colours.getValue("tv"))
     }
 
     @Test

@@ -197,6 +197,7 @@ private fun TargetKeepAwakeLine(state: TargetState) {
 private fun TargetColourButton(targets: TargetsRepository, state: TargetState) {
     var open by remember { mutableStateOf(false) }
     val colours by targets.colours.collectAsStateWithLifecycle()
+    val chosen by targets.colourChoices.collectAsStateWithLifecycle()
     Box {
         TextButton(onClick = { open = true }) { Text(stringResource(R.string.target_colour)) }
         TargetColourMenu(
@@ -205,6 +206,7 @@ private fun TargetColourButton(targets: TargetsRepository, state: TargetState) {
             label = state.target.label,
             current = TargetColours.of(colours, state.target.id),
             onPick = { targets.recolour(state.target.id, it) },
+            onReset = if (state.target.id in chosen) ({ targets.resetColour(state.target.id) }) else null,
         )
     }
 }

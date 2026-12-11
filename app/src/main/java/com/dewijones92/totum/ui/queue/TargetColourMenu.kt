@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ internal fun TargetColourMenu(
     label: String,
     current: Long,
     onPick: (Long) -> Unit,
+    onReset: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         Text(
@@ -39,6 +41,16 @@ internal fun TargetColourMenu(
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        if (onReset != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.target_colour_reset, label)) },
+                onClick = {
+                    onReset()
+                    onDismiss()
+                },
+                modifier = Modifier.testTag(RESET_TAG),
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(SWATCH_GAP),
             verticalArrangement = Arrangement.spacedBy(SWATCH_GAP),
@@ -71,6 +83,7 @@ internal fun TargetColourMenu(
 }
 
 const val SWATCH_TAG_PREFIX = "target-swatch-"
+const val RESET_TAG = "target-colour-reset"
 internal val SWATCH = 48.dp
 private val SWATCH_GAP = 8.dp
 private val SWATCH_RING = 3.dp

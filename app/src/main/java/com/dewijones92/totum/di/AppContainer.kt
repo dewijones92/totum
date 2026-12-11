@@ -376,6 +376,7 @@ import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.phoneNow
 import com.dewijones92.totum.targets.phonePlayedOn
 import com.dewijones92.totum.targets.withPlayOn
+import com.dewijones92.totum.targets.withTargetColours
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.treatFor
 import com.dewijones92.totum.treat.withTreat
@@ -440,7 +441,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -1280,7 +1283,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 pinStore
             ).withRecent(recentActions).withNotForMe(notForMe).withBedtime(bedtime).withWorkApps(workApps)
                 .withDailyAlarms(dailyAlarms).withRecorderChoices(RecorderChoiceStore(context))
-                .withKidTv(kidTv).withTreat(treat).withPhoneUse(phoneUse).withPlayOn { targets },
+                .withKidTv(kidTv).withTreat(treat).withPhoneUse(phoneUse).withPlayOn { targets }
+                .withTargetColours { targets },
             appVersion = BuildConfig.VERSION_NAME,
             extras = BackupService.Extras(
                 groups = sourceGroupStore,
@@ -1292,6 +1296,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                     "phone-use" to phoneUse.settings,
                     "work-apps" to workApps.settings,
                     "daily-alarms" to dailyAlarms.view.map { it.alarms }.distinctUntilChanged(),
+                    "target-colours" to flow { emitAll(targets.colourChoices) },
                 ),
             ),
         )

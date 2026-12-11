@@ -216,6 +216,7 @@ private fun ColouredChip(
     doing: String? = null,
 ) {
     var recolouring by remember { mutableStateOf(false) }
+    val chosen by targets.colourChoices.collectAsStateWithLifecycle()
     Box {
         TargetChip(
             label = label,
@@ -237,6 +238,7 @@ private fun ColouredChip(
             label = label,
             current = colour,
             onPick = { targets.recolour(id, it) },
+            onReset = if (id in chosen) ({ targets.resetColour(id) }) else null,
         )
     }
 }
