@@ -80,5 +80,7 @@ public class LinkJudge(
         public const val TROUBLES_FOR_WEAK: Int = 2
         public const val CALM_FOR_MS: Long = 60_000L
         private const val MS_PER_S = 1_000L
+
+        public fun linkIsFast(kbps: Int?): Boolean = kbps != null && kbps >= GOOD_ABOVE_KBPS
     }
 }
