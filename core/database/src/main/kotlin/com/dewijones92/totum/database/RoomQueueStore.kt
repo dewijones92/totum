@@ -116,7 +116,9 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
             "dewidebug queue written as a diff: ${wanted.size} rows, cursor=${snapshot.currentIndex}, " +
                 "inserted=${changes.inserts.size} updated=${changes.updates.size} " +
                 "moved=${changes.moves.size} deleted=${changes.deletes.size} " +
-                "unchanged=${changes.unchanged} [was=${stored.size} rows ${tookMs(startedAt)}]",
+                "unchanged=${changes.unchanged} written=${changes.written} " +
+                "[positions: ${plan.positionsKept} kept, ${plan.positionsGivenNew} given a new one, " +
+                "queue respaced=${plan.respacedBecause ?: "no"}; was=${stored.size} rows ${tookMs(startedAt)}]",
         )
     }
 
@@ -127,7 +129,7 @@ public class RoomQueueStore(private val dao: QueueDao) : QueueStore {
             val (type, handle) = entry.item.handle.typeAndHandle()
             val media = entry.item.item
             QueueEntity(
-                position = index.toLong(),
+                position = index * QueuePositions.STRIDE,
                 groupId = entry.group?.id,
                 groupTitle = entry.group?.title,
                 isCurrent = index == snapshot.currentIndex,

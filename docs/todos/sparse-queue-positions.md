@@ -1,10 +1,18 @@
 ---
 title: A mid-queue insert or removal still rewrites every later row's position
 kind: todo
-status: open
+status: built 2026-12-12 (wave F pack F4, ADR 239; JVM tests seen red first, not timed on a device)
 area: queue/persistence
-updated: 2026-12-08
+updated: 2026-12-12
 ---
+
+## Built 2026-12-12 ([ADR 239](../adr/0239-queue-positions-are-gapped-a-pi-deck-has-a-revision-and-a-target-whose-source-keeps-failing-stops.md) section 1)
+
+Positions are an order, not an index: a row keeps its stored position while the rows that keep theirs still run in the wanted
+order, an insert takes a midpoint, and the table is spaced out again (steps of 2^40) only when a gap has no room. A Play next
+near the cursor of a 6,000-row queue writes 1 row (it wrote 3,000), a removal writes only the delete (it wrote 4,000), a drag
+writes 1 row (it wrote 4,901). No schema change. The "identical table" proof moved from equal rows to equal order, as this
+item said it would. Read the audit of every reader of the column in the ADR. The original item follows unchanged.
 
 # A mid-queue insert or removal still rewrites every later row's position
 

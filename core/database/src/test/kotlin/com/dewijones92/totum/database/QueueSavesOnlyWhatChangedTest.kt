@@ -27,7 +27,10 @@ class QueueSavesOnlyWhatChangedTest {
         return store to dao
     }
 
-    private fun withoutIds(table: List<QueueEntity>) = table.map { it.copy(rowId = 0) }
+    private fun withoutIds(table: List<QueueEntity>) = table.map { it.copy(rowId = 0, position = 0) }
+
+    private fun assertOrdered(table: List<QueueEntity>, message: String) =
+        assertTrue(message, table.map { it.position }.zipWithNext().all { (a, b) -> a < b })
 
     @Test
     fun `moving the cursor on a six thousand row queue writes two rows, not twelve thousand`() = runTest {
@@ -37,7 +40,7 @@ class QueueSavesOnlyWhatChangedTest {
 
         assertEquals(2, dao.rowsWritten)
         assertEquals(0, dao.replaceAllCalls)
-        assertEquals(1, dao.table().single { it.isCurrent }.position)
+        assertEquals(1, dao.table().indexOfFirst { it.isCurrent })
     }
 
     @Test
@@ -83,20 +86,16 @@ class QueueSavesOnlyWhatChangedTest {
     }
 
     @Test
-    fun `an insert or removal in the middle rewrites only the positions after it, as a position and nothing more`() =
+    fun `a removal in the middle writes the delete and moves no later row`() =
         runTest {
             val (store, dao) = loadedWith(SIX_THOUSAND)
             val middle = SIX_THOUSAND / 2
 
             store.save(QueueSnapshot(queueOf(SIX_THOUSAND).toMutableList().also { it.removeAt(middle) }, 0))
 
-            assertEquals(
-                "one delete and one position for each row after it",
-                1 + SIX_THOUSAND - middle - 1,
-                dao.rowsWritten
-            )
+            assertEquals(1, dao.rowsWritten)
             assertEquals(0, dao.rowsUpdated)
-            assertEquals(SIX_THOUSAND - middle - 1, dao.rowsMoved)
+            assertEquals(0, dao.rowsMoved)
             assertEquals(1, dao.rowsDeleted)
         }
 
@@ -162,6 +161,7 @@ class QueueSavesOnlyWhatChangedTest {
                 val reference = FakeQueueDao()
                 RoomQueueStore(reference).replace(snapshot)
                 assertEquals("seed $seed step $step", withoutIds(reference.table()), withoutIds(dao.table()))
+                assertOrdered(dao.table(), "positions strictly increase, seed $seed step $step")
                 assertEquals(
                     "ids are unique, seed $seed step $step",
                     dao.rows.size,

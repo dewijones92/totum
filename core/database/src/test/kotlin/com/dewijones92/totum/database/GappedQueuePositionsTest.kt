@@ -101,11 +101,14 @@ class GappedQueuePositionsTest {
         val (store, dao) = storeOver(SIX_THOUSAND)
 
         store.save(QueueSnapshot(queue(SIX_THOUSAND) { add(0, queueEntry("first")) }, currentIndex = 1))
-        assertEquals(2, dao.rowsWritten)
+        assertEquals(1, dao.rowsWritten)
         dao.resetCounters()
         store.save(
             QueueSnapshot(
-                queue(SIX_THOUSAND) { add(0, queueEntry("first")); add(queueEntry("last")) },
+                queue(SIX_THOUSAND) {
+                    add(0, queueEntry("first"))
+                    add(queueEntry("last"))
+                },
                 currentIndex = 1,
             ),
         )
@@ -137,7 +140,10 @@ class GappedQueuePositionsTest {
         dao.resetCounters()
         store.save(
             QueueSnapshot(
-                queue(SIX_THOUSAND) { add(3_001, queueEntry("n1")); add(3_001, queueEntry("n2")) },
+                queue(SIX_THOUSAND) {
+                    add(3_001, queueEntry("n1"))
+                    add(3_001, queueEntry("n2"))
+                },
                 currentIndex = 3_000,
             ),
         )
@@ -149,7 +155,7 @@ class GappedQueuePositionsTest {
     }
 
     @Test
-    fun `putting items next at the same place over and over respaces rarely and never gets the order wrong`() = runTest {
+    fun `putting items next at the same place over and over respaces rarely and keeps the order`() = runTest {
         val (store, dao) = storeOver(SIX_THOUSAND, current = 100)
         val inserted = mutableListOf<QueueEntry>()
         var respaces = 0

@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Playback queue
@@ -105,11 +105,10 @@ decisions", and none was put to Dewi.
 - **Logged:** `dewidebug put in order on <queue>: placed N of M numbered, after the playing item <id> | after the remembered
   place <id> | at the top [newFirst= oldPositions= left= size= cursor=]`, a `cancelled (<why>) with N numbered` line, and a line
   for each tap, start, Clear, send and undo.
-- **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. Numbering the morning's
-  downloads from the tail of the queue shifts the position of every row between the place and the furthest numbered row, so the
-  save is up to one position-only update per row of the whole queue in one transaction, the same cost as a Play next near the
-  front (`docs/todos/sparse-queue-positions.md`); it was not timed on a device. Numbering itself is a list of ids, and a row's
-  number is one lookup in a list as long as the numbers given.
+- **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. With gapped positions
+  (ADR 239, 12 Dec 2026) the save writes only the rows whose position had to change: the numbered rows that moved, not every row
+  between the place and the furthest numbered row as it did while positions were dense; it was not timed on a device. Numbering
+  itself is a list of ids, and a row's number is one lookup in a list as long as the numbers given.
 - **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
   `PutInOrderTest` (instrumented, compiled by the gate, not run by the builder).
 
@@ -476,12 +475,26 @@ Room ([ADR 56](../adr/0056-player-tabs-and-explore-mode.md), 2026-11-29 amendmen
 - **Rows written for a 6,000-row queue:** cursor advance 2 (was 12,000), append 1 (was 12,001), no-change save 0
   (was 12,000), one text edit 1, remove the last row 1. A removal or insert in the middle shifts every later position,
   so it writes one delete plus one position-only update per later row (at worst the whole queue, still one column per
-  row; sparse positions would cut that, see `docs/todos/sparse-queue-positions.md`).
-- **Logged:** `dewidebug queue written as a diff: ... inserted= updated= moved= deleted= unchanged= [was=.. took=..ms]`,
-  and a warning when a write did not finish (the next save then writes the whole queue).
+  row). Superseded 12 Dec 2026: positions are gapped now, see the next bullet and ADR 239.
+- **Positions are gapped (12 Dec 2026, ADR 239).** The paragraph above is how it was first built; the "identical to the old
+  write (dense positions)" and "shifts every later position" statements no longer hold. `queue_items.position` is an order, not
+  an index: `QueueRowDiff.plan` keeps the stored position of every row that is in the longest run still in the wanted order
+  (the anchors), gives a row that is new or out of place a position between its neighbours, and spaces the whole table out again
+  (steps of 2^40, `QueuePositions.STRIDE`) only when a gap has no room, which it says in the log with the reason. A whole-queue
+  write (`replaceAll`, an empty mirror) writes `index * STRIDE`. Rows written for a 6,000-row queue: Play next near the cursor
+  1 (was 3,000), a removal from the middle 1 (was 4,000), dragging one item a long way 1 (was 4,901), swapping neighbours 1
+  (was 2), a put-first and a put-last 1 each (was 6,001), a run of 50 put next 50 (was 6,039). A queue stored before this build
+  has dense positions with no room, so the first insert after the update respaces it once (one write of every row, as a cold
+  save always was) and every later insert writes one row. No schema change; every reader orders by `position` and none uses it
+  as an index (audit in ADR 239).
+- **Logged:** `dewidebug queue written as a diff: ... inserted= updated= moved= deleted= unchanged= written= [positions: N kept,
+  M given a new one, queue respaced=<reason|no>; was=.. took=..ms]`, and a warning when a write did not finish (the next save
+  then writes the whole queue).
 - **Tests:** `QueueSavesOnlyWhatChangedTest` (`:core:database`): row counts above, and 40 seeds of 60 random edits
   (insert, remove, move, replace, shuffle, duplicate, clear, append) each compared with the table a whole-queue write
-  produces, plus a failed-write recovery test.
+  produces (since ADR 239 compared by order, with positions asserted strictly increasing, not equal), plus a failed-write
+  recovery test. `GappedQueuePositionsTest` (`:core:database`, 10): the row counts for gapped positions at 6,000 rows, a dense
+  legacy table respaced once, 100 inserts at the same spot respacing at most 3 times, and the plan's reason for a respace.
 - **`load()` reads the table under the write lock (ADR 226 section 8, 11 Dec 2026).** `BackupService` calls `load()` at runtime,
   and a save landing between its read and the mirror's assignment left the mirror stale, so the next diff lost or duplicated rows.
   Logged: `queue read under the write lock: N rows, now the copy this store diffs against`. Test: `RoomQueueStoreTest` (a save
