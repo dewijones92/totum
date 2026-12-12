@@ -25,6 +25,7 @@ import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
@@ -376,6 +377,8 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import com.dewijones92.totum.stars.Stars
+import com.dewijones92.totum.stats.PlayStatsRecorder
+import com.dewijones92.totum.stats.PlayedPictures
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
@@ -767,6 +770,7 @@ interface AppContainer {
     val audiobookTorrentSource: SearchSource?
     val bookPlayer: BookPlayer
     val statsLog: StatsLog
+    val playStats: PlayStatsRecorder
     val groupDownloads: GroupDownloads
     val homeAhead: HomeAhead
     val askLatest: AskLatest
@@ -1812,6 +1816,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 home = { homeDownloads.diagnostics() },
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
+                firstUses = FirstUses::report,
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,
@@ -2245,6 +2250,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,
+            onPictureChosen = playedPictures::note,
         )
     }
 
@@ -2473,6 +2479,19 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
     override val statsLog: StatsLog by lazy { StatsLog(File(context.filesDir, "stats"), applicationScope) }
+
+    private val playedPictures = PlayedPictures()
+
+    override val playStats: PlayStatsRecorder by lazy {
+        PlayStatsRecorder(
+            controller = playbackController,
+            targets = targets.targets,
+            health = networkHealth,
+            log = statsLog,
+            pictures = playedPictures,
+            scope = applicationScope,
+        )
+    }
 
     override val albumYears by lazy {
         AlbumYears(

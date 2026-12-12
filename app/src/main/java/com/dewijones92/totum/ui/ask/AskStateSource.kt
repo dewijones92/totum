@@ -134,5 +134,8 @@ class AskStateSource(
         is StatEvent.PhoneUnlock -> "phone-unlock"
         is StatEvent.PhoneScreen -> "phone-screen"
         is StatEvent.UnlockNudge -> "unlock-nudge"
+        is StatEvent.PlayQuality -> "play-quality"
+        is StatEvent.LinkWeak -> "link-weak"
+        is StatEvent.TargetTime -> "target-time"
     }
 }

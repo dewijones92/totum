@@ -103,6 +103,32 @@ public sealed interface StatEvent {
         val minutesSinceLast: Int? = null,
         val unlocksToday: Int? = null,
     ) : StatEvent
+
+    @Serializable
+    @SerialName("play-quality")
+    public data class PlayQuality(
+        override val at: Long,
+        val playId: String,
+        val itemId: String,
+        val startMs: Long? = null,
+        val stalls: Int = 0,
+        val bufferingMs: Long = 0,
+        val playedHeight: Int? = null,
+        val rememberedHeight: Int? = null,
+    ) : StatEvent
+
+    @Serializable
+    @SerialName("link-weak")
+    public data class LinkWeak(override val at: Long, val durationMs: Long) : StatEvent
+
+    @Serializable
+    @SerialName("target-time")
+    public data class TargetTime(
+        override val at: Long,
+        val target: String,
+        val targetKind: String,
+        val playedMs: Long,
+    ) : StatEvent
 }
 
 public val StatEvent.Listen.counts: Boolean

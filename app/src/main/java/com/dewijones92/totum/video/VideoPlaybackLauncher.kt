@@ -85,6 +85,7 @@ class VideoPlaybackLauncher(
     private val decodeLimits: DecodeLimits = DecodeLimits(),
     private val onDecodeLimitsLearned: (DecodeLimits) -> Unit = {},
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val onPictureChosen: (itemId: String, played: Int?, remembered: Int?) -> Unit = { _, _, _ -> },
 ) {
     /** The current video's quality options and which one is playing. */
     data class QualityState(
@@ -489,6 +490,7 @@ class VideoPlaybackLauncher(
         beginPlay()
         // Falls back to the reliable muxed default when nothing qualifies (or there are no ladders).
         val chosen = chosenQuality(resolved)
+        onPictureChosen(resolved.item.id.value, chosen?.height, choices.height)
         val selected = chosen?.id ?: resolved.qualities.firstOrNull { it.videoUrl == resolved.item.mediaUrl }?.id
         _quality.value = QualityState(
             options = resolved.qualities,

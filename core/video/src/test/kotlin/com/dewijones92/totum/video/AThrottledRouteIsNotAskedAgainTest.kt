@@ -1,5 +1,6 @@
 package com.dewijones92.totum.video
 
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -14,10 +15,12 @@ import com.dewijones92.totum.ytdlp.MediaMetadata
 import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AThrottledRouteIsNotAskedAgainTest {
@@ -211,6 +214,48 @@ class AThrottledRouteIsNotAskedAgainTest {
             "c=TVHTML5" in later?.audioOnlyUrl?.value.orEmpty(),
         )
     }
+
+    @Test
+    fun `the first rescue that chooses another route is proved in the next report`() = runTest {
+        FirstUses.configure(true, "", FirstUses.InMemory(), clockMs = { nowMs })
+        val resolver = resolver()
+        resolver.resolve(url, source, asked = "play")
+        ledger.report(tvAudio(VIDEO), 40_000)
+        resolver.forget(url)
+
+        resolver.resolve(url, source, asked = "stall rescue")
+
+        val report = FirstUses.report().getValue("firstUses")
+        assertTrue(report, report.startsWith("THROTTLE_ROUTE_CHANGED at "))
+        assertTrue(report, "item=$VIDEO" in report && "yt-dlp extraction" in report)
+    }
+
+    @Test
+    fun `the first give-up after every route was held back is proved in the next report`() = runTest {
+        FirstUses.configure(true, "", FirstUses.InMemory(), clockMs = { nowMs })
+        val resolver = resolver()
+        resolver.resolve(url, source, asked = "play")
+        ledger.report(tvAudio(VIDEO), 40_000)
+        resolver.forget(url)
+        resolver.resolve(url, source, asked = "stall rescue")
+        ledger.report(extracted(VIDEO), 30_000)
+        resolver.forget(url)
+        resolver.resolve(url, source, asked = "stall rescue")
+        resolver.sabrStalled(com.dewijones92.totum.domain.MediaItemId(VIDEO))
+        resolver.forget(url)
+
+        resolver.resolve(url, source, asked = "stall rescue")
+
+        val report = FirstUses.report().getValue("firstUses")
+        assertTrue(report, "THROTTLE_GAVE_UP at " in report)
+        assertTrue(report, "SABR stalled on it earlier this session" in report)
+    }
+
+    @Before
+    fun noFirstUsesLeftOver() = FirstUses.resetForTest()
+
+    @After
+    fun tidyFirstUses() = FirstUses.resetForTest()
 
     private fun tvVideo(id: String) = "$TV?id=$id-v&expire=1900000000&c=TVHTML5&itag=137&n=solved"
 

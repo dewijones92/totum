@@ -1,6 +1,7 @@
 package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.KnownItems
@@ -769,6 +770,14 @@ class TargetsRepository(
             "${it.key}=${it.value.toString(HEX)} ($origin)"
         }
         Diag.log("targets", "dewidebug colours now $summary")
+        val fromNames = known.filter { it.id !in chosenColours.value }
+        if (fromNames.isNotEmpty()) {
+            FirstUses.note(
+                FirstUses.Feature.DEVICE_COLOUR_FROM_NAME,
+                "${known.size} device(s) listed, ${fromNames.size} painted from their names",
+                summary,
+            )
+        }
         TargetColours.clashes(known, next).forEach { ids ->
             Diag.log(
                 "targets",

@@ -1,18 +1,22 @@
 package com.dewijones92.totum
 
 import android.app.Application
+import android.os.Build
 import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.dewijones92.totum.cast.startCastScreens
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.DefaultAppContainer
 import com.dewijones92.totum.diagnostics.EventTail
 import com.dewijones92.totum.diagnostics.MainThreadWatch
+import com.dewijones92.totum.diagnostics.runningOnAnEmulator
+import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.downloads.EmbeddedSubtitleWarmer
 import com.dewijones92.totum.exsurge.ExsurgeEvent
@@ -44,6 +48,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        recordFirstUsesOnARealPhone()
         signHomeServerRequests(container.appPreferences)
         rememberTheHomeNetwork(this)
         ItemShields.use(container.aiFeatures.spoilerShield)
@@ -105,12 +110,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         }
         container.exsurge.dispatch(ExsurgeEvent.Tick, "startup")
         FlatPhoneNudge(this, container.exsurge, container.applicationScope, container.statsLog).start()
-        ListenRecorder(
-            container.playbackController,
-            container.playbackQueue,
-            container.statsLog,
-            container.applicationScope
-        ).start()
+        startPlayRecorders()
         container.applicationScope.launch {
             recordFinishedDownloads(container.downloadManager.observeDownloads(), container.statsLog)
         }
@@ -140,6 +140,16 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
                 Diag.warn("history", "dewidebug history: collecting Pi plays on opening failed", failure)
             }
         }
+    }
+
+    private fun startPlayRecorders() {
+        ListenRecorder(
+            container.playbackController,
+            container.playbackQueue,
+            container.statsLog,
+            container.applicationScope
+        ).start()
+        container.playStats.start()
     }
 
     private fun warmTheEngineSoon() {
@@ -172,6 +182,19 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
      * rest of the app uses. Crossfade so images fade in rather than pop.
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader = homeServerAwareImageLoader(context)
+}
+
+private fun Application.recordFirstUsesOnARealPhone() {
+    val notAPhone = when {
+        runningUnderInstrumentation() -> "a test run is driving this process"
+        runningOnAnEmulator() -> "an emulator (Build.HARDWARE=${Build.HARDWARE} Build.FINGERPRINT=${Build.FINGERPRINT})"
+        else -> ""
+    }
+    FirstUses.configure(
+        realPhone = notAPhone.isEmpty(),
+        notAPhoneBecause = notAPhone,
+        memory = FirstUses.FileMemory(java.io.File(filesDir, "first-uses.tsv")),
+    )
 }
 
 private fun rememberTheHomeNetwork(context: android.content.Context) {

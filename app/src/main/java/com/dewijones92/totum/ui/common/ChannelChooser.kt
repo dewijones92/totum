@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import com.dewijones92.totum.common.Busy
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.data.source.ChannelCredits
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
@@ -77,6 +78,11 @@ class ChannelChooser(
                     "nav",
                     "channel chooser ($purpose) for \"${item.title}\" offered ${channels.size}: " +
                         (picked?.let { "picked ${it.title} ${it.channelUrl.value}" } ?: "dismissed"),
+                )
+                FirstUses.note(
+                    FirstUses.Feature.CHANNEL_CHOOSER_ASKED,
+                    "purpose=$purpose offered=${channels.size} byline=\"${item.author}\"",
+                    picked?.let { "picked ${it.title}" } ?: "dismissed",
                 )
                 picked?.let { Choice.Picked(it) } ?: Choice.Dismissed
             }

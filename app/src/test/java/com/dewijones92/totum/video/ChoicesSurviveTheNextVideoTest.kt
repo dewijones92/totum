@@ -48,6 +48,8 @@ class ChoicesSurviveTheNextVideoTest {
         Diag.sink = previousSink
     }
 
+    private val pictures = mutableListOf<Triple<String, Int?, Int?>>()
+
     private fun launcher(maxHeight: Int = Int.MAX_VALUE) = VideoPlaybackLauncher(
         resolver = VideoResolver(
             LadderEngine(),
@@ -59,6 +61,7 @@ class ChoicesSurviveTheNextVideoTest {
         playHistory = InMemoryPlayHistoryStore(),
         preferredMaxHeight = { maxHeight },
         choices = choices,
+        onPictureChosen = { id, played, remembered -> pictures += Triple(id, played, remembered) },
     )
 
     private fun playedHeight(): Int? =
@@ -77,6 +80,17 @@ class ChoicesSurviveTheNextVideoTest {
         launcher.play(listing(SECOND), watch(SECOND))
 
         assertEquals(MIDDLE, playedHeight())
+    }
+
+    @Test
+    fun `each play reports the height it chose beside the height remembered, for the play stats`() = runTest {
+        val launcher = launcher()
+        launcher.play(listing(FIRST), watch(FIRST))
+        launcher.selectQuality("$MIDDLE")
+        launcher.play(listing(SECOND), watch(SECOND))
+
+        assertEquals(Triple(FIRST, TALLEST, null), pictures.first())
+        assertEquals(Triple(SECOND, MIDDLE, MIDDLE), pictures.last())
     }
 
     @Test

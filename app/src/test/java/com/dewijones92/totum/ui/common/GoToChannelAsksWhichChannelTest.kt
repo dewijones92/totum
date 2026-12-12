@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.common
 
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
@@ -16,6 +17,7 @@ import com.dewijones92.totum.innertube.player.ChannelCreditsResult
 import com.dewijones92.totum.innertube.player.YouTubeChannelCredits
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.subscriptions.SourceFollowing
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -25,8 +27,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -111,6 +115,51 @@ class GoToChannelAsksWhichChannelTest {
         )
         assertEquals(ronny.channelId, (opened.single() as MediaSource.VideoChannel).channelUrl.value.takeLast(24))
     }
+
+    @Test
+    fun `the first question asked on a phone is proved in the next report with what was offered and answered`() =
+        runTest {
+            FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+            hostAnswering { ask -> ask.pick(ask.channels[1]) }
+
+            actions(this).goToSource(item("The Daily Show and 2 more")) { }
+            advanceUntilIdle()
+
+            val proved = FirstUses.report().getValue("firstUses")
+            assertTrue(proved, proved.startsWith("CHANNEL_CHOOSER_ASKED at "))
+            assertTrue(proved, "purpose=GO offered=3" in proved)
+            assertTrue(proved, "picked Ronny Chieng" in proved)
+        }
+
+    @Test
+    fun `the first subscription made from the picked channel is proved in the next report`() = runTest {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        hostAnswering { ask -> ask.pick(ask.channels[1]) }
+        val written = mutableListOf<Pair<String, Boolean>>()
+        val following = SourceFollowing(
+            setChannel = { channel, on ->
+                written += channel.title to on
+                true
+            },
+            podcasts = FakePodcastRepository(),
+            locate = { null },
+        )
+
+        channelQuestion(following, this, chooser, { emptySet() }) { _, _ -> }(item("The Daily Show and 2 more")) { }
+        advanceUntilIdle()
+
+        assertEquals(listOf("Ronny Chieng" to true), written)
+        val proved = FirstUses.report().getValue("firstUses")
+        assertTrue(proved, "CHANNEL_SUBSCRIPTION_FROM_CHOICE at " in proved)
+        assertTrue(proved, "picked Ronny Chieng, asked to subscribe" in proved)
+        assertTrue(proved, "written to the account" in proved)
+    }
+
+    @Before
+    fun noFirstUsesLeftOver() = FirstUses.resetForTest()
+
+    @After
+    fun tidyFirstUses() = FirstUses.resetForTest()
 
     @Test
     fun `dismissing the question goes nowhere`() = runTest {

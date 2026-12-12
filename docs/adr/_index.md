@@ -244,3 +244,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted |
 | 232 | [A download keeps its captions, and a second caption language is a line under the first](0232-a-download-keeps-its-captions-and-a-second-caption-language-is-a-line-under-the-first.md) | Accepted |
 | 236 | [The notification offers Play next, Add and Download; the sleep timer can stop at a chapter's end; a moment is saved from the player or the notification](0236-notification-actions-an-end-of-chapter-sleep-and-moments.md) | Accepted |
+| 234 | [A feature proves itself on its first use, and the Stats page reports play quality and TV time](0234-a-feature-proves-itself-on-its-first-use-and-the-stats-page-reports-play-quality-and-tv-time.md) | Accepted |

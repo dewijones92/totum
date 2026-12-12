@@ -117,6 +117,6 @@ private fun NudgeCard(page: StatsViewModel.PhonePage) {
     }
 }
 
-private const val DASH = "–"
+internal const val DASH = "–"
 private const val WEEK_DAYS = 7
 private const val MONTH_DAYS = 30
