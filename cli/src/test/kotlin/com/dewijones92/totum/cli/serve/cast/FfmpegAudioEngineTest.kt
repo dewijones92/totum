@@ -5,6 +5,7 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.playback.cast.AacFormat
 import com.dewijones92.totum.playback.cast.Fmp4Aac
+import com.dewijones92.totum.playback.cast.SourceUnreachable
 import com.dewijones92.totum.playback.cast.TranscodePlan
 import com.dewijones92.totum.playback.cast.TranscodeSink
 import com.dewijones92.totum.playback.cast.UNKNOWN_US
@@ -95,6 +96,40 @@ class FfmpegAudioEngineTest {
         val last = sink.published.last()
         assertTrue("tv=${last.tvEndUs} source=${last.sourceEndUs}", last.sourceEndUs - last.tvEndUs > 1_000_000)
         assertTrue(sink.endedAtUs!! < 9_000_000)
+    }
+
+    @Test
+    fun `an input ffmpeg cannot open is an unreachable source that carries ffmpeg's own words, not an empty end`() {
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val sink = RecordingSink()
+        val engine = FfmpegAudioEngine(
+            "t",
+            "http://127.0.0.1:$closedPort/a.mp3?api_key=SECRET",
+            SoundSettings(),
+            null,
+            ProcessedSound(weights = { null }),
+        )
+
+        val failure = runCatching { engine.transcode(plan(durationUs = 9_000_000), sink) }.exceptionOrNull()
+
+        assertTrue("expected SourceUnreachable, got $failure", failure is SourceUnreachable)
+        val why = (failure as SourceUnreachable).reason
+        assertTrue(why, why.contains("127.0.0.1:$closedPort"))
+        assertTrue(why, why.contains("ffmpeg could not read it"))
+        assertTrue(why, why.contains("Connection refused"))
+        assertTrue(why, !why.contains("SECRET"))
+        assertTrue(sink.published.isEmpty())
+        assertEquals(null, sink.endedAtUs)
+    }
+
+    @Test
+    fun `starting past the end of a readable clip ends quietly, it is not a failure to read`() {
+        val sink = RecordingSink()
+
+        engine(fixtures.tone("a.wav", 3)).transcode(plan(first = 9, startUs = 60_000_000, durationUs = 3_000_000), sink)
+
+        assertTrue(sink.published.isEmpty())
+        assertTrue(sink.endedAtUs != null)
     }
 
     @Test

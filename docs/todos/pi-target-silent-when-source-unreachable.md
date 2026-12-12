@@ -3,9 +3,28 @@ title: 📡 A Pi target says playing, with no problem, when it cannot reach the 
 kind: todo
 area: casting/pi
 priority: high
-status: open 2026-12-02 (found by the first real Pi format-matrix run; a finding for the next batch; not built, not started)
-updated: 2026-12-02
+status: built 2026-12-11 (wave F pack F1, ADR 237; JVM tests incl. a real ffmpeg on a closed port, seen red first; not seen on a real TV or the Pi. Left open: an audio-only host that never answers is found at 45 s as an ordinary failure, and no brake stops a target walking a long queue from a dead host at 20 s an item)
+updated: 2026-12-11
 ---
+
+## Built 2026-12-11 ([ADR 237](../adr/0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md))
+
+The status line above had said "open, not started" since 2 Dec. What was built, against the two places this item named:
+
+- **The probe that logged `could not look for a picture`.** A failure to connect (refused, no route, unknown host, or the 20 s connect
+  timeout `Upstream` already uses) while the picture and the sound come from the same address is now `SourceUnreachable`, told
+  once to the target's port (`CastFailures.unreachable`) and answered to the TV as 502. A source that answers (a read timeout, a
+  404) is never called unreachable, and a picture host that is down while the sound comes from elsewhere still plays the sound.
+- **How `playing` and `problem` are set after the hand-over.** `ChromecastPlayer` ends the item as failed (`onEnded(true)`) with the
+  reason as its `failure`, so the deck's own `ended(failed)` sets "❌ Couldn't play <title>: its source (host:port) could not be
+  reached: ...", never repeats it, and moves on. An ffmpeg that cannot open its input and made no frame throws the same type with
+  ffmpeg's own last line, instead of ending an empty stream.
+- **How it is proved.** `CastSourceUnreachableTest` (`:core:cast`), `ChromecastPlayerTest` and `FfmpegAudioEngineTest` (`:cli`, a
+  closed port, real ffmpeg), each red before the fix (the table in [`docs/tests/_index.md`](../tests/_index.md)). The harness
+  assertion the item suggested for `pi-cast-matrix.py` (a closed port expects the new `problem` instead of "stuck at 0") is not
+  written.
+
+The original item follows unchanged.
 
 # 📡 A Pi target says playing, with no problem, when it cannot reach the source
 

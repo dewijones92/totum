@@ -53,6 +53,6 @@ public object Upstream {
         return reply.body().use { it.readBytes() }
     }
 
-    private const val TIMEOUT_MS = 20_000
+    internal const val TIMEOUT_MS = 20_000
     private const val PARTIAL = 206
 }

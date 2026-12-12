@@ -47,6 +47,34 @@ class PiCastTvsTest {
     }
 
     @Test
+    fun `a source nobody can reach is a notice on that TV only, and tells that TV's player which item it was`() {
+        tvs.expect("LG TV|a", lg)
+        tvs.expect("Chromecast Ultra|b", ultra)
+        val told = mutableListOf<Pair<String, String>>()
+        lg.onSourceUnreachable = { id, why -> told += id to why }
+        ultra.onSourceUnreachable = { id, why -> told += id to why }
+        val why = "its source (192.0.2.7:8799) could not be reached: the connection timed out after 20s"
+
+        tvs.sourceUnreachable("LG TV|a", why)
+
+        assertEquals(listOf("LG TV|a" to why), told)
+        assertTrue(lg.notice, lg.notice!!.startsWith("❌ LG TV could not play it:"))
+        assertTrue(lg.notice, lg.notice!!.contains("192.0.2.7:8799"))
+        assertNull(ultra.notice)
+    }
+
+    @Test
+    fun `a source that is unreachable for an item no TV is expecting is ignored`() {
+        val told = mutableListOf<String>()
+        lg.onSourceUnreachable = { id, _ -> told += id }
+
+        tvs.sourceUnreachable("LG TV|gone", "its source (x:1) could not be reached: the connection was refused")
+
+        assertTrue(told.isEmpty())
+        assertNull(lg.notice)
+    }
+
+    @Test
     fun `a problem goes to the TV that was last sent something, and null clears it`() {
         tvs.expect("LG TV|a", lg)
 

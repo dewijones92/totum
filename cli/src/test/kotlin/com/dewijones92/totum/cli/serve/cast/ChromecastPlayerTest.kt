@@ -321,6 +321,37 @@ class ChromecastPlayerTest {
         assertEquals(true, failedSeen)
     }
 
+    private fun waitUntil(what: String, ready: () -> Boolean) {
+        val until = System.currentTimeMillis() + WAIT_MS
+        while (!ready() && System.currentTimeMillis() < until) Thread.sleep(POLL_MS)
+        assertTrue("timed out waiting for $what", ready())
+    }
+
+    @Test
+    fun `a source the Pi cannot reach ends the item as failed with the reason, so the deck marks it and moves on`() {
+        val closedPort = ServerSocket(0).use { it.localPort }
+        val sourceUrl = "http://127.0.0.1:$closedPort/film.mp4"
+        val ended = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val p = player()
+        p.onEnded = { ended += it }
+        p.play(
+            request(url = sourceUrl, picture = true)
+                .copy(cast = CastItem("film", sourceUrl, durationMs = 4_000)),
+        )
+        val manifest = control.loads.single().url.replace("http://pi:$port", "http://127.0.0.1:$port")
+
+        val status = fetch(manifest).status
+
+        waitUntil("the player to end the item as failed") { ended.isNotEmpty() }
+        assertEquals(502, status)
+        assertEquals(listOf(true), ended.toList())
+        val why = p.failure.orEmpty()
+        assertTrue(why, why.contains("127.0.0.1:$closedPort") && why.contains("could not be reached"))
+        assertTrue(why, why.contains("the connection was refused"))
+        assertTrue(control.calls.toString(), control.calls.last() == "stop")
+        assertTrue(p.notice.orEmpty(), p.notice.orEmpty().startsWith("❌ LG TV could not play it:"))
+    }
+
     @Test
     fun `the content type comes from the address's own mime, else its extension, else picture or not`() {
         assertEquals("audio/aac", contentTypeOf("http://pi/s/x.aac", picture = false, processed = true))
@@ -421,5 +452,10 @@ class ChromecastPlayerTest {
         control.activeCaption = 2
         assertEquals(listOf("en", "cy"), p.captionsOffered)
         assertEquals("cy", p.captionsShown)
+    }
+
+    private companion object {
+        const val WAIT_MS = 5_000L
+        const val POLL_MS = 20L
     }
 }

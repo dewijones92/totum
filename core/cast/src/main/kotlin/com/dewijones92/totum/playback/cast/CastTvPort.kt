@@ -24,4 +24,8 @@ public interface CastTvPort {
     public fun stage(mediaId: String, now: CastStage?, percent: Int? = null) {}
 
     public fun failed(mediaId: String, reason: String?) {}
+
+    public fun sourceUnreachable(mediaId: String, reason: String) {
+        failed(mediaId, reason)
+    }
 }

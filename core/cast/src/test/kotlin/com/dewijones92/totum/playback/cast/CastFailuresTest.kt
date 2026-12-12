@@ -72,6 +72,28 @@ class CastFailuresTest {
     }
 
     @Test
+    fun `a source nobody can reach is told at once, and once`() {
+        val f = failures()
+        val cause = SourceUnreachable("192.0.2.7:8799", "the connection timed out after 20s")
+
+        assertTrue(f.unreachable("a", "manifest.mpd", cause))
+        assertFalse(f.unreachable("a", "manifest.mpd", cause))
+
+        assertEquals(listOf("a" to cause.reason), tv.unreachable)
+    }
+
+    @Test
+    fun `an unreachable source that works after all has its notice cleared`() {
+        val f = failures()
+        val cause = SourceUnreachable("x:1", "the connection was refused")
+        f.unreachable("a", "manifest.mpd", cause)
+
+        f.worked("a")
+
+        assertEquals(listOf<Pair<String, String?>>("a" to cause.reason, "a" to null), tv.failures)
+    }
+
+    @Test
     fun `working with nothing told says nothing`() {
         failures().worked("a")
 

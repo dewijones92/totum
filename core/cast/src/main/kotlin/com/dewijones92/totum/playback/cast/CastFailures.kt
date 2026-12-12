@@ -34,6 +34,22 @@ public class CastFailures(
     }
 
     @Synchronized
+    public fun unreachable(mediaId: String, what: String, cause: SourceUnreachable): Boolean {
+        if (!told.add(mediaId)) {
+            Diag.log("cast", "$mediaId: $what: source still unreachable; the user was already told (${cause.reason})")
+            return false
+        }
+        Diag.warn(
+            "cast",
+            "$mediaId: $what: ${cause.reason}; telling the user at once (a source that cannot be reached is not " +
+                "a flaky read, so there is no wait for $threshold failures)",
+            cause,
+        )
+        tvs.sourceUnreachable(mediaId, cause.reason)
+        return true
+    }
+
+    @Synchronized
     public fun worked(mediaId: String) {
         seen.remove(mediaId)
         if (told.remove(mediaId)) {
