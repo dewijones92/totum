@@ -3,7 +3,7 @@ title: Views and dates everywhere — including the video page
 kind: feature
 status: shipped
 area: video/search/playback
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # Views and dates everywhere
@@ -208,3 +208,20 @@ A date that is only a day (`PublishedAge.ofDay`, noon UTC) reads "Today", "Yeste
 views is logged under `[facts]` with its source (`shared`, `ytfeed:…`, `music:radio:…`). Tests: `LockupParserTest`,
 `TheWatchPageCountsTheViewsTest`, `ChannelFeedParserTest`, `SharedMetadataRepairTest`, `PublishedAgeTest`,
 `WithStreamFromTest`.
+
+## 2026-12-11: a podcast episode's date is read in any common shape ([ADR 237](../adr/0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md))
+
+The table above says podcast episodes have a date from `RssParser`, and that had been true only for feeds that wrote
+`GMT` or `+0000`: `RssParser` used `RFC_1123_DATE_TIME` alone, so `EST`, `PDT`, `UT`, `UTC`, `Z`, a weekday that did not
+match, a full weekday or month name, `+01:00`, an ISO-8601 date and a double space gave no date, and a two-digit year gave the
+year 26. An undated episode sorts last in its show (`NULLS LAST`). The status of that row was therefore wrong for those feeds
+until this change.
+
+`FeedDates.parse` (`:core:data`, `data/rss/`) is the one tolerant reader and `RssParser` is its only caller: any weekday or none
+(ignored), full or abbreviated English month, any spacing, a trailing comment, a zone of `Z GMT UT UTC`, `+hhmm`, `+hh:mm` or a
+named zone (`EST EDT CST CDT MST MDT PST PDT AKST AKDT HST BST WET WEST CET CEST EET EEST JST AEST AEDT NZST NZDT`), then
+ISO-8601 (an offset, a `Z`, a space for the `T`, no zone, a date alone). Two-digit years use RFC 2822's window (00-49 is 20xx,
+50-99 is 19xx). A date with no zone is read as UTC; a zone name outside the table, an impossible date and a non-date give null.
+A feed with unreadable dates says so once per process, with the count and the first text
+(`feed "<title>": 3 of 40 episode date(s) could not be read`), and counts `rss.feedsWithUnreadableDates`. Tests: `RssParserTest`
+(one per shape, and the log's once-per-feed rule).
