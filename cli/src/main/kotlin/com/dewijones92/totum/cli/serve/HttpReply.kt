@@ -10,9 +10,11 @@ internal fun HttpExchange.reply(code: Int, body: String) {
     responseBody.use { it.write(bytes) }
 }
 
-internal fun HttpExchange.query(name: String): String? =
-    requestURI.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("$name=") }
-        ?.removePrefix("$name=")?.let { URLDecoder.decode(it, Charsets.UTF_8) }
+internal fun HttpExchange.queryAll(name: String): List<String> =
+    requestURI.rawQuery.orEmpty().split('&').filter { it.startsWith("$name=") }
+        .map { URLDecoder.decode(it.removePrefix("$name="), Charsets.UTF_8) }
+
+internal fun HttpExchange.query(name: String): String? = queryAll(name).firstOrNull()
 
 internal interface Routes {
     fun handles(path: String): Boolean

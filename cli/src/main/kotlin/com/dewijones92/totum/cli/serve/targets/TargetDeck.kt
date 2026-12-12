@@ -88,6 +88,8 @@ internal class TargetDeck(
     private var ended = false
     private var destination: String? = null
     private var problem: Problem? = null
+    private var unreachableInARow = 0
+    private var stoppedNotice: String? = null
     private var volumeProblem: Problem? = null
     private var starting = false
     private var pending: PendingStart? = null
@@ -171,9 +173,31 @@ internal class TargetDeck(
         return null
     }
 
-    fun state(): TargetState = TargetState(
+    private var shownEntries: List<TargetEntry>? = null
+    private var shownRevision = clock()
+
+    @Synchronized
+    private fun revisionOf(entries: List<TargetEntry>): Long {
+        if (entries != shownEntries) {
+            shownRevision++
+            shownEntries = entries
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: its entries changed, revision now $shownRevision (${entries.size} entries)",
+            )
+        }
+        return shownRevision
+    }
+
+    fun state(): TargetState {
+        val entries = queue.entries.map { provenance.stamp(it.toTargetEntry()) }
+        return stateOf(entries, revisionOf(entries))
+    }
+
+    private fun stateOf(entries: List<TargetEntry>, revision: Long): TargetState = TargetState(
         target = target,
-        entries = queue.entries.map { provenance.stamp(it.toTargetEntry()) },
+        entries = entries,
+        revision = revision,
         at = queue.currentIndex,
         playing = playing,
         positionMs = positionNow(),
@@ -183,7 +207,7 @@ internal class TargetDeck(
         volumeMode = volumeControl?.mode,
         keepAwake = keeper?.state,
         linked = destination != null,
-        problem = shownProblem()?.text ?: shownNotice(),
+        problem = shownProblem()?.text ?: stoppedNotice ?: shownNotice(),
         sound = sound,
         repeat = repeat,
         live = isLive(),
@@ -305,6 +329,7 @@ internal class TargetDeck(
         if (wanted.isEmpty()) return nothingPlayable(request, refusal)
         val group = request.group
         problem = null
+        playingAgain("a queue was sent to it")
         request.repeat?.let(::setRepeat)
         provenance.note(wanted, request.from, ownerId(), request.loop)
         val lookingUp = placedOnTheItemBeingLookedUp(request)
@@ -527,6 +552,7 @@ internal class TargetDeck(
             "targets",
             "${target.id}: ${control.action} index=${control.index} at=${queue.currentIndex} playing=$playing"
         )
+        if (control.action in PLAY_AGAIN_ACTIONS) playingAgain("${control.action} was asked")
         val index = if (control.action in INDEXED_ACTIONS) indexOf(control) else control.index
         when (control.action) {
             TargetAction.PLAY -> {
@@ -810,8 +836,58 @@ internal class TargetDeck(
             problem = null
             reportProgress(finished = true)
         }
-        if (stoppedBySleepTimer(next, title, failed) || endedTheTreat(next, title)) return
+        if (stoppedForGood(failed, next, title)) return
         startGuarded(next, 0, "the item that ended was followed by this one")
+    }
+
+    private suspend fun stoppedForGood(failed: Boolean, next: Int, title: String?): Boolean =
+        stoppedAfterUnreachable(failed && player.sourceUnreachable, next, title) ||
+            stoppedBySleepTimer(next, title, failed) ||
+            endedTheTreat(next, title)
+
+    private suspend fun stoppedAfterUnreachable(unreachable: Boolean, next: Int, title: String?): Boolean {
+        val itemId = queue.current?.itemId()
+        if (!unreachable) {
+            if (unreachableInARow > 0) {
+                Diag.log(
+                    "targets",
+                    "dewidebug ${target.id}: $title ended without being unreachable, so the run of " +
+                        "$unreachableInARow unreachable item(s) in a row is over [item=$itemId]",
+                )
+            }
+            unreachableInARow = 0
+            return false
+        }
+        unreachableInARow++
+        val hasNext = next in queue.entries.indices
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: $title ($itemId) could not be reached, $unreachableInARow in a row; the deck " +
+                "stops at $UNREACHABLE_BRAKE_AFTER [next=$next of ${queue.entries.size} hasNext=$hasNext " +
+                "reason=${player.failure}]",
+        )
+        if (unreachableInARow < UNREACHABLE_BRAKE_AFTER || !hasNext) return false
+        problem = null
+        stoppedNotice = "⚠️ Stopped after $UNREACHABLE_BRAKE_AFTER items in a row could not be reached"
+        finish("stopped after $unreachableInARow items in a row could not be reached", report = false)
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: stopped, the place stays on $title ($itemId) at ${queue.currentIndex}; " +
+                "${queue.entries.size - next} item(s) from $next on were not tried; playing anything starts the " +
+                "count again",
+        )
+        return true
+    }
+
+    private fun playingAgain(why: String) {
+        if (unreachableInARow == 0 && stoppedNotice == null) return
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: $why, so the run of $unreachableInARow unreachable item(s) in a row " +
+                "starts again and the stop notice (${stoppedNotice ?: "none showing"}) is cleared",
+        )
+        unreachableInARow = 0
+        stoppedNotice = null
     }
 
     private suspend fun endedTheTreat(next: Int, title: String?): Boolean {
@@ -1570,6 +1646,7 @@ internal class TargetDeck(
 
     private fun save() = store.save(
         state().copy(
+            revision = 0,
             playing = false,
             problem = null,
             volume = null,
@@ -1653,6 +1730,11 @@ private class EarlyLookUp(
 )
 
 private val INDEXED_ACTIONS = setOf(TargetAction.JUMP, TargetAction.REMOVE)
+
+private const val UNREACHABLE_BRAKE_AFTER = 3
+
+private val PLAY_AGAIN_ACTIONS =
+    setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.STOP)
 
 private val STARTING_ACTIONS =
     setOf(TargetAction.PLAY, TargetAction.NEXT, TargetAction.PREVIOUS, TargetAction.JUMP, TargetAction.WAKE)

@@ -3,6 +3,7 @@ package com.dewijones92.totum.data.home
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -42,6 +43,16 @@ public class TargetsClient(
         pi.call("GET /targets", Request.Builder().url("$base/targets").get()) {
             TargetsJson.decodeFromString(TargetsAnswer.serializer(), it)
         }
+
+    override suspend fun targets(held: List<TargetState>): HomeAnswer<TargetsAnswer> {
+        val have = TargetRevisions.encodeHave(held)
+        if (have.isEmpty()) return targets()
+        val query = have.joinToString("&") { "have=${URLEncoder.encode(it, Charsets.UTF_8)}" }
+        val url = "$base/targets?$query"
+        return pi.call("GET /targets (holding ${have.size} revision(s))", Request.Builder().url(url).get()) {
+            TargetsJson.decodeFromString(TargetsAnswer.serializer(), it)
+        }
+    }
 
     override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> = post(
         "POST /targets/queue?id=$id (${request.mode} ${request.items.size})",

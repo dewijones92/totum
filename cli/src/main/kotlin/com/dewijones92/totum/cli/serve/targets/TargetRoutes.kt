@@ -2,12 +2,14 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.cli.serve.Routes
 import com.dewijones92.totum.cli.serve.query
+import com.dewijones92.totum.cli.serve.queryAll
 import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TargetsJson
@@ -22,16 +24,13 @@ internal class TargetRoutes(
     private val browserAddress: () -> String? = { null },
     private val acceptHanded: suspend (TargetQueueRequest) -> Unit = {},
 ) : Routes {
+    private val reads = TargetReadTally()
 
     override fun handles(path: String): Boolean = path in PATHS
 
     override fun handle(exchange: HttpExchange, method: String, path: String) = runBlocking {
         when {
-            method == "GET" && path == "/targets" ->
-                exchange.reply(
-                    OK,
-                    TargetsJson.encodeToString(TargetsAnswer.serializer(), TargetsAnswer(decks.all(), browserAddress()))
-                )
+            method == "GET" && path == "/targets" -> list(exchange)
             method == "GET" && path == "/targets/plays" -> plays(exchange)
             method != "POST" -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
             path == "/targets/queue" -> withDeck(exchange, TargetQueueRequest.serializer()) { deck, request ->
@@ -59,6 +58,16 @@ internal class TargetRoutes(
                 withDeck(exchange, TargetControl.serializer()) { deck, control -> deck.control(control) }
             else -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
         }
+    }
+
+    private suspend fun list(exchange: HttpExchange) {
+        val asked = exchange.queryAll("have")
+        val have = TargetRevisions.decodeHave(asked)
+        val held = decks.all()
+        val answered = TargetRevisions.answer(held, have)
+        val body = TargetsJson.encodeToString(TargetsAnswer.serializer(), TargetsAnswer(answered, browserAddress()))
+        reads.note(asked.size, have.size, held, answered, body.length)
+        exchange.reply(OK, body)
     }
 
     private fun plays(exchange: HttpExchange) {

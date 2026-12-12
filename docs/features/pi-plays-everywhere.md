@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -179,7 +179,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   `host:port` only (an API key in the address is never in the line). A source that ANSWERS is never called unreachable, however
   slow or unhelpful (a read timeout, a 404, a non-206); a picture host that cannot be reached while the sound comes from elsewhere
   keeps playing the sound. Not covered: an audio-only item whose host never answers is still found by the 45 s wait for the first
-  segment as an ordinary failure, and nothing brakes a target working down a long queue from a dead host at 20 s an item.
+  segment as an ordinary failure. The brake on a target working down a long queue from a dead host at 20 s an item was built
+  on 12 Dec 2026 (ADR 239, "A target whose source keeps failing stops" below).
 - **STOP clears the TV.** If Totum opened the receiver app (the TV was idle or on its backdrop), STOP, or a queue that
   runs out, quits it, so the TV is not left on a blank "Default Media Receiver" screen; if another app was running first
   (YouTube, say) the TV is left alone.
@@ -335,6 +336,34 @@ the phone records an item it reads playing (the first read after launch only lea
   (`⚠️ Couldn't set LG TV's volume to 2: …`) instead of logged as set. Kodi's refused sign-in reads
   `🔑 Kodi refused the sign-in: check its web server password`, not "isn't connected". Built the same day against the fakes, **not
   yet run on the real TV**; see [webos-and-kodi-power](../todos/webos-and-kodi-power.md).
+
+## A deck has a revision, and a target whose source keeps failing stops (ADR 239, 12 Dec 2026, wave F pack F4)
+
+- **Revision per deck.** The queue screen reads every target with `GET /targets` every 2 s while it is open, and the answer carried
+  every deck's whole entry list (the largest deck at Dewi's scale is about 1,548 entries; a 1,548-entry read is about 978 KB of
+  JSON, and the whole read is repeated every 2 s). `TargetDeck.state()` now carries a `revision` of its entries: a number that
+  moves only when the list of entries changes (an add, a remove, a reorder, an edit of an entry or of what is stamped on it), and
+  that starts at the clock's time so a restarted Pi can never repeat a revision a phone still holds. The phone sends
+  `GET /targets?have=<revision>@<target id>` once per deck it holds; a deck whose revision matches is answered with its place,
+  playing flag, position, volume and problem, `entriesUnchanged: true` and no entries, and the phone refills the entries from
+  what it holds (`TargetRevisions.restore`). A mismatch, or a phone that holds nothing for that deck, gets the whole deck.
+  Compatible both ways: an older phone sends no `have` and is answered in full; a newer phone against an older Pi gets a deck
+  with `revision` 0, never sends a revision for it and reads it in full every time, as before. Reused: `TargetsClient`,
+  `RequestOrder` (`newestOnly` still decides which read wins), `TargetState`.
+- **Logged.** Pi: `dewidebug <id>: its entries changed, revision now N (M entries)` on a change, and every 30 reads
+  `dewidebug GET /targets: N read(s) so far, ... decks answered without entries: .. (.. entries not sent again), in full: ..
+  bytes of answer sent in all`. Phone: the first, and every 30th, read that came back with a deck unchanged, with the entries
+  not downloaded, and a line when the Pi named a revision the phone does not hold.
+- **A target whose source keeps failing stops.** After 3 items in a row end as source-unreachable (ADR 237's
+  `SourceUnreachable`, carried as the typed `TargetPlayer.sourceUnreachable`), the deck stops, keeps its place on the third item
+  (a Play tries it again), hands the target back, and serves "⚠️ Stopped after 3 items in a row could not be reached" in the
+  `problem` field the strip and toast already read (ADR 120), with no `trouble` set, so an older phone shows it too. Playing
+  anything (Play, Next, Previous, Jump, Stop, a new queue) starts the count again and clears the notice; an item that finishes, or
+  fails for another reason, breaks the run. The last item of a short queue ending unreachable is still the ordinary
+  "Couldn't play" and the end. Logged on every unreachable item (`N in a row; the deck stops at 3`) and on the stop.
+- **Tests:** `TargetDeckRevisionTest`, `TargetDeckSourceDownBrakeTest`, `TargetRoutesTest` (`have`, both ways) (`:cli`);
+  `TargetRevisionsTest`, `TargetsClientTest` (`:core:data`); `TargetsRepositoryRevisionTest` (`:app`); each seen red first.
+  Not run against the real Pi or a real TV.
 
 ## Not built (see the todo)
 

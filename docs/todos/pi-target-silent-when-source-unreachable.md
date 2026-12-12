@@ -3,9 +3,18 @@ title: 📡 A Pi target says playing, with no problem, when it cannot reach the 
 kind: todo
 area: casting/pi
 priority: high
-status: built 2026-12-11 (wave F pack F1, ADR 237; JVM tests incl. a real ffmpeg on a closed port, seen red first; not seen on a real TV or the Pi. Left open: an audio-only host that never answers is found at 45 s as an ordinary failure, and no brake stops a target walking a long queue from a dead host at 20 s an item)
-updated: 2026-12-11
+status: built 2026-12-11 (wave F pack F1, ADR 237; JVM tests incl. a real ffmpeg on a closed port, seen red first; not seen on a real TV or the Pi. Left open: an audio-only host that never answers is found at 45 s as an ordinary failure. The brake on a target walking a long queue from a dead host was built 2026-12-12, ADR 239)
+updated: 2026-12-12
 ---
+
+## The brake, built 2026-12-12 ([ADR 239](../adr/0239-queue-positions-are-gapped-a-pi-deck-has-a-revision-and-a-target-whose-source-keeps-failing-stops.md) section 3)
+
+The "no brake" gap named in the status line is closed: after 3 items in a row end as source-unreachable (the typed
+`TargetPlayer.sourceUnreachable`, true for a `ChromecastPlayer` whose item ended with `SourceUnreachable`), the deck stops and
+keeps its place, and the state it serves says "⚠️ Stopped after 3 items in a row could not be reached" through the existing
+`problem` field. Playing anything, sending a queue, a jump, next or previous starts the count again. An item that finishes, or
+fails for any other reason, breaks the run. The last item of a short queue is still the ordinary "Couldn't play" and the end.
+Seen red first in `TargetDeckSourceDownBrakeTest`. Not seen on a real TV or the Pi, and the Pi must be redeployed.
 
 ## Built 2026-12-11 ([ADR 237](../adr/0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md))
 
