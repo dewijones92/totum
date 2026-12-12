@@ -18,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,9 @@ import org.junit.Rule
 import org.junit.Test
 
 class QuickReportOverlayTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
     @get:Rule
     val compose = createComposeRule()
 

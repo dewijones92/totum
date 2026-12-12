@@ -19,6 +19,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.SilentWav
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
@@ -32,6 +33,9 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ExsurgeTakeoverFlowTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
     @get:Rule
     val compose = createEmptyComposeRule()
 

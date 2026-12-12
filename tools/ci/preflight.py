@@ -42,6 +42,9 @@ Checks, cheapest first:
     Sixteen rows had drifted that way by 2026-12-12.
 15. `docs/architecture.md` names every module `settings.gradle.kts` includes (`:lib:sabr` and `:lib:ytdlp-process` had not
     been listed).
+16. An instrumented test in `:app` that reaches the real app (`TotumApplication` or `MainActivity`) declares the
+    `LeavesTheAppAsItFound` rule, so it puts the queue, settings, history and the rest back as it found them
+    (`DiagnosticsContentTest` emptied the emulator's queue on every run), or is listed with a reason.
 """
 import fnmatch
 import pathlib
@@ -549,6 +552,61 @@ def check_compose_tests_stay_on_the_main_thread() -> int:
     return problems
 
 
+REAL_APP_REACH = re.compile(r"\b(?:TotumApplication|MainActivity)\b")
+LEAVES_THE_APP_AS_IT_FOUND = "LeavesTheAppAsItFound"
+APP_ANDROID_TESTS = "app/src/androidTest"
+REAL_APP_TEST_EXEMPT = {
+    "app/src/androidTest/java/com/dewijones92/totum/account/SignInOnThisDeviceTest.kt":
+        "signing in is its whole purpose and the rule never touches the token store (hard stop 1)",
+    "app/src/androidTest/java/com/dewijones92/totum/video/live/WhyTvUrlsAreRefusedTest.kt":
+        "only asks the real account for a token; an expired one is refreshed by the account itself",
+    "app/src/androidTest/java/com/dewijones92/totum/video/live/SignedInVersusAnonymousPlayerTest.kt":
+        "only asks the real account for a token and prints what YouTube answers",
+    "app/src/androidTest/java/com/dewijones92/totum/video/live/OneUntrackableVideoDoesNotBlockTheOutboxTest.kt":
+        "builds its own watch-history sender from the real account's token and touches no store",
+    "app/src/androidTest/java/com/dewijones92/totum/reminders/ScreensStayAwakeTest.kt":
+        "draws the alarm and Exsurge screens and taps nothing",
+    "app/src/androidTest/java/com/dewijones92/totum/exsurge/ExsurgeAndroidPortsTest.kt":
+        "reads the Exsurge view and cancels the notifications it posted",
+    "app/src/androidTest/java/com/dewijones92/totum/dailyalarms/DailyAlarmDeviceTest.kt":
+        "posts its own notifications and puts the real alarm board notification back; no store changes",
+    "app/src/androidTest/java/com/dewijones92/totum/playback/SkipSilenceSurvivesARestartTest.kt":
+        "opens MainActivity but plays on a fresh controller over an in-memory store",
+    "app/src/androidTest/java/com/dewijones92/totum/ui/RotationOpensTheVideoFromTheShellTest.kt":
+        "launches MainActivity and replaces its content with a FakeAppContainer",
+}
+
+
+def reaches_the_real_app_without_the_rule(source: str) -> bool:
+    code = code_only(source)
+    return (
+        "@Test" in code
+        and bool(REAL_APP_REACH.search(code))
+        and LEAVES_THE_APP_AS_IT_FOUND not in code
+    )
+
+
+def check_real_app_tests_leave_the_app_as_found() -> int:
+    problems = 0
+    stale = [path for path in REAL_APP_TEST_EXEMPT if not (ROOT / path).exists()]
+    for path in sorted((ROOT / APP_ANDROID_TESTS).rglob("*.kt")):
+        rel = str(path.relative_to(ROOT))
+        if rel in REAL_APP_TEST_EXEMPT or not reaches_the_real_app_without_the_rule(path.read_text()):
+            continue
+        problems += fail(
+            f"{rel} reaches the real app (TotumApplication or MainActivity) without the LeavesTheAppAsItFound rule. "
+            "Instrumented tests leave the emulator's queue, settings and history as they found them: declare "
+            "`@get:Rule(order = LeavesTheAppAsItFound.OUTERMOST) val leavesTheAppAsItFound = LeavesTheAppAsItFound()`, "
+            "or use a FakeAppContainer, or add the file to REAL_APP_TEST_EXEMPT in preflight.py with the reason it "
+            "changes nothing."
+        )
+    for path in stale:
+        problems += fail(f"REAL_APP_TEST_EXEMPT names {path}, which does not exist: drop the allowance")
+    if not problems:
+        print(f"  ok: every test that reaches the real app has the rule or one of {len(REAL_APP_TEST_EXEMPT)} reasons")
+    return problems
+
+
 AUDIO_WORKFLOW = ROOT / ".github/workflows/audio-quality.yml"
 AUDIO_TESTS = ROOT / "core/sound/src/test/kotlin/com/dewijones92/totum/playback/audioquality"
 PLAYBACK_MAIN = "core/sound/src/main/kotlin/com/dewijones92/totum/playback"
@@ -788,6 +846,7 @@ def main() -> int:
     problems += check_text_wraps_instead_of_truncating()
     problems += check_instrumented_test_names_dex()
     problems += check_compose_tests_stay_on_the_main_thread()
+    problems += check_real_app_tests_leave_the_app_as_found()
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
     problems += check_metered_reads_go_through_network_health()

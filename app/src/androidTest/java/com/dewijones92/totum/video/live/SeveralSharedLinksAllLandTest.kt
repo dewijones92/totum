@@ -9,6 +9,7 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.YouTubeAnswers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,6 +44,8 @@ import org.junit.Test
  *   damage (a file written by two coroutines, and twice the data) is invisible afterwards.
  */
 class SeveralSharedLinksAllLandTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

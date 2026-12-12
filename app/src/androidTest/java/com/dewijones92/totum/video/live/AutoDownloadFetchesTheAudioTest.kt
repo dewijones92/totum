@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.YouTubeAnswers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,8 @@ import java.io.File
  * cost many times the data, and be the exact bug `fetchesAudioOnly` exists to prevent.
  */
 class AutoDownloadFetchesTheAudioTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

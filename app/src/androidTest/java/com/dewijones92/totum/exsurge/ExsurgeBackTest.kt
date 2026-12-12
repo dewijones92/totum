@@ -13,6 +13,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.SilentWav
 import com.dewijones92.totum.ui.player.FULL_PLAYER_TAG
 import com.dewijones92.totum.ui.waitForNode
@@ -23,6 +24,9 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ExsurgeBackTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
     @get:Rule
     val compose = createEmptyComposeRule()
 

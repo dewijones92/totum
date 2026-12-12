@@ -105,6 +105,38 @@ run, 23 failures, 0 in untouched tests); the assertion that failed is named by i
 | `ChannelLatestUploads.refresh` asks for every feed on the background lane and does not leak the lane | `:core:data` `ChannelLatestUploadsLaneTest` (2; 1 red) | `ChannelLatestUploadsLaneTest.kt:31` |
 | `GroupNews.check` reads every member on the background lane and does not leak the lane | `:app` `GroupNewsLaneTest` (2; 1 red) | `GroupNewsLaneTest.kt:33` |
 
+## Wave F, pack F6: instrumented tests leave the app as they found it (12 Dec 2026)
+
+`DiagnosticsContentTest` enqueued a probe into the real queue and then called `clear()`, so every run emptied the queue of
+`totum-api35`, including a state loaded by `tools/emulator/load-state.sh`. The rule, how it works and what it does not
+cover are in [`docs/how-to/emulator.md`](../how-to/emulator.md). Nothing here was run on a device (builders cannot use the
+emulator): the instrumented classes were compiled by the gate and are for the orchestrator to run.
+
+| What | Test | Seen failing |
+|---|---|---|
+| The rule puts the queue, settings, saved speed, skip-silence and history back after a test that changes them, and after one that fails, which keeps its own failure | instrumented `LeavesTheAppAsItFoundTest` (2) | not run |
+| An `app/src/androidTest` file that reaches `TotumApplication` or `MainActivity` has the rule or a reason | python `tools/ci/preflight_real_app_tests_test.py` (8; also check 16 of `preflight.py`) | run over `app/src/androidTest` as it was at `d0bd7ad87`, the guard names exactly the 33 files that now carry the rule |
+
+What each instrumented test in `:app` did to the real app, and what was done about it (everything not listed touches only
+its own temp files, its own preference file or database name, a `FakeAppContainer`, or an in-memory Room database):
+
+| Test | What it changed in the real app | Fix |
+|---|---|---|
+| `DiagnosticsContentTest` | enqueued a probe, **cleared the whole queue**, left 3 pending reports | the rule; the `clear()` is gone; the probe is queued with `local = true` so a remembered Play-on device cannot take it. A `FakeAppContainer` cannot stand in: the report is built by the real container from its real queue and downloads |
+| `ACommandFromAnotherThreadReachesTheControllerTest`, `AHeldPauseStartsPausedTest` | `queue.clear()` at both ends, saved skip-silence | the rule |
+| `AutoAdvanceLoopTest`, `GaplessCrossoverTest`, `DownloadedVideoModeSwitchTest`, `PhoneMediaPlaybackTest`, `PlayerMetadataTest`, `RewindIsRememberedTest`, `StalledStreamRecoveryTest`, `OfflineQueuePlaybackTest`, `TorrentQueuePlaybackTest`, `LiveDownloadedVideoOfflineTest`, `LiveSabrDownloadTest`, `MeteredAudioSwitchDeviceTest` | queue cleared and filled, playback mode / auto-play / gapless / auto-download set (some reset to a fixed value, not the old one), saved speed or skip-silence, history and progress rows, downloads | the rule |
+| `StreamPlaysToItsEndTest`, `LiveStreamPlaysToItsEndTest`, `SilenceIsReallyCutTest` | the same, plus speed, boost, auto-play restored by hand | the rule (the hand restores stay) |
+| `AutoDownloadFetchesTheAudioTest`, `SeveralSharedLinksAllLandTest`, `SeekDeepIntoALongVideoTest`, `AnHourLongItemDoesNotRebufferTest`, `SubtitlesArriveAndRenderTest`, `PlaysAcrossContentTypesTest`, `FourKActuallyPlaysTest` (live) | queue, settings, downloads started, remembered download cancels, history, progress | the rule |
+| `ReplayedShareIsIgnoredTest` | `MainActivity` handles a shared link, which can queue and play it | the rule |
+| `DiagnosticsNoteBoxTest`, `QuickReportOverlayTest` | home server, token and report-gesture settings swapped (restored by hand), 2 to 4 pending reports left each | the rule |
+| `PreloadCommandReachesServiceTest`, `RemoteTargetSessionTest` | plays a clip through the real controller, stats and progress | the rule |
+| `ExsurgeTakeoverFlowTest`, `ExsurgeBackTest`, `ExsurgeBannerFlowTest` | Exsurge settings (restored by hand), rewind-on-resume and skip-silence, a clip played through the real controller | the rule; Exsurge's own memory, outcomes and laurels are **not** restored (no reload hook; see the how-to) |
+| `DailyAlarmDeviceTest` | its `@After` replaced the real alarm board notification with an empty one | `@After` now reconciles the real controller's board back; listed in `REAL_APP_TEST_EXEMPT` |
+| `SignInOnThisDeviceTest`, `WhyTvUrlsAreRefusedTest`, `SignedInVersusAnonymousPlayerTest`, `OneUntrackableVideoDoesNotBlockTheOutboxTest` | ask the real account for a token (an expired one is refreshed by the account); `SignInOnThisDeviceTest` signs in on purpose; the last one also sends two watch-history sessions to the real YouTube account | exempt: they touch no store the rule covers and never touch `SharedPrefsTokenStore`'s default file (hard stop 1 holds: only `ASignInSurvivesTheProcessTest` builds one, on its own file) |
+| `ScreensStayAwakeTest`, `ExsurgeAndroidPortsTest`, `SkipSilenceSurvivesARestartTest`, `RotationOpensTheVideoFromTheShellTest` | draw screens, cancel their own notifications, or play on their own controller or fake container | exempt, harmless |
+| `BatchAStoresTest` | writes the real speed and recorder-choice files and restores them in `@After` | left as is |
+| `core/database` and `lib/*` instrumented tests | in-memory Room databases or their own file names (`download-dates-test.db`, `video-id-migration-test.db`) | harmless |
+
 ## Batch A testing stretch (7 Nov 2026)
 
 Code went first in Batch A and these tests came after, in one stretch. Every row is JVM unless it says otherwise.

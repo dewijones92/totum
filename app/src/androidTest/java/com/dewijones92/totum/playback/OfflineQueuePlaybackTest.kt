@@ -14,6 +14,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.support.DeviceRadios.goOffline
 import com.dewijones92.totum.support.DeviceRadios.goOnline
 import com.dewijones92.totum.support.DeviceRadios.hasNetwork
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,8 @@ import kotlin.concurrent.thread
  * Restoring the radios in [tearDown] is not politeness — see [DeviceRadios.goOnline].
  */
 class OfflineQueuePlaybackTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     /** Foreground, or the platform refuses audio focus and nothing ever plays. */
     @get:Rule
