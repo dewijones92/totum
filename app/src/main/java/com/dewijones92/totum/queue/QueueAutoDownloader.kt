@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -97,6 +98,13 @@ class QueueAutoDownloader(
     private val atHome: (PlayableItem) -> Boolean = { false },
     private val groupChoicesChanged: Flow<Any?> = emptyFlow(),
     /**
+     * Whether fetching is allowed, as the inputs of the rule, so a pass runs the moment it becomes allowed.
+     *
+     * Without it a queue built on mobile data sat undownloaded after the phone joined Wi-Fi, and after
+     * Wi-Fi only was switched off, until the queue next changed: nothing else re-ran the pass.
+     */
+    private val fetchWindow: Flow<FetchWindow?> = flowOf(null),
+    /**
      * How many downloads may be in flight at once.
      *
      * Not "as many as there are": these compete with playback for one connection, and the
@@ -144,13 +152,39 @@ class QueueAutoDownloader(
                 groupChoicesChanged.onStart { emit(null) },
                 heldWhileStreaming,
                 besideItsStream,
-            ) { snapshot, _, held, besideNow ->
+                fetchWindow.noted(),
+            ) { snapshot, _, held, besideNow, _ ->
                 streaming = held
                 beside = besideNow
                 snapshot
             }.collectLatest { snapshot -> pass(snapshot) }
         }
     }
+
+    private fun Flow<FetchWindow?>.noted(): Flow<FetchWindow?> {
+        var before: FetchWindow? = null
+        return onEach { now ->
+            if (now != null) noteWindow(before, now)
+            before = now
+        }
+    }
+
+    private fun noteWindow(before: FetchWindow?, now: FetchWindow) {
+        val inputs = "[${now.describe()}${before?.let { ", before: ${it.describe()}" }.orEmpty()}]"
+        val said = when {
+            before == null && now.open -> "first look: fetching is allowed $inputs; running a pass over the queue"
+            before == null -> "first look: fetching is not allowed $inputs; ${refusalWords(now)}"
+            now.open && !before.open ->
+                "fetching became allowed: ${now.whyOpenedAfter(before)} $inputs; running a pass over the queue"
+            !now.open && before.open ->
+                "fetching is no longer allowed: ${now.whyClosedAfter(before)} $inputs; a pass in flight is cancelled"
+            else -> "fetching window changed but is still ${if (now.open) "allowed" else "closed"} $inputs"
+        }
+        Diag.log("download", "dewidebug $said")
+    }
+
+    private fun refusalWords(now: FetchWindow): String =
+        if (!now.enabled) "automatic downloads are off" else "Wi-Fi only is on and the network is metered"
 
     /**
      * One sweep of the queue, [maxParallel] items at a time.

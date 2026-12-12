@@ -335,6 +335,7 @@ import com.dewijones92.totum.playback.startStreamRecovery
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.polite.PrefsVisitorIdStore
 import com.dewijones92.totum.queue.BesideStream
+import com.dewijones92.totum.queue.FetchWindow
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
 import com.dewijones92.totum.queue.MetadataLookups
@@ -463,6 +464,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2144,7 +2146,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override fun autoDownloadAllowedNow(): Boolean = autoDownloadAllowedOn(metered = networkHealth.now().metered)
 
     private fun autoDownloadAllowedOn(metered: Boolean): Boolean =
-        !appPreferences.settings.value.autoDownloadWifiOnly || !metered
+        FetchWindow.networkAllows(appPreferences.settings.value.autoDownloadWifiOnly, metered)
 
     private val dataSaverNotifier by lazy { DataSaverNotifier(context) }
 
@@ -2777,6 +2779,10 @@ private fun startQueueAutoDownloader(c: DefaultAppContainer) {
         groupAllows = c.groupDownloads::allows,
         atHome = { c.homeDownloads.atHome(it) != null },
         groupChoicesChanged = c.groupDownloads.choices,
+        fetchWindow = FetchWindow.changes(
+            settings = c.appPreferences.settings.map { it.autoDownloadQueue to it.autoDownloadWifiOnly },
+            metered = c.networkHealth.changes().map { it.metered }.onStart { emit(c.networkHealth.now().metered) },
+        ),
     ).start()
 }
 

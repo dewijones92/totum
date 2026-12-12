@@ -130,6 +130,112 @@ class QueueAutoDownloaderTest {
         assertTrue(downloads.requested.isEmpty())
     }
 
+    private class Phone(
+        var enabled: Boolean = true,
+        var wifiOnly: Boolean = true,
+        var metered: Boolean = true,
+    ) {
+        fun window() = FetchWindow(enabled, wifiOnly, metered)
+    }
+
+    private fun downloaderOn(phone: Phone, window: MutableStateFlow<FetchWindow>) = QueueAutoDownloader(
+        queue = queue,
+        downloads = downloads,
+        scope = CoroutineScope(dispatcher),
+        isEnabled = { phone.enabled },
+        isAllowedOnThisNetwork = { FetchWindow.networkAllows(phone.wifiOnly, phone.metered) },
+        fetchWindow = window,
+    )
+
+    @Test
+    fun `joining an unmetered network starts the downloads that were waiting`() = runTest(dispatcher) {
+        val phone = Phone(wifiOnly = true, metered = true)
+        val window = MutableStateFlow(phone.window())
+        downloaderOn(phone, window).start()
+        queue.value = QueueSnapshot(listOf(entry("a"), entry("b")))
+        advanceUntilIdle()
+        assertTrue("nothing on mobile data", downloads.requested.isEmpty())
+
+        phone.metered = false
+        window.value = phone.window()
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "b"), downloads.requested.map { it.first.value })
+    }
+
+    @Test
+    fun `switching Wi-Fi only off starts the downloads that were waiting`() = runTest(dispatcher) {
+        val phone = Phone(wifiOnly = true, metered = true)
+        val window = MutableStateFlow(phone.window())
+        downloaderOn(phone, window).start()
+        queue.value = QueueSnapshot(listOf(entry("a")))
+        advanceUntilIdle()
+        assertTrue(downloads.requested.isEmpty())
+
+        phone.wifiOnly = false
+        window.value = phone.window()
+        advanceUntilIdle()
+
+        assertEquals(listOf("a"), downloads.requested.map { it.first.value })
+    }
+
+    @Test
+    fun `switching automatic downloads on starts the downloads that were waiting`() = runTest(dispatcher) {
+        val phone = Phone(enabled = false, wifiOnly = false, metered = false)
+        val window = MutableStateFlow(phone.window())
+        downloaderOn(phone, window).start()
+        queue.value = QueueSnapshot(listOf(entry("a")))
+        advanceUntilIdle()
+        assertTrue(downloads.requested.isEmpty())
+
+        phone.enabled = true
+        window.value = phone.window()
+        advanceUntilIdle()
+
+        assertEquals(listOf("a"), downloads.requested.map { it.first.value })
+    }
+
+    @Test
+    fun `a change that leaves fetching refused fetches nothing`() = runTest(dispatcher) {
+        val phone = Phone(wifiOnly = true, metered = true)
+        val window = MutableStateFlow(phone.window())
+        downloaderOn(phone, window).start()
+        queue.value = QueueSnapshot(listOf(entry("a")))
+        advanceUntilIdle()
+
+        phone.wifiOnly = true
+        phone.metered = true
+        window.value = phone.window().copy(enabled = false)
+        advanceUntilIdle()
+
+        assertTrue(downloads.requested.isEmpty())
+    }
+
+    @Test
+    fun `the line that starts a pass because fetching became allowed says why, with the inputs`() =
+        runTest(dispatcher) {
+            val lines = mutableListOf<String>()
+            val previous = Diag.sink
+            Diag.sink = Diag.Sink { _, tag, message, _ -> if (tag == "download") lines += message }
+            try {
+                val phone = Phone(wifiOnly = true, metered = true)
+                val window = MutableStateFlow(phone.window())
+                downloaderOn(phone, window).start()
+                queue.value = QueueSnapshot(listOf(entry("a")))
+                advanceUntilIdle()
+
+                phone.metered = false
+                window.value = phone.window()
+                advanceUntilIdle()
+            } finally {
+                Diag.sink = previous
+            }
+
+            val said = lines.single { it.contains("fetching became allowed") }
+            assertTrue(said, said.contains("the phone joined an unmetered network"))
+            assertTrue(said, said.contains("enabled=true wifiOnly=true metered=false"))
+        }
+
     @Test
     fun `an item already downloaded is not fetched again`() = runTest(dispatcher) {
         downloads.download(item("a"), audioOnly = true)
