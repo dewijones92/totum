@@ -42,17 +42,15 @@ class DownloadCancelReceiver : BroadcastReceiver() {
         private const val EXTRA_IDS = "ids"
         private const val CANCEL_ALL_REQUEST = 3
 
-        fun cancelIntent(context: Context, id: MediaItemId): PendingIntent = broadcast(
-            context,
-            CANCEL,
-            requestCode = REQUEST_BASE + (id.value.hashCode() and REQUEST_SPREAD),
-        ) { it.putExtra(EXTRA_IDS, arrayOf(id.value)) }
+        fun cancelIntent(context: Context, id: MediaItemId): PendingIntent {
+            val key = NoticeKey(NoticeKind.DOWNLOAD_CANCEL, id.value)
+            return broadcast(context, CANCEL, requestCode = key.kind.code) {
+                key.identify(it).putExtra(EXTRA_IDS, arrayOf(id.value))
+            }
+        }
 
         fun cancelAllIntent(context: Context): PendingIntent =
             broadcast(context, CANCEL_ALL, requestCode = CANCEL_ALL_REQUEST) { }
-
-        private const val REQUEST_BASE = 100
-        private const val REQUEST_SPREAD = 0xFFFF
 
         private fun broadcast(
             context: Context,

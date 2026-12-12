@@ -40,13 +40,15 @@ class ItemActionReceiver : BroadcastReceiver() {
 
         fun intent(context: Context, action: ItemAction, ids: List<MediaItemId>): PendingIntent {
             val values = ids.map { it.value }.toTypedArray()
+            val key = NoticeKey.of(NoticeKind.ITEM_ACTION, values.asList())
+            val intent = Intent(context, ItemActionReceiver::class.java)
+                .setAction("com.dewijones92.totum.ITEM_ACTION_${action.name}")
+                .putExtra(EXTRA_ACTION, action.name)
+                .putExtra(EXTRA_IDS, values)
             return PendingIntent.getBroadcast(
                 context,
-                action.name.hashCode() xor values.contentHashCode(),
-                Intent(context, ItemActionReceiver::class.java)
-                    .setAction("com.dewijones92.totum.ITEM_ACTION_${action.name}")
-                    .putExtra(EXTRA_ACTION, action.name)
-                    .putExtra(EXTRA_IDS, values),
+                key.kind.code,
+                key.identify(intent),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         }
