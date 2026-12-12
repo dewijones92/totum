@@ -4,9 +4,9 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PhoneMediaEntry
 import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.pictureOfFileName
-import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.toPlayableOrNull
 import java.security.MessageDigest
 
@@ -91,8 +91,10 @@ public object ExternalStorageDocs {
     )
 
     public fun pathOf(documentId: String): String? {
-        if (documentId.startsWith(RAW)) return documentId.removePrefix(RAW).takeIf { it.startsWith("/storage/") }
-            ?.takeUnless { it.hasDotDot() }
+        if (documentId.startsWith(RAW)) {
+            return documentId.removePrefix(RAW).takeIf { it.startsWith("/storage/") }
+                ?.takeUnless { it.hasDotDot() }
+        }
         val volume = documentId.substringBefore(':', missingDelimiterValue = "")
         val relative = documentId.substringAfter(':', missingDelimiterValue = "")
         val known = volume == PRIMARY || VOLUME_ID.matches(volume)

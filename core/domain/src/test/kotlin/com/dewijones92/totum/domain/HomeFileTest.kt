@@ -95,7 +95,10 @@ class HomeFileTest {
 
     @Test
     fun `the kind is read back from the id`() {
-        val id = phoneItem(PhoneMediaKind.VIDEO, "/storage/emulated/0/Movies/v.mp4").phoneFileForThePi()!!.playable.item.id
+        val id = phoneItem(
+            PhoneMediaKind.VIDEO,
+            "/storage/emulated/0/Movies/v.mp4"
+        ).phoneFileForThePi()!!.playable.item.id
 
         assertEquals(PhoneMediaKind.VIDEO, HomeFileIds.kindOf(id.value))
         assertNull(HomeFileIds.kindOf("phone:video:x"))

@@ -58,7 +58,12 @@ public class HttpYouTubeSearch(
 
     private class Attempt(val page: Page<SearchedVideo>?, val why: String?)
 
-    private fun answered(asked: Asked, result: SearchVideosResult, client: String, skipped: String?): SearchVideosResult {
+    private fun answered(
+        asked: Asked,
+        result: SearchVideosResult,
+        client: String,
+        skipped: String?,
+    ): SearchVideosResult {
         val outcome = when (result) {
             is SearchVideosResult.Success ->
                 "results=${result.page.items.size} moreAfterThis=${result.page.next != null}"

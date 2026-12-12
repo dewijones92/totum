@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.phone.ExternalStorageDocs
 import com.dewijones92.totum.data.phone.Located
@@ -26,14 +27,16 @@ class AndroidPickedFileLocator(private val context: Context) : PickedFileLocator
     private val resolver: ContentResolver = context.contentResolver
 
     override suspend fun locate(file: PickedFile, kind: PhoneMediaKind): Located = withContext(Dispatchers.IO) {
-        val uri = Uri.parse(file.uri)
+        val uri = file.uri.toUri()
         val byId = mediaIdOf(uri)?.let { id -> rowWhere(kind, "${MediaStoreColumns.ID} = ?", id.toString()) }
         val path = if (byId == null) documentPath(uri) else null
         val byPath = path?.let { rowWhere(kind, "${MediaStoreColumns.DATA} = ?", it) }
         val found = byId ?: byPath
         when {
             found != null -> inLibrary(kind, found, if (byId != null) "media id" else "document path")
-            path != null -> Located.AtPath(path).also { Diag.log(TAG, "${authority(uri)}: a storage path, not in the library") }
+            path != null -> Located.AtPath(
+                path
+            ).also { Diag.log(TAG, "${authority(uri)}: a storage path, not in the library") }
             else -> byNameAndSize(file, kind)
                 ?: Located.Nowhere("authority=${authority(uri)}: not in the media library and not a plain storage file")
         }
@@ -42,12 +45,15 @@ class AndroidPickedFileLocator(private val context: Context) : PickedFileLocator
     override fun canRead(path: String): Boolean = File(path).let { it.isFile && it.canRead() }
 
     override fun keepAccess(file: PickedFile): Boolean {
-        val uri = Uri.parse(file.uri)
+        val uri = file.uri.toUri()
         return runCatching {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             true
         }.getOrElse { failure ->
-            Diag.log(TAG, "${authority(uri)}: read access cannot be kept past this pick (${failure.javaClass.simpleName})")
+            Diag.log(
+                TAG,
+                "${authority(uri)}: read access cannot be kept past this pick (${failure.javaClass.simpleName})"
+            )
             false
         }
     }
@@ -76,17 +82,28 @@ class AndroidPickedFileLocator(private val context: Context) : PickedFileLocator
         val name = file.displayName?.takeIf { it.isNotBlank() }
         val size = file.sizeBytes
         if (name == null || size == null) return null
-        val rows = rowsWhere(kind, "${MediaStoreColumns.DISPLAY_NAME} = ? AND ${MediaStoreColumns.SIZE} = ?", name, size.toString())
+        val rows =
+            rowsWhere(
+                kind,
+                "${MediaStoreColumns.DISPLAY_NAME} = ? AND ${MediaStoreColumns.SIZE} = ?",
+                name,
+                size.toString()
+            )
         return when (rows.size) {
             0 -> null
             1 -> inLibrary(kind, rows.single(), "name and size")
-            else -> Located.Nowhere("${rows.size} files in the media library share that name and size, so none was chosen")
+            else -> Located.Nowhere(
+                "${rows.size} files in the media library share that name and size, so none was chosen"
+            )
         }
     }
 
     private fun inLibrary(kind: PhoneMediaKind, row: PhoneMediaRow, how: String): Located {
         Diag.log(TAG, "resolved a picked file through its $how to library row ${row.id}")
-        return Located.InMediaStore(row, ContentUris.withAppendedId(MediaStorePhoneSource.collectionOf(kind), row.id).toString())
+        return Located.InMediaStore(
+            row,
+            ContentUris.withAppendedId(MediaStorePhoneSource.collectionOf(kind), row.id).toString()
+        )
     }
 
     private fun rowWhere(kind: PhoneMediaKind, selection: String, vararg args: String): PhoneMediaRow? =

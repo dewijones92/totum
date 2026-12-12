@@ -1,8 +1,8 @@
 package com.dewijones92.totum.phonemedia
 
 import android.content.Context
-import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.phone.PickedFile
 import com.dewijones92.totum.data.phone.SharedFileOffer
@@ -21,7 +21,7 @@ interface PickedFileDescribing {
 class AndroidPickedFileDescriber(private val context: Context) : PickedFileDescribing {
 
     override fun describe(address: String, mimeType: String?): PickedFile {
-        val uri = Uri.parse(address)
+        val uri = address.toUri()
         var name: String? = null
         var size: Long? = null
         runCatching {

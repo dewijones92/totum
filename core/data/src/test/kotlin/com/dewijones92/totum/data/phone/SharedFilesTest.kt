@@ -23,14 +23,21 @@ class SharedFilesTest {
     @Test
     fun `a web or app link is never a file`() {
         for (link in listOf("https://www.youtube.com/watch?v=abc", "http://x/y.mp3", "totum://auth?token=t")) {
-            assertTrue(link, SharedFiles.offers("android.intent.action.VIEW", "audio/mpeg", link, emptyList()).isEmpty())
+            assertTrue(
+                link,
+                SharedFiles.offers("android.intent.action.VIEW", "audio/mpeg", link, emptyList()).isEmpty()
+            )
         }
     }
 
     @Test
     fun `a viewed file of another kind is not offered`() {
-        assertTrue(SharedFiles.offers("android.intent.action.VIEW", "image/png", "content://x/1", emptyList()).isEmpty())
-        assertTrue(SharedFiles.offers("android.intent.action.VIEW", "application/pdf", "content://x/1", emptyList()).isEmpty())
+        assertTrue(
+            SharedFiles.offers("android.intent.action.VIEW", "image/png", "content://x/1", emptyList()).isEmpty()
+        )
+        assertTrue(
+            SharedFiles.offers("android.intent.action.VIEW", "application/pdf", "content://x/1", emptyList()).isEmpty()
+        )
     }
 
     @Test
@@ -67,7 +74,9 @@ class SharedFilesTest {
     @Test
     fun `shared text, a link or a photo offers nothing`() {
         assertTrue(SharedFiles.offers("android.intent.action.SEND", "text/plain", null, emptyList()).isEmpty())
-        assertTrue(SharedFiles.offers("android.intent.action.SEND", "image/jpeg", null, listOf("content://x/1")).isEmpty())
+        assertTrue(
+            SharedFiles.offers("android.intent.action.SEND", "image/jpeg", null, listOf("content://x/1")).isEmpty()
+        )
         assertTrue(SharedFiles.offers("android.intent.action.SEND", "*/*", null, listOf("content://x/1")).isEmpty())
         assertTrue(SharedFiles.offers(null, null, null, emptyList()).isEmpty())
     }
@@ -93,7 +102,13 @@ class SharedFilesTest {
 
     @Test
     fun `the log description names the action and counts but no address`() {
-        val line = SharedFiles.describe("android.intent.action.SEND_MULTIPLE", "audio/*", null, listOf("content://secret/1"), 1)
+        val line = SharedFiles.describe(
+            "android.intent.action.SEND_MULTIPLE",
+            "audio/*",
+            null,
+            listOf("content://secret/1"),
+            1
+        )
 
         assertTrue(line, "action=SEND_MULTIPLE" in line)
         assertTrue(line, "type=audio/*" in line)

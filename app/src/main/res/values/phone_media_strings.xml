@@ -22,7 +22,10 @@
     <string name="phone_partial_more">➕ Choose more</string>
 
     <string name="phone_add_files">➕ Add files</string>
-    <string name="phone_adding_files">⏳ Adding %1$d files</string>
+    <plurals name="phone_adding_files">
+        <item quantity="one">⏳ Adding 1 file</item>
+        <item quantity="other">⏳ Adding %1$d files</item>
+    </plurals>
     <plurals name="phone_added_title">
         <item quantity="one">✅ Added 1 file</item>
         <item quantity="other">✅ Added %1$d files</item>
@@ -32,7 +35,7 @@
         <item quantity="other">✅ Added %1$d files to %2$s</item>
     </plurals>
     <string name="phone_added_none_title">❌ Nothing was added</string>
-    <string name="phone_added_partial">⚠️ %1$d added, %2$d could not be</string>
+    <string name="phone_added_partial">⚠️ Some files could not be added:</string>
     <string name="phone_added_item">✅ %1$s</string>
     <string name="phone_added_refused">❌ %1$s: %2$s</string>
     <string name="phone_refused_not_media">it is not an audio or video file</string>
@@ -40,7 +43,10 @@
     <string name="phone_refused_unreadable">Totum is not allowed to read it: allow Music and audio and Photos and videos in Settings</string>
     <string name="phone_added_play">▶️ Play</string>
     <string name="phone_added_playlist">➕ Add to playlist</string>
-    <string name="phone_added_play_title">%1$d files you added</string>
+    <plurals name="phone_added_play_title">
+        <item quantity="one">1 file you added</item>
+        <item quantity="other">%1$d files you added</item>
+    </plurals>
 
     <string name="phone_search_hint">🔍 Search by name</string>
     <string name="phone_folder_all">All folders</string>

@@ -2,7 +2,6 @@ package com.dewijones92.totum
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -187,10 +186,11 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
+    private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
+        handleAuthIntent(intent) || handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
+
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
-        if (handleAuthIntent(intent)) return
-        if (handlePinIntent(intent, via, restored)) return
-        if (handleSharedFiles(intent, via, restored)) return
+        if (handledAsNotALink(intent, via, restored)) return
         val album = sharedAlbumPlaylistId(intent.sharedText())
         val url = intent.sharedWatchUrl()
         val arrival = intent.arrival(restored)
@@ -247,18 +247,10 @@ class MainActivity : FragmentActivity() {
         container.phoneMedia.added.add(
             offers,
             via = if (intent.action == Intent.ACTION_VIEW) "open-with" else "share",
-            subject = getString(R.string.phone_adding_files, offers.size),
+            subject = resources.getQuantityString(R.plurals.phone_adding_files, offers.size, offers.size),
         )
         setIntent(Intent())
         return true
-    }
-
-    private fun Intent.streamAddresses(): List<String> = when (action) {
-        Intent.ACTION_SEND ->
-            listOfNotNull(getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)).map { it.toString() }
-        Intent.ACTION_SEND_MULTIPLE ->
-            getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty().map { it.toString() }
-        else -> emptyList()
     }
 
     private fun noteUnplayableShare(intent: Intent, via: String) {

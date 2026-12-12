@@ -13,7 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,7 +40,7 @@ internal fun AddedFilesAsk(container: AppContainer) {
     val pickPlaylist = rememberPlaylistPicker(container)
     val shown = result ?: return
     val items = shown.items
-    val subject = stringResource(R.string.phone_added_play_title, items.size)
+    val subject = pluralStringResource(R.plurals.phone_added_play_title, items.size, items.size)
     AlertDialog(
         onDismissRequest = added::dismiss,
         modifier = Modifier.testTag(ADDED_FILES_TAG),
@@ -82,14 +82,14 @@ internal fun AddedFilesAsk(container: AppContainer) {
 
 @Composable
 internal fun rememberAddFilesLauncher(container: AppContainer, into: PlaylistLanding? = null): () -> Unit {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val via = if (into == null) "picker" else "playlist-picker"
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         Diag.log("phone-media", "the file picker answered with ${uris.size} file(s) [via=$via]")
         container.phoneMedia.added.add(
             uris.map { SharedFileOffer(it.toString(), null) },
             via = via,
-            subject = context.getString(R.string.phone_adding_files, uris.size),
+            subject = resources.getQuantityString(R.plurals.phone_adding_files, uris.size, uris.size),
             into = into,
         )
     }
@@ -111,7 +111,7 @@ private fun AddedFilesList(results: List<Added>, kept: Int) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         if (kept > 0 && kept < results.size) {
             Text(
-                stringResource(R.string.phone_added_partial, kept, results.size - kept),
+                stringResource(R.string.phone_added_partial),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 8.dp),
             )

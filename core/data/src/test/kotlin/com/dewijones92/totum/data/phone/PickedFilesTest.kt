@@ -87,8 +87,15 @@ class PickedFilesTest {
     @Test
     fun `a video is played from its file as a local video`() = runTest {
         val file = PickedFile("content://picker/clip", "clip.mp4", "video/mp4", 9_999L)
-        val clip = PhoneMediaRow(id = 3, data = "/storage/emulated/0/Movies/clip.mp4", title = "clip", displayName = "clip.mp4")
-        val locator = FakeLocator(mapOf(file.uri to Located.InMediaStore(clip, "content://media/external/video/media/3")))
+        val clip = PhoneMediaRow(
+            id = 3,
+            data = "/storage/emulated/0/Movies/clip.mp4",
+            title = "clip",
+            displayName = "clip.mp4"
+        )
+        val locator = FakeLocator(
+            mapOf(file.uri to Located.InMediaStore(clip, "content://media/external/video/media/3"))
+        )
 
         val item = PickedFiles(locator).add(listOf(file), "picker").single() as Added.Item
 
@@ -101,7 +108,7 @@ class PickedFilesTest {
         val file = PickedFile("content://picker/memo", "Voice memo.m4a", "audio/mp4", 400L)
         val locator = FakeLocator(mapOf(file.uri to Located.AtPath("/storage/emulated/0/Recordings/Voice memo.m4a")))
 
-        val item = PickedFiles(locator).add(listOf(file), "share") .single() as Added.Item
+        val item = PickedFiles(locator).add(listOf(file), "share").single() as Added.Item
 
         assertEquals("Voice memo", item.playable.item.title)
         assertEquals("/storage/emulated/0/Recordings/Voice memo.m4a", item.path)
@@ -185,7 +192,11 @@ class PickedFilesTest {
         val photo = PickedFile("content://picker/photo", "a.png", "image/png", 1L)
 
         val result = PickedFiles(locator).add(
-            listOf(song("content://picker/one"), photo, PickedFile("content://picker/two", "two.mp3", "audio/mpeg", 5L)),
+            listOf(
+                song("content://picker/one"),
+                photo,
+                PickedFile("content://picker/two", "two.mp3", "audio/mpeg", 5L)
+            ),
             "picker",
         )
 
@@ -211,7 +222,10 @@ class PickedFilesTest {
         PickedFiles(locator).add(listOf(song()), via = "open-with")
 
         val lines = Breadcrumbs.snapshot().filter { it.tag == "phone-media" }.map { it.message }
-        assertTrue(lines.toString(), lines.any { "via=open-with" in it && "kind=AUDIO" in it && "access_kept=false" in it })
+        assertTrue(
+            lines.toString(),
+            lines.any { "via=open-with" in it && "kind=AUDIO" in it && "access_kept=false" in it }
+        )
         assertTrue(lines.toString(), lines.any { "picked files via open-with: 1 given, 1 added, 0 refused" in it })
         assertNull(lines.firstOrNull { "content://picker/song" in it })
     }
@@ -219,7 +233,9 @@ class PickedFilesTest {
     @Test
     fun `a refusal names the reason in the log without the whole address`() = runTest {
         Breadcrumbs.clear()
-        val locator = FakeLocator(mapOf("content://com.cloud.files/doc/12" to Located.Nowhere("not a media-store file")))
+        val locator = FakeLocator(
+            mapOf("content://com.cloud.files/doc/12" to Located.Nowhere("not a media-store file"))
+        )
 
         PickedFiles(locator).add(listOf(song("content://com.cloud.files/doc/12")), via = "picker")
 
@@ -238,7 +254,13 @@ class PickedFilesTest {
 
     @Test
     fun `an address that only looks like one gives no id`() {
-        assertNull("the photo picker's number is not a library id", MediaLibraryAddress.idOf("media", listOf("picker", "0", "com.android.providers.media.photopicker", "media", "42")))
+        assertNull(
+            "the photo picker's number is not a library id",
+            MediaLibraryAddress.idOf(
+                "media",
+                listOf("picker", "0", "com.android.providers.media.photopicker", "media", "42")
+            )
+        )
         assertNull(MediaLibraryAddress.idOf("media", listOf("external", "images", "media", "42")))
         assertNull(MediaLibraryAddress.idOf("com.other.files", listOf("external", "audio", "media", "42")))
         assertNull(MediaLibraryAddress.idOf("media", listOf("external", "audio", "media", "not-a-number")))
@@ -249,7 +271,10 @@ class PickedFilesTest {
     fun `external storage document ids become real paths`() {
         assertEquals("/storage/emulated/0/Music/a.mp3", ExternalStorageDocs.pathOf("primary:Music/a.mp3"))
         assertEquals("/storage/1234-ABCD/Podcasts/x.m4a", ExternalStorageDocs.pathOf("1234-ABCD:Podcasts/x.m4a"))
-        assertEquals("/storage/emulated/0/Download/a.mp3", ExternalStorageDocs.pathOf("raw:/storage/emulated/0/Download/a.mp3"))
+        assertEquals(
+            "/storage/emulated/0/Download/a.mp3",
+            ExternalStorageDocs.pathOf("raw:/storage/emulated/0/Download/a.mp3")
+        )
     }
 
     @Test

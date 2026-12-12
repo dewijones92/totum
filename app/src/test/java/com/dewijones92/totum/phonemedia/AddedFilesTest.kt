@@ -119,7 +119,14 @@ class AddedFilesTest {
         var touched = false
         val added = filesOver(Operations(clock = { 0L }))
 
-        added.add(listOf(photo), via = "playlist-picker", subject = "Adding 1 file", into = PlaylistLanding("X") { touched = true })
+        added.add(
+            listOf(photo),
+            via = "playlist-picker",
+            subject = "Adding 1 file",
+            into = PlaylistLanding("X") {
+                touched = true
+            }
+        )
         advanceUntilIdle()
 
         assertTrue(!touched)
