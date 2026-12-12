@@ -232,8 +232,10 @@ public enum class TargetAction {
     CAPTIONS,
     PLACE_IN_ORDER,
     RESTORE_ORDER,
+    PLACE_CURRENT_AFTER,
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetControl(
     val action: TargetAction,
@@ -247,6 +249,7 @@ public data class TargetControl(
     val sleep: TargetSleepAsk? = null,
     val stopIfCurrent: Boolean = false,
     val captions: CaptionsAsk? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val playingId: String? = null,
 )
 
 public fun QueueEntry.toTargetEntry(from: Requester? = null, ownerId: String? = null): TargetEntry = TargetEntry(
