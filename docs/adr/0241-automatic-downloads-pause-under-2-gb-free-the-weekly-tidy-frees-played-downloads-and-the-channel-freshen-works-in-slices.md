@@ -65,6 +65,15 @@ playing group is kept.
   frees; **swiping the notification away** ends the Undo but the frees still happen (the person has seen the notice and not
   objected). `PendingDownloadDeletes.deleteSoon` (a 12 s in-process hide, committed at start-up) cannot span 6 h, which is why it
   was not used.
+- **It frees the phone only; the Pi's copy stays (the coordinator's call, 2026-12-12, Claude's call and not Dewi's words).** The
+  tidy exists to give back space on the phone, and the copy at home is how other devices and targets play the item; Dewi's "yes"
+  was to freeing played downloads on the phone. The first build deleted both, because `DeletesAtHomeToo` (the seam every delete
+  goes through) also cancels or deletes the home copy. `QueueTidy` now calls `DownloadManager.deleteOnThisPhoneOnly(id)`
+  (`downloads/home/DeletesAtHomeToo.kt`), which runs the ordinary `delete` with a coroutine-context marker, `KeepsHomeCopy`, that
+  `DeletesAtHomeToo` reads and honours by leaving home alone. It is still the one delete path: the same `PendingDownloadDeletes`
+  to `DeletesAtHomeToo` to `LockingDownloadManager` chain runs, so the lock refusal applies unchanged, and no flag was added to
+  the `DownloadManager` interface or to any other implementation. Every freed line logs `home=kept`. A delete by hand still
+  removes the home copy as before.
 - **Judged again before deleting.** At commit time the worker waits for the queue to load (a queue that has not loaded would make
   every download look unqueued) and re-judges every planned id: queued again, locked since, played state changed, music, or file
   already gone, and it is kept and logged as kept.
@@ -99,13 +108,15 @@ background lane (ADR 238).
 
 1,634 channels, so a cycle is five runs (400, 400, 400, 400, 34). The freshen runs from the 2-hourly job and on app open, so a
 slice of 400 is about 200 checks an hour against the roughly 272 an hour (1,634 over the 6 h `maxAge`) it takes to keep every
-channel inside `maxAge`. **The stale count will therefore not reach 0 at this size** with 2-hourly runs alone: a channel waits
-about 10 h between checks, not under 6. That is a trade Dewi's "400 a run" makes visible, not a defect in the slicing; the levers
-are the slice size, the run cadence or `maxAge`, and none was changed here (a Dewi decision).
+channel inside `maxAge`. Put the other way round, with 2-hourly runs alone **each channel is checked about every 8 hours**
+(1,634 channels at about 200 an hour), against a `maxAge` of 6 hours. This ADR does not claim the stale count reaches 0: some
+channels will always read as older than 6 hours, and the number the freshen's own line prints settles where it sits. That is a
+trade the "400 a run" decision makes visible, not a defect in the slicing; the levers are the slice size, the run cadence or
+`maxAge`, and none was changed here.
 
 ## Consequences
 
 - A phone that runs low on space stops filling itself, says so on every tab, and starts again without a tap.
-- The weekly tidy gives space back, but only after the Undo window, and a deleted download is gone from the Pi's copy too
-  where `DeletesAtHomeToo` is in play (an existing behaviour of every delete through the download manager).
+- The weekly tidy gives space back on the phone, but only after the Undo window; the Pi's copy of a freed download stays, so
+  other devices and targets can still play it.
 - The freshen's work per run is bounded by 400 channels whatever the list grows to.

@@ -16,6 +16,7 @@ import com.dewijones92.totum.domain.finishedAndNotQueued
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.listening
 import com.dewijones92.totum.domain.suggestCleanup
+import com.dewijones92.totum.downloads.home.deleteOnThisPhoneOnly
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -136,13 +137,13 @@ class QueueTidy(
                 )
                 return@forEach
             }
-            val deleted = runCatching { downloads.delete(id) }
+            val deleted = runCatching { downloads.deleteOnThisPhoneOnly(id) }
             deleted.onSuccess {
                 freed++
                 freedBytes += now.bytes
                 Diag.log(
                     "tidy",
-                    "dewidebug frees ${planned.id} (${formatBytes(now.bytes)}): $REASON_FREED " +
+                    "dewidebug frees ${planned.id} (${formatBytes(now.bytes)}): $REASON_FREED home=kept " +
                         "[planned at ${formatBytes(planned.bytes)}]",
                 )
             }.onFailure {

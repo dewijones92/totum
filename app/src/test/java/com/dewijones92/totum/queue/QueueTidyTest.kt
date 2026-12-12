@@ -1,8 +1,11 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -15,7 +18,14 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.downloads.home.DeletesAtHomeToo
+import com.dewijones92.totum.downloads.home.FakeHomeApi
+import com.dewijones92.totum.downloads.home.HomeDownloads
+import com.dewijones92.totum.downloads.home.HomeNotices
+import com.dewijones92.totum.downloads.home.Pacing
+import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -30,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,11 +115,12 @@ class QueueTidyTest {
 
     private suspend fun downloadedIds() = downloads.observeDownloaded().first().map { it.item.id.value }.sorted()
 
-    private fun said(block: () -> Unit): List<String> {
+    private fun said(only: String? = "tidy", block: () -> Unit): List<String> {
         val lines = mutableListOf<String>()
         val previous = com.dewijones92.totum.common.Diag.sink
-        com.dewijones92.totum.common.Diag.sink =
-            com.dewijones92.totum.common.Diag.Sink { _, tag, message, _ -> if (tag == "tidy") lines += message }
+        com.dewijones92.totum.common.Diag.sink = com.dewijones92.totum.common.Diag.Sink { _, tag, message, _ ->
+            if (only == null || tag == only) lines += "[$tag] $message"
+        }
         try {
             block()
         } finally {
@@ -437,6 +449,74 @@ class QueueTidyTest {
         assertTrue(one, "10 MB" in one && "played and no longer in the queue" in one)
         val total = lines.single { "freed" in it && "total" in it }
         assertTrue(total, "2 download(s)" in total && "40 MB" in total)
+    }
+
+    private class QuietNotices : HomeNotices {
+        override fun started(title: String) = Unit
+        override fun ready(title: String) = Unit
+        override fun refused(title: String, why: String) = Unit
+        override fun problem(key: String, text: String) = Unit
+        override fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
+    }
+
+    private fun TestScope.homeWith(api: FakeHomeApi) = HomeDownloads(
+        api,
+        PhoneSide({ null }, { emptyList() }, { false }),
+        downloads,
+        Operations(),
+        QuietNotices(),
+        backgroundScope,
+        Pacing(pollMs = 1_000, idleMs = 600_000),
+    )
+
+    private suspend fun TestScope.listedAtHome(api: FakeHomeApi, home: HomeDownloads, id: String) {
+        api.listed = listOf(
+            HomeJob(id, episode(id).toBackup(), HomeJobState.DONE, audioOnly = false, bytes = 5, totalBytes = 10),
+        )
+        home.refresh("test")
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a delete by hand cancels the copy at home too, which is what a tidy free must not do`() =
+        runTest(dispatcher) {
+            val api = FakeHomeApi()
+            val home = homeWith(api)
+            downloaded("gone")
+            listedAtHome(api, home, "gone")
+
+            DeletesAtHomeToo(downloads) { home }.delete(MediaItemId("gone"))
+            testScheduler.runCurrent()
+
+            assertEquals(listOf("gone"), api.cancelled)
+        }
+
+    @Test
+    fun `a tidy free deletes the phone's copy and leaves the copy at home`() = runTest(dispatcher) {
+        val api = FakeHomeApi()
+        val home = homeWith(api)
+        val tidyWithHome = QueueTidy(
+            queue,
+            progress,
+            DeletesAtHomeToo(downloads) { home },
+            { locked },
+            { now },
+            undoStore,
+            sizeOf = { path -> sizes[path] ?: DEFAULT_SIZE },
+        )
+        progress.played("gone", daysAgo = 90, now, day)
+        downloaded("gone")
+        listedAtHome(api, home, "gone")
+        tidyWithHome.tidy(14, "test")
+        clock += window
+
+        val lines = said { kotlinx.coroutines.runBlocking { tidyWithHome.commitFrees("window over") } }
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<String>(), downloadedIds())
+        assertEquals("the Pi's copy is how other devices play it", emptyList<String>(), api.cancelled)
+        val freed = lines.single { "frees gone" in it }
+        assertTrue(freed, "home=kept" in freed)
     }
 
     private fun entry(id: String, group: QueueGroup? = null, kind: MediaContentKind = MediaContentKind.STANDARD) =

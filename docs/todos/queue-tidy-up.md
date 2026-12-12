@@ -20,7 +20,8 @@ Built: see [../features/queue-tidy-up.md](../features/queue-tidy-up.md).
 **Extended 2026-12-12 (wave F pack F7, [ADR 241](../adr/0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)):**
 Dewi said yes to the tidy also freeing played downloads that are no longer in the queue (391 played downloads of 916, 255 of
 them not queued, in his newest dump). Built with the delete held back for the 6 h Undo window. Open: no age cutoff beyond
-"played and not queued" (a Dewi call if a week's grace is wanted), the Pi copy goes too (`DeletesAtHomeToo`), and
+"played and not queued" (a Dewi call if a week's grace is wanted), the Pi's copy is kept (phone-only free, the
+coordinator's call), and
 `QueueTidyWorker`, `QueueTidyFreeWorker` and `QueueTidyUndoReceiver` have no automated test (Android classes).
 
 ## Tests (Batch A testing stretch, part A, 2026-11-07)

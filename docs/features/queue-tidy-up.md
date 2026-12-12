@@ -37,11 +37,12 @@ since, locked since, no longer played, file gone: kept and logged), and deletes 
 downloads (the toast says "↩️ Put 2 played items back in the queue, 3 played downloads kept"); **swiping the notification
 away** ends the Undo but not the free. The Undo button now also shows when only downloads are planned. The tidy switch covers
 it (off means nothing planned, and a planned free is dropped if the switch goes off first); the Settings summary says so.
-`DeletesAtHomeToo` is in the delete path, so a Pi copy goes with the phone's.
+The free is **phone only**: `QueueTidy` calls `deleteOnThisPhoneOnly`, so `DeletesAtHomeToo` leaves the Pi's copy (how other
+devices and targets play the item) alone, and each freed line logs `home=kept`; a delete by hand still removes both.
 
 Logs: a planning line per run (`downloaded`, `played`, how many and how many bytes will be freed, kept for being queued, locked
 or music), up to 50 `will free <id> (size)` lines, at commit one `frees <id> (size): played and no longer in the queue` per
-deletion, `keeps <id>` per item kept, and `freed N download(s) of M planned, total X`. The `tidy` done line carries the
+deletion (with `home=kept`), `keeps <id>` per item kept, and `freed N download(s) of M planned, total X`. The `tidy` done line carries the
 planned count and bytes.
 
 ## What the person sees

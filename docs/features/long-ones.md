@@ -65,8 +65,8 @@ its 8 minutes instead of being stopped part-way. `ChannelLatestUploads.refresh(i
 recently takes no slot) and `CHANNELS_PER_RUN` in `LongOnesWiring.kt`. The line: `channel freshen (why): slice 1 of 5 (at
 most 400 channels a run, the stalest first): checked 400 of 1634 channels, stale before=1634 after=1234, oldest check age
 before=34h (300 never checked), after=32h (0 never checked), …`. At 1,634 channels a cycle is five runs; at the 2-hourly cadence
-that is about 200 checks an hour against the 272 an hour a 6 h `maxAge` needs, so the stale count will not reach 0 on these runs
-alone (the ADR names it as Dewi's call).
+that is about 200 checks an hour, so each channel is checked about every 8 hours against a 6 h `maxAge` (ADR 241 makes no claim
+that the stale count reaches 0; the freshen's own line shows where it sits).
 
 ## Diagnostics
 
