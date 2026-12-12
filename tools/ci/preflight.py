@@ -35,6 +35,8 @@ Checks, cheapest first:
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
+13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
+    clears data or runs gradle (hard stop 1) and always resets the screen size and density on exit.
 """
 import fnmatch
 import pathlib
@@ -627,6 +629,31 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+SMALL_SCREEN_SCRIPT = ROOT / "tools/emulator/small-screen-itest.sh"
+SMALL_SCREEN_FORBIDDEN = re.compile(r"\b(?:install|uninstall|gradle|gradlew)\b|\bpm\s+clear\b")
+SMALL_SCREEN_REQUIRED = ("trap cleanup EXIT", "wm size reset", "wm density reset", "totum-api35")
+
+
+def small_screen_script_problems(source: str) -> list[str]:
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+    problems = [f"mentions `{match.group(0)}`" for match in SMALL_SCREEN_FORBIDDEN.finditer(code)]
+    problems += [f"no longer contains `{needed}`" for needed in SMALL_SCREEN_REQUIRED if needed not in code]
+    return problems
+
+
+def check_small_screen_script_stays_safe() -> int:
+    problems = 0
+    for problem in small_screen_script_problems(SMALL_SCREEN_SCRIPT.read_text()):
+        problems += fail(
+            f"{SMALL_SCREEN_SCRIPT.relative_to(ROOT)} {problem}. It runs on the signed-in totum-api35 against the "
+            "installed APKs, so it must never install, uninstall, clear data or run gradle (hard stop 1) and must "
+            "always put the screen size and density back (a trap on EXIT)."
+        )
+    if not problems:
+        print("  ok: small-screen-itest.sh never installs or clears and always resets the screen")
+    return problems
+
+
 def main() -> int:
     print(f"preflight: {WORKFLOW.relative_to(ROOT)}")
     problems, workflow = check_yaml()
@@ -656,6 +683,7 @@ def main() -> int:
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
     problems += check_metered_reads_go_through_network_health()
+    problems += check_small_screen_script_stays_safe()
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1
