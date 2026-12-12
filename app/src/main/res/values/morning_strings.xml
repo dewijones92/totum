@@ -5,6 +5,8 @@
     <string name="settings_morning_digest_summary">One notification each morning saying in two lines what is new in your groups. While it is on, the per-video group notifications stop and the digest replaces them.</string>
     <string name="settings_morning_for_you">🤖 For you each morning</string>
     <string name="settings_morning_for_you_summary">About ten videos and podcasts from outside your subscriptions, picked from what you watch, star and like, in the “🤖 For you” playlist.</string>
+    <string name="settings_overnight_summaries">🌙 Summaries ready overnight</string>
+    <string name="settings_overnight_summaries_summary">Each night the home server writes the TL;DR and chapters for up to three long items from your queue and Long ones, so they are ready when you open them. Off by default: it uses the home server\'s AI.</string>
     <string name="settings_morning_run_now">▶️ Run the morning job now</string>
     <string name="settings_morning_never">⏳ Not run yet</string>
     <string name="settings_morning_last_ok">✅ Last ran %1$s: %2$s</string>

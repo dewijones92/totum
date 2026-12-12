@@ -60,6 +60,17 @@ internal fun MorningSettings(container: AppContainer) {
             onCheckedChange = store::setForYou,
         )
     }
+    AnchoredRow(SettingsRow.OVERNIGHT_SUMMARIES) {
+        SwitchRow(
+            label = stringResource(R.string.settings_overnight_summaries),
+            summary = stringResource(R.string.settings_overnight_summaries_summary),
+            checked = state.overnightSummaries,
+            onCheckedChange = {
+                store.setOvernightSummaries(it)
+                scope.launch { container.aiFeatures.preSummaries?.sync() }
+            },
+        )
+    }
     Button(
         onClick = {
             if (container.operations.isRunning(MORNING_KEY)) return@Button

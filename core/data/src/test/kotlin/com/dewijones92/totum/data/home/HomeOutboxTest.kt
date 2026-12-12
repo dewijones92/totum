@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.home
 
 import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.inbox.InboxSend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -28,6 +29,17 @@ class HomeOutboxTest {
     fun `jobs and shared links come back in order after a restart`() {
         val file = File(tmp.root, "home/outbox.json")
         val entries = listOf(queued("a"), QueuedShare("share:1", "a magnet", 9, "magnet:?xt=urn:btih:abc"), queued("b"))
+        FileOutbox(file).save(entries)
+
+        assertEquals(entries, FileOutbox(file).load())
+    }
+
+    @Test
+    fun `a send to another phone comes back whole after a restart, in order with the jobs`() {
+        val file = File(tmp.root, "home/outbox.json")
+        val item = BackupItem("v1", "src", "Title v1", contentKind = "STANDARD", playbackType = "VIDEO")
+        val send = InboxSend("send-1", "phone-a", "Pixel 4a (aaaa)", "phone-b", 11, listOf(item))
+        val entries = listOf(queued("a"), QueuedPhoneSend("send:send-1", "Title v1", 12, send, "Pixel 7 (bbbb)"))
         FileOutbox(file).save(entries)
 
         assertEquals(entries, FileOutbox(file).load())

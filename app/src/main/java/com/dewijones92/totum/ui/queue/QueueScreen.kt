@@ -203,6 +203,7 @@ private fun QueueActions.forGroup(id: String) = GroupHeaderActions(
     homeAhead = homeAheadOf(id),
     onKeepAtHome = onKeepAtHome?.let { keep -> { count -> keep(id, count) } },
     onShare = onShareGroup?.let { share -> { share(id) } },
+    onSendToPhone = onSendGroupToPhone?.let { send -> { send(id) } },
 )
 
 /** The row actions, built once per change of their inputs rather than inline in the screen body. */
@@ -279,6 +280,7 @@ private fun rememberQueueActions(
         onStartGroupAgain = startAgain,
         groupIdsOf = { id -> queue.idsIn(id) },
         onShareGroup = itemActions?.let { actions -> { id -> shareGroup(actions, queue, id) } },
+        onSendGroupToPhone = itemActions?.let { actions -> { id -> sendGroupToPhone(actions, queue, id) } },
         onPickGroupDownloads = { id ->
             val members = queue.state.value.entries.filter { it.group?.id == id }
             val items = members.map { it.item }
@@ -317,6 +319,7 @@ private data class QueueActions(
     val homeAheadOf: (String) -> Int? = { null },
     val onKeepAtHome: ((String, Int?) -> Unit)? = null,
     val onShareGroup: ((String) -> Unit)? = null,
+    val onSendGroupToPhone: ((String) -> Unit)? = null,
     val liveRadioGroup: String? = null,
 )
 

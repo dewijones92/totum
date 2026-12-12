@@ -8,7 +8,12 @@ import org.junit.Test
 
 class PiVersionCheckTest {
 
-    private fun problem(phone: String?, pi: String?) = (PiVersionCheck.judge(phone, pi) as? PiVersionVerdict.Apart)?.problem
+    private fun problem(phone: String?, pi: String?) = (
+        PiVersionCheck.judge(
+            phone,
+            pi
+        ) as? PiVersionVerdict.Apart
+        )?.problem
 
     @Test
     fun `the same release is fine`() {

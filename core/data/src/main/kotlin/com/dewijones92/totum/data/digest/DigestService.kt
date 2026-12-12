@@ -19,7 +19,12 @@ import java.io.File
 public data class DigestSubject(val itemId: String, val title: String, val author: String, val durationSec: Int)
 
 @Serializable
-public data class StoredDigest(val digest: TranscriptDigest, val at: Long, val blocks: Int)
+public data class StoredDigest(
+    val digest: TranscriptDigest,
+    val at: Long,
+    val blocks: Int,
+    val fromHome: Boolean = false,
+)
 
 public interface DigestStore {
     public fun load(): Map<String, StoredDigest>
@@ -59,8 +64,33 @@ public class DigestService(
     private val _digests = MutableStateFlow(store.load())
     public val digests: StateFlow<Map<String, StoredDigest>> = _digests.asStateFlow()
 
-    public fun saved(subject: DigestSubject, cues: List<Cue>): StoredDigest? =
-        _digests.value[subject.itemId]?.takeIf { it.blocks == TranscriptText.blocks(cues).size }
+    public fun saved(subject: DigestSubject, cues: List<Cue>): StoredDigest? {
+        val held = _digests.value[subject.itemId] ?: return null
+        val here = TranscriptText.blocks(cues).size
+        val fits = held.blocks == here || (held.fromHome && PreSummaryRules.blocksAgree(held.blocks, here))
+        if (!fits) {
+            Diag.log(
+                TAG,
+                "${subject.itemId}: kept summary was made from ${held.blocks} blocks, this transcript has $here"
+            )
+        } else if (held.blocks != here) {
+            Diag.log(
+                TAG,
+                "${subject.itemId}: kept home summary used though its ${held.blocks} blocks differ from $here"
+            )
+        }
+        return held.takeIf { fits }
+    }
+
+    public fun adoptFromHome(summary: PreSummary): Boolean {
+        if (_digests.value.containsKey(summary.itemId)) {
+            Diag.log(TAG, "${summary.itemId}: the home server's overnight summary not taken, one is already kept")
+            return false
+        }
+        remember(summary.itemId, StoredDigest(summary.digest, summary.atEpochMs, summary.blocks, fromHome = true))
+        Diag.log(TAG, "${summary.itemId}: took the home server's overnight summary (${summary.blocks} blocks)")
+        return true
+    }
 
     public suspend fun summarise(
         subject: DigestSubject,
@@ -88,7 +118,9 @@ public class DigestService(
             TranscriptDigestRequest.serializer(),
             TranscriptDigest.serializer(),
         )
-        if (outcome is AskOutcome.Answered) remember(subject, outcome.value, blocks.size)
+        if (outcome is AskOutcome.Answered) {
+            remember(subject.itemId, StoredDigest(outcome.value, clock(), blocks.size))
+        }
         return outcome
     }
 
@@ -111,9 +143,9 @@ public class DigestService(
         )
     }
 
-    private fun remember(subject: DigestSubject, digest: TranscriptDigest, blocks: Int) {
+    private fun remember(itemId: String, stored: StoredDigest) {
         _digests.update { held ->
-            val kept = held + (subject.itemId to StoredDigest(digest, clock(), blocks))
+            val kept = held + (itemId to stored)
             val newest = kept.entries.sortedBy { it.value.at }.takeLast(KEEP)
             if (kept.size <= KEEP) kept else newest.associate { it.toPair() }
         }

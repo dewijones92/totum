@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.QueuedJob
+import com.dewijones92.totum.data.home.QueuedPhoneSend
 import com.dewijones92.totum.data.home.QueuedShare
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.operations.OperationEnd
@@ -101,10 +102,12 @@ internal class SendOutbox(
     private fun subjectOf(entry: OutboxEntry): String = when (entry) {
         is QueuedJob -> ItemShields.titleOf(entry.request.item)
         is QueuedShare -> entry.title
+        is QueuedPhoneSend -> entry.title
     }
 
     private fun kindOf(entry: OutboxEntry): String = when (entry) {
         is QueuedJob -> "job"
         is QueuedShare -> "shared link"
+        is QueuedPhoneSend -> "send to another phone"
     }
 }

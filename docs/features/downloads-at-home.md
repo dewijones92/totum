@@ -148,6 +148,12 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>` updates the Pi
   by hand once nothing plays and nothing was served for 10 minutes. Tests: `PiVersionCheckTest`, `PiVersionBannerTest`,
   `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
+- **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
+  that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands
+  in the other phone's **Library → New from my phones** (Play, Add to queue, Dismiss) within about five minutes. Code:
+  `PhoneInbox.kt` (`:core:data`), `PhoneInboxRoutes.kt` (Pi), `PhoneInboxHub`, `ui/inbox/`. Tests: `PhoneInboxSyncTest`,
+  `PhoneInboxRoutesTest`, `SendToPhoneOutboxTest`, `HomeOutboxTest`. Not run between two real phones; the screens were not
+  looked at.
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
 - **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
   2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too

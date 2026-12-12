@@ -75,6 +75,21 @@ class FeatureDiagnosticsTest {
         )
     }
 
+    @Test
+    fun `a report says whether overnight summaries are on, and they start off`() {
+        fun on(state: MorningState) = featureDiagnostics(
+            morning = state,
+            shield = ShieldState(),
+            signedInToHome = true,
+            jobs = emptyMap(),
+            targets = emptyList(),
+            nowMs = 0,
+        )["morning.overnightSummariesOn"]
+
+        assertEquals("false", on(MorningState()))
+        assertEquals("true", on(MorningState(overnightSummaries = true)))
+    }
+
     private fun podcast(id: String) = PlayableItem(
         MediaItem(MediaItemId(id), SourceId("feed"), "Episode $id", publishedAt = null, duration = null),
         PlayHandle.Podcast(audioUrl = HttpUrl.of("https://example.com/$id.mp3")),

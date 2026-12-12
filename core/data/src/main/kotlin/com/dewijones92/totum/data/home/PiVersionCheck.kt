@@ -27,7 +27,9 @@ public object PiVersionCheck {
                 "the phone is $ours and the Pi $theirs, which are not on the same release line",
             )
         if (apart <= MAX_RELEASES_APART) {
-            return PiVersionVerdict.Fine("the phone is $ours and the Pi $theirs: $apart release(s) apart, within $MAX_RELEASES_APART")
+            return PiVersionVerdict.Fine(
+                "the phone is $ours and the Pi $theirs: $apart release(s) apart, within $MAX_RELEASES_APART"
+            )
         }
         return PiVersionVerdict.Apart(
             HomeProblem(KEY, HomeSeverity.WARNING, wording(ours, theirs, apart)),

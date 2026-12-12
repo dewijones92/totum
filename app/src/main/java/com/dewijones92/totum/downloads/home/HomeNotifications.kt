@@ -40,6 +40,11 @@ class HomeNotifications(private val context: Context) : HomeNotices {
 
     override fun waitingWords(title: String): String = context.getString(R.string.home_waiting_label, title)
 
+    fun receivedFromPhone(items: Int, from: List<String>) = post(
+        "phone-inbox-new",
+        context.resources.getQuantityString(R.plurals.inbox_notice_received, items, items, from.joinToString()),
+    )
+
     override fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = post(
         title,
         context.getString(R.string.home_notice_no_room, formatBytes(needsBytes), formatBytes(hasBytes), title),

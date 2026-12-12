@@ -199,3 +199,18 @@ phone's home-server host, scheme https; `TOTUM_CAST_PUBLIC_PORT` moves it). The 
 `DELETE /fetch/cast-out/session?id=<session id>`; the Pi's `8771` also answers `GET /lan-check` (`totum-home`) so a phone can tell it is on the
 home network. The nginx patch, the snippet and the steps are in `tools/handoff/cast-out/`; the snippet goes into the same hand-managed
 `totum-guard.partial` as the cast relay above, after it, and follows the same edit-in-place rule.
+
+## Resume sync, the phone inbox and overnight summaries (2026-12-11, ADR 235)
+
+Three more route families on `totum-fetch`, all behind the same `X-Totum-Token` as the rest of `/fetch/` (nothing new for nginx if it
+already passes `/fetch/` through; **not checked on the Pi**):
+
+- `GET|POST /jellyfin/progress`: a phone's resume points against the Jellyfin user named by `TOTUM_JELLYFIN_USER` (or the only enabled
+  user). Several enabled users and no name means the route answers that it cannot choose, and the log says so (`jellyfin-progress`).
+- `GET /inbox`, `POST /inbox/send`, `POST /inbox/ack`: items passed between the owner's phones. State is `phone-inbox/inbox.json` under the
+  data directory; messages wait until acked, 30 days and 200 per phone at most. Back it up with the rest of the data directory or lose
+  only what was in flight.
+- `PUT /digest/candidates`, `GET /digest/ready`, `POST /digest/now`: the overnight TL;DR job (`presummaries/` under the data
+  directory). It runs 02:00 to 06:00 local time, 3 summaries a night, Haiku only, caller `presummary`. **`TOTUM_PRESUMMARY=off` stops the
+  job** (the routes stay up). The phone switch "Summaries ready overnight" is off by default; do not switch it on until the dry runs in
+  ADR 235 are recorded (`tools/ai-dry-runs/presummary_run.py`).

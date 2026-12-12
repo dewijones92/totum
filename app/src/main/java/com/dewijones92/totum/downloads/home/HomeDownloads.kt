@@ -19,8 +19,11 @@ import com.dewijones92.totum.data.home.HomeView
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.home.QueuedJob
+import com.dewijones92.totum.data.home.QueuedPhoneSend
 import com.dewijones92.totum.data.home.QueuedShare
 import com.dewijones92.totum.data.home.busy
+import com.dewijones92.totum.data.inbox.InboxSend
+import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
@@ -123,6 +126,7 @@ class HomeDownloads(
     private val drainLock = Mutex()
     private val unreachable = MutableStateFlow(false)
     var shareSender: (suspend (String) -> Sent)? = null
+    var phoneInbox: PhoneInboxApi? = null
     private val viewLock = Mutex()
     private val heardNow = MutableStateFlow<HomeHeard>(HomeHeard.Never)
     val heard: StateFlow<HomeHeard> = heardNow.asStateFlow()
@@ -248,6 +252,33 @@ class HomeDownloads(
         return unreachable.value
     }
 
+    suspend fun sendToPhone(send: InboxSend, title: String, toLabel: String): Started {
+        val api = phoneInbox ?: return Started.NoHomeServer
+        return when (val answer = api.send(send)) {
+            is HomeAnswer.Ok -> {
+                Diag.log(
+                    TAG,
+                    "dewidebug send to phone: ${send.items.size} item(s) to $toLabel " +
+                        "[sendId=${send.sendId}] taken by the Pi",
+                )
+                Started.Accepted(send.sendId)
+            }
+            is HomeAnswer.No -> if (answer.unreachable) {
+                val online = phone.online()
+                val entry = QueuedPhoneSend("send:${send.sendId}", title, memory.clock(), send, toLabel)
+                outbox.add(entry, "the Pi did not answer a send to $toLabel (${answer.reason}) [phoneOnline=$online]")
+                notices.waiting(title, online)
+                Started.Held(becauseOffline = !online)
+            } else {
+                Diag.warn(
+                    TAG,
+                    "dewidebug send to phone: the Pi refused ${send.items.size} item(s) to $toLabel: ${answer.reason}"
+                )
+                Started.Refused(answer.reason)
+            }
+        }
+    }
+
     suspend fun holdShared(text: String, title: String): Started.Held {
         val online = phone.online()
         outbox.add(QueuedShare("share:${text.hashCode()}", title, memory.clock(), text), "home could not be reached")
@@ -349,6 +380,38 @@ class HomeDownloads(
     private suspend fun deliver(home: HomeJobsApi, entry: OutboxEntry, why: String): Boolean = when (entry) {
         is QueuedJob -> deliverJob(home, entry, why)
         is QueuedShare -> deliverShare(entry, why)
+        is QueuedPhoneSend -> deliverPhoneSend(entry, why)
+    }
+
+    private suspend fun deliverPhoneSend(entry: QueuedPhoneSend, why: String): Boolean {
+        val api = phoneInbox
+        if (api == null) {
+            Diag.warn(TAG, "dewidebug outbox: \"${entry.title}\" kept, nothing is wired to send to phones ($why)")
+            return true
+        }
+        Diag.log(
+            TAG,
+            "dewidebug outbox: sending ${entry.send.items.size} item(s) to ${entry.toLabel} " +
+                "[sendId=${entry.send.sendId}] " +
+                "($why); the Pi keeps one message per sendId, so a resend is safe",
+        )
+        return when (val answer = api.send(entry.send)) {
+            is HomeAnswer.Ok -> {
+                outbox.remove(entry.key, "the Pi took the send to ${entry.toLabel}")
+                true
+            }
+            is HomeAnswer.No -> if (answer.unreachable) {
+                Diag.log(
+                    TAG,
+                    "dewidebug outbox: \"${entry.title}\" stays waiting, home did not answer (${answer.reason})"
+                )
+                false
+            } else {
+                outbox.remove(entry.key, "the Pi refused it: ${answer.reason}")
+                notices.refused(entry.title, answer.reason)
+                true
+            }
+        }
     }
 
     private suspend fun deliverJob(home: HomeJobsApi, entry: QueuedJob, why: String): Boolean {

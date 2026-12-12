@@ -262,4 +262,10 @@ internal enum class SettingsRow(
         R.string.settings_morning_for_you_summary,
         "recommendations suggestions picks playlist daily ai",
     ),
+    OVERNIGHT_SUMMARIES(
+        R.string.settings_overnight_summaries,
+        R.string.settings_morning_section,
+        R.string.settings_overnight_summaries_summary,
+        "tldr summary chapters night pre-summarise transcript ai home server",
+    ),
 }

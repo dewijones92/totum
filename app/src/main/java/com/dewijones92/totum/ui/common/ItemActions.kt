@@ -76,6 +76,8 @@ internal interface ItemActions {
     fun copyLink(item: MediaItem): (() -> Unit)? = null
 
     fun shareList(title: String, items: List<MediaItem>): (() -> Unit)? = null
+
+    fun sendToPhone(title: String, items: List<MediaItem>): (() -> Unit)? = null
 }
 
 /** Null only in previews and tests, where a row legitimately has nothing behind it. */

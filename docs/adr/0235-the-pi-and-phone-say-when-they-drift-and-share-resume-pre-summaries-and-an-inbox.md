@@ -49,3 +49,76 @@ would be hard to take back it is named in the report's 🚧 section.
   runs the documented deploy (`git pull --ff-only`, then `TOTUM_VERSION=<release> docker compose up -d --build` in
   `server/totum-fetch`), checking once more after the pull because the build takes minutes. `--check` says whether the Pi is
   quiet now and changes nothing. Test: `tools/pi/deploy_when_idle_test.py` (fake `curl`, `docker`, `git`, `sleep`), run in CI.
+
+## 2. Jellyfin resume points go both ways, newest wins (this change)
+
+- **No new account.** The Pi syncs with the Jellyfin user it already knows: `TOTUM_JELLYFIN_USER` names it, or, when that is
+  unset and exactly one user is enabled, that one. Several enabled users with no name set means no sync, said in the log
+  (`no single Jellyfin user to sync with`), never a guess.
+- **One route, one seam.** `GET /jellyfin/progress?ids=…` (at most 50 ids) and `POST /jellyfin/progress` on the Pi, behind
+  `HomeServerAuth` like the other Jellyfin routes; `JellyfinProgressSync` (Pi) reads and writes Jellyfin's `UserData`
+  (ticks to milliseconds and back); `JellyfinClient.progress/report` (phone) calls it. The decision is one pure function,
+  `JellyfinResume.decide(local, remote)` in `:core:data`, used by the phone's `JellyfinResumeStore`, a decorator over
+  `PlaybackProgressStore` that only touches ids that start `jellyfin:` (`JellyfinIds.PREFIX`).
+- **Newest wins, by timestamp, both ways.** On play the phone asks the Pi for Jellyfin's position (bounded wait; offline or
+  slow means the phone's own position, said in the log). Jellyfin's wins only when it is newer and differs by 5 s or more;
+  an unplayed or timeless Jellyfin record never overwrites the phone. While playing, the phone pushes its position (throttled
+  with a trailing edge so the last position always goes) and the Pi **never overwrites a newer Jellyfin value**. Both sides'
+  values and the reason are logged on every decision (`jellyfin-progress`, `jellyfin` and `resume` lines).
+- **Unverified:** the `UserData` endpoint shape and Jellyfin's server version were written from its documented API and the
+  existing client, not run against Jellyfin. First run on the Pi is the test; `jellyfin-progress` lines show what Jellyfin
+  answered.
+
+## 3. Send an item or a run to another phone, through the Pi (this change)
+
+- **Polling, not push.** Phones sign in to the Pi with their own token (ADR 90) and each has a `Requester` identity
+  (`RequesterIdentity`). A phone polls `GET /inbox?me=&label=` (about every 5 minutes, and when the New page or the picker
+  opens); the poll also tells the Pi the phone exists, which is how the picker learns which phones it may send to. No push
+  service is added.
+- **Pi:** `PhoneInboxStore` (`phone-inbox/inbox.json` in the Pi's data directory) holds a message until the phone acks it,
+  so a poll that dies on the way back loses nothing. Same `sendId` twice is held once (an outbox resend is safe). 30 days
+  and 200 messages per phone, oldest first; 100 items per send. A phone cannot send to itself, to a phone the Pi has never
+  heard from, or nothing.
+- **Phone, send:** a share-sheet action "📲 Send to another phone" on an item and on a group's menu (a run) asks which phone,
+  then rides the **ADR 228 outbox** (`QueuedPhoneSend`, kept on disk, shown in the Library's waiting list as "Phone → 📲 name")
+  so it survives being offline; the progress strip shows "Sending to …" and ends ✅ / ⏳ held / ❌. It is one `ItemActions`
+  capability for video and podcast alike (`BackupItem` is the wire form for both). A send the Pi refuses is not held; an
+  older Pi that has no `/inbox` says "needs updating" and is not held either.
+- **Phone, receive:** `PhoneInboxSync` files each item under **Library → New from my phones** (`NewFromPhones`, on disk, 500
+  kept, 30-day-old messages are gone from the Pi), with Play, Add to queue and Dismiss, and one notification per arrival.
+  Playing or queueing takes it off the list. The same item sent twice in different sends appears twice (different send, new
+  fact), the same send handed over twice appears once.
+- **Claude's calls:** polling every 5 minutes (a push would need FCM, which the app does not use); items not links, so the
+  other phone gets the same row facts as anywhere; an inbox rather than playing straight away, because a phone ringing out
+  an item the owner did not ask for is worse than a missing one; the picker lists only phones that have polled.
+
+## 4. Overnight TL;DR pre-summaries (this change, switched off by default)
+
+- **Pi:** `OvernightDigests` (`cli/.../serve/tasks`). The phone `PUT`s up to 30 candidates (the queue's and Long ones' items of
+  10 minutes or more, in the order it wants them, repeats dropped) to `/digest/candidates`. Between 02:00 and 06:00 local time
+  the Pi checks every 15 minutes and summarises at most **3 items a night**, looking at no more than 6 (an item with no
+  transcript costs a look, not a summary), through the existing transcript digest prompt (ADR 142) as caller `presummary`:
+  **Haiku only (ADR 113), no tools**, in the tools-per-caller table (ADR 121). Results are cached in `ready.json`
+  (100 kept); a night's ledger stops a restart summarising a fourth. `TOTUM_PRESUMMARY=off` turns the job off on the Pi.
+  `POST /digest/now` runs one pass outside the window (still obeying both limits) for dry runs.
+- **Phone:** `PreSummarySync` (about every 3 hours, and once shortly after start) sends the candidates and takes what is
+  ready into the digest cache (`DigestService.adoptFromHome`), so the Transcript tab shows the TL;DR with no wait. The home
+  summary is kept only if its block count is within about 5 % (at least 2 blocks) of the phone's own transcript, and the
+  mismatch is logged; a phone summary already there is never replaced.
+- **Setting: `🌙 Summaries ready overnight`, default OFF** until the orchestrator has done the dry runs CLAUDE.md requires
+  (*"Anything that asks an AI gets dry runs before it ships"*). `tools/ai-dry-runs/presummary_run.py` is the rig: it puts
+  candidates, runs one pass with `/digest/now`, then checks every summary against the prompt's rules (length, openers,
+  chapters in order). **No model was run by the builder, so the prompt is unproven and the runs are still owed**; record
+  them in this ADR when done.
+- **Claude's call:** 3 a night and a 10-minute floor (the cost bound, and the same floor as the Summarise button); the
+  night window avoids the hours Dewi uses the Pi; the setting is a phone switch; switching it off sends the Pi an empty
+  candidate list once, so "off" means the Pi has nothing to do.
+
+## Consequences
+
+- Items 2 to 4 add routes to the Pi (`/jellyfin/progress`, `/inbox*`, `/digest/*`); a phone newer than its Pi gets "needs
+  updating" (item 3) or silence in the log (items 2 and 4), which the item-1 banner is there to prevent.
+- Nothing here was run on the Pi, the emulator or the model. Compose screens were compiled, not looked at.
+- Scale (Dewi's 5,857 queue items, 1,623 subscriptions, 509 downloads): candidates are capped at 30 per list before any
+  conversion, resume reads are by id and bounded to 50, the inbox is capped at 200 per phone and 500 held, so none of these
+  grows with the queue.

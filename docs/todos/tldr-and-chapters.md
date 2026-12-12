@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-07
+updated: 2026-12-11
 ---
 
 # TL;DR and chapters for long items
@@ -35,3 +35,11 @@ Still owed, with the reason:
 - Compose: the panel offers the button only from ten minutes, shows the card with the playing chapter bold, a tap on a
   chapter seeks, a failure shows ❌ inline and in the strip, "Summarise again" calls again. Needs a device.
 - A podcast with a feed transcript through the same panel, and a device check on a long video.
+
+## Overnight pre-summaries, 2026-12-11 (wave E pack I4; built, switched off)
+
+[ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md) section 4 and the
+[feature doc](../features/transcript-digest.md): the Pi summarises up to three queue / Long ones items a night and the phone takes
+them into its digest cache; the setting "🌙 Summaries ready overnight" is OFF. **Owed before it is switched on:** the dry runs
+with the real model (`tools/ai-dry-runs/presummary_run.py`; record them in the ADR), a night on the Pi, and a look at the setting
+and the card on a device. The builder ran no model.

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_title">📥 New from my phones</string>
+    <string name="inbox_tile_blurb">Things you sent from your other phones, waiting here until you play, queue or dismiss them.</string>
+    <plurals name="inbox_tile_ready">
+        <item quantity="one">📥 %1$d item waiting</item>
+        <item quantity="other">📥 %1$d items waiting</item>
+    </plurals>
+    <plurals name="inbox_notice_received">
+        <item quantity="one">📥 %1$d item from %2$s is in Library, under New from my phones</item>
+        <item quantity="other">📥 %1$d items from %2$s are in Library, under New from my phones</item>
+    </plurals>
+    <string name="inbox_intro">Sent to this phone through the home server. Playing or queueing one takes it off this list.</string>
+    <string name="inbox_empty">📭 Nothing new from your other phones</string>
+    <string name="inbox_from">📲 From %1$s · %2$s</string>
+    <string name="inbox_add">➕ Add to queue</string>
+    <string name="inbox_dismiss">Dismiss</string>
+    <string name="inbox_dismiss_all">Dismiss all</string>
+    <string name="inbox_refresh">Check now</string>
+    <string name="inbox_strip">Checking for things sent from your other phones</string>
+    <string name="send_to_phone">📲 Send to another phone</string>
+    <string name="send_picker_title">📲 Send %1$s to…</string>
+    <string name="send_picker_none">ℹ️ No other phone has signed in to the home server yet. Open Totum on it once, then try again.</string>
+    <string name="send_picker_loading">⏳ Looking for your other phones…</string>
+    <string name="send_picker_unreachable">⚠️ The home server did not answer, so the list of phones could not be read.</string>
+    <string name="send_picker_phone_seen">%1$s · seen %2$s</string>
+    <string name="send_cancel">Cancel</string>
+    <string name="send_done">✅ Sent to %1$s</string>
+    <string name="send_held">⏳ Will send to %1$s when home answers</string>
+    <string name="send_refused">❌ Not sent to %1$s: %2$s</string>
+    <string name="send_strip">Sending to %1$s</string>
+    <string name="home_outbox_phone_state">⏳ 📱 Phone → 📲 %1$s · waiting for home to be reachable · asked %2$s</string>
+</resources>

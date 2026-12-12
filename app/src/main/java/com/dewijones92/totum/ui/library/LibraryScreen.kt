@@ -83,6 +83,7 @@ import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.transferText
 import com.dewijones92.totum.ui.group.GroupScreen
 import com.dewijones92.totum.ui.history.PlayHistoryScreen
+import com.dewijones92.totum.ui.inbox.NewFromPhonesScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.ui.longones.LongOnesScreen
 import com.dewijones92.totum.ui.playlist.LocalPlaylistDetailScreen
@@ -95,6 +96,7 @@ import kotlinx.coroutines.launch
 
 private enum class LibraryPage {
     HOME, PLAYLISTS, HISTORY, SUBSCRIPTIONS, ACCOUNT, STATS, DOWNLOADS, JELLYFIN, KID_TV, TRIP, PHONE_MEDIA, LONG_ONES,
+    NEW_FROM_PHONES,
 }
 
 @Composable
@@ -142,6 +144,7 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
                     onOpenTrip = { go(LibraryPage.TRIP) },
                     onOpenPhoneMedia = { go(LibraryPage.PHONE_MEDIA) },
                     onOpenLongOnes = { go(LibraryPage.LONG_ONES) },
+                    onOpenNewFromPhones = { go(LibraryPage.NEW_FROM_PHONES) },
                     onOpenStarred = { openPlaylistId = STARRED_PLAYLIST.value },
                     onOpenGroup = { openGroupId = it },
                     onOpenJellyfin = { go(LibraryPage.JELLYFIN) }.takeIf { container.jellyfin != null },
@@ -180,6 +183,7 @@ private fun LibraryHome(
     onOpenTrip: () -> Unit,
     onOpenPhoneMedia: () -> Unit,
     onOpenLongOnes: () -> Unit,
+    onOpenNewFromPhones: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groupList by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -224,11 +228,7 @@ private fun LibraryHome(
         modifier = modifier,
         jellyfin = LibraryJellyfin(onOpenJellyfin),
         kidTv = {
-            KidTvTile(container, onSetUp = onOpenKidTv)
-            TreatTile(container)
-            PhoneMediaTile(onOpen = onOpenPhoneMedia)
-            TripTile(container, onOpen = onOpenTrip)
-            LongOnesTile(container, onOpen = onOpenLongOnes)
+            LibraryTiles(container, onOpenKidTv, onOpenPhoneMedia, onOpenTrip, onOpenLongOnes, onOpenNewFromPhones)
         },
         downloads = downloadsSummary(downloaded.size, inProgress, failed, homeRows),
         carryOn = LibraryCarryOn(carryOnItems, carryOnModel::play),
@@ -261,6 +261,7 @@ private fun LibraryHome(
     )
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun LibraryPageContent(
     container: AppContainer,
@@ -294,6 +295,7 @@ private fun LibraryPageContent(
         LibraryPage.TRIP -> TripScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.PHONE_MEDIA -> PhoneMediaScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.LONG_ONES -> LongOnesScreen(container, onBack = onBack, modifier = modifier)
+        LibraryPage.NEW_FROM_PHONES -> NewFromPhonesScreen(container, onBack = onBack, modifier = modifier)
         LibraryPage.HOME -> Unit
     }
 }

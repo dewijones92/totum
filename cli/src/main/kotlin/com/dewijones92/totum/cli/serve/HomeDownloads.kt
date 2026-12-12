@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.cli.serve.filing.LibraryFiler
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.YoungStreamUrl
 import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.ask.AskJson
@@ -24,6 +25,7 @@ import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.transcript.TranscriptLoader
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
@@ -298,6 +300,18 @@ internal class HomeDownloads(
     suspend fun signedInToYouTube(): Boolean = account.isSignedIn()
 
     fun youTubeOwnerId(): String? = ownership.owner()?.id
+
+    fun transcriptLoader(): TranscriptLoader = TranscriptLoader(OkHttpTextFetcher(http))
+
+    suspend fun captionsOf(item: PlayableItem): List<SubtitleTrack> {
+        val resolved = resolverFor(emptyList()).resolve(item, "pre-summary")
+        Diag.log(
+            "digest",
+            "${item.item.id.value}: ${resolved?.subtitles?.size ?: 0} caption track(s) found for an overnight summary" +
+                if (resolved == null) " (the item did not resolve)" else "",
+        )
+        return resolved?.subtitles.orEmpty()
+    }
 
     suspend fun castOf(item: PlayableItem, picture: Boolean): CastItem? {
         val id = item.item.id.value

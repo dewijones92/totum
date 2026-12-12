@@ -73,6 +73,7 @@ internal data class GroupHeaderActions(
     val homeAhead: Int? = null,
     val onKeepAtHome: ((Int?) -> Unit)? = null,
     val onShare: (() -> Unit)? = null,
+    val onSendToPhone: (() -> Unit)? = null,
 )
 
 @Composable
@@ -222,6 +223,7 @@ private fun GroupTitle(model: GroupHeaderModel, modifier: Modifier) {
     }
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
     var open by remember { mutableStateOf(false) }
@@ -265,6 +267,7 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
             actions.onPickDownloads?.let { MenuItem(R.string.queue_group_download_pick, close, it) }
             actions.onKeepAtHome?.let { keep -> KeepAtHomeItems(actions.homeAhead, keep, close) }
             actions.onShare?.let { MenuItem(R.string.share_list, close, it) }
+            actions.onSendToPhone?.let { MenuItem(R.string.send_to_phone, close, it) }
             actions.onSelect?.let { MenuItem(R.string.queue_group_select, close, it) }
             actions.onStartAgain?.let { MenuItem(R.string.queue_group_start_again, close, it) }
             MenuItem(R.string.queue_remove_group, close) { confirm(removeTexts, actions.onRemove) }

@@ -37,7 +37,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class TotumApplication : Application(), SingletonImageLoader.Factory {
     val container: AppContainer by lazy { DefaultAppContainer(this) }
@@ -129,11 +131,41 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    private fun syncWithTheHomeServerEvery() {
+        syncPreSummariesEvery()
+        pollThePhoneInboxEvery()
+    }
+
+    private fun syncPreSummariesEvery() {
+        container.applicationScope.launch {
+            delay(PRESUMMARY_FIRST_AFTER)
+            while (true) {
+                runCatching { container.aiFeatures.preSummaries?.sync() }
+                    .onFailure { Diag.warn("digest", "the overnight summary sync failed: $it", it) }
+                delay(PRESUMMARY_EVERY)
+            }
+        }
+    }
+
+    private fun pollThePhoneInboxEvery() {
+        val hub = container.phoneInbox ?: return
+        container.applicationScope.launch {
+            delay(INBOX_FIRST_AFTER)
+            while (true) {
+                val why = "the ${INBOX_EVERY.inWholeMinutes}-minute check for things sent from other phones"
+                runCatching { hub.sync.poll(why) }
+                    .onFailure { Diag.warn("inbox", "dewidebug the periodic inbox check failed: $it", it) }
+                delay(INBOX_EVERY)
+            }
+        }
+    }
+
     private fun collectThePiPlaysSoon() {
         if (!warmEngineAfterLaunch) {
             Diag.log("history", "dewidebug history: not collecting Pi plays on opening: under instrumentation")
             return
         }
+        syncWithTheHomeServerEvery()
         container.applicationScope.launch {
             delay(PI_PLAYS_DELAY_MS)
             runCatching { container.targets.collectPlays("app opened") }.onFailure { failure ->
@@ -163,6 +195,10 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         private const val UPLOADS_CHECK_DELAY_MS = 20_000L
         private const val PI_PLAYS_DELAY_MS = 3_000L
         private val UPDATE_CHECK_INTERVAL = 30.minutes
+        private val PRESUMMARY_FIRST_AFTER = 3.minutes
+        private val PRESUMMARY_EVERY = 3.hours
+        private val INBOX_FIRST_AFTER = 45.seconds
+        private val INBOX_EVERY = 5.minutes
     }
 
     /**

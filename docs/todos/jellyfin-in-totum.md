@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-07
+updated: 2026-12-11
 ---
 
 # Jellyfin's films and series inside Totum
@@ -43,3 +43,13 @@ Tests: `JellyfinItemsAreShownLikeVideosTest` (shown as a video, no mark, the yea
 `JellyfinItemTest` / `JellyfinClientTest` (year, poster address), `JellyfinRoutesTest` (the image route: key, type, 404, a
 bad id refused, a Pi with no Jellyfin), `HomeServerImagesTest` (the token goes only to the home host),
 `JellyfinScreenTest` (instrumented: the shared back, no second read of the top level, the queued item's poster and year; run on `totum-api35` on 2026-11-07 with `AnUnplayableVideoSaysWhyWordsTest`, 10 passing). Seen on the emulator against the Pi's real Jellyfin: the list with years, the video icon and no follow chip, the shared back, a HEVC 10-bit film failing with the message and 🎧 Listen playing its sound, About this with Published, Type Video and the description. Not seen: a poster (route not deployed).
+
+## Resume points sync both ways, 2026-12-11 (wave E pack I4)
+
+[ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md) section 2: a position
+on a `jellyfin:` item is read from and written to the Pi's one Jellyfin user (`TOTUM_JELLYFIN_USER`, or the only enabled user)
+through `/jellyfin/progress`; the newest wins, the Pi never overwrites a newer Jellyfin value, and both sides are logged.
+Tests: `JellyfinResumeTest` (the decision), `JellyfinProgressSyncTest` (ticks, the user choice, the never-overwrite rule),
+`JellyfinClientTest`, `JellyfinRoutesTest`, `JellyfinResumeStoreTest` (offline, slow read, throttled push with a trailing
+edge). Owed: a run against the real Jellyfin (the `UserData` endpoint and server version are unverified), and Jellyfin's own
+clients showing the phone's position.
