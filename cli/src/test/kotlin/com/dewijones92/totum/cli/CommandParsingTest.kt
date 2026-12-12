@@ -53,6 +53,14 @@ class CommandParsingTest {
     }
 
     @Test
+    fun `library tidy-shows is a dry run unless it is told to apply`() {
+        assertEquals(Command.LibraryTidyShows(apply = false), parse(listOf("library", "tidy-shows")))
+        assertEquals(Command.LibraryTidyShows(apply = true), parse(listOf("library", "tidy-shows", "--apply")))
+        assertTrue(parse(listOf("library")) is Command.Help)
+        assertTrue(parse(listOf("library", "tidy-all")) is Command.Help)
+    }
+
+    @Test
     fun `play takes either`() {
         assertTrue((parse(listOf("play", URL)) as Command.Play).target is Target.Url)
         assertTrue((parse(listOf("play", "some", "words")) as Command.Play).target is Target.Query)

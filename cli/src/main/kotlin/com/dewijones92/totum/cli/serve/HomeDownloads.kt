@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve
 
 import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.cli.serve.filing.LibraryFiler
+import com.dewijones92.totum.cli.serve.filing.MoveJournal
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleTrack
@@ -174,7 +175,8 @@ internal class HomeDownloads(
     private val posters = PosterRepair(store, posterFor)
 
     init {
-        HomeFiling(store, downloadDir, filer, mediaTools).start(scope, manager.observeRecords())
+        HomeFiling(store, downloadDir, filer, mediaTools, MoveJournal.inDataDir(dataDir))
+            .start(scope, manager.observeRecords())
         scope.launch { posters.repair(manager.observeRecords().first()) }
     }
 

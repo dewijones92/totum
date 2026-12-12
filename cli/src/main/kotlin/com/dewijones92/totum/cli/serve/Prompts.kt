@@ -122,9 +122,14 @@ internal object Prompts {
           has a folder, use it exactly as written, and put an episode in the subfolder that already holds that
           season (whatever it is called: "Season 2", "S02", "Series 2", a release folder with S02 in its name);
           only make a new season subfolder when none holds that season, and then name it the way the show's
-          other season folders are named, or "Season NN" if there are none. For a new film use
-          "Title (Year)"; for a new show use the show's title, with its year in brackets only when needed to
-          tell two shows apart, and always put the episode in a "Season NN" subfolder of it.
+          other season folders are named, or "Season NN" if there are none. A show is the same show whatever
+          its folder is called: "My.Life.Is.Murder.S01.COMPLETE.720p-GalaxyTV" and "My Life Is Murder (2019)"
+          are one show. When the context says "Same show already in", use the first folder it names (a clean
+          "Title (Year)" folder comes before a release-named one) and never make a second folder for that show.
+          For a new film use "Title (Year)"; for a new show use "Title (Year)" when the year of its first
+          broadcast is in the file or torrent name, or you are sure of it, otherwise just "Title" (never a
+          release name, resolution, season code or group tag), and always put the episode in a "Season NN"
+          subfolder of it.
         - fileName: the file's new name, keeping its extension. Keep the original name when it already says the
           title and the episode (SxxEyy) or the title and year; otherwise "Show - S01E02.ext" or
           "Title (Year).ext".

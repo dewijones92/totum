@@ -48,6 +48,7 @@ public class JsonDownloadStore(
         val openedAtMs: Long? = null,
         val queuedAtMs: Long? = null,
         val height: Int? = null,
+        val filing: String? = null,
     )
 
     private val lock = Mutex()
@@ -115,6 +116,7 @@ public class JsonDownloadStore(
             openedAtMs = earlier?.openedAtMs,
             queuedAtMs = queuedAtMs,
             height = (state as? DownloadState.Downloaded)?.height,
+            filing = earlier?.filing.takeIf { state is DownloadState.Downloaded },
         )
         if (earlier == null) {
             Diag.log("download", "dewidebug ${item.item.id.value} queued at $stamped (state ${state.kind()})")
@@ -161,8 +163,14 @@ public class JsonDownloadStore(
         return found
     }
 
-    public suspend fun relocate(id: MediaItemId, path: String): Unit = change { all ->
-        all.map { row -> if (row.item.itemId == id.value && row.state == DOWNLOADED) row.copy(path = path) else row }
+    public suspend fun relocate(id: MediaItemId, path: String, filing: String? = null): Unit = change { all ->
+        all.map { row ->
+            if (row.item.itemId == id.value && row.state == DOWNLOADED) {
+                row.copy(path = path, filing = filing ?: row.filing)
+            } else {
+                row
+            }
+        }
     }
 
     override suspend fun rememberSkipSegments(id: MediaItemId, segments: List<SkipSegment>): Unit = Unit

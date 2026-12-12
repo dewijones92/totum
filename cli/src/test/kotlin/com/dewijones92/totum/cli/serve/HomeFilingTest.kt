@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve
 import com.dewijones92.totum.cli.serve.filing.FilePlan
 import com.dewijones92.totum.cli.serve.filing.FolderLibrary
 import com.dewijones92.totum.cli.serve.filing.LibraryFiler
+import com.dewijones92.totum.cli.serve.filing.MoveJournal
 import com.dewijones92.totum.cli.serve.filing.Shelf
 import com.dewijones92.totum.cli.testsupport.OwnedScope
 import com.dewijones92.totum.common.Breadcrumbs
@@ -146,6 +147,56 @@ class HomeFilingTest {
         assertEquals("film", filed.readText())
         assertEquals(listOf("Toy Story 5 (2026) x265.mkv" to "Toy.Story.5.2026.1080p.x265.10bit"), asked)
         assertTrue(home.jobs().jobs.single().bytes == 4L)
+    }
+
+    @Test
+    fun `the job record says where it was filed and why`() = runBlocking {
+        seed(torrent, File(downloads, "abc.media").apply { writeText("film") }.path)
+        val home = home()
+        val filed = File(movies, "Toy Story 5 (2026)/Toy Story 5 (2026).mkv")
+        until("filed") { home.fileOf("torrent:abc:1")?.canonicalPath == filed.canonicalPath }
+
+        val saved = File(data, "downloads.json").readText()
+
+        assertTrue(saved, "MOVIE movies/Toy Story 5 (2026): a film" in saved)
+    }
+
+    @Test
+    fun `a file the filer leaves is recorded as left, with why`() = runBlocking {
+        val leaving = LibraryFiler(
+            FolderLibrary(mapOf(Shelf.MOVIES to movies, Shelf.SERIES to series)),
+            null,
+            decide = { FilePlan(FilePlan.Action.LEAVE, "", "", it.name, "an extra") },
+        )
+        val file = File(downloads, "abc.media").apply { writeText("film") }
+        val store = JsonDownloadStore(File(data, "downloads.json"))
+        store.put(torrent, DownloadState.Downloaded(file.path), audioOnly = false)
+        val records = flowOf(listOf(DownloadRecord(torrent, DownloadState.Downloaded(file.path))))
+
+        HomeFiling(store, downloads, leaving).start(scope, records)
+        until("the note") { File(data, "downloads.json").readText().contains("left where it was") }
+
+        assertTrue(File(data, "downloads.json").readText().contains("the brain said leave it: an extra"))
+        assertTrue(file.isFile)
+    }
+
+    @Test
+    fun `a tidy-up journal points the records of moved files at where they went, once`() = runBlocking {
+        val now = File(series, "Show/Season 01/Show.S01E01.mkv").apply {
+            parentFile.mkdirs()
+            writeText("episode")
+        }
+        val before = "/library/series/Show.S01.720p-X/Show.S01E01.mkv"
+        seed(torrent, before)
+        val journal = MoveJournal.inDataDir(data)
+        journal.append(listOf(before to now.canonicalPath))
+        val home = home()
+
+        until("the record follows the file") { home.fileOf("torrent:abc:1")?.canonicalPath == now.canonicalPath }
+
+        assertTrue(journal.pending().isEmpty())
+        assertTrue(data.list()!!.any { it.startsWith("library-moves.applied-") })
+        assertTrue(File(data, "downloads.json").readText().contains("moved by library tidy-shows"))
     }
 
     @Test
