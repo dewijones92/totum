@@ -10,6 +10,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.notifications.HousekeepingNotifier
+import com.dewijones92.totum.queue.QueueTidy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -27,18 +28,14 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
                     try {
                         val loaded =
                             withTimeoutOrNull(HYDRATE_WAIT_MS) { container.playbackQueue.hydrated.first { it } }
-                        val put = if (loaded == null) {
+                        val undone = if (loaded == null) {
                             Diag.warn("tidy", "dewidebug undo from the notification: the queue had not loaded in time")
-                            0
+                            QueueTidy.Undone(0, 0)
                         } else {
                             container.queueTidy.undo("the notification's Undo")
                         }
                         NotificationManagerCompat.from(context).cancel(HousekeepingNotifier.TIDY_ID)
-                        val said = if (put > 0) {
-                            context.resources.getQuantityString(R.plurals.tidy_undone, put, put)
-                        } else {
-                            context.getString(R.string.tidy_undo_nothing)
-                        }
+                        val said = undoneText(context, undone)
                         withContext(Dispatchers.Main) { Toast.makeText(context, said, Toast.LENGTH_LONG).show() }
                     } finally {
                         pending.finish()
@@ -50,8 +47,24 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun undoneText(context: Context, undone: QueueTidy.Undone): String {
+        val resources = context.resources
+        return when {
+            undone.restored > 0 && undone.kept > 0 -> context.getString(
+                R.string.tidy_joined,
+                resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored),
+                resources.getQuantityString(R.plurals.tidy_undone_kept, undone.kept, undone.kept),
+            )
+            undone.restored > 0 ->
+                resources.getQuantityString(R.plurals.tidy_undone, undone.restored, undone.restored)
+            undone.kept > 0 ->
+                resources.getQuantityString(R.plurals.tidy_undone_only_kept, undone.kept, undone.kept)
+            else -> context.getString(R.string.tidy_undo_nothing)
+        }
+    }
+
     companion object {
-        private const val UNDO = "com.dewijones92.totum.TIDY_UNDO"
+        private const val UNDO ="com.dewijones92.totum.TIDY_UNDO"
         private const val DISMISSED = "com.dewijones92.totum.TIDY_DISMISSED"
         private const val HYDRATE_WAIT_MS = 30_000L
 

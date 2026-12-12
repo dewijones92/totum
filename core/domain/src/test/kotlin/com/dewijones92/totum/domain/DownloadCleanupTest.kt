@@ -133,6 +133,31 @@ class DownloadCleanupTest {
     }
 
     @Test
+    fun `finished and not queued is the overlap of those two groups, largest first`() {
+        val groups = suggestCleanup(
+            listOf(
+                candidate("played-queued", finished = true, queued = true),
+                candidate("played-gone-small", sizeBytes = 5 * mb, finished = true, queued = false),
+                candidate("played-gone-big", sizeBytes = 80 * mb, finished = true, queued = false),
+                candidate("unplayed-gone", finished = false, queued = false),
+            ),
+            now,
+        )
+
+        assertEquals(listOf("played-gone-big", "played-gone-small"), groups.finishedAndNotQueued().map { it.value })
+    }
+
+    @Test
+    fun `finished and not queued is empty when either group is empty`() {
+        val onlyQueuedPlayed = suggestCleanup(listOf(candidate("a", finished = true, queued = true)), now)
+        val onlyUnplayedGone = suggestCleanup(listOf(candidate("b", finished = false, queued = false)), now)
+
+        assertTrue(onlyQueuedPlayed.finishedAndNotQueued().isEmpty())
+        assertTrue(onlyUnplayedGone.finishedAndNotQueued().isEmpty())
+        assertTrue(emptyList<CleanupSuggestion>().finishedAndNotQueued().isEmpty())
+    }
+
+    @Test
     fun `nothing to suggest is an empty list, not empty groups`() {
         assertTrue(suggestCleanup(listOf(candidate("fresh")), now).isEmpty())
         assertTrue(suggestCleanup(emptyList(), now).isEmpty())
