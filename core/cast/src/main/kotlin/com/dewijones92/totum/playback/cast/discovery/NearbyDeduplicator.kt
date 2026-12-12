@@ -1,10 +1,12 @@
 package com.dewijones92.totum.playback.cast.discovery
 
-import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.LogOnChange
 
 public object NearbyDeduplicator {
 
     private const val TAG = "cast-discovery"
+
+    private val said = LogOnChange(TAG)
 
     private val PRIORITY: Map<DiscoveredProtocol, Int> = mapOf(
         DiscoveredProtocol.CHROMECAST to 0,
@@ -16,29 +18,22 @@ public object NearbyDeduplicator {
         discovered: List<DiscoveredDevice>,
         configuredHomeHosts: Set<String>,
         configuredHomeLabels: Set<String>,
+        changes: LogOnChange = said,
     ): List<DiscoveredDevice> {
         val homeHosts = configuredHomeHosts.map { normalizeHost(it) }.filter { it.isNotEmpty() }.toSet()
         val homeLabels = configuredHomeLabels.map { normalizeLabel(it) }.filter { it.isNotEmpty() }.toSet()
 
+        val excluded = mutableListOf<String>()
         val kept = mutableListOf<DiscoveredDevice>()
         for (device in discovered) {
             val hostKey = normalizeHost(device.host)
             val labelKey = normalizeLabel(device.name)
+            val described = "\"${device.name}\" (${device.protocol} ${device.host})"
             when {
-                hostKey.isNotEmpty() && hostKey in homeHosts -> {
-                    Diag.log(
-                        TAG,
-                        "dewidebug dedup excluded \"${device.name}\" (${device.protocol} ${device.host}): " +
-                            "host already configured as home Pi target",
-                    )
-                }
-                labelKey.isNotEmpty() && labelKey in homeLabels -> {
-                    Diag.log(
-                        TAG,
-                        "dewidebug dedup excluded \"${device.name}\" (${device.protocol} ${device.host}): " +
-                            "label already configured as home Pi target",
-                    )
-                }
+                hostKey.isNotEmpty() && hostKey in homeHosts ->
+                    excluded += "$described: host already configured as home Pi target"
+                labelKey.isNotEmpty() && labelKey in homeLabels ->
+                    excluded += "$described: label already configured as home Pi target"
                 else -> kept += device
             }
         }
@@ -49,7 +44,8 @@ public object NearbyDeduplicator {
             byHost.getOrPut(key) { mutableListOf() } += device
         }
 
-        return byHost.values.map { group ->
+        val grouped = mutableListOf<String>()
+        val result = byHost.values.map { group ->
             val ordered = group
                 .sortedBy { PRIORITY[it.protocol] ?: Int.MAX_VALUE }
                 .distinctBy { it.protocol }
@@ -57,16 +53,21 @@ public object NearbyDeduplicator {
             val primary = ordered.first()
             val others = ordered.drop(1)
             if (others.isNotEmpty()) {
-                val alts = others.joinToString { it.protocol.name }
-                Diag.log(
-                    TAG,
-                    "dewidebug dedup grouped ${ordered.size} protocols on ${primary.host} " +
-                        "(\"${primary.name}\"): primary=${primary.protocol.name}, alternatives=[$alts]",
-                )
+                grouped += "${ordered.size} protocols on ${primary.host} (\"${primary.name}\"): " +
+                    "primary=${primary.protocol.name}, alternatives=[${others.joinToString { it.protocol.name }}]"
             }
             primary.copy(alternatives = others)
         }
+        changes.log("merge", merged(discovered.size, result.size, excluded, grouped))
+        return result
     }
+
+    private fun merged(found: Int, shown: Int, excluded: List<String>, grouped: List<String>): String =
+        "dewidebug dedup merged $found discovered into $shown; " +
+            "excluded ${excluded.size}${listed(excluded)}; grouped ${grouped.size}${listed(grouped)}"
+
+    private fun listed(lines: List<String>): String =
+        if (lines.isEmpty()) "" else lines.sorted().joinToString(prefix = " [", separator = "; ", postfix = "]")
 
     private fun normalizeHost(host: String): String = host.trim().lowercase()
 

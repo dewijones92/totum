@@ -42,6 +42,8 @@ public object Breadcrumbs {
 
     public const val KEPT_MAX_ENTRIES: Int = 1_000
 
+    public const val RING_TAG: String = "log-ring"
+
     public val KEPT_TAGS: Set<String> =
         setOf(
             "Exsurge", "DailyAlarm", "reminders", "cast", "home", "ask", "speakers", "morning", "spoiler", "targets",
@@ -51,8 +53,7 @@ public object Breadcrumbs {
 
     private val entries = ConcurrentLinkedDeque<Entry>()
     private val count = AtomicInteger()
-    private val kept = ConcurrentLinkedDeque<Entry>()
-    private val keptCount = AtomicInteger()
+    private val kept = KeptRing(KEPT_MAX_ENTRIES, KEPT_RETENTION_MS)
     private val sequence = AtomicLong()
 
     public data class Entry(val atEpochMs: Long, val tag: String, val message: String, val seq: Long = 0)
@@ -61,9 +62,7 @@ public object Breadcrumbs {
         val now = System.currentTimeMillis()
         val entry = Entry(now, tag, message, sequence.incrementAndGet())
         if (tag in KEPT_TAGS) {
-            kept.addLast(entry)
-            keptCount.incrementAndGet()
-            trimKept(now)
+            kept.add(entry, now)
         } else {
             entries.addLast(entry)
             count.incrementAndGet()
@@ -71,17 +70,18 @@ public object Breadcrumbs {
         }
     }
 
-    private fun trimKept(now: Long) {
-        while (keptCount.get() > KEPT_MAX_ENTRIES) dropOldestKept()
-        while (true) {
-            val oldest = kept.peekFirst() ?: return
-            if (now - oldest.atEpochMs <= KEPT_RETENTION_MS) return
-            dropOldestKept()
-        }
-    }
-
-    private fun dropOldestKept() {
-        if (kept.pollFirst() != null) keptCount.decrementAndGet() else keptCount.set(0)
+    private fun ringLine(all: List<Entry>): Entry? {
+        val dropped = kept.squeezedByTag().filterValues { it > 0 }
+        if (dropped.isEmpty()) return null
+        val total = dropped.values.sum()
+        val byTag = dropped.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key}=${it.value}" }
+        return Entry(
+            atEpochMs = all.minOfOrNull { it.atEpochMs } ?: System.currentTimeMillis(),
+            tag = RING_TAG,
+            message = "kept log ring: $total line(s) were dropped since the app started because a tag was over its " +
+                "share of the $KEPT_MAX_ENTRIES kept lines, by tag: $byTag",
+            seq = Long.MIN_VALUE,
+        )
     }
 
     /**
@@ -107,7 +107,7 @@ public object Breadcrumbs {
     private val restoredSequence = AtomicLong(Long.MIN_VALUE / 2)
 
     public fun restore(restored: List<Entry>) {
-        val carried = restored.sortedBy { it.atEpochMs }.map { entry ->
+        val carried = restored.filter { it.tag != RING_TAG }.sortedBy { it.atEpochMs }.map { entry ->
             val seq = restoredSequence.incrementAndGet()
             if (entry.message.startsWith(BEFORE_RESTART)) {
                 entry.copy(seq = seq)
@@ -118,7 +118,6 @@ public object Breadcrumbs {
         carried.asReversed().forEach { marked ->
             if (marked.tag in KEPT_TAGS) {
                 kept.addFirst(marked)
-                keptCount.incrementAndGet()
             } else {
                 entries.addFirst(marked)
                 count.incrementAndGet()
@@ -127,14 +126,15 @@ public object Breadcrumbs {
     }
 
     /** Oldest first, so a report reads top-to-bottom as a story. */
-    public fun snapshot(): List<Entry> =
-        (entries.toList() + kept.toList()).sortedWith(compareBy({ it.atEpochMs }, { it.seq }))
+    public fun snapshot(): List<Entry> {
+        val all = entries.toList() + kept.all()
+        return (all + listOfNotNull(ringLine(all))).sortedWith(compareBy({ it.atEpochMs }, { it.seq }))
+    }
 
     public fun clear() {
         entries.clear()
         count.set(0)
         kept.clear()
-        keptCount.set(0)
     }
 
     public fun formatTime(epochMs: Long): String =

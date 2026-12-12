@@ -17,7 +17,6 @@ public object SafeXml {
     public class Refused(message: String) : SAXException(message)
 
     private const val TAG = "xml"
-    private const val LOG_EVERY = 100L
     private const val DISALLOW_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl"
     private const val EXTERNAL_GENERAL_ENTITIES = "http://xml.org/sax/features/external-general-entities"
     private const val EXTERNAL_PARAMETER_ENTITIES = "http://xml.org/sax/features/external-parameter-entities"
@@ -60,6 +59,13 @@ public object SafeXml {
 
     public fun refusedDocumentCount(): Long = documentsRefused.get()
 
+    public fun diagnostics(): Map<String, String> = mapOf(
+        "xml.platformRefusals" to refusedFeatureCounts().entries.sortedBy { it.key }
+            .joinToString("; ") { "${it.key}=${it.value}" }
+            .ifEmpty { "none" },
+        "xml.documentsRefused" to refusedDocumentCount().toString(),
+    )
+
     internal fun resetCounts() {
         featuresRefused.clear()
         documentsRefused.set(0)
@@ -90,11 +96,12 @@ public object SafeXml {
             apply()
         } catch (e: Exception) {
             val total = featuresRefused.computeIfAbsent(name) { AtomicLong() }.incrementAndGet()
-            if (total == 1L || total % LOG_EVERY == 0L) {
+            if (total == 1L) {
                 Diag.log(
                     TAG,
                     "dewidebug caller=$caller: this platform's XML parser refuses $name " +
-                        "(${e.javaClass.simpleName}); refused $total time(s) so far, so the prolog check for " +
+                        "(${e.javaClass.simpleName}); said once per process, the running count is " +
+                        "xml.platformRefusals in the state block, so the prolog check for " +
                         "DOCTYPE and ENTITY is what guards on this platform",
                 )
             }
