@@ -2,13 +2,14 @@
 title: Every bulk play asks where it goes: now, after this one, or the end of the queue
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-12
 ---
 
 # 203. Every bulk play asks where it goes: now, after this one, or the end of the queue
 
 - Status: Accepted
 - Date: 2026-12-02
+- Amended 2026-12-12 by [ADR 243](0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md): the "Row-tap play from here" exemption below is reversed. A row tap that plays the rest of a list asks too (phone media list, Jellyfin list, local playlist, Ask card rows, torrent group at home, torrent search hit, audiobook Play and chapter), through `playFromHere`. Single-item plays and the Shorts reel binding stay direct.
 
 ## Context
 

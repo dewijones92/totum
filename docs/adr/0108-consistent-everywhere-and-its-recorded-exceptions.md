@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -243,3 +243,10 @@ read `item.thumbnailUrl` bare while `MediaItemRow`, Carry on and Up next read it
 so an item stored before its show had artwork lacked it on the Downloads, Library and Retrying cards only. It now uses the same call,
 and `ItemThumbnailsCarrySourceArtworkTest` fails on any other UI file that reads a `MediaItem`'s `thumbnailUrl` bare (a phone
 album's cover is the one recorded exception: a file on the phone has no show).
+
+Recorded exceptions and reversals from the queue-placement pass ([ADR 243](0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md), 2026-12-12; Dewi's words are in that ADR):
+
+- **Reversed: a row tap that plays the rest of a list asks where it goes** (ADR 203 had exempted it). It now asks on the phone's Videos / Audio list, a Jellyfin list, a local playlist, an Ask card's rows, a torrent group in Downloads, a torrent search hit and an audiobook (Play and a chapter tap).
+- **Still direct, on purpose:** the Shorts reel's own binding (an automatic, full-screen, phone-only run with `byYou = false`: asking on a swipe would be a tax); a single-item Play (nothing to place: Play next and Add to queue name their placements); a Jellyfin episode that plays its whole series (`playAsSeries`: the series is the run). The single-item Play stays direct as Claude's call.
+- **Reversed: Play next on an item already queued moves it into the Play next chain** instead of offering Move up (ADR 195). Add to queue keeps its Move up offer.
+- **A device's queue opens on its playing row**, which closes the open difference recorded on 2026-12-02. The remaining remote-versus-phone differences are the table in [other-devices-queues-match-the-phones](../todos/other-devices-queues-match-the-phones.md); each is a missing Pi action or a device-only control, not a layout choice.

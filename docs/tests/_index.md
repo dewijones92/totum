@@ -85,6 +85,18 @@ compiled by the gate and not run (builders cannot use the emulator).
 | Tapping numbers rows in tap order, untapping closes the gap, Clear keeps the mode, Cancel and Done with nothing numbered leave the queue alone, Done places and Undo restores (ADR 233) | `:app` `PutInOrderOnThePhoneTest` (9, the state holder and the real `PlaybackQueue`) | written after the operation, so not seen red |
 | The mode on the real Queue tab, phone and device (ADR 233) | `:app` instrumented `PutInOrderTest` (4) | not run: a Compose test cannot run here |
 
+## Wave F, pack F9: queue placement (12 Dec 2026, ADR 243)
+
+| Change | Test | Red at |
+|---|---|---|
+| The playing entry goes straight behind a row below it or above it, keeps playing, keeps its group, leaves the chain alone, and a refusal is logged with its reason | `:core:data` `PlacingCurrentAfterTest` (13) | 11 of 13 failed against a stub that returned the queue unchanged |
+| A Pi deck applies it, refuses a stale `playingId` with `StaleEdit`, and keeps the result across a restart | `:cli` `TargetDeckPlaceCurrentAfterTest` (6) | 3 of 6 failed against a deck that ignored the action |
+| The phone's seam moves the playing item, keeps it playing, and Undo restores or is refused if the queue changed | `:app` `PlaceCurrentAfterOnThePhoneTest` (5) | written after the seam, not seen red |
+| Dewi's morning: Play next on q4, q2, q6 which are already queued gives P, q4, q2, q6, q1, q3, q5; a moved item keeps its group; the notice says from and to; the playing item still moves nothing; a Play next from the notification does the same; the deck does too | `:app` `PlayNextMovesWhatIsQueuedTest` (9), `ItemNotificationActionsTest`, `AlreadyQueuedNoticesTest`, `PlaybackQueueTest` (the two old "leaves it where it is" tests now say it moves); `:cli` `TargetDeckPlayNextStackTest` | 6 of 9 failed against a `playNext` that kept the old leave-it-and-notice behaviour (the morning order, the end of the chain, the from-and-to notice, the group, the chain starting again under a new playing item, and an item above the playing one); the deck test is a guard (the deck already moved) |
+| A row tap that plays a run asks, Now keeps what it did, After and End queue from the tapped row, a missing row queues the whole list, no chooser plays Now | `:app` `PlayFromHereTest` (7) | written with the helper, not seen red |
+| A device's page is ready to open on its playing row only once a playing entry is known; its progress bar | `:app` `RemoteQueueOpensOnPlayingTest` (5), `RemotePlayingSpotTest` | written with the change, not seen red |
+| The device page opens on its playing row and its row menu sends `PLACE_CURRENT_AFTER` with the playing id | `:app` instrumented `RemoteQueueTest` (3 new or changed) | not run: a Compose test cannot run here |
+
 ## Wave F, pack F2: diagnostics that drown themselves, and the gate's background lane (12 Dec 2026)
 
 Every row was written first against stubs that compiled and did the old thing, and seen failing (`red-first.out`, one batched
