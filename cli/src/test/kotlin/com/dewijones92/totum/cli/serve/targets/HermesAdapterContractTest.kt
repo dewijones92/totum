@@ -12,10 +12,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -91,8 +94,18 @@ class HermesAdapterContractTest {
         return entry.getValue("path").jsonPrimitive.content to entry.getValue("body").toString()
     }
 
+    private fun withoutRevisions(answer: JsonElement): JsonElement {
+        val targets = answer.jsonObject.getValue("targets").jsonArray
+        targets.forEach {
+            val revision = it.jsonObject["revision"]?.jsonPrimitive?.longOrNull
+            assertTrue("every deck carries a revision the phone can name, got $revision", (revision ?: 0) > 0)
+        }
+        val plain = JsonArray(targets.map { JsonObject(it.jsonObject - "revision") })
+        return JsonObject(answer.jsonObject + ("targets" to plain))
+    }
+
     private fun checkAgainstFixture(name: String, live: String) {
-        val now = Json.parseToJsonElement(live)
+        val now = withoutRevisions(Json.parseToJsonElement(live))
         val file = File(fixtures, name)
         if (regenerate) file.writeText(pretty.encodeToString(JsonElement.serializer(), now) + "\n")
         assertTrue("missing ${file.path}: run this test with TOTUM_REGEN_FIXTURES=1", file.isFile)

@@ -348,6 +348,7 @@ class ChromecastPlayerTest {
         val why = p.failure.orEmpty()
         assertTrue(why, why.contains("127.0.0.1:$closedPort") && why.contains("could not be reached"))
         assertTrue(why, why.contains("the connection was refused"))
+        assertTrue("an unreachable source is flagged for the deck's brake", p.sourceUnreachable)
         assertTrue(control.calls.toString(), control.calls.last() == "stop")
         assertTrue(p.notice.orEmpty(), p.notice.orEmpty().startsWith("❌ LG TV could not play it:"))
     }

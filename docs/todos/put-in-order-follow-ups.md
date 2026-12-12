@@ -4,7 +4,7 @@ kind: todo
 area: queue
 priority: low
 status: open 2026-12-11 (wave E pack N; built and unit-tested, not yet seen on a device; these are what it leaves)
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 🔢 Put in order follow-ups
@@ -22,5 +22,6 @@ phone's Queue tab and on a device's. What it leaves, none of it decided by Dewi:
 - **The player's Up next has no "Put in order"**: it has no numbering surface. If wanted, its long-press sheet could open the
   Queue tab in the mode with that row as 1.
 - **Cost on a 5,860-row queue** of numbering from the tail: up to one position-only update per row in one transaction, the same
-  as a Play next near the front. Not timed on a device; `sparse-queue-positions.md` is the cure if it is felt.
+  as a Play next near the front. Not timed on a device; `sparse-queue-positions.md` was the cure and is built (ADR 239, 12 Dec 2026:
+  gapped positions, so numbering writes only the rows whose position had to change).
 - **Number by typing, or "move these to the end"** are not built; the request was numbers by tapping.

@@ -18,6 +18,7 @@ import com.dewijones92.totum.data.targets.PlayOn
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.targets.RestoredTargets
 import com.dewijones92.totum.data.targets.SleepKind
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
@@ -27,6 +28,7 @@ import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetPlays
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.ItemShields
@@ -241,10 +243,40 @@ class TargetsRepository(
         return if (refresh(why)) Polled.READ else Polled.FAILED
     }
 
+    private var readsWithoutEntries = 0
+    private var entriesNotDownloaded = 0
+
+    private fun noteUnchangedDecks(
+        read: List<TargetState>,
+        restored: RestoredTargets,
+        held: List<TargetState>,
+    ) {
+        val heldEntries = held.associate { it.target.id to it.entries.size }
+        val unchanged = read.filter { it.entriesUnchanged }
+        if (unchanged.isEmpty()) return
+        readsWithoutEntries++
+        entriesNotDownloaded += unchanged.sumOf { heldEntries[it.target.id] ?: 0 }
+        if (restored.keptHeld.isNotEmpty()) {
+            Diag.log(
+                "targets",
+                "dewidebug targets: the Pi said the entries of ${restored.keptHeld} were unchanged but named a " +
+                    "revision this phone does not hold, so what it holds stays and the next read asks again",
+            )
+        }
+        if (readsWithoutEntries == 1 || readsWithoutEntries % FAILURE_LOG_EVERY == 0) {
+            Diag.log(
+                "targets",
+                "dewidebug targets: $readsWithoutEntries read(s) so far came back with at least one deck unchanged " +
+                    "(its entries not downloaded again), $entriesNotDownloaded entries not downloaded in all",
+            )
+        }
+    }
+
     suspend fun refresh(why: String): Boolean {
         val home = client ?: return false
         val seq = order.issue()
-        val answer = home.targets()
+        val held = live.value
+        val answer = home.targets(held)
         if (!order.admitsRead(seq, why, ok = answer is HomeAnswer.Ok)) return answer is HomeAnswer.Ok
         return when (answer) {
             is HomeAnswer.No -> {
@@ -267,7 +299,9 @@ class TargetsRepository(
                 failures = 0
                 noteOutage()
                 if (troubleFromRead) trouble.value = null
-                val read = order.newestOnly(answer.value.targets, live.value, seq, why)
+                val restored = TargetRevisions.restore(answer.value.targets, held)
+                noteUnchangedDecks(answer.value.targets, restored, held)
+                val read = order.newestOnly(restored.states, live.value, seq, why)
                 live.value = read
                 collector?.collect(why)
                 recorder.noteWholeRead(read, why)

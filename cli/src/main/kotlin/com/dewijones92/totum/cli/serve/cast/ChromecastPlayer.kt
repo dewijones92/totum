@@ -53,6 +53,8 @@ internal class ChromecastPlayer(
 
     override val failure: String? get() = unreachableWhy
 
+    override val sourceUnreachable: Boolean get() = unreachableWhy != null
+
     override val live: Boolean get() = liveNow
 
     override val captionsOffered: List<String>

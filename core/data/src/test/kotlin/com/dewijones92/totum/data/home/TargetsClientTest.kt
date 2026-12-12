@@ -4,10 +4,12 @@ import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsJson
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -52,6 +54,48 @@ class TargetsClientTest {
         assertEquals(listOf("lg-tv", "bar"), answer.value.targets.map { it.target.id })
         assertEquals(listOf(TargetKind.TV, TargetKind.SPEAKER), answer.value.targets.map { it.target.kind })
         assertTrue(answer.value.targets[0].playing)
+    }
+
+    @Test
+    fun `a read names the revision of each deck the phone holds, one value each, and a deck with none is not named`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(200).body("""{"targets":[$state]}""").build())
+            val held = listOf(
+                TargetState(Target("lg-tv", "LG TV", TargetKind.TV), revision = 41),
+                TargetState(Target("bar", "Soundbar"), revision = 0),
+            )
+
+            client().targets(held)
+
+            val asked = server.takeRequest().url
+            assertEquals("/fetch/targets", asked.encodedPath)
+            assertEquals(listOf("41@lg-tv"), asked.queryParameterValues("have"))
+        }
+
+    @Test
+    fun `a read with nothing held has no query at all, the shape every older Pi already answers`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"targets":[$state]}""").build())
+
+        client().targets(emptyList())
+
+        assertEquals(null, server.takeRequest().url.query)
+    }
+
+    @Test
+    fun `a deck answered as unchanged reads back with its revision and no entries`() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """{"targets":[{"target":{"id":"lg-tv","label":"LG TV","kind":"TV"},"at":4,"positionMs":9000,""" +
+                    """"revision":41,"entriesUnchanged":true}]}""",
+            ).build(),
+        )
+
+        val deck = (client().targets(emptyList()) as HomeAnswer.Ok).value.targets.single()
+
+        assertTrue(deck.entriesUnchanged)
+        assertEquals(41L, deck.revision)
+        assertEquals(4, deck.at)
+        assertTrue(deck.entries.isEmpty())
     }
 
     @Test

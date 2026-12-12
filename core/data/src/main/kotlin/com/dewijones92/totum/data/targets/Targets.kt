@@ -177,6 +177,8 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val nextStack: TargetNextStack? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val anchor: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val ranOut: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long = 0,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
