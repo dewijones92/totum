@@ -228,4 +228,60 @@ class TargetRoutesTest {
         assertEquals("\uD83C\uDFE0 Home Assistant", entry.addedBy)
         assertFalse(entry.reportsToYouTube)
     }
+
+    private fun listed(query: String = "") =
+        TargetsJson.decodeFromString(TargetsAnswer.serializer(), call("GET", "/targets$query").second).targets.single()
+
+    @Test
+    fun `a read that sends no revision gets every entry and the deck's revision`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+
+        val deck = listed()
+
+        assertEquals(2, deck.entries.size)
+        assertFalse(deck.entriesUnchanged)
+        assertTrue(deck.revision > 0)
+    }
+
+    @Test
+    fun `a read that names the revision the phone holds gets the place and state but no entries`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+        call("POST", "/targets/control?id=bar", control(TargetControl(TargetAction.VOLUME, volume = 30)))
+
+        val deck = listed("?have=$held@bar")
+
+        assertTrue(deck.entriesUnchanged)
+        assertTrue(deck.entries.isEmpty())
+        assertEquals(held, deck.revision)
+        assertEquals(0, deck.at)
+        assertTrue(deck.playing)
+        assertEquals(30, deck.volume)
+    }
+
+    @Test
+    fun `after the queue changes the same read is answered in full with a new revision`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+        val more = TargetsJson.encodeToString(
+            TargetQueueRequest.serializer(),
+            TargetQueueRequest(listOf(podcastItem("c")), QueueMode.END),
+        )
+        call("POST", "/targets/queue?id=bar", more)
+
+        val deck = listed("?have=$held@bar")
+
+        assertFalse(deck.entriesUnchanged)
+        assertEquals(3, deck.entries.size)
+        assertTrue(deck.revision != held)
+    }
+
+    @Test
+    fun `a revision for another target, or one that is not a number, changes nothing`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+
+        assertEquals(2, listed("?have=$held@sofa").entries.size)
+        assertEquals(2, listed("?have=nonsense&have=x@bar").entries.size)
+    }
 }

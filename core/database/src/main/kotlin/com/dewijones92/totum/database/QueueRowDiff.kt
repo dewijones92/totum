@@ -21,6 +21,7 @@ internal class QueuePlan(
     val changes: QueueChanges,
     private val wanted: List<QueueEntity>,
     private val storedRowIds: LongArray,
+    val respacedBecause: String? = null,
 ) {
     fun afterwards(insertedRowIds: List<Long>): List<QueueEntity> {
         var next = 0

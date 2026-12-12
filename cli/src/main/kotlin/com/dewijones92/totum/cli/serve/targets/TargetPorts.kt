@@ -44,6 +44,7 @@ internal interface TargetPlayer {
         get() = {}
         set(value) {}
     val failure: String? get() = null
+    val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
     val notice: String? get() = null
     val live: Boolean get() = false

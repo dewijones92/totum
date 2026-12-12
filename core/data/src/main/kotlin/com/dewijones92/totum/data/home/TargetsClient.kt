@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 
 public interface TargetsApi {
     public suspend fun targets(): HomeAnswer<TargetsAnswer>
+
+    public suspend fun targets(held: List<TargetState>): HomeAnswer<TargetsAnswer> = targets()
+
     public suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState>
     public suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState>
 

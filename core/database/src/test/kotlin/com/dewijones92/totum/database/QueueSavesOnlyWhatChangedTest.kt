@@ -1,42 +1,21 @@
 package com.dewijones92.totum.database
 
-import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.domain.MediaItem
-import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.PlayHandle
-import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
 import kotlin.random.Random
 
 class QueueSavesOnlyWhatChangedTest {
 
     private fun entry(id: String, title: String = "Queued $id", group: QueueGroup? = null, at: Long? = null) =
-        QueueEntry(
-            PlayableItem(
-                MediaItem(
-                    id = MediaItemId(id),
-                    sourceId = SourceId("feed"),
-                    title = title,
-                    publishedAt = null,
-                    duration = null,
-                    mediaUrl = HttpUrl.of("https://feed.test/$id.mp3"),
-                ),
-                PlayHandle.Podcast(),
-            ),
-            group,
-            at?.let(Instant::ofEpochMilli),
-        )
+        queueEntry(id, title, group, at)
 
-    private fun queueOf(size: Int) = (0 until size).map { entry("q$it") }
+    private fun queueOf(size: Int) = queueEntries(size)
 
     private suspend fun loadedWith(size: Int, current: Int = 0): Pair<RoomQueueStore, FakeQueueDao> {
         val dao = FakeQueueDao()
