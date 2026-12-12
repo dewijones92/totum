@@ -575,6 +575,12 @@ class HomeDownloads(
         }
     }
 
+    fun sendPhoneFile(item: PlayableItem) {
+        scope.launch {
+            uploader.copyPhoneFile(item, { known.value[it]?.state == HomeJobState.DONE }, uploadLimitBytes)
+        }
+    }
+
     fun deleteOnPhoneOnly(id: MediaItemId) {
         phone.kept.keep(id.value)
         Diag.log(TAG, "${id.value}: deleted from the phone only; kept at home and not copied back by itself")

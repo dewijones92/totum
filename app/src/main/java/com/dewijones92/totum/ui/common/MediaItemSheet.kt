@@ -158,7 +158,7 @@ internal fun ActionSheet(
             )
             CancelDownloadAction(extras.item?.id, onDismiss)
             DownloadLockAction(extras.item?.id?.takeIf { onDeleteDownload != null }, onDismiss)
-            HomeDownloadActions(extras.item?.id, onDismiss)
+            HomeDownloadActions(extras.item, onDismiss)
             SheetAction(
                 onSwitchMode,
                 if (audioMode) Icons.Outlined.SmartDisplay else Icons.Outlined.Headphones,

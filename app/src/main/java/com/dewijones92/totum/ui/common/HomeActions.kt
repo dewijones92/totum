@@ -11,7 +11,11 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.isOnThisPhone
+import com.dewijones92.totum.domain.phoneFileForThePi
+import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.downloads.home.HomeDownloads
 
 internal val LocalHomeDownloads = staticCompositionLocalOf<HomeDownloads?> { null }
@@ -33,9 +37,26 @@ internal fun CancelDownloadAction(id: MediaItemId?, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun HomeDownloadActions(id: MediaItemId?, onDismiss: () -> Unit) {
+private fun PhoneFileHomeAction(item: MediaItem, home: HomeDownloads, onDismiss: () -> Unit) {
+    val playable = item.toPlayableOrNull()
+    val onThePi = playable?.phoneFileForThePi() ?: return
+    if (!home.available || homeJobOf(onThePi.playable.item.id) != null) return
+    SheetAction(
+        { home.sendPhoneFile(playable) },
+        Icons.Outlined.Home,
+        R.string.home_copy_to_home,
+        onDismiss,
+    )
+}
+
+@Composable
+internal fun HomeDownloadActions(item: MediaItem?, onDismiss: () -> Unit) {
     val home = LocalHomeDownloads.current ?: return
-    id ?: return
+    val id = item?.id ?: return
+    if (item.isOnThisPhone) {
+        PhoneFileHomeAction(item, home, onDismiss)
+        return
+    }
     val local = downloadStateOf(id)
     val anyJob = homeJobOf(id)
     if (anyJob == null && local is DownloadState.Downloaded && home.available) {

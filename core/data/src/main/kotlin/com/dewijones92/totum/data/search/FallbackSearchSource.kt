@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.search
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PageToken
 
 /**
@@ -16,7 +17,26 @@ public class FallbackSearchSource(
     override suspend fun search(query: SearchQuery, limit: Int, after: PageToken?): SearchOutcome =
         when (val result = primary.search(query, limit, after)) {
             is SearchOutcome.Success ->
-                if (result.page.items.isEmpty()) fallback.search(query, limit, after) else result
-            is SearchOutcome.Failure -> fallback.search(query, limit, after)
+                if (result.page.items.isEmpty()) {
+                    fellBack("the first search found nothing", query, limit, after)
+                } else {
+                    result
+                }
+            is SearchOutcome.Failure ->
+                fellBack("the first search failed (${result.detail})", query, limit, after)
         }
+
+    private suspend fun fellBack(why: String, query: SearchQuery, limit: Int, after: PageToken?): SearchOutcome {
+        val second = fallback.search(query, limit, after)
+        val outcome = when (second) {
+            is SearchOutcome.Success -> "fallbackResults=${second.page.items.size}"
+            is SearchOutcome.Failure -> "fallbackFailed=${second.detail}"
+        }
+        Diag.log(
+            "search",
+            "fell back to the yt-dlp search: $why [queryChars=${query.value.length} " +
+                "page=${if (after != null) "later" else "first"}]: $outcome",
+        )
+        return second
+    }
 }

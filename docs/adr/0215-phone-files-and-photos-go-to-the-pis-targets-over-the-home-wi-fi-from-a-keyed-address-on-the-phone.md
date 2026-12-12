@@ -2,7 +2,7 @@
 title: Phone files and photos go to the Pi's targets over the home Wi-Fi, fetched from a keyed address on the phone
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # 215. Phone files and photos go to the Pi's targets over the home Wi-Fi, fetched from a keyed address on the phone
@@ -20,7 +20,9 @@ updated: 2026-12-04
 Dewi, 2026-12-04, approved "home Wi-Fi only": videos, music and photos on the phone (Google Photos copies included) should
 play on the Pi's Bluetooth speakers, Chromecast and DLNA/Kodi TVs, AirPlay and browser targets through the same Play, Play on…
 and queue paths as YouTube and podcast items. ADR 176 refused them because the Pi cannot read a file only the phone holds.
-No uploads: the phone serves, the Pi fetches.
+No uploads: the phone serves, the Pi fetches. (Amended 2026-12-12, [ADR 244](0244-a-search-says-where-it-searches-from-a-picked-file-is-a-phone-file-and-a-phone-file-can-be-copied-to-the-pi.md):
+that is the rule for playing a phone file on a target. Dewi then asked, in his words, "if I add audio files to Totum I have an option to
+move them to the Raspberry Pi so I can play them on other devices with our app", and **Copy to the Pi** now uses the existing upload path.)
 
 ## Decision
 

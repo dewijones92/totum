@@ -2,7 +2,9 @@ package com.dewijones92.totum.phonemedia
 
 import android.content.Context
 import com.dewijones92.totum.data.phone.ImportedPhoneMedia
+import com.dewijones92.totum.data.phone.NoPickedFiles
 import com.dewijones92.totum.data.phone.PhoneMediaSource
+import com.dewijones92.totum.data.phone.PickedFiles
 import com.dewijones92.totum.data.phone.google.BrowserOpener
 import com.dewijones92.totum.data.phone.google.GoogleOAuthClient
 import com.dewijones92.totum.data.phone.google.GooglePhotosConfig
@@ -25,6 +27,12 @@ class PhoneMediaServices(
     val permissions: PhoneMediaPermissionState,
     val picks: GooglePhotosPicks,
     val screenPictures: ScreenPictures = ScreenPictures.AsTheyAre,
+    val added: AddedFiles = AddedFiles(
+        PickedFiles(NoPickedFiles),
+        PickedFileDescribing.AsGiven,
+        Operations(),
+        CoroutineScope(SupervisorJob()),
+    ),
 ) {
     companion object {
         fun build(
@@ -52,6 +60,12 @@ class PhoneMediaServices(
                 permissions = PhoneMediaPermissionState.of(context),
                 picks = GooglePhotosPicks(picker, operations, scope, keepAlive = AndroidPickKeepAlive(context)),
                 screenPictures = AndroidScreenPictures(context),
+                added = AddedFiles(
+                    PickedFiles(AndroidPickedFileLocator(context)),
+                    AndroidPickedFileDescriber(context),
+                    operations,
+                    scope,
+                ),
             )
         }
 
