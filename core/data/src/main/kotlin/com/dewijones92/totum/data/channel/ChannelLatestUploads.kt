@@ -51,8 +51,11 @@ public sealed interface ChannelCheckSummary {
         val skippedFailedRecently: Int = 0,
         val decodedChars: Long,
         val elapsedMs: Long,
+        val deferred: Int = 0,
     ) : ChannelCheckSummary
 }
+
+public data class CheckAges(val neverChecked: Int, val oldest: Duration?)
 
 public class ChannelLatestUploads(
     private val fetcher: HttpTextFetcher,
@@ -71,31 +74,49 @@ public class ChannelLatestUploads(
     public fun latest(): Flow<List<MediaItem>> = store.observe().map { rows -> rows.mapNotNull { it.latest } }
 
     public suspend fun staleCount(channelIds: List<String>): Int =
-        staleOf(channelIds.distinct(), force = false, clock.instant()).size
+        staleOf(channelIds.distinct(), store.checkedAt(), clock.instant()).size
 
-    public suspend fun refresh(channelIds: List<String>, force: Boolean = false): ChannelCheckSummary {
+    public suspend fun checkAges(channelIds: List<String>): CheckAges {
+        val now = clock.instant()
+        val checkedAt = store.checkedAt()
+        val ids = channelIds.distinct()
+        return CheckAges(
+            neverChecked = ids.count { it !in checkedAt },
+            oldest = ids.mapNotNull { checkedAt[it] }.minOrNull()?.let { Duration.between(it, now) },
+        )
+    }
+
+    public suspend fun refresh(
+        channelIds: List<String>,
+        force: Boolean = false,
+        atMost: Int = Int.MAX_VALUE,
+    ): ChannelCheckSummary {
         if (!running.tryLock()) {
             Diag.log("subs", "channel check already running — not starting a second")
             return ChannelCheckSummary.AlreadyRunning
         }
         try {
-            return withContext(PoliteGate.background()) { check(channelIds.distinct(), force) }
+            return withContext(PoliteGate.background()) { check(channelIds.distinct(), force, atMost) }
         } finally {
             _progress.value = null
             running.unlock()
         }
     }
 
-    private suspend fun check(ids: List<String>, force: Boolean): ChannelCheckSummary.Done {
+    private suspend fun check(ids: List<String>, force: Boolean, atMost: Int): ChannelCheckSummary.Done {
         val started = clock.millis()
         val now = clock.instant()
-        val stale = staleOf(ids, force, now)
-        val due = if (force) stale else stale.filterNot { failedRecently(it, now) }
+        val checkedAt = if (force) emptyMap() else store.checkedAt()
+        val stale = staleOf(ids, checkedAt, now)
+        val ready = if (force) stale else stale.filterNot { failedRecently(it, now) }
+        val due = if (atMost < ready.size) ready.sortedBy { checkedAt[it] ?: Instant.MIN }.take(atMost) else ready
         val known = store.observe().first().associate { it.channelId to it.latest }
         Diag.log(
             "subs",
             "channel check: ${due.size} due of ${ids.size} (force=$force, fresh within $maxAge skipped, " +
-                "${stale.size - due.size} failed within $FAILED_RETRY skipped)",
+                "${stale.size - ready.size} failed within $FAILED_RETRY skipped, " +
+                "${ready.size - due.size} stale ones left for a later run by this run's limit of " +
+                "${atMost.takeIf { it < Int.MAX_VALUE } ?: "none"}, the stalest taken first)",
         )
         val done = AtomicInteger()
         val bytes = AtomicLong()
@@ -133,23 +154,22 @@ public class ChannelLatestUploads(
         val checked = results.filterIsInstance<Outcome.Checked>()
         val summary = ChannelCheckSummary.Done(
             due = due.size,
-            skippedFresh = ids.size - due.size,
+            skippedFresh = ids.size - stale.size,
             withUpload = checked.count { it.row.latest != null },
             neverUploaded = checked.count { it.row.latest == null },
             failed = failures.size,
-            skippedFailedRecently = stale.size - due.size,
+            skippedFailedRecently = stale.size - ready.size,
             decodedChars = bytes.get(),
             elapsedMs = clock.millis() - started,
+            deferred = ready.size - due.size,
         )
         Diag.log("subs", "channel check done: $summary")
         failures.take(FAILURES_LOGGED).forEach { Diag.warn("subs", "channel check failed $it") }
         return summary
     }
 
-    private suspend fun staleOf(ids: List<String>, force: Boolean, now: Instant): List<String> {
-        val checkedAt = if (force) emptyMap() else store.checkedAt()
-        return ids.filter { id -> checkedAt[id]?.let { Duration.between(it, now) >= maxAge } ?: true }
-    }
+    private fun staleOf(ids: List<String>, checkedAt: Map<String, Instant>, now: Instant): List<String> =
+        ids.filter { id -> checkedAt[id]?.let { Duration.between(it, now) >= maxAge } ?: true }
 
     private fun failedRecently(id: String, now: Instant): Boolean =
         failedAt[id]?.let { Duration.between(it, now) < FAILED_RETRY } == true
