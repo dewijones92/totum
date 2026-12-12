@@ -28,6 +28,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.common.SubtitleTrack
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.dailyalarms.DailyAlarmController
@@ -1821,7 +1822,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    )
+                    ) + SafeXml.diagnostics()
                 },
             ),
         )
@@ -1963,6 +1964,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                     if (here) "$reason here" else "$reason on YouTube"
                 }
             },
+            passOverChanges = combine(
+                appPreferences.settings.map { it.repeatMode }.distinctUntilChanged(),
+                playStatesNow,
+                localPlayStatesNow,
+            ) { repeat, states, here -> Triple(repeat, states, here) },
             liveRadioGroup = { musicRadio.activeGroupId },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },

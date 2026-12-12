@@ -74,7 +74,7 @@ public data class QueueSnapshot(
         }
 
     /** What follows the current entry — what "up next" means. */
-    public val upNext: List<QueueEntry> get() = entries.drop((place + 1).coerceAtLeast(0))
+    public val upNext: List<QueueEntry> get() = entries.subList((place + 1).coerceIn(0, entries.size), entries.size)
 
     public companion object {
         public const val NOTHING_PLAYING: Int = -1
