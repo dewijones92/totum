@@ -18,7 +18,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -35,7 +34,6 @@ class DailyAlarmDeviceTest {
     @After
     fun tidy() {
         notifications.hideQuestion(alarm.id)
-        AlarmBoardService.reconcile(context, alarmBoard(emptyList(), emptyMap(), Instant.now(), zone))
         RingService.stop(context)
         val real = (context as TotumApplication).container.dailyAlarms.board()
         AlarmBoardService.reconcile(context, real)
