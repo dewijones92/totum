@@ -20,6 +20,7 @@ sealed interface QueueNotice {
     ) : QueueNotice {
         val canMoveUp: Boolean get() = !playing && !next
     }
+    data class MovedNext(val item: PlayableItem, val from: Int, val to: Int) : QueueNotice
     data class SomeAlreadyQueued(val count: Int) : QueueNotice
     data class NothingToExplore(val afterAFilm: Boolean) : QueueNotice
     data class SavePaused(val reason: QueueSavePausedReason) : QueueNotice

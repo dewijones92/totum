@@ -37,18 +37,30 @@ fun QueueNoticeToasts(queue: PlaybackQueue) {
     }
 }
 
+private fun Context.alreadyQueuedMessage(notice: QueueNotice.AlreadyQueued): String = getString(
+    when {
+        notice.playing -> R.string.notice_already_playing
+        notice.next -> R.string.notice_already_next
+        else -> R.string.notice_already_queued
+    },
+    ItemShields.titleOf(notice.item.item),
+    notice.position,
+)
+
+private fun Context.movedNextMessage(notice: QueueNotice.MovedNext): String {
+    val title = ItemShields.titleOf(notice.item.item)
+    return if (notice.from == notice.to) {
+        getString(R.string.notice_moved_next_stays, title, notice.to)
+    } else {
+        getString(R.string.notice_moved_next, title, notice.from, notice.to)
+    }
+}
+
 internal fun Context.noticeMessage(notice: QueueNotice): String = when (notice) {
     is QueueNotice.RepeatOneOff -> getString(R.string.notice_repeat_one_off, notice.groupTitle)
     is QueueNotice.CarriedOn -> getString(R.string.notice_carried_on, formatClock(notice.positionMs.milliseconds))
-    is QueueNotice.AlreadyQueued -> getString(
-        when {
-            notice.playing -> R.string.notice_already_playing
-            notice.next -> R.string.notice_already_next
-            else -> R.string.notice_already_queued
-        },
-        ItemShields.titleOf(notice.item.item),
-        notice.position,
-    )
+    is QueueNotice.AlreadyQueued -> alreadyQueuedMessage(notice)
+    is QueueNotice.MovedNext -> movedNextMessage(notice)
     is QueueNotice.NothingToExplore ->
         getString(
             if (notice.afterAFilm) R.string.notice_nothing_to_explore_film else R.string.notice_nothing_to_explore

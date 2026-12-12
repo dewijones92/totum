@@ -157,6 +157,19 @@ class ItemNotificationActionsTest {
     }
 
     @Test
+    fun `play next on an item that is already queued moves it up behind what is playing`() = runTest(dispatcher) {
+        playingWith("now", "x", "y", "z")
+        advanceUntilIdle()
+        val rig = rig(podcast("z"), podcast("y"))
+
+        rig.actions.perform(ItemAction.PLAY_NEXT, ids("z"), 0, "the notification")
+        rig.actions.perform(ItemAction.PLAY_NEXT, ids("y"), 0, "the notification")
+        advanceUntilIdle()
+
+        assertEquals(listOf("now", "z", "y", "x"), queued())
+    }
+
+    @Test
     fun `adding the item that is already queued says it was not queued again`() = runTest(dispatcher) {
         playingWith("now", "x")
         advanceUntilIdle()

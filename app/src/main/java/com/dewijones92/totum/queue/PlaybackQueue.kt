@@ -317,14 +317,54 @@ class PlaybackQueue(
                 }
             )
 
-    /** Inserts so it plays immediately after the current entry, unless it is already queued: then it says so. */
     fun playNext(item: PlayableItem, group: QueueGroup? = null, local: Boolean = false): Boolean =
         withoutExternal(listOf(item), "play-next").isNotEmpty() && (
-            redirected(listOf(item), QueueMode.NEXT, group, local = local) ||
-                addingUnlessQueued("play-next", item) { snapshot, kept ->
-                    snapshot.placingNext(setOf(kept.item.id), listOf(QueueEntry(kept, group)))
-                }
+            redirected(listOf(item), QueueMode.NEXT, group, local = local) || playingNext(item, group)
             )
+
+    private fun playingNext(item: PlayableItem, group: QueueGroup?): Boolean {
+        if (loadGuard.deferIfLoading("play-next ${item.item.id.value}") { playingNextNow(item, group) }) return true
+        return playingNextNow(item, group)
+    }
+
+    private fun playingNextNow(item: PlayableItem, group: QueueGroup?): Boolean {
+        var notice: QueueNotice? = null
+        var added = false
+        mutate("play-next") { snapshot ->
+            val at = snapshot.entries.indexOfFirst { it.item.item.id == item.item.id }
+            when {
+                at < 0 -> {
+                    added = true
+                    snapshot.placingNext(setOf(item.item.id), listOf(QueueEntry(item, group)))
+                }
+                at == snapshot.currentIndex -> {
+                    notice = QueueNotice.AlreadyQueued(item = item, position = at + 1, playing = true, next = false)
+                    snapshot.adoptingRoutesFrom(listOf(item))
+                }
+                else -> {
+                    val placed = snapshot.relocatingNext(item, snapshot.entries[at].group)
+                    val to = placed.entries.indexOfFirst { it.item.item.id == item.item.id }
+                    notice = QueueNotice.MovedNext(item = item, from = at + 1, to = to + 1)
+                    placed
+                }
+            }
+        }
+        val heard = notice
+        if (heard != null) {
+            Diag.log(
+                "queue",
+                "dewidebug play-next of ${item.item.id.value}: " + when (heard) {
+                    is QueueNotice.MovedNext ->
+                        "already queued, moved from #${heard.from} to #${heard.to} " +
+                            "into the play-next chain (Dewi's morning flow: Play next on a queued item moves it)"
+                    else -> "it is the playing item, nothing moved"
+                },
+            )
+            _notices.tryEmit(heard)
+        }
+        if (added) mirroring.mirror(item)
+        return heard == null || heard is QueueNotice.MovedNext
+    }
 
     private fun withoutExternal(items: List<PlayableItem>, why: String): List<PlayableItem> {
         val (external, queueable) = items.partition { it.handle is PlayHandle.External }
