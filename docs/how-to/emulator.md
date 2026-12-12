@@ -1,7 +1,7 @@
 ---
 title: The emulator totum-api35 and its perishable YouTube sign-in
 kind: reference
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # The emulator
@@ -58,7 +58,15 @@ code is single-use and short-lived. So treat the token as an asset:
   It drives the real `YouTubeAccount.signIn()`, which persists the tokens itself — and it early-returns
   when already signed in, so it doubles as the signed-in assertion. Back the token up again afterwards.
 
-**Run every new or changed instrumented UI test at 320x640 @ 160 dpi before pushing** (CI's emulator, the `android-emulator-runner` default), as well as at the emulator's own 1080x2400 @ 420: inside one `flock /tmp/totum-emulator.lock` hold, `adb shell wm size 320x640 && adb shell wm density 160`, run the class with `am instrument`, then ALWAYS `adb shell wm size reset && adb shell wm density reset`. A control below the fold of a scrollable screen is clipped to `Rect(0,0,0,0)` there and `performClick` taps nothing, so the test needs `performScrollTo()` first (`TargetBarAcrossTabsTest`, red on CI run 48364867967, 2026-12-09).
+**Run every new or changed instrumented UI test at 320x640 @ 160 dpi before pushing** (CI's emulator, the `android-emulator-runner` default), as well as at the emulator's own 1080x2400 @ 420: `tools/emulator/small-screen-itest.sh <test class FQN>...` does it (below). A control below the fold of a scrollable screen is clipped to `Rect(0,0,0,0)` there and `performClick` taps nothing, so the test needs `performScrollTo()` first (`TargetBarAcrossTabsTest`, red on CI run 48364867967, 2026-12-09). In a `LazyColumn` the node is not even composed below the fold, so scroll the list to it with `performScrollToNode`; the shared helper is `ComposeTestRule.scrollListTo(target, list)` / `scrollListToText(text, list)` in `app/src/androidTest/.../ui/ComposeScrolling.kt` (`PutInOrderTest` and `QueueGroupCollapseTest` each failed on CI, 2026-12-12, passing locally, until they scrolled).
+
+**`tools/emulator/small-screen-itest.sh`: when to use it.** Any change to a screen's height or to a list's rows (a taller row, a new header, banner or card above a list, a bigger sheet), and any new or changed instrumented test that asserts a node is displayed or taps it. It must run when a screen got taller or a list got longer, not only when a test changed: the test that fails is often a different one (wave E made queue rows taller and `QueueGroupCollapseTest` went red on CI).
+
+- **Usage:** `tools/emulator/small-screen-itest.sh com.dewijones92.totum.ui.QueueGroupCollapseTest com.dewijones92.totum.ui.queue.PutInOrderTest`. Several classes go to one `am instrument -e class A,B` run. Optional environment: `ANDROID_SERIAL` (default `emulator-5554`), `TIMEOUT_S` (default 900), `TOTUM_EMULATOR_LOCK_HELD=1` when the caller already holds `/tmp/totum-emulator.lock` (otherwise the script waits up to 600 s for it and holds it for the whole run).
+- **What it does:** checks `adb emu avd name` says `totum-api35`, checks the app and test packages are installed, prints `youtube_account.xml`'s size, each package's `lastUpdateTime` and the screen before, sets `wm size 320x640` and `wm density 160`, runs `am instrument -w -r -e class <classes> com.dewijones92.totum.test/com.dewijones92.totum.TotumTestRunner` with a 30 s heartbeat and a timeout, and prints a passed/failed count with each failed `Class#test` (the raw output is in the `/tmp/small-screen-itest.*.log` it names). An `EXIT`/`INT`/`TERM` trap ALWAYS runs `wm size reset` and `wm density reset`, then prints the screen and `youtube_account.xml` again; a changed sign-in size exits 3 and says to run `restore-youtube-signin.sh`.
+- **What it never does** (hard stop 1): install, uninstall, `pm clear`, or run gradle. It tests the APKs that are on the device, so when the code under test changed the orchestrator builds both APKs and `adb install -r`s them first (never `-t` fresh), inside the same lock hold; the `lastUpdateTime` lines it prints say whether they are the current ones. `tools/ci/preflight.py` fails if the script ever gains one of those commands or loses its reset trap.
+- **Exit codes:** 0 passed, 1 a test failed or the run did not finish, 2 a precondition failed (nothing was changed), 3 the sign-in file changed size.
+- **Where 320x640 @ 160 comes from** (checked 2026-12-12 against the `instrumented-reports` artifact of CI run 48903354978): its per-test logcat has `densityDpi=160`, `ScreenWidthDp=320`, `smallestScreenWidthDp=320`, `h640dp` and `window=320x640dp`. `ci.yml` sets `api-level: 35`, `target: google_apis`, `arch: x86_64` and no `profile`, so the runner builds its default AVD. A height of 640 dp is 1080x1920 @ 480 or 320x640 @ 160; at 160 dpi a pixel is a dp, so `wm size 320x640` is the exact match.
 
 **A Compose change is not verified until the screen has been LOOKED AT.** 2026-09-07: eleven queue UI
 tests were green while every queue row shipped solid red with its drag handle hidden (cbf9916). A test

@@ -2,8 +2,8 @@
 title: Live streams
 kind: feature
 area: playback
-status: built 2026-11-06 (pushed; registry, live check, refresher and persistence tests written; parser, wait-schedule and watcher tests still owed; not seen on a device)
-updated: 2026-12-11
+status: built 2026-11-06 (pushed; tests written: registry, live check, refresher, persistence, parser, wait schedule and watcher; not seen on a device)
+updated: 2026-12-12
 ---
 
 # Live streams
@@ -23,6 +23,11 @@ does not step down by itself on a weakening link (the judges do it); there is no
 > `TheResolverTellsTheLiveRegistryTest`, `LiveRefresherTest`, `MusicPlaysPlainTest`; instrumented `BatchAScreensTest`,
 > `AllSubscriptionsListTest`). Still not found in the tree: a parser test for `LIVE_STREAM_OFFLINE`, `LiveWaitScheduleTest`,
 > `LiveStartWatcherTest`. Nothing here has been seen on a device.
+>
+> **Status correction (2026-12-12).** That correction was itself out of date, and the `status:` line above it and the features
+> index both still said the parser, wait-schedule and watcher tests were owed. All three were written on 2026-11-14 and are in the
+> tree: `UpcomingLiveParserTest` (`:lib:innertube`), `LiveWaitScheduleTest` (`:core:video`) and `LiveStartWatcherTest` (`:app`); see
+> [live-starts-soon](../todos/live-starts-soon.md). Only a device check with a real upcoming stream is owed.
 
 Plays live YouTube from a manifest Totum builds from the live head ([ADR 69](../adr/0069-live-streams-play-a-manifest-totum-builds.md)),
 at 1x with nothing cut ([live-plays-at-1x.md](../todos/live-plays-at-1x.md)). Listed with the videos and tagged

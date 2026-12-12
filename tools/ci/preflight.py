@@ -35,6 +35,13 @@ Checks, cheapest first:
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
+13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
+    clears data or runs gradle (hard stop 1) and always resets the screen size and density on exit.
+14. A docs index row's test status (`docs/todos/_index.md`, `docs/features/_index.md`, and Aerarium's) agrees with the
+    `status:` line of the one file it links to: "tests owed" against "tests written" is a stale claim in one of them.
+    Sixteen rows had drifted that way by 2026-12-12.
+15. `docs/architecture.md` names every module `settings.gradle.kts` includes (`:lib:sabr` and `:lib:ytdlp-process` had not
+    been listed).
 """
 import fnmatch
 import pathlib
@@ -627,6 +634,134 @@ def check_metered_reads_go_through_network_health() -> int:
     return problems
 
 
+STATUS_INDEXES = ("docs/todos/_index.md", "docs/features/_index.md", "aerarium/docs/todos/_index.md", "aerarium/docs/features/_index.md")
+MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+TESTS_PART = re.compile(r"tests?\s+written\s+in\s+part", re.I)
+TESTS_WRITTEN = re.compile(r"tests?\s+written", re.I)
+TESTS_OWED = re.compile(r"tests?\s+(?:still\s+)?(?:owed|to\s+follow|pending|to\s+add|to\s+write)", re.I)
+
+
+def tests_state(text: str) -> str | None:
+    if TESTS_PART.search(text):
+        return "written in part"
+    if TESTS_WRITTEN.search(text):
+        return "written"
+    if TESTS_OWED.search(text):
+        return "owed"
+    return None
+
+
+def front_matter_status(source: str) -> str | None:
+    lines = source.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return None
+        if line.startswith("status:"):
+            return line[len("status:"):].strip()
+    return None
+
+
+def index_cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def index_status_disagreements(index_text: str, status_of) -> list[tuple[int, str, str, str]]:
+    found = []
+    status_column = None
+    for number, line in enumerate(index_text.splitlines(), start=1):
+        if not line.startswith("|"):
+            continue
+        cells = index_cells(line)
+        if status_column is None:
+            names = [cell.lower() for cell in cells]
+            if "status" in names:
+                status_column = names.index("status")
+            continue
+        if set(line.strip("| ")) <= set("-: |") or status_column >= len(cells):
+            continue
+        statuses = {}
+        for target in MD_LINK.findall(line):
+            status = status_of(target)
+            if status is not None:
+                statuses[target] = status
+        if len(statuses) != 1:
+            continue
+        ((target, file_status),) = statuses.items()
+        row_state, file_state = tests_state(cells[status_column]), tests_state(file_status)
+        if row_state and file_state and row_state != file_state:
+            found.append((number, target, row_state, file_state))
+    return found
+
+
+def check_index_statuses_agree_with_their_files() -> int:
+    problems = 0
+    for name in STATUS_INDEXES:
+        path = ROOT / name
+        if not path.exists():
+            continue
+
+        def status_of(target: str, base=path.parent) -> str | None:
+            file = (base / target).resolve()
+            return front_matter_status(file.read_text()) if file.is_file() else None
+
+        for number, target, row_state, file_state in index_status_disagreements(path.read_text(), status_of):
+            problems += fail(
+                f"{name}:{number}: the row says tests are {row_state}, but {target} says {file_state} in its `status:` line. "
+                "A status is a claim; re-read the file against the code and make the row and the file say the same."
+            )
+    if not problems:
+        print("  ok: every docs index row agrees with its file about tests")
+    return problems
+
+
+SETTINGS_GRADLE = ROOT / "settings.gradle.kts"
+ARCHITECTURE_DOC = ROOT / "docs/architecture.md"
+GRADLE_INCLUDE = re.compile(r'include\("(:[^"]+)"\)')
+
+
+def modules_missing_from(settings_text: str, architecture_text: str) -> list[str]:
+    return [module for module in GRADLE_INCLUDE.findall(settings_text) if f"`{module}`" not in architecture_text]
+
+
+def check_architecture_names_every_module() -> int:
+    problems = 0
+    for module in modules_missing_from(SETTINGS_GRADLE.read_text(), ARCHITECTURE_DOC.read_text()):
+        problems += fail(
+            f"docs/architecture.md never names `{module}`, which settings.gradle.kts includes. Add it to the module table "
+            "and the module notes."
+        )
+    if not problems:
+        print("  ok: docs/architecture.md names every Gradle module")
+    return problems
+
+
+SMALL_SCREEN_SCRIPT = ROOT / "tools/emulator/small-screen-itest.sh"
+SMALL_SCREEN_FORBIDDEN = re.compile(r"\b(?:install|uninstall|gradle|gradlew)\b|\bpm\s+clear\b")
+SMALL_SCREEN_REQUIRED = ("trap cleanup EXIT", "wm size reset", "wm density reset", "totum-api35")
+
+
+def small_screen_script_problems(source: str) -> list[str]:
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+    problems = [f"mentions `{match.group(0)}`" for match in SMALL_SCREEN_FORBIDDEN.finditer(code)]
+    problems += [f"no longer contains `{needed}`" for needed in SMALL_SCREEN_REQUIRED if needed not in code]
+    return problems
+
+
+def check_small_screen_script_stays_safe() -> int:
+    problems = 0
+    for problem in small_screen_script_problems(SMALL_SCREEN_SCRIPT.read_text()):
+        problems += fail(
+            f"{SMALL_SCREEN_SCRIPT.relative_to(ROOT)} {problem}. It runs on the signed-in totum-api35 against the "
+            "installed APKs, so it must never install, uninstall, clear data or run gradle (hard stop 1) and must "
+            "always put the screen size and density back (a trap on EXIT)."
+        )
+    if not problems:
+        print("  ok: small-screen-itest.sh never installs or clears and always resets the screen")
+    return problems
+
+
 def main() -> int:
     print(f"preflight: {WORKFLOW.relative_to(ROOT)}")
     problems, workflow = check_yaml()
@@ -656,6 +791,9 @@ def main() -> int:
     problems += check_audio_quality_paths()
     problems += check_exsurge_paths()
     problems += check_metered_reads_go_through_network_health()
+    problems += check_small_screen_script_stays_safe()
+    problems += check_index_statuses_agree_with_their_files()
+    problems += check_architecture_names_every_module()
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1

@@ -1,12 +1,17 @@
 ---
 title: Downloads clean-up suggestions
 kind: feature
-status: built 2026-10-13 — not yet on the phone
+status: built 2026-10-13; on main since then and in every release from v0.1.606; whether Dewi has used it on his phone is not recorded here
 area: downloads
-updated: 2026-10-13
+updated: 2026-12-12
 ---
 
 # Downloads clean-up suggestions
+
+> **Status correction (2026-12-12).** This said "not yet on the phone", which was true on the day it was written and had not been
+> revisited in two months. The feature commit (`f82148596`, 2026-10-13) is contained in release tags from `v0.1.606`, and
+> `CleanupCards.kt` is on `main` today (last touched 2026-12-03). The docs cannot say whether it
+> has been seen on the phone, so the status now says that instead of a claim.
 
 Under the storage line in Library's Downloads, **Suggested clean-up** shows a card per group that has
 anything in it: `🧹 Free 2.3 GB · 14 not opened in 30 days`, then finished, over 500 MB, and not in the

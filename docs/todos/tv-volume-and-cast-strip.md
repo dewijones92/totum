@@ -1,13 +1,17 @@
 ---
 title: TV volume from the phone; the strip says what is cast
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # TV volume from the phone; the strip says what is cast
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests owed". `CastVolumeTest`,
+> `VideoGestureTvVolumeTest` and `CastVolumeRowTest` exist, but the "Tests written 2026-11-14" section below still lists the
+> `castVolumeOf` mapping from a `MediaController` and the check on the LG as owed. It is "in part".
 
 Dewi 2026-11-05. Volume buttons and the player's volume gesture drive the TV while casting (`RemoteCastPlayer`
 has `setDeviceVolume`; `TimeMappedCastPlayer` forwards it), plus a slider in the cast strip. The strip says the

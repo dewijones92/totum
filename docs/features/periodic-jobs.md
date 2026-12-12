@@ -1,10 +1,15 @@
 ---
 title: Periodic jobs and their last run
 kind: feature
-status: built 2026-11-06 (tests to follow)
+status: built 2026-11-06; tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run`'s outcome mapping still owed)
 area: platform
-updated: 2026-11-20
+updated: 2026-12-12
 ---
+
+> **Status correction (2026-12-12).** This said "tests to follow" for five weeks. `MorningWorkerTest` had in fact existed since the
+> morning job was written (it pinned `untilMorning` and `untilNextMorningAfterARun`), so the idea list's claim that no test named the
+> jobs kit was wrong about that half; the other half was right: nothing pinned `LastRun`, `LastRuns` or `agoOf`. They are covered now
+> (below), and `PeriodicJob.run` is still not.
 
 # Periodic jobs and their last run
 
@@ -36,8 +41,36 @@ The three older workers kept their unique names, intervals and constraints, so e
 A `PeriodicJob` constant, a worker whose `doWork` is `JOB.run(container.lastRuns) { … }`, one `schedule` line in
 `TotumApplication`, and a row that reads `LastRuns.observe(name)`.
 
-## Tests still to write
+## Tests
 
-`PeriodicJob.run` mapping (done, failed with and without retry, skipped, thrown, cancelled); `LastRun.encoded`/
-`decoded` round trip including a detail with `|`; `LastRuns.succeeded`/`failed` keeping the last good time;
-`agoOf` boundaries (59 s, 1 min, 59 min, 1 h, 23 h, 1 day).
+Written (JVM, `app/src/test/.../jobs/`):
+
+- `LastRunTest`: the stored text is four fields in a fixed order with `-1` for "never succeeded" (the stored format is pinned
+  as `100|true|-1|ok`); a detail holding `|` (also leading, trailing and alone) comes back whole, because `decoded` splits into at
+  most four parts; an empty detail round trips; damaged or older text (too few fields, a non-number, `yes`, `True`, an empty
+  field) reads as no run rather than throwing.
+- `LastRunsTest`, over `InMemoryLastRunStore` and a fixed clock: a success records its time as the last success; a failure
+  keeps the previous success's time, through several failures in a row; a failure with no success before it has never
+  succeeded; a success after failures moves it; jobs are independent; a new `LastRuns` over the same store reads back what the
+  old one wrote; an undecodable stored value is ignored without hiding the others; `observe` gives the latest record.
+- `AgoOfTest`: 59.999 s is just now, 1 min, 59 min, 59 min 59.999 s, 1 h, 23 h, 23 h 59 min 59.999 s, 1 day, 2 days; counts round
+  down; a time in the future reads as just now.
+- `MorningWorkerTest` (the original four, plus three): the one-hour "too soon" rule at exactly 06:30:00 and a second either side;
+  07:29:59 and 07:30:01; and every minute of a day, where both the first run and the re-armed run land on 07:30, the first run is
+  ahead and within a day, and the re-armed one is at least an hour and at most 25 hours away.
+
+Still owed: `PeriodicJob.run`'s outcome mapping (done, failed with and without retry, skipped, thrown, cancelled). It needs
+`TotumApplication.warmEngineAfterLaunch` and WorkManager's `Result`, which a plain JVM test does not give it.
+
+Not a test, found while writing them: the morning timing counts wall-clock time and ignores a clock change overnight; see
+[below](#wall-clock-durations-across-a-clock-change). It is reported, not fixed.
+
+### Wall-clock durations across a clock change
+
+`Duration.between(now, next)` on two `LocalDateTime`s is the wall-clock gap, and WorkManager waits that long in real time. Checked
+2026-12-12 by running a copy of `untilNextMorningAfterARun` in `Europe/London` (a throwaway Java file, not committed): a run at
+07:31 on Saturday 28 March 2026 (clocks go forward overnight) re-arms for 23 h 59 min and fires at **08:30** on the Sunday; a run
+at 07:31 on Saturday 24 October 2026 (clocks go back) fires at **06:30**; an ordinary day fires at 07:30. The job corrects itself on
+the following run, so the cost is one morning an hour off, twice a year. Not seen on a phone, and not fixed here: this pack was
+tests, and the fix changes something shipped (`untilMorning` and `untilNextMorningAfterARun` would take a `ZonedDateTime`, or
+compute the gap in the zone's real time). Reported to the orchestrator for a decision.

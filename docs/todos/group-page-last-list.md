@@ -1,13 +1,17 @@
 ---
 title: A group page shows its last list while refreshing
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # A group page shows its last list while refreshing
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests to follow". `GroupFeedKeptListsTest` and
+> `FileGroupNewsStoreTest` exist, but the "Tests written 2026-11-14" section below still lists the "Refreshing" line (Compose) and a
+> cold start on a device as owed. It is "in part".
 
 Report 20261103T193146-627bd592: a group page was blank for ~13 s. `GroupFeed` keeps lists in memory only. Decided:
 persist them (the `GroupNewsWiring` temp-file-and-rename pattern), show them under "⏳ Refreshing", filtered by the

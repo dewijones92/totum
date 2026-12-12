@@ -1,15 +1,11 @@
 package com.dewijones92.totum.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -19,6 +15,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.queue.QUEUE_LIST_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.queueGroupHeaderTag
 import org.junit.Rule
@@ -60,13 +57,17 @@ class QueueGroupCollapseTest {
      * ACTIONS, so the node carrying "Peep Show S01" has no click to perform.
      */
     private fun toggleSeason() {
-        composeTestRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasTestTag(queueGroupHeaderTag(season.id)))
+        composeTestRule.scrollListTo(hasTestTag(queueGroupHeaderTag(season.id)), hasTestTag(QUEUE_LIST_TAG))
         composeTestRule
             // Only the group's first header is tagged, so this is unambiguous even when the queue
             // has split the season into separate runs — which this one has.
             .onNodeWithTag(queueGroupHeaderTag(season.id))
             .performClick()
+    }
+
+    private fun assertShown(text: String) {
+        composeTestRule.scrollListToText(text, hasTestTag(QUEUE_LIST_TAG))
+        composeTestRule.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun show() {
@@ -85,9 +86,8 @@ class QueueGroupCollapseTest {
     fun aGroupsRowsAreVisibleUntilItIsCollapsed() {
         show()
 
-        composeTestRule.onNodeWithText("S01E01").assertIsDisplayed()
-        composeTestRule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("S01E03"))
-        composeTestRule.onNodeWithText("S01E03").assertIsDisplayed()
+        assertShown("S01E01")
+        assertShown("S01E03")
     }
 
     @Test
@@ -107,7 +107,7 @@ class QueueGroupCollapseTest {
 
         toggleSeason()
 
-        composeTestRule.onNodeWithText("something-else").assertIsDisplayed()
+        assertShown("something-else")
     }
 
     /**
@@ -127,7 +127,7 @@ class QueueGroupCollapseTest {
         // ONE line, not one per run: this queue splits the season (playAll inserts the second
         // batch after the current item), and three identical "3 items hidden" lines would be
         // three claims about the same three items.
-        composeTestRule.onNodeWithText("🙈 3 items hidden").assertIsDisplayed()
+        assertShown("🙈 3 items hidden")
     }
 
     @Test
@@ -137,6 +137,6 @@ class QueueGroupCollapseTest {
         toggleSeason()
         toggleSeason()
 
-        composeTestRule.onNodeWithText("S01E02").assertIsDisplayed()
+        assertShown("S01E02")
     }
 }
