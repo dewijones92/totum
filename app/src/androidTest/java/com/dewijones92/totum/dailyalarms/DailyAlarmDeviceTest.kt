@@ -37,7 +37,14 @@ class DailyAlarmDeviceTest {
         notifications.hideQuestion(alarm.id)
         AlarmBoardService.reconcile(context, alarmBoard(emptyList(), emptyMap(), Instant.now(), zone))
         RingService.stop(context)
-        AlarmBoardService.reconcile(context, (context as TotumApplication).container.dailyAlarms.board())
+        val real = (context as TotumApplication).container.dailyAlarms.board()
+        AlarmBoardService.reconcile(context, real)
+        val realTitle = notifications.board(real).extras.getString("android.title")
+        assertEquals(
+            "the real board was not back up before the next test started",
+            realTitle,
+            waitFor(DailyAlarmNotifications.BOARD_ID, titled = realTitle)?.extras?.getString("android.title"),
+        )
     }
 
     @Test
