@@ -50,6 +50,12 @@ The rule itself is in `CLAUDE.md` (the two logging laws and the `dewidebug` rule
     holds, so the same word gave two numbers for one device. They are now `entries=` (everything it holds),
     `stillToCome=` (`TargetState.stillToCome()`: what is after the current item and playable) and `askedHeld=` (of the items
     just sent, how many it holds). Pick the word for the set, never the generic "queued".
+  - **A new feature proves itself on its first use on a real phone** (11 Dec 2026, ADR 234). Add one entry to
+    `FirstUses.Feature` (`:lib:common`) and one `FirstUses.note(feature, inputs, outcome)` at the point the feature has
+    done its thing: the first call on a phone logs a `first-use` line and the next report's `firstUses` state key carries
+    it (`firstUses.notSeenYet` lists what has not run yet). Give it the inputs the decision was made from and the outcome,
+    in words. It records nothing under instrumentation or on an emulator and the report says why; the proved set is kept in
+    `files/first-uses.tsv`, so it means "first use on this install".
 - Debug logging must be prefixed `dewidebug`. **Keep it committed** until Dewi says
   otherwise (his standing rule, which reverses the earlier strip-before-commit one):
   these lines are often useful again. Make a chatty one reasonable — log only the

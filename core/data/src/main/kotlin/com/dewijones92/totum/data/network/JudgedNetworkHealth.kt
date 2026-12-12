@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.network
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.download.Connectivity
 import kotlinx.coroutines.channels.BufferOverflow
@@ -61,6 +62,11 @@ public class JudgedNetworkHealth(
         )
         if (!blamed || !LinkJudge.linkIsFast(kbps)) return false
         Vitals.add("network.stallsBlamedOnTheServer")
+        FirstUses.note(
+            FirstUses.Feature.STALL_BLAMED_ON_THE_SERVER,
+            "serverBlamed=$blamed linkKbps=${kbps ?: "unknown"} fastFrom=${LinkJudge.GOOD_ABOVE_KBPS}",
+            "the playback stall was not counted against the link",
+        )
         return true
     }
 

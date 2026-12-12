@@ -67,6 +67,7 @@ internal class DiagnosticSnapshot(
         val decodeLimits: () -> String = { "unavailable" },
         val features: () -> Map<String, String> = { emptyMap() },
         val home: () -> Map<String, String> = { emptyMap() },
+        val firstUses: () -> Map<String, String> = { emptyMap() },
     )
 
     fun capture(): Map<String, String> = buildMap {
@@ -135,6 +136,7 @@ internal class DiagnosticSnapshot(
         runCatching { putAll(live.radio()) }
         runCatching { putAll(live.features()) }
         runCatching { putAll(live.home()) }
+        runCatching { putAll(live.firstUses()) }
         runCatching { putAll(PlaybackCacheReport.state()) }
     }
 

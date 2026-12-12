@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.FollowedSources
 import com.dewijones92.totum.domain.Following
@@ -171,7 +172,7 @@ internal fun ProvideFollowing(container: AppContainer, content: @Composable () -
     CompositionLocalProvider(LocalRowFollowing provides rowFollowing, content = content)
 }
 
-private fun channelQuestion(
+internal fun channelQuestion(
     following: SourceFollowing,
     scope: CoroutineScope,
     chooser: ChannelChooser,
@@ -183,9 +184,14 @@ private fun channelQuestion(
             is ChannelChooser.Choice.Picked -> {
                 val channel = picked.channel
                 val on = channel.youTubeChannelId !in subscribedIds()
-                if (!following.set(channel, on, from = "the which-channel question for \"${item.title}\"")) {
-                    onFailed(on, channel.title)
-                }
+                val written = following.set(channel, on, from = "the which-channel question for \"${item.title}\"")
+                FirstUses.note(
+                    FirstUses.Feature.CHANNEL_SUBSCRIPTION_FROM_CHOICE,
+                    "picked ${channel.title}, asked to ${if (on) "subscribe" else "unsubscribe"} " +
+                        "(subscribed before=${!on})",
+                    if (written) "written to the account" else "not written",
+                )
+                if (!written) onFailed(on, channel.title)
             }
             ChannelChooser.Choice.Dismissed ->
                 Diag.log("follow", "which-channel question for \"${item.title}\" was dismissed; nothing changed")

@@ -25,6 +25,7 @@ import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.cast.NearbyDeviceController
 import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
@@ -1780,6 +1781,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 home = { homeDownloads.diagnostics() },
                 pictureCeiling = { mediaId -> videoPlaybackLauncher.pictureCeilingOf(mediaId)?.text },
                 decodeLimits = videoPlaybackLauncher::decodeLimitsExplained,
+                firstUses = FirstUses::report,
                 features = {
                     featureDiagnostics(
                         morning = aiFeatures.morningStore.state.value,

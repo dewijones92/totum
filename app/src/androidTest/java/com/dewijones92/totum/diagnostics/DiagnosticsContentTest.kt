@@ -173,6 +173,7 @@ class DiagnosticsContentTest {
             "yt-sync.outbound",
             "yt-sync.pendingUpdates",
             "network.metered",
+            "firstUses",
         )
 
         /** The heap as numbers, not prose: "was it near the ceiling?" must be comparable. */

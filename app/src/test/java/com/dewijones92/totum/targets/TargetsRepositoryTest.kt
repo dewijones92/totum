@@ -1,6 +1,7 @@
 package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.PlayedOn
@@ -45,11 +46,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -479,6 +482,36 @@ class TargetsRepositoryTest {
 
         assertEquals(before + 1, api.reads)
     }
+
+    @Test
+    fun `the first colours taken from names are proved in the next report with the names that gave them`() = runTest {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+
+        repository.refresh("test")
+
+        val proved = FirstUses.report().getValue("firstUses")
+        assertTrue(proved, proved.startsWith("DEVICE_COLOUR_FROM_NAME at "))
+        assertTrue(proved, "lg-tv=" in proved && "from the name \"LG TV\"" in proved)
+        assertTrue(proved, "bar=" in proved && "from the name \"Soundbar\"" in proved)
+    }
+
+    @Test
+    fun `a colour that was chosen by hand does not prove the name colouring`() = runTest {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        repository.recolour("lg-tv", TargetColours.palette.first { it != TargetColours.forName("LG TV") })
+        api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+
+        repository.refresh("test")
+
+        assertEquals("none yet", FirstUses.report().getValue("firstUses"))
+    }
+
+    @Before
+    fun noFirstUsesLeftOver() = FirstUses.resetForTest()
+
+    @After
+    fun tidyFirstUses() = FirstUses.resetForTest()
 
     @Test
     fun `a chosen colour is shown at once and saved, and only that choice is saved`() = runTest {

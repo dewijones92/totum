@@ -30,8 +30,8 @@ class BreadcrumbsKeptLaneTest {
     }
 
     @Test
-    fun `the radio, discover, download, fullscreen, codec and advance tags are kept longer too`() {
-        listOf("radio", "discover", "download", "fullscreen", "codec", "advance").forEach {
+    fun `the radio, discover, download, fullscreen, codec, advance and first-use tags are kept longer too`() {
+        listOf("radio", "discover", "download", "fullscreen", "codec", "advance", "first-use").forEach {
             assertTrue(it, it in Breadcrumbs.KEPT_TAGS)
         }
     }

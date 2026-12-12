@@ -1,9 +1,13 @@
 package com.dewijones92.totum.data.network
 
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.data.download.ControllableConnectivity
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AThrottledStreamIsNotAWeakLinkTest {
@@ -33,6 +37,34 @@ class AThrottledStreamIsNotAWeakLinkTest {
             health.now().quality,
         )
     }
+
+    @Test
+    fun `the first stall excused because the server caused it is proved in the next report`() = runTest {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        serverBlamed = true
+
+        health().noteTrouble(LinkTrouble.PLAYBACK_STALL)
+
+        val proved = FirstUses.report().getValue("firstUses")
+        assertTrue(proved, proved.startsWith("STALL_BLAMED_ON_THE_SERVER at "))
+        assertTrue(proved, "serverBlamed=true" in proved && "linkKbps=67251" in proved)
+    }
+
+    @Test
+    fun `a stall that is counted against the link proves nothing`() = runTest {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        serverBlamed = false
+
+        health().noteTrouble(LinkTrouble.PLAYBACK_STALL)
+
+        assertEquals("none yet", FirstUses.report().getValue("firstUses"))
+    }
+
+    @Before
+    fun noFirstUsesLeftOver() = FirstUses.resetForTest()
+
+    @After
+    fun tidyFirstUses() = FirstUses.resetForTest()
 
     @Test
     fun `two stalls with nobody blamed still make a link weak`() = runTest {

@@ -1,6 +1,8 @@
 package com.dewijones92.totum.longones
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
+import com.dewijones92.totum.data.channel.ChannelCheckSummary
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
@@ -58,19 +60,35 @@ private suspend fun longOnesPoolOf(c: AppContainer): LongOnesPool {
     return LongOnesPool(feed = feed, uploads = uploads, episodes = episodes, staleChannels = stale)
 }
 
-suspend fun freshenChannels(c: AppContainer, why: String) {
-    val ids = c.accountSubscriptions.channels.value.mapNotNull { it.youTubeChannelId }
+suspend fun freshenChannels(c: AppContainer, why: String) = freshenChannels(
+    ids = c.accountSubscriptions.channels.value.mapNotNull { it.youTubeChannelId },
+    why = why,
+    staleCount = c.channelLatestUploads::staleCount,
+    refresh = { ids -> c.channelLatestUploads.refresh(ids) },
+)
+
+internal suspend fun freshenChannels(
+    ids: List<String>,
+    why: String,
+    staleCount: suspend (List<String>) -> Int,
+    refresh: suspend (List<String>) -> ChannelCheckSummary,
+) {
     if (ids.isEmpty()) {
         return Diag.log(TAG, "dewidebug channel freshen ($why): no subscribed channels known yet; nothing checked")
     }
-    val before = c.channelLatestUploads.staleCount(ids)
-    val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { c.channelLatestUploads.refresh(ids) }
-    val after = c.channelLatestUploads.staleCount(ids)
+    val before = staleCount(ids)
+    val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { refresh(ids) }
+    val after = staleCount(ids)
     val outcome = summary?.let { "finished: $it" }
         ?: "stopped at the ${FRESHEN_BUDGET_MS / MS_PER_MINUTE}-minute budget; the rest are checked next run"
     Diag.log(
         TAG,
         "dewidebug channel freshen ($why): ${ids.size} channels, stale before=$before after=$after, $outcome",
+    )
+    FirstUses.note(
+        FirstUses.Feature.LONG_ONES_CHANNELS_FRESHENED,
+        "why=$why channels=${ids.size} staleBefore=$before",
+        "staleAfter=$after, $outcome",
     )
 }
 

@@ -1,6 +1,7 @@
 package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.ThrottleLedger
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.network.LinkJudge
@@ -87,6 +88,11 @@ internal class ThrottledRoutes(
                 "resolve",
                 "dewidebug $id ($asked): route chosen after a throttle: ${route.label}, because ${why(id)}",
             )
+            FirstUses.note(
+                FirstUses.Feature.THROTTLE_ROUTE_CHANGED,
+                "item=$id asked=$asked because ${why(id)}",
+                "chose ${route.label}",
+            )
         }
         return resolved
     }
@@ -99,6 +105,11 @@ internal class ThrottledRoutes(
             "resolve",
             "dewidebug $id ($asked): giving up on this item for now: ${why(id)}; SABR $sabr; " +
                 "a throttled route is tried again after ${REMEMBER_MS / MS_PER_MINUTE} minutes",
+        )
+        FirstUses.note(
+            FirstUses.Feature.THROTTLE_GAVE_UP,
+            "item=$id asked=$asked because ${why(id)}",
+            "gave up for now; SABR $sabr",
         )
         return null
     }
