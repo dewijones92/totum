@@ -2,7 +2,6 @@ package com.dewijones92.totum.notifications
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.domain.MediaItemId
 import org.junit.Assert.assertEquals
@@ -17,7 +16,9 @@ import org.junit.Test
  * PendingIntent and Cancel hit the wrong download. The ids below are a
  * real colliding pair: both hash to 0x92b6 in the low 16 bits
  * ("video-190" = 1331729078, "video-3205" = -1666018634).
- * Each Cancel intent now carries its own data URI, so the two are distinct.
+ * Each Cancel intent now carries its own NoticeKey identity
+ * (ADR 240), so the two are distinct. This pins on a device the
+ * PendingIntent identity (filterEquals) that NoticeKeyTest cannot.
  */
 class DownloadCancelReceiverTest {
 
@@ -48,14 +49,12 @@ class DownloadCancelReceiverTest {
     }
 
     @Test
-    fun cancelIntentCarriesItsOwnDataUri() {
+    fun cancelIntentCarriesItsOwnNoticeKeyIdentity() {
         val id = MediaItemId("video-190")
         val created = DownloadCancelReceiver.cancelIntent(context, id)
         try {
-            val sameData = lookupByData(id)
-            assertNotNull(sameData)
-            val otherData = lookupByData(MediaItemId("video-3205"))
-            assertNull(otherData)
+            assertNotNull(lookupByIdentity(id))
+            assertNull(lookupByIdentity(MediaItemId("video-3205")))
         } finally {
             created.cancel()
         }
@@ -70,29 +69,24 @@ class DownloadCancelReceiverTest {
         )
         try {
             assertNotEquals(video, episode)
-            assertNotNull(lookupByData(MediaItemId("dQw4w9WgXcQ")))
-            assertNotNull(lookupByData(MediaItemId("https://feeds.example.com/episode-42")))
+            assertNotNull(lookupByIdentity(MediaItemId("dQw4w9WgXcQ")))
+            assertNotNull(lookupByIdentity(MediaItemId("https://feeds.example.com/episode-42")))
         } finally {
             video.cancel()
             episode.cancel()
         }
     }
 
-    private fun lookupByData(id: MediaItemId): PendingIntent? {
+    private fun lookupByIdentity(id: MediaItemId): PendingIntent? {
+        val key = NoticeKey(NoticeKind.DOWNLOAD_CANCEL, id.value)
         val intent = Intent(context, DownloadCancelReceiver::class.java)
             .setAction("com.dewijones92.totum.DOWNLOAD_CANCEL")
-            .setData(Uri.fromParts("totum-download-cancel", id.value, null))
+        key.identify(intent)
         return PendingIntent.getBroadcast(
             context,
-            CANCEL_REQUEST,
+            key.kind.code,
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
-    }
-
-    private companion object {
-        // The one fixed request code DownloadCancelReceiver uses for a
-        // single download's Cancel intent.
-        const val CANCEL_REQUEST = 100
     }
 }

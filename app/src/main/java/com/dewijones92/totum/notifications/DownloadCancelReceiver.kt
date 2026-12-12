@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
@@ -42,14 +41,13 @@ class DownloadCancelReceiver : BroadcastReceiver() {
         private const val CANCEL_ALL = "com.dewijones92.totum.DOWNLOAD_CANCEL_ALL"
         private const val EXTRA_IDS = "ids"
         private const val CANCEL_ALL_REQUEST = 3
-        private const val CANCEL_REQUEST = 100
 
-        fun cancelIntent(context: Context, id: MediaItemId): PendingIntent = broadcast(
-            context,
-            CANCEL,
-            requestCode = CANCEL_REQUEST,
-            data = Uri.fromParts("totum-download-cancel", id.value, null),
-        ) { it.putExtra(EXTRA_IDS, arrayOf(id.value)) }
+        fun cancelIntent(context: Context, id: MediaItemId): PendingIntent {
+            val key = NoticeKey(NoticeKind.DOWNLOAD_CANCEL, id.value)
+            return broadcast(context, CANCEL, requestCode = key.kind.code) {
+                key.identify(it).putExtra(EXTRA_IDS, arrayOf(id.value))
+            }
+        }
 
         fun cancelAllIntent(context: Context): PendingIntent =
             broadcast(context, CANCEL_ALL, requestCode = CANCEL_ALL_REQUEST) { }
@@ -58,12 +56,11 @@ class DownloadCancelReceiver : BroadcastReceiver() {
             context: Context,
             action: String,
             requestCode: Int,
-            data: Uri? = null,
             extras: (Intent) -> Unit,
         ): PendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, DownloadCancelReceiver::class.java).setAction(action).setData(data).also(extras),
+            Intent(context, DownloadCancelReceiver::class.java).setAction(action).also(extras),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

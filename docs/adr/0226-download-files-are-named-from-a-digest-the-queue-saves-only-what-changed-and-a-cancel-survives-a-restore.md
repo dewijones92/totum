@@ -70,7 +70,7 @@ updated: 2026-12-11
   `RunningDownloadNotifications`, `GroupNewsWiring`, `HomeNotifications`) were looked at and left: a clash of
   `LiveNotifier`'s 32-bit request code needs two live videos to share a hash (about one in four billion per pair). The
   16-bit buckets of `DownloadCancelReceiver` (10 of the 773 ids on the 3 Dec dump share a bucket with another) matter only
-  while both downloads run at once, and are listed in the todo for a one-line fix with an intent URI. Fixed 2026-12-11: each Cancel intent now carries a per-item data URI (`Uri.fromParts("totum-download-cancel", id.value, null)`) and one fixed request code (100); `DownloadCancelReceiverTest` pins the colliding pair `"video-190"` / `"video-3205"`. The sibling cosmetic `RunningDownloadNotifications.childId` clash is a follow-up, not bundled here.
+  while both downloads run at once, and are listed in the todo for a one-line fix with an intent URI.
 
 ### 2. A queue save writes only what differs from what is stored, with no schema change
 
@@ -168,6 +168,16 @@ updated: 2026-12-11
   was:<true>`, `a sound copy that landed from a request for the picture reads as sound expected:<true> but was:<false>` and, for
   the old-file test, the written row had no `landedAudioOnly` key (the test asserts the key is there before removing it); the
   unfinished-row test passes before and after by design (it guards the key not being written).
+
+### 8. `load()` reads the table under the write lock (pack H, 11 Dec 2026)
+
+- Found by the end-of-batch review: `load()` read `dao.all()` and only then took the write lock to set the mirror, and
+  `BackupService` calls it at runtime. A save that landed between the two left the mirror older than the table, so the next
+  diff deleted rows it believed were stored and inserted ones that already were.
+- Seen red: with a save landing between the read and the assignment, the table after the next save was `[q1]` where
+  `[q0, q1, q2]` was expected (`RoomQueueStoreTest`, through a `FakeQueueDao.afterRead` hook).
+- Now the read and the assignment are one step inside `writing.withLock`, so a save waits for the read and the mirror is what the
+  table held when the lock was released. Logged: `dewidebug queue read under the write lock: N rows, now the copy this store diffs against`.
 
 ## Consequences
 

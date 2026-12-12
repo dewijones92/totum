@@ -48,8 +48,6 @@ the screens use; a Cancel on a notice whose job has since finished is a logged n
 list only the phone's downloads, so they stop only those (`CancelScope.PHONE_ONLY`): a Pi job the notice never showed keeps
 running. The Pi "started" notice and the per-download notices cancel their one item wherever it runs.
 
-Fixed 2026-12-11: each Cancel intent now carries a per-item data URI (`Uri.fromParts("totum-download-cancel", id.value, null)`) and one fixed request code (100), so two downloads can no longer share a `PendingIntent` and Cancel the wrong one — the colliding pair `"video-190"` / `"video-3205"` (both `hashCode() and 0xFFFF == 0x92b6`) proved it. `DownloadCancelReceiverTest` pins this. The sibling cosmetic clash in `RunningDownloadNotifications.childId` is a follow-up, not bundled here.
-
 ## The one design decision worth defending
 
 AntennaPod and NewPipe both notify **per download**. Totum does not — it aggregates.
@@ -101,7 +99,10 @@ transitions, progress averaging, indeterminate when any size is unknown, batch b
 accumulation within a batch, `NotDownloaded` being non-news, retry clearing a failure, and
 repeated progress not duplicating a row.
 
-`DownloadCancelReceiverTest` (instrumented) — the colliding ids `"video-190"` / `"video-3205"` get different Cancel intents, the same id twice returns the same intent, each intent carries its own `totum-download-cancel:<id>` data URI, and real-shaped ids (a YouTube video id, an RSS guid URL) get different intents.
+`DownloadCancelReceiverTest` (instrumented) — the colliding ids `"video-190"` / `"video-3205"` get different Cancel
+intents, the same id twice returns the same intent, each intent is findable by its own `NoticeKey` identity
+(`totum-notice://download-cancel/<encoded id>`, ADR 240), and real-shaped ids (a YouTube video id, an RSS guid URL)
+get different intents.
 
 ## Verified on-device
 
@@ -113,3 +114,11 @@ on completion the progress notification is **cancelled** and replaced by an `AUT
 One lint note worth keeping: the `POST_NOTIFICATIONS` check is written **inline** rather
 than extracted into a helper, because lint's dataflow can't see through a helper and
 suppressing `MissingPermission` would hide the real thing it guards.
+
+## Play next and Add to queue (2026-12-11, [ADR 236](../adr/0236-notification-actions-an-end-of-chapter-sleep-and-moments.md))
+
+The per-item running notification and the aggregate progress notification carry **Play next** and **Add to queue** beside
+Cancel (`addQueueActions`, `ItemActionReceiver`); the aggregate one applies them to every item still active in it. They end
+at `ItemNotificationActions` like the playback notification's buttons, see
+[notification-actions-and-moments](notification-actions-and-moments.md). No Download button: they are already downloading.
+Not seen on a device.
