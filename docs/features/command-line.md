@@ -3,7 +3,7 @@ title: Totum on the command line
 kind: feature
 status: shipped
 area: cli
-updated: 2026-12-02
+updated: 2026-12-12
 ---
 
 # `totum "jazz live stream"`
@@ -80,6 +80,17 @@ A dry run of that filing against a real library listing (`find movies series -pr
 run in the folder holding both): each sampled video is hidden (a film's own folder with it) and Haiku, or the rules
 with `--rules`, says where it goes; the report scores the library, the show or film folder and the exact folder.
 Nothing on disk is touched.
+
+### `totum library tidy-shows [--apply]`
+
+A one-off repair for a show that ended up in more than one top-level folder of the series library (the shape of the
+12 Dec 2026 "series 2 is a different show" report, [ADR 242](../adr/0242-a-show-is-its-cleaned-title-not-a-folder-name-and-a-later-season-never-makes-a-second-show.md)).
+It reads `TOTUM_LIBRARY_SERIES`, groups the folders by show identity and prints every move it would make into one
+`Title (Year)/Season NN` tree, every file it leaves (extras, samples, no season, a name already taken) and every move
+**BLOCKED** because a folder is not writable (with its owner). **Dry run unless `--apply`**; it never runs by itself, never
+overwrites and never deletes (emptied folders stay). `--apply` also tells Jellyfin and writes `library-moves.tsv` in
+`TOTUM_DATA`, which `totum serve` reads at its next start to point the download records at the moved files, so restart
+`totum-fetch` afterwards. On the Pi: `docker exec totum-fetch /opt/totum/bin/totum library tidy-shows`.
 
 ### `totum doctor`
 
