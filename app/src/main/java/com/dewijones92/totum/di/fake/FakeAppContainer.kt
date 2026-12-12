@@ -131,6 +131,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
 import com.dewijones92.totum.queue.PlacementChooser
@@ -539,6 +540,9 @@ class FakeAppContainer(
     override val offlineChanges: kotlinx.coroutines.flow.Flow<Boolean> = offlineNow
 
     override fun autoDownloadAllowedNow(): Boolean = true
+
+    override val autoDownloadsPausedForRoom: kotlinx.coroutines.flow.StateFlow<DownloadRoom?> =
+        kotlinx.coroutines.flow.MutableStateFlow(null)
     override fun refreshExtractorEngine() = Unit
 
     override fun startQueueAutoDownload() = Unit

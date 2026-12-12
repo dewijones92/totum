@@ -344,6 +344,7 @@ import com.dewijones92.totum.playback.startStreamRecovery
 import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.polite.PrefsVisitorIdStore
 import com.dewijones92.totum.queue.BesideStream
+import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.queue.FetchWindow
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
@@ -473,6 +474,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -546,6 +548,9 @@ interface AppContainer {
 
     /** Whether automatic downloads may run on the current connection — see the implementation. */
     fun autoDownloadAllowedNow(): Boolean
+
+    /** The free space and the floor while automatic downloads are on and held for want of room; null otherwise. */
+    val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?>
 
     /** Whether there is no usable network — what makes a non-downloaded queue row unplayable. */
     fun isOffline(): Boolean
@@ -2198,6 +2203,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      */
     override fun autoDownloadAllowedNow(): Boolean = autoDownloadAllowedOn(metered = networkHealth.now().metered)
 
+    val downloadRoom: StateFlow<DownloadRoom> by lazy {
+        DownloadRoom.watch(::freeDownloadSpaceBytes)
+            .flowOn(Dispatchers.IO)
+            .stateIn(applicationScope, SharingStarted.Eagerly, DownloadRoom(freeDownloadSpaceBytes()))
+    }
+
+    override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> by lazy {
+        DownloadRoom.pausedWhile(downloadRoom, appPreferences.settings.map { it.autoDownloadQueue })
+            .stateIn(applicationScope, SharingStarted.Eagerly, null)
+    }
+
     private fun autoDownloadAllowedOn(metered: Boolean): Boolean =
         FetchWindow.networkAllows(appPreferences.settings.value.autoDownloadWifiOnly, metered)
 
@@ -2849,7 +2865,9 @@ private fun startQueueAutoDownloader(c: DefaultAppContainer) {
         fetchWindow = FetchWindow.changes(
             settings = c.appPreferences.settings.map { it.autoDownloadQueue to it.autoDownloadWifiOnly },
             metered = c.networkHealth.changes().map { it.metered }.onStart { emit(c.networkHealth.now().metered) },
+            roomShort = c.downloadRoom.map { it.short },
         ),
+        room = { DownloadRoom(c.freeDownloadSpaceBytes()) },
     ).start()
 }
 

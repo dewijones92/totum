@@ -45,6 +45,8 @@ internal fun OfflineSummary(
     waitingForWifi: Boolean,
     modifier: Modifier = Modifier,
     playable: OfflinePlayable? = null,
+    /** True when automatic downloads are held because free space is under the floor. */
+    pausedForRoom: Boolean = false,
 ) {
     if (readiness.total == 0) return
 
@@ -54,6 +56,10 @@ internal fun OfflineSummary(
         autoDownloadOff && readiness.waiting > 0 ->
             Icons.Filled.CloudOff to
                 pluralStringResource(R.plurals.queue_offline_auto_off, readiness.waiting, readiness.waiting)
+
+        pausedForRoom && readiness.waiting > 0 ->
+            Icons.Filled.CloudOff to
+                pluralStringResource(R.plurals.queue_offline_paused_room, readiness.waiting, readiness.waiting)
 
         waitingForWifi && readiness.waiting > 0 ->
             Icons.Filled.Wifi to
