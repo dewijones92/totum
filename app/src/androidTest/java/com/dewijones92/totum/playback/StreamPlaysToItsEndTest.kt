@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.RangedMediaServer
 import com.dewijones92.totum.support.SilentWav
@@ -45,6 +46,8 @@ import org.junit.Test
  * socket, so it runs on every commit rather than behind the live-test tunnel.
  */
 class StreamPlaysToItsEndTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     /** Foreground, or the platform refuses audio focus and nothing ever plays. */
     @get:Rule

@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.ui.settings.SEND_DIAGNOSTICS_ROW_TAG
 import com.dewijones92.totum.ui.settings.SettingsScreen
 import org.json.JSONObject
@@ -35,6 +36,8 @@ import org.junit.Test
  * works until the report that needed it.
  */
 class DiagnosticsNoteBoxTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     // Not createAndroidComposeRule<MainActivity>: MainActivity sets its own content, so the rule
     // refuses to set any. This one hosts the composable under test on an empty activity.

@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -74,6 +75,8 @@ import kotlin.concurrent.thread
  * report's own evidence that a fresh URL fixed it by hand.
  */
 class StalledStreamRecoveryTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     /** Foreground, or the platform refuses audio focus and nothing ever plays. */
     @get:Rule

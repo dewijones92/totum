@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,6 +36,7 @@ class DailyAlarmDeviceTest {
         notifications.hideQuestion(alarm.id)
         AlarmBoardService.reconcile(context, alarmBoard(emptyList(), emptyMap(), Instant.now(), zone))
         RingService.stop(context)
+        AlarmBoardService.reconcile(context, (context as TotumApplication).container.dailyAlarms.board())
     }
 
     @Test
