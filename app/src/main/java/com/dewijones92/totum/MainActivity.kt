@@ -2,6 +2,7 @@ package com.dewijones92.totum
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.fragment.app.FragmentActivity
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.phone.SharedFiles
 import com.dewijones92.totum.diagnostics.CrashActivity
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.PlayHandle
@@ -188,6 +190,7 @@ class MainActivity : FragmentActivity() {
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handleAuthIntent(intent)) return
         if (handlePinIntent(intent, via, restored)) return
+        if (handleSharedFiles(intent, via, restored)) return
         val album = sharedAlbumPlaylistId(intent.sharedText())
         val url = intent.sharedWatchUrl()
         val arrival = intent.arrival(restored)
@@ -228,6 +231,34 @@ class MainActivity : FragmentActivity() {
                 reason = PlayReason.Chosen(way),
             )
         }
+    }
+
+    private fun handleSharedFiles(intent: Intent, via: String, restored: Boolean): Boolean {
+        val streams = intent.streamAddresses()
+        val offers = SharedFiles.offers(intent.action, intent.type, intent.dataString, streams)
+        if (offers.isEmpty()) return false
+        val arrival = intent.arrival(restored)
+        val facts = SharedFiles.describe(intent.action, intent.type, intent.dataString, streams, offers.size)
+        if (arrival != ShareArrival.FRESH) {
+            Diag.log("share", "ignored replayed files, nothing added [$facts; ${arrival.why}; via=$via]")
+            return true
+        }
+        Diag.log("share", "files handed to Totum, adding them [$facts; via=$via]")
+        container.phoneMedia.added.add(
+            offers,
+            via = if (intent.action == Intent.ACTION_VIEW) "open-with" else "share",
+            subject = getString(R.string.phone_adding_files, offers.size),
+        )
+        setIntent(Intent())
+        return true
+    }
+
+    private fun Intent.streamAddresses(): List<String> = when (action) {
+        Intent.ACTION_SEND ->
+            listOfNotNull(getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)).map { it.toString() }
+        Intent.ACTION_SEND_MULTIPLE ->
+            getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty().map { it.toString() }
+        else -> emptyList()
     }
 
     private fun noteUnplayableShare(intent: Intent, via: String) {

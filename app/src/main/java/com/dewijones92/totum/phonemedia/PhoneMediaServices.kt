@@ -27,7 +27,12 @@ class PhoneMediaServices(
     val permissions: PhoneMediaPermissionState,
     val picks: GooglePhotosPicks,
     val screenPictures: ScreenPictures = ScreenPictures.AsTheyAre,
-    val picked: PickedFiles = PickedFiles(NoPickedFiles),
+    val added: AddedFiles = AddedFiles(
+        PickedFiles(NoPickedFiles),
+        PickedFileDescribing.AsGiven,
+        Operations(),
+        CoroutineScope(SupervisorJob()),
+    ),
 ) {
     companion object {
         fun build(
@@ -55,7 +60,12 @@ class PhoneMediaServices(
                 permissions = PhoneMediaPermissionState.of(context),
                 picks = GooglePhotosPicks(picker, operations, scope, keepAlive = AndroidPickKeepAlive(context)),
                 screenPictures = AndroidScreenPictures(context),
-                picked = PickedFiles(AndroidPickedFileLocator(context)),
+                added = AddedFiles(
+                    PickedFiles(AndroidPickedFileLocator(context)),
+                    AndroidPickedFileDescriber(context),
+                    operations,
+                    scope,
+                ),
             )
         }
 

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +49,9 @@ import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.SelectableMediaList
 import com.dewijones92.totum.ui.common.ShapeControl
+import com.dewijones92.totum.phonemedia.PlaylistLanding
 import com.dewijones92.totum.ui.common.rememberChooseDownload
+import com.dewijones92.totum.ui.library.rememberAddFilesLauncher
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberListShape
 import com.dewijones92.totum.ui.common.rememberSelection
@@ -90,6 +93,15 @@ fun LocalPlaylistDetailScreen(
                     FilterToggle(listFilter, items.size)
                 },
             )
+            if (!viewModel.isStarred) {
+                val landing = remember(id, name) {
+                    PlaylistLanding(name) { added -> added.forEach { container.localPlaylistStore.addItem(id, it) } }
+                }
+                val addFiles = rememberAddFilesLauncher(container, landing)
+                TextButton(onClick = addFiles, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.phone_add_files))
+                }
+            }
             PlaylistBody(
                 items.shapedBy(shape) { it.item },
                 downloadStates,

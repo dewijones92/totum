@@ -52,6 +52,7 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
         permissions.noteAsked()
         refresh()
     }
+    val addFiles = rememberAddFilesLauncher(container)
     LifecycleResumeEffect(Unit) {
         refresh()
         Diag.log(
@@ -87,7 +88,10 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     }
     BackHandler(enabled = viewing != null) { viewing = null }
     Box(modifier.fillMaxSize()) {
-        PhoneMediaContent(container, tab, access, asked, ask, openSettings, onBack, onTab = { tabName = it.name }) {
+        PhoneMediaContent(
+            container, tab, access, asked, ask, openSettings, onBack, addFiles,
+            onTab = { tabName = it.name },
+        ) {
             viewing = it
         }
         viewing?.let { PhotoViewer(it, screens, onClose = { viewing = null }) }
@@ -103,11 +107,15 @@ private fun PhoneMediaContent(
     ask: () -> Unit,
     openSettings: () -> Unit,
     onBack: () -> Unit,
+    addFiles: () -> Unit,
     onTab: (PhoneTab) -> Unit,
     onOpenPhoto: (PhotoViewing) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         BackHeader(stringResource(R.string.phone_media_title), onBack)
+        TextButton(onClick = addFiles, modifier = Modifier.padding(horizontal = 8.dp).testTag(PHONE_ADD_FILES_TAG)) {
+            Text(stringResource(R.string.phone_add_files))
+        }
         WrappingTabs(
             tabs = PhoneTab.entries,
             selected = tab,
@@ -202,5 +210,6 @@ private fun PartialBanner(ask: () -> Unit) {
     }
 }
 
+const val PHONE_ADD_FILES_TAG = "phone-media-add-files"
 const val PHONE_ALLOW_TAG = "phone-media-allow"
 const val PHONE_SETTINGS_TAG = "phone-media-settings"
