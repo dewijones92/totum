@@ -3,7 +3,7 @@ title: Long ones: unwatched videos over 20 minutes from what you follow
 kind: feature
 area: library
 status: built 2026-11-20 (unit tests green; seen on totum-api35 with the real account, not yet on a phone)
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 🧘 Long ones
@@ -58,6 +58,15 @@ app-open path and the 2-hourly job now first run `freshenChannels` (`LongOnesWir
 run carries on with the rest. The page says how many channels are still older than 6 hours ("🕒 N channels have not been
 checked…"), and the refresh line now carries `newestInPool=`, `newestChosen=` and `channelsNotCheckedInTheLast6h=`.
 The page's own refresh still reads the table without fetching: a 1,600-channel check takes about 13 minutes.
+
+**The freshen works in slices (2026-12-12, wave F pack F7, [ADR 241](../adr/0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)).**
+Dewi: each run checks at most **400** channels, the stalest first (never checked, then oldest check), so a run finishes inside
+its 8 minutes instead of being stopped part-way. `ChannelLatestUploads.refresh(ids, atMost = 400)` (a channel that failed
+recently takes no slot) and `CHANNELS_PER_RUN` in `LongOnesWiring.kt`. The line: `channel freshen (why): slice 1 of 5 (at
+most 400 channels a run, the stalest first): checked 400 of 1634 channels, stale before=1634 after=1234, oldest check age
+before=34h (300 never checked), after=32h (0 never checked), …`. At 1,634 channels a cycle is five runs; at the 2-hourly cadence
+that is about 200 checks an hour against the 272 an hour a 6 h `maxAge` needs, so the stale count will not reach 0 on these runs
+alone (the ADR names it as Dewi's call).
 
 ## Diagnostics
 

@@ -64,7 +64,7 @@ class QueueTidyUndoReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val UNDO ="com.dewijones92.totum.TIDY_UNDO"
+        private const val UNDO = "com.dewijones92.totum.TIDY_UNDO"
         private const val DISMISSED = "com.dewijones92.totum.TIDY_DISMISSED"
         private const val HYDRATE_WAIT_MS = 30_000L
 

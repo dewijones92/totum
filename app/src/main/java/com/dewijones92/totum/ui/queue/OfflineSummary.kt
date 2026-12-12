@@ -36,6 +36,7 @@ import com.dewijones92.totum.domain.OfflineReadiness
  * States are ordered by what a person needs to know first: blocked, then in progress, then
  * done. Saying "62 of 77 ready" while downloads are stalled would be true and useless.
  */
+@Suppress("CyclomaticComplexMethod")
 @Composable
 internal fun OfflineSummary(
     readiness: OfflineReadiness,

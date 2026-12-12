@@ -24,9 +24,9 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.domain.asCleanupCandidate
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.formatBytes
-import com.dewijones92.totum.domain.asCleanupCandidate
 import com.dewijones92.totum.domain.suggestCleanup
 import com.dewijones92.totum.downloads.home.HomePlay
 import com.dewijones92.totum.downloads.home.homePlayOf

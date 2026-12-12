@@ -21,8 +21,8 @@ fun StatusBanner(
     lines: List<String>,
     tag: String,
     padStatusBar: Boolean,
-    broken: Boolean = false,
     modifier: Modifier = Modifier,
+    broken: Boolean = false,
 ) {
     Surface(
         color = if (broken) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,

@@ -80,7 +80,10 @@ class TidyUndoStore(
         val batch = memory ?: readFile()
         if (batch == null || batch.freeing.isEmpty()) return clear(why)
         keep(batch.copy(held = emptyList(), undoable = false))
-        Diag.log(TAG, "dewidebug tidy-up undo dismissed ($why); ${batch.freeing.size} download(s) still wait to be freed")
+        Diag.log(
+            TAG,
+            "dewidebug tidy-up undo dismissed ($why); ${batch.freeing.size} download(s) still wait to be freed"
+        )
     }
 
     fun clear(why: String) {
