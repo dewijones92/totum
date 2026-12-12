@@ -37,6 +37,8 @@ internal sealed interface Command {
         val packOut: String?,
     ) : Command
 
+    data class LibraryTidyShows(val apply: Boolean) : Command
+
     data class FileCheck(
         val listing: String,
         val samples: Int,
@@ -96,6 +98,7 @@ private fun homeServer(name: String, rest: List<String>, flags: Set<String>): Co
     "webos-pair" -> rest.joinToString(" ").ifBlank { null }
         ?.let { Command.WebOsPair(it, flagValue(flags, "--pin=")) }
         ?: Command.Help("webos-pair needs the TV's name (as in TOTUM_WEBOS_TARGETS)")
+    "library" -> library(rest, flags)
     "file-check" -> fileCheck(rest, flags)
     "ask-state-check" -> askStateCheck(rest, flags)
     else -> null
@@ -126,6 +129,11 @@ private fun limitFrom(flags: Set<String>): Int =
         ?.toIntOrNull()
         ?.coerceIn(1, MAX_RESULTS)
         ?: DEFAULT_RESULTS
+
+private fun library(rest: List<String>, flags: Set<String>): Command = when (rest.firstOrNull()) {
+    "tidy-shows" -> Command.LibraryTidyShows(apply = "--apply" in flags)
+    else -> Command.Help("library needs a sub-command: tidy-shows [--apply]")
+}
 
 private fun fileCheck(rest: List<String>, flags: Set<String>): Command {
     val listing = rest.firstOrNull() ?: return Command.Help("file-check needs a listing file")

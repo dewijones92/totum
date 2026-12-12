@@ -2,12 +2,14 @@ package com.dewijones92.totum.cli.serve
 
 import com.dewijones92.totum.cli.serve.filing.LibraryFiler
 import com.dewijones92.totum.cli.serve.filing.MkvRemux
+import com.dewijones92.totum.cli.serve.filing.MoveJournal
 import com.dewijones92.totum.cli.serve.filing.YOUTUBE_FROM
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.download.JsonDownloadStore
 import com.dewijones92.totum.data.torrent.TorrentPlayables
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.playback.cast.EmbeddedSubtitles
@@ -30,6 +32,7 @@ internal class HomeFiling(
     private val downloadDir: File,
     private val filer: LibraryFiler?,
     private val mediaTools: MediaTools? = null,
+    private val journal: MoveJournal? = null,
 ) {
     private val filing = Mutex()
     private val subtitlePrep = Mutex()
@@ -39,7 +42,9 @@ internal class HomeFiling(
     fun start(scope: CoroutineScope, records: Flow<List<DownloadRecord>>) {
         scope.launch {
             clearHalfRemuxes()
-            relocateMoved(records.first())
+            val started = records.first()
+            relocateMoved(started)
+            replayJournal(started)
             if (filer == null) {
                 Diag.log("filing", "no library configured, so finished torrents and videos stay in ${downloadDir.path}")
             }
@@ -69,6 +74,31 @@ internal class HomeFiling(
         }
     }
 
+    private suspend fun replayJournal(records: List<DownloadRecord>) {
+        val moves = journal?.pending().orEmpty()
+        if (journal == null || moves.isEmpty()) return
+        val moved = moves.associate { (from, to) -> canonical(from) to to }
+        var repointed = 0
+        records.forEach { record ->
+            val path = (record.state as? DownloadState.Downloaded)?.localPath ?: return@forEach
+            val now = moved[canonical(path)] ?: return@forEach
+            val id = record.item.item.id.value
+            attempt("pointing record $id at $now after a library tidy-up, not $path") {
+                store.relocate(record.item.item.id, now, "moved by library tidy-shows from $path")
+                repointed++
+                Diag.log("filing", "dewidebug record $id pointed at $path; a library tidy-up moved it to $now")
+            }
+        }
+        Diag.log(
+            "filing",
+            "dewidebug replayed ${moves.size} library move(s) from the journal: $repointed of ${records.size} " +
+                "record(s) pointed at a moved file and now follow it",
+        )
+        journal.settle()
+    }
+
+    private fun canonical(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
+
     private fun handle(records: List<DownloadRecord>, scope: CoroutineScope) {
         val home = downloadDir.canonicalFile
         val waitingToBeFiled = HashSet<String>()
@@ -94,19 +124,24 @@ internal class HomeFiling(
                 var ready: File? = null
                 attempt("filing ${item.item.id.value} as $name") {
                     filing.withLock {
-                        val outcome = activeFiler.file(file, name, from)
-                        ready = if (outcome is LibraryFiler.Outcome.Moved) {
-                            store.relocate(item.item.id, outcome.file.path)
-                            outcome.file
-                        } else {
-                            file
-                        }
+                        ready = record(item.item.id, file, activeFiler.file(file, name, from))
                     }
                 }
                 ready?.let { warmSubtitles(it, scope) }
             }
         }
         forgetWhatIsNoLongerWaiting(waitingToBeFiled)
+    }
+
+    private suspend fun record(id: MediaItemId, file: File, outcome: LibraryFiler.Outcome): File = when (outcome) {
+        is LibraryFiler.Outcome.Moved -> {
+            store.relocate(id, outcome.file.path, outcome.note)
+            outcome.file
+        }
+        is LibraryFiler.Outcome.Left -> {
+            store.relocate(id, file.path, "left where it was: ${outcome.why}")
+            file
+        }
     }
 
     private fun forgetWhatIsNoLongerWaiting(waitingToBeFiled: Set<String>) {

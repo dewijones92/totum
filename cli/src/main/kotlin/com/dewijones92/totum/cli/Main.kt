@@ -7,6 +7,7 @@ import com.dewijones92.totum.cli.serve.cast.webOsPair
 import com.dewijones92.totum.cli.serve.fileCheck
 import com.dewijones92.totum.cli.serve.serveAsk
 import com.dewijones92.totum.cli.serve.sidecars
+import com.dewijones92.totum.cli.serve.tidyShows
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.polite.Politeness
@@ -54,6 +55,7 @@ internal class Cli(
     private val pythonHasYtDlp: () -> Boolean = ::ytDlpImports,
 ) {
 
+    @Suppress("CyclomaticComplexMethod")
     suspend fun run(command: Command): Int = when (command) {
         is Command.Help -> help(command.reason)
         is Command.Version -> version()
@@ -63,6 +65,7 @@ internal class Cli(
         is Command.Play -> play(command)
         is Command.Serve -> serveAsk(command.port, out, polite)
         is Command.FileCheck -> fileCheck(command, out)
+        is Command.LibraryTidyShows -> tidyShows(command, out)
         is Command.AskStateCheck -> askStateCheck(command, out)
         is Command.AiServe -> aiServe(command.port, out)
         is Command.Sidecars -> sidecars(command.files, out)

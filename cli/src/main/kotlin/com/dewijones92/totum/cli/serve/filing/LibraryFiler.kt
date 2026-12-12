@@ -15,9 +15,11 @@ class LibraryFiler(
     private val problems: FilingProblems? = null,
 ) {
     sealed interface Outcome {
-        data class Moved(val file: File, val plan: FilePlan) : Outcome
+        data class Moved(val file: File, val plan: FilePlan, val note: String) : Outcome
         data class Left(val why: String) : Outcome
     }
+
+    private val placer = FolderPlacer(library)
 
     fun lookup(): LibraryLookup? = jellyfin?.let { LibraryLookup(it, library) }
 
@@ -48,60 +50,40 @@ class LibraryFiler(
         if (!wanted.path.startsWith(root.path + File.separator)) {
             return left(name, "\"${plan.folder}\" is outside ${root.path}")
         }
-        val placed = placeIn(root, plan, wanted, name, from)
-            ?: return left(
+        val placed = placer.place(plan, wanted, name, from)
+        if (placed == null) {
+            val shown = wanted.relativeTo(root).path
+            problems?.add(name, "⚠️ \"$name\" could not be filed: $shown is not writable (owner or permissions)")
+            return left(
                 name,
                 "can't write to ${wanted.path} (owner or permissions), and no clean folder could be made beside it",
             )
-        val dir = placed.dir
-        val fileName = placed.fileName
-        val target = unused(File(dir, fileName))
+        }
+        val target = unused(File(placed.dir, placed.fileName))
         return runCatching { Files.move(source.toPath(), target.toPath()).toFile() }.fold(
             onSuccess = { moved ->
                 problems?.clear(name)
-                Diag.log("filing", "filed \"$name\" -> ${moved.path} (${plan.action}: ${plan.reason})")
+                val note = filingNote(plan, placed.fallback)
+                placed.fallback?.let { warnTwice(name, plan, moved.relativeTo(root).path, it) }
+                Diag.log("filing", "filed \"$name\" -> ${moved.path} ($note)")
                 sidecars?.invoke(moved)
                 jellyfin?.created(shelf, moved.relativeTo(root).path)
-                Outcome.Moved(moved, plan)
+                Outcome.Moved(moved, plan, note)
             },
             onFailure = { left(name, "the move to ${target.path} failed: ${it.message}") },
         )
     }
 
-    private class Placed(val dir: File, val fileName: String)
+    private fun filingNote(plan: FilePlan, fallback: String?): String =
+        "${plan.action} ${plan.shelf}/${plan.folder}: ${plan.reason}" + (fallback?.let { "; fallback: $it" } ?: "")
 
-    private fun placeIn(root: File, plan: FilePlan, wanted: File, name: String, from: String?): Placed? {
-        wanted.mkdirs()
-        if (wanted.isDirectory && wanted.canWrite()) return Placed(wanted, plan.fileName)
-        val clean = Filing.byRules(name, library, from)
-        val shown = wanted.relativeTo(root).path
-        val base = if (plan.action == FilePlan.Action.EPISODE) {
-            (listOf(clean.folder.substringBefore('/')) + plan.folder.split('/').drop(1)).joinToString("/")
+    private fun warnTwice(name: String, plan: FilePlan, filedAs: String, fallback: String) {
+        val twice = if (plan.action == FilePlan.Action.EPISODE) {
+            "this show may appear twice in Jellyfin until its folders are merged (totum library tidy-shows)"
         } else {
-            clean.folder
+            "this film may be listed twice in Jellyfin until its folders are tidied"
         }
-        val fileName = if (plan.action == FilePlan.Action.EPISODE) plan.fileName else clean.fileName
-        val fresh = generateSequence(1) { it + 1 }.take(FRESH_TRIES).map { n ->
-            File(root, if (n == 1) base else base.numbered(n)).canonicalFile
-        }.firstOrNull { candidate ->
-            candidate.path.startsWith(root.path + File.separator) &&
-                (candidate.mkdirs() || candidate.isDirectory) && candidate.canWrite()
-        }
-        if (fresh == null) {
-            problems?.add(name, "⚠️ \"$name\" could not be filed: $shown is not writable (owner or permissions)")
-            return null
-        }
-        Diag.log(
-            "filing",
-            "\"$name\": $shown is not writable (owner or permissions); filed into the fresh folder " +
-                "${fresh.relativeTo(root).path} instead",
-        )
-        return Placed(fresh, fileName)
-    }
-
-    private fun String.numbered(n: Int): String {
-        val top = substringBefore('/')
-        return "$top ($n)" + substringAfter(top, "")
+        problems?.add("$name (filed elsewhere)", "⚠️ \"$name\" was filed into $filedAs: $fallback; $twice")
     }
 
     private suspend fun planFor(request: FileRequest): FilePlan {
@@ -114,7 +96,16 @@ class LibraryFiler(
             this.refused("plan for \"${request.name}\" refused: $refused")
         }
         val accepted = asked?.takeIf { refused == null }?.let { PlanCheck.snapped(it, library) }
-        if (accepted != null) return accepted
+        if (accepted != null) {
+            if (accepted.folder != asked?.folder) {
+                Diag.log(
+                    "filing",
+                    "dewidebug \"${request.name}\": the brain's folder \"${asked?.folder}\" was snapped to " +
+                        "\"${accepted.folder}\", the folder this show already has",
+                )
+            }
+            return accepted
+        }
         if (request.from.orEmpty().startsWith(YOUTUBE_FROM)) {
             Diag.log(
                 "filing",
@@ -139,4 +130,3 @@ class LibraryFiler(
 }
 
 internal const val YOUTUBE_FROM = "YouTube channel:"
-private const val FRESH_TRIES = 6

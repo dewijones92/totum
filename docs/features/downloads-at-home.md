@@ -143,6 +143,19 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   `HomeDownloadsTest`.
 - **Filing**: a late-Tracks MKV is remuxed with `ffmpeg -c copy`; an unwritable target folder is skipped for a fresh
   clean-named one; either failure is a home problem on the health banner.
+- **A later season joins its show's folder** (12 Dec 2026, [ADR 242](../adr/0242-a-show-is-its-cleaned-title-not-a-folder-name-and-a-later-season-never-makes-a-second-show.md);
+  status: unit-tested and dry-run with the real model, **not yet run against the Pi's library**). Before this, series 2 of a
+  show whose series 1 folder was owned by another uid went into `<release folder> (2)/Season 02`, a sibling top-level folder,
+  which Jellyfin reads as a different show, and nothing said so. Now: a show is its cleaned title (`ShowIdentity`), so a
+  release-named folder and `Title (Year)` are one show and the clean one is preferred; a new show is `Title (Year)/Season NN`;
+  an unwritable show folder is skipped for another writable folder of the same show, then the clean folder, then
+  `Title (Year) [totum-split]`, never a numbered sibling, and each fallback is a ⚠️ problem on the health banner ("this show may
+  appear twice in Jellyfin ...") and a `wanted=/writable=/chosen=/reason=` log line (look for `docker logs totum-fetch | grep
+  'filing'`). `downloads.json` rows carry an optional `filing` text: the plan's reason and any fallback. A show already split is
+  folded by `totum library tidy-shows` (dry run), then `... --apply` after Dewi's say-so (see `docs/features/command-line.md`);
+  `--apply` writes `library-moves.tsv` and a restart of `totum-fetch` points the records at the moved files. Tests:
+  `ShowIdentityTest`, `ShowFilingTest`, `ShowTidyTest`, `TidyShowsTest`, `HomeFilingTest`, `JsonDownloadStoreTest`.
+  Not confirmed: that Jellyfin reads a `[totum-split]` folder under the same display name.
 - **Pi version banner** (11 Dec 2026, [ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)):
   the Pi sends its release on `/health` and in every job list; when it is **10 or more releases** from the phone's (it was
   more than one until 2026-12-12, which fired for any Pi not redeployed within the hour) **or a phone call got "no such route"

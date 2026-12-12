@@ -46,6 +46,24 @@ class JsonDownloadStoreTest {
     }
 
     @Test
+    fun `where and why a file was filed is kept, survives a restart and is optional for older files`() = runTest {
+        val store = JsonDownloadStore(file)
+        val id = MediaItemId("ep-1")
+        store.put(item, DownloadState.Downloaded("/d/a.media"), audioOnly = false)
+        assertTrue(file.readText(), "\"filing\"" !in file.readText())
+
+        store.relocate(id, "/lib/a.mkv", "EPISODE series/Show/Season 02: by rules; fallback: a tagged folder")
+        store.relocate(id, "/lib/b.mkv")
+
+        assertEquals(DownloadState.Downloaded("/lib/b.mkv"), JsonDownloadStore(file).get(id))
+        assertTrue(file.readText(), "fallback: a tagged folder" in file.readText())
+        store.put(item, DownloadState.Downloaded("/lib/b.mkv"), audioOnly = false)
+        assertTrue("a later put keeps the filing note", "fallback: a tagged folder" in file.readText())
+        store.put(item, DownloadState.Downloading(1, 10), audioOnly = false)
+        assertTrue("a download that starts again drops it", "\"filing\"" !in file.readText())
+    }
+
+    @Test
     fun `a video copy keeps its height across a restart, and a file written before heights reads none`() = runTest {
         JsonDownloadStore(file).put(item, DownloadState.Downloaded("/d/a.media", height = 720), audioOnly = false)
 

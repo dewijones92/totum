@@ -32,7 +32,7 @@ object Filing {
     private val year = Regex("""(?<![0-9])(19\d{2}|20\d{2})(?![0-9])""")
     private val marker = Regex(
         """(?i)(?<![a-z0-9])(S\d{1,2}E?\d*|19\d{2}|20\d{2}|2160p|1080p|720p|480p""" +
-            """|x26[45]|hevc|web|bluray|season)(?![a-z0-9])""",
+            """|x26[45]|hevc|web|bluray|season|${ShowIdentity.SPLIT_TAG})(?![a-z0-9])""",
     )
     private val separators = Regex("""[._\-\[\]()]+""")
     private const val CANDIDATES = 3
@@ -43,6 +43,8 @@ object Filing {
         val cut = marker.find(name)?.range?.first ?: name.length
         return name.take(cut).replace(separators, " ").lowercase().split(' ').filter { it.isNotBlank() }
     }
+
+    fun titleYear(name: String): String? = marker.find(name)?.value?.takeIf { year.matches(it) }
 
     fun words(folder: String): Set<String> =
         folder.replace(separators, " ").lowercase().split(' ').filter { it.isNotBlank() }.toSet()
@@ -61,11 +63,20 @@ object Filing {
     }
 
     fun context(name: String, library: LibraryView, from: String? = null): String = buildString {
-        val subject = listOfNotNull(from, name).joinToString(" ")
+        val subject = ShowIdentity.subjectOf(name, from)
         val first = if (isEpisode(name) || from?.let(::isEpisode) == true) Shelf.SERIES else Shelf.MOVIES
         (listOf(first) + Shelf.entries.filter { it != first }).forEach { shelf ->
-            val candidates = library.dirs(shelf, "").sortedByDescending { score(subject, it) }
-                .filter { score(subject, it) > 0 }.take(CANDIDATES)
+            val all = library.dirs(shelf, "")
+            val same = if (shelf == Shelf.SERIES) ShowIdentity.foldersFor(subject, all) else emptyList()
+            val near = all.filter { it !in same }.sortedByDescending { score(subject, it) }
+                .filter { score(subject, it) > 0 }
+            val candidates = (same + near).take(maxOf(CANDIDATES, same.size))
+            if (same.isNotEmpty()) {
+                appendLine(
+                    "Same show already in \"${shelf.folder}\": ${same.joinToString(" | ")} . " +
+                        "Use the first one exactly as written and never make another folder for this show.",
+                )
+            }
             appendLine("Library \"${shelf.folder}\" top-level folders that look closest:")
             if (candidates.isEmpty()) appendLine("  (none look related)")
             candidates.forEach { appendTree(library, shelf, it, 1) }
@@ -86,13 +97,15 @@ object Filing {
 
     fun byRules(name: String, library: LibraryView, from: String? = null): FilePlan {
         val ext = name.substringAfterLast('.', "mkv")
-        val subject = listOfNotNull(from, name).joinToString(" ")
-        val title = titleWords(subject).joinToString(" ") { it.replaceFirstChar(Char::uppercase) }.ifBlank { name }
+        val subject = ShowIdentity.subjectOf(name, from)
+        val title = ShowIdentity.displayTitle(subject).ifBlank { name }
         val ep = episodeOf(name) ?: episodeOf(subject)
         if (ep != null) {
-            val show = library.dirs(Shelf.SERIES, "").maxByOrNull {
-                score(subject, it)
-            }?.takeIf { score(subject, it) >= HALF } ?: title
+            val shows = library.dirs(Shelf.SERIES, "")
+            val show = ShowIdentity.foldersFor(subject, shows).firstOrNull()
+                ?: shows.filter { ShowIdentity.yearsAgree(subject, it) }.maxByOrNull { score(subject, it) }
+                    ?.takeIf { score(subject, it) >= HALF }
+                ?: ShowIdentity.folderName(subject).ifBlank { name }
             val season = ep.first
             val seasonDir = library.dirs(Shelf.SERIES, show).firstOrNull { seasonOf(it) == season }
                 ?: "Season %02d".format(season)

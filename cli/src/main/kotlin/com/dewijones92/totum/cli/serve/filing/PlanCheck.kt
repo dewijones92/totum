@@ -30,16 +30,36 @@ object PlanCheck {
     fun snapped(plan: FilePlan, library: LibraryView): FilePlan {
         val shelf = Shelf.entries.firstOrNull { it.folder == plan.shelf } ?: return plan
         var at = ""
-        plan.folder.split('/').filter { it.isNotEmpty() }.forEach { part ->
-            val real = library.dirs(shelf, at).firstOrNull { it == part }
-                ?: library.dirs(shelf, at).firstOrNull { squashed(it) == squashed(part) }
+        val episode = shelf == Shelf.SERIES && plan.action == FilePlan.Action.EPISODE
+        plan.folder.split('/').filter { it.isNotEmpty() }.forEachIndexed { depth, part ->
+            val real = existing(library, shelf, at, part, if (episode) depth else NOT_AN_EPISODE)
             val repeated = real == null && squashed(at.substringAfterLast('/')) == squashed(part)
             if (!repeated) at = listOf(at, real ?: part).filter { it.isNotEmpty() }.joinToString("/")
         }
         return if (at == plan.folder) plan else plan.copy(folder = at)
     }
 
+    private fun existing(library: LibraryView, shelf: Shelf, at: String, part: String, episodeDepth: Int): String? {
+        val dirs = library.dirs(shelf, at)
+        val ofShow = if (episodeDepth == SHOW_DEPTH) {
+            dirs.firstOrNull { it == part && ShowIdentity.isClean(it) }
+                ?: ShowIdentity.foldersFor(part, dirs).firstOrNull()
+        } else {
+            null
+        }
+        return ofShow
+            ?: dirs.firstOrNull { it == part }
+            ?: dirs.firstOrNull { squashed(it) == squashed(part) }
+            ?: dirs.firstOrNull { episodeDepth == SEASON_DEPTH && sameSeason(it, part) }
+    }
+
+    private fun sameSeason(a: String, b: String): Boolean =
+        Filing.seasonOf(a).let { it != null && it == Filing.seasonOf(b) }
+
     private fun squashed(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
 
     private val DOTS = setOf("..", ".")
+    private const val NOT_AN_EPISODE = -1
+    private const val SHOW_DEPTH = 0
+    private const val SEASON_DEPTH = 1
 }
