@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Testing
@@ -84,6 +84,26 @@ compiled by the gate and not run (builders cannot use the emulator).
 | A device applies the same operation and its undo, and keeps the result across a restart (ADR 233) | `:cli` `TargetDeckPutInOrderTest` (5; 3 red against a deck that ignored the actions) | `expected:<[now, d, b, a, c]> but was:<[now, a, b, c, d]>`; `expected:<[now, c, a, b]> but was:<[now, a, b, c]>` |
 | Tapping numbers rows in tap order, untapping closes the gap, Clear keeps the mode, Cancel and Done with nothing numbered leave the queue alone, Done places and Undo restores (ADR 233) | `:app` `PutInOrderOnThePhoneTest` (9, the state holder and the real `PlaybackQueue`) | written after the operation, so not seen red |
 | The mode on the real Queue tab, phone and device (ADR 233) | `:app` instrumented `PutInOrderTest` (4) | not run: a Compose test cannot run here |
+
+## Wave F, pack F2: diagnostics that drown themselves, and the gate's background lane (12 Dec 2026)
+
+Every row was written first against stubs that compiled and did the old thing, and seen failing (`red-first.out`, one batched
+run, 23 failures, 0 in untouched tests); the assertion that failed is named by its line. JVM unless it says otherwise.
+
+| Change | Test | Red at |
+|---|---|---|
+| One chatty tag cannot push every other tag out of the kept ring; a tag over its share loses its own oldest lines first and keeps its newest; two chatty tags settle at an equal share; a late tag gets its share back (ADR 238) | `:lib:common` `BreadcrumbsRingShareTest` (10; 5 red) | `BreadcrumbsRingShareTest.kt:32` (quiet tags were evicted by 5,000 `advance` lines), `:59` (the quiet tag lost lines), `:96`, `:115` (no counted line existed), `:128` |
+| One counted `log-ring` line says how many lines were dropped and from which tag, first in the snapshot, absent when nothing was dropped, never restored after a restart | same class | `:96`, `:115`, `:128` |
+| A platform fact said once per process, counts in the state block (`xml.platformRefusals`, `xml.documentsRefused`) | `:lib:common` `SafeXmlTest` (3 new, all red) | `SafeXmlTest.kt:152` (logged 3 times in 250 parses: the 1st, 100th, 200th), `:166` and `:174` (no such state-block keys) |
+| `LogOnChange` is one class for the phone and the Pi: the same line is said once, a change is said, an unchanged line comes back with a count, keys are independent, and every line it says is in the trail | `:lib:common` `LogOnChangeTest` (5); `:cli` `LogOnChangeTest` (4, unchanged, guards the alias) | the class moved rather than being new, so these were green on the move; its callers' tests below are the red ones |
+| Cast discovery says an exclusion, a grouping or a merge once and says again when one begins or ends | `:core:cast` `NearbyDeduplicatorLoggingTest` (5; 3 red) | `NearbyDeduplicatorLoggingTest.kt:43` (20 merges logged 20 lines), `:55`, `:65` |
+| The scanner's merge line is said on change, and arriving home changes it though the device counts do not | `:app` `NearbyMergeLoggingTest` (3; 2 red) | `NearbyMergeLoggingTest.kt:42` (25 rescans logged 25 lines), `:53` |
+| The player's up-next skips are worked out off the collecting thread, the screen is handed an answer only when it changes, and the line is logged when the counts or the playing item change; a queue of 6,700 rows is walked once on start | `:app` `UpNextSkipsFlowTest` (7; 2 red) | `UpNextSkipsFlowTest.kt:120` (the walk ran on the test thread), `:124` (30 play-state changes gave 30 answers and 30 log lines) |
+| `QueueSnapshot.upNext` is a view: asking for it reads no rows, with the same answer for the playing, remembered-place and no-place cases | `:core:data` `QueueSnapshotUpNextTest` (5; 1 red) | `QueueSnapshotUpNextTest.kt:72` (`drop` copied 6,689 rows) |
+| A tap, or a page of the normal lane, arriving in the middle of a long background sweep is served at once; the sweep still runs at the steady 2 a second; a gate with a burst smaller than the reserve still lets the sweep through; a background call held for the taps' tokens is counted | `:lib:common` `PoliteGateLanesTest` (6; 4 red, fake clock) | `PoliteGateLanesTest.kt:35` (the tap waited behind the sweep), `:56` (the page load did), `:96` (no `polite.backgroundHeldForTaps`), `:109` (no way to read the lane) |
+| Background-lane work stays off the busy bar and is named in `Busy.backgroundWork`; any other lane still lights the bar; a handle closed on another lane is released from its own list | `:lib:common` `BusyLaneTest` (3; 1 red); `:app` `ActivitySnapshotterTest` (1 new) | `BusyLaneTest.kt:15` (the bar was lit) |
+| `ChannelLatestUploads.refresh` asks for every feed on the background lane and does not leak the lane | `:core:data` `ChannelLatestUploadsLaneTest` (2; 1 red) | `ChannelLatestUploadsLaneTest.kt:31` |
+| `GroupNews.check` reads every member on the background lane and does not leak the lane | `:app` `GroupNewsLaneTest` (2; 1 red) | `GroupNewsLaneTest.kt:33` |
 
 ## Batch A testing stretch (7 Nov 2026)
 

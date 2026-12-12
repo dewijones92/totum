@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Architecture decision records
@@ -244,3 +244,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted |
 | 232 | [A download keeps its captions, and a second caption language is a line under the first](0232-a-download-keeps-its-captions-and-a-second-caption-language-is-a-line-under-the-first.md) | Accepted |
 | 236 | [The notification offers Play next, Add and Download; the sleep timer can stop at a chapter's end; a moment is saved from the player or the notification](0236-notification-actions-an-end-of-chapter-sleep-and-moments.md) | Accepted |
+| 238 | [The kept log ring gives each tag a share, a repeating line is logged when it changes, and background YouTube work has its own tokens](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md) | Accepted |
