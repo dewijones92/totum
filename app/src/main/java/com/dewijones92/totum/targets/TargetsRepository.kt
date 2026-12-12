@@ -2,6 +2,7 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.history.KnownItems
@@ -139,7 +140,7 @@ class TargetsRepository(
     private val trouble = MutableStateFlow<String?>(null)
     private var troubleFromRead = false
     private var failures = 0
-    private var lastSummary: String? = null
+    private val changes = LogOnChange("targets")
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
     fun select(id: String?, wake: Boolean = false) {
@@ -311,10 +312,7 @@ class TargetsRepository(
                 showWakes(read)
                 paint(read.map { it.target })
                 val summary = read.joinToString { "${it.target.label}[${it.entries.size}]" }
-                if (summary != lastSummary) {
-                    lastSummary = summary
-                    Diag.log("targets", "read ($why): $summary")
-                }
+                changes.log(READ_KEY, summary, "read ($why): $summary")
                 true
             }
         }
@@ -828,6 +826,7 @@ class TargetsRepository(
         const val WAKE_WATCH_CAP_MS = 45_000L
         const val FAILURE_LOG_EVERY = 30
         const val HOME_LOST_AFTER = 2
+        const val READ_KEY = "read"
         const val CONFLICT = 409
         const val UNAUTHORIZED = 401
         const val PHONE_FILES_REFUSED = 412

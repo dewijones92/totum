@@ -66,6 +66,18 @@ class LogOnChangeTest {
     }
 
     @Test
+    fun `the signature last said under a key can be asked for, and is null before anything was said`() = capture {
+        assertEquals(null, changes.lastSignature("a"))
+
+        changes.log("a", "GOOD", "health GOOD")
+        assertEquals("GOOD", changes.lastSignature("a"))
+        changes.log("a", "WEAK", "health WEAK")
+
+        assertEquals("WEAK", changes.lastSignature("a"))
+        assertEquals(null, changes.lastSignature("b"))
+    }
+
+    @Test
     fun `every line it says is also kept in the trail`() {
         Breadcrumbs.clear()
         val kept = LogOnChange("cast-discovery")

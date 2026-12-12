@@ -1336,6 +1336,26 @@ class TargetsRepositoryTest {
     }
 
     @Test
+    fun `a read that lists the same targets again is logged once and a changed list is logged again`() = runTest {
+        val lines = mutableListOf<String>()
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, tag, message, _ ->
+            if (tag == "targets" && message.startsWith("read (")) lines += message
+        }
+        try {
+            api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv, bar)))
+            repository.refresh("first")
+            repository.refresh("second")
+            api.answer = HomeAnswer.Ok(TargetsAnswer(listOf(tv)))
+            repository.refresh("third")
+        } finally {
+            Diag.sink = before
+        }
+
+        assertEquals(listOf("read (first): LG TV[0], Soundbar[0]", "read (third): LG TV[0]"), lines)
+    }
+
+    @Test
     fun `every control the phone sends is logged with what it was`() = runTest {
         val lines = mutableListOf<String>()
         val before = Diag.sink

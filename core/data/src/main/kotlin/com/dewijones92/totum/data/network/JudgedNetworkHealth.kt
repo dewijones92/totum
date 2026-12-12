@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.network
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.download.Connectivity
 import kotlinx.coroutines.channels.BufferOverflow
@@ -28,8 +29,7 @@ public class JudgedNetworkHealth(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
-    @Volatile
-    private var lastLogged: LinkQuality? = null
+    private val changes = LogOnChange("network")
 
     override fun now(): LinkHealth {
         val signal = connectivity.now()
@@ -78,11 +78,10 @@ public class JudgedNetworkHealth(
     }
 
     private fun logChange(verdict: LinkJudge.Verdict) {
-        val before = lastLogged
-        if (before == verdict.quality) return
-        lastLogged = verdict.quality
-        Diag.log(
-            "network",
+        val before = changes.lastSignature(HEALTH_KEY)
+        changes.log(
+            HEALTH_KEY,
+            verdict.quality.name,
             "dewidebug network health ${before ?: "unknown"} -> ${verdict.quality}: ${verdict.why}",
         )
     }
@@ -90,5 +89,6 @@ public class JudgedNetworkHealth(
     public companion object {
         public const val RECHECK_MS: Long = 15_000L
         private const val NUDGE_BUFFER = 8
+        private const val HEALTH_KEY = "health"
     }
 }
