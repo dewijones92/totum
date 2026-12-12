@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.notifications.NoticeKey
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,7 +41,7 @@ class DailyAlarmDeviceTest {
     @Test
     fun theQuestionOffersYesOtherTimeAndNo() {
         notifications.showQuestion(alarm, LocalTime.of(17, 30), last = false)
-        val posted = waitFor(DailyAlarmNotifications.questionId(alarm.id))!!
+        val posted = waitFor(DailyAlarmNotifications.questionKey(alarm.id))!!
         assertEquals("❓ Pick up time: alarm at 17:30 today?", posted.extras.getString("android.title"))
         assertEquals(listOf("Yes, 17:30", "Other time", "No"), posted.actions.map { it.title.toString() })
     }
@@ -133,16 +134,18 @@ class DailyAlarmDeviceTest {
         }
     }
 
-    private fun waitFor(id: Int, gone: Boolean = false, titled: String? = null): Notification? {
+    private fun waitFor(key: NoticeKey, gone: Boolean = false) = waitFor(key.id, gone, null, key.tag)
+
+    private fun waitFor(id: Int, gone: Boolean = false, titled: String? = null, tag: String? = null): Notification? {
         val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
-            val found = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+            val found = manager.activeNotifications.firstOrNull { it.id == id && it.tag == tag }?.notification
                 ?.takeIf { titled == null || it.extras.getString("android.title") == titled }
             if (gone && found == null) return null
             if (!gone && found != null) return found
             Thread.sleep(POLL_MS)
         }
-        return manager.activeNotifications.firstOrNull { it.id == id }?.notification
+        return manager.activeNotifications.firstOrNull { it.id == id && it.tag == tag }?.notification
     }
 
     private companion object {

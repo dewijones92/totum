@@ -8,11 +8,8 @@ import org.junit.Test
 
 class PiVersionCheckTest {
 
-    private fun problem(phone: String?, pi: String?) = (
-        PiVersionCheck.judge(
-            phone,
-            pi
-        ) as? PiVersionVerdict.Apart
+    private fun problem(phone: String?, pi: String?, missed: List<String> = emptyList()) = (
+        PiVersionCheck.judge(phone, pi, missed) as? PiVersionVerdict.Apart
         )?.problem
 
     @Test
@@ -21,18 +18,20 @@ class PiVersionCheckTest {
     }
 
     @Test
-    fun `one release apart is fine either way`() {
+    fun `up to nine releases apart is fine either way`() {
         assertNull(problem("0.1.641", "0.1.640"))
         assertNull(problem("0.1.640", "0.1.641"))
+        assertNull(problem("0.1.649", "0.1.640"))
+        assertNull(problem("0.1.640", "0.1.649"))
     }
 
     @Test
-    fun `two releases apart is a warning that starts with an emoji and names both versions`() {
-        val found = problem("0.1.642", "0.1.640")!!
+    fun `ten releases apart is a warning that starts with an emoji and names both versions`() {
+        val found = problem("0.1.650", "0.1.640")!!
         assertEquals(PiVersionCheck.KEY, found.key)
         assertEquals(HomeSeverity.WARNING, found.severity)
         assertTrue(found.text, found.text.startsWith("⚠️"))
-        assertTrue(found.text, "0.1.640" in found.text && "0.1.642" in found.text)
+        assertTrue(found.text, "0.1.640" in found.text && "0.1.650" in found.text)
         assertTrue(found.text, "Pi is updated" in found.text)
     }
 
@@ -46,7 +45,7 @@ class PiVersionCheckTest {
     @Test
     fun `numbers compare as numbers not as text`() {
         assertNull(problem("0.1.100", "0.1.99"))
-        assertTrue(problem("0.1.101", "0.1.99") != null)
+        assertTrue(problem("0.1.110", "0.1.99") != null)
     }
 
     @Test
@@ -66,6 +65,39 @@ class PiVersionCheckTest {
     @Test
     fun `different release lines are always apart`() {
         assertTrue(problem("0.2.1", "0.1.1") != null)
+    }
+
+    @Test
+    fun `the reason says how far apart and the point the banner starts at`() {
+        val quiet = PiVersionCheck.judge("0.1.645", "0.1.640").reason
+        assertTrue(quiet, "5 release(s) apart" in quiet && "banner starts at 10" in quiet)
+        val loud = PiVersionCheck.judge("0.1.650", "0.1.640").reason
+        assertTrue(loud, "10 releases apart" in loud && "0.1.650" in loud && "0.1.640" in loud)
+    }
+
+    @Test
+    fun `a phone call that got no such route raises the banner even when the versions are close`() {
+        val found = problem("0.1.642", "0.1.641", listOf("GET /inbox"))!!
+        assertEquals(PiVersionCheck.KEY, found.key)
+        assertEquals(HomeSeverity.WARNING, found.severity)
+        assertTrue(found.text, found.text.startsWith("⚠️"))
+        assertTrue(found.text, "GET /inbox" in found.text && "0.1.641" in found.text && "0.1.642" in found.text)
+        assertTrue(found.text, "needs updating" in found.text)
+    }
+
+    @Test
+    fun `a missed route raises the banner when the Pi says no version at all`() {
+        val found = problem("0.1.642", null, listOf("GET /inbox"))!!
+        assertTrue(found.text, "GET /inbox" in found.text)
+        assertTrue(found.text, "0.1.642" in found.text)
+        val reason = (PiVersionCheck.judge("0.1.642", null, listOf("GET /inbox")) as PiVersionVerdict.Apart).reason
+        assertTrue(reason, "GET /inbox" in reason && "did not say" in reason)
+    }
+
+    @Test
+    fun `several missed routes are all named once`() {
+        val found = problem("0.1.642", "0.1.641", listOf("GET /inbox", "POST /inbox/send"))!!
+        assertTrue(found.text, "GET /inbox" in found.text && "POST /inbox/send" in found.text)
     }
 
     @Test

@@ -10,9 +10,19 @@ import java.io.IOException
 /**
  * Port for fetching a text document over HTTP (feeds, search APIs, …);
  * nothing above this layer talks HTTP directly.
+ *
+ * [fetchIfChanged] is the same fetch asking "has it changed since these validators?" (an `ETag` and
+ * a `Last-Modified` the server gave last time). An implementation that cannot ask answers with a full
+ * fetch, so a caller can always use it.
  */
 public fun interface HttpTextFetcher {
     public suspend fun fetch(url: HttpUrl): FetchResult
+
+    public suspend fun fetchIfChanged(url: HttpUrl, known: FeedValidators): ConditionalFetch =
+        when (val fetched = fetch(url)) {
+            is FetchResult.Success -> ConditionalFetch.Changed(fetched.body, FeedValidators.NONE)
+            is FetchResult.Failure -> ConditionalFetch.Failed(fetched)
+        }
 }
 
 public sealed interface FetchResult {
@@ -23,19 +33,38 @@ public sealed interface FetchResult {
 /** OkHttp-backed [HttpTextFetcher]. */
 public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetcher {
 
-    override suspend fun fetch(url: HttpUrl): FetchResult = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url.value).build()
-        try {
-            client.newCall(request).execute().use { response ->
-                val body = response.body.string()
-                if (response.isSuccessful) {
-                    FetchResult.Success(body)
-                } else {
-                    FetchResult.Failure("HTTP ${response.code}", httpStatus = response.code)
-                }
-            }
-        } catch (e: IOException) {
-            FetchResult.Failure(e.message ?: "network error")
+    override suspend fun fetch(url: HttpUrl): FetchResult =
+        when (val fetched = fetchIfChanged(url, FeedValidators.NONE)) {
+            is ConditionalFetch.Changed -> FetchResult.Success(fetched.body)
+            ConditionalFetch.NotModified -> FetchResult.Failure("HTTP $NOT_MODIFIED", httpStatus = NOT_MODIFIED)
+            is ConditionalFetch.Failed -> fetched.failure
         }
+
+    override suspend fun fetchIfChanged(url: HttpUrl, known: FeedValidators): ConditionalFetch =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url(url.value).apply {
+                known.etag?.let { header("If-None-Match", it) }
+                known.lastModified?.let { header("If-Modified-Since", it) }
+            }.build()
+            try {
+                client.newCall(request).execute().use { response ->
+                    when {
+                        response.code == NOT_MODIFIED && !known.isEmpty -> ConditionalFetch.NotModified
+                        response.isSuccessful -> ConditionalFetch.Changed(
+                            response.body.string(),
+                            FeedValidators(response.header("ETag"), response.header("Last-Modified")),
+                        )
+                        else -> ConditionalFetch.Failed(
+                            FetchResult.Failure("HTTP ${response.code}", httpStatus = response.code)
+                        )
+                    }
+                }
+            } catch (e: IOException) {
+                ConditionalFetch.Failed(FetchResult.Failure(e.message ?: "network error"))
+            }
+        }
+
+    private companion object {
+        const val NOT_MODIFIED = 304
     }
 }

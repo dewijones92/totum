@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.torrent
 
+import com.dewijones92.totum.common.FeedDates
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -58,8 +59,7 @@ private fun JsonObject.toResult(): TorrentResult? {
         sizeBytes = this["size"]?.jsonPrimitive?.longOrNull ?: 0,
         indexer = this["indexer"]?.jsonPrimitive?.contentOrNull,
         leechers = this["leechers"]?.jsonPrimitive?.intOrNull,
-        publishedAt = this["publishDate"]?.jsonPrimitive?.contentOrNull
-            ?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+        publishedAt = this["publishDate"]?.jsonPrimitive?.contentOrNull?.let(FeedDates::parse),
         fileCount = this["files"]?.jsonPrimitive?.intOrNull,
         audiobook = categoryIds().any { it == AUDIOBOOK_CATEGORY },
         seedersReported = this["indexer"]?.jsonPrimitive?.contentOrNull !in SEEDERS_NOT_REPORTED,

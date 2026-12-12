@@ -217,11 +217,19 @@ match, a full weekday or month name, `+01:00`, an ISO-8601 date and a double spa
 year 26. An undated episode sorts last in its show (`NULLS LAST`). The status of that row was therefore wrong for those feeds
 until this change.
 
-`FeedDates.parse` (`:core:data`, `data/rss/`) is the one tolerant reader and `RssParser` is its only caller: any weekday or none
+`FeedDates.parse` (since 2026-12-12 in `:lib:common`, `common/`, so `:lib:innertube` can use it; it was `:core:data`, `data/rss/`)
+is the one tolerant reader and since 2026-12-12 every machine date goes through it too (`ChannelFeedParser`, `PlayerResponseParser`,
+`IblEpisodesParser`, `ProwlarrJson`, `PhotosPickerApi`; [ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+section 3): any weekday or none
 (ignored), full or abbreviated English month, any spacing, a trailing comment, a zone of `Z GMT UT UTC`, `+hhmm`, `+hh:mm` or a
 named zone (`EST EDT CST CDT MST MDT PST PDT AKST AKDT HST BST WET WEST CET CEST EET EEST JST AEST AEDT NZST NZDT`), then
 ISO-8601 (an offset, a `Z`, a space for the `T`, no zone, a date alone). Two-digit years use RFC 2822's window (00-49 is 20xx,
 50-99 is 19xx). A date with no zone is read as UTC; a zone name outside the table, an impossible date and a non-date give null.
 A feed with unreadable dates says so once per process, with the count and the first text
 (`feed "<title>": 3 of 40 episode date(s) could not be read`), and counts `rss.feedsWithUnreadableDates`. Tests: `RssParserTest`
-(one per shape, and the log's once-per-feed rule).
+(one per shape, and the log's once-per-feed rule), `FeedDatesTest` (`:lib:common`) and `MachineDatesTest` (`:core:data`, one
+per moved parser), `TheWatchPageDatesTheVideoTest` (the microformat stamp).
+
+A YouTube player response whose microformat `publishDate` is a date alone (no time) now has `publishedAt` at midnight UTC
+of that date; it was null before (`OffsetDateTime.parse` refused it), and `publishedOn` carried the day. One that carries an
+offset without a colon (`-0700`) now reads where it used to give null.

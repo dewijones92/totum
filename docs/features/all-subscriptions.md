@@ -3,7 +3,7 @@ title: Every subscription in one list, and every row tinted by pillar
 kind: feature
 status: shipped
 area: subscriptions
-updated: 2026-11-06
+updated: 2026-12-12
 ---
 
 # Every subscription in one list, and every row tinted by pillar
@@ -44,6 +44,14 @@ one and refreshes every podcast feed too** (until 2026-09-25 it refreshed only Y
 gesture on a two-pillar list; logged as `pull to refresh: shows updated=… failed=…`). With no subscribed
 channels a check waits 10 s for them and then logs `no channel check` rather than waiting for ever.
 Progress shows as "Checking channels… N of M".
+
+**The podcast half of that refresh is conditional since 2026-12-12** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+section 2): each feed's `ETag` and `Last-Modified` are kept (Room v32) and sent back, a feed that answers 304 is left exactly as
+it was (`feed "<title>" not modified (HTTP 304 …)`; the summary line counts them: `refreshed N feed(s): U updated (K not
+modified), F failed`), and a Podcasting 2.0 chapter file is fetched only for a new episode or one the feed now names at another
+address. A feed read by an older parser (`PARSE_GENERATION`) is read in full once. The YouTube channel RSS above is not yet
+conditional (it runs through `ChannelLatestUploads`, which keeps its own 6-hour rule). Tests: `ConditionalPodcastRefreshTest`,
+`OkHttpTextFetcherTest`, `FeedSyncStorageTest` (instrumented, not run). Not run against a real feed host.
 
 Measured on `totum-api35` (1,600 channels): **41 s, 0 failures, 1,565 with an upload, 35 that have never
 uploaded**; reopening within 6 h reports `0 due of 1600`. Network ≈ 1,600 × 6 KB ≈ 10 MB per full check.

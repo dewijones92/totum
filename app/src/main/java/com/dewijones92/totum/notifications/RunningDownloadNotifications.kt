@@ -25,7 +25,7 @@ internal class RunningDownloadNotifications(
     private val fromHome: (MediaItemId) -> Boolean,
     private val base: () -> NotificationCompat.Builder,
 ) {
-    private val posted = mutableSetOf<Int>()
+    private val posted = mutableSetOf<NoticeKey>()
 
     fun post(running: List<RunningDownload>) {
         if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -33,12 +33,13 @@ internal class RunningDownloadNotifications(
         ) {
             return
         }
-        val now = running.associateBy { childId(it.item.id) }
-        (posted - now.keys).forEach { manager.cancel(it) }
+        LegacyNotices.sweepOnce(manager)
+        val now = running.associateBy { childKey(it.item.id) }
+        (posted - now.keys).forEach { manager.clear(it) }
         posted.retainAll(now.keys)
-        now.forEach { (id, download) ->
-            manager.notify(id, child(download))
-            posted += id
+        now.forEach { (key, download) ->
+            manager.post(key, child(download))
+            posted += key
         }
     }
 
@@ -79,11 +80,9 @@ internal class RunningDownloadNotifications(
         .setOnlyAlertOnce(true)
         .build()
 
-    private fun childId(id: MediaItemId): Int = CHILD_BASE + (id.value.hashCode() and CHILD_SPREAD)
+    private fun childKey(id: MediaItemId) = NoticeKey(NoticeKind.DOWNLOAD_RUNNING, id.value)
 
     private companion object {
         const val PROGRESS_MAX = 100
-        const val CHILD_BASE = 3_000
-        const val CHILD_SPREAD = 0xFFFF
     }
 }

@@ -16,19 +16,28 @@ public class HomePiCall(
     private val client: OkHttpClient,
     private val token: () -> String,
     private val diagTag: String = DEFAULT_TAG,
+    private val misses: PiRouteMisses = PiRouteMisses.process,
 ) {
-    public suspend fun <T> call(what: String, builder: Request.Builder, serializer: KSerializer<T>): HomeAnswer<T> =
-        call(what, builder) { AskJson.decodeFromString(serializer, it) }
+    public suspend fun <T> call(
+        what: String,
+        request: () -> Request.Builder,
+        serializer: KSerializer<T>,
+    ): HomeAnswer<T> = call(what, request) { AskJson.decodeFromString(serializer, it) }
 
-    public suspend fun <T> call(what: String, builder: Request.Builder, read: (String) -> T): HomeAnswer<T> =
+    public suspend fun <T> call(
+        what: String,
+        request: () -> Request.Builder,
+        read: (String) -> T,
+    ): HomeAnswer<T> =
         withContext(Dispatchers.IO) {
             val signedInToken = token()
             if (signedInToken.isBlank()) {
                 Diag.warn(diagTag, "$what not sent: no home-server token")
                 return@withContext HomeAnswer.No(NOT_SIGNED_IN)
             }
+            val built = request().header(HomeServerAuth.HEADER, signedInToken).build()
             try {
-                client.newCall(builder.header(HomeServerAuth.HEADER, signedInToken).build()).execute().use { response ->
+                client.newCall(built).execute().use { response ->
                     val text = response.body.string()
                     if (response.isSuccessful) {
                         runCatching { HomeAnswer.Ok(read(text)) }.getOrElse {
@@ -37,8 +46,10 @@ public class HomePiCall(
                         }
                     } else {
                         Diag.warn(diagTag, "$what -> HTTP ${response.code}: ${text.take(LOGGED)}")
-                        val reason = reasonFor(response.code, errorOf(text))
-                        HomeAnswer.No(reason, response.code)
+                        val error = errorOf(text)
+                        val tooOld = isUnknownRoute(error)
+                        if (tooOld) misses.record(what)
+                        HomeAnswer.No(reasonFor(response.code, error), response.code, piTooOld = tooOld)
                     }
                 }
             } catch (e: IOException) {
@@ -51,8 +62,11 @@ public class HomePiCall(
         runCatching { AskJson.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
 
     public companion object {
+        public fun isUnknownRoute(error: String?): Boolean =
+            error != null && error.trim().startsWith(UNKNOWN_ROUTE, ignoreCase = true)
+
         public fun reasonFor(code: Int, error: String?): String = when {
-            error != null && error.trim().startsWith(UNKNOWN_ROUTE, ignoreCase = true) -> NEEDS_UPDATING
+            isUnknownRoute(error) -> NEEDS_UPDATING
             error != null -> emojiLed(error)
             else -> "❌ The home server said no (HTTP $code)"
         }

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.channel
 
+import com.dewijones92.totum.common.FeedDates
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SafeXml
 import com.dewijones92.totum.common.formatViewCount
@@ -12,7 +13,6 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import org.w3c.dom.Element
-import java.time.OffsetDateTime
 
 public object ChannelFeedParser {
 
@@ -36,9 +36,7 @@ public object ChannelFeedParser {
     private fun Element.toItem(channelTitle: String?): MediaItem? {
         val videoId = firstChildText("yt:videoId") ?: return null
         val channelId = firstChildText("yt:channelId") ?: return null
-        val published = firstChildText("published")
-            ?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
-            ?: return null
+        val published = firstChildText("published")?.let(FeedDates::parse) ?: return null
         val channelUrl = youTubeChannelUrl(channelId) ?: return null
         val watch = childElements("link").firstOrNull { it.getAttribute("rel") == "alternate" }
             ?.getAttribute("href")?.let(HttpUrl::parse)

@@ -12,6 +12,7 @@
     </plurals>
     <string name="inbox_intro">Sent to this phone through the home server. Playing or queueing one takes it off this list.</string>
     <string name="inbox_empty">📭 Nothing new from your other phones</string>
+    <string name="inbox_pi_too_old">⚠️ The home server needs updating before it can pass things between your phones. It does not know the inbox yet.</string>
     <string name="inbox_from">📲 From %1$s · %2$s</string>
     <string name="inbox_add">➕ Add to queue</string>
     <string name="inbox_dismiss">Dismiss</string>
@@ -23,6 +24,7 @@
     <string name="send_picker_none">ℹ️ No other phone has signed in to the home server yet. Open Totum on it once, then try again.</string>
     <string name="send_picker_loading">⏳ Looking for your other phones…</string>
     <string name="send_picker_unreachable">⚠️ The home server did not answer, so the list of phones could not be read.</string>
+    <string name="send_picker_needs_updating">⚠️ The home server needs updating before it can send things between your phones. It does not know the inbox yet.</string>
     <string name="send_picker_phone_seen">%1$s · seen %2$s</string>
     <string name="send_cancel">Cancel</string>
     <string name="send_done">✅ Sent to %1$s</string>

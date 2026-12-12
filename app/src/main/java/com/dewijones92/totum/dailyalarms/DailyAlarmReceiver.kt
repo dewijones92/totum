@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
 import java.time.LocalTime
 
 class DailyAlarmReceiver : BroadcastReceiver() {
@@ -70,24 +72,19 @@ class DailyAlarmReceiver : BroadcastReceiver() {
         const val BOARD = "board"
         const val EXTRA_ID = "dailyalarm.id"
         const val EXTRA_TIME = "dailyalarm.time"
-        private val actions = listOf(TICK, ANSWER, DECLINE, CHANGE, CANCEL, SNOOZE, DISMISS, REPOST, TURN_ON)
 
-        fun pending(context: Context, action: String, alarmId: String, time: LocalTime? = null): PendingIntent =
-            PendingIntent.getBroadcast(
+        fun pending(context: Context, action: String, alarmId: String, time: LocalTime? = null): PendingIntent {
+            val key = NoticeKey(NoticeKind.ALARM_ACTION, alarmId)
+            val intent = Intent(context, DailyAlarmReceiver::class.java)
+                .setAction(action)
+                .putExtra(EXTRA_ID, alarmId)
+                .apply { time?.let { putExtra(EXTRA_TIME, it.toString()) } }
+            return PendingIntent.getBroadcast(
                 context,
-                requestCode(alarmId, actions.indexOf(action)),
-                Intent(context, DailyAlarmReceiver::class.java)
-                    .setAction(action)
-                    .putExtra(EXTRA_ID, alarmId)
-                    .apply { time?.let { putExtra(EXTRA_TIME, it.toString()) } },
+                key.kind.code,
+                key.identify(intent),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-
-        fun requestCode(alarmId: String, slot: Int): Int =
-            REQUEST_BASE + (alarmId.hashCode() and ID_MASK) * SLOTS + slot
-
-        private const val REQUEST_BASE = 7400
-        private const val SLOTS = 16
-        private const val ID_MASK = 0xFFFF
+        }
     }
 }

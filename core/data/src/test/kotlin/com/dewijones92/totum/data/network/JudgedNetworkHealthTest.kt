@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.network
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.ControllableConnectivity
 import com.dewijones92.totum.data.download.Signal
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +105,29 @@ class JudgedNetworkHealthTest {
 
         assertEquals(listOf(LinkQuality.GOOD, LinkQuality.NONE, LinkQuality.GOOD), seen)
         watching.cancel()
+    }
+
+    @Test
+    fun `a change of quality is logged once with the quality before it and a steady link adds no line`() = runTest {
+        val lines = mutableListOf<String>()
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, tag, message, _ ->
+            if (tag == "network" && message.startsWith("dewidebug network health")) lines += message
+        }
+        try {
+            val health = health()
+            health.now()
+            health.now()
+            kbps = 700
+            health.now()
+            health.now()
+        } finally {
+            Diag.sink = before
+        }
+
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines[0], lines[0].startsWith("dewidebug network health unknown -> GOOD: "))
+        assertTrue(lines[1], lines[1].startsWith("dewidebug network health GOOD -> WEAK: "))
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.IBinder
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.reminders.kit.ForegroundKind
 import com.dewijones92.totum.reminders.kit.LiveUpdate
 import com.dewijones92.totum.reminders.kit.PinnedChannel
@@ -57,6 +58,7 @@ class AlarmBoardService : Service() {
 
     companion object {
         private const val TAG = DailyAlarmController.TAG
+        private const val BOARD_KEY = "board"
 
         @Volatile
         private var running = false
@@ -64,8 +66,7 @@ class AlarmBoardService : Service() {
         @Volatile
         private var latest: AlarmBoard? = null
 
-        @Volatile
-        private var lastLogged: String? = null
+        private val changes = LogOnChange(TAG)
 
         private var leftoversCleared = false
 
@@ -76,7 +77,7 @@ class AlarmBoardService : Service() {
                 leftoversCleared = true
                 board.rows.forEach { notifications.hideSet(it.alarmId) }
             }
-            log(board)
+            logBoard(board)
             if (running) {
                 context.getSystemService(NotificationManager::class.java)
                     .notify(DailyAlarmNotifications.BOARD_ID, notifications.board(board))
@@ -91,14 +92,12 @@ class AlarmBoardService : Service() {
             }
         }
 
-        private fun log(board: AlarmBoard) {
+        internal fun logBoard(board: AlarmBoard) {
             val next = board.nextToRing?.let { "${it.label} ${it.time}" } ?: "none"
             val rows = board.rows.joinToString(" | ") { "${it.time} ${it.label} ${it.date} ${it.status}" }
             val line = "heading=${board.heading} next=$next refreshAt=${board.refreshAt} " +
                 "workApps=${board.workApps} rows=$rows"
-            if (line == lastLogged) return
-            lastLogged = line
-            Diag.log(TAG, "dewidebug dailyalarm board $line")
+            changes.log(BOARD_KEY, line, "dewidebug dailyalarm board $line")
         }
     }
 }

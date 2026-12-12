@@ -6,9 +6,12 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.audiobook.ArchiveBooks
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.net.FetchResult
+import com.dewijones92.totum.data.subscription.FeedSync
+import com.dewijones92.totum.data.subscription.KnownChapters
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.SourceId
@@ -410,7 +413,11 @@ private class InMemoryPodcastStore : SubscriptionStore {
     override suspend fun contains(id: SourceId): Boolean =
         subscriptions.value.any { it.source.id == id }
 
-    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>) {
+    override suspend fun feedSync(id: SourceId): FeedSync = FeedSync.NONE
+
+    override suspend fun knownChapters(id: SourceId): Map<MediaItemId, KnownChapters> = emptyMap()
+
+    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync) {
         saved = subscription to items
         // REPLACES by source id, as `@Upsert` does in the real store. It appended, so saving the
         // same feed twice left two rows sharing one id — a fake that cannot fail the way the thing
