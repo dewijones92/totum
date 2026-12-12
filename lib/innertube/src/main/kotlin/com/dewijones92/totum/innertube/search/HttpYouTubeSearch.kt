@@ -8,6 +8,7 @@ import com.dewijones92.totum.innertube.browse.Continuations
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
 import com.dewijones92.totum.innertube.browse.InnerTubeResponse
 import com.dewijones92.totum.innertube.browse.SearchTarget
+import com.dewijones92.totum.innertube.browse.YouTubeLocale
 import com.dewijones92.totum.innertube.browse.parsed
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.feeds.LockupParser
@@ -37,31 +38,49 @@ public class HttpYouTubeSearch(
 
     override suspend fun searchVideos(query: String, limit: Int, after: PageToken?): SearchVideosResult {
         val target = after?.let { SearchTarget.Continuation(it.value) } ?: SearchTarget.Query(query)
-        asAccount(target)?.let { return it }
-        return when (val response = client.search(target)) {
+        val from = client.searchLocale()
+        val accessToken = token()
+        val asked = Asked(query.length, after != null, accessToken != null, from)
+        val account = accessToken?.let { asAccount(target, it, from) }
+        account?.page?.let { return answered(asked, SearchVideosResult.Success(it), "TV signed-in", null) }
+        val skipped = account?.why ?: "no account to search as"
+        val result = when (val response = client.search(target, from)) {
             is InnerTubeResponse.Success -> SearchVideosResult.Success(response.parsed { it.toPage() })
             // Search needs no token, so a 401/403 here is YouTube refusing the
             // request rather than a sign-in problem — report it as a failure.
             InnerTubeResponse.Unauthorized -> SearchVideosResult.Failure("rejected")
             is InnerTubeResponse.Failure -> SearchVideosResult.Failure(response.detail)
         }
+        return answered(asked, result, "WEB anonymous", skipped)
     }
 
-    /** The signed-in attempt, or null to mean "use the anonymous one". */
-    private suspend fun asAccount(target: SearchTarget): SearchVideosResult? {
-        val accessToken = token() ?: return null
-        val response = client.searchAsAccount(target, accessToken)
-        if (response !is InnerTubeResponse.Success) {
-            Diag.log("search", "signed-in search refused ($response); falling back to anonymous")
-            return null
+    private class Asked(val queryChars: Int, val laterPage: Boolean, val signedIn: Boolean, val from: YouTubeLocale)
+
+    private class Attempt(val page: Page<SearchedVideo>?, val why: String?)
+
+    private fun answered(asked: Asked, result: SearchVideosResult, client: String, skipped: String?): SearchVideosResult {
+        val outcome = when (result) {
+            is SearchVideosResult.Success ->
+                "results=${result.page.items.size} moreAfterThis=${result.page.next != null}"
+            is SearchVideosResult.Failure -> "failed=${result.detail}"
         }
+        val why = skipped?.let { "; the signed-in TV search was not used: $it" }.orEmpty()
+        Diag.log(
+            "search",
+            "video search answered by $client [queryChars=${asked.queryChars} page=" +
+                "${if (asked.laterPage) "later" else "first"} signed_in=${asked.signedIn} ${asked.from.describe()}]: " +
+                "$outcome$why",
+        )
+        return result
+    }
+
+    /** The signed-in attempt: a page, or no page and why, which means "use the anonymous one". */
+    private suspend fun asAccount(target: SearchTarget, accessToken: AccessToken, from: YouTubeLocale): Attempt {
+        val response = client.searchAsAccount(target, accessToken, from)
+        if (response !is InnerTubeResponse.Success) return Attempt(null, "it was refused ($response)")
         val page = response.parsed { it.toAccountPage() }
-        if (page.items.isEmpty()) {
-            Diag.log("search", "signed-in search parsed to nothing; falling back to anonymous")
-            return null
-        }
-        Diag.log("search", "searched as the account — ${page.items.size} result(s), so it counts towards history")
-        return SearchVideosResult.Success(page)
+        if (page.items.isEmpty()) return Attempt(null, "it parsed to no results")
+        return Attempt(page, null)
     }
 
     /**
