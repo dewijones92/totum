@@ -101,11 +101,20 @@ class NoticeKeyTest {
         val home = LegacyNotices.HOME_BASE + 9
         assertTrue(LegacyNotices.isStuck(null, child, downloads, true, downloads))
         assertTrue(LegacyNotices.isStuck(null, home, downloads, true, downloads))
-        assertFalse("a tagged notice is the new scheme", LegacyNotices.isStuck("tag", child, downloads, true, downloads))
-        assertFalse("another channel's notice that shares the number", LegacyNotices.isStuck(null, 4201, "data_saver", true, downloads))
+        assertFalse(
+            "a tagged notice is the new scheme",
+            LegacyNotices.isStuck("tag", child, downloads, true, downloads)
+        )
+        assertFalse(
+            "another channel's notice that shares the number",
+            LegacyNotices.isStuck(null, 4201, "data_saver", true, downloads)
+        )
         assertFalse("a finished one can be swiped", LegacyNotices.isStuck(null, child, downloads, false, downloads))
         assertFalse("out of range", LegacyNotices.isStuck(null, 200, downloads, true, downloads))
-        assertFalse("out of range", LegacyNotices.isStuck(null, LegacyNotices.HOME_BASE + 0x10000, downloads, true, downloads))
+        assertFalse(
+            "out of range",
+            LegacyNotices.isStuck(null, LegacyNotices.HOME_BASE + 0x10000, downloads, true, downloads)
+        )
     }
 
     private companion object {

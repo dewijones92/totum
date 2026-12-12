@@ -136,10 +136,13 @@ class PhoneInboxSyncTest {
         assertEquals(PiReach.NO_ANSWER, sync.reach.value)
 
         assertEquals(PiReach.NOT_SET_UP, poll(sync(received(), reachable = false)).reach)
-        assertEquals(PiReach.REACHED, run {
-            answer = HomeAnswer.Ok(InboxAnswer())
-            poll(sync).reach
-        })
+        assertEquals(
+            PiReach.REACHED,
+            run {
+                answer = HomeAnswer.Ok(InboxAnswer())
+                poll(sync).reach
+            }
+        )
         assertEquals(PiReach.REACHED, sync.reach.value)
     }
 

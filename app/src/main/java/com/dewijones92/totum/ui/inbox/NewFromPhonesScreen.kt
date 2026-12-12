@@ -73,7 +73,10 @@ fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: M
     LaunchedEffect(reach, entries.size) {
         Diag.log(
             "inbox",
-            "dewidebug the New page shows ${newFromPhonesNotice(reach, entries.size)} [reach=$reach held=${entries.size}]",
+            "dewidebug the New page shows ${newFromPhonesNotice(
+                reach,
+                entries.size
+            )} [reach=$reach held=${entries.size}]",
         )
     }
     Surface(modifier = modifier.fillMaxSize()) {

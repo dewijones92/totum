@@ -90,7 +90,10 @@ public class HomeJobsClient(
         val job = currentCoroutineContext().job
         val body = HomeUploadBody(item, file, stillWanted = { job.isActive }, onSent = onSent)
         val url = "$base/files?id=${encoded(item.itemId)}&audioOnly=$audioOnly"
-        return call("PUT /files?id=${item.itemId} (${file.length()} bytes)", { Request.Builder().url(url).put(body) }) { }
+        return call(
+            "PUT /files?id=${item.itemId} (${file.length()} bytes)",
+            { Request.Builder().url(url).put(body) }
+        ) { }
     }
 
     private fun post(path: String, body: String): () -> Request.Builder =

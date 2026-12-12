@@ -1,5 +1,6 @@
 package com.dewijones92.totum.notifications
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
@@ -8,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicBoolean
 
+@Suppress("MagicNumber")
 internal enum class NoticeKind(val slug: String, val code: Int) {
     DOWNLOAD_CANCEL("download-cancel", 7_900_001),
     DOWNLOAD_RUNNING("download-running", 7_900_002),
@@ -35,12 +37,16 @@ internal data class NoticeKey(val kind: NoticeKind, val key: String) {
         private const val SCHEME = "totum-notice"
         private const val LIST_SEPARATOR = "|"
 
-        fun of(kind: NoticeKind, keys: List<String>) = NoticeKey(kind, keys.joinToString(LIST_SEPARATOR, transform = ::encode))
+        fun of(kind: NoticeKind, keys: List<String>) = NoticeKey(
+            kind,
+            keys.joinToString(LIST_SEPARATOR, transform = ::encode)
+        )
 
         private fun encode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name())
     }
 }
 
+@SuppressLint("MissingPermission")
 internal fun NotificationManagerCompat.post(key: NoticeKey, notification: Notification) =
     notify(key.tag, key.id, notification)
 
