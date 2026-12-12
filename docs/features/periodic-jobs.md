@@ -62,15 +62,21 @@ Written (JVM, `app/src/test/.../jobs/`):
 Still owed: `PeriodicJob.run`'s outcome mapping (done, failed with and without retry, skipped, thrown, cancelled). It needs
 `TotumApplication.warmEngineAfterLaunch` and WorkManager's `Result`, which a plain JVM test does not give it.
 
-Not a test, found while writing them: the morning timing counts wall-clock time and ignores a clock change overnight; see
-[below](#wall-clock-durations-across-a-clock-change). It is reported, not fixed.
+Found while writing them: the morning timing counted wall-clock time and ignored a clock change overnight; fixed 2026-12-12, see
+[below](#wall-clock-durations-across-a-clock-change).
 
 ### Wall-clock durations across a clock change
 
 `Duration.between(now, next)` on two `LocalDateTime`s is the wall-clock gap, and WorkManager waits that long in real time. Checked
 2026-12-12 by running a copy of `untilNextMorningAfterARun` in `Europe/London` (a throwaway Java file, not committed): a run at
-07:31 on Saturday 28 March 2026 (clocks go forward overnight) re-arms for 23 h 59 min and fires at **08:30** on the Sunday; a run
-at 07:31 on Saturday 24 October 2026 (clocks go back) fires at **06:30**; an ordinary day fires at 07:30. The job corrects itself on
-the following run, so the cost is one morning an hour off, twice a year. Not seen on a phone, and not fixed here: this pack was
-tests, and the fix changes something shipped (`untilMorning` and `untilNextMorningAfterARun` would take a `ZonedDateTime`, or
-compute the gap in the zone's real time). Reported to the orchestrator for a decision.
+07:31 on Saturday 28 March 2026 (clocks go forward overnight) re-armed for 23 h 59 min and fired at **08:30** on the Sunday; a run
+at 07:31 on Saturday 24 October 2026 (clocks go back) fired at **06:30**; an ordinary day fired at 07:30.
+
+**Fixed 2026-12-12 (wave F pack F5, [ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+section 5).** `untilMorning` and `untilNextMorningAfterARun` take a `ZonedDateTime` (the device's zone, `ZonedDateTime.now()`),
+work out 07:30 on a local date in that zone and take the gap between the two instants, so the delay WorkManager waits is real
+time and the run lands on 07:30 local on both change nights. `MorningWorkerTest` has the three cases (forward night, back night,
+a first run armed the evening before either) and one armed inside the repeated hour. The three change-night tests were seen red
+on the old code first (`expected 07:30+01:00 but was 08:30+01:00`, `expected 07:30Z but was 06:30Z`). Each arming logs
+`morning job aimed ...: 07:30 in <zone>, so it fires at <local time> [now= delay=]`. Not seen on a phone. Zones whose clocks
+change at 07:30 would have their 07:30 moved by `ZonedDateTime`'s gap rule, which no zone the phone is in does today.
