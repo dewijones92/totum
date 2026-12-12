@@ -450,6 +450,16 @@ class FakeAppContainer(
         nowPlaying = { null },
     )
     override val statsLog: StatsLog = StatsLog(null, applicationScope)
+    override val playStats: com.dewijones92.totum.stats.PlayStatsRecorder by lazy {
+        com.dewijones92.totum.stats.PlayStatsRecorder(
+            controller = playbackController,
+            targets = targets.targets,
+            health = com.dewijones92.totum.data.network.NetworkHealth.ALWAYS_GOOD,
+            log = statsLog,
+            pictures = com.dewijones92.totum.stats.PlayedPictures(),
+            scope = applicationScope,
+        )
+    }
     override val groupDownloads: GroupDownloads = GroupDownloads(null, applicationScope)
     override val albumYears: AlbumYears by lazy { AlbumYears(musicCatalogue, applicationScope, null) }
     override val stars: Stars by lazy {

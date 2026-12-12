@@ -242,3 +242,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 230 | [A video credited to several channels asks which one, and subscribes per channel](0230-a-video-credited-to-several-channels-asks-which-one-and-subscribes-per-channel.md) | Accepted |
 | 231 | [A stream the server holds back is a fact about its route, so the next rescue uses another and the link is not blamed](0231-a-stream-the-server-holds-back-is-a-fact-about-its-route.md) | Accepted |
 | 233 | [Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device](0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md) | Accepted |
+| 234 | [A feature proves itself on its first use, and the Stats page reports play quality and TV time](0234-a-feature-proves-itself-on-its-first-use-and-the-stats-page-reports-play-quality-and-tv-time.md) | Accepted |

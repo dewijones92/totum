@@ -367,6 +367,8 @@ import com.dewijones92.totum.shuffle.AppSourcePages
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import com.dewijones92.totum.stars.Stars
+import com.dewijones92.totum.stats.PlayStatsRecorder
+import com.dewijones92.totum.stats.PlayedPictures
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.DeviceMarks
@@ -755,6 +757,7 @@ interface AppContainer {
     val audiobookTorrentSource: SearchSource?
     val bookPlayer: BookPlayer
     val statsLog: StatsLog
+    val playStats: PlayStatsRecorder
     val groupDownloads: GroupDownloads
     val homeAhead: HomeAhead
     val askLatest: AskLatest
@@ -2209,6 +2212,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             playbackSpeed = { playbackSpeedStore.chosen.value },
             decodeLimits = decodeLimitsStore.load(),
             onDecodeLimitsLearned = decodeLimitsStore::save,
+            onPictureChosen = playedPictures::note,
         )
     }
 
@@ -2437,6 +2441,19 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
     override val statsLog: StatsLog by lazy { StatsLog(File(context.filesDir, "stats"), applicationScope) }
+
+    private val playedPictures = PlayedPictures()
+
+    override val playStats: PlayStatsRecorder by lazy {
+        PlayStatsRecorder(
+            controller = playbackController,
+            targets = targets.targets,
+            health = networkHealth,
+            log = statsLog,
+            pictures = playedPictures,
+            scope = applicationScope,
+        )
+    }
 
     override val albumYears by lazy {
         AlbumYears(

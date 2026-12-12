@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_quality_title">📶 How plays went</string>
+    <string name="play_quality_none">📭 Nothing recorded yet. Plays are counted from now on.</string>
+    <string name="play_quality_plays">▶️ Plays</string>
+    <plurals name="play_quality_never_started">
+        <item quantity="one">⚠️ %1$d play never started</item>
+        <item quantity="other">⚠️ %1$d plays never started</item>
+    </plurals>
+    <string name="play_quality_stalls">⏸️ Stalls</string>
+    <string name="play_quality_buffering">⏳ Time buffering</string>
+    <string name="play_quality_median_start">🚀 Median time to start</string>
+    <string name="play_quality_seconds">%1$.1f s</string>
+    <string name="play_quality_remembered">🎞️ At or above your remembered quality</string>
+    <string name="play_quality_remembered_value">%1$d of %2$d</string>
+    <string name="play_quality_weak">📶 Time on a weak link</string>
+    <string name="play_quality_hint">These are numbers for your own reading, not a score. A play is counted from the moment you asked for it, including ones that never started. A weak link is the phone\'s own judgement of the connection.</string>
+    <string name="tv_time_title">📺 Time on TVs and cast devices</string>
+    <string name="tv_time_none">📭 No time on a TV or cast device recorded yet.</string>
+    <string name="tv_time_line">%1$s today · %2$s in 7 days</string>
+    <string name="tv_time_hint">A number only: there is no limit. Counted while this app could see the device playing, so time while the app was closed or you were away from home is not included.</string>
+</resources>

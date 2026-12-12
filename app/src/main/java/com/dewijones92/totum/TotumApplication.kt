@@ -149,6 +149,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
             container.statsLog,
             container.applicationScope
         ).start()
+        container.playStats.start()
     }
 
     private fun warmTheEngineSoon() {

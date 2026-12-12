@@ -87,6 +87,8 @@ fun StatsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier 
                     appLabel,
                 ),
             )
+            playQuality(current.playQuality)
+            targetTime(current.tvTime)
             sideQuests(current)
             item { Hint(R.string.stats_counting_note) }
         }

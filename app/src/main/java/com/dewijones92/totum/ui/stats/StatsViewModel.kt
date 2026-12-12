@@ -13,6 +13,7 @@ import com.dewijones92.totum.stats.AlarmTotals
 import com.dewijones92.totum.stats.Bar
 import com.dewijones92.totum.stats.BreakKind
 import com.dewijones92.totum.stats.BreakRecord
+import com.dewijones92.totum.stats.DayQuality
 import com.dewijones92.totum.stats.ExsurgeTotals
 import com.dewijones92.totum.stats.ListenTotals
 import com.dewijones92.totum.stats.NudgeTotals
@@ -21,6 +22,7 @@ import com.dewijones92.totum.stats.PhoneToday
 import com.dewijones92.totum.stats.PhoneTrend
 import com.dewijones92.totum.stats.StatEvent
 import com.dewijones92.totum.stats.Streaks
+import com.dewijones92.totum.stats.TargetMinutes
 import com.dewijones92.totum.stats.TopEntry
 import com.dewijones92.totum.stats.TopKind
 import com.dewijones92.totum.stats.UnlockNudgeTotals
@@ -37,8 +39,10 @@ import com.dewijones92.totum.stats.inBar
 import com.dewijones92.totum.stats.nudgeTotals
 import com.dewijones92.totum.stats.phoneToday
 import com.dewijones92.totum.stats.phoneTrend
+import com.dewijones92.totum.stats.playQuality
 import com.dewijones92.totum.stats.since
 import com.dewijones92.totum.stats.streaks
+import com.dewijones92.totum.stats.targetTime
 import com.dewijones92.totum.stats.top
 import com.dewijones92.totum.stats.totals
 import com.dewijones92.totum.stats.unlockNudgeTotals
@@ -83,6 +87,8 @@ class StatsViewModel(
         val alarms: AlarmTotals,
         val use: UseTotals,
         val phone: PhonePage,
+        val playQuality: List<DayQuality>,
+        val tvTime: List<TargetMinutes>,
     )
 
     data class PhonePage(
@@ -140,10 +146,14 @@ class StatsViewModel(
             alarms = alarmTotals(events, since),
             use = useTotals(events, since),
             phone = phonePage(at),
+            playQuality = playQuality(events, today(at), PLAY_QUALITY_DAYS, zone()),
+            tvTime = targetTime(events, today(at), zone()),
         ).also {
             Diag.log("stats", "showing $period: ${inPeriod.size} listen(s) of ${listens.size}, ${events.size} event(s)")
         }
     }
+
+    private fun today(at: Instant): LocalDate = at.atZone(zone()).toLocalDate()
 
     private fun phonePage(at: Instant): PhonePage {
         val screen = screenOnNow()
@@ -194,6 +204,7 @@ class StatsViewModel(
 
     companion object {
         private const val DEFAULT_TREND_DAYS = 7
+        private const val PLAY_QUALITY_DAYS = 7
 
         fun factory(container: AppContainer, appLabel: (String) -> String): ViewModelProvider.Factory =
             viewModelFactory {

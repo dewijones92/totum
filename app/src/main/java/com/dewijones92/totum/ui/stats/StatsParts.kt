@@ -18,10 +18,13 @@ import com.dewijones92.totum.stats.Period
 import com.dewijones92.totum.stats.TopKind
 
 @Composable
-internal fun StatCard(title: Int, content: @Composable () -> Unit) {
+internal fun StatCard(title: Int, content: @Composable () -> Unit) = StatCard(stringResource(title), content)
+
+@Composable
+internal fun StatCard(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
     }
