@@ -12,6 +12,34 @@ One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted 
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is
 still described in the code and in `offline-queue.md`.
 
+## Queue placement, 12 Dec 2026 (ADR 243)
+
+Dewi's morning workflow, four changes that share one idea: the person says where something goes in the queue.
+
+- **Put what's playing after this one.** A row's menu, on the phone's Queue tab, on a device's Queue page and in both players'
+  Up next, has "Put what's playing after this one" on every row that is not the playing one. The playing entry moves to
+  directly behind that row (a row above it takes it up, a row below takes it down), stays the playing entry and keeps its
+  position, so playback is untouched. A group the move splits keeps its entries and labels. A snackbar offers Undo. The rule is
+  `QueueSnapshot.placingCurrentAfter` (`:core:data`), applied by the phone (`PlaybackQueue.placeCurrentAfter`) and by a Pi
+  deck (`TargetAction.PLACE_CURRENT_AFTER`, anchor in `itemId`, the playing item the phone saw in `playingId`; stale means a
+  409 and nothing moves). Seen only in tests so far (no emulator for this pack).
+- **Play next moves what is already queued.** Play next on an item that is already in the queue (and not the playing one)
+  moves it into the Play next chain and says "moved up to play next, was #5, now #2", from every entry point (row menu, item
+  page, notification action, pin tile) and on a device. It used to toast "already queued" and offer Move up (the section
+  "Adding something already queued asks first" below still describes Add to queue, which keeps that offer).
+- **A row tap that plays a run asks.** The Videos / Audio list on the phone, a Jellyfin list, a local playlist's "play from
+  here", an Ask card's rows, the Downloads rows of a torrent group at home, a torrent search hit and an audiobook (Play or a
+  chapter) ask Now / After this one / End through the one chooser. Now does what the tap always did; After and End queue the
+  tapped row and the rest as one group. Single-item Play, a Jellyfin episode that plays its series and the Shorts reel's own
+  binding stay direct (ADR 108 exceptions).
+- **A device's Queue page opens on what is playing**, like the phone's, and its playing row wears the same "Now playing"
+  label with the equaliser and the progress bar. Switching the device chip jumps again.
+- Logged: `dewidebug current placed after`, `dewidebug put the playing item after`, `dewidebug play-next of <id>: already
+  queued, moved from #a to #b`, `dewidebug play-from-here <entry point>`, `dewidebug the jump on open for <queue> waits`.
+- Tests: `PlacingCurrentAfterTest`, `PlaceCurrentAfterOnThePhoneTest`, `PlayNextMovesWhatIsQueuedTest`, `PlayFromHereTest`,
+  `RemoteQueueOpensOnPlayingTest`, `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`; instrumented
+  `RemoteQueueTest` (opens on the playing row, the row menu sends `PLACE_CURRENT_AFTER`).
+
 ## Play next stacks (ADR 195)
 
 Dewi, 2026-11-27: Play next on A, then B, then C plays A, B, C (it used to play C, B, A). Play next puts the item
@@ -60,7 +88,8 @@ board … maybe ask me oh play now or after this"*. Every bulk play asks one que
   Subscriptions action, and pinned rows / tile menu for pins that play a run. **Radio, Mix and Discover stations ask too**
   (asked inside `MusicRadio`, before anything is fetched; Cancel starts nothing), and so do the Radio, Discover and Artist
   pins and the tile menu's radio and Discover actions. A station's top-ups keep appending to its run and never ask again.
-  **It does not ask** on a row tap, a single item, the buttons that already name their placement (Add to end, Queue all,
+  **From 2026-12-12 (ADR 243) a row tap that plays the rest of a list asks too** (see "Queue placement" above).
+  **It does not ask** on a single item, the buttons that already name their placement (Add to end, Queue all,
   Play next, Add to queue), resumes, the Shorts reel, Kid TV, home-screen shortcuts and the music-toggle pin.
 - **With nothing loaded, After and End start the run too** (queue empty, no player state, or the current item ended). One
   rule, `PlayPlacement.somethingLoaded` + `PlayPlacement.startsRun`, used by the phone and by a Pi deck. **A paused item is
@@ -128,6 +157,7 @@ Tap a row to jump to it: the cursor moves there and nothing is reordered. The ro
 |---|---|
 | **Play now, then back to what's playing** | The row takes the now-playing slot and starts; what was playing drops one place and is up next, resuming where it was. Offered on every row except the playing one, when something is playing or marked as playing |
 | Play next | Moves the row to just after the last item you put next, else just after the playing item ([ADR 195](../adr/0195-play-next-stacks-in-the-order-you-chose.md)) |
+| **Put what's playing after this one** | What is playing moves to directly behind this row and keeps playing, with Undo. Offered on every row except the playing one, on a device's page too ([ADR 243](../adr/0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md)) |
 | Remove from queue | Removes it, with Undo in a snackbar |
 | Move to top / Move to bottom | Reorders it |
 
@@ -364,7 +394,10 @@ Tests: `PlaybackQueueTest` (removing the playing entry) and `NotForMeRejecterTes
 
 ## Adding something already queued asks first (2026-11-06)
 
-`PlaybackQueue.enqueue` and `playNext` read the queue before changing it. An item already queued is **not** moved:
+**Amended 2026-12-12 (ADR 243): `playNext` no longer does this.** Play next on a queued item moves it into the Play next
+chain (and the notice says where it moved from and to); only `enqueue` (Add to queue) keeps the behaviour below.
+
+`PlaybackQueue.enqueue` and (until 2026-12-12) `playNext` read the queue before changing it. An item already queued is **not** moved:
 the queue leaves it where it is and emits `QueueNotice.AlreadyQueued` (position `#N`, whether it is playing or next).
 The one shared piece, `QueueNoticeToasts` (in the shell), turns that into "already queued at #N. Move it up?" on the
 shell snackbar with a **Move up** action (`PlaybackQueue.moveUp`: to play next, keeping the entry's group); "already

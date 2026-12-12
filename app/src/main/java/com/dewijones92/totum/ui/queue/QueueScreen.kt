@@ -223,6 +223,7 @@ private fun rememberQueueActions(
     val dragSession = rememberQueueDragSession()
     val context = LocalContext.current
     val onRemove = rememberQueueRemoveWithUndo(queue, rememberSnackbarOffers(snackbar, scope))
+    val onPlayingAfterThis = rememberPlayingAfterThisOnPhone(queue, rememberSnackbarOffers(snackbar, scope))
     val groupChoices by container.groupDownloads.choices.collectAsStateWithLifecycle()
     val homeAhead by container.homeAhead.keep.collectAsStateWithLifecycle()
     val liveRadio by container.musicRadio.liveGroupId.collectAsStateWithLifecycle()
@@ -231,6 +232,7 @@ private fun rememberQueueActions(
     return QueueActions(
         onPlay = queue::jumpTo,
         onPlayInstead = { entry -> scope.launch { queue.playInsteadOfCurrent(entry) } },
+        onPlayingAfterThis = onPlayingAfterThis,
         onRemove = onRemove,
         onRemoveGroup = queue::removeGroup,
         onMoveGroup = queue::moveGroup,
@@ -294,6 +296,7 @@ private fun rememberQueueActions(
 private data class QueueActions(
     val onPlay: (Int) -> Unit,
     val onPlayInstead: (QueueEntry) -> Unit,
+    val onPlayingAfterThis: (MediaItem) -> Unit,
     /** Removal hands over the entry, because the snackbar's Undo needs to put it back. */
     val onRemove: (QueueEntry) -> Unit,
     val onRemoveGroup: (String) -> Unit,
@@ -605,6 +608,8 @@ private fun QueueRowBody(
             onRemoveFromQueue = { actions.onRemove(entry) },
             onPlayInsteadOfCurrent = { actions.onPlayInstead(entry) }
                 .takeIf { nowPlaying.index >= 0 && index != nowPlaying.index },
+            onPlayingAfterThis = { actions.onPlayingAfterThis(media) }
+                .takeIf { nowPlaying.index >= 0 && index != nowPlaying.index },
             onAddToQueue = null,
             onDownloadVideo = { actions.onDownloadVideo(media) },
             onMoveToTop = { actions.onMove(index, 0) }.takeIf { index > 0 },
@@ -699,7 +704,7 @@ private fun EmptyQueue() = EmptyState(
  * rather than a list that happens to have one row highlighted.
  */
 @Composable
-private fun NowPlayingLabel(progressState: State<Float?>, isPlaying: Boolean) {
+internal fun NowPlayingLabel(progressState: State<Float?>, isPlaying: Boolean) {
     val progress = progressState.value
     Row(
         verticalAlignment = Alignment.CenterVertically,

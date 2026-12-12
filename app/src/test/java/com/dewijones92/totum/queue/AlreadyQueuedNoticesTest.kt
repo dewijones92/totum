@@ -95,7 +95,7 @@ class AlreadyQueuedNoticesTest {
     }
 
     @Test
-    fun `playing next what is already next says it is next and has nothing to move`() = runTest(dispatcher) {
+    fun `playing next what is already next keeps it there and says where it is`() = runTest(dispatcher) {
         val q = queue()
         q.playNow(podcast("a"))
         q.enqueue(podcast("b"))
@@ -103,12 +103,10 @@ class AlreadyQueuedNoticesTest {
         advanceUntilIdle()
         val heard = noticesOf(q)
 
-        assertFalse(q.playNext(podcast("b")))
+        assertTrue(q.playNext(podcast("b")))
 
-        val notice = heard.single() as QueueNotice.AlreadyQueued
-        assertTrue(notice.next)
-        assertFalse(notice.playing)
-        assertFalse(notice.canMoveUp)
+        val notice = heard.single() as QueueNotice.MovedNext
+        assertEquals(notice.from, notice.to)
         assertEquals(listOf("a", "b", "c"), q.ids())
     }
 

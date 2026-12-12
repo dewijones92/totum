@@ -31,7 +31,10 @@ import com.dewijones92.totum.downloads.home.HomePlay
 import com.dewijones92.totum.downloads.home.homePlayOf
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.queue.removeAll
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -72,6 +75,7 @@ class LibraryViewModel(
     private val operations: Operations? = null,
     private val deleting: (Int) -> String = { "$it" },
     private val homePlay: (PlayableItem) -> HomePlay? = { null },
+    private val placementChooser: PlacementChooser? = null,
 ) : TrackedViewModel("library") {
 
     /** A download with the space it actually occupies on disk. */
@@ -266,7 +270,12 @@ class LibraryViewModel(
             "${item.item.id.value}: played from home through its torrent's group \"${group.group.title}\" " +
                 "(${group.items.size} file(s) at home)",
         )
-        queue.playAll(group.items, group.group, startAt = group.startAt)
+        queue.playFromHere(
+            placementChooser,
+            "downloads row at home",
+            group.group.title,
+            RunFromRow(group.items, group.startAt, group.group),
+        )
     }
 
     fun delete(entry: Entry) {
@@ -314,6 +323,7 @@ class LibraryViewModel(
                             container.torrentsSeen?.records?.value.orEmpty().extraIds(),
                         )
                     },
+                    placementChooser = container.placementChooser,
                 )
             }
         }

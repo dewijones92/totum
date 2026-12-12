@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
@@ -287,8 +289,21 @@ class RemoteQueueTest {
     }
 
     @Test
+    fun theRemoteQueueOpensOnThePlayingRowAndSendsTheTargetNothing() {
+        val pi = show(longQueue(playingAt = FAR))
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        Thread.sleep(SETTLE_MS)
+        assertTrue("opening the queue sent ${pi.controls}", pi.controls.isEmpty())
+    }
+
+    @Test
     fun theTargetButtonScrollsTheRemoteQueueToThePlayingRowAndSendsTheTargetNothing() {
         val pi = show(longQueue(playingAt = FAR))
+        compose.waitForIdle()
+        compose.onNodeWithTag(REMOTE_LIST_TAG).performScrollToIndex(0)
+        compose.waitForIdle()
         compose.onAllNodesWithTag("$REMOTE_ROW_TAG-$FAR").assertCountEquals(0)
 
         compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
@@ -297,6 +312,30 @@ class RemoteQueueTest {
         compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
         Thread.sleep(SETTLE_MS)
         assertTrue("the jump button sent ${pi.controls}", pi.controls.isEmpty())
+    }
+
+    @Test
+    fun aRowMenuPutsWhatIsPlayingAfterThatRowAndTheDeviceIsToldWhichItemWasPlaying() {
+        val pi = show(tv)
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-1").performTouchInput { longClick() }
+        compose.onNodeWithText(text(R.string.queue_playing_after_this)).performClick()
+        compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
+
+        val sent = pi.controls.single()
+        assertEquals(TargetAction.PLACE_CURRENT_AFTER, sent.action)
+        assertEquals("b", sent.itemId)
+        assertEquals("a", sent.playingId)
+    }
+
+    @Test
+    fun thePlayingRowOffersNoPutWhatIsPlayingAfterThisOne() {
+        show(tv)
+        compose.onNodeWithTag("$REMOTE_ROW_TAG-0").performTouchInput { longClick() }
+
+        assertEquals(
+            0,
+            compose.onAllNodesWithText(text(R.string.queue_playing_after_this)).fetchSemanticsNodes().size,
+        )
     }
 
     @Test

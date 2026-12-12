@@ -1618,7 +1618,6 @@
     <string name="target_empty_headline">📭 Nothing queued on %1$s</string>
     <string name="target_empty_hint">Play, queue or shuffle something while looking at it and it plays there.</string>
     <string name="target_idle">📭 Nothing playing on %1$s</string>
-    <string name="target_row_playing">▶️ Playing now</string>
     <string name="target_loops">🔂 Loops</string>
     <string name="target_added_by">➕ Added by %1$s</string>
     <string name="target_keep_awake_kept">🟢 Kept awake, %1$s stays connected</string>

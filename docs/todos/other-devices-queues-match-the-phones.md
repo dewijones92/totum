@@ -4,7 +4,7 @@ kind: todo
 area: queue/casting
 priority: medium
 status: open 2026-12-03 (Dewi's request, 3 Dec 2026; for refining, not built; the 🎯 jump to what's playing is the one gap already closed)
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 📋 Other devices' queues match the phone's
@@ -23,6 +23,27 @@ Since 2026-12-11 the page's header also has a **Put in order** icon (`TargetActi
 [ADR 233](../adr/0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md)): the first order-changing
 action on a device's list, sharing `OrderPicks`, the bar and `QueueSnapshot.placingInOrder` with the phone. The table below still
 lists drag, move to top or bottom, shuffle, clear, sort, filter and select as gaps; none of them is covered by it.
+
+**Done 2026-12-12 (wave F pack F9, [ADR 243](../adr/0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md);
+Dewi: *"the target icon that skips to the current playing item within the queue, that's not within other queues and it should be"*):**
+the page now **opens on the playing row** like the phone's (`rememberJumpToPlayingRow`, `jumpWhenOpened = true`, keyed by the device and
+waiting until the device has a playing entry; the open ADR 108 difference below is closed), the playing row wears the phone's own
+`NowPlayingLabel` (equaliser, "Now playing", progress bar), and a row's menu and the device player's Up next offer "Put what's playing
+after this one" (`TargetAction.PLACE_CURRENT_AFTER`).
+
+### Every remaining remote-versus-phone difference (12 Dec 2026), and whether it can be unified
+
+| Surface | The difference | Unified here, or why not |
+|---|---|---|
+| Mini player vs the device strip | None in layout since [ADR 229](../adr/0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md): one mini player, tinted by `destinationFrame`. The `TargetStrip` under the page (power, switch off, volume, link, sleep) has controls a phone does not have | Not unifiable: a device capability the phone lacks. Not shown on the phone at all (not a disabled control), as ADR 229 records |
+| Full player | None: one player, the destination is a colour and a line (ADR 229). Up next rows now offer Put what's playing after this one on both | Done |
+| Up next row actions | The phone offers Play instead, Move to top and Move to bottom; a device offers Play next and Remove (and now Put what's playing after this one) | Needs `TargetAction.MOVE`; listed in the table below, not a layout difference |
+| Queue header | Phone: sort, filter, shuffle, collapse all, clear all, put in order, jump. Device: put in order, jump | Sort, shuffle, clear need new `TargetAction`s (table below). Filter and select are page-only but `RemoteQueue` is a second `LazyColumn` beside `PhoneQueue`, so they join the shared list pieces when that duplication is closed (found, not started: a refactor nobody asked for) |
+| Row menu | Phone adds Move to top/bottom, Play instead, Select; device has Play next, Remove, Put in order, Put what's playing after this one. Add to queue and Peek stay off by ADR 108's recorded reason | `MOVE` and Undo-on-remove need Pi actions |
+| Playing row | Was a plain "Playing now" text; now the phone's `NowPlayingLabel` | Done (one composable) |
+| Group header | Phone: a heading with a menu and collapse; device: a dot and a title | Follows `SHUFFLE`/`SORT` with a group id; collapse is page-only and waits with the shared list |
+| Opens on the playing row | Phone did, device did not | Done |
+| Notification and lock screen | The device is a second media session (ADR 188), mirroring the in-app player | Not re-checked in this pack; no change |
 
 ## What the phone's queue does and a Pi target's does not
 
@@ -44,7 +65,7 @@ control on the page.
 | **Select several** (bulk actions) | `QueueScreen.kt:215, 466-473` `rememberSelection` + `SelectableMediaList`, `queueBulkActions` at `QueueScreen.kt:516` | none; `TargetsRepository.kt:516` already removes a list of ids (`REMOVE` with `itemIds`), the only bulk action that exists | page-only selection, then `REMOVE` with `itemIds`, `MOVE` for several, `SHUFFLE` of the chosen |
 | **Undo on remove** | `QueueScreen.kt:211` `rememberQueueRemoveWithUndo` (`QueueUndo.kt:28`), a snackbar | `RemoteQueue.kt:423-425` removes at once with no Undo | the phone keeps the removed `TargetEntry` and re-adds it at its old index; needs `TargetAction.INSERT_AT`, or `MOVE` after a `playNextOn`-style add |
 | **Group header actions** (shuffle group, collapse, start again, sort group) | `QueueScreen.kt:180-189, 224-253` `QueueActions.forGroup`, `GroupHeadingRow` at `QueueScreen.kt:398` | `RemoteQueue.kt:131-147` draws a plain heading with a dot | follows from `SHUFFLE` and `SORT` taking a group id |
-| **Collapsed groups, the page opening on the playing item** | `QueueScreen.kt:136` (`rememberJumpToPlaying`, collapsed state) | opens on its card (ADR 108, "awaiting Dewi's word") | page-only; a decision for Dewi |
+| **Collapsed groups** (the page opening on the playing item is done, 2026-12-12) | `QueueScreen.kt:136` (`rememberJumpToPlaying`, collapsed state) | no collapse; opens on the playing row | page-only; waits with the shared list |
 
 ## ADR 108 exceptions to revisit
 
@@ -63,7 +84,7 @@ Each of these was recorded as a deliberate difference and would be revisited, or
   A replace is one new action; per-operation actions make the Pi the single brain for ordering but multiply `TargetAction`.
 - At the 5,857-item scale of the phone's own queue, does a Pi target ever hold that many? The page is a keyed `LazyColumn` (ADR 180), so the list
   is cheap, but a whole-queue replace at that size is a large POST.
-- Does a jump-on-open for the remote page (the open ADR 108 difference) belong with this item or stay a separate word from Dewi?
+- ~~Does a jump-on-open for the remote page belong with this item?~~ Dewi said yes on 2026-12-12 (ADR 243); done.
 - A browser target, a Jellyfin app target (ADR 187, films and episodes only) and a Chromecast all use the one deck; should every target kind
   get every action, or does a Jellyfin app, which is driven by item id, refuse some (ADR 108 would record that)?
 

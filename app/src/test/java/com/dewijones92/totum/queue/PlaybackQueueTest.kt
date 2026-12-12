@@ -209,22 +209,17 @@ class PlaybackQueueTest {
     }
 
     @Test
-    fun `play next on an already-queued item leaves it where it is and moving it up is a separate step`() =
+    fun `play next on an already-queued item moves it rather than leaving it or duplicating it`() =
         runTest(dispatcher) {
             val q = queue()
             q.enqueue(podcast("a"))
             q.enqueue(podcast("b"))
             q.enqueue(podcast("c"))
 
-            val added = q.playNext(podcast("c"))
+            val taken = q.playNext(podcast("c"))
             advanceUntilIdle()
 
-            assertEquals(false, added)
-            assertEquals(listOf("a", "b", "c"), q.state.value.entries.map { it.item.item.id.value })
-
-            q.moveUp(podcast("c"))
-            advanceUntilIdle()
-
+            assertEquals(true, taken)
             assertEquals(listOf("c", "a", "b"), q.state.value.entries.map { it.item.item.id.value })
         }
 

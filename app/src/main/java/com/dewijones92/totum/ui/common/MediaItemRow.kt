@@ -174,6 +174,8 @@ fun MediaItemRow(
         LocalStartDiscover.current?.takeIf { item.discoverSeed() != null }?.let { start -> { start(item) } },
     /** Queue-only: starts "put in order" with this row numbered 1. */
     onPutInOrderFromHere: (() -> Unit)? = null,
+    /** Queue-only: moves what is playing to just after this row. */
+    onPlayingAfterThis: (() -> Unit)? = null,
     /** Drawn over the artwork, for a state that belongs to the row (the queue's order number). */
     thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
@@ -192,7 +194,7 @@ fun MediaItemRow(
         onPlayInsteadOfCurrent, playNext, addToQueue, onAddToPlaylist, onRemoveFromPlaylist, onRemoveFromQueue,
         peek, onStartRadio, onStartDiscover,
         downloadVideo, sheetDownload, sheetDeleteDownload, onGoToSource, onSetPlayed, onMoveToTop, onMoveToBottom,
-        onPutInOrderFromHere,
+        onPutInOrderFromHere, onPlayingAfterThis,
     ).isNotEmpty()
     val id = item.id.value
     val face = item.rowFace()
@@ -245,6 +247,7 @@ fun MediaItemRow(
             onDismiss = { showSheet = false },
             extras = sheetExtrasFor(item, onStartRadio, onStartDiscover),
             onPutInOrderFromHere = onPutInOrderFromHere,
+            onPlayingAfterThis = onPlayingAfterThis,
         )
     }
 }

@@ -2,13 +2,14 @@
 title: Play next stacks in the order you chose it, behind the last play next
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 # 195. Play next stacks in the order you chose it, behind the last play next
 
 - Status: Accepted
 - Date: 2026-11-27
+- Amended 2026-12-12 by [ADR 243](0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md): a single Play next on an item that is already queued (not the playing one) now **moves** it into the chain on every entry point instead of offering Move up (Dewi's morning flow). Where this ADR says a single Play next leaves a queued item and offers Move up, read it as superseded.
 
 ## Context
 

@@ -41,6 +41,24 @@ class TargetDeckPlayNextStackTest {
     }
 
     @Test
+    fun `the morning, play next on q4 then q2 then q6 which are already queued, moves them in that order`() =
+        runBlocking {
+            val deck = deck()
+            deck.enqueue(
+                TargetQueueRequest(
+                    (listOf("p") + (1..6).map { "q$it" }).map { podcastItem(it) },
+                    QueueMode.REPLACE,
+                ),
+            )
+
+            deck.playNext("q4")
+            deck.playNext("q2")
+            deck.playNext("q6")
+
+            assertEquals(listOf("p", "q4", "q2", "q6", "q1", "q3", "q5"), deck.order())
+        }
+
+    @Test
     fun `a group sent as a play next stacks after the last one`() = runBlocking {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf("now", "x").map { podcastItem(it) }, QueueMode.REPLACE))

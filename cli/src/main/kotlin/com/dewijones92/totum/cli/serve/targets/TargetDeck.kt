@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.placingCurrentAfter
 import com.dewijones92.totum.data.queue.placingInOrder
 import com.dewijones92.totum.data.queue.placingRun
 import com.dewijones92.totum.data.queue.removingAll
@@ -586,6 +587,7 @@ internal class TargetDeck(
             TargetAction.CAPTIONS -> control.captions?.let(::changeCaptions)
             TargetAction.PLACE_IN_ORDER -> control.itemIds?.let(::placeInOrder)
             TargetAction.RESTORE_ORDER -> control.itemIds?.let(::restoreOrder)
+            TargetAction.PLACE_CURRENT_AFTER -> control.itemId?.let { placeCurrentAfter(it, control.playingId) }
         }
         save()
         return state()
@@ -1583,6 +1585,19 @@ internal class TargetDeck(
 
     private fun placeInOrder(ids: List<String>) {
         queue = queue.placingInOrder(ids.map(::MediaItemId), target.id).snapshot
+    }
+
+    private fun placeCurrentAfter(anchor: String, expectedPlaying: String?) {
+        val playingNow = queue.current?.itemId()
+        if (expectedPlaying != null && expectedPlaying != playingNow) {
+            Diag.warn(
+                "targets",
+                "${target.id}: put the playing item after $anchor refused: the phone saw $expectedPlaying " +
+                    "playing but ${playingNow ?: "nothing"} is; the phone's list is out of date",
+            )
+            throw StaleEdit(state())
+        }
+        queue = queue.placingCurrentAfter(MediaItemId(anchor), target.id).snapshot
     }
 
     private fun restoreOrder(ids: List<String>) {

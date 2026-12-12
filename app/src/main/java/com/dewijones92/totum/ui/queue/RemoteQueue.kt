@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,7 @@ import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.toQueueEntry
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.ui.common.EmptyState
@@ -73,6 +75,8 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     val listState = rememberLazyListState()
     val jump = rememberJumpToPlayingOnTarget(listState, state)
     val onOrderingDone = rememberRemoteOrderingDone(targets, picks, state, LocalSnackbarOffers.current)
+    val playingAfterThis = rememberPlayingAfterThisOnTarget(targets, LocalSnackbarOffers.current)
+    val afterThis = playingAfterThis.takeIf { showsJump }?.let { place -> { media: MediaItem -> place(state, media) } }
     LaunchedEffect(state.entries, picks.active) {
         if (picks.active) picks.retainOnly(state.entries.mapTo(HashSet()) { it.item.itemId })
     }
@@ -110,7 +114,9 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                         entry,
                         playing = playing,
                         deckPlaying = state.playing,
+                        progress = state.progressOrNull(),
                         picks = picks,
+                        onPlayingAfterThis = afterThis,
                     )
                 }
             }
@@ -161,19 +167,15 @@ private fun RemoteRow(
     entry: TargetEntry,
     playing: Boolean,
     deckPlaying: Boolean,
+    progress: Float?,
     picks: OrderPicks,
+    onPlayingAfterThis: ((MediaItem) -> Unit)?,
 ) {
     val playable = entry.toQueueEntry()?.item ?: return
     val numbering = picks.active
     val itemId = entry.item.itemId
     Column {
-        if (playing) {
-            Text(
-                stringResource(R.string.target_row_playing),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
+        if (playing) NowPlayingLabel(rememberUpdatedState(progress), deckPlaying)
         MediaItemRow(
             item = playable.item,
             subtitleLines = rowFacts(playable.item, playable.pillar) +
@@ -186,6 +188,7 @@ private fun RemoteRow(
             thumbnailOverlay = picks.numberOf(itemId)?.let { n -> { OrderBadge(n) } },
             onPutInOrderFromHere = { picks.begin(listOf(itemId), "the menu of row #$index") }
                 .takeUnless { numbering },
+            onPlayingAfterThis = onPlayingAfterThis?.takeUnless { playing }?.let { place -> { place(playable.item) } },
             onPlay = {
                 if (numbering) {
                     picks.toggle(itemId)

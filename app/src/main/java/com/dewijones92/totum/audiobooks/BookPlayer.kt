@@ -3,6 +3,7 @@ package com.dewijones92.totum.audiobooks
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.PreviewResult
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -15,13 +16,17 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.placeFromHere
 
 class BookPlayer(
     private val podcasts: PodcastRepository,
     private val queue: PlaybackQueue,
     private val states: suspend () -> Map<MediaItemId, PlayState>,
     private val operations: Operations? = null,
+    private val placementChooser: PlacementChooser? = null,
 ) {
 
     suspend fun chapters(book: MediaSource.PodcastFeed): List<MediaItem>? =
@@ -40,6 +45,12 @@ class BookPlayer(
         startAt: MediaItemId? = null,
     ): Boolean {
         var played = false
+        val entryPoint = if (startAt != null) "audiobook chapter" else "audiobook play"
+        val placement = if (placementChooser == null) {
+            PlayPlacement.NOW
+        } else {
+            placementChooser.pick(entryPoint, book.title) ?: return false
+        }
         operations.tracking("book:${book.id.value}", OperationKind.TASK, label) {
             val chapters = known ?: chapters(book) ?: return@tracking OperationEnd.Failed("the book would not load")
             if (chapters.isEmpty()) return@tracking OperationEnd.Nothing
@@ -54,10 +65,14 @@ class BookPlayer(
                     "${chapters.count { now[it.id]?.isPlayed == true }} finished, " +
                     "${chapters.count { now[it.id] is PlayState.InProgress }} started",
             )
-            queue.playAll(
-                chapters.map { PlayableItem(it, PlayHandle.Podcast()) },
-                QueueGroup(id = groupId(book), title = book.title),
-                startAt = start,
+            queue.placeFromHere(
+                placement,
+                RunFromRow(
+                    chapters.map { PlayableItem(it, PlayHandle.Podcast()) },
+                    start,
+                    QueueGroup(id = groupId(book), title = book.title),
+                ),
+                entryPoint,
             )
             played = true
             OperationEnd.Done(1)
