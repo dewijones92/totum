@@ -9,6 +9,8 @@ public val MediaItem.picture: Picture
         pillar == MediaKind.VIDEO || isJellyfin || opensExternally -> Picture.YES
         phoneMediaKind == PhoneMediaKind.VIDEO || phoneMediaKind == PhoneMediaKind.PHOTO -> Picture.YES
         phoneMediaKind == PhoneMediaKind.AUDIO -> Picture.NO
+        HomeFileIds.kindOf(id.value) == PhoneMediaKind.VIDEO -> Picture.YES
+        HomeFileIds.kindOf(id.value) == PhoneMediaKind.AUDIO -> Picture.NO
         else -> mediaUrl?.let(::pictureAt) ?: Picture.UNKNOWN
     }
 

@@ -43,6 +43,7 @@ internal class PhoneUploads(
         Diag.log(TAG, "\"$title\": sending ${formatBytes(size)} to the Pi (move=$move, limit=${limitBytes}B)")
         var stored = false
         var failure: String? = null
+        val startedAtMs = nowMs()
         try {
             operations.track(key, OperationKind.HOME_UPLOAD, title) { progress ->
                 notices.uploading(title, 0)
@@ -65,11 +66,11 @@ internal class PhoneUploads(
             throw cancelled
         }
         if (stored) {
-            Diag.log(TAG, "\"$title\": the Pi has it (${formatBytes(size)} sent)")
+            Diag.log(TAG, "\"$title\": the Pi has it (${formatBytes(size)} sent in ${nowMs() - startedAtMs}ms)")
             notices.ready(title)
             refresh("uploaded ${item.id.value}")
         } else {
-            Diag.warn(TAG, "\"$title\": not stored on the Pi: $failure")
+            Diag.warn(TAG, "\"$title\": not stored on the Pi after ${nowMs() - startedAtMs}ms: $failure")
             moves.refused(item)
             notices.refused(title, failure.orEmpty())
         }

@@ -27,12 +27,14 @@ import com.dewijones92.totum.data.inbox.InboxSend
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.domain.phoneFileForThePi
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.operations.Operations
@@ -572,6 +574,40 @@ class HomeDownloads(
             } else {
                 start(copy.playable, if (copy.audioOnly) DownloadChoice.Sound else DownloadChoice.Video(null))
             }
+        }
+    }
+
+    fun sendPhoneFile(item: PlayableItem) {
+        scope.launch {
+            val forThePi = item.phoneFileForThePi()
+                ?: return@launch Diag.warn(
+                    TAG,
+                    "${item.item.id.value}: not an audio or video file on this phone, so nothing to copy to the Pi",
+                )
+            val piId = forThePi.playable.item.id
+            val title = forThePi.playable.item.title
+            if (known.value[piId]?.state == HomeJobState.DONE) {
+                Diag.log(TAG, "\"$title\": the Pi already has this phone file (${piId.value}); not sent again")
+                notices.ready(title)
+                return@launch
+            }
+            val file = File(forThePi.phonePath).takeIf { it.isFile && it.canRead() }
+            if (file == null) {
+                Diag.warn(TAG, "\"$title\": the phone file is no longer there or cannot be read; nothing sent to the Pi")
+                notices.refused(title, "the file is no longer on this phone")
+                return@launch
+            }
+            Diag.log(
+                TAG,
+                "\"$title\": copying a phone ${if (forThePi.audioOnly) "audio" else "video"} file to the Pi as " +
+                    "${piId.value} (${file.length()}B, room on the Pi ${uploadLimitBytes}B); the phone keeps its file",
+            )
+            uploader.send(
+                DownloadedMedia(forThePi.playable, forThePi.phonePath, forThePi.audioOnly),
+                file,
+                move = false,
+                limitBytes = uploadLimitBytes,
+            )
         }
     }
 
