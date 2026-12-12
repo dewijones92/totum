@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.keepAsideUnreadable
 import com.dewijones92.totum.common.writeTextReplacing
 import com.dewijones92.totum.data.ask.AskJson
+import com.dewijones92.totum.data.inbox.InboxSend
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -31,6 +32,16 @@ public data class QueuedShare(
     override val title: String,
     override val queuedAtEpochMs: Long,
     val text: String,
+) : OutboxEntry
+
+@Serializable
+@SerialName("phone-send")
+public data class QueuedPhoneSend(
+    override val key: String,
+    override val title: String,
+    override val queuedAtEpochMs: Long,
+    val send: InboxSend,
+    val toLabel: String,
 ) : OutboxEntry
 
 @Serializable

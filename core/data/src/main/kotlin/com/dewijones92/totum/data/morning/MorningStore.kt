@@ -26,6 +26,7 @@ public data class MorningState(
     val inbox: List<InboxEntry> = emptyList(),
     val picked: Map<String, Long> = emptyMap(),
     val lastDigestAt: Long = 0,
+    val overnightSummaries: Boolean = false,
 )
 
 public interface MorningFile {
@@ -66,6 +67,9 @@ public class MorningStore(private val file: MorningFile, private val clock: () -
 
     public fun setForYou(on: Boolean): Unit = change("for you ${if (on) "on" else "off"}") { it.copy(forYou = on) }
 
+    public fun setOvernightSummaries(on: Boolean): Unit =
+        change("overnight summaries ${if (on) "on" else "off"}") { it.copy(overnightSummaries = on) }
+
     public fun addToInbox(entry: InboxEntry) {
         change("inbox + \"${entry.title}\" (${entry.group})") { state ->
             val fresh = state.inbox.filterNot { it.itemId == entry.itemId } + entry
@@ -101,7 +105,11 @@ public class MorningStore(private val file: MorningFile, private val clock: () -
         _state.update(edit)
         file.save(_state.value)
         val s = _state.value
-        Diag.log(TAG, "$why [digest=${s.digest} forYou=${s.forYou} inbox=${s.inbox.size} picked=${s.picked.size}]")
+        Diag.log(
+            TAG,
+            "$why [digest=${s.digest} forYou=${s.forYou} overnightSummaries=${s.overnightSummaries} " +
+                "inbox=${s.inbox.size} picked=${s.picked.size}]",
+        )
     }
 
     private companion object {

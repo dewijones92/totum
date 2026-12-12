@@ -22,6 +22,7 @@ internal class CallerTools(private val allowed: Map<String, Set<String>>) {
         const val DIGEST = "digest"
         const val TRANSCRIPT = "transcript"
         const val SPOILER = "spoiler"
+        const val PRESUMMARY = "presummary"
 
         val STANDARD = CallerTools(
             mapOf(
@@ -34,6 +35,7 @@ internal class CallerTools(private val allowed: Map<String, Set<String>>) {
                 DIGEST to emptySet(),
                 TRANSCRIPT to emptySet(),
                 SPOILER to emptySet(),
+                PRESUMMARY to emptySet(),
             ),
         )
 

@@ -86,9 +86,13 @@ internal object TranscriptPrompts {
         append(TranscriptText.fit(request.transcript))
     }
 
-    fun digestPrompt(request: TranscriptDigestRequest) = AiPrompt(
-        caller = CallerTools.TRANSCRIPT,
-        what = "tldr-and-chapters",
+    fun digestPrompt(
+        request: TranscriptDigestRequest,
+        caller: String = CallerTools.TRANSCRIPT,
+        what: String = "tldr-and-chapters",
+    ) = AiPrompt(
+        caller = caller,
+        what = what,
         system = DIGEST_SYSTEM,
         message = digestMessage(request),
         schema = DIGEST_SCHEMA,

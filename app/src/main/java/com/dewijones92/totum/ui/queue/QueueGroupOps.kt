@@ -24,6 +24,12 @@ internal fun shareGroup(actions: ItemActions, queue: PlaybackQueue, id: String) 
     actions.shareList(title, members.map { it.item.item })?.invoke()
 }
 
+internal fun sendGroupToPhone(actions: ItemActions, queue: PlaybackQueue, id: String) {
+    val members = queue.state.value.entries.filter { it.group?.id == id }
+    val title = members.firstOrNull()?.group?.title ?: id
+    actions.sendToPhone(title, members.map { it.item.item })?.invoke()
+}
+
 @Composable
 internal fun rememberStartGroupAgain(
     queue: PlaybackQueue,

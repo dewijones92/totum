@@ -7,9 +7,15 @@ import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ai.AiTasks
 import com.dewijones92.totum.data.ai.HttpAiJobs
 import com.dewijones92.totum.data.ask.AskOutcome
+import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.digest.DigestService
 import com.dewijones92.totum.data.digest.FileDigestStore
 import com.dewijones92.totum.data.digest.InMemoryDigestStore
+import com.dewijones92.totum.data.digest.PreSummariesApi
+import com.dewijones92.totum.data.digest.PreSummariesClient
+import com.dewijones92.totum.data.digest.PreSummaryRules
+import com.dewijones92.totum.data.digest.PreSummarySync
 import com.dewijones92.totum.data.morning.FileMorningFile
 import com.dewijones92.totum.data.morning.InMemoryMorningFile
 import com.dewijones92.totum.data.morning.MorningRun
@@ -20,7 +26,9 @@ import com.dewijones92.totum.data.spoiler.SpoilerAnswer
 import com.dewijones92.totum.data.spoiler.SpoilerRequest
 import com.dewijones92.totum.data.spoiler.SpoilerShield
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.notifications.HousekeepingNotifier
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
@@ -31,6 +39,7 @@ class AiFeatures(
     val digests: DigestService,
     val morningStore: MorningStore,
     val morningJob: MorningJob?,
+    val preSummaries: PreSummarySync? = null,
 ) {
     companion object {
         fun fake(scope: CoroutineScope): AiFeatures = AiFeatures(
@@ -54,6 +63,33 @@ internal fun homeAiJobs(c: AppContainer, client: OkHttpClient): HttpAiJobs? {
         c.appPreferences.settings.value.homeServerToken
     })
 }
+
+internal fun homePreSummaries(c: AppContainer, client: OkHttpClient): PreSummariesApi? {
+    val base = c.appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() } ?: return null
+    return PreSummariesClient(client, "https://${HomeServerHosts.app(base)}/fetch") {
+        c.appPreferences.settings.value.homeServerToken
+    }
+}
+
+internal suspend fun overnightCandidates(c: AppContainer): List<BackupItem> {
+    val snapshot = c.queueStore.load()
+    val queued = snapshot.entries.asSequence().drop(maxOf(snapshot.place, 0)).map { it.item }
+        .filter { it.item.isLongEnough() }.take(PreSummaryRules.MAX_CANDIDATES)
+    val long = c.longOnes?.state?.value?.items.orEmpty().asSequence().mapNotNull { it.toPlayableOrNull() }
+        .filter { it.item.isLongEnough() }.take(PreSummaryRules.MAX_CANDIDATES)
+    val chosen = (queued + long).distinctBy { it.item.id }.take(
+        PreSummaryRules.MAX_CANDIDATES
+    ).map { it.toBackup() }.toList()
+    Diag.log(
+        "digest",
+        "overnight candidates: ${snapshot.entries.size} queued item(s) scanned from place ${snapshot.place}, " +
+            "${c.longOnes?.state?.value?.items?.size ?: 0} Long ones; ${chosen.size} long enough and chosen",
+    )
+    return chosen
+}
+
+private fun MediaItem.isLongEnough(): Boolean =
+    (duration?.inWholeSeconds ?: 0L) >= PreSummaryRules.LONG_SECONDS
 
 internal fun aiFeaturesOf(
     c: AppContainer,
@@ -93,5 +129,17 @@ internal fun aiFeaturesOf(
         replaceForYou = { items -> replaceForYou(c, forYouName, items) },
         titleOf = { entry -> if (entry.shielded) spoilers.safeTitleOf(entry.itemId) else entry.title },
     )
-    return AiFeatures(spoilers, digests, morningStore, MorningJob(context, run, HousekeepingNotifier(context)))
+    val preSummaries = PreSummarySync(
+        api = { homePreSummaries(c, client) },
+        digests = digests,
+        enabled = { morningStore.state.value.overnightSummaries },
+        candidates = { overnightCandidates(c) },
+    )
+    return AiFeatures(
+        spoilers,
+        digests,
+        morningStore,
+        MorningJob(context, run, HousekeepingNotifier(context)),
+        preSummaries,
+    )
 }

@@ -27,6 +27,7 @@ import com.dewijones92.totum.cast.SharedPrefsAirPlayCredentialStore
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.HomeServerAuth
+import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.SubtitleTrack
@@ -79,6 +80,11 @@ import com.dewijones92.totum.data.home.TargetsClient
 import com.dewijones92.totum.data.home.seriesRunOf
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
+import com.dewijones92.totum.data.inbox.FileNewFromPhones
+import com.dewijones92.totum.data.inbox.NewFromPhones
+import com.dewijones92.totum.data.inbox.PhoneInboxApi
+import com.dewijones92.totum.data.inbox.PhoneInboxClient
+import com.dewijones92.totum.data.inbox.PhoneInboxSync
 import com.dewijones92.totum.data.moments.FileMomentStore
 import com.dewijones92.totum.data.moments.Moments
 import com.dewijones92.totum.data.net.HttpTextFetcher
@@ -226,6 +232,7 @@ import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
 import com.dewijones92.totum.importexport.SubscriptionImporter
+import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
 import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
@@ -421,6 +428,7 @@ import com.dewijones92.totum.video.EmbeddedPlayer
 import com.dewijones92.totum.video.FileLiveStatesStore
 import com.dewijones92.totum.video.FileLookupStore
 import com.dewijones92.totum.video.InnerTubePlayerStreams
+import com.dewijones92.totum.video.JellyfinResumeStore
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
 import com.dewijones92.totum.video.PictureStallStepper
@@ -556,6 +564,7 @@ interface AppContainer {
     val treat: Treat? get() = null
     val tripMode: TripMode? get() = null
     val longOnes: LongOnes? get() = null
+    val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
     val placementChooser: PlacementChooser
@@ -947,8 +956,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    private val accountProgressStore: AccountPlaybackProgressStore by lazy {
-        AccountPlaybackProgressStore(playbackProgressStore, accountResumePositions, playedByHand)
+    private val accountProgressStore: PlaybackProgressStore by lazy {
+        JellyfinResumeStore(
+            inner = AccountPlaybackProgressStore(playbackProgressStore, accountResumePositions, playedByHand),
+            api = { jellyfin },
+            offline = ::isOffline,
+            scope = applicationScope,
+        )
     }
 
     private val playedByHand: PlayedByHandReporter by lazy {
@@ -1164,6 +1178,32 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         }
     }
 
+    private fun phoneInboxApi(): PhoneInboxApi? =
+        appPreferences.settings.value.homeServerBase.takeIf { it.isNotBlank() }?.let { base ->
+            PhoneInboxClient(
+                httpClient,
+                "https://${HomeServerHosts.app(base)}/fetch",
+                { appPreferences.settings.value.homeServerToken },
+            )
+        }
+
+    override val phoneInbox: PhoneInboxHub by lazy {
+        val received = NewFromPhones(FileNewFromPhones(File(context.filesDir, "home/new-from-phones.json")))
+        val notices = HomeNotifications(context)
+        PhoneInboxHub(
+            received = received,
+            sync = PhoneInboxSync(
+                api = ::phoneInboxApi,
+                me = { requesterIdentity.requester() },
+                received = received,
+                announce = notices::receivedFromPhone,
+            ),
+            home = { homeDownloads },
+            me = { requesterIdentity.requester() },
+            operations = operations,
+        )
+    }
+
     override val phoneMedia: PhoneMediaServices by lazy {
         PhoneMediaServices.build(
             context,
@@ -1215,8 +1255,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 io = Dispatchers.IO,
                 outbox = FileOutbox(File(context.filesDir, "home/send-home-outbox.json")),
             ),
+            phoneVersion = BuildConfig.VERSION_NAME,
         ).also {
             it.shareSender = { text -> sendHome().send(text) }
+            it.phoneInbox = phoneInboxApi()
             it.watch()
         }
     }

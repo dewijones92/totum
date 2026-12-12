@@ -23,6 +23,7 @@ import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.QueuedJob
+import com.dewijones92.totum.data.home.QueuedPhoneSend
 import com.dewijones92.totum.data.home.QueuedShare
 import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.home.retrying
@@ -86,12 +87,21 @@ private fun OutboxRow(entry: OutboxEntry, home: HomeSection) {
     val title = when (entry) {
         is QueuedJob -> LocalItemShield.current.titleOf(entry.request.item)
         is QueuedShare -> entry.title
+        is QueuedPhoneSend -> entry.title
     }
     val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     Column(modifier.testTag("$HOME_WAITING_TAG-${entry.key}")) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(
-            stringResource(R.string.home_outbox_state, context.agoText(entry.queuedAtEpochMs, now)),
+            if (entry is QueuedPhoneSend) {
+                stringResource(
+                    R.string.home_outbox_phone_state,
+                    entry.toLabel,
+                    context.agoText(entry.queuedAtEpochMs, now)
+                )
+            } else {
+                stringResource(R.string.home_outbox_state, context.agoText(entry.queuedAtEpochMs, now))
+            },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )

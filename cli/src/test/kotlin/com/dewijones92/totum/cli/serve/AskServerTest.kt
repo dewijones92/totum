@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.data.ask.AskAnswer
 import com.dewijones92.totum.data.ask.AskJob
 import com.dewijones92.totum.data.ask.AskJson
@@ -14,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -96,5 +99,13 @@ class AskServerTest {
         assertEquals(404, call("GET", "/job/nope").first)
         assertEquals(404, call("DELETE", "/ask").first)
         assertEquals(200, call("GET", "/health").first)
+    }
+
+    @Test
+    fun `health says which release the Pi runs`() {
+        val (code, text) = call("GET", "/health")
+        assertEquals(200, code)
+        val said = AskJson.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.content
+        assertEquals(BuildInfo.VERSION, said)
     }
 }

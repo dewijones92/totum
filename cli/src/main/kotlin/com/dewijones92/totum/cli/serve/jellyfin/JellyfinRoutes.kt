@@ -6,20 +6,57 @@ import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
 import com.dewijones92.totum.data.jellyfin.JellyfinListing
+import com.dewijones92.totum.data.jellyfin.JellyfinProgress
+import com.dewijones92.totum.data.jellyfin.JellyfinProgressList
 import com.dewijones92.totum.data.targets.TargetsJson
 import com.sun.net.httpserver.HttpExchange
 import kotlinx.serialization.builtins.serializer
 
-internal class JellyfinRoutes(private val browse: JellyfinBrowse) : Routes {
+internal class JellyfinRoutes(
+    private val browse: JellyfinBrowse,
+    private val progress: JellyfinProgressSync? = null,
+) : Routes {
 
-    override fun handles(path: String): Boolean = path == BROWSE || path.startsWith(STREAM) || path.startsWith(IMAGE)
+    override fun handles(path: String): Boolean =
+        path == BROWSE || path == PROGRESS || path.startsWith(STREAM) || path.startsWith(IMAGE)
 
     override fun handle(exchange: HttpExchange, method: String, path: String) {
         when {
+            path == PROGRESS -> progress(exchange, method)
             method != "GET" && method != "HEAD" -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
             path == BROWSE -> browse(exchange)
             path.startsWith(IMAGE) -> image(exchange, method, path)
             else -> stream(exchange, method, path)
+        }
+    }
+
+    private fun progress(exchange: HttpExchange, method: String) {
+        val sync = progress
+        if (sync == null || sync.userId() == null) {
+            Diag.log("jellyfin", "$method /jellyfin/progress: no Jellyfin user to sync with")
+            return exchange.reply(
+                UNAVAILABLE,
+                """{"error":"ℹ️ no Jellyfin user is set up for progress on the home server"}""",
+            )
+        }
+        when (method) {
+            "GET" -> {
+                val ids = exchange.query("ids").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                val rows = sync.read(ids)
+                    ?: return exchange.reply(BAD_GATEWAY, """{"error":"❌ Jellyfin did not answer"}""")
+                val body = TargetsJson.encodeToString(JellyfinProgressList.serializer(), JellyfinProgressList(rows))
+                exchange.reply(OK, body)
+            }
+            "POST" -> {
+                val text = exchange.requestBody.bufferedReader().readText()
+                val sent = runCatching { TargetsJson.decodeFromString(JellyfinProgress.serializer(), text) }.getOrNull()
+                    ?.takeIf { JELLYFIN_ID.matches(it.id) }
+                    ?: return exchange.reply(BAD_REQUEST, """{"error":"❌ not a Jellyfin position"}""")
+                val now = sync.write(sent)
+                    ?: return exchange.reply(BAD_GATEWAY, """{"error":"❌ Jellyfin did not take the position"}""")
+                exchange.reply(OK, TargetsJson.encodeToString(JellyfinProgress.serializer(), now))
+            }
+            else -> exchange.reply(NOT_FOUND, """{"error":"no such route"}""")
         }
     }
 
@@ -107,6 +144,8 @@ internal class JellyfinRoutes(private val browse: JellyfinBrowse) : Routes {
         const val BROWSE = "/jellyfin/browse"
         const val STREAM = "/jellyfin/stream/"
         const val IMAGE = "/jellyfin/image/"
+        const val PROGRESS = "/jellyfin/progress"
+        const val UNAVAILABLE = 503
         const val OK = 200
         const val PARTIAL = 206
         const val BAD_REQUEST = 400
@@ -123,7 +162,8 @@ internal class JellyfinRoutes(private val browse: JellyfinBrowse) : Routes {
 
 internal class JellyfinNotSetUp : Routes {
     override fun handles(path: String): Boolean =
-        path == "/jellyfin/browse" || path.startsWith("/jellyfin/stream/") || path.startsWith("/jellyfin/image/")
+        path == "/jellyfin/browse" || path == "/jellyfin/progress" ||
+            path.startsWith("/jellyfin/stream/") || path.startsWith("/jellyfin/image/")
 
     override fun handle(exchange: HttpExchange, method: String, path: String) {
         Diag.log("jellyfin", "$method $path: Jellyfin is not configured on this home server")

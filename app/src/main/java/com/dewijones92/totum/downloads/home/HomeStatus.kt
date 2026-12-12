@@ -4,22 +4,25 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobs
 import com.dewijones92.totum.data.home.HomeProblem
+import com.dewijones92.totum.data.home.PiVersionCheck
+import com.dewijones92.totum.data.home.PiVersionVerdict
 import com.dewijones92.totum.domain.StorageUsage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal class HomeStatus(private val notices: HomeNotices) {
+internal class HomeStatus(private val notices: HomeNotices, private val phoneVersion: String? = null) {
     private val trouble = MutableStateFlow<List<HomeProblem>>(emptyList())
     val problems: StateFlow<List<HomeProblem>> = trouble.asStateFlow()
     private val space = MutableStateFlow<StorageUsage?>(null)
     val storage: StateFlow<StorageUsage?> = space.asStateFlow()
     private var read = false
+    private var lastVersionReason: String? = null
 
     fun read(answer: HomeJobs) {
         val done = answer.jobs.filter { it.state == HomeJobState.DONE }
         space.value = StorageUsage(done.size, done.sumOf { it.bytes }, answer.freeBytes)
-        val now = answer.problems
+        val now = answer.problems + versionProblem(answer.piVersion)
         val before = trouble.value.map { it.key }.toSet()
         trouble.value = now
         if (now.map { it.key }.toSet() != before) {
@@ -27,5 +30,18 @@ internal class HomeStatus(private val notices: HomeNotices) {
         }
         if (read) now.filter { it.key !in before }.forEach { notices.problem(it.key, it.text) }
         read = true
+    }
+
+    private fun versionProblem(piVersion: String?): List<HomeProblem> {
+        val verdict = PiVersionCheck.judge(phoneVersion, piVersion)
+        if (verdict.reason != lastVersionReason) {
+            Diag.log(
+                "home",
+                "Pi version check: phone=$phoneVersion pi=$piVersion -> " +
+                    "${if (verdict is PiVersionVerdict.Apart) "banner" else "no banner"} (${verdict.reason})",
+            )
+            lastVersionReason = verdict.reason
+        }
+        return listOfNotNull((verdict as? PiVersionVerdict.Apart)?.problem)
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -213,6 +214,8 @@ private fun ShareSheetActions(item: MediaItem?, onShareList: (() -> Unit)?, onDi
     val copyLink = remember(item?.id, actions) { item?.let(actions::copyLink) }
     SheetAction(share, Icons.Outlined.Share, R.string.share_item, onDismiss)
     SheetAction(copyLink, Icons.Outlined.Link, R.string.copy_link, onDismiss)
+    val sendToPhone = remember(item?.id, actions) { item?.let { actions.sendToPhone(it.title, listOf(it)) } }
+    SheetAction(sendToPhone, Icons.Outlined.PhoneAndroid, R.string.send_to_phone, onDismiss)
 }
 
 @Composable

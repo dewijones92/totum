@@ -23,6 +23,7 @@ import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
 import com.dewijones92.totum.ui.common.LockedDownloadAsk
 import com.dewijones92.totum.ui.common.PlacementChoiceAsk
+import com.dewijones92.totum.ui.inbox.PhoneSendAsk
 import com.dewijones92.totum.ui.playlist.PlaylistScreen
 import com.dewijones92.totum.ui.podcasts.PodcastFeedScreen
 
@@ -40,6 +41,7 @@ internal fun ShellOverlays(
     DeletedDownloadsUndo(container.pendingDownloadDeletes)
     DownloadChoiceAsk(container.downloadChooser)
     PlacementChoiceAsk(container.placementChooser)
+    PhoneSendAsk(container)
     val subscribedChannels by container.accountSubscriptions.channels.collectAsStateWithLifecycle()
     ChannelChoiceAsk(
         container.channelChooser,

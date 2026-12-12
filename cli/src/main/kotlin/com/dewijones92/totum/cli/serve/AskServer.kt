@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve
 
+import com.dewijones92.totum.cli.BuildInfo
 import com.dewijones92.totum.cli.Command
 import com.dewijones92.totum.cli.serve.ai.AiServer
 import com.dewijones92.totum.cli.serve.ai.ClaudeCodeCompleter
@@ -24,9 +25,6 @@ import com.dewijones92.totum.cli.serve.filing.LibraryFiler
 import com.dewijones92.totum.cli.serve.filing.MkvRemux
 import com.dewijones92.totum.cli.serve.filing.Shelf
 import com.dewijones92.totum.cli.serve.filing.SidecarMaker
-import com.dewijones92.totum.cli.serve.jellyfin.JellyfinBrowse
-import com.dewijones92.totum.cli.serve.jellyfin.JellyfinNotSetUp
-import com.dewijones92.totum.cli.serve.jellyfin.JellyfinRoutes
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinClientsFrom
 import com.dewijones92.totum.cli.serve.jellyfin.jellyfinSubtitleLookup
 import com.dewijones92.totum.cli.serve.speakers.KeepAwakeSettings
@@ -38,6 +36,7 @@ import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetRoutes
 import com.dewijones92.totum.cli.serve.targets.TargetStreams
 import com.dewijones92.totum.cli.serve.targets.YouTubeProgress
+import com.dewijones92.totum.cli.serve.tasks.aiCompleterFromEnv
 import com.dewijones92.totum.cli.serve.tasks.aiTaskRoutesFrom
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskAnswer
@@ -120,6 +119,7 @@ internal class AskServer(
         val homeJobs = home?.let { runBlocking { it.jobs() } }
         return buildJsonObject {
             put("ok", true)
+            put("version", BuildInfo.VERSION)
             put("jobs", board.size)
             youTube?.let { put("youTube", youTubeState(it)) }
             homeJobs?.let { h ->
@@ -308,12 +308,15 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val states = AskStates().also { sweepEvery(it) }
     val browserAddress = browserAddressOf(System.getenv("TOTUM_CAST_BASE")).takeIf { browserPage }
     val targetRoutes = TargetRoutes(targets, browserAddress = { browserAddress }, acceptHanded = home::acceptHanded)
+    val completer = aiCompleterFromEnv()
     val routes = listOfNotNull(
         targetRoutes,
+        overnightDigestsFrom(home, completer),
+        PhoneInboxRoutes(PhoneInboxStore(File(home.dataDir, "phone-inbox/inbox.json"))),
         castOutFromEnv(this, streams, jellyfin, home::fileOf),
-        jellyfin?.let { JellyfinRoutes(JellyfinBrowse(it)) } ?: JellyfinNotSetUp(),
+        jellyfinRoutesFrom(jellyfin),
         AskStateRoutes(states),
-    ) + aiTaskRoutesFrom(this)
+    ) + aiTaskRoutesFrom(this, completer)
     val server =
         AskServer(brain, this, HomeRoutes(home), routes, ask = RoutedAsk(brain, states)::answer, youTube = polite)
     server.start(port)

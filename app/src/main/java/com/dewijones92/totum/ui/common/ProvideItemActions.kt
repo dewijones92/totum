@@ -286,6 +286,13 @@ private class ContainerItemActions(
         }
     }
 
+    override fun sendToPhone(title: String, items: List<MediaItem>): (() -> Unit)? {
+        val hub = container.phoneInbox ?: return null
+        val sendable = items.mapNotNull { it.toPlayableOrNull() }
+        if (sendable.isEmpty()) return null
+        return { hub.ask(title, sendable) }
+    }
+
     override fun watch(item: MediaItem) {
         rows.switchMode(item, toAudio = false, audioOnMessage = "", videoOnMessage = "", from = "player")
     }

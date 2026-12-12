@@ -20,6 +20,7 @@ internal fun featureDiagnostics(
 ): Map<String, String> = buildMap {
     put("morning.digestOn", morning.digest.toString())
     put("morning.forYouOn", morning.forYou.toString())
+    put("morning.overnightSummariesOn", morning.overnightSummaries.toString())
     put("morning.inbox", morning.inbox.size.toString())
     put("morning.inboxGroups", morning.inbox.map { it.group }.distinct().joinToString().ifEmpty { "none" })
     put("morning.lastDigestAtMs", morning.lastDigestAt.toString())
