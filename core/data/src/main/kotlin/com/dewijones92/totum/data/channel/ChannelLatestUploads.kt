@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.channel
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.domain.MediaItem
@@ -78,7 +79,7 @@ public class ChannelLatestUploads(
             return ChannelCheckSummary.AlreadyRunning
         }
         try {
-            return check(channelIds.distinct(), force)
+            return withContext(PoliteGate.background()) { check(channelIds.distinct(), force) }
         } finally {
             _progress.value = null
             running.unlock()
