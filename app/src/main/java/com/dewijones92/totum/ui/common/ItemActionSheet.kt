@@ -55,6 +55,7 @@ internal fun ItemActionSheet(
         sourcePillar = pillar,
         onMoveToTop = queued?.onMoveToTop,
         onMoveToBottom = queued?.onMoveToBottom,
+        onPlayingAfterThis = queued?.onPlayingAfterThis,
         onSetPlayed = { played -> actions.setPlayed(item.id, played) },
         played = playStateOf(item.id).isPlayed,
         onDismiss = onDismiss,
@@ -73,6 +74,7 @@ internal class QueuedRowActions(
     val onMoveToTop: (() -> Unit)?,
     val onMoveToBottom: (() -> Unit)?,
     val onPlayInstead: (() -> Unit)? = null,
+    val onPlayingAfterThis: (() -> Unit)? = null,
 )
 
 private fun DownloadState.mayStillGetThePicture(): Boolean = (this as? DownloadState.Downloaded)?.audioOnly != false

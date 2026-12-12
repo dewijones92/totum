@@ -24,10 +24,18 @@ internal fun remotePlayingSpot(entries: List<TargetEntry>, at: Int): PlayingSpot
 
 internal fun remoteQueueShowsJump(state: TargetState): Boolean = state.at in state.entries.indices
 
+internal fun TargetState.progressOrNull(): Float? =
+    durationMs?.takeIf { it > 0 }?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) }
+
 @Composable
 internal fun rememberJumpToPlayingOnTarget(listState: LazyListState, state: TargetState): () -> Unit {
     val latest by rememberUpdatedState(state)
-    return rememberJumpToPlayingRow(listState, "target ${state.target.id}", jumpWhenOpened = false) {
+    return rememberJumpToPlayingRow(
+        listState,
+        "target ${state.target.id}",
+        jumpWhenOpened = true,
+        ready = remoteQueueShowsJump(state),
+    ) {
         val now = latest
         Diag.log(
             "queue",

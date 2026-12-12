@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.outlined.AddToHomeScreen
@@ -103,6 +104,7 @@ internal fun ActionSheet(
     onDismiss: () -> Unit,
     extras: SheetExtras = SheetExtras(),
     onPutInOrderFromHere: (() -> Unit)? = null,
+    onPlayingAfterThis: (() -> Unit)? = null,
 ) {
     val pins = LocalPins.current
     ModalBottomSheet(
@@ -165,7 +167,7 @@ internal fun ActionSheet(
                 if (audioMode) R.string.play_with_video else R.string.play_audio_only,
                 onDismiss,
             )
-            QueueOrderSheetActions(onMoveToTop, onMoveToBottom, onPutInOrderFromHere, onDismiss)
+            QueueOrderSheetActions(onMoveToTop, onMoveToBottom, onPutInOrderFromHere, onPlayingAfterThis, onDismiss)
             SheetAction(
                 onGoToSource,
                 if (extras.music) Icons.Outlined.Person else pillarIcon(sourcePillar),
@@ -195,10 +197,12 @@ private fun QueueOrderSheetActions(
     onMoveToTop: (() -> Unit)?,
     onMoveToBottom: (() -> Unit)?,
     onPutInOrderFromHere: (() -> Unit)?,
+    onPlayingAfterThis: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     SheetAction(onMoveToTop, Icons.Filled.VerticalAlignTop, R.string.queue_move_to_top, onDismiss)
     SheetAction(onMoveToBottom, Icons.Filled.VerticalAlignBottom, R.string.queue_move_to_bottom, onDismiss)
+    SheetAction(onPlayingAfterThis, Icons.Filled.SwapVert, R.string.queue_playing_after_this, onDismiss)
     SheetAction(onPutInOrderFromHere, Icons.Filled.FormatListNumbered, R.string.queue_put_in_order_from_here, onDismiss)
 }
 

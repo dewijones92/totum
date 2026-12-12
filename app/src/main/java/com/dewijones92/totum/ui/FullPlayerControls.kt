@@ -18,6 +18,7 @@ import com.dewijones92.totum.ui.player.PlayerActions
 import com.dewijones92.totum.ui.player.QualityControl
 import com.dewijones92.totum.ui.player.QueueControls
 import com.dewijones92.totum.ui.player.WatchViewModel
+import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnPhone
 import com.dewijones92.totum.ui.queue.rememberQueueRemoveWithUndo
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 internal fun upNextControls(queue: PlaybackQueue, upNext: List<QueueEntry>): QueueControls {
     val removeWithUndo = rememberQueueRemoveWithUndo(queue, LocalSnackbarOffers.current)
     val scope = rememberCoroutineScope()
+    val playingAfterThis = rememberPlayingAfterThisOnPhone(queue, LocalSnackbarOffers.current)
     val skips by remember(queue) { queue.watchUpNextSkips() }.collectAsStateWithLifecycle(emptyMap())
     val indexNow = { entry: QueueEntry ->
         queue.state.value.entries.indexOfFirst { it.item.item.id == entry.item.item.id }.takeIf { it >= 0 }
@@ -41,6 +43,7 @@ internal fun upNextControls(queue: PlaybackQueue, upNext: List<QueueEntry>): Que
         onPlayInstead = { i ->
             upNext.getOrNull(i)?.let { entry -> scope.launch { queue.playInsteadOfCurrent(entry) } }
         },
+        onPlayingAfterThis = { i -> upNext.getOrNull(i)?.item?.item?.let(playingAfterThis) },
         skips = skips,
         onMoveToEdge = { i, top ->
             upNext.getOrNull(i)?.let(indexNow)?.let { from ->

@@ -467,6 +467,7 @@ data class QueueControls(
     val onRemove: (Int) -> Unit,
     val onMoveToEdge: ((Int, Boolean) -> Unit)? = null,
     val onPlayInstead: ((Int) -> Unit)? = null,
+    val onPlayingAfterThis: ((Int) -> Unit)? = null,
     val skips: Map<MediaItemId, SkipWhy> = emptyMap(),
 ) {
     companion object {

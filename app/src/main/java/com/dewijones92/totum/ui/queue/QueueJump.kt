@@ -98,6 +98,7 @@ internal fun rememberJumpToPlayingRow(
     listState: LazyListState,
     queue: String,
     jumpWhenOpened: Boolean,
+    ready: Boolean = true,
     locate: () -> PlayingSpot?,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
@@ -115,7 +116,11 @@ internal fun rememberJumpToPlayingRow(
         }
     }
     if (jumpWhenOpened) {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(queue, ready) {
+            if (!ready) {
+                Diag.log("queue", "dewidebug the jump on open for $queue waits: no playing entry is known yet")
+                return@LaunchedEffect
+            }
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
             go("the queue opened", onlyIfHidden = true)
         }
