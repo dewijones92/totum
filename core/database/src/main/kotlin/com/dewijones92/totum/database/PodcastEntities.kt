@@ -26,6 +26,12 @@ public data class FeedEntity(
     val subscribedAtEpochMs: Long,
     val origin: String = "manual",
     val artworkUrl: String? = null,
+    /** The `ETag` the server gave the feed document at its last full read; sent back as `If-None-Match`. */
+    val etag: String? = null,
+    /** The `Last-Modified` it gave then; sent back as `If-Modified-Since`. */
+    val lastModified: String? = null,
+    /** Which parser generation read it (`DefaultPodcastRepository.PARSE_GENERATION`); an older one is re-read. */
+    val syncGeneration: Int? = null,
 )
 
 /**
@@ -119,4 +125,6 @@ public data class EpisodeEntity(
     /** Chapters as a compact JSON array `[{"s":startMs,"t":title}]`; null/absent if none. */
     val chapters: String? = null,
     val availableUntilEpochMs: Long? = null,
+    /** The remote chapters file [chapters] was read from; refetched only if the feed names another. */
+    val chaptersUrl: String? = null,
 )

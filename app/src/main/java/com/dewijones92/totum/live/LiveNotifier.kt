@@ -13,6 +13,9 @@ import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
+import com.dewijones92.totum.notifications.post
 
 interface LiveNotices {
     fun isLive(videoId: String, title: String, watchUrl: HttpUrl): Boolean
@@ -56,7 +59,7 @@ class LiveNotifier(private val context: Context) : LiveNotices {
                     .setDescription(context.getString(R.string.live_channel_description))
                     .build(),
             )
-            manager.notify(videoId, NOTIFICATION_ID, notification)
+            manager.post(NoticeKey(NoticeKind.LIVE_NOW, videoId), notification)
         }.onFailure { Diag.warn("live", "notification failed ($what)", it) }
             .onSuccess { Diag.log("live", "notification posted: $what") }
             .isSuccess
@@ -74,16 +77,16 @@ class LiveNotifier(private val context: Context) : LiveNotices {
             .setData(watchUrl.value.toUri())
             .putExtra(MainActivity.EXTRA_FROM_NOTIFICATION, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val key = NoticeKey(NoticeKind.LIVE_NOW, videoId)
         return PendingIntent.getActivity(
             context,
-            videoId.hashCode(),
-            intent,
+            key.kind.code,
+            key.identify(intent),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
     private companion object {
         const val CHANNEL_ID = "live_now"
-        const val NOTIFICATION_ID = 200
     }
 }

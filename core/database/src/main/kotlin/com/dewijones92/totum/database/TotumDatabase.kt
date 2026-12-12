@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ReconciledAccountProgressEntity::class,
         ChannelLatestEntity::class,
     ],
-    version = 31,
+    version = 32,
     exportSchema = false,
 )
 @Suppress("TooManyFunctions")
@@ -91,7 +91,17 @@ public abstract class TotumDatabase : RoomDatabase() {
                 MIGRATION_28_29,
                 MIGRATION_29_30,
                 MIGRATION_30_31,
+                MIGRATION_31_32,
             )
+
+        private val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE podcast_feeds ADD COLUMN etag TEXT")
+                db.execSQL("ALTER TABLE podcast_feeds ADD COLUMN lastModified TEXT")
+                db.execSQL("ALTER TABLE podcast_feeds ADD COLUMN syncGeneration INTEGER")
+                db.execSQL("ALTER TABLE podcast_episodes ADD COLUMN chaptersUrl TEXT")
+            }
+        }
 
         private val MIGRATION_30_31 = object : Migration(30, 31) {
             override fun migrate(db: SupportSQLiteDatabase) {

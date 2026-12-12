@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.PlaybackMode
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.YouTubeAnswers
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ import kotlin.math.abs
  * Each reports what it got, so a future run can tell "the picture came back" from "the sound went away".
  */
 class PlaysAcrossContentTypesTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

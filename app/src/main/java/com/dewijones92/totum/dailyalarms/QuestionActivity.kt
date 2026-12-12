@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
 import com.dewijones92.totum.reminders.kit.ChoiceChips
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.reminders.kit.TimePickDialog
@@ -82,17 +84,19 @@ class QuestionActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_ID = "dailyalarm.id"
 
-        fun pending(context: Context, alarmId: String): PendingIntent = PendingIntent.getActivity(
-            context,
-            DailyAlarmReceiver.requestCode(alarmId, QUESTION_SLOT),
-            Intent(
+        fun pending(context: Context, alarmId: String): PendingIntent {
+            val key = NoticeKey(NoticeKind.ALARM_QUESTION, alarmId)
+            return PendingIntent.getActivity(
                 context,
-                QuestionActivity::class.java
-            ).putExtra(EXTRA_ID, alarmId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        private const val QUESTION_SLOT = 12
+                key.kind.code,
+                key.identify(
+                    Intent(context, QuestionActivity::class.java)
+                        .putExtra(EXTRA_ID, alarmId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                ),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
     }
 }
 

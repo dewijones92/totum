@@ -18,6 +18,7 @@ import com.dewijones92.totum.settings.PlaybackMode
 import com.dewijones92.totum.support.DeviceRadios.goOffline
 import com.dewijones92.totum.support.DeviceRadios.goOnline
 import com.dewijones92.totum.support.DeviceRadios.hasNetwork
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -64,6 +65,8 @@ import kotlin.concurrent.thread
  * server. Its URL construction and warm-up are unit-tested in `HttpHomeTorrentServerTest`.
  */
 class TorrentQueuePlaybackTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     /** Foreground, or the platform refuses audio focus and nothing ever plays. */
     @get:Rule

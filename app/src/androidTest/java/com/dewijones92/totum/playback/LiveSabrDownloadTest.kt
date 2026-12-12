@@ -19,6 +19,7 @@ import com.dewijones92.totum.innertube.player.PlayerResult
 import com.dewijones92.totum.support.DeviceRadios.goOffline
 import com.dewijones92.totum.support.DeviceRadios.goOnline
 import com.dewijones92.totum.support.DeviceRadios.hasNetwork
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.YouTubeAnswers
 import com.dewijones92.totum.video.AndroidSabrRoute
@@ -59,6 +60,8 @@ import java.io.File
  * trap as a comma, which this repo already learned the hard way. JVM tests have no such limit.
  */
 class LiveSabrDownloadTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

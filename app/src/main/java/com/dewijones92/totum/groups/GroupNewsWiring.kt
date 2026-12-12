@@ -26,6 +26,9 @@ import com.dewijones92.totum.domain.iPlayerUrl
 import com.dewijones92.totum.jobs.JobOutcome
 import com.dewijones92.totum.jobs.PeriodicJob
 import com.dewijones92.totum.live.LiveNoticeLabels
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
+import com.dewijones92.totum.notifications.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -81,10 +84,11 @@ class GroupNewsNotifier(private val context: Context, private val labels: LiveNo
             else -> "the app"
         }
         Diag.log(TAG, "notification for \"${item.title}\" opens $opens")
+        val key = NoticeKey(NoticeKind.GROUP_NEWS, item.id.value)
         val open = PendingIntent.getActivity(
             context,
-            item.id.value.hashCode(),
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            key.kind.code,
+            key.identify(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
@@ -97,7 +101,7 @@ class GroupNewsNotifier(private val context: Context, private val labels: LiveNo
             .setAutoCancel(true)
             .setGroup("group-news:${group.id.value}")
             .build()
-        return runCatching { NotificationManagerCompat.from(context).notify(item.id.value.hashCode(), notification) }
+        return runCatching { NotificationManagerCompat.from(context).post(key, notification) }
             .onFailure { Diag.warn(TAG, "the notification for \"${item.title}\" could not be posted", it) }
             .isSuccess
     }

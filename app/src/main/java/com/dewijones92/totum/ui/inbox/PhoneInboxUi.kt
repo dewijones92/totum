@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.home.PiReach
 import com.dewijones92.totum.data.inbox.InboxPhone
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.inbox.PhoneInboxHub
@@ -84,9 +85,10 @@ internal fun PhoneSendAsk(container: AppContainer) {
     val ask = asking ?: return
     val phones by hub.sync.phones.collectAsStateWithLifecycle()
     var read by remember(ask) { mutableStateOf(false) }
-    var unreachable by remember(ask) { mutableStateOf(false) }
+    var reach by remember(ask) { mutableStateOf(PiReach.REACHED) }
     LaunchedEffect(ask) {
-        unreachable = !hub.sync.poll("the send-to-phone picker opened").reached
+        reach = hub.sync.poll("the send-to-phone picker opened").reach
+        Diag.log("inbox", "dewidebug the send-to-phone picker shows its list for reach=$reach")
         read = true
     }
     val scope = container.applicationScope
@@ -101,7 +103,8 @@ internal fun PhoneSendAsk(container: AppContainer) {
             Column {
                 when {
                     !read -> Text(stringResource(R.string.send_picker_loading))
-                    unreachable -> Text(stringResource(R.string.send_picker_unreachable))
+                    reach == PiReach.TOO_OLD -> Text(stringResource(R.string.send_picker_needs_updating))
+                    reach != PiReach.REACHED -> Text(stringResource(R.string.send_picker_unreachable))
                     phones.isEmpty() -> Text(stringResource(R.string.send_picker_none))
                     else -> phones.forEach { phone ->
                         PhoneChoice(phone, context.agoText(phone.lastSeenMs, now)) {

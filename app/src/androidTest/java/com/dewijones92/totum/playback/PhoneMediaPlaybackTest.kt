@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.settings.PlaybackMode
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PhoneMediaFixtures
 import com.dewijones92.totum.support.PlaybackWaits
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class PhoneMediaPlaybackTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val activity = ActivityScenarioRule(MainActivity::class.java)

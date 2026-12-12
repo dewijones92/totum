@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 🏠 Downloads at home
@@ -144,16 +144,22 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
 - **Filing**: a late-Tracks MKV is remuxed with `ffmpeg -c copy`; an unwritable target folder is skipped for a fresh
   clean-named one; either failure is a home problem on the health banner.
 - **Pi version banner** (11 Dec 2026, [ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)):
-  the Pi sends its release on `/health` and in every job list; when it is more than one release from the phone's, the
-  banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>` updates the Pi
-  by hand once nothing plays and nothing was served for 10 minutes. Tests: `PiVersionCheckTest`, `PiVersionBannerTest`,
-  `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
+  the Pi sends its release on `/health` and in every job list; when it is **10 or more releases** from the phone's (it was
+  more than one until 2026-12-12, which fired for any Pi not redeployed within the hour) **or a phone call got "no such route"
+  from the Pi** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+  section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
+  updates the Pi by hand once nothing plays and nothing was served for 10 minutes. A route the Pi did not know is held in
+  `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
+  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
+  `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
   that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands
   in the other phone's **Library → New from my phones** (Play, Add to queue, Dismiss) within about five minutes. Code:
   `PhoneInbox.kt` (`:core:data`), `PhoneInboxRoutes.kt` (Pi), `PhoneInboxHub`, `ui/inbox/`. Tests: `PhoneInboxSyncTest`,
   `PhoneInboxRoutesTest`, `SendToPhoneOutboxTest`, `HomeOutboxTest`. Not run between two real phones; the screens were not
-  looked at.
+  looked at. Since 2026-12-12 (ADR 240 section 6): a Pi older than the phone answers `no such route: GET /inbox`; New from my
+  phones then shows "⚠️ The home server needs updating…" in place of "📭 Nothing new" and the send picker says the same, both from
+  one `PiReach` state (`PhoneInboxSync.reach`). Checking now no longer parses the address on the main thread (section 7).
 - **Pi posters**: stored jobs with no picture get one by title and year at start and when a job starts.
 - **The last 300 events** are written every 10 seconds and restored at the next start marked "[before restart]"; since
   2026-11-28 every line of the long-kept lane (the `queue` tag among them, up to 1,000 lines and 12 hours) is carried too

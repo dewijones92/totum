@@ -1,9 +1,11 @@
 package com.dewijones92.totum.downloads.home
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.PiVersionCheck
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -30,6 +32,7 @@ class PiVersionBannerTest {
 
     private val api = FakeHomeApi()
     private val notices = Notices()
+    private val misses = PiRouteMisses()
     private val tokens = OAuthTokens(AccessToken("a"), RefreshToken("r"), 9)
 
     private fun home(scope: CoroutineScope, phoneVersion: String?) = HomeDownloads(
@@ -41,26 +44,33 @@ class PiVersionBannerTest {
         scope,
         Pacing(pollMs = 1),
         phoneVersion = phoneVersion,
+        misses = misses,
     )
 
     private fun versionProblems(home: HomeDownloads): List<HomeProblem> =
         home.problems.value.filter { it.key == PiVersionCheck.KEY }
 
     @Test
-    fun `a Pi two releases behind the phone raises the banner through the problems seam`() = runTest {
+    fun `a Pi ten releases behind the phone raises the banner through the problems seam`() = runTest {
         api.piVersion = "0.1.640"
-        val home = home(backgroundScope, "0.1.642")
+        val home = home(backgroundScope, "0.1.650")
         home.refresh("test")
         val found = versionProblems(home).single()
         assertEquals(HomeSeverity.WARNING, found.severity)
-        assertTrue(found.text, found.text.startsWith("⚠️") && "0.1.640" in found.text && "0.1.642" in found.text)
+        assertTrue(found.text, found.text.startsWith("⚠️") && "0.1.640" in found.text && "0.1.650" in found.text)
     }
 
     @Test
-    fun `a Pi one release behind raises nothing`() = runTest {
-        api.piVersion = "0.1.641"
+    fun `a Pi two, or nine, releases behind raises nothing`() = runTest {
+        api.piVersion = "0.1.640"
         val home = home(backgroundScope, "0.1.642")
-        home.refresh("test")
+        home.refresh("two apart")
+        assertTrue(versionProblems(home).isEmpty())
+        api.piVersion = "0.1.641"
+        home.refresh("nine apart")
+        assertTrue(versionProblems(home).isEmpty())
+        api.piVersion = "0.1.633"
+        home.refresh("nine apart")
         assertTrue(versionProblems(home).isEmpty())
     }
 
@@ -74,15 +84,15 @@ class PiVersionBannerTest {
 
     @Test
     fun `the banner goes when the Pi is updated and is told once when it appears after the first read`() = runTest {
-        api.piVersion = "0.1.642"
-        val home = home(backgroundScope, "0.1.642")
+        api.piVersion = "0.1.650"
+        val home = home(backgroundScope, "0.1.650")
         home.refresh("start")
         api.piVersion = "0.1.600"
         home.refresh("later")
         home.refresh("again")
         assertEquals(1, versionProblems(home).size)
         assertEquals(1, notices.said.count { it.startsWith("${PiVersionCheck.KEY}:") })
-        api.piVersion = "0.1.642"
+        api.piVersion = "0.1.650"
         home.refresh("updated")
         assertTrue(versionProblems(home).isEmpty())
     }
@@ -95,5 +105,58 @@ class PiVersionBannerTest {
         val home = home(backgroundScope, "0.1.642")
         home.refresh("test")
         assertEquals(listOf("disk", PiVersionCheck.KEY), home.problems.value.map { it.key })
+    }
+
+    @Test
+    fun `a phone call that got no such route raises the banner though the versions are one apart`() = runTest {
+        api.piVersion = "0.1.641"
+        val home = home(backgroundScope, "0.1.642")
+        home.refresh("start")
+        assertTrue(versionProblems(home).isEmpty())
+
+        misses.record("GET /inbox")
+        home.refresh("after a phone call was refused")
+
+        val found = versionProblems(home).single()
+        assertTrue(found.text, found.text.startsWith("⚠️") && "GET /inbox" in found.text)
+        assertTrue(found.text, "0.1.641" in found.text && "0.1.642" in found.text)
+        assertEquals(1, notices.said.count { it.startsWith("${PiVersionCheck.KEY}:") })
+    }
+
+    @Test
+    fun `the banner for a missed route goes when the Pi's version changes`() = runTest {
+        api.piVersion = "0.1.641"
+        val home = home(backgroundScope, "0.1.642")
+        home.refresh("start")
+        misses.record("GET /inbox")
+        home.refresh("refused")
+        assertEquals(1, versionProblems(home).size)
+
+        api.piVersion = "0.1.642"
+        home.refresh("the Pi was updated")
+
+        assertTrue(versionProblems(home).isEmpty())
+        assertTrue(misses.routes.value.isEmpty())
+    }
+
+    @Test
+    fun `the decision is logged with both versions and the routes the Pi did not know`() = runTest {
+        val lines = mutableListOf<String>()
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, tag, message, _ -> if (tag == "home") lines += message }
+        try {
+            api.piVersion = "0.1.641"
+            val home = home(backgroundScope, "0.1.642")
+            home.refresh("start")
+            misses.record("GET /inbox")
+            home.refresh("refused")
+        } finally {
+            Diag.sink = before
+        }
+
+        val decisions = lines.filter { it.startsWith("Pi version check:") }
+        assertEquals(decisions.toString(), 2, decisions.size)
+        assertTrue(decisions[0], "phone=0.1.642 pi=0.1.641 routesNotKnownByPi=0 -> no banner" in decisions[0])
+        assertTrue(decisions[1], "phone=0.1.642 pi=0.1.641 routesNotKnownByPi=1 -> banner" in decisions[1])
     }
 }

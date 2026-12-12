@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.support.DeviceRadios.goOnline
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.YouTubeAnswers
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,8 @@ import org.junit.Test
  * SKIPPED rather than failed when the service will not serve this machine.
  */
 class LiveStreamPlaysToItsEndTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

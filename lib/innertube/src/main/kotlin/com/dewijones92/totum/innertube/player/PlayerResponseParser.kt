@@ -1,5 +1,6 @@
 package com.dewijones92.totum.innertube.player
 
+import com.dewijones92.totum.common.FeedDates
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.SubtitleFormat
 import com.dewijones92.totum.common.SubtitleTrack
@@ -105,7 +106,7 @@ public object PlayerResponseParser {
             ((this["microformat"] as? JsonObject)?.get("playerMicroformatRenderer") as? JsonObject)
                 ?.get("liveBroadcastDetails") as? JsonObject
             )?.stringAt("startTimestamp")
-            ?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+            ?.let(FeedDates::parse)
 
     private fun JsonObject.accountStartMs(): Long? {
         val start = ((this["playerConfig"] as? JsonObject)?.get("playbackStartConfig") as? JsonObject) ?: return null
@@ -118,13 +119,7 @@ public object PlayerResponseParser {
             ?.let { details ->
                 val stamp = microformatStamp()
                 details.copy(
-                    publishedAt = stamp?.let {
-                        runCatching {
-                            java.time.OffsetDateTime.parse(
-                                it
-                            ).toInstant()
-                        }.getOrNull()
-                    },
+                    publishedAt = stamp?.let(FeedDates::parse),
                     publishedOn = stamp?.take(ISO_DATE_LENGTH)
                         ?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
                         ?: describedBy?.publishedOn,

@@ -23,6 +23,12 @@ public interface PodcastDao {
     @Query("SELECT COUNT(*) FROM podcast_feeds WHERE id = :id")
     public suspend fun countFeeds(id: String): Int
 
+    @Query("SELECT * FROM podcast_feeds WHERE id = :id")
+    public suspend fun feed(id: String): FeedEntity?
+
+    @Query("SELECT * FROM podcast_episodes WHERE feedId = :feedId AND chaptersUrl IS NOT NULL")
+    public suspend fun episodesWithChapterFiles(feedId: String): List<EpisodeEntity>
+
     @Upsert
     public suspend fun upsertFeed(feed: FeedEntity)
 

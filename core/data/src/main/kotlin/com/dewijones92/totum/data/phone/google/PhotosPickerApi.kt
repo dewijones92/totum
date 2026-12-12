@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.phone.google
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FeedDates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +15,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
-import java.time.Instant
 
 @Serializable
 public data class PollingConfig(val pollInterval: String? = null, val timeoutIn: String? = null)
@@ -63,7 +63,7 @@ public object PickerDurations {
         text?.trim()?.removeSuffix("s")?.toDoubleOrNull()?.let { (it * MS_PER_SECOND).toLong() }
 
     public fun expiryMs(text: String?): Long? =
-        text?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+        text?.let(FeedDates::parse)?.toEpochMilli()
 
     private const val MS_PER_SECOND = 1000.0
 }

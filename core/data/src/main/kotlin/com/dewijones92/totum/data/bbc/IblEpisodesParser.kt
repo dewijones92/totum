@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.bbc
 
+import com.dewijones92.totum.common.FeedDates
 import com.dewijones92.totum.data.rss.ParsedEpisode
 import com.dewijones92.totum.data.rss.ParsedFeed
 import com.dewijones92.totum.data.rss.RssParseResult
@@ -72,7 +73,7 @@ public object IblEpisodesParser {
     private fun JsonObject.synopsis(): String? =
         (this["synopses"] as? JsonObject)?.let { it.text("large") ?: it.text("medium") ?: it.text("small") }
 
-    private fun instant(text: String?): Instant? = text?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    private fun instant(text: String?): Instant? = text?.let(FeedDates::parse)
 }
 
 internal fun JsonObject.text(key: String): String? =

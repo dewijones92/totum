@@ -1,7 +1,10 @@
 package com.dewijones92.totum.data.subscription.fake
 
+import com.dewijones92.totum.data.subscription.FeedSync
+import com.dewijones92.totum.data.subscription.KnownChapters
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import kotlinx.coroutines.flow.Flow
@@ -12,21 +15,33 @@ import kotlinx.coroutines.flow.update
 /** In-memory [SubscriptionStore] for tests and previews. */
 public class InMemorySubscriptionStore : SubscriptionStore {
 
-    private val sources = MutableStateFlow<Map<SourceId, Pair<Subscription, List<MediaItem>>>>(emptyMap())
+    private class Saved(val subscription: Subscription, val items: List<MediaItem>, val sync: FeedSync)
+
+    private val sources = MutableStateFlow<Map<SourceId, Saved>>(emptyMap())
 
     override fun observeSubscriptions(): Flow<List<Subscription>> =
-        sources.map { saved -> saved.values.map { it.first } }
+        sources.map { saved -> saved.values.map { it.subscription } }
 
     override fun observeItems(): Flow<List<MediaItem>> =
-        sources.map { saved -> saved.values.flatMap { it.second } }
+        sources.map { saved -> saved.values.flatMap { it.items } }
 
     override suspend fun contains(id: SourceId): Boolean = sources.value.containsKey(id)
 
-    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>) {
-        sources.update { it + (subscription.source.id to (subscription to items)) }
+    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync) {
+        sources.update { it + (subscription.source.id to Saved(subscription, items, sync)) }
     }
 
     override suspend fun removeSource(id: SourceId) {
         sources.update { it - id }
+    }
+
+    override suspend fun feedSync(id: SourceId): FeedSync =
+        sources.value[id]?.sync?.copy(chapterUrls = emptyMap()) ?: FeedSync.NONE
+
+    override suspend fun knownChapters(id: SourceId): Map<MediaItemId, KnownChapters> {
+        val saved = sources.value[id] ?: return emptyMap()
+        return saved.items.mapNotNull { item ->
+            saved.sync.chapterUrls[item.id]?.let { url -> item.id to KnownChapters(url, item.chapters) }
+        }.toMap()
     }
 }

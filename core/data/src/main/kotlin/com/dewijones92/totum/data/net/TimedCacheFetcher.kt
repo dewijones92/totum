@@ -46,6 +46,9 @@ public class TimedCacheFetcher(
         return fetched
     }
 
+    override suspend fun fetchIfChanged(url: HttpUrl, known: FeedValidators): ConditionalFetch =
+        if (cacheable(url)) super.fetchIfChanged(url, known) else delegate.fetchIfChanged(url, known)
+
     private companion object {
         const val MS_A_SECOND = 1_000L
     }

@@ -1,9 +1,33 @@
 package com.dewijones92.totum.data.home
 
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.Executors
 
 class HomePiCallTest {
+
+    private val server = MockWebServer()
+    private val misses = PiRouteMisses()
+
+    @Before
+    fun start() = server.start()
+
+    @After
+    fun stop() = server.close()
+
+    private fun pi(token: String = "device") = HomePiCall(OkHttpClient(), { token }, "test", misses)
+
+    private fun get(path: String) = { Request.Builder().url(server.url(path)).get() }
 
     @Test
     fun `a plain reason gets a cross in front`() {
@@ -37,5 +61,70 @@ class HomePiCallTest {
     fun `other reasons keep their own words`() {
         assertEquals("❌ Jellyfin said no", HomePiCall.reasonFor(502, "Jellyfin said no"))
         assertEquals("❌ The home server said no (HTTP 500)", HomePiCall.reasonFor(500, null))
+    }
+
+    @Test
+    fun `the request is built off the thread that called, so a main thread never parses the address`() {
+        val callers = Executors.newSingleThreadExecutor { Thread(it, "pretend-main") }
+        val dispatcher = callers.asCoroutineDispatcher()
+        server.enqueue(MockResponse.Builder().code(200).body("""{"ok":true}""").build())
+        var builtOn = ""
+        var calledFrom = ""
+
+        try {
+            runBlocking(dispatcher) {
+                calledFrom = Thread.currentThread().name
+                pi().call("GET /x", {
+                    builtOn = Thread.currentThread().name
+                    Request.Builder().url(server.url("/x")).get()
+                }) { it }
+            }
+        } finally {
+            callers.shutdown()
+        }
+
+        assertTrue(calledFrom, calledFrom.startsWith("pretend-main"))
+        assertFalse("the request was built on the caller's thread: $builtOn", builtOn.startsWith("pretend-main"))
+        assertTrue(builtOn, builtOn.startsWith("DefaultDispatcher-worker"))
+    }
+
+    @Test
+    fun `a route the Pi does not know is an answer of too old, and is remembered for the banner`() {
+        server.enqueue(MockResponse.Builder().code(404).body("""{"error":"no such route: GET /inbox"}""").build())
+
+        val answer = runBlocking { pi().call("GET /inbox", get("/inbox")) { it } }
+
+        val no = answer as HomeAnswer.No
+        assertTrue(no.piTooOld)
+        assertEquals(HomePiCall.NEEDS_UPDATING, no.reason)
+        assertEquals(404, no.httpCode)
+        assertEquals(PiReach.TOO_OLD, PiReach.of(no))
+        assertEquals(listOf("GET /inbox"), misses.routes.value)
+    }
+
+    @Test
+    fun `a 404 that is not an unknown route is not too old, and the same route is held once`() {
+        server.enqueue(MockResponse.Builder().code(404).body("""{"error":"job not found"}""").build())
+        val gone = runBlocking { pi().call("GET /job/1", get("/job/1")) { it } } as HomeAnswer.No
+        assertFalse(gone.piTooOld)
+        assertEquals(PiReach.NO_ANSWER, PiReach.of(gone))
+        assertTrue(misses.routes.value.isEmpty())
+
+        repeat(2) {
+            server.enqueue(MockResponse.Builder().code(404).body("""{"error":"no such route: GET /x"}""").build())
+            runBlocking { pi().call("GET /x", get("/x")) { it } }
+        }
+        assertEquals(listOf("GET /x"), misses.routes.value)
+    }
+
+    @Test
+    fun `an answer is reached, and forgetting the missed routes empties the record`() {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"ok":true}""").build())
+        val ok = runBlocking { pi().call("GET /x", get("/x")) { it } }
+        assertEquals(PiReach.REACHED, PiReach.of(ok))
+
+        misses.record("GET /inbox")
+        misses.clear("the Pi was updated")
+        assertTrue(misses.routes.value.isEmpty())
     }
 }

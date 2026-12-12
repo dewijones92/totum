@@ -15,6 +15,11 @@ import com.dewijones92.totum.downloads.DownloadsRequests
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.notifications.DownloadCancelReceiver
 import com.dewijones92.totum.notifications.DownloadNotifications
+import com.dewijones92.totum.notifications.LegacyNotices
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
+import com.dewijones92.totum.notifications.clear
+import com.dewijones92.totum.notifications.post
 import com.dewijones92.totum.ui.common.sendingToPi
 import com.dewijones92.totum.ui.common.transferTitled
 
@@ -68,19 +73,22 @@ class HomeNotifications(private val context: Context) : HomeNotices {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(idOf(title), notice) }
-            .onFailure { Diag.warn("home", "upload notice not posted", it) }
+        runCatching {
+            val manager = NotificationManagerCompat.from(context)
+            LegacyNotices.sweepOnce(manager)
+            manager.post(keyOf(title), notice)
+        }.onFailure { Diag.warn("home", "upload notice not posted", it) }
     }
 
     override fun uploadStopped(title: String) {
-        runCatching { NotificationManagerCompat.from(context).cancel(idOf(title)) }
+        runCatching { NotificationManagerCompat.from(context).clear(keyOf(title)) }
             .onFailure { Diag.warn("home", "upload notice not cleared", it) }
     }
 
     private fun titled(from: TransferPlace, title: String) =
         transferTitled(context.resources, sendingToPi(from), title)
 
-    private fun idOf(title: String) = ID_BASE + (title.hashCode() and ID_MASK)
+    private fun keyOf(title: String) = NoticeKey(NoticeKind.HOME_NOTICE, title)
 
     private fun post(title: String, text: String, cancel: MediaItemId? = null) {
         Diag.log("home", "notice: $text")
@@ -105,13 +113,11 @@ class HomeNotifications(private val context: Context) : HomeNotices {
                 }
             }
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(idOf(title), notice) }
+        runCatching { NotificationManagerCompat.from(context).post(keyOf(title), notice) }
             .onFailure { Diag.warn("home", "notice not posted", it) }
     }
 
     private companion object {
-        const val ID_BASE = 7_700_000
-        const val ID_MASK = 0xFFFF
         const val PROGRESS_MAX = 100
     }
 }

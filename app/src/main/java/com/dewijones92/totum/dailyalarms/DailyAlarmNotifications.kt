@@ -10,6 +10,10 @@ import android.graphics.drawable.Icon
 import androidx.core.content.edit
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
+import com.dewijones92.totum.notifications.clear
+import com.dewijones92.totum.notifications.post
 import com.dewijones92.totum.reminders.kit.LiveUpdate
 import com.dewijones92.totum.reminders.kit.PinnedChannel
 import com.dewijones92.totum.workapps.workAppsLine
@@ -93,10 +97,10 @@ class DailyAlarmNotifications(private val context: Context) {
             "dewidebug dailyalarm reminder ${alarm.id} \"${alarm.label}\" for $time: nudge $nudge of " +
                 "${DailyAlarm.REMINDER_NUDGES}, posted=${manager.areNotificationsEnabled()}",
         )
-        manager.notify(reminderId(alarm.id), notification)
+        manager.post(reminderKey(alarm.id), notification)
     }
 
-    fun hideReminder(alarmId: String) = manager.cancel(reminderId(alarmId))
+    fun hideReminder(alarmId: String) = manager.clear(reminderKey(alarmId))
 
     fun showQuestion(alarm: DailyAlarm, defaultTime: LocalTime, last: Boolean) {
         ensureChannels()
@@ -128,10 +132,10 @@ class DailyAlarmNotifications(private val context: Context) {
                 )
             )
             .build()
-        manager.notify(questionId(alarm.id), notification)
+        manager.post(questionKey(alarm.id), notification)
     }
 
-    fun hideQuestion(alarmId: String) = manager.cancel(questionId(alarmId))
+    fun hideQuestion(alarmId: String) = manager.clear(questionKey(alarmId))
 
     private fun heraldOnce(board: AlarmBoard): Boolean {
         val row = board.heralds(java.time.Instant.now()) ?: return false
@@ -179,7 +183,7 @@ class DailyAlarmNotifications(private val context: Context) {
         return builder.build()
     }
 
-    fun hideSet(alarmId: String) = manager.cancel(setId(alarmId))
+    fun hideSet(alarmId: String) = manager.clear(setKey(alarmId))
 
     fun ring(alarm: DailyAlarm, time: LocalTime): Notification {
         ensureChannels()
@@ -224,15 +228,11 @@ class DailyAlarmNotifications(private val context: Context) {
 
         fun hhmm(time: LocalTime): String = "%02d:%02d".format(time.hour, time.minute)
 
-        fun questionId(alarmId: String): Int = DailyAlarmReceiver.requestCode(alarmId, QUESTION_SLOT)
+        internal fun questionKey(alarmId: String) = NoticeKey(NoticeKind.ALARM_QUESTION, alarmId)
 
-        fun setId(alarmId: String): Int = DailyAlarmReceiver.requestCode(alarmId, SET_SLOT)
+        internal fun setKey(alarmId: String) = NoticeKey(NoticeKind.ALARM_SET, alarmId)
 
-        fun reminderId(alarmId: String): Int = DailyAlarmReceiver.requestCode(alarmId, REMINDER_SLOT)
-
-        private const val QUESTION_SLOT = 14
-        private const val SET_SLOT = 15
-        private const val REMINDER_SLOT = 13
+        internal fun reminderKey(alarmId: String) = NoticeKey(NoticeKind.ALARM_REMINDER, alarmId)
     }
 }
 

@@ -10,6 +10,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.SilentWav
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,8 @@ import java.io.File
 import kotlin.concurrent.thread
 
 class ACommandFromAnotherThreadReachesTheControllerTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val activity = ActivityScenarioRule(MainActivity::class.java)

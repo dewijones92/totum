@@ -12,9 +12,20 @@ public sealed interface PiVersionVerdict {
 
 public object PiVersionCheck {
     public const val KEY: String = "pi-version"
-    public const val MAX_RELEASES_APART: Int = 1
+    public const val BANNER_AT_RELEASES_APART: Int = 10
 
-    public fun judge(phone: String?, pi: String?): PiVersionVerdict {
+    public fun judge(phone: String?, pi: String?, routesMissed: List<String> = emptyList()): PiVersionVerdict {
+        val byVersion = judgeByVersion(phone, pi)
+        if (routesMissed.isEmpty()) return byVersion
+        val named = routesMissed.joinToString(", ")
+        return PiVersionVerdict.Apart(
+            HomeProblem(KEY, HomeSeverity.WARNING, missedWording(phone, pi, named)),
+            "the Pi answered \"no such route\" for $named, so it is older than this phone needs " +
+                "(by version: ${byVersion.reason})",
+        )
+    }
+
+    private fun judgeByVersion(phone: String?, pi: String?): PiVersionVerdict {
         if (phone.isNullOrBlank()) return PiVersionVerdict.Fine("the phone did not say its version")
         if (pi.isNullOrBlank()) return PiVersionVerdict.Fine("the Pi did not say its version (an older build)")
         val ours = AppVersion.parse(phone)
@@ -26,15 +37,23 @@ public object PiVersionCheck {
                 HomeProblem(KEY, HomeSeverity.WARNING, wording(ours, theirs, null)),
                 "the phone is $ours and the Pi $theirs, which are not on the same release line",
             )
-        if (apart <= MAX_RELEASES_APART) {
+        if (apart < BANNER_AT_RELEASES_APART) {
             return PiVersionVerdict.Fine(
-                "the phone is $ours and the Pi $theirs: $apart release(s) apart, within $MAX_RELEASES_APART"
+                "the phone is $ours and the Pi $theirs: $apart release(s) apart, banner starts at " +
+                    "$BANNER_AT_RELEASES_APART"
             )
         }
         return PiVersionVerdict.Apart(
             HomeProblem(KEY, HomeSeverity.WARNING, wording(ours, theirs, apart)),
-            "the phone is $ours and the Pi $theirs: $apart releases apart, more than $MAX_RELEASES_APART",
+            "the phone is $ours and the Pi $theirs: $apart releases apart, banner starts at $BANNER_AT_RELEASES_APART",
         )
+    }
+
+    private fun missedWording(phone: String?, pi: String?, routes: String): String {
+        val phoneSays = phone?.takeIf { it.isNotBlank() } ?: "an unknown version"
+        val piSays = pi?.takeIf { it.isNotBlank() } ?: "an unknown version"
+        return "⚠️ The home server needs updating: it does not know $routes (the Pi runs Totum $piSays, " +
+            "this phone runs $phoneSays)"
     }
 
     private fun wording(phone: AppVersion, pi: AppVersion, apart: Int?): String {

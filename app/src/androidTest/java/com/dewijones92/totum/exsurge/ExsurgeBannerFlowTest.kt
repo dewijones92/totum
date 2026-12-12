@@ -13,6 +13,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.ui.waitForNode
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,6 +25,9 @@ import org.junit.Test
 import java.time.DayOfWeek
 
 class ExsurgeBannerFlowTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
+
     @get:Rule
     val activity = ActivityScenarioRule(MainActivity::class.java)
 

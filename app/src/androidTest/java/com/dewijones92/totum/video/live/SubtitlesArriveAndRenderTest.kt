@@ -12,6 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.PlaybackMode
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
 import com.dewijones92.totum.support.YouTubeAnswers
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ import org.junit.Test
  * What is ours is that the track list arrives and the choice is applied.
  */
 class SubtitlesArriveAndRenderTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     @get:Rule
     val youTube = YouTubeAnswers()

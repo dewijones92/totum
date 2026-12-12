@@ -9,13 +9,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -31,6 +32,8 @@ import org.junit.Test
  * verbose logs and diagnostics are a MUST, and must be readable after the fact.
  */
 class DiagnosticsContentTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = context.applicationContext as TotumApplication
@@ -50,12 +53,7 @@ class DiagnosticsContentTest {
 
     @Before
     fun queueSomethingToReportOn() {
-        runBlocking(Dispatchers.Main) { container.playbackQueue.enqueue(queued) }
-    }
-
-    @After
-    fun tearDown() = runBlocking(Dispatchers.Main) {
-        container.playbackQueue.clear()
+        runBlocking(Dispatchers.Main) { container.playbackQueue.enqueue(queued, local = true) }
     }
 
     /**

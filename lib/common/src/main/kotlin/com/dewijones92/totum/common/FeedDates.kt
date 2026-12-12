@@ -1,4 +1,4 @@
-package com.dewijones92.totum.data.rss
+package com.dewijones92.totum.common
 
 import java.time.Instant
 import java.time.LocalDate

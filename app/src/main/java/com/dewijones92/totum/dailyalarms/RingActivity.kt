@@ -39,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.notifications.NoticeKey
+import com.dewijones92.totum.notifications.NoticeKind
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.theme.LocalLaurel
@@ -104,14 +106,15 @@ class RingActivity : ComponentActivity() {
             .putExtra(EXTRA_ID, alarmId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-        fun pending(context: Context, alarmId: String): PendingIntent = PendingIntent.getActivity(
-            context,
-            DailyAlarmReceiver.requestCode(alarmId, RING_SLOT),
-            intent(context, alarmId),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        private const val RING_SLOT = 13
+        fun pending(context: Context, alarmId: String): PendingIntent {
+            val key = NoticeKey(NoticeKind.ALARM_RING, alarmId)
+            return PendingIntent.getActivity(
+                context,
+                key.kind.code,
+                key.identify(intent(context, alarmId)),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
     }
 }
 

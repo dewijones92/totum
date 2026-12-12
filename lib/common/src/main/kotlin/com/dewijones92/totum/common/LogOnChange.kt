@@ -30,6 +30,8 @@ public class LogOnChange(
 
     public fun log(key: String, message: String): Unit = log(key, message, message)
 
+    public fun lastSignature(key: String): String? = seen[key]?.signature
+
     private companion object {
         const val EVERY_MS = 30 * 60_000L
         const val MS_PER_MIN = 60_000L

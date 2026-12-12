@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.ask.AskJson
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.data.home.PiReach
 import com.dewijones92.totum.data.targets.Requester
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,17 +77,17 @@ public class PhoneInboxClient(client: OkHttpClient, private val base: String, to
 
     override suspend fun poll(me: Requester): HomeAnswer<InboxAnswer> {
         val query = "me=${enc(me.id)}&label=${enc(me.label)}"
-        return pi.call("GET /inbox", Request.Builder().url("$base/inbox?$query").get(), InboxAnswer.serializer())
+        return pi.call("GET /inbox", { Request.Builder().url("$base/inbox?$query").get() }, InboxAnswer.serializer())
     }
 
     override suspend fun send(send: InboxSend): HomeAnswer<Unit> {
         val body = AskJson.encodeToString(InboxSend.serializer(), send).toRequestBody(json)
-        return pi.call("POST /inbox/send ${send.sendId}", Request.Builder().url("$base/inbox/send").post(body)) { }
+        return pi.call("POST /inbox/send ${send.sendId}", { Request.Builder().url("$base/inbox/send").post(body) }) { }
     }
 
     override suspend fun ack(me: Requester, ids: List<String>): HomeAnswer<Unit> {
         val body = AskJson.encodeToString(InboxAck.serializer(), InboxAck(me.id, ids)).toRequestBody(json)
-        return pi.call("POST /inbox/ack", Request.Builder().url("$base/inbox/ack").post(body)) { }
+        return pi.call("POST /inbox/ack", { Request.Builder().url("$base/inbox/ack").post(body) }) { }
     }
 
     private fun enc(text: String) = URLEncoder.encode(text, Charsets.UTF_8)
@@ -175,7 +176,9 @@ public class NewFromPhones(
     }
 }
 
-public data class InboxPoll(val newItems: Int, val fromLabels: List<String>, val note: String, val reached: Boolean)
+public data class InboxPoll(val newItems: Int, val fromLabels: List<String>, val note: String, val reach: PiReach) {
+    val reached: Boolean get() = reach == PiReach.REACHED
+}
 
 public class PhoneInboxSync(
     private val api: () -> PhoneInboxApi?,
@@ -185,12 +188,27 @@ public class PhoneInboxSync(
 ) {
     private val seen = MutableStateFlow<List<InboxPhone>>(emptyList())
     public val phones: StateFlow<List<InboxPhone>> = seen.asStateFlow()
+    private val lastReach = MutableStateFlow<PiReach?>(null)
+    public val reach: StateFlow<PiReach?> = lastReach.asStateFlow()
 
     public suspend fun poll(why: String): InboxPoll {
-        val home = api() ?: return skipped("no home server is set up")
+        val polled = pollNow(why)
+        lastReach.value = polled.reach
+        return polled
+    }
+
+    private suspend fun pollNow(why: String): InboxPoll {
+        val home = api() ?: return skipped("no home server is set up", PiReach.NOT_SET_UP)
         val requester = me()
         return when (val answer = home.poll(requester)) {
-            is HomeAnswer.No -> skipped("the Pi did not answer ($why): ${answer.reason}")
+            is HomeAnswer.No -> {
+                val reach = PiReach.of(answer)
+                val said = when (reach) {
+                    PiReach.TOO_OLD -> "the Pi needs updating, it does not know /inbox"
+                    else -> "the Pi did not answer"
+                }
+                skipped("$said ($why): ${answer.reason}", reach)
+            }
             is HomeAnswer.Ok -> take(home, requester, answer.value, why)
         }
     }
@@ -208,11 +226,11 @@ public class PhoneInboxSync(
         val note = "polled ($why): ${answer.messages.size} message(s), $newItems new item(s), " +
             "${seen.value.size} other phone(s) known"
         Diag.log("inbox", note)
-        return InboxPoll(newItems, labels, note, reached = true)
+        return InboxPoll(newItems, labels, note, PiReach.REACHED)
     }
 
-    private fun skipped(why: String): InboxPoll {
-        Diag.log("inbox", "not polled: $why")
-        return InboxPoll(0, emptyList(), why, reached = false)
+    private fun skipped(why: String, reach: PiReach): InboxPoll {
+        Diag.log("inbox", "not polled: $why [reach=$reach]")
+        return InboxPoll(0, emptyList(), why, reach)
     }
 }

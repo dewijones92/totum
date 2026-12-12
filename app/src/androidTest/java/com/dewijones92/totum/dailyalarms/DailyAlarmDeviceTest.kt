@@ -8,6 +8,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.notifications.NoticeKey
 import com.dewijones92.totum.support.keepsScreenOn
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,7 +18,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -33,14 +34,36 @@ class DailyAlarmDeviceTest {
     @After
     fun tidy() {
         notifications.hideQuestion(alarm.id)
-        AlarmBoardService.reconcile(context, alarmBoard(emptyList(), emptyMap(), Instant.now(), zone))
         RingService.stop(context)
+        putTheRealBoardBack()
     }
+
+    private fun putTheRealBoardBack() {
+        val real = (context as TotumApplication).container.dailyAlarms.board()
+        val realTitle = notifications.board(real).extras.getString("android.title")
+        AlarmBoardService.reconcile(context, real)
+        val deadline = System.currentTimeMillis() + RESTORE_MS
+        var steadyPolls = 0
+        while (System.currentTimeMillis() < deadline && steadyPolls < STEADY_POLLS) {
+            Thread.sleep(RESTORE_POLL_MS)
+            if (postedBoardTitle() == realTitle) {
+                steadyPolls++
+            } else {
+                steadyPolls = 0
+                AlarmBoardService.reconcile(context, real)
+            }
+        }
+        assertEquals("the real board was not back up before the next test started", realTitle, postedBoardTitle())
+    }
+
+    private fun postedBoardTitle() = manager.activeNotifications
+        .firstOrNull { it.id == DailyAlarmNotifications.BOARD_ID && it.tag == null }
+        ?.notification?.extras?.getString("android.title")
 
     @Test
     fun theQuestionOffersYesOtherTimeAndNo() {
         notifications.showQuestion(alarm, LocalTime.of(17, 30), last = false)
-        val posted = waitFor(DailyAlarmNotifications.questionId(alarm.id))!!
+        val posted = waitFor(DailyAlarmNotifications.questionKey(alarm.id))!!
         assertEquals("❓ Pick up time: alarm at 17:30 today?", posted.extras.getString("android.title"))
         assertEquals(listOf("Yes, 17:30", "Other time", "No"), posted.actions.map { it.title.toString() })
     }
@@ -133,20 +156,25 @@ class DailyAlarmDeviceTest {
         }
     }
 
-    private fun waitFor(id: Int, gone: Boolean = false, titled: String? = null): Notification? {
+    private fun waitFor(key: NoticeKey, gone: Boolean = false) = waitFor(key.id, gone, null, key.tag)
+
+    private fun waitFor(id: Int, gone: Boolean = false, titled: String? = null, tag: String? = null): Notification? {
         val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
-            val found = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+            val found = manager.activeNotifications.firstOrNull { it.id == id && it.tag == tag }?.notification
                 ?.takeIf { titled == null || it.extras.getString("android.title") == titled }
             if (gone && found == null) return null
             if (!gone && found != null) return found
             Thread.sleep(POLL_MS)
         }
-        return manager.activeNotifications.firstOrNull { it.id == id }?.notification
+        return manager.activeNotifications.firstOrNull { it.id == id && it.tag == tag }?.notification
     }
 
     private companion object {
         const val WAIT_MS = 5_000L
         const val POLL_MS = 100L
+        const val RESTORE_MS = 15_000L
+        const val RESTORE_POLL_MS = 300L
+        const val STEADY_POLLS = 4
     }
 }

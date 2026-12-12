@@ -5,9 +5,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.common.Diag
 import java.time.Duration
-import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -23,7 +24,9 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 else -> JobOutcome.Done(job.detail(job.runAndTell("scheduled")))
             }
         }
-        JOB.rearm(applicationContext, MorningWorker::class.java, untilNextMorningAfterARun())
+        val now = ZonedDateTime.now()
+        val delay = aimed(now, untilNextMorningAfterARun(now), "after a run")
+        JOB.rearm(applicationContext, MorningWorker::class.java, delay)
         return result
     }
 
@@ -38,18 +41,33 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             skipsUnderInstrumentation = true,
         )
 
-        fun schedule(context: Context) = JOB.schedule(context, MorningWorker::class.java, untilMorning())
+        fun schedule(context: Context) {
+            val now = ZonedDateTime.now()
+            JOB.schedule(context, MorningWorker::class.java, aimed(now, untilMorning(now), "first run"))
+        }
 
-        internal fun untilNextMorningAfterARun(now: LocalDateTime = LocalDateTime.now()): Duration {
-            val today = now.toLocalDate().atTime(MORNING)
-            val next = if (Duration.between(now, today) >= TOO_SOON) today else today.plusDays(1)
+        private fun aimed(now: ZonedDateTime, delay: Duration, why: String): Duration {
+            Diag.log(
+                "jobs",
+                "dewidebug morning job aimed $why: $MORNING in ${now.zone}, so it fires at ${now.plus(delay)} " +
+                    "[now=$now delay=${delay.toMinutes()} min]",
+            )
+            return delay
+        }
+
+        internal fun untilNextMorningAfterARun(now: ZonedDateTime = ZonedDateTime.now()): Duration {
+            val today = morningOn(now, 0)
+            val next = if (Duration.between(now, today) >= TOO_SOON) today else morningOn(now, 1)
             return Duration.between(now, next)
         }
 
-        internal fun untilMorning(now: LocalDateTime = LocalDateTime.now()): Duration {
-            val today = now.toLocalDate().atTime(MORNING)
-            val next = if (now.isBefore(today)) today else today.plusDays(1)
+        internal fun untilMorning(now: ZonedDateTime = ZonedDateTime.now()): Duration {
+            val today = morningOn(now, 0)
+            val next = if (now.isBefore(today)) today else morningOn(now, 1)
             return Duration.between(now, next)
         }
+
+        private fun morningOn(now: ZonedDateTime, daysAhead: Long): ZonedDateTime =
+            now.toLocalDate().plusDays(daysAhead).atTime(MORNING).atZone(now.zone)
     }
 }

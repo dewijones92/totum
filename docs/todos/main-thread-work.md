@@ -3,8 +3,8 @@ title: Work still done on the main thread, found by four scouts after report 0.1
 kind: todo
 area: performance
 priority: medium
-status: found 2026-10-30, partly fixed; 2026-11-14 pass blocked (emulator died), nothing further changed
-updated: 2026-11-14
+status: found 2026-10-30, partly fixed; 2026-11-14 pass blocked (emulator died); 2026-12-12 the home-server request build moved off Main (ADR 240), the rest still open
+updated: 2026-12-12
 ---
 
 # Work still done on the main thread
@@ -28,6 +28,15 @@ before it is worked on.
   it ran synchronously in the tap and could wait up to 3 s for logcat.
 - The breadcrumb buffer counts itself in O(1); `ConcurrentLinkedDeque.size` walked up to 5,000
   entries twice per log line.
+
+## Fixed on 2026-12-12 (wave F pack F5, [ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md) section 7)
+
+- **Tapping "Check now" on New from my phones stalled Main 1,062 ms in `okhttp3.internal.idn.Punycode.requiresEncode`.** A
+  home-server client built `Request.Builder().url(...)` on its caller's thread (Main, from the New page) and only then called
+  `HomePiCall.call`, whose `withContext(Dispatchers.IO)` came too late. `HomePiCall.call` now takes the request as a lambda and
+  builds it inside the IO context, so no caller can do it on its own thread; all seven clients moved (`PhoneInboxClient`,
+  `TargetsClient`, `JellyfinClient`, `HomeJobsClient`, `AskService`, `AiJobs`, `PreSummaries`). `HomePiCallTest` pins it.
+  Not re-measured on a phone: the cost is a first-use class load, now off Main rather than gone.
 
 ## Still open (suspects, not measurements)
 

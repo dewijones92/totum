@@ -85,6 +85,24 @@ class TheWatchPageDatesTheVideoTest {
         assertEquals(java.time.Instant.parse("2026-10-31T10:33:41Z"), detailsOf(withMicroformat, null).publishedAt)
     }
 
+    @Test
+    fun `a microformat stamp reads with an offset with or without a colon, and a date alone is midnight UTC`() {
+        fun stamped(stamp: String) = """
+            {"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"abc","title":"T"},
+             "microformat":{"playerMicroformatRenderer":{"publishDate":"$stamp"}},
+             "streamingData":{"adaptiveFormats":[]}}
+        """.trimIndent()
+
+        fun at(stamp: String) = detailsOf(stamped(stamp), null).publishedAt
+        val tenThirtyThree = java.time.Instant.parse("2026-10-31T10:33:41Z")
+
+        assertEquals(tenThirtyThree, at("2026-10-31T03:33:41-07:00"))
+        assertEquals(tenThirtyThree, at("2026-10-31T03:33:41-0700"))
+        assertEquals(java.time.Instant.parse("2026-10-31T00:00:00Z"), at("2026-10-31"))
+        assertEquals(LocalDate.of(2026, 10, 31), detailsOf(stamped("2026-10-31"), null).publishedOn)
+        assertNull(at("yesterday"))
+    }
+
     private fun detailsOf(body: String, described: WatchNextDetails?): PlayerDetails =
         (PlayerResponseParser.parse(body, described) as? PlayerResult.Success)?.details ?: error("not parsed")
 }

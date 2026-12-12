@@ -18,6 +18,7 @@ import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeView
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.QueuedJob
 import com.dewijones92.totum.data.home.QueuedPhoneSend
 import com.dewijones92.totum.data.home.QueuedShare
@@ -119,6 +120,7 @@ class HomeDownloads(
     private val pacing: Pacing = Pacing(),
     private val memory: HomeMemory = HomeMemory(),
     phoneVersion: String? = null,
+    private val misses: PiRouteMisses = PiRouteMisses.process,
 ) {
     private val saver = LastHeardSaver(memory)
     private val outbox = SendOutbox(memory, operations, scope) { notices.waitingWords(it) }
@@ -142,7 +144,7 @@ class HomeDownloads(
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
     private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastFold: String? = null
-    private val status = HomeStatus(notices, phoneVersion)
+    private val status = HomeStatus(notices, phoneVersion, misses)
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
     val available: Boolean get() = client != null
@@ -190,6 +192,9 @@ class HomeDownloads(
             }
         }
         pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { refresh("network changed") } } }
+        scope.launch {
+            misses.routes.collect { if (it.isNotEmpty()) wake.trySend("the Pi did not know a route") }
+        }
     }
 
     fun start(item: PlayableItem, choice: DownloadChoice?, automatic: Boolean = false) {

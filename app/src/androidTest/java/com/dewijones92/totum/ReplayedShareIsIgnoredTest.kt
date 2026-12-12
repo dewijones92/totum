@@ -6,10 +6,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -23,6 +25,8 @@ import org.junit.Test
  * and nothing reaches the device's real queue, whichever way the test goes.
  */
 class ReplayedShareIsIgnoredTest {
+    @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
+    val leavesTheAppAsItFound = LeavesTheAppAsItFound()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 

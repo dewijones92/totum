@@ -7,6 +7,8 @@ import com.dewijones92.totum.data.audiobook.ArchiveBooks
 import com.dewijones92.totum.data.audiobook.ArchiveItemParser
 import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.bbc.IblEpisodesParser
+import com.dewijones92.totum.data.net.ConditionalFetch
+import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
 import com.dewijones92.totum.data.rss.ParsedEpisode
@@ -14,6 +16,8 @@ import com.dewijones92.totum.data.rss.ParsedFeed
 import com.dewijones92.totum.data.rss.PodcastChaptersJson
 import com.dewijones92.totum.data.rss.RssParseResult
 import com.dewijones92.totum.data.rss.RssParser
+import com.dewijones92.totum.data.subscription.FeedSync
+import com.dewijones92.totum.data.subscription.KnownChapters
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaContentKind
@@ -45,15 +49,18 @@ public class DefaultPodcastRepository(
         val id = MediaSource.PodcastFeed.idFor(feedUrl)
         if (store.contains(id)) return SubscribeResult.AlreadySubscribed(id)
 
-        val (source, items) = when (val loaded = load(feedUrl, "subscribe")) {
-            is Loaded.Feed -> loaded.source to loaded.items
-            is Loaded.Unreachable -> return SubscribeResult.Failure.Network(loaded.detail)
-            is Loaded.Invalid -> return SubscribeResult.Failure.InvalidFeed(loaded.detail)
+        val loaded = when (val read = load(feedUrl, "subscribe")) {
+            is Loaded.Feed -> read
+            is Loaded.NotModified -> error("a subscribe sent no validators, so no server can answer 304")
+            is Loaded.Unreachable -> return SubscribeResult.Failure.Network(read.detail)
+            is Loaded.Invalid -> return SubscribeResult.Failure.InvalidFeed(read.detail)
         }
+        val (source, items, sync) = loaded
         Diag.log("subs", "subscribed \"${source.title}\" (${items.size} episodes) $feedUrl")
         store.saveSource(
             subscription = Subscription(source = source, subscribedAt = clock.instant()),
             items = items,
+            sync = sync,
         )
         return SubscribeResult.Subscribed(source)
     }
@@ -68,14 +75,26 @@ public class DefaultPodcastRepository(
                 )
                 PreviewResult.Loaded(loaded.source, loaded.items)
             }
+            is Loaded.NotModified -> PreviewResult.Failed("a preview sent no validators")
             is Loaded.Unreachable -> PreviewResult.Failed(loaded.detail)
             is Loaded.Invalid -> PreviewResult.Failed(loaded.detail)
         }
 
     private sealed interface Loaded {
-        data class Feed(val source: MediaSource.PodcastFeed, val items: List<MediaItem>) : Loaded
+        data class Feed(val source: MediaSource.PodcastFeed, val items: List<MediaItem>, val sync: FeedSync) : Loaded
+        data class NotModified(val validators: FeedValidators) : Loaded
         data class Unreachable(val detail: String) : Loaded
         data class Invalid(val detail: String) : Loaded
+    }
+
+    private class ChapterTally {
+        var fetched = 0
+        var reused = 0
+        var failed = 0
+        var pastTheCap = 0
+        val urls = mutableMapOf<MediaItemId, String>()
+
+        val touched: Boolean get() = fetched + reused + failed + pastTheCap > 0
     }
 
     private suspend fun load(
@@ -83,14 +102,19 @@ public class DefaultPodcastRepository(
         purpose: String,
         id: SourceId = MediaSource.PodcastFeed.idFor(feedUrl),
         remoteChapters: Boolean = true,
+        held: FeedSync? = null,
     ): Loaded {
-        val body = when (val fetched = fetcher.fetch(feedUrl)) {
-            is FetchResult.Success -> fetched.body
-            is FetchResult.Failure -> {
-                Diag.warn("subs", "$purpose failed for $feedUrl: ${fetched.detail}")
-                return Loaded.Unreachable(fetched.detail)
+        val validators = validatorsToSend(held, purpose, feedUrl)
+        val (body, received) = when (val fetched = fetcher.fetchIfChanged(feedUrl, validators)) {
+            is ConditionalFetch.Changed -> fetched.body to fetched.validators
+            ConditionalFetch.NotModified -> return Loaded.NotModified(validators)
+            is ConditionalFetch.Failed -> {
+                Diag.warn("subs", "$purpose failed for $feedUrl: ${fetched.failure.detail}")
+                return Loaded.Unreachable(fetched.failure.detail)
             }
         }
+        val knownChapters = if (remoteChapters && held != null) store.knownChapters(id) else emptyMap()
+        val tally = ChapterTally()
         return withContext(Dispatchers.Default) {
             val read = when {
                 ArchiveBooks.isBook(feedUrl) -> ArchiveItemParser.parse(body)
@@ -107,12 +131,38 @@ public class DefaultPodcastRepository(
             val source = parsed.toMediaSource(id, feedUrl)
             val decisions = mutableListOf<PublisherChoice>()
             val items = parsed.episodes.mapIndexed { index, episode ->
-                val chapters = if (remoteChapters) resolveChapters(episode, index) else episode.chapters
+                val chapters = if (remoteChapters) {
+                    resolveChapters(episode, index, episode.itemId(source), knownChapters, tally)
+                } else {
+                    episode.chapters
+                }
                 episode.toMediaItem(source, parsed, chapters, decisions)
             }
             Diag.log("podcast", parsed.namingDecision(decisions))
-            Loaded.Feed(source, items)
+            if (tally.touched) {
+                Diag.log(
+                    "podcast",
+                    "chapter files: ${tally.fetched} fetched, ${tally.reused} reused, ${tally.failed} failed, " +
+                        "${tally.pastTheCap} not fetched past the newest $REMOTE_CHAPTERS_LIMIT " +
+                        "[feed \"${source.title}\" $purpose]",
+                )
+            }
+            Loaded.Feed(source, items, FeedSync(received, PARSE_GENERATION, tally.urls))
         }
+    }
+
+    private fun validatorsToSend(held: FeedSync?, purpose: String, feedUrl: HttpUrl): FeedValidators {
+        if (held == null || held.validators.isEmpty) return FeedValidators.NONE
+        if (held.generation != PARSE_GENERATION) {
+            Diag.log(
+                "podcast",
+                "$purpose reads $feedUrl in full: its stored reading is from an older parser " +
+                    "(generation ${held.generation ?: "none"}, now $PARSE_GENERATION), " +
+                    "so ${held.validators} is not sent",
+            )
+            return FeedValidators.NONE
+        }
+        return held.validators
     }
 
     override suspend fun unsubscribe(id: SourceId) {
@@ -124,19 +174,26 @@ public class DefaultPodcastRepository(
         val subs = store.observeSubscriptions().first()
         val updated = mutableListOf<SourceId>()
         val failures = mutableListOf<FeedRefreshFailure>()
+        var notModified = 0
         subs.forEach { sub ->
             when (val outcome = refreshFeed(sub)) {
-                null -> updated += sub.source.id
-                else -> failures += outcome
+                FeedRefresh.Changed -> updated += sub.source.id
+                FeedRefresh.NotModified -> {
+                    updated += sub.source.id
+                    notModified++
+                }
+                is FeedRefresh.Failed -> failures += outcome.failure
             }
         }
         // One line per refresh, not per feed: a summary is what a report can afford, and the
         // failures are named individually below only when there are any.
         Vitals.add("podcast.refreshes")
         Vitals.add("podcast.feedFailures", failures.size.toLong())
+        Vitals.add("podcast.feedsNotModified", notModified.toLong())
         Diag.log(
             "podcast",
-            "refreshed ${subs.size} feed(s): ${updated.size} updated, ${failures.size} failed",
+            "refreshed ${subs.size} feed(s): ${updated.size} updated ($notModified not modified), " +
+                "${failures.size} failed",
         )
         failures.forEach { failure ->
             // WHY, per feed, because the fix differs: a moved feed needs re-subscribing, a
@@ -161,15 +218,26 @@ public class DefaultPodcastRepository(
      * `return`s, so a feed that moved or started serving malformed XML just stopped updating
      * with nothing anywhere to say so.
      */
-    private suspend fun refreshFeed(sub: Subscription): FeedRefreshFailure? {
+    private suspend fun refreshFeed(sub: Subscription): FeedRefresh {
         val title = sub.source.title
         val source = sub.source as? MediaSource.PodcastFeed
-            ?: return FeedRefreshFailure.NotAFeed(sub.source.id, title)
-        val (refreshed, items) = when (val loaded = load(source.feedUrl, "refresh", source.id)) {
-            is Loaded.Feed -> loaded.source to loaded.items
-            is Loaded.Unreachable -> return FeedRefreshFailure.Unreachable(source.id, title, loaded.detail)
-            is Loaded.Invalid -> return FeedRefreshFailure.Unparseable(source.id, title, loaded.detail)
+            ?: return FeedRefresh.Failed(FeedRefreshFailure.NotAFeed(sub.source.id, title))
+        val held = store.feedSync(source.id)
+        val loaded = when (val read = load(source.feedUrl, "refresh", source.id, held = held)) {
+            is Loaded.Feed -> read
+            is Loaded.NotModified -> {
+                Diag.log(
+                    "podcast",
+                    "feed \"$title\" not modified (HTTP 304 to ${read.validators}), nothing new: ${source.feedUrl}",
+                )
+                return FeedRefresh.NotModified
+            }
+            is Loaded.Unreachable ->
+                return FeedRefresh.Failed(FeedRefreshFailure.Unreachable(source.id, title, read.detail))
+            is Loaded.Invalid ->
+                return FeedRefresh.Failed(FeedRefreshFailure.Unparseable(source.id, title, read.detail))
         }
+        val (refreshed, items, sync) = loaded
         store.saveSource(
             // The source is rebuilt from THIS parse, not carried over from storage. It used to be
             // the stored one, so a refresh could never teach an existing subscription anything the
@@ -182,23 +250,60 @@ public class DefaultPodcastRepository(
             // Keeps the original subscribedAt, so refreshing still doesn't reorder feeds.
             subscription = Subscription(source = refreshed, subscribedAt = sub.subscribedAt),
             items = items,
+            sync = sync,
         )
-        return null
+        return FeedRefresh.Changed
+    }
+
+    private sealed interface FeedRefresh {
+        data object Changed : FeedRefresh
+        data object NotModified : FeedRefresh
+        data class Failed(val failure: FeedRefreshFailure) : FeedRefresh
     }
 
     /**
      * Chapters for an episode: inline Podlove chapters if present, else the
      * Podcasting 2.0 remote chapters JSON — fetched only for the newest episodes
      * (a feed can link one per episode) and fail-open, like SponsorBlock.
+     *
+     * A chapter file already read from the same address is reused rather than fetched again, so a
+     * refresh fetches only for a new episode or one whose feed now names another file; one that
+     * failed is not recorded, so it is tried again. The cap counts fetches: an episode pushed past
+     * it by a newer one keeps the chapters it had.
      */
-    private suspend fun resolveChapters(episode: ParsedEpisode, index: Int): List<Chapter> {
+    private suspend fun resolveChapters(
+        episode: ParsedEpisode,
+        index: Int,
+        itemId: MediaItemId,
+        known: Map<MediaItemId, KnownChapters>,
+        tally: ChapterTally,
+    ): List<Chapter> {
         if (episode.chapters.isNotEmpty()) return episode.chapters
-        val url = episode.chaptersUrl
-            ?.takeIf { index < REMOTE_CHAPTERS_LIMIT }
-            ?.let(HttpUrl::parse) ?: return emptyList()
-        val body = (fetcher.fetch(url) as? FetchResult.Success)?.body ?: return emptyList()
+        val address = episode.chaptersUrl ?: return emptyList()
+        val before = known[itemId]
+        if (before != null && before.url == address) {
+            tally.reused++
+            tally.urls[itemId] = address
+            return before.chapters
+        }
+        if (index >= REMOTE_CHAPTERS_LIMIT) {
+            tally.pastTheCap++
+            return emptyList()
+        }
+        val url = HttpUrl.parse(address) ?: return emptyList()
+        val body = (fetcher.fetch(url) as? FetchResult.Success)?.body
+        if (body == null) {
+            tally.failed++
+            return emptyList()
+        }
+        tally.fetched++
+        tally.urls[itemId] = address
         return PodcastChaptersJson.parse(body)
     }
+
+    private fun ParsedEpisode.itemId(source: MediaSource.PodcastFeed) = MediaItemId(
+        guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
+    )
 
     /**
      * The show's name ALWAYS wins the maker line, and the publisher gets its own.
@@ -228,9 +333,7 @@ public class DefaultPodcastRepository(
         decisions: MutableList<PublisherChoice>,
     ) = MediaItem(
         // Stable per feed: guid, else enclosure, else its title and date — in that order of trust.
-        id = MediaItemId(
-            guid ?: enclosureUrl ?: "${source.feedUrl.value}#$title${publishedAt?.let { "@$it" }.orEmpty()}"
-        ),
+        id = itemId(source),
         sourceId = source.id,
         title = title,
         publishedAt = publishedAt,
@@ -246,9 +349,11 @@ public class DefaultPodcastRepository(
             ?: MediaContentKind.STANDARD,
     )
 
-    private companion object {
+    internal companion object {
         /** Cap on remote-chapter fetches per feed refresh, so a fully-chaptered feed can't fan out. */
         const val REMOTE_CHAPTERS_LIMIT = 30
+
+        const val PARSE_GENERATION = 1
     }
 }
 

@@ -44,9 +44,11 @@ public class HttpAskService(
 
     override suspend fun uploadState(id: String, packed: ByteArray): AskOutcome<StateReceipt> {
         val began = clock()
-        val request = Request.Builder().url("$base/ask-state?id=${URLEncoder.encode(id, Charsets.UTF_8)}")
-            .header("Content-Encoding", "gzip")
-            .put(packed.toRequestBody(OCTETS))
+        val request = {
+            Request.Builder().url("$base/ask-state?id=${URLEncoder.encode(id, Charsets.UTF_8)}")
+                .header("Content-Encoding", "gzip")
+                .put(packed.toRequestBody(OCTETS))
+        }
         val what = "PUT /ask-state ($id, ${packed.size} bytes packed)"
         return when (val answer = pi.call(what, request, StateReceipt.serializer())) {
             is HomeAnswer.Ok -> {
@@ -101,12 +103,12 @@ public class HttpAskService(
 
     private suspend fun post(path: String, body: String): HomeAnswer<AskJob> = pi.call(
         "POST /$path",
-        Request.Builder().url("$base/$path").post(body.toRequestBody(JSON)),
+        { Request.Builder().url("$base/$path").post(body.toRequestBody(JSON)) },
         AskJob.serializer(),
     )
 
     private suspend fun poll(id: String): HomeAnswer<AskJob> =
-        pi.call("GET /job/$id", Request.Builder().url("$base/job/$id").get(), AskJob.serializer())
+        pi.call("GET /job/$id", { Request.Builder().url("$base/job/$id").get() }, AskJob.serializer())
 
     private companion object {
         val JSON = "application/json".toMediaType()
