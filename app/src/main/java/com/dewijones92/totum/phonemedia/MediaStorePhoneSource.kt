@@ -81,7 +81,7 @@ private fun Cursor.string(name: String): String? =
 private fun Cursor.long(name: String): Long? =
     getColumnIndex(name).takeIf { it >= 0 }?.let { if (isNull(it)) null else getLong(it) }
 
-private fun Cursor.toRow() = PhoneMediaRow(
+internal fun Cursor.toRow() = PhoneMediaRow(
     id = long(MediaStoreColumns.ID) ?: 0L,
     data = string(MediaStoreColumns.DATA),
     title = string(MediaStoreColumns.TITLE),
