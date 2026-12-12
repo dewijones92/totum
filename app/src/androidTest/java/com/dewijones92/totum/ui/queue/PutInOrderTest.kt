@@ -3,12 +3,11 @@ package com.dewijones92.totum.ui.queue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -30,6 +29,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.scrollListToText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +68,7 @@ class PutInOrderTest {
     }
 
     private fun scrollTo(id: String, list: String = QUEUE_LIST_TAG) {
-        compose.onNodeWithTag(list).performScrollToNode(hasText("Item $id"))
+        compose.scrollListToText("Item $id", hasTestTag(list))
     }
 
     private fun tap(id: String, list: String = QUEUE_LIST_TAG) {
