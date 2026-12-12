@@ -1,13 +1,17 @@
 ---
 title: Starting an album or group switches Repeat one off
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # Starting an album or group switches Repeat one off
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests owed". `RepeatOneRuleTest` and
+> `StartingAGroupEndsRepeatOneTest` exist, but the "Tests written 2026-11-14" section below still lists album and artist shuffle
+> end to end from their view models as owed. It is "in part".
 
 Report 20261106T084701 (Pixel 4a): an album shuffle played its first track four times; Repeat "This one" was on from
 before (`AutoAdvancer.kt:84`). Nothing resets repeat on play-all/shuffle. Decided: starting a play-all or shuffle of an

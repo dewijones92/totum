@@ -1,13 +1,18 @@
 ---
 title: Casting keeps your place and notices the end
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # Casting keeps your place and notices the end
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests pending". Five test classes exist
+> (`RemoteEndWatchTest`, `RemoteEndTest`, `CastHandoffTest`, `SpuriousEndTest`, `GaplessArmerOnACastTest`), but the "Tests written
+> 2026-11-14" section below still lists `saveProgress`/`standInFor`, `announceEnd`'s duplicate guard and the cast player's source
+> duration as owed. It is "in part".
 
 Reports 20261101T174143 ("finished on the TV, app says 70%") and 20261101T205710 (TV off, app showed Peep Show):
 - `Media3PlaybackController.saveProgress` returns on a blank receiver mediaId (~1008), so nothing is saved while casting;

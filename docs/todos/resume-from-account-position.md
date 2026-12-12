@@ -1,13 +1,17 @@
 ---
 title: Resuming a paused item takes YouTube's newer place
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # Resuming a paused item takes YouTube's newer place
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests owed". `AccountResumeCarriesOnTest`
+> exists, but the "Tests written 2026-11-14" section below still lists the `ResumeRewind` callback cases, the controller seek and
+> a device check as owed. It is "in part".
 
 Report 20261106T122148 (0.1.859): watched to ~66-80% in Chrome; the 5-minute history poll saw 1501s/2275s but the
 paused item resumed from Totum's 1040s, then reported 965-1025s back to the account. The account position is compared

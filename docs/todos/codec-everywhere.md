@@ -1,13 +1,18 @@
 ---
 title: The codec beside every quality; AV1 first when the hardware decodes it
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-12-02
+updated: 2026-12-12
 ---
 
 # The codec beside every quality; AV1 first when the hardware decodes it
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests owed". Four test classes exist
+> (`TheQualityMenuNamesTheCodecTest`, `QualityLabelTest`, `DownloadChooserQualityForTest`, `ADownloadSkipsCodecsThePhoneCannotPlayTest`),
+> but the "Tests written 2026-11-14" section below still lists `videoChoiceText` (a composable) and a download on a phone without
+> hardware AV1 as owed. It is "in part".
 
 Dewi 2026-11-05: show codecs with qualities; prefer AV1. Decided: a fixed rule, no setting — hardware AV1, then VP9,
 HEVC, H.264. Corrected 2026-12-02 (ADR 204): "never software AV1" holds for **downloads** only (`usable` in

@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Backlog
@@ -9,13 +9,21 @@ updated: 2026-12-11
 Requested items not yet built (or in flight). One file per item. Move a `status`
 to `shipped` and migrate it to `../features/` once it's a real feature on `main`.
 
+> **Status corrections (2026-12-12).** This index had been wrong, and `tools/ci/preflight.py` now fails when a row and its
+> file disagree about tests. Sixteen Batch A rows said "tests owed", "tests to follow" or "tests pending" while their files
+> already said "tests written" (every test class those files name exists in the tree; checked against the code, not only the
+> files). Seven of those files claimed "tests written" while their own "Tests written 2026-11-14" section still listed owed
+> cases, and `queued-tracks-keep-their-artist` said "(lookup only)"; all eight now say "tests written in part". The radio row appeared twice with opposite statuses (an older "per-batch artist
+> cap proposed and not built" beside the current one); the cap is built (`MAX_SONGS_PER_ARTIST` in `RadioMix.kt`, ADR 27
+> amended 2026-12-11), so one row is left.
+
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [The morning job runs an hour off on the two nights the clocks change](morning-job-an-hour-off-when-the-clocks-change.md) | platform | low | open 2026-12-12 (found writing the jobs kit's tests, wave F pack F3; a wall-clock `Duration` handed to WorkManager, shown by a copy in Europe/London: 08:30 on the spring night, 06:30 on the autumn one; not fixed, Dewi's call) |
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |
 | [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | radio variety built 2026-12-11 (wave E pack M, ADR 27: 3 songs per artist per batch, seed artist exempt); Discover "nothing" open, not reproducible from the report |
 | [🔔 Which notification actions Android shows, and in what order](notification-action-slots.md) | player | low | open 2026-12-11 (wave E pack I1; ADR 236; two playback overflow buttons, none seen on a device) |
 | [😴 End-of-chapter sleep, and a Moments tile, on a Pi target](chapter-sleep-on-targets.md) | player/targets | low | open 2026-12-11 (wave E pack I1; ADR 236; a protocol change, Dewi's call) |
-| [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | open 2026-12-11 (wave E pack K4; radio concentration measured, a per-batch artist cap proposed and not built; Discover not reproducible from the report) |
 | [🐌 A throttled client could start the next item on another route](throttled-client-penalty-across-items.md) | playback | medium | open 2026-12-11 (wave E pack L; ADR 231 remembers a throttle per item only; the per-client counts decide whether to widen it) |
 | [Hand-off and outbox follow-ups (ADR 228)](hand-off-follow-ups.md) | downloads/home | low | open 2026-12-08 (offer vs automatic hand-off, a pausing retry, members-only on the Pi, a pass on a phone and the real Pi) |
 | [A hand tap can take the Wi-Fi-only or automatic mark an automatic download left for itself](a-hand-tap-can-take-an-automatic-mark.md) | downloads | low | done 2026-12-09 (ADR 226: the origin is a coroutine-context element, `markX` removed; seen red in `AHandTapKeepsItsOwnOriginTest` first) |
@@ -43,8 +51,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [🎥 Totum recorder](totum-recorder.md) | app | medium | built 2026-11-06, Batch A (tests written 2026-11-07: the pure rules and the stores; not run on a device) |
 | [🔴 LIVE everywhere, kept up to date](live-tag-everywhere.md) | video | medium | built 2026-11-06, Batch A (tests written 2026-11-07; not seen on a device) |
 | [Stored links no longer carry the old shared token](scrub-old-token-from-links.md) | pi/security | medium | built 2026-11-06, Batch A (the old token retired on the Pi the same day; not yet on a phone) |
-| [Queued tracks keep their artist](queued-tracks-keep-their-artist.md) | music/queue | medium | built 2026-11-06, Batch A (tests owed) |
-| [A live stream that hasn't started says so](live-starts-soon.md) | playback | medium | built 2026-11-06, Batch A (tests owed for the parser, the wait schedule and the watcher; the registry and the refused-tap toast have tests; not seen on a device) |
+| [Queued tracks keep their artist](queued-tracks-keep-their-artist.md) | music/queue | medium | built 2026-11-06, Batch A; tests written in part 2026-11-14 (`ArtistLookupTest`, the lookup only; the parser and metadata-repair cases still owed) |
+| [A live stream that hasn't started says so](live-starts-soon.md) | playback | medium | built 2026-11-06, Batch A; tests written 2026-11-14 (parser, wait schedule, watcher, registry, refused-tap toast; a device check with a real upcoming stream still owed) |
 | [📡 The Pi plays to any TV, browser or speaker](pi-plays-everywhere.md) | casting/pi | high | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [▶️ Play on… on every play and queue action](play-on-device-picker.md) | casting/pi | high | built 2026-11-13, Batch B P4 (unit tests green; instrumented tests written and compiled; nothing run on a real TV, soundbar or the Soundmic) |
 | [🎛️ Control the selected Pi device from every tab](target-bar-everywhere.md) | casting/pi | high | built 2026-11-20, Batch C tasks D and M (screenshots at two sizes; lock-screen and notification controls built, ADR 188, emulator only) |
@@ -68,32 +76,32 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [A post and video script for an AI subreddit](subreddit-video-draft.md) | publishing | low | built 2026-11-07, Batch A (drafts only; Dewi edits and posts) |
 | [Live streams play at 1x with no silence skipping](live-plays-at-1x.md) | playback | high | built 2026-11-06, Batch A (tuning covered by MusicPlaysPlainTest; the route-label test and a controller-level check still owed) |
 | [✨ Ask: the restore crash, and a chat list that hides the input](ask-restore-race-and-chat-list.md) | ai | high | built 2026-11-06, Batch A (tests owed) |
-| [Playing or queueing a Pi item never copies it to the phone](pi-files-never-copied-by-playing.md) | downloads/home | high | built 2026-11-06, Batch A (tests owed) |
-| [A Pi copy casts with its picture](cast-home-copy-picture.md) | casting | high | built 2026-11-06, Batch A (ADR 122); tests to follow |
+| [Playing or queueing a Pi item never copies it to the phone](pi-files-never-copied-by-playing.md) | downloads/home | high | built 2026-11-06, Batch A; tests written 2026-11-14 |
+| [A Pi copy casts with its picture](cast-home-copy-picture.md) | casting | high | built 2026-11-06, Batch A (ADR 122); tests written 2026-11-14 (a googlevideo address needs a network and is not covered) |
 | [Cast the best quality only; Totum steps down itself](cast-best-quality-only.md) | casting | high | built 2026-11-06, Batch A (ADR 122); tests and device checks to follow |
 | [A cast through the Pi starts fast and carries your place](cast-start-speed.md) | casting | high | built 2026-11-27, Batch C (ADR 189); not yet on the Pi |
-| [Casting keeps your place and notices the end](cast-progress-and-end.md) | casting | high | built 2026-11-06 (tests pending), Batch A |
-| [A channel's Videos reload when reopened](channel-videos-reload.md) | video | medium | built 2026-11-06, Batch A (tests owed) |
-| [Starting an album or group switches Repeat one off](repeat-one-off-on-group-play.md) | queue | high | built 2026-11-06, Batch A (tests owed) |
-| [Resuming a paused item takes YouTube's newer place](resume-from-account-position.md) | sync | high | built 2026-11-06 (tests owed), Batch A |
+| [Casting keeps your place and notices the end](cast-progress-and-end.md) | casting | high | built 2026-11-06, Batch A; tests written in part 2026-11-14 (`saveProgress`/`standInFor`, `announceEnd`'s duplicate guard, the cast player's source duration and a real TV still owed) |
+| [A channel's Videos reload when reopened](channel-videos-reload.md) | video | medium | built 2026-11-06, Batch A; tests written 2026-11-14 |
+| [Starting an album or group switches Repeat one off](repeat-one-off-on-group-play.md) | queue | high | built 2026-11-06, Batch A; tests written in part 2026-11-14 (album and artist shuffle end to end from their view models still owed) |
+| [Resuming a paused item takes YouTube's newer place](resume-from-account-position.md) | sync | high | built 2026-11-06, Batch A; tests written in part 2026-11-14 (the `ResumeRewind` callback cases, the controller seek and a device check still owed) |
 | [Every pause and cast drop says why; a flight recorder](pause-and-cast-drop-reasons.md) | diagnostics | high | built 2026-11-06, Batch A (ADR 120); tests and device checks to follow |
-| [The PC screen knows both phones](pc-screen-two-phones.md) | casting/pi | high | built 2026-11-06, Batch A (tests still to add) |
+| [The PC screen knows both phones](pc-screen-two-phones.md) | casting/pi | high | built 2026-11-06, Batch A; tests written 2026-11-14 (opening the bookmark from a PC with a real phone on the tunnel still owed) |
 | [The AI service decides which tools a caller may use](ai-service-tool-allowlist.md) | pi/security | high | built 2026-11-06, Batch A (in the service and its unit tests; Pi deployment unconfirmed from this repo) |
 | [Slack, Outlook and Teams stay quiet outside work hours](work-apps-quiet-hours.md) | side-quest | high | built 2026-11-06 with groups and change notifications (ADR 124 amended), Batch A (tests written 2026-11-07; device checks owed) |
-| [Every download says what, from where, to where; Move to Pi moves the file](download-wording-and-moves.md) | downloads | high | built 2026-11-06, Batch A (ADR 126); Pi deploy, nginx body limit and tests to follow |
-| [The codec beside every quality; AV1 first when the hardware decodes it](codec-everywhere.md) | video | high | built 2026-11-06, Batch A (ADR 127); tests owed, not seen on a device |
-| [TV volume from the phone; the strip says what is cast](tv-volume-and-cast-strip.md) | casting | medium | built 2026-11-06, Batch A; tests owed, not seen on a device |
+| [Every download says what, from where, to where; Move to Pi moves the file](download-wording-and-moves.md) | downloads | high | built 2026-11-06, Batch A (ADR 126); tests written in part 2026-11-14 (`TransferTest`, `TransferTextTest`; `HomeRoutes` PUT `/files`, `adopt`, `HomeUploadFrame`, `PhoneUploads` and `sendFromPhone` still owed); Pi deploy and nginx body limit still to do |
+| [The codec beside every quality; AV1 first when the hardware decodes it](codec-everywhere.md) | video | high | built 2026-11-06, Batch A (ADR 127); tests written in part 2026-11-14 (`videoChoiceText` and a download on a phone without hardware AV1 still owed); not seen on a device |
+| [TV volume from the phone; the strip says what is cast](tv-volume-and-cast-strip.md) | casting | medium | built 2026-11-06, Batch A; tests written in part 2026-11-14 (the `castVolumeOf` mapping from a `MediaController` and the check on the LG still owed); not seen on a device |
 | [Search results as tabs](search-results-tabs.md) | search | medium | built 2026-11-06, Batch A; tests to follow |
 | [Yours in search](search-yours.md) | search | medium | built 2026-11-20 (ADR 183), Batch C task H |
 | [Subtitles off stays off until turned on](subtitles-off-stays-off.md) | player | medium | built 2026-11-06, Batch A (ADR 123; CaptionPreferenceTest inverted and extended; the settings round trip, backup restore and a device check still owed) |
-| [A group page shows its last list while refreshing](group-page-last-list.md) | video | medium | built 2026-11-06, Batch A; tests to follow |
+| [A group page shows its last list while refreshing](group-page-last-list.md) | video | medium | built 2026-11-06, Batch A; tests written in part 2026-11-14 (the "Refreshing" line and a cold start on a device still owed) |
 | [The queue tidies itself](queue-tidy-up.md) | queue | medium | built 2026-11-06, Batch A |
-| [The mini player shows every mode that is on](sticky-modes-row.md) | player | high | built 2026-11-06, Batch A (ADR 125); tests to follow |
+| [The mini player shows every mode that is on](sticky-modes-row.md) | player | high | built 2026-11-06, Batch A (ADR 125); tests written in part 2026-11-14 (`activeModesFor`, the quiet-hours chip tap, the `PlaybackContext` bundle round trip and the notification on a device still owed) |
 | [Why is this playing?](why-is-this-playing.md) | player | medium | built 2026-11-06, Batch A (tests written 2026-11-07; emulator look owed) |
-| [What's new after an update](whats-new-card.md) | app | medium | built 2026-11-06, Batch A (ADR 130); first card needs a CI release carrying the notes; tests to follow |
+| [What's new after an update](whats-new-card.md) | app | medium | built 2026-11-06, Batch A (ADR 130); first card needs a CI release carrying the notes; tests written in part 2026-11-14 (`WhatsNewTest`; the card itself still owed) |
 | [Hold the top-right corner to send a report](corner-hold-report.md) | diagnostics | high | built 2026-11-27, Batch C; a phone run over live video to follow |
 | [A Quick Settings tile sends a Totum report](send-report-tile.md) | diagnostics | medium | built 2026-11-06, Batch A; tests and a device run to follow |
-| [Search in Settings](settings-search.md) | settings | low | built 2026-11-06, Batch A; tests to follow |
+| [Search in Settings](settings-search.md) | settings | low | built 2026-11-06, Batch A; tests written in part 2026-11-14 (`SettingsRegistryTest`; a Compose test that a pick scrolls to and tints a row far down the page still owed) |
 | [Update straight from the banner](in-app-updater.md) | app | high | built 2026-11-06, Batch A (ADR 130); tests and a device run to follow |
 | [Undo after every remove](undo-everywhere.md) | app | medium | built 2026-11-06, Batch A (tests written 2026-11-07; the playlist page Delete then Undo and the snackbar are not covered) |
 | [Offline at a glance](offline-playable-chip.md) | queue | medium | built 2026-11-06, Batch A (tests written 2026-11-07) |

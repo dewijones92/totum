@@ -1,8 +1,12 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-08
+updated: 2026-12-12
 ---
+
+> **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
+> both are in `settings.gradle.kts` and one is an `api` dependency of two core modules and the other is what the CLI and the Pi
+> run. They are listed now, and `tools/ci/preflight.py` fails when a module in `settings.gradle.kts` is not named here in backticks.
 
 # Architecture
 
@@ -24,6 +28,8 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:core:video` | JVM | YouTube resolution: `VideoResolver`, `SignedInTvPlayer`, `PlayerStreams`, `VideoQuality`, `RangedFetch`, `LookupStore`, the `VideoCodecSupport` port. Pure JVM so the CLI's home-download service runs the same code as the app; the Android decoder list (`PlatformVideoCodecSupport`) stays in `:app`. |
 | `:lib:ytdlp` | pure JVM | yt-dlp API: `YtDlpEngine` (extract/search/download), result types. Platform-neutral. |
 | `:lib:ytdlp-chaquopy` | Android | Real engine on embedded CPython; `BridgeJson` (JSON in/out), wheel self-update. |
+| `:lib:ytdlp-process` | pure JVM | The same engine on a desktop or the Pi: `ProcessYtDlpEngine` runs the shared bridge script as a subprocess against the system Python (`PythonWorker`, `WorkerCommandRunner`, `CommandRunner`). Used by `:cli`; depends on `:lib:ytdlp`. |
+| `:lib:sabr` | pure JVM | The SABR client: protobuf and UMP framing (`Protobuf`, `UmpReader`), the request and its context, and `SabrStream`, which turns one format of one video into a sequential byte stream. `explicitApi()`; depends on `:lib:common`; an `api` dependency of `:core:video` and `:core:playback`, reached from `:app` through `AndroidSabrRoute`. |
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
 | `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
@@ -249,6 +255,17 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   (`RescueLedger.retireRescue`), so the next start runs the bundled pair and a newer
   rescue can be fetched. The interpreter and ffmpeg can't self-update (W^X).
   ffmpeg is bundled separately in `:app` jniLibs (see Downloads above).
+- `:lib:ytdlp-process` — the same `YtDlpEngine` for a machine with a system Python, used by the CLI and the Pi's `totum serve`
+  (`ProcessYtDlpEngine`, wrapped in `RescueWatchingEngine.forSystemYtDlp`). **Deliberately not a second extractor:** it runs the
+  unchanged `totum_ytdlp.py` bridge as a subprocess (`PythonWorker`, `BridgeScript`), so the `android` player-client fallback, the
+  JS-runtime handling and the JSON shape live in one place and `YtDlpEngineContract` pins both adapters (ADR 189). The JavaScript
+  runtime comes from `TOTUM_JS_RUNTIME`. Tests: `ProcessYtDlpEngineTest`, `SystemCommandRunnerTest`.
+- `:lib:sabr` — the SABR protocol (YouTube's server-driven adaptive bitrate), pure JVM. A conversation rather than a URL: the
+  client says where playback is and the server answers with UMP-framed segments for whichever formats it chooses.
+  `SabrStream` keeps only the requested itag and presents it as bytes in order, so a Media3 `DataSource` on top has nothing to
+  understand; `SabrTransport` is the one thing the platform supplies, and a failed request must throw rather than return empty
+  (an empty answer means the server had nothing to send). Tests live in `:app` (`SabrCarriesAWholeStreamTest`,
+  `SabrServesWhatWeChooseTest`) and instrumented (`SabrPlaybackTest`).
 - `:lib:innertube` — pure-JVM **YouTube account seam**, the second engine
   beside `:lib:ytdlp` (which stays read-only): signed-in capabilities — subs
   feed, history, comments, likes/actions — talk YouTube's private InnerTube

@@ -1,13 +1,17 @@
 ---
 title: Queued tracks keep their artist
 kind: todo
-status: built; tests written (lookup only)
+status: built; tests written in part (lookup only)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # Queued tracks keep their artist
+
+> **Status correction (2026-12-12).** The index row said "tests owed" while this file said "tests written (lookup only)". Both were
+> wrong in different ways: `ArtistLookupTest` exists and covers the lookup, and `MusicPageParserTest` and `SharedMetadataRepairTest`
+> still lack the cases listed under "Still owed" below. The status now says "in part" and the index row says the same.
 
 Found 2026-11-06 by the ✨ Ask spike on Dewi's Full backup: 1,965 of 5,838 queue items have no `author`, about 420
 of them Chopin album tracks, so neither the rows nor Ask can say who plays them. Against ADR 108's "every path that

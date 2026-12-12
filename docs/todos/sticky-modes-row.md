@@ -1,13 +1,17 @@
 ---
 title: The mini player shows every mode that is on
 kind: todo
-status: built; tests written
+status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-12
 ---
 
 # The mini player shows every mode that is on
+
+> **Status correction (2026-12-12).** This said "tests written" and the index said "tests to follow". `ActiveModesTest` and
+> `ActiveModesRowTest` exist, but the "Tests written 2026-11-14" section below still lists `activeModesFor`, the quiet-hours chip
+> tap, the `PlaybackContext` bundle round trip and the notification on a device as owed. It is "in part".
 
 Dewi 2026-11-06 (after the repeat-one album bug): one small row on the mini player lists what is quietly on —
 🔂 repeat one, 🔀 shuffle, 🧭 Explore, ⏩ speed, 👶 kid lock, 🔕 quiet hours — and the notification shows 🔂 when

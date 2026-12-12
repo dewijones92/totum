@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # Features
@@ -9,6 +9,13 @@ updated: 2026-12-04
 Status of every feature. `shipped` = on `main` and verified. Detail docs exist
 for the larger / in-flight ones; small shipped features are tracked by this row
 alone until they need more.
+
+> **Status corrections (2026-12-12).** This index had been wrong in four places, and `tools/ci/preflight.py` now fails when a row
+> and its file disagree about tests. "Live streams" appeared twice and both rows said the parser, wait-schedule and watcher tests
+> were owed; `LiveWaitScheduleTest`, `UpcomingLiveParserTest` and `LiveStartWatcherTest` exist, so one row is left with the
+> corrected status. "Cast to TV: best-effort, video casting fragile" contradicted the casting row, which says casting has been in
+> use on the LG and the Chromecast Ultra since 2026-10-21; it now points at `casting.md`. The backup-check row said "tests owed"
+> while `DriveBackupCheckTest` covers every outcome of `checkLatest`. The `updated` date had lagged the rows it carries.
 
 | Feature | Area | Status | Detail |
 |---|---|---|---|
@@ -29,9 +36,8 @@ alone until they need more.
 | ✨ TL;DR, chapters and ask about this video: a three-line summary with tap-to-jump chapters and "what did they say about X?" with moments to seek to, in the Transcript tab, kept per item | ai/player | built 2026-11-07 (ADR 142; JVM tests written 2026-11-07, not seen on a device) | [transcript-digest.md](transcript-digest.md) |
 | 🙈 Spoiler shield: for channels you choose, titles rewritten without the result (names in a fixed order), pictures blurred, lengths hidden until watched, through one title seam every surface reads | ai/video | built 2026-11-07 (ADR 141; JVM tests written 2026-11-07, not seen on a device) | [spoiler-shield.md](spoiler-shield.md) |
 | Smooth video at any speed: the decoder and the screen are told each video's frame rate (worked out from the frames when the file gives none), and the screen runs at the rate that shows them evenly | playback | ✅ shipped 2026-11-06 (ADR 139); a frozen picture steps down by itself, built 2026-12-02 (ADR 204), not yet run on a device | [video-frame-rate.md](video-frame-rate.md) |
-| Live streams: play from the live head at 1x; one that has not started says "🔴 Starts soon", is waited for politely (progress strip, Cancel) and calls you when live; the 🔴 LIVE / ⏺️ WAS LIVE tag is the same everywhere and kept true | playback | built 2026-11-06 (ADR 69 amended, ADR 132; registry, live check, refresher and persistence tests written; parser, wait-schedule and watcher tests owed) | [live-streams.md](live-streams.md) |
+| Live streams: play from the live head at 1x; one that has not started says "🔴 Starts soon", is waited for politely (progress strip, Cancel) and calls you when live; the 🔴 LIVE / ⏺️ WAS LIVE tag is the same everywhere and kept true | playback | built 2026-11-06 (ADR 69 amended, ADR 132; tests written: registry, live check, refresher, persistence, parser, wait schedule and watcher; not seen on a device) | [live-streams.md](live-streams.md) |
 | 🎥 Totum recorder: screen, voice, face bubble and shown taps from an icon, saved to Movies/Totum with Share and Open | app | built 2026-11-06 (ADR 135; pure-rule tests written 2026-11-07, not run on a device) | [totum-recorder.md](totum-recorder.md) |
-| Live streams: play from the live head at 1x; one that has not started says "🔴 Starts soon", is waited for politely (progress strip, Cancel) and calls you when live | playback | built 2026-11-06 (ADR 69 amended, ADR 132; registry, live check, refresher and persistence tests written; parser, wait-schedule and watcher tests owed) | [live-streams.md](live-streams.md) |
 | Casting with Totum's processing (DASH from the phone: original video packets, processed audio) | playback | built (prototype 2026-10-21; in use on the LG and Chromecast Ultra since, ADR 164) — several parts not yet seen on a real TV; generic-Chromecast fixes 2026-11-20 (ADR 179) not run on one; casting to a friend's Chromecast from away, with home items fetched from the home server by a per-session link (ADR 182, built 2026-11-27, PC screen too from 2026-11-28; the Pi side live since 2026-11-28, not run on a real Chromecast or PC) | [casting.md](casting.md) |
 | Stats (listens, side quests, app use) | library | built 2026-10-14 — Library → 📊 Stats from an event log, with drill-downs (ADR 44) | [stats.md](stats.md) |
 | 📱 Phone use: unlocks and screen time from Android's usage history in Stats, and an optional "still want in?" nudge when you unlock again soon | library | built 2026-11-13 (ADR 160; needs Usage access; checked on totum-api35) | [phone-use.md](phone-use.md) |
@@ -94,7 +100,7 @@ alone until they need more.
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
-| Cast to TV (Chromecast) — best-effort | cast | shipped* | podcast/local only works; video casting fragile |
+| Cast to TV (Chromecast): podcasts, local files and video, to the LG and the Chromecast Ultra | cast | built, in use since 2026-10-21 (this row said "best-effort, video casting fragile" and contradicted the casting row above; see ADR 164) | [casting.md](casting.md) |
 | Explore channel content (InnerTube tabs: Videos/Shorts/Playlists) | channel | shipped | [channel-browse.md](channel-browse.md) |
 | One visual language across the app | ui | shipped | [visual-language.md](visual-language.md) |
 | The player screen, tinted by what is playing | player | shipped | [player-redesign.md](player-redesign.md) |
@@ -116,7 +122,7 @@ alone until they need more.
 | Audio tracks: the right language by default, and a menu to change it | playback | shipped | [audio-tracks.md](audio-tracks.md) |
 | Periodic jobs: one `PeriodicJob` helper and a persisted last run ("✅ checked 2 days ago") | platform | built 2026-11-06 (tests owed; ADR 129) | [periodic-jobs.md](periodic-jobs.md) |
 | The queue tidies itself weekly (played talk older than 14 days, failed downloads) | queue | built 2026-11-06 (tests written 2026-11-07) | [queue-tidy-up.md](queue-tidy-up.md) |
-| Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06 (tests owed) | [backup-checked.md](backup-checked.md) |
+| Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written in part (`DriveBackupCheckTest` reads every outcome; the Settings row text and a real Drive location still owed) | [backup-checked.md](backup-checked.md) |
 | A daily mobile-data limit (video plays as sound only past it; 📶 chip) | playback | built 2026-11-06 (tests owed; counter not yet seen on a phone) | [mobile-data-budget.md](mobile-data-budget.md) |
 | Search in Settings (fuzzy, jumps to the row or opens its page) | settings | built 2026-11-06 | [settings-search.md](settings-search.md) |
 | Share and copy link on every item menu; a group shares its list of titles | app | built 2026-11-06 (tests written 2026-11-07; ADR 134) | [share-link.md](share-link.md) |

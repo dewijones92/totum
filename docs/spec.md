@@ -2,8 +2,13 @@
 title: What Totum is, and what must never break
 kind: spec
 status: living
-updated: 2026-08-01
+updated: 2026-12-12
 ---
+
+> **Status correction (2026-12-12).** `updated: 2026-08-01` had stood for four months while the app changed underneath this file.
+> Two statements were stale and are corrected in place below (casting parked "for want of hardware", and "377 unit tests"). The six
+> invariants themselves were not re-audited in this pass: I1 and its end-to-end guard `AutoAdvanceLoopTest` are still in the tree,
+> but the "Proven by" lines for I2 to I6 have not been re-read against today's code.
 
 # What Totum is, and what must never break
 
@@ -128,8 +133,9 @@ both carry *media* positions, so a 3-second gap and a 40-second one used to read
 
 ## The weakness: the loop is tested in pieces
 
-There are 377 unit tests and they are good ones. **Every single autoplay bug above passed
-them.** Each component was correct against its fake; the composition was not:
+There were 377 unit tests on 2026-08-01 and they were good ones *(counted again on 2026-12-12 by grepping `@Test`: about 8,800 JVM
+tests and about 840 instrumented ones, so the figure had been stale by a factor of twenty; do not trust a count in this file)*.
+**Every single autoplay bug above passed them.** Each component was correct against its fake; the composition was not:
 
 - an advancer that worked, hosted by a lifecycle that stopped
 - a watchdog that worked, fed by a flow that conflates equal values
@@ -161,8 +167,10 @@ be true before it measured anything at all, each of which cost a run:
   after roughly a minute of media and asks for a proof-of-origin token this app cannot mint.
   Kept behind an off-by-default switch, honestly labelled, no further effort. Dewi's call,
   2026-08-01. Detail: [`todos/sabr-streaming.md`](todos/sabr-streaming.md).
-- **Casting** — the button no longer crashes, but real casting is unverified for want of
-  hardware. Best-effort, not an invariant.
+- **Casting** — *(this line said "the button no longer crashes, but real casting is unverified for want of hardware"; that was
+  true on 2026-08-01 and had been wrong for weeks, corrected 2026-12-12.)* Casting is built and in use on the LG and the
+  Chromecast Ultra since 2026-10-21 ([`features/casting.md`](features/casting.md), ADR 164), so it is no longer parked. It is still
+  not one of the invariants above: nothing fails when it breaks, and several parts have not been seen on a real TV.
 - **A second user** — no multi-user, sync, or account-portability work is in scope.
 
 ## Open questions for Dewi
