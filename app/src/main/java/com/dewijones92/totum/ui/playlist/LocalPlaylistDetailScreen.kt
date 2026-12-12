@@ -170,7 +170,7 @@ private fun PlaylistBody(
                         subtitleLines = rowFacts(media, playlistItem.pillar),
                         downloadState = downloadStates[media.id] ?: DownloadState.NotDownloaded,
                         pillar = playlistItem.pillar,
-                        onPlay = { viewModel.playFrom(playlistItem) },
+                        onPlay = { viewModel.playFrom(playlistItem, chooser) },
                         onDownload = { chooseDownload(media) },
                         onDeleteDownload = { viewModel.deleteDownload(media.id) },
                         onRemoveFromPlaylist = { viewModel.remove(media.id) },

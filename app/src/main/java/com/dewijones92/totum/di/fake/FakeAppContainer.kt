@@ -483,7 +483,13 @@ class FakeAppContainer(
     override val bbcSearchSource: SearchSource = SearchSource { _, _, _ -> SearchOutcome.Success(Page.empty()) }
     override val audiobookTorrentSource: SearchSource? = null
     override val bookPlayer: BookPlayer by lazy {
-        BookPlayer(podcastRepository, playbackQueue, { playbackProgressStore.observeStates().first() }, operations)
+        BookPlayer(
+            podcastRepository,
+            playbackQueue,
+            { playbackProgressStore.observeStates().first() },
+            operations,
+            placementChooser,
+        )
     }
 
     override val queueSkips: QueueSkips by lazy {

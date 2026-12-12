@@ -23,6 +23,8 @@ import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.ui.common.LoadMoreOnScrollToEnd
 import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -71,7 +73,12 @@ internal fun MediaListTab(container: AppContainer, kind: PhoneMediaKind, source:
                         "play ${playable.item.id.value} (${playable.item.title}) " +
                             "with ${playables.size} from \"${group.title}\"",
                     )
-                    container.playbackQueue.playAll(playables, group, startAt = playable.item.id)
+                    container.playbackQueue.playFromHere(
+                        container.placementChooser,
+                        "phone media row",
+                        group.title,
+                        RunFromRow(playables, playable.item.id, group),
+                    )
                 },
             )
         }

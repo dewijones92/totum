@@ -2518,7 +2518,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val bookPlayer: BookPlayer by lazy {
-        BookPlayer(podcastRepository, playbackQueue, { playbackProgressStore.observeStates().first() }, operations)
+        BookPlayer(
+            podcastRepository,
+            playbackQueue,
+            { playbackProgressStore.observeStates().first() },
+            operations,
+            placementChooser,
+        )
     }
 
     override val queueSkips: QueueSkips by lazy {
