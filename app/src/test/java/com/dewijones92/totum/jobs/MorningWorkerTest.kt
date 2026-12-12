@@ -76,7 +76,10 @@ class MorningWorkerTest {
 
             assertEquals("first run from $now", LocalTime.of(7, 30), now.plus(first).toLocalTime())
             assertEquals("re-armed run from $now", LocalTime.of(7, 30), now.plus(after).toLocalTime())
-            assertTrue("first run from $now is ahead and within a day: $first", first > Duration.ZERO && first <= Duration.ofDays(1))
+            assertTrue(
+                "first run from $now is ahead and within a day: $first",
+                first > Duration.ZERO && first <= Duration.ofDays(1)
+            )
             assertTrue("re-armed run from $now is at least an hour away: $after", after >= Duration.ofHours(1))
             assertTrue("re-armed run from $now is within a day and an hour: $after", after <= Duration.ofHours(25))
         }

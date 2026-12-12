@@ -8,7 +8,12 @@ class LastRunTest {
 
     @Test
     fun `a detail holding the separator survives encoding and decoding whole`() {
-        val run = LastRun(ranAtMs = 1_000, succeeded = true, detail = "copied 3|skipped 1|a|b", lastSucceededAtMs = 1_000)
+        val run = LastRun(
+            ranAtMs = 1_000,
+            succeeded = true,
+            detail = "copied 3|skipped 1|a|b",
+            lastSucceededAtMs = 1_000
+        )
 
         assertEquals(run, LastRun.decoded(run.encoded()))
     }
@@ -38,7 +43,16 @@ class LastRunTest {
 
     @Test
     fun `text from an older or damaged store reads as no run rather than a crash`() {
-        for (text in listOf("", "1|true|2", "x|true|2|d", "1|yes|2|d", "1|True|2|d", "1|true|y|d", "1|true||d", "nonsense")) {
+        for (text in listOf(
+            "",
+            "1|true|2",
+            "x|true|2|d",
+            "1|yes|2|d",
+            "1|True|2|d",
+            "1|true|y|d",
+            "1|true||d",
+            "nonsense"
+        )) {
             assertNull("'$text' should not decode", LastRun.decoded(text))
         }
     }
