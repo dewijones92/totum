@@ -121,13 +121,13 @@ public class PreSummariesClient(
         val body = AskJson.encodeToString(PreSummaryCandidates.serializer(), candidates).toRequestBody(JSON)
         return pi.call(
             "PUT /digest/candidates",
-            Request.Builder().url("$base/digest/candidates").put(body),
+            { Request.Builder().url("$base/digest/candidates").put(body) },
             PreSummaryList.serializer(),
         )
     }
 
     override suspend fun ready(): HomeAnswer<PreSummaryList> =
-        pi.call("GET /digest/ready", Request.Builder().url("$base/digest/ready").get(), PreSummaryList.serializer())
+        pi.call("GET /digest/ready", { Request.Builder().url("$base/digest/ready").get() }, PreSummaryList.serializer())
 
     private companion object {
         val JSON = "application/json".toMediaType()

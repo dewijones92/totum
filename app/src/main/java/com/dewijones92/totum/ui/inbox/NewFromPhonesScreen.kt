@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.toPlayable
+import com.dewijones92.totum.data.home.PiReach
 import com.dewijones92.totum.data.inbox.NewFromPhone
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.jobs.agoText
@@ -43,6 +44,15 @@ import kotlinx.coroutines.async
 
 const val NEW_FROM_PHONES_LIST_TAG = "new-from-phones-list"
 const val NEW_FROM_PHONES_EMPTY_TAG = "new-from-phones-empty"
+const val NEW_FROM_PHONES_TOO_OLD_TAG = "new-from-phones-too-old"
+
+internal enum class NewFromPhonesNotice { NONE, PI_TOO_OLD, NOTHING_NEW }
+
+internal fun newFromPhonesNotice(reach: PiReach?, held: Int): NewFromPhonesNotice = when {
+    reach == PiReach.TOO_OLD -> NewFromPhonesNotice.PI_TOO_OLD
+    held == 0 -> NewFromPhonesNotice.NOTHING_NEW
+    else -> NewFromPhonesNotice.NONE
+}
 
 @Composable
 fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -58,6 +68,14 @@ fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: M
     }
     val entries by (hub?.received?.entries ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) })
         .collectAsStateWithLifecycle()
+    val reach by (hub?.sync?.reach ?: remember { kotlinx.coroutines.flow.MutableStateFlow<PiReach?>(null) })
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(reach, entries.size) {
+        Diag.log(
+            "inbox",
+            "dewidebug the New page shows ${newFromPhonesNotice(reach, entries.size)} [reach=$reach held=${entries.size}]",
+        )
+    }
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             BackHeader(stringResource(R.string.inbox_title), onBack) {
@@ -73,14 +91,22 @@ fun NewFromPhonesScreen(container: AppContainer, onBack: () -> Unit, modifier: M
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                if (entries.isEmpty()) {
-                    item {
+                when (newFromPhonesNotice(reach, entries.size)) {
+                    NewFromPhonesNotice.PI_TOO_OLD -> item {
+                        Text(
+                            stringResource(R.string.inbox_pi_too_old),
+                            modifier = Modifier.padding(16.dp).testTag(NEW_FROM_PHONES_TOO_OLD_TAG),
+                        )
+                    }
+                    NewFromPhonesNotice.NOTHING_NEW -> item {
                         Text(
                             stringResource(R.string.inbox_empty),
                             modifier = Modifier.padding(16.dp).testTag(NEW_FROM_PHONES_EMPTY_TAG),
                         )
                     }
-                } else {
+                    NewFromPhonesNotice.NONE -> Unit
+                }
+                if (entries.isNotEmpty()) {
                     item {
                         TextButton(
                             onClick = { hub?.received?.dismissAll("the New page's Dismiss all") },

@@ -41,21 +41,21 @@ public class JellyfinClient(
             parent?.let { "parent=${URLEncoder.encode(it, Charsets.UTF_8)}" },
             "start=$start".takeIf { start > 0 },
         ).joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
-        return pi.call("GET /jellyfin/browse$query", Request.Builder().url("$base/jellyfin/browse$query").get()) {
+        return pi.call("GET /jellyfin/browse$query", { Request.Builder().url("$base/jellyfin/browse$query").get() }) {
             TargetsJson.decodeFromString(JellyfinListing.serializer(), it)
         }
     }
 
     override suspend fun search(term: String): HomeAnswer<JellyfinListing> {
         val query = "?search=${URLEncoder.encode(term, Charsets.UTF_8)}"
-        return pi.call("GET /jellyfin/browse$query", Request.Builder().url("$base/jellyfin/browse$query").get()) {
+        return pi.call("GET /jellyfin/browse$query", { Request.Builder().url("$base/jellyfin/browse$query").get() }) {
             TargetsJson.decodeFromString(JellyfinListing.serializer(), it)
         }
     }
 
     override suspend fun progress(ids: List<String>): HomeAnswer<JellyfinProgressList> {
         val path = "/jellyfin/progress?ids=${URLEncoder.encode(ids.joinToString(","), Charsets.UTF_8)}"
-        return pi.call("GET $path", Request.Builder().url("$base$path").get(), JellyfinProgressList.serializer())
+        return pi.call("GET $path", { Request.Builder().url("$base$path").get() }, JellyfinProgressList.serializer())
     }
 
     override suspend fun report(progress: JellyfinProgress): HomeAnswer<JellyfinProgress> {
@@ -63,7 +63,7 @@ public class JellyfinClient(
             .toRequestBody("application/json".toMediaType())
         return pi.call(
             "POST /jellyfin/progress ${progress.id}",
-            Request.Builder().url("$base/jellyfin/progress").post(body),
+            { Request.Builder().url("$base/jellyfin/progress").post(body) },
             JellyfinProgress.serializer(),
         )
     }

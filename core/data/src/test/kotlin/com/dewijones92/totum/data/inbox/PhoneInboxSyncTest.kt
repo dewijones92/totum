@@ -2,6 +2,8 @@ package com.dewijones92.totum.data.inbox
 
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.home.HomePiCall
+import com.dewijones92.totum.data.home.PiReach
 import com.dewijones92.totum.data.targets.Requester
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -108,6 +110,37 @@ class PhoneInboxSyncTest {
         assertFalse(poll(sync(inbox)).reached)
         assertFalse(poll(sync(inbox, reachable = false)).reached)
         assertTrue(inbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `a Pi that does not know the inbox route is said to need updating, not to have not answered`() {
+        val inbox = received()
+        answer = HomeAnswer.No(HomePiCall.NEEDS_UPDATING, 404, piTooOld = true)
+        val sync = sync(inbox)
+
+        val polled = poll(sync)
+
+        assertEquals(PiReach.TOO_OLD, polled.reach)
+        assertFalse(polled.reached)
+        assertTrue(polled.note, "needs updating" in polled.note)
+        assertFalse(polled.note, "did not answer" in polled.note)
+        assertEquals(PiReach.TOO_OLD, sync.reach.value)
+        assertTrue(inbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `a Pi that does not answer, and no home server at all, each keep their own state`() {
+        answer = HomeAnswer.No("❌ The home server didn't answer", unreachable = true)
+        val sync = sync(received())
+        assertEquals(PiReach.NO_ANSWER, poll(sync).reach)
+        assertEquals(PiReach.NO_ANSWER, sync.reach.value)
+
+        assertEquals(PiReach.NOT_SET_UP, poll(sync(received(), reachable = false)).reach)
+        assertEquals(PiReach.REACHED, run {
+            answer = HomeAnswer.Ok(InboxAnswer())
+            poll(sync).reach
+        })
+        assertEquals(PiReach.REACHED, sync.reach.value)
     }
 
     @Test

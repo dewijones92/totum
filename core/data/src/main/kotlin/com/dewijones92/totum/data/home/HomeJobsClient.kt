@@ -23,6 +23,7 @@ public sealed interface HomeAnswer<out T> {
         val reason: String,
         val httpCode: Int? = null,
         val unreachable: Boolean = false,
+        val piTooOld: Boolean = false,
     ) : HomeAnswer<Nothing>
 }
 
@@ -56,24 +57,26 @@ public class HomeJobsClient(
         }
 
     override suspend fun jobs(): HomeAnswer<HomeJobs> =
-        call("GET /jobs", Request.Builder().url("$base/jobs").get(), HomeJobs.serializer())
+        call("GET /jobs", { Request.Builder().url("$base/jobs").get() }, HomeJobs.serializer())
 
     override suspend fun cancel(id: String): HomeAnswer<Unit> =
-        call("DELETE /jobs?id=$id", Request.Builder().url("$base/jobs?id=${encoded(id)}").delete()) { }
+        call("DELETE /jobs?id=$id", { Request.Builder().url("$base/jobs?id=${encoded(id)}").delete() }) { }
 
     override suspend fun retry(id: String): HomeAnswer<Unit> =
         call("POST /jobs/retry?id=$id", post("jobs/retry?id=${encoded(id)}", "{}")) { }
 
     override suspend fun handOver(account: AccountHandover): HomeAnswer<Unit> = call(
         "PUT /account",
-        Request.Builder().url(
-            "$base/account"
-        ).put(AskJson.encodeToString(AccountHandover.serializer(), account).json()),
+        {
+            Request.Builder().url(
+                "$base/account"
+            ).put(AskJson.encodeToString(AccountHandover.serializer(), account).json())
+        },
     ) { }
 
     override suspend fun forgetAccount(by: String?): HomeAnswer<Unit> {
         val query = by?.let { "?by=${encoded(it)}" }.orEmpty()
-        return call("DELETE /account$query", Request.Builder().url("$base/account$query").delete()) { }
+        return call("DELETE /account$query", { Request.Builder().url("$base/account$query").delete() }) { }
     }
 
     override fun fileUrl(id: String): HttpUrl = HttpUrl.of("$base/files?id=${encoded(id)}")
@@ -87,16 +90,20 @@ public class HomeJobsClient(
         val job = currentCoroutineContext().job
         val body = HomeUploadBody(item, file, stillWanted = { job.isActive }, onSent = onSent)
         val url = "$base/files?id=${encoded(item.itemId)}&audioOnly=$audioOnly"
-        return call("PUT /files?id=${item.itemId} (${file.length()} bytes)", Request.Builder().url(url).put(body)) { }
+        return call("PUT /files?id=${item.itemId} (${file.length()} bytes)", { Request.Builder().url(url).put(body) }) { }
     }
 
-    private fun post(path: String, body: String) = Request.Builder().url("$base/$path").post(body.json())
+    private fun post(path: String, body: String): () -> Request.Builder =
+        { Request.Builder().url("$base/$path").post(body.json()) }
 
-    private suspend fun <T> call(what: String, builder: Request.Builder, serializer: KSerializer<T>): HomeAnswer<T> =
-        pi.call(what, builder, serializer)
+    private suspend fun <T> call(
+        what: String,
+        request: () -> Request.Builder,
+        serializer: KSerializer<T>,
+    ): HomeAnswer<T> = pi.call(what, request, serializer)
 
-    private suspend fun <T> call(what: String, builder: Request.Builder, read: (String) -> T): HomeAnswer<T> =
-        pi.call(what, builder, read)
+    private suspend fun <T> call(what: String, request: () -> Request.Builder, read: (String) -> T): HomeAnswer<T> =
+        pi.call(what, request, read)
 
     private fun encoded(id: String) = URLEncoder.encode(id, Charsets.UTF_8).replace("+", "%20")
 

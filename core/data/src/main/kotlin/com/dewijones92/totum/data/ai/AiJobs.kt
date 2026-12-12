@@ -57,7 +57,7 @@ public class HttpAiJobs(
         val body = AskJson.encodeToString(requestSerializer, request).toRequestBody(JSON)
         val path = AiTasks.pathOf(task)
         val first = when (
-            val posted = pi.call("POST $path", Request.Builder().url(base + path).post(body), AiJobStatus.serializer())
+            val posted = pi.call("POST $path", { Request.Builder().url(base + path).post(body) }, AiJobStatus.serializer())
         ) {
             is HomeAnswer.Ok -> posted.value
             is HomeAnswer.No -> return AskOutcome.Failed(posted.reason)
@@ -97,7 +97,7 @@ public class HttpAiJobs(
             }
             delay(pollMs)
             val path = AiTasks.jobPathOf(status.id)
-            val polled = pi.call("GET $path", Request.Builder().url(base + path).get(), AiJobStatus.serializer())
+            val polled = pi.call("GET $path", { Request.Builder().url(base + path).get() }, AiJobStatus.serializer())
             if (polled is HomeAnswer.No && polled.httpCode == HTTP_NOT_FOUND) {
                 Diag.warn(
                     "ai-job",

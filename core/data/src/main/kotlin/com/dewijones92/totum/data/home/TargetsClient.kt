@@ -40,7 +40,7 @@ public class TargetsClient(
     )
 
     override suspend fun targets(): HomeAnswer<TargetsAnswer> =
-        pi.call("GET /targets", Request.Builder().url("$base/targets").get()) {
+        pi.call("GET /targets", { Request.Builder().url("$base/targets").get() }) {
             TargetsJson.decodeFromString(TargetsAnswer.serializer(), it)
         }
 
@@ -49,7 +49,7 @@ public class TargetsClient(
         if (have.isEmpty()) return targets()
         val query = have.joinToString("&") { "have=${URLEncoder.encode(it, Charsets.UTF_8)}" }
         val url = "$base/targets?$query"
-        return pi.call("GET /targets (holding ${have.size} revision(s))", Request.Builder().url(url).get()) {
+        return pi.call("GET /targets (holding ${have.size} revision(s))", { Request.Builder().url(url).get() }) {
             TargetsJson.decodeFromString(TargetsAnswer.serializer(), it)
         }
     }
@@ -70,7 +70,7 @@ public class TargetsClient(
 
     override suspend fun plays(after: Long?): HomeAnswer<TargetPlaysAnswer> {
         val query = after?.let { "?after=$it" }.orEmpty()
-        return pi.call("GET /targets/plays$query", Request.Builder().url("$base/targets/plays$query").get()) {
+        return pi.call("GET /targets/plays$query", { Request.Builder().url("$base/targets/plays$query").get() }) {
             TargetsJson.decodeFromString(TargetPlaysAnswer.serializer(), it)
         }
     }
@@ -82,7 +82,7 @@ public class TargetsClient(
         body: T,
     ): HomeAnswer<TargetState> {
         val json = TargetsJson.encodeToString(serializer, body).toRequestBody(JSON)
-        return patient.call(what, Request.Builder().url("$base/$path").post(json)) {
+        return patient.call(what, { Request.Builder().url("$base/$path").post(json) }) {
             TargetsJson.decodeFromString(TargetState.serializer(), it)
         }
     }
