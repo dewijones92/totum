@@ -21,6 +21,14 @@ public data class CleanupSuggestion(val group: CleanupGroup, val ids: List<Media
     val count: Int get() = ids.size
 }
 
+public fun List<CleanupSuggestion>.finishedAndNotQueued(): List<MediaItemId> {
+    val notQueued = firstOrNull { it.group == CleanupGroup.NOT_QUEUED }?.ids?.toSet() ?: return emptyList()
+    return firstOrNull { it.group == CleanupGroup.FINISHED }?.ids.orEmpty().filter { it in notQueued }
+}
+
+public fun DownloadedMedia.asCleanupCandidate(sizeBytes: Long, finished: Boolean, queued: Boolean): CleanupCandidate =
+    CleanupCandidate(item.id, sizeBytes, downloadedAt, openedAt, finished, queued)
+
 public data class CleanupRules(
     val notOpenedFor: Duration = 30.days,
     val bigOverBytes: Long = BIG_OVER_MEGABYTES * BYTES_PER_MEGABYTE,

@@ -24,6 +24,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.StorageUsage
+import com.dewijones92.totum.domain.asCleanupCandidate
 import com.dewijones92.totum.domain.cause
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.suggestCleanup
@@ -184,11 +185,8 @@ class LibraryViewModel(
         locked,
     ) { entries, states, queued, held ->
         val candidates = entries.filterNot { it.item.id in held }.map { entry ->
-            CleanupCandidate(
-                id = entry.item.id,
+            entry.media.asCleanupCandidate(
                 sizeBytes = entry.sizeBytes,
-                downloadedAt = entry.media.downloadedAt,
-                openedAt = entry.media.openedAt,
                 finished = states[entry.item.id] == PlayState.Played,
                 queued = entry.item.id in queued,
             )

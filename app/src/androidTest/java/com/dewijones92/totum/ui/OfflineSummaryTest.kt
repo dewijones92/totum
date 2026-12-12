@@ -28,12 +28,14 @@ class OfflineSummaryTest {
         readiness: OfflineReadiness,
         autoDownloadOff: Boolean = false,
         waitingForWifi: Boolean = false,
+        pausedForRoom: Boolean = false,
     ) = composeTestRule.setContent {
         TotumTheme {
             OfflineSummary(
                 readiness = readiness,
                 autoDownloadOff = autoDownloadOff,
                 waitingForWifi = waitingForWifi,
+                pausedForRoom = pausedForRoom,
             )
         }
     }
@@ -83,6 +85,16 @@ class OfflineSummaryTest {
         )
 
         composeTestRule.onNodeWithText("📶 Waiting for Wi-Fi to download 9 items").assertIsDisplayed()
+    }
+
+    @Test
+    fun pausedForSpaceIsNamedRatherThanLookingLikeProgress() {
+        show(
+            OfflineReadiness(ready = 2, downloading = 0, waiting = 9, unavailableOffline = 0),
+            pausedForRoom = true,
+        )
+
+        composeTestRule.onNodeWithText("⚠️ Paused for space: 9 items not downloaded yet").assertIsDisplayed()
     }
 
     /** Singular reads as a sentence, not as "1 item(s)" — the point of the plurals. */

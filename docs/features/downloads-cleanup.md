@@ -19,10 +19,15 @@ queue. A card opens the list with every file ticked; untick what to keep and pre
 Deleted items leave the queue too. Both pillars, one rule. Decision and reasons:
 [ADR 31](../adr/0031-downloads-suggest-groups-to-delete.md).
 
+The weekly [queue tidy](queue-tidy-up.md) now applies the overlap of the finished and not-in-the-queue groups on its own (2026-12-12,
+[ADR 241](../adr/0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)),
+6 hours after its notification so that Undo is real.
+
 ## Seam
 
 - `core/domain/…/DownloadCleanup.kt`: `suggestCleanup` (the rule), `CleanupCandidate`, `CleanupRules`
-  (30 days, 500 MB).
+  (30 days, 500 MB), `finishedAndNotQueued()` (the overlap the weekly tidy frees) and `asCleanupCandidate` (the one mapping
+  from a download, used by the Library and the tidy).
 - Dates on the download row (`DownloadEntity.downloadedAtEpochMs`, `openedAtEpochMs`, database v27),
   surfaced on `DownloadedMedia`; `DownloadManager.noteOpened`, called from the controller's `onPlay` in
   `AppContainer`.

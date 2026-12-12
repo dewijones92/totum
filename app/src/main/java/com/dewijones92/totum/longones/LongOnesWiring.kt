@@ -3,6 +3,7 @@ package com.dewijones92.totum.longones
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.data.channel.ChannelCheckSummary
+import com.dewijones92.totum.data.channel.CheckAges
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
@@ -64,26 +65,34 @@ suspend fun freshenChannels(c: AppContainer, why: String) = freshenChannels(
     ids = c.accountSubscriptions.channels.value.mapNotNull { it.youTubeChannelId },
     why = why,
     staleCount = c.channelLatestUploads::staleCount,
-    refresh = { ids -> c.channelLatestUploads.refresh(ids) },
+    refresh = { ids, atMost -> c.channelLatestUploads.refresh(ids, atMost = atMost) },
+    checkAges = c.channelLatestUploads::checkAges,
 )
 
 internal suspend fun freshenChannels(
     ids: List<String>,
     why: String,
     staleCount: suspend (List<String>) -> Int,
-    refresh: suspend (List<String>) -> ChannelCheckSummary,
+    refresh: suspend (List<String>, Int) -> ChannelCheckSummary,
+    checkAges: suspend (List<String>) -> CheckAges,
 ) {
     if (ids.isEmpty()) {
         return Diag.log(TAG, "dewidebug channel freshen ($why): no subscribed channels known yet; nothing checked")
     }
     val before = staleCount(ids)
-    val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { refresh(ids) }
+    val agesBefore = checkAges(ids)
+    val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { refresh(ids, CHANNELS_PER_RUN) }
     val after = staleCount(ids)
+    val agesAfter = checkAges(ids)
     val outcome = summary?.let { "finished: $it" }
         ?: "stopped at the ${FRESHEN_BUDGET_MS / MS_PER_MINUTE}-minute budget; the rest are checked next run"
+    val cycle = (ids.size + CHANNELS_PER_RUN - 1) / CHANNELS_PER_RUN
+    val position = ((ids.size - before) / CHANNELS_PER_RUN + 1).coerceAtMost(cycle)
     Diag.log(
         TAG,
-        "dewidebug channel freshen ($why): ${ids.size} channels, stale before=$before after=$after, $outcome",
+        "dewidebug channel freshen ($why): slice $position of $cycle (at most $CHANNELS_PER_RUN channels a run, " +
+            "the stalest first): checked ${before - after} of ${ids.size} channels, stale before=$before " +
+            "after=$after, oldest check age before=${agesBefore.said()}, after=${agesAfter.said()}, $outcome",
     )
     FirstUses.note(
         FirstUses.Feature.LONG_ONES_CHANNELS_FRESHENED,
@@ -92,6 +101,10 @@ internal suspend fun freshenChannels(
     )
 }
 
+private fun CheckAges.said(): String =
+    "${oldest?.let { "${it.toHours()}h" } ?: "none yet"} ($neverChecked never checked)"
+
+internal const val CHANNELS_PER_RUN = 400
 private const val FRESHEN_BUDGET_MS = 8 * 60_000L
 private const val MS_PER_MINUTE = 60_000L
 

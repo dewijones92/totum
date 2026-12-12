@@ -1303,7 +1303,9 @@ briefly broken, then the code put back. Instrumented classes were compiled (`:ap
 | Undo everywhere, playlist and history Undo | JVM | `PendingDownloadDeletesTest`, `AskChatUndoTest`, `LocalPlaylistDetailUndoTest` (with `PlaylistRemovalsTest`, `HistoryClearingTest`) |
 | Already queued, no duplicate queueing | JVM + instrumented | `AlreadyQueuedNoticesTest`; the notices' wording in `BatchAWordsTest` |
 | Not for me | JVM | `NotForMeTest` (`:core:data`), `NotForMeSurfacesTest`, `AskNotForMeTest` |
-| Queue tidy-up and its undo | JVM + instrumented | `QueueTidyTest`, `TidyUndoStoreTest`; the line's wording in `BatchAWordsTest` |
+| Queue tidy-up and its undo, and the played downloads it frees after the Undo window (ADR 241; the workers and the receiver are uncovered) | JVM + instrumented | `QueueTidyTest`, `TidyUndoStoreTest`, `DownloadCleanupTest` (`finishedAndNotQueued`); the line's wording in `BatchAWordsTest` |
+| Automatic downloads pause under 2 GB free and resume through the window flow (ADR 241) | JVM + instrumented | `DownloadRoomTest`, `FetchWindowTest`, `QueueAutoDownloaderRoomTest`; `DownloadRoomBannerTest` and `OfflineSummaryTest` (compile-checked only, not run on a device) |
+| The channel freshen checks the 400 stalest channels a run and says which slice (ADR 241) | JVM | `ChannelLatestUploadsSliceTest` (`:core:data`, 1,634 channels), `FreshenChannelsTest` |
 | Next in the notification, why is this playing | JVM + instrumented | `NextLineTest`, `PlayReasonsTest`, `PlayReasonPhraseTest`; `TheNotificationSaysWhatIsNextTest` (`:core:playback`), `BatchAScreensTest` (the dialog and menu), `BatchAWordsTest` |
 | Share link everywhere | JVM + instrumented | `ShareLinkTest`, `HttpUrlTest` (`host`); `shareListMessage` in `BatchAWordsTest` |
 | Offline-playable chip | JVM | `PlaysWithNoSignalTest`, `UnavailableOfflineNowTest`, `ItemFiltersTest` |
