@@ -99,6 +99,11 @@ transitions, progress averaging, indeterminate when any size is unknown, batch b
 accumulation within a batch, `NotDownloaded` being non-news, retry clearing a failure, and
 repeated progress not duplicating a row.
 
+`DownloadCancelReceiverTest` (instrumented) — the colliding ids `"video-190"` / `"video-3205"` get different Cancel
+intents, the same id twice returns the same intent, each intent is findable by its own `NoticeKey` identity
+(`totum-notice://download-cancel/<encoded id>`, ADR 240), and real-shaped ids (a YouTube video id, an RSS guid URL)
+get different intents.
+
 ## Verified on-device
 
 Subscribed to a feed, downloaded an episode, and watched the shade through the whole
