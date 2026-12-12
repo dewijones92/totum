@@ -3,7 +3,7 @@ title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
 status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; files and photos sent to the Pi's targets over the home Wi-Fi built 2026-12-04 (ADR 215) and covered by JVM tests only, not yet tried on a real Chromecast, TV, speaker or browser; Google Photos tested only against a mock Google, with the Google side in production since 2026-12-04; the sign-in listener's IPv6-loopback bug fixed the same day (a real sign-in on the Pixel not yet proven)
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # 📱 On this phone
@@ -84,10 +84,23 @@ Dewi's first real run on his Pixel ended with Chrome on `ERR_CONNECTION_REFUSED`
   and query keys only), the redirect's arrival or why none came, and the listener closing with how long it was open and why.
   Search a report for `sign-in listener` and `google-photos`.
 
+## Add files, Open with, Share and Copy to the Pi (12 Dec 2026, ADR 244)
+
+- **➕ Add files** at the top of the page opens the system picker (audio and video, several at once); **Open with** and **Share** of an
+  audio or video file to Totum do the same through `MainActivity.handleSharedFiles`. `PickedFiles` makes the same item the list makes
+  (found in place by media id, storage document path, or a single name-and-size match), never a copy; a file Totum cannot reach or read,
+  or that is not audio or video, is refused with the reason. A result sheet offers Play (Now, After this one, End) and Add to playlist.
+- **📤 Copy to 🏠 Pi** on a phone audio or video row uploads the file through the existing upload path under a Pi-safe id (no phone path),
+  within the Pi's room limit, on the progress strip and in a notification, and leaves the phone's file where it is. See
+  [local playlists](local-playlists.md).
+- Status: JVM tests only; the picker, the manifest filters and a real upload have not been tried on a device.
+
 ## Files
 
 | Piece | Where |
 |---|---|
+| Picked and shared files, the sheet | `core/data/…/data/phone/` (`PickedFiles.kt`, `SharedFiles.kt`), `app/…/phonemedia/` (`AddedFiles.kt`, `AndroidPickedFileLocator.kt`, `AndroidPickedFileDescriber.kt`), `app/…/ui/library/AddedFilesAsk.kt`, `AndroidManifest.xml` filters |
+| Copy to the Pi | `core/domain/…/HomeFile.kt` (`HomeFileIds`, `phoneFileForThePi`), `HomeDownloads.sendPhoneFile`, `PhoneUploads`, `ui/common/HomeActions.kt` |
 | Ids, entries, the playable mapping, the picture rule | `core/domain/…/PhoneMedia.kt`, `Picture.kt`, `Playable.kt` (`toPlayableOrNull`), `Following.kt` |
 | MediaStore query plan, row mapping, access state machine, paging browser, in-memory source | `core/data/…/data/phone/` (`MediaStorePlan.kt`, `PhoneMediaAccess.kt`, `PhoneMediaBrowser.kt`, `InMemoryPhoneMedia.kt`) |
 | Google Photos copies | `core/data/…/data/phone/ImportedPhoneMedia.kt` |

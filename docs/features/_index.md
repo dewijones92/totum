@@ -97,6 +97,7 @@ alone until they need more.
 | New-content notifications (background refresh, both pillars; per-kind and per-group switches) | notifications | shipped | [new-content-notifications.md](new-content-notifications.md) |
 | Import / export subscriptions (OPML / NewPipe / Takeout) | subscriptions | shipped | — |
 | Local cross-pillar playlists (mix podcasts + videos) | library | shipped | [../todos/local-cross-pillar-playlists.md](../todos/local-cross-pillar-playlists.md) |
+| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) | [local-playlists.md](local-playlists.md) |
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
