@@ -18,6 +18,7 @@ private const val BYTES_PER_SAMPLE = 2
 private const val MS_PER_S = 1_000L
 private const val CHUNK_FRAMES = 4_096
 private const val STOP_WAIT_S = 2L
+private const val EXIT_WAIT_S = 3L
 private const val PROBE_WAIT_S = 20L
 private const val MICROS = 1_000_000L
 
@@ -64,13 +65,44 @@ internal class PcmPump(private val chain: PcmChain, private val channels: Int, p
     }
 }
 
+internal class StderrTail {
+    private val lines = ArrayDeque<String>()
+
+    @Volatile var reader: Thread? = null
+
+    @Synchronized
+    fun add(line: String) {
+        lines.addLast(line)
+        if (lines.size > KEEP_LINES) lines.removeFirst()
+    }
+
+    fun last(): String? {
+        reader?.join(READER_WAIT_MS)
+        return synchronized(this) { lines.lastOrNull() }
+    }
+
+    private companion object {
+        const val KEEP_LINES = 5
+        const val READER_WAIT_MS = 500L
+    }
+}
+
 internal class Pipeline(
     val output: InputStream?,
     private val processes: List<Process>,
     private val pump: PcmPump,
     private val label: String,
+    private val decoderErrors: StderrTail? = null,
 ) {
     @Volatile private var stopped = false
+
+    fun inputFailure(): InputFailure? {
+        val decoder = processes.firstOrNull() ?: return null
+        if (!decoder.waitFor(EXIT_WAIT_S, TimeUnit.SECONDS)) return null
+        val code = decoder.exitValue()
+        if (code == 0) return null
+        return InputFailure(code, decoderErrors?.last())
+    }
 
     val skippedMs: Long get() = pump.skippedMs
 
@@ -159,10 +191,11 @@ internal class ProcessedSound(
         if (niceness == null) command else listOf("nice", "-n", "$niceness") + command
 
     fun toAac(job: SoundJob): Pipeline {
-        val decoder = start(niced(decodeCommand(job.url, job.startAtMs)))
+        val decoderErrors = StderrTail()
+        val decoder = start(niced(decodeCommand(job.url, job.startAtMs)), decoderErrors)
         val encoder = start(niced(encodeCommand()))
         val pump = PcmPump(chainFor(job.sound), SOUND_CHANNELS, SOUND_RATE)
-        val pipeline = Pipeline(encoder.inputStream, listOf(decoder, encoder), pump, job.label)
+        val pipeline = Pipeline(encoder.inputStream, listOf(decoder, encoder), pump, job.label, decoderErrors)
         Diag.log("sound", "${job.label}: decoding ${job.startAtMs}ms in, sound=${job.sound}, processing to AAC")
         thread(name = "sound-${job.label}", isDaemon = true) {
             runCatching { pump.run(decoder.inputStream, encoder.outputStream) { pipeline.wanted } }
@@ -172,18 +205,22 @@ internal class ProcessedSound(
         return pipeline
     }
 
-    private fun start(command: List<String>): Process {
+    private fun start(command: List<String>, tail: StderrTail = StderrTail()): Process {
         val process = ProcessBuilder(command).start()
-        thread(name = "ffmpeg-stderr-${process.pid()}", isDaemon = true) {
+        tail.reader = thread(name = "ffmpeg-stderr-${process.pid()}", isDaemon = true) {
             runCatching {
                 process.errorStream.bufferedReader().forEachLine { line ->
-                    Diag.warn("sound", "ffmpeg ${process.pid()}: ${line.withoutApiKeys()}")
+                    val safe = line.withoutApiKeys()
+                    Diag.warn("sound", "ffmpeg ${process.pid()}: $safe")
+                    tail.add(safe)
                 }
             }
         }
         return process
     }
 }
+
+internal class InputFailure(val exitCode: Int, val lastLine: String?)
 
 private const val DEFAULT_NICENESS = 5
 

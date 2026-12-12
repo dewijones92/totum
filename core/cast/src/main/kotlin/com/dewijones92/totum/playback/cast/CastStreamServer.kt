@@ -316,11 +316,15 @@ public class CastStreamServer(
 
         @Volatile var prepared = false
 
+        @Volatile private var unreachable: SourceUnreachable? = null
+
         @Synchronized
         fun ready() {
             if (prepared) return
+            unreachable?.let { throw it }
             audio.prepare()
             videoUrl?.let(::pickVideo)
+            unreachable?.let { throw it }
             prepared = true
             Diag.log(
                 "cast",
@@ -343,8 +347,28 @@ public class CastStreamServer(
             } catch (e: UnreadableLayout) {
                 refuse("in a format Totum cannot read for a TV", e.message ?: "unreadable")
             } catch (e: java.io.IOException) {
-                Diag.warn("cast", "${item.mediaId}: could not look for a picture; sound only", e)
+                soundOnlyOrUnreachable(url, e, "could not look for a picture")
             }
+        }
+
+        private fun soundOnlyOrUnreachable(url: String, e: IOException, what: String) {
+            val cannotConnect = SourceReach.unreachable(url, e)
+            if (cannotConnect != null && url == audioSource) {
+                Diag.warn(
+                    "cast",
+                    "${item.mediaId}: $what and the sound comes from the same address, so there is nothing to " +
+                        "play: ${cannotConnect.reason}",
+                    e,
+                )
+                unreachable = cannotConnect
+                throw cannotConnect
+            }
+            val why = if (cannotConnect != null) {
+                "; the sound comes from another address, so it plays sound only"
+            } else {
+                "; sound only"
+            }
+            Diag.warn("cast", "${item.mediaId}: $what$why", e)
         }
 
         private fun chooseRung(url: String): Boolean {
@@ -519,7 +543,7 @@ public class CastStreamServer(
                 refuse("in a layout ${format.name} cannot be cut from", e.message ?: "unreadable")
                 null
             } catch (e: IOException) {
-                Diag.warn("cast", "${item.mediaId}: could not read the picture's index for HLS; sound only", e)
+                videoUrl?.let { soundOnlyOrUnreachable(it, e, "could not read the picture's index for HLS") }
                 null
             }
             return picture
@@ -955,7 +979,12 @@ public class CastStreamServer(
 
     private fun noteFailure(session: Session, what: String, cause: Throwable) {
         val ours = CastFormat.isManifest(what) || what.startsWith("audio/")
-        if (ours && SoundDecoders.missing(cause) == null) failures.failed(session.item.mediaId, what, cause)
+        if (!ours) return
+        val unreachable = SourceReach.inChain(cause)
+        when {
+            unreachable != null -> failures.unreachable(session.item.mediaId, what, unreachable)
+            SoundDecoders.missing(cause) == null -> failures.failed(session.item.mediaId, what, cause)
+        }
     }
 
     private fun stageAfter(session: Session, what: String) {

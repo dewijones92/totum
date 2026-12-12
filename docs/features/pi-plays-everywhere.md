@@ -168,6 +168,18 @@ card. The layout the rest of this page described is gone; the facts below are wh
   restart it.
 - **A reason stays visible.** When an item fails and the queue moves on, the target's problem stays on screen until the
   next item ends or you act ([ADR 155](../adr/0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md)).
+- **A source the Pi cannot reach is a failed item, not a quiet "playing" (11 Dec 2026, wave F pack F1, [ADR 237](../adr/0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md)).**
+  Found on 2 Dec by the first Pi format-matrix run ([the todo](../todos/pi-target-silent-when-source-unreachable.md)): a source
+  behind a closed port made the target say `playing = true`, no `problem`, position 0, forever. Now a failure to CONNECT (refused,
+  no route, unknown host, a connect timeout of 20 s, the one `Upstream` already uses) while the picture and the sound come from
+  that address, or an ffmpeg that cannot open its input and made no frame, is `SourceUnreachable`: the TV is told once
+  (`CastFailures.unreachable`, no threshold of three), the target's notice reads "❌ LG TV could not play it: its source
+  (host:port) could not be reached: the connection was refused", `ChromecastPlayer` stops the TV and ends the item as failed, and
+  the deck's `ended(failed)` sets "❌ Couldn't play <title>: <that reason>" and moves on, never repeating it. The reason names
+  `host:port` only (an API key in the address is never in the line). A source that ANSWERS is never called unreachable, however
+  slow or unhelpful (a read timeout, a 404, a non-206); a picture host that cannot be reached while the sound comes from elsewhere
+  keeps playing the sound. Not covered: an audio-only item whose host never answers is still found by the 45 s wait for the first
+  segment as an ordinary failure, and nothing brakes a target working down a long queue from a dead host at 20 s an item.
 - **STOP clears the TV.** If Totum opened the receiver app (the TV was idle or on its backdrop), STOP, or a queue that
   runs out, quits it, so the TV is not left on a blank "Default Media Receiver" screen; if another app was running first
   (YouTube, say) the TV is left alone.
@@ -398,6 +410,8 @@ Unit: `PcmChainTest`, `TargetRulesTest`, `TargetEntriesTest` (core), `TargetDeck
 `ProcessedSoundEndToEndTest` (cli), `RedirectEntryPointsTest`, `SendToTargetTest` (app); and from the two fixes after the
 first run on the LG `StreamRelayTest` (cli), `ChunkedUpstreamTest`, `LocalRangesTest` (core/cast) for the relay, and the
 volume tests in `TargetDeckTest`, `ChromecastPlayerTest`, `MpvPlayerTest`, `CastControlTest`, `CastWireTest`; and from ADR 155 `TargetRepeatTest` (core), `SoundFilesTest` and the repeat, problem and requester cases of `TargetDeckTest`, `TargetRoutesTest`, `TargetStreamsTest`, `MpvPlayerTest` (cli). Owed: see the todo.
+
+From ADR 237 (a source the Pi cannot reach): `CastSourceUnreachableTest` (`:core:cast`: a refusing source is told once and answered 502, a source that answers is not unreachable, a picture host down with the sound elsewhere keeps the sound, an engine's `SourceUnreachable` is told at once, the classification of what counts as a connect failure and that the reason names `host:port` only), `CastFailuresTest` (2), `PiCastTvsTest` (2), `ChromecastPlayerTest` (the item ends as failed with the reason), `FfmpegAudioEngineTest` (a closed port is `SourceUnreachable` carrying ffmpeg's words and no key; a seek past the end stays a quiet end; real ffmpeg).
 
 From ADR 156: `CastBrainTest` (a normal video loads exactly the manifest the phone builds, picture relayed by range, sound-only, live on a TV and on a speaker, cut position and end, the wire), `FfmpegAudioEngineTest` (segments, seeks, cuts, stale stop, length, silent frame, ADTS), `PiCastTvsTest`, and the `streamFor` cases of `TargetStreamsTest` (cli); `EmbeddedSubtitlesTest` moved to `:core:cast`. The phone's `CastStreams` is covered by the same core tests and by its instrumented tests, not run in this change.
 

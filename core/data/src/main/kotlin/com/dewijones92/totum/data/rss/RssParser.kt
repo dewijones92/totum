@@ -1,14 +1,16 @@
 package com.dewijones92.totum.data.rss
 
 import com.dewijones92.totum.common.ClockText
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.SafeXml
+import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.xml.childElements
 import com.dewijones92.totum.data.xml.firstChildElement
 import com.dewijones92.totum.data.xml.firstChildText
 import com.dewijones92.totum.domain.Chapter
 import org.w3c.dom.Element
 import java.time.Instant
-import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -76,7 +78,9 @@ public class RssParser {
         val title = channel.firstChildText("title")
             ?: return RssParseResult.Failure("Feed has no channel title")
 
-        val episodes = channel.childElements("item").map { it.toEpisode() }
+        val unreadable = UnreadableDates()
+        val episodes = channel.childElements("item").map { it.toEpisode(unreadable) }
+        reportUnreadableDates(title, episodes.size, unreadable)
 
         return RssParseResult.Success(
             ParsedFeed(
@@ -90,12 +94,12 @@ public class RssParser {
         )
     }
 
-    private fun Element.toEpisode(): ParsedEpisode = ParsedEpisode(
+    private fun Element.toEpisode(unreadable: UnreadableDates): ParsedEpisode = ParsedEpisode(
         guid = firstChildText("guid"),
         title = firstChildText("title") ?: UNTITLED_EPISODE,
         author = firstChildText("itunes:author") ?: firstChildText("author"),
         enclosureUrl = firstChildElement("enclosure")?.getAttribute("url")?.ifBlank { null },
-        publishedAt = firstChildText("pubDate")?.let(::parseRfc1123OrNull),
+        publishedAt = firstChildText("pubDate")?.let(unreadable::read),
         duration = firstChildText("itunes:duration")?.let(::parseItunesDurationOrNull),
         description = firstChildText("description"),
         imageUrl = itunesImage(),
@@ -133,11 +137,37 @@ public class RssParser {
     private fun parseItunesDurationOrNull(text: String): Duration? =
         ClockText.seconds(text)?.takeIf { it > 0 && it.isFinite() }?.seconds
 
-    private fun parseRfc1123OrNull(text: String): Instant? = runCatching {
-        Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(text.trim()))
-    }.getOrNull()
+    private class UnreadableDates {
+        var count = 0
+            private set
+        var first: String? = null
+            private set
+
+        fun read(text: String): Instant? {
+            val date = FeedDates.parse(text)
+            if (date == null) {
+                count++
+                if (first == null) first = text
+            }
+            return date
+        }
+    }
+
+    private val reportedFeeds = ConcurrentHashMap.newKeySet<String>()
+
+    private fun reportUnreadableDates(feed: String, episodes: Int, unreadable: UnreadableDates) {
+        val first = unreadable.first ?: return
+        if (!reportedFeeds.add(feed)) return
+        Vitals.add("rss.feedsWithUnreadableDates")
+        Diag.log(
+            "podcast",
+            "dewidebug feed \"$feed\": ${unreadable.count} of $episodes episode date(s) could not be read; " +
+                "the first was \"${first.take(SAMPLE_CHARS)}\"; those episodes stay undated and sort last",
+        )
+    }
 
     private companion object {
         const val UNTITLED_EPISODE = "Untitled episode"
+        const val SAMPLE_CHARS = 60
     }
 }

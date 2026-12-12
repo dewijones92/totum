@@ -18,6 +18,8 @@ internal class PiCastTv(
 ) {
     @Volatile var notice: String? = null
 
+    @Volatile var onSourceUnreachable: (mediaId: String, reason: String) -> Unit = { _, _ -> }
+
     fun asCastTv(): CastTv = CastTv(label, screen() ?: CastScreen.of(model()))
 }
 
@@ -68,6 +70,17 @@ internal class PiCastTvs : CastTvPort {
         val tv = byMedia[mediaId] ?: return
         tv.notice = reason?.let { "❌ The TV couldn't start it: $it" }
         Diag.log("cast-target", "${tv.label}: failure notice ${reason ?: "cleared"}")
+    }
+
+    override fun sourceUnreachable(mediaId: String, reason: String) {
+        val tv = byMedia[mediaId]
+        if (tv == null) {
+            Diag.log("cast-target", "$mediaId: source unreachable ($reason), but no TV is expecting this item")
+            return
+        }
+        tv.notice = "❌ ${tv.label} could not play it: $reason"
+        Diag.warn("cast-target", "${tv.label}: source unreachable for $mediaId, ending the item as failed: $reason")
+        tv.onSourceUnreachable(mediaId, reason)
     }
 
     override fun stage(mediaId: String, now: CastStage?, percent: Int?) {

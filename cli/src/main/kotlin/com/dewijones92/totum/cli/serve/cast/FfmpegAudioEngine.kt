@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.cast
 
 import com.dewijones92.totum.cli.serve.sound.AdtsFrames
+import com.dewijones92.totum.cli.serve.sound.Pipeline
 import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.sound.SOUND_CHANNELS
 import com.dewijones92.totum.cli.serve.sound.SOUND_RATE
@@ -12,6 +13,8 @@ import com.dewijones92.totum.playback.cast.AudioEngine
 import com.dewijones92.totum.playback.cast.AudioProbe
 import com.dewijones92.totum.playback.cast.Fmp4Aac
 import com.dewijones92.totum.playback.cast.SegmentKeep
+import com.dewijones92.totum.playback.cast.SourceReach
+import com.dewijones92.totum.playback.cast.SourceUnreachable
 import com.dewijones92.totum.playback.cast.TranscodePlan
 import com.dewijones92.totum.playback.cast.TranscodeSink
 import com.dewijones92.totum.playback.cast.UNKNOWN_US
@@ -58,6 +61,7 @@ internal class FfmpegAudioEngine(
             }
             if (sink.stale()) return
             if (frames.isNotEmpty()) segments.publish(frames, pipeline.skippedFrames)
+            if (segments.next == plan.first) failIfInputCouldNotBeRead(pipeline)
             sink.ended(segments.tvEndUs())
             Diag.log(
                 "cast-target",
@@ -67,6 +71,25 @@ internal class FfmpegAudioEngine(
         } finally {
             pipeline.stop()
         }
+    }
+
+    private fun failIfInputCouldNotBeRead(pipeline: Pipeline) {
+        val failure = pipeline.inputFailure()
+        if (failure == null) {
+            Diag.log(
+                "cast-target",
+                "dewidebug $label: ffmpeg made no sound and exited cleanly, so this is an end (a seek past the " +
+                    "end of the item), not a failure to read it",
+            )
+            return
+        }
+        val words = failure.lastLine ?: "it exited with code ${failure.exitCode} and said nothing"
+        Diag.warn(
+            "cast-target",
+            "$label: ffmpeg made no sound and exited with code ${failure.exitCode} ($words); the source could " +
+                "not be read, so this is a failure, not an end",
+        )
+        throw SourceUnreachable(SourceReach.hostPortOf(source), "ffmpeg could not read it ($words)")
     }
 
     private class Segmenter(private val plan: TranscodePlan, private val sink: TranscodeSink) {

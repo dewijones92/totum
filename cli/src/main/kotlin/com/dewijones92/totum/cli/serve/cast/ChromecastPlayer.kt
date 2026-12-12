@@ -47,7 +47,11 @@ internal class ChromecastPlayer(
 
     @Volatile private var wantedCaptions: String? = null
 
+    @Volatile private var unreachableWhy: String? = null
+
     override val notice: String? get() = tv.notice
+
+    override val failure: String? get() = unreachableWhy
 
     override val live: Boolean get() = liveNow
 
@@ -102,6 +106,28 @@ internal class ChromecastPlayer(
             lostHandler(reason)
         }
         control.onTracks = { applyCaptions("the receiver listed its tracks") }
+        tv.onSourceUnreachable = ::sourceUnreachable
+    }
+
+    private fun sourceUnreachable(id: String, reason: String) {
+        if (mediaId != id) {
+            Diag.log(
+                "cast-target",
+                "dewidebug $label: $id's source is unreachable ($reason), but ${mediaId ?: "nothing"} is the " +
+                    "loaded item now; left alone",
+            )
+            return
+        }
+        unreachableWhy = reason
+        Diag.warn("cast-target", "$label: $id cannot be played, ending it as failed so the queue moves on: $reason")
+        thread(name = "cast-source-unreachable", isDaemon = true) {
+            synchronized(itemLock) {
+                if (mediaId != id) return@thread
+                watching = null
+                control.stop()
+            }
+            control.onEnded(true)
+        }
     }
 
     override var onEnded: (failed: Boolean) -> Unit
@@ -141,6 +167,7 @@ internal class ChromecastPlayer(
         stop()
         lastRequest = request
         tv.notice = null
+        unreachableWhy = null
         if (request.still) return@synchronized playStill(request)
         val wanted = request.cast ?: CastItem(request.title, request.url, listening = !request.picture)
         liveNow = LocalManifests.isLive(wanted.uri)

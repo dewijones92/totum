@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.rss
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.testing.HarmonyLikeDocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -124,6 +125,138 @@ class RssParserTest {
         assertNull(episode.publishedAt)
         assertNull(episode.duration)
         assertNull(episode.enclosureUrl)
+    }
+
+    private fun feedWithDates(vararg pubDates: String): String {
+        val items = pubDates.joinToString("") { "<item><title>Ep</title><pubDate>$it</pubDate></item>" }
+        return """<rss version="2.0"><channel><title>Dated Show</title>$items</channel></rss>"""
+    }
+
+    private fun publishedAtOf(pubDate: String): Instant? =
+        (RssParser().parse(feedWithDates(pubDate)) as RssParseResult.Success).feed.episodes.single().publishedAt
+
+    private fun assertDate(expected: String, pubDate: String) =
+        assertEquals("pubDate \"$pubDate\"", Instant.parse(expected), publishedAtOf(pubDate))
+
+    @Test
+    fun `a date in GMT, +0000, with a one-digit day, no weekday or no seconds still reads`() {
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00:00 GMT")
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00:00 +0000")
+        assertDate("2026-12-08T06:00:00Z", "Tue, 8 Dec 2026 06:00:00 GMT")
+        assertDate("2026-12-08T06:00:00Z", "08 Dec 2026 06:00:00 GMT")
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00 GMT")
+    }
+
+    @Test
+    fun `a named US zone is read, so EST is five hours behind and PDT seven`() {
+        assertDate("2026-12-08T11:00:00Z", "Tue, 08 Dec 2026 06:00:00 EST")
+        assertDate("2026-06-08T10:00:00Z", "Mon, 08 Jun 2026 06:00:00 EDT")
+        assertDate("2026-12-08T14:00:00Z", "Tue, 08 Dec 2026 06:00:00 PST")
+        assertDate("2026-06-08T13:00:00Z", "Mon, 08 Jun 2026 06:00:00 PDT")
+        assertDate("2026-12-08T12:00:00Z", "Tue, 08 Dec 2026 06:00:00 CST")
+        assertDate("2026-12-08T13:00:00Z", "Tue, 08 Dec 2026 06:00:00 MST")
+    }
+
+    @Test
+    fun `UT, UTC and Z are UTC`() {
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00:00 UT")
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00:00 UTC")
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 2026 06:00:00 Z")
+    }
+
+    @Test
+    fun `British Summer Time and central European zones are read`() {
+        assertDate("2026-06-08T05:00:00Z", "Mon, 08 Jun 2026 06:00:00 BST")
+        assertDate("2026-12-08T05:00:00Z", "Tue, 08 Dec 2026 06:00:00 CET")
+        assertDate("2026-06-08T04:00:00Z", "Mon, 08 Jun 2026 06:00:00 CEST")
+    }
+
+    @Test
+    fun `a weekday that does not match the date is ignored`() {
+        assertDate("2026-12-08T06:00:00Z", "Mon, 08 Dec 2026 06:00:00 GMT")
+        assertDate("2026-12-08T06:00:00Z", "Fri, 08 Dec 2026 06:00:00 +0000")
+    }
+
+    @Test
+    fun `a full weekday name and a full month name are read`() {
+        assertDate("2026-12-08T06:00:00Z", "Tuesday, 08 December 2026 06:00:00 GMT")
+        assertDate("2026-09-08T06:00:00Z", "Tue, 08 Sept 2026 06:00:00 GMT")
+        assertDate("2026-12-08T06:00:00Z", "TUE, 08 DEC 2026 06:00:00 GMT")
+    }
+
+    @Test
+    fun `an offset written with a colon is read`() {
+        assertDate("2026-12-08T05:00:00Z", "Tue, 08 Dec 2026 06:00:00 +01:00")
+        assertDate("2026-12-08T11:30:00Z", "Tue, 08 Dec 2026 06:00:00 -05:30")
+    }
+
+    @Test
+    fun `an ISO-8601 date is read, with an offset, a Z, a space or nothing`() {
+        assertDate("2026-12-08T06:00:00Z", "2026-12-08T06:00:00Z")
+        assertDate("2026-12-08T05:00:00Z", "2026-12-08T06:00:00+01:00")
+        assertDate("2026-12-08T05:00:00Z", "2026-12-08T06:00:00+0100")
+        assertDate("2026-12-08T06:00:00Z", "2026-12-08 06:00:00")
+        assertDate("2026-12-08T06:00:00.250Z", "2026-12-08T06:00:00.250Z")
+        assertDate("2026-12-08T00:00:00Z", "2026-12-08")
+    }
+
+    @Test
+    fun `double spaces, a tab and a trailing comment do not stop a date reading`() {
+        assertDate("2026-12-08T06:00:00Z", "Tue,  08  Dec  2026   06:00:00  +0000")
+        assertDate("2026-12-08T06:00:00Z", "  Tue, 08 Dec 2026\t06:00:00 +0000 (UTC)  ")
+    }
+
+    @Test
+    fun `a two-digit year is read in the window RFC 2822 gives, 00 to 49 as 20xx and 50 to 99 as 19xx`() {
+        assertDate("2026-12-08T06:00:00Z", "Tue, 08 Dec 26 06:00:00 GMT")
+        assertDate("2049-01-01T00:00:00Z", "Fri, 01 Jan 49 00:00:00 GMT")
+        assertDate("1999-12-31T23:59:59Z", "Fri, 31 Dec 99 23:59:59 GMT")
+    }
+
+    @Test
+    fun `something that is not a date, an impossible day or a zone nobody uses is null`() {
+        assertNull(publishedAtOf("not a date"))
+        assertNull(publishedAtOf("Tue, 31 Feb 2026 06:00:00 GMT"))
+        assertNull(publishedAtOf("Tue, 08 Dec 2026 06:00:00 XYZ"))
+        assertNull(publishedAtOf("Tue, 08 Foo 2026 06:00:00 GMT"))
+        assertNull(publishedAtOf("Tue, 08 Dec 2026 25:00:00 GMT"))
+    }
+
+    @Test
+    fun `a feed whose dates cannot be read says so once, with how many and an example, however often it is read`() {
+        val lines = mutableListOf<String>()
+        val previous = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, _ -> if ("episode date" in message) lines += message }
+        try {
+            val parser = RssParser()
+            val xml = feedWithDates("Tue, 08 Dec 2026 06:00:00 GMT", "about teatime", "yesterday", "soon")
+
+            repeat(3) { parser.parse(xml) }
+        } finally {
+            Diag.sink = previous
+        }
+
+        assertEquals(lines.toString(), 1, lines.size)
+        assertTrue(lines.single(), lines.single().contains("3 of 4"))
+        assertTrue(lines.single(), lines.single().contains("\"about teatime\""))
+        assertTrue(lines.single(), lines.single().contains("Dated Show"))
+    }
+
+    @Test
+    fun `a feed whose dates all read, or whose items carry none, logs nothing about dates`() {
+        val lines = mutableListOf<String>()
+        val previous = Diag.sink
+        Diag.sink = Diag.Sink { _, _, message, _ -> if ("episode date" in message) lines += message }
+        try {
+            RssParser().parse(feedWithDates("Tue, 08 Dec 2026 06:00:00 EST", "2026-12-07T06:00:00Z"))
+            RssParser().parse(
+                """<rss version="2.0"><channel><title>Undated</title><item><title>Ep</title></item></channel></rss>""",
+            )
+        } finally {
+            Diag.sink = previous
+        }
+
+        assertTrue(lines.toString(), lines.isEmpty())
     }
 
     private fun episodeWith(itunesDuration: String) =

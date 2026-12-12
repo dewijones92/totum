@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Offline queue
@@ -142,6 +142,17 @@ detect.
 queue — so a queue that started on Wi-Fi carried on over mobile data for the rest of it, and
 switching automatic downloads off only took effect on the next one.
 
+**A pass runs when fetching becomes allowed (2026-12-11, [ADR 237](../adr/0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md)).**
+The gate was only ever read when something else started a pass, so a queue built on mobile data sat undownloaded after the
+phone joined Wi-Fi, and after Wi-Fi only was switched off, until the queue next changed (the refusal lines are in five state
+dumps; "fetching is allowed again" was only logged at the next queue change). `QueueAutoDownloader` now also collects a
+`FetchWindow` flow (`enabled`, `wifiOnly`, `metered`; distinct, so only a real change emits) built in `AppContainer` from
+`networkHealth.changes()` and the settings. Becoming allowed starts a pass and says why
+(`fetching became allowed: the phone joined an unmetered network [enabled=true wifiOnly=true metered=false, before: ...]`);
+becoming disallowed cancels the pass in flight, and `refused()` says why nothing is fetched. `FetchWindow.networkAllows` is the
+one definition of the Wi-Fi-only rule, read by the gate, this window and the queue screen's summary. At the size of the newest
+dump (about 6,700 rows, 900 downloads) a window change is one pass, the cost of one queue edit. Not seen on a device.
+
 **Before every fetch, not every item (2026-10-30, report 0.1.762).** Until then it was read before
 every item the pass looked at, fetched or not. With Wi-Fi only on, the network question is two
 binder calls to Android's connectivity service, made on the main thread, and a pass runs after every
@@ -199,7 +210,10 @@ tidy is not the app's call.
 - `QueueAutoDownloaderTest` — that lanes are used and that the limit holds, that one lane still
   means one at a time, that a never-settling download does not wedge the queue, and that dropping
   onto a disallowed network stops a pass part-way, and that the network is asked about only before a
-  fetch (a 5,000-item held group plus one new item asks at most twice).
+  fetch (a 5,000-item held group plus one new item asks at most twice). Since 2026-12-11 also that joining
+  an unmetered network, switching Wi-Fi only off and switching automatic downloads on each start the
+  downloads that were waiting, that a change which leaves fetching refused fetches nothing, and that the
+  line which starts such a pass names why and the inputs (5 tests).
 - `DefaultDownloadManagerTest` — two callers claiming one item start one download, and a download
   interrupted by the app stopping is left retryable with its request intact. The first needs a
   store that commits a moment late, as Room does; against a synchronous one the race is unreachable

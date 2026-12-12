@@ -79,6 +79,13 @@ internal class FakeCastTv(var screen: CastScreen? = null) : CastTvPort {
     override fun failed(mediaId: String, reason: String?) {
         failures += mediaId to reason
     }
+
+    val unreachable = mutableListOf<Pair<String, String>>()
+
+    override fun sourceUnreachable(mediaId: String, reason: String) {
+        unreachable += mediaId to reason
+        super.sourceUnreachable(mediaId, reason)
+    }
 }
 
 internal fun fetchFrom(url: String, range: String? = null): Pair<Int, ByteArray> {
