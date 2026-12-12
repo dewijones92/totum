@@ -32,11 +32,14 @@ would be hard to take back it is named in the report's 🚧 section.
   a `HomeProblem` with key `pi-version`; `HomeStatus.read` adds it to the Pi's problems, so it shows on
   `HomeProblemsBanner` (the banner the Pi's YouTube back-off lines already use: `HomeHealth.youTubeBackOffs`), is told once
   as a notification when it first appears after the first read, and goes when the Pi is updated. No second banner.
-- **"More than one release" is a gap of two or more in the last number of the version** on the same `major.minor`
+- **"More than one release" was a gap of two or more in the last number of the version** on the same `major.minor`
   (`AppVersion.releasesApart`); a different `major.minor` is always apart. Either direction is flagged, with different words
-  (a Pi behind says what may not work; a phone behind says to update the phone). **Claude's call:** the threshold is a constant,
+  (a Pi behind says what may not work; a phone behind says to update the phone). **Claude's call:** the threshold was a constant,
   `PiVersionCheck.MAX_RELEASES_APART = 1`. Releases are numbered by CI run and a push every twenty minutes is normal, so a Pi
-  that is not redeployed for an hour or two will show the banner; if that is too noisy it is one number to raise.
+  that is not redeployed for an hour or two showed the banner; if that is too noisy it is one number to raise.
+  **Superseded 2026-12-12 by [ADR 240](0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+  section 8:** it was too noisy. The banner now shows at **10 or more** releases apart
+  (`PiVersionCheck.BANNER_AT_RELEASES_APART`), or as soon as a phone call got "no such route" from the Pi.
 - **Says nothing, and says why in the log, when it cannot judge:** an older Pi that sends no version, a debug build
   (`0.1.0-dev`), a version that is not numbers. Each distinct reason is logged once
   (`Pi version check: phone=… pi=… -> banner|no banner (reason)`).
@@ -118,6 +121,11 @@ would be hard to take back it is named in the report's 🚧 section.
 
 - Items 2 to 4 add routes to the Pi (`/jellyfin/progress`, `/inbox*`, `/digest/*`); a phone newer than its Pi gets "needs
   updating" (item 3) or silence in the log (items 2 and 4), which the item-1 banner is there to prevent.
+  **Amended 2026-12-12 ([ADR 240](0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+  sections 6 to 8):** the banner at one release apart fired for any Pi not redeployed within the hour, so it now waits for ten
+  releases or for a phone call that got "no such route" (the signal the banner was really there to catch); and the inbox did
+  not keep that answer: New from my phones said "📭 Nothing new" and the send picker "did not answer" for a Pi that answered
+  404 `no such route: GET /inbox`. Both now read one `PiReach` state and say "needs updating".
 - Nothing here was run on the Pi, the emulator or the model. Compose screens were compiled, not looked at.
 - Scale (Dewi's 5,857 queue items, 1,623 subscriptions, 509 downloads): candidates are capped at 30 per list before any
   conversion, resume reads are by id and bounded to 50, the inbox is capped at 200 per phone and 500 held, so none of these

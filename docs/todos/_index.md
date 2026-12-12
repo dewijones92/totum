@@ -116,7 +116,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Not for me](not-for-me.md) | queue | medium | built 2026-11-06, Batch A (tests written 2026-11-07; the menu action on screen is not covered) |
 | [✨ Ask can answer about your own app](ask-sees-the-app.md) | ai | high | built 2026-11-07, Batch A (tests written 2026-11-07; device checks owed) |
 | [Torrent results say whether they look trustworthy](torrent-trust-badges.md) | torrents | high | ✅ shipped 2026-10-30 (ADR 101) |
-| [Work still done on the main thread](main-thread-work.md) | performance | medium | ⏳ partly fixed 2026-10-30 (parsing, Room maps, diagnostics send); 2026-11-14 pass blocked, emulator died |
+| [Work still done on the main thread](main-thread-work.md) | performance | medium | ⏳ partly fixed 2026-10-30 (parsing, Room maps, diagnostics send); 2026-11-14 pass blocked, emulator died; 2026-12-12 the home-server request build moved off Main (ADR 240) |
 | [Shuffle all across several sources at once](multi-source-shuffle.md) | queue/shuffle | high | ⏳ partly done 2026-10-22 (Subscriptions, queue groups) |
 | [Exsurge off never summons; one nudge a day](exsurge-off-never-summons.md) | side-quest | high | done 2026-10-22 (ADR 71) |
 | [Rewind without buffering, for everything](instant-rewind-cache.md) | playback | high | built 2026-10-22 (ADR 72: 1 GB playback cache) |

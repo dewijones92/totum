@@ -2,6 +2,9 @@ package com.dewijones92.totum.database
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.ChapterJson
+import com.dewijones92.totum.data.net.FeedValidators
+import com.dewijones92.totum.data.subscription.FeedSync
+import com.dewijones92.totum.data.subscription.KnownChapters
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -33,16 +36,30 @@ public class RoomSubscriptionStore(
 
     override suspend fun contains(id: SourceId): Boolean = dao.countFeeds(id.value) > 0
 
-    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>) {
+    override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync) {
         dao.upsertFeedWithEpisodes(
-            feed = subscription.source.toEntity(subscription.subscribedAt),
-            episodes = items.map { it.toEntity() },
+            feed = subscription.source.toEntity(subscription.subscribedAt).copy(
+                etag = sync.validators.etag,
+                lastModified = sync.validators.lastModified,
+                syncGeneration = sync.generation,
+            ),
+            episodes = items.map { it.toEntity().copy(chaptersUrl = sync.chapterUrls[it.id]) },
         )
     }
 
     override suspend fun removeSource(id: SourceId) {
         dao.deleteFeed(id.value)
     }
+
+    override suspend fun feedSync(id: SourceId): FeedSync {
+        val feed = dao.feed(id.value) ?: return FeedSync.NONE
+        return FeedSync(FeedValidators(feed.etag, feed.lastModified), feed.syncGeneration)
+    }
+
+    override suspend fun knownChapters(id: SourceId): Map<MediaItemId, KnownChapters> =
+        dao.episodesWithChapterFiles(id.value).associate { row ->
+            MediaItemId(row.id) to KnownChapters(checkNotNull(row.chaptersUrl), ChapterJson.decode(row.chapters))
+        }
 
     private fun MediaSource.toEntity(subscribedAt: Instant): FeedEntity = when (this) {
         is MediaSource.PodcastFeed -> FeedEntity(
