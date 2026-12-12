@@ -124,6 +124,13 @@ internal class ActivitySnapshotter(
                     )}"
                 )
             }
+            val background = Busy.backgroundWork.value
+            if (background.isNotEmpty()) {
+                append(
+                    "; background requests in flight (kept off the busy bar) ${background.size}: " +
+                        "${background.groupingBy { it }.eachCount().entries.take(MAX_LISTED_BUSY)}"
+                )
+            }
         }
     }
 

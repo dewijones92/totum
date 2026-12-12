@@ -142,6 +142,39 @@ class SafeXmlTest {
     }
 
     @Test
+    fun `a platform fact is said once per process however many documents are parsed`() {
+        val secure = "http://javax.xml.XMLConstants/feature/secure-processing"
+
+        HarmonyLikeDocumentBuilderFactory.installed {
+            repeat(250) { SafeXml.parse("the-caller", feed) }
+        }
+
+        assertEquals(1, written.count { it.second.contains(secure) })
+        assertEquals(250L, SafeXml.refusedFeatureCounts().getValue(secure))
+    }
+
+    @Test
+    fun `the state block carries each refused toggle with its count and the refused documents`() {
+        val secure = "http://javax.xml.XMLConstants/feature/secure-processing"
+
+        HarmonyLikeDocumentBuilderFactory.installed {
+            repeat(7) { SafeXml.parse("the-caller", feed) }
+        }
+        assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", withExternalEntity) }
+
+        val block = SafeXml.diagnostics()
+        assertTrue(block.toString(), "$secure=7" in block.getValue("xml.platformRefusals"))
+        assertEquals("1", block.getValue("xml.documentsRefused"))
+    }
+
+    @Test
+    fun `a platform that refuses nothing adds no refusal line to the state block`() {
+        SafeXml.parse("test", feed)
+
+        assertEquals("none", SafeXml.diagnostics().getValue("xml.platformRefusals"))
+    }
+
+    @Test
     fun `text after the root start is never scanned, so a CDATA description may mention a DOCTYPE or ENTITY`() {
         val notes = """<?xml version="1.0"?><rss><channel><title>t</title>
             <description><![CDATA[<!DOCTYPE html><!ENTITY x "y"> show notes]]></description></channel></rss>"""

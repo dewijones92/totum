@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Crash reporting
@@ -210,7 +210,12 @@ Code first for Batch A; tests follow in the testing stretch. Decision and limits
   FAILED on <device>` with the code through `CastCodes` (named when the SDK names it, else `N unknown code`).
 - **The longer lane.** Lines tagged `Exsurge`, `DailyAlarm`, `reminders`, `cast`, `home`, `ask` and
   `speakers` live 12 hours (max 1,000 lines) in `Breadcrumbs`, apart from the 30-minute playback lane;
-  `events` in a report merges both in time order.
+  `events` in a report merges both in time order. **Each tag has a share of the 1,000** (11 Dec 2026, ADR 238): a tag over its
+  share (1,000 divided by the tags present) loses its own oldest lines first, so one chatty tag can no longer push the rest out
+  (in 9 of 14 field dumps the ring was at its cap, `advance` alone 13-52% of it, one "12-hour" ring spanning 110 minutes).
+  When anything was dropped the first event of a report is `[log-ring] kept log ring: N line(s) were dropped ..., by tag:
+  advance=..., download=...` (counts since the app started; never carried across a restart). The player's
+  "up next: N of M will be skipped" is now logged when its counts change, not on every play-state change.
 - **Flight recorder.** A stall give-up, a cast session drop, or an Exsurge summons outside active hours
   writes the trail to `files/flight-recorder/<epoch>-<kind>.json` (newest five, seven days, 200,000
   characters each, one per kind per two minutes). Every report carries them as `flightRecorder` (at most

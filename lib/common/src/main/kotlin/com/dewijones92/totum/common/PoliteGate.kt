@@ -44,11 +44,15 @@ public class PoliteGate(
     public val inFlight: Int get() = maxInFlight - permits.availablePermits()
 
     private val backgroundCap = (maxInFlight / 2).coerceAtLeast(1)
+    private val tapReserve = min(TAP_RESERVE, burst - 1).coerceAtLeast(0)
+    private var heldForTapsSinceLog = 0
+    private var heldForTapsTotal = 0
     public val queued: Int get() = waiting.size
 
     public fun <T> pass(what: String, block: () -> T): T {
         val queuedAt = now()
-        val ticket = waiting.join(laneNow(), what, permits)
+        val lane = laneNow()
+        val ticket = waiting.join(lane, what, permits)
         try {
             val started = System.nanoTime()
             var noted = false
@@ -67,7 +71,7 @@ public class PoliteGate(
         val held = holders.hold(what, now())
         try {
             val slotMs = now() - queuedAt
-            val waitedMs = waitOut(what) { sleep(it) }
+            val waitedMs = waitOut(what, lane) { sleep(it) }
             noteWait(what, slotMs, waitedMs)
             return block()
         } finally {
@@ -79,7 +83,8 @@ public class PoliteGate(
 
     public suspend fun <T> passing(what: String, block: suspend () -> T): T {
         val queuedAt = now()
-        val ticket = waiting.join(laneNow(), what, permits)
+        val lane = laneNow()
+        val ticket = waiting.join(lane, what, permits)
         try {
             var noted = false
             while (!waiting.take(ticket, permits, backgroundCap)) {
@@ -95,7 +100,7 @@ public class PoliteGate(
         val held = holders.hold(what, now())
         try {
             val slotMs = now() - queuedAt
-            val waitedMs = waitOutSuspending(what)
+            val waitedMs = waitOutSuspending(what, lane)
             noteWait(what, slotMs, waitedMs)
             return block()
         } finally {
@@ -154,44 +159,55 @@ public class PoliteGate(
         "polite.queued" to queued.toString(),
         "polite.level" to synchronized(bucket) { level }.toString(),
         "polite.waitsNotYetLogged" to synchronized(bucket) { "$waitsSinceLog call(s), ${waitedSinceLogMs}ms" },
+        "polite.backgroundHeldForTaps" to synchronized(bucket) { heldForTapsTotal }.toString(),
     )
 
-    private inline fun waitOut(what: String, wait: (Long) -> Unit): Long {
+    private inline fun waitOut(what: String, lane: Lane, wait: (Long) -> Unit): Long {
         var waited = 0L
+        var held = false
         while (true) {
-            val ms = nextWait(what)
+            val ms = nextWait(what, lane, held) { held = true }
             if (ms == 0L) return waited
             wait(ms)
             waited += ms
         }
     }
 
-    private suspend fun waitOutSuspending(what: String): Long {
+    private suspend fun waitOutSuspending(what: String, lane: Lane): Long {
         var waited = 0L
+        var held = false
         while (true) {
-            val ms = nextWait(what)
+            val ms = nextWait(what, lane, held) { held = true }
             if (ms == 0L) return waited
             pause(ms)
             waited += ms
         }
     }
 
-    private fun nextWait(what: String): Long = synchronized(bucket) {
-        val at = now()
-        slowing.value?.untilMs?.let { until ->
-            if (until > at) {
-                Diag.log("polite", "$what held ${until - at}ms: YouTube asked us to slow down")
-                return until - at
+    private fun nextWait(what: String, lane: Lane, alreadyCounted: Boolean, counted: () -> Unit): Long =
+        synchronized(bucket) {
+            val at = now()
+            slowing.value?.untilMs?.let { until ->
+                if (until > at) {
+                    Diag.log("polite", "$what held ${until - at}ms: YouTube asked us to slow down")
+                    return until - at
+                }
             }
+            tokens = min(burst.toDouble(), tokens + (at - refilledAt) / MILLIS_PER_SECOND * perSecond)
+            refilledAt = at
+            val needed = if (lane == Lane.BACKGROUND) 1 + tapReserve else 1
+            if (tokens >= needed) {
+                tokens -= 1
+                return 0L
+            }
+            if (needed > 1 && tokens >= 1 && !alreadyCounted) {
+                counted()
+                heldForTapsSinceLog++
+                heldForTapsTotal++
+                Vitals.add("polite.backgroundHeldForTaps")
+            }
+            ((needed - tokens) / perSecond * MILLIS_PER_SECOND).toLong().coerceAtLeast(1)
         }
-        tokens = min(burst.toDouble(), tokens + (at - refilledAt) / MILLIS_PER_SECOND * perSecond)
-        refilledAt = at
-        if (tokens >= 1) {
-            tokens -= 1
-            return 0L
-        }
-        ((1 - tokens) / perSecond * MILLIS_PER_SECOND).toLong().coerceAtLeast(1)
-    }
 
     private fun noteWait(what: String, slotMs: Long, rateMs: Long) {
         Vitals.add("polite.calls")
@@ -202,9 +218,15 @@ public class PoliteGate(
             waitedSinceLogMs += slotMs + rateMs
             if (now() - loggedAt < SUMMARY_EVERY_MS) return
             val line = "$waitsSinceLog call(s) waited ${waitedSinceLogMs}ms in all for the gate " +
-                "($maxInFlight at once, $perSecond/s); latest $what: ${slotMs}ms for a slot, ${rateMs}ms for the rate"
+                "($maxInFlight at once, $perSecond/s); latest $what: ${slotMs}ms for a slot, ${rateMs}ms for the rate" +
+                if (heldForTapsSinceLog > 0) {
+                    "; $heldForTapsSinceLog background call(s) were held so $tapReserve token(s) stayed free for taps"
+                } else {
+                    ""
+                }
             waitsSinceLog = 0
             waitedSinceLogMs = 0
+            heldForTapsSinceLog = 0
             loggedAt = now()
             line
         }
@@ -220,6 +242,8 @@ public class PoliteGate(
 
         public fun background(): CoroutineContext.Element = BACKGROUND.asContextElement(true)
 
+        public fun onBackgroundLane(): Boolean = laneNow() == Lane.BACKGROUND
+
         private fun laneNow(): Lane = when {
             INTERACTIVE.get() == true -> Lane.INTERACTIVE
             BACKGROUND.get() == true -> Lane.BACKGROUND
@@ -229,6 +253,7 @@ public class PoliteGate(
         public const val DEFAULT_IN_FLIGHT: Int = 4
         public const val DEFAULT_PER_SECOND: Double = 2.0
         public const val DEFAULT_BURST: Int = 10
+        private const val TAP_RESERVE = 3
         private const val BASE_BACK_OFF_MS = 30_000.0
         private const val MAX_BACK_OFF_MS = 600_000L
         private const val MAX_LEVEL = 10

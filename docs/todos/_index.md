@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Backlog
@@ -11,6 +11,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [📉 Diagnostics and gate follow-ups (the freshen's cadence, the group page lane, two slots for the sweep)](diagnostics-and-gate-follow-ups.md) | diagnostics/network | low | open 2026-12-11 (wave F pack F2; ADR 238 built and unit-tested, not seen on a phone; the freshen cannot finish 1,634 feeds in 8 minutes at 2 a second, Dewi's call) |
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |
 | [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | radio variety built 2026-12-11 (wave E pack M, ADR 27: 3 songs per artist per batch, seed artist exempt); Discover "nothing" open, not reproducible from the report |
 | [🔔 Which notification actions Android shows, and in what order](notification-action-slots.md) | player | low | open 2026-12-11 (wave E pack I1; ADR 236; two playback overflow buttons, none seen on a device) |

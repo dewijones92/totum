@@ -3,7 +3,7 @@ title: A polite YouTube client
 kind: feature
 status: built 2026-10-15; the Pi shares it since 2026-11-07 (unit-tested; not yet seen on the Pi or the phone)
 area: network/playback
-updated: 2026-11-07
+updated: 2026-12-11
 ---
 
 # A polite YouTube client
@@ -38,6 +38,17 @@ Tests: `PoliteGateTest`, `BotBackOffTest`, `RequestMeterTest`, `PoliteIntercepto
 
 Interactive, normal and background, served in that order; background (look-aheads, readying the next item, album
 years, album-page ♡ lookups, new-upload checks) never holds more than half the slots. See ADR 51's update.
+
+### The bucket knows the lanes too (11 Dec 2026, ADR 238)
+
+The lane used to order only the slots; the token bucket had none, so a long background sweep (the channel freshen: 1,634
+feeds, up to 8 minutes) spent every token as it arrived and a tap queued behind it for the rate. Now a **background call takes a
+token only when the bucket holds `1 + 3`**: the three below that are for interactive and normal calls. A sweep still runs at
+2 a second when nothing else asks, and a tap that arrives mid-sweep finds three tokens waiting (`PoliteGateLanesTest`, a fake
+clock). `ChannelLatestUploads` and `GroupNews.check` (the unattended checks) run on the background lane; the freshen's cadence
+and 8-minute budget did not change. Work on the background lane is also kept off the global busy bar (`Busy.backgroundWork`).
+Diagnostics: `polite.backgroundHeldForTaps` (times a background call was held for the reserve) and a clause on the gate's
+once-a-minute summary. See the follow-ups in [diagnostics-and-gate-follow-ups](../todos/diagnostics-and-gate-follow-ups.md).
 
 ## The Pi too (2026-11-07)
 

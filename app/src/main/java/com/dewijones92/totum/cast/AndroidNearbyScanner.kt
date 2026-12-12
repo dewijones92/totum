@@ -15,6 +15,7 @@ import androidx.annotation.RequiresApi
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.playback.cast.CastVpnCheck
 import com.dewijones92.totum.playback.cast.discovery.AirPlayFeatures
@@ -47,6 +48,20 @@ import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
+
+internal data class NearbyMergeCounts(
+    val chromecasts: Int,
+    val airplays: Int,
+    val dlnas: Int,
+    val atHome: Boolean,
+    val homeHosts: Int,
+    val homeLabels: Int,
+    val shown: Int,
+) {
+    fun line(): String =
+        "dewidebug nearby scan merged: raw=${chromecasts + airplays + dlnas} (cc=$chromecasts, ap=$airplays, " +
+            "dlna=$dlnas) atHome=$atHome homeHosts=$homeHosts homeLabels=$homeLabels -> shown=$shown"
+}
 
 interface NearbyScanner {
     val devices: StateFlow<List<DiscoveredDevice>>
@@ -109,11 +124,16 @@ class AndroidNearbyScanner(
             configuredHomeHosts = homeHosts,
             configuredHomeLabels = homeLabels,
         )
-        Diag.log(
-            TAG,
-            "dewidebug nearby scan merged: raw=${raw.size} (cc=${chromecasts.size}, ap=${airplays.size}, " +
-                "dlna=${dlnas.size}) atHome=$isAtHome homeHosts=${homeHosts.size} " +
-                "homeLabels=${homeLabels.size} -> shown=${merged.size}",
+        logNearbyMerge(
+            NearbyMergeCounts(
+                chromecasts = chromecasts.size,
+                airplays = airplays.size,
+                dlnas = dlnas.size,
+                atHome = isAtHome,
+                homeHosts = homeHosts.size,
+                homeLabels = homeLabels.size,
+                shown = merged.size,
+            ),
         )
         merged
     }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
@@ -423,6 +443,12 @@ class AndroidNearbyScanner(
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val SSDP_RESCAN_MS = 6_000L
         private const val CHROMECAST_PORT = 8_009
+
+        private val merges = LogOnChange(TAG)
+
+        internal fun logNearbyMerge(counts: NearbyMergeCounts, changes: LogOnChange = merges) {
+            changes.log("merged", counts.line())
+        }
 
         internal fun airPlayDeviceFrom(
             serviceName: String,

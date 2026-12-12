@@ -1,6 +1,7 @@
 package com.dewijones92.totum.groups
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
@@ -105,7 +107,9 @@ class GroupNews(
             }
         }
         if (first) return Diag.log(TAG, "\"${group.name}\": first look; only videos after now will count as new")
-        val read = group.members.associate { member -> member.id.value to readOrNull(member) }
+        val read = withContext(PoliteGate.background()) {
+            group.members.associate { member -> member.id.value to readOrNull(member) }
+        }
         lock.withLock { settle(group, read) }
     }
 

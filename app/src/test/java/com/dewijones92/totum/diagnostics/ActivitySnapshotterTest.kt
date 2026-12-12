@@ -1,6 +1,8 @@
 package com.dewijones92.totum.diagnostics
 
 import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.common.Busy
+import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -15,6 +17,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -120,6 +123,22 @@ class ActivitySnapshotterTest {
             messages.any { it.contains("unchanged for the next 3 snapshot(s), 3s") },
         )
         assertTrue("and the change itself recorded", messages.any { it.contains("90%") })
+    }
+
+    @Test
+    fun `background requests are named in the snapshot though they are kept off the busy bar`() = runTest {
+        val queue = PlaybackQueue(controller, launcher(), backgroundScope)
+        downloads.setDownloading(MediaItemId("ep-1"), downloadedBytes = 1_000_000, totalBytes = 10_000_000)
+        Busy.reset()
+        val handle = withContext(PoliteGate.background()) { Busy.begin("www.youtube.com/feeds/videos.xml") }
+        ActivitySnapshotter(controller, downloads, queue, backgroundScope, INTERVAL).start()
+
+        advanceTimeBy(INTERVAL + 1)
+        handle.close()
+
+        val line = snapshots().single().message
+        assertTrue(line, "background requests in flight (kept off the busy bar) 1" in line)
+        assertTrue(line, "busy bar on" !in line)
     }
 
     /** A change still gets its own line immediately — collapsing must not delay real news. */

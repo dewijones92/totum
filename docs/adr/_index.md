@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Architecture decision records
@@ -247,3 +247,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 234 | [A feature proves itself on its first use, and the Stats page reports play quality and TV time](0234-a-feature-proves-itself-on-its-first-use-and-the-stats-page-reports-play-quality-and-tv-time.md) | Accepted |
 | 235 | [The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones](0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md) | Accepted |
 | 237 | [Automatic downloads start when fetching becomes allowed, a podcast date reads in any common shape, and a target says when it cannot reach its source](0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md) | Accepted |
+| 238 | [The kept log ring gives each tag a share, a repeating line is logged when it changes, and background YouTube work has its own tokens](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md) | Accepted |

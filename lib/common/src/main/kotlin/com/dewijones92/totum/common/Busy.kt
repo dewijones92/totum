@@ -24,6 +24,10 @@ public object Busy {
 
     private val active = MutableStateFlow<List<String>>(emptyList())
 
+    private val background = MutableStateFlow<List<String>>(emptyList())
+
+    public val backgroundWork: StateFlow<List<String>> get() = background
+
     /** What is in flight right now, most recently started last. Empty when idle. */
     public val work: StateFlow<List<String>> get() = active
 
@@ -35,8 +39,9 @@ public object Busy {
      * Always close it in a `finally`, or the app is busy forever.
      */
     public fun begin(label: String): Handle {
-        active.update { it + label }
-        return Handle(label)
+        val list = if (PoliteGate.onBackgroundLane()) background else active
+        list.update { it + label }
+        return Handle(label, list)
     }
 
     /** Runs [block], reporting it as in flight for its duration. */
@@ -50,7 +55,10 @@ public object Busy {
     }
 
     /** One piece of in-flight work. Closing twice is harmless; not closing is not. */
-    public class Handle internal constructor(private val label: String) {
+    public class Handle internal constructor(
+        private val label: String,
+        private val list: MutableStateFlow<List<String>>,
+    ) {
         private var closed = false
 
         public fun close() {
@@ -59,7 +67,7 @@ public object Busy {
             // Removes ONE matching label rather than all of them: two concurrent requests to
             // the same endpoint share a label, and dropping both when the first finishes
             // would report idle while work was still running.
-            active.update { current ->
+            list.update { current ->
                 val at = current.indexOf(label)
                 if (at < 0) current else current.subList(0, at) + current.subList(at + 1, current.size)
             }
@@ -69,6 +77,7 @@ public object Busy {
     /** Forgets all in-flight work. For tests, so one case cannot leak into the next. */
     public fun reset() {
         active.value = emptyList()
+        background.value = emptyList()
     }
 }
 

@@ -1,7 +1,7 @@
 ---
 title: Logging and diagnostics: log generously, provable in the wild
 kind: reference
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Logging and diagnostics
@@ -56,6 +56,19 @@ The rule itself is in `CLAUDE.md` (the two logging laws and the `dewidebug` rule
     it (`firstUses.notSeenYet` lists what has not run yet). Give it the inputs the decision was made from and the outcome,
     in words. It records nothing under instrumentation or on an emulator and the report says why; the proved set is kept in
     `files/first-uses.tsv`, so it means "first use on this install".
+- **A line that repeats a fact is logged when the fact changes** (11 Dec 2026, [ADR 238](../adr/0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md)).
+  The kept ring holds 1,000 lines of 25 tags for 12 hours, and in the field one repeating line (the player's "up next: N of M
+  will be skipped", cast discovery's merges, a platform fact logged every 100 parses) was 13-52% of it, so the "12-hour" ring
+  spanned 44 minutes to 9 hours. Where the same decision is judged again and again, say it with
+  `LogOnChange(tag).log(key, line)` (`:lib:common`; it logs only when `line` differs from the last one said under that `key`,
+  and repeats an unchanged line with a count every 30 minutes), put the
+  inputs in the line so a change of any of them changes it, and keep the running count somewhere a report reads
+  (`SafeXml.diagnostics()` in the state block; `Vitals`). Do not drop the line: "the counts were 3 of 40 from 10:02 to 10:41" is
+  the answer a report needs. A line that is chatty by nature is still counted and logged periodically (`SILENCE_LOG_EVERY`).
+- **The kept ring gives each tag a share.** A tag over its share (capacity divided by the tags in the ring) loses its own
+  oldest lines first, so no tag can push the others out, and the snapshot starts with one `log-ring` line saying how many lines
+  were dropped and from which tag. If a report starts with that line, read who it names before trusting how far back the trail
+  goes.
 - Debug logging must be prefixed `dewidebug`. **Keep it committed** until Dewi says
   otherwise (his standing rule, which reverses the earlier strip-before-commit one):
   these lines are often useful again. Make a chatty one reasonable — log only the
