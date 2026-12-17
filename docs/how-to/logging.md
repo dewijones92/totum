@@ -65,8 +65,9 @@ The rule itself is in `CLAUDE.md` (the two logging laws and the `dewidebug` rule
   inputs in the line so a change of any of them changes it, and keep the running count somewhere a report reads
   (`SafeXml.diagnostics()` in the state block; `Vitals`). Do not drop the line: "the counts were 3 of 40 from 10:02 to 10:41" is
   the answer a report needs. A line that is chatty by nature is still counted and logged periodically (`SILENCE_LOG_EVERY`).
-- **A seek says which control asked** (17 Dec 2026). A seek from the player screen goes through `SeekAsk(source, toMs,
-  detail)` and `rememberSeekAsks` (`ui/player/SeekAsk.kt`), which logs it once under `[seek]` with the source in words, the
+- **A seek says which control asked** (17 Dec 2026). A seek to a place from the player screen goes through
+  `SeekAsk(source, toMs, detail)` and `rememberSeekAsks` (`ui/player/SeekAsk.kt`) (the relative skip buttons do not; ADR
+  249 says why), which logs it once under `[seek]` with the source in words, the
   place it left and the place asked. A new control that seeks adds a `SeekSource` (with its `words`, never an enum or class
   name, which R8 renames) and puts its own facts in `detail`; it does not log its own line. The sources are listed in
   `docs/features/crash-reporting.md` ("Which control asked, and how").

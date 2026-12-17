@@ -62,12 +62,13 @@ catches an empty frame. Dump immediately after the tap, with no sleep, or pause 
 **A tap while the overlay fades out shows it, and never reaches a control** (2026-12-17,
 [ADR 249](../adr/0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md)).
 `AnimatedVisibility` keeps the overlay composed, and so touchable, until its fade ends, so a tap meant to bring the
-controls back could land on the seek bar (a seek to wherever it touched; report 20261213T181955 is the likely case) or
-a button. `Modifier.noInputWhileHiding` (`ui/player/FadingControlsInput.kt`) on the overlay's root swallows any gesture
-that starts while the controls are hiding: a tap shows them again through the stage's own toggle, a drag does nothing,
-and each is logged under `[player]` with a running count. A touch that starts while they are shown, fading in
-included, goes to them as before. The cost: a full-screen brightness or volume drag that starts during the fade-out
-is swallowed too.
+controls back could land on the seek bar (a seek to wherever it touched; report 20261213T181955 is the likely case,
+inferred, not shown) or a button. `Modifier.noInputWhileHiding` (`ui/player/FadingControlsInput.kt`) on the overlay's
+root takes any gesture whose first touch goes down while the controls are hiding: the down shows them again at once
+(set shown, never toggled), the rest of the gesture is swallowed, and each is logged under `[player]` with a running
+count. Deciding on the down means a slow press held past the fade still brings them back. A touch that starts while
+they are shown, fading in included, goes to them as before. The cost: a drag over the picture that starts during the
+fade-out is swallowed too (full screen the brightness or volume slide, windowed the swipe down to minimise).
 
 ## Brightness / volume slide gestures (2026-07-27)
 
