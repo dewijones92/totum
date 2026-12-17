@@ -122,7 +122,7 @@ private fun EndFullscreenOnceSettledOnAudio(
  * episodes and videos identically.
  */
 @Composable
-fun FullPlayerOverlay(
+internal fun FullPlayerOverlay(
     state: PlaybackState,
     player: Player?,
     comments: CommentsState,

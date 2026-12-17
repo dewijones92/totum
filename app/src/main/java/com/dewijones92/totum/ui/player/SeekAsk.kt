@@ -7,7 +7,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.ui.common.LocalLivePosition
 import kotlin.math.abs
 
-enum class SeekSource(val words: String) {
+internal enum class SeekSource(val words: String) {
     SEEK_BAR("the seek bar"),
     CHAPTER_LIST("the chapter list"),
     DIGEST_CHAPTER("a chapter of the transcript digest"),
@@ -16,7 +16,7 @@ enum class SeekSource(val words: String) {
     TRANSCRIPT_LINE("a transcript line"),
 }
 
-data class SeekAsk(val source: SeekSource, val toMs: Long, val detail: String = "")
+internal data class SeekAsk(val source: SeekSource, val toMs: Long, val detail: String = "")
 
 internal fun seekAskLine(ask: SeekAsk, fromMs: Long?): String {
     val from = fromMs?.let { "${it}ms" } ?: "a place the screen could not read"
@@ -37,12 +37,12 @@ internal fun rememberSeekAsks(seekTo: (Long) -> Unit): (SeekAsk) -> Unit {
     return remember(live) { { ask: SeekAsk -> askSeek(ask, live?.value?.positionMs, target.value) } }
 }
 
-enum class SeekGesture(val words: String) {
+internal enum class SeekGesture(val words: String) {
     TAP("a tap"),
     DRAG("a drag"),
 }
 
-data class SeekBarTouch(
+internal data class SeekBarTouch(
     val fromMs: Long,
     val firstMs: Long,
     val toMs: Long,
@@ -51,14 +51,14 @@ data class SeekBarTouch(
     val lengthMs: Long,
 )
 
-data class SeekBarPlace(
+internal data class SeekBarPlace(
     val onVideo: Boolean,
     val controlsShown: Boolean,
     val fullScreen: Boolean,
     val landscape: Boolean,
 )
 
-class SeekBarOnVideo(val fullScreen: Boolean, val controlsShown: () -> Boolean)
+internal class SeekBarOnVideo(val fullScreen: Boolean, val controlsShown: () -> Boolean)
 
 internal fun seekGesture(touch: SeekBarTouch): SeekGesture {
     val travel = abs(touch.toMs - touch.firstMs)
