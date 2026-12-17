@@ -39,8 +39,8 @@ import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
-import com.dewijones92.totum.ui.scrollListToTopUntil
 import com.dewijones92.totum.ui.player.DESTINATION_BADGE_TAG
+import com.dewijones92.totum.ui.scrollListToTopUntil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
