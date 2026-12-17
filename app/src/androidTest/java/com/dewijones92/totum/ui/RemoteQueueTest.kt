@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -130,6 +131,9 @@ class RemoteQueueTest {
         return pi
     }
 
+    private fun scrollToTheStatus() =
+        compose.scrollListToTopUntil(hasTestTag(REMOTE_HEADING_TAG), hasTestTag(REMOTE_LIST_TAG), WAIT_MS)
+
     private fun hold() {
         val ms = InstrumentationRegistry.getArguments().getString("holdMs")?.toLongOrNull() ?: 0
         if (ms > 0) Thread.sleep(ms)
@@ -164,6 +168,7 @@ class RemoteQueueTest {
     @Test
     fun theProblemIsInThePhonesOwnWords() {
         show(tv.copy(playing = false, trouble = TargetTrouble(TroubleKind.NOT_CONNECTED), problem = "plain Pi text"))
+        scrollToTheStatus()
 
         compose.onNodeWithText("📶 Couldn't reach LG TV: it isn't connected (off or out of range)").assertIsDisplayed()
     }
@@ -171,6 +176,7 @@ class RemoteQueueTest {
     @Test
     fun theHeadingNamesTheDeviceAndItsLinkStateInTheScreensOwnTextColour() {
         show(tv.copy(linked = true))
+        scrollToTheStatus()
 
         compose.onNodeWithTag(REMOTE_HEADING_TAG).assertTextEquals("▶️ Playing on LG TV · 🟢 Linked")
         TestShots.take("remote-page")
@@ -179,6 +185,7 @@ class RemoteQueueTest {
     @Test
     fun aDeviceThatIsAsleepSaysSoInItsHeading() {
         show(tv.copy(playing = false, power = TargetPower.ASLEEP))
+        scrollToTheStatus()
 
         compose.onNodeWithTag(REMOTE_HEADING_TAG).assertTextEquals("⏸️ Paused at 2:05 on LG TV · 💤 Off")
     }
@@ -186,6 +193,7 @@ class RemoteQueueTest {
     @Test
     fun theStatusCardIsSlimAndHasNoSecondSetOfPlayerControls() {
         show(tv)
+        scrollToTheStatus()
 
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val card = compose.onNodeWithTag(REMOTE_CARD_TAG).fetchSemanticsNode().boundsInRoot.height
@@ -209,6 +217,7 @@ class RemoteQueueTest {
     @Test
     fun theColourSwatchesAreBigEnoughToHit() {
         show(tv)
+        scrollToTheStatus()
         compose.onNodeWithText(text(R.string.target_colour)).performClick()
         compose.waitForIdle()
 
@@ -268,6 +277,7 @@ class RemoteQueueTest {
     @Test
     fun theStatusCardHasAnIconOnlyStopAndNoSecondPlay() {
         val pi = show(tv)
+        scrollToTheStatus()
 
         assertEquals(0, compose.onAllNodesWithContentDescription(text(R.string.play)).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription(text(R.string.target_stop)).performClick()

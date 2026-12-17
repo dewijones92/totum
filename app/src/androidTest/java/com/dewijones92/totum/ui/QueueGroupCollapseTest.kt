@@ -18,6 +18,9 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.QUEUE_LIST_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.queueGroupHeaderTag
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -70,15 +73,28 @@ class QueueGroupCollapseTest {
         composeTestRule.onNodeWithText(text).assertIsDisplayed()
     }
 
+    private fun playAllAndAwaitTheCursor(container: FakeAppContainer, items: List<PlayableItem>, group: QueueGroup?) {
+        val queue = container.playbackQueue
+        queue.playAll(items, group = group)
+        val first = items.first().item.id
+        val landed = runBlocking {
+            withTimeoutOrNull(WAIT_MS) { queue.state.first { it.current?.item?.item?.id == first } }
+        }
+        if (landed == null) {
+            val now = queue.state.value
+            throw AssertionError(
+                "the queue never put its cursor on ${first.value} within ${WAIT_MS}ms: cursor=${now.currentIndex} " +
+                    "entries=${now.entries.map { it.item.item.id.value }}",
+            )
+        }
+    }
+
     private fun show() {
         val container = FakeAppContainer()
         // Queued the way a season actually arrives — one "play all" with a group — so the test
         // exercises the same path the feature does rather than a hand-built snapshot.
-        container.playbackQueue.playAll(
-            listOf(playable("S01E01"), playable("S01E02"), playable("S01E03")),
-            group = season,
-        )
-        container.playbackQueue.playAll(listOf(playable("something-else")))
+        playAllAndAwaitTheCursor(container, listOf(playable("S01E01"), playable("S01E02"), playable("S01E03")), season)
+        playAllAndAwaitTheCursor(container, listOf(playable("something-else")), group = null)
         composeTestRule.setContent { TotumTheme { QueueScreen(container) } }
     }
 
@@ -138,5 +154,9 @@ class QueueGroupCollapseTest {
         toggleSeason()
 
         assertShown("S01E02")
+    }
+
+    private companion object {
+        const val WAIT_MS = 10_000L
     }
 }
