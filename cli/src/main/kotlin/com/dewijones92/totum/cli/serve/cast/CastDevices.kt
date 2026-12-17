@@ -100,13 +100,21 @@ internal class FirstReachableControl(
 
     private var endedHandler: (failed: Boolean) -> Unit = {}
     private var lostHandler: (reason: String) -> Unit = {}
+    private var seekRefusedHandler: (positionMs: Long, why: String) -> Unit = { _, _ -> }
 
     init {
         controls.forEach { (_, control) ->
             control.onEnded = { failed -> if (control === current) endedHandler(failed) }
             control.onLost = { reason -> if (control === current) lostHandler(reason) }
+            control.onSeekRefused = { positionMs, why -> if (control === current) seekRefusedHandler(positionMs, why) }
         }
     }
+
+    override var onSeekRefused: (positionMs: Long, why: String) -> Unit
+        get() = seekRefusedHandler
+        set(value) {
+            seekRefusedHandler = value
+        }
 
     override var onEnded: (failed: Boolean) -> Unit
         get() = endedHandler

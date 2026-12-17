@@ -2,7 +2,7 @@
 title: An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-17
 ---
 
 # 213. An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
@@ -146,6 +146,12 @@ Not done: right after a seek the receiver can still report its old position for 
 every control call ends with writes that reading; the next 5 s watch tick corrects it. It is a pre-existing window, narrower
 than this fault, and closing it needs a per-seek hold that `LoadingPlace` does not have for a backward seek (it treats a
 position "at or after the asked place" as arrived). A Pi killed with SIGKILL (power cut) still loses up to 5 s.
+
+**Amended 2026-12-17 ([ADR 247](0247-a-seek-sent-before-a-receiver-can-take-it-is-held-until-it-can-and-a-refused-seek-is-not-kept-as-the-place.md)):**
+a seek during the load still replaces the held place, but a seek the receiver reports it did not take (`seekRefused`) lets go
+of the loading place, and the place follows the receiver's own reading again. Before, a Chromecast that had no media
+session yet dropped the seek and the deck kept showing it for as long as the hold lasted (report 20261213T161809: 17:00 shown,
+the TV at the start, about 45 s).
 
 ## Consequences
 

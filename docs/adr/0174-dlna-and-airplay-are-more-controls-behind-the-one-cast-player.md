@@ -2,7 +2,7 @@
 title: DLNA and AirPlay devices are two more controls behind the one cast player, fed one more route of the one stream server
 kind: adr
 status: accepted
-updated: 2026-12-01
+updated: 2026-12-17
 ---
 
 # 174. DLNA and AirPlay are more controls behind the one cast player
@@ -259,6 +259,14 @@ Tested on the real LG OLED65C24LA (`features=0x7F8AD0,0x38BCF46`, `AirPlay 3.5.0
 - **Guard.** `airplay_helper_test.py` gained `VideoV2ProtocolHelpersTest` and
   `VideoV2OnlyReceiverTest.test_video_v2_polling_pause_resume_and_seek_use_remote_control_commands` (seen red before the edit,
   all 27 tests green with `CI=1` against the patched pyatv 0.18.0).
+
+## Amendment, 2026-12-17: a seek before the receiver can take it is held, not dropped
+
+[ADR 247](0247-a-seek-sent-before-a-receiver-can-take-it-is-held-until-it-can-and-a-refused-seek-is-not-kept-as-the-place.md):
+a seek sent while the AirPlay helper has no playback connection (legacy route) or no item uuid (video v2) is held and sent
+at the first poll that shows the receiver playing or paused; `RendererWatch` (DLNA, Kodi, a Jellyfin client) holds a seek
+until the renderer has played since the load, and the held seek replaces the load's start place instead of being
+overridden by it.
 
 ## Tests
 

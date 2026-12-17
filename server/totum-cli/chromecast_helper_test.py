@@ -24,7 +24,22 @@ class Status:
         self.content_id = "http://pi/y/abc.mp4"
 
 
+def fresh_listener_state(test, seeks=None):
+    """The listener reports through module-wide TRACKS and SEEKS; each test gets its own so none leaks into the next."""
+    fresh = {
+        "TRACKS": chromecast_helper.TrackReporter(),
+        "SEEKS": seeks or chromecast_helper.HeldSeek(run=lambda work: work()),
+    }
+    for name, value in fresh.items():
+        patcher = mock.patch.object(chromecast_helper, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 class StatusPositionTest(unittest.TestCase):
+    def setUp(self):
+        fresh_listener_state(self)
+
     def said(self, status):
         out = io.StringIO()
         with mock.patch.object(sys, "stdout", out):
@@ -303,7 +318,7 @@ def text(track_id, language, name="English"):
 
 class TrackEventTest(unittest.TestCase):
     def setUp(self):
-        chromecast_helper.TRACKS.last = None
+        fresh_listener_state(self)
 
     def said(self, *statuses):
         out = io.StringIO()
@@ -375,6 +390,254 @@ class ChooseCaptionsTest(unittest.TestCase):
         media.disable_subtitle.assert_called_once_with()
         media.enable_subtitle.assert_not_called()
         self.assertIn("switched off", said)
+
+
+TOY_STORY = "http://pi:8771/c/ab/manifest.mpd"
+
+
+def media_status(session=None, content=TOY_STORY, state="BUFFERING", at=0.0):
+    return types.SimpleNamespace(
+        media_session_id=session,
+        content_id=content,
+        player_state=state,
+        idle_reason=None,
+        current_time=at,
+        adjusted_current_time=at,
+        duration=None,
+    )
+
+
+class FakeMedia:
+    """Like pychromecast's controller: a seek with no media session raises instead of reaching the TV."""
+
+    def __init__(self, status=None):
+        self.status = status
+        self.seeks = []
+        self.refuse = None
+
+    def seek(self, position):
+        if self.status is None or self.status.media_session_id is None:
+            raise RuntimeError("Failed to execute seek %s." % position)
+        if self.refuse:
+            raise RuntimeError(self.refuse)
+        self.seeks.append(position)
+
+
+class HeldSeekTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = [100.0]
+        self.held = chromecast_helper.HeldSeek(run=lambda work: work(), clock=lambda: self.clock[0])
+        fresh_listener_state(self, seeks=self.held)
+        self.media = FakeMedia()
+        self.out = io.StringIO()
+        patcher = mock.patch.object(sys, "stdout", self.out)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def said(self):
+        return [json.loads(line) for line in self.out.getvalue().splitlines()]
+
+    def notes(self):
+        return [event["message"] for event in self.said() if event["event"] == "note"]
+
+    def session_starts(self, status):
+        self.media.status = status
+        self.held.status(status)
+
+    def test_a_seek_before_the_receiver_has_a_session_is_held_and_sent_once_the_session_exists(self):
+        self.held.loading(TOY_STORY, self.media.status)
+
+        self.held.ask(self.media, 1020285)
+        self.assertEqual([], self.media.seeks)
+
+        self.session_starts(media_status(session=1, at=0.4))
+        self.session_starts(media_status(session=1, state="PLAYING", at=1.2))
+
+        self.assertEqual([1020.285], self.media.seeks)
+        self.assertTrue(any("held" in n and "1020285ms" in n for n in self.notes()))
+        self.assertTrue(any("applied" in n for n in self.notes()))
+        self.assertEqual([], [e for e in self.said() if e["event"] == "seekRefused"])
+
+    def test_a_newer_seek_replaces_the_held_one(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+
+        self.held.ask(self.media, 1061450)
+        self.session_starts(media_status(session=1))
+
+        self.assertEqual([1061.45], self.media.seeks)
+        self.assertTrue(any("replaces the held seek to 1020285ms" in n for n in self.notes()))
+
+    def test_a_new_load_clears_a_held_seek(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+
+        self.held.loading("http://pi:8771/c/cd/manifest.mpd", self.media.status)
+        self.session_starts(media_status(session=2, content="http://pi:8771/c/cd/manifest.mpd"))
+
+        self.assertEqual([], self.media.seeks)
+        self.assertTrue(any("cleared: a new item is being loaded" in n for n in self.notes()))
+
+    def test_a_stop_clears_a_held_seek(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+
+        self.held.clear("the item was stopped")
+        self.session_starts(media_status(session=1))
+
+        self.assertEqual([], self.media.seeks)
+
+    def test_the_previous_item_s_session_does_not_take_a_seek_meant_for_the_new_one(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.media.status = media_status(session=7, content="http://pi:8771/c/old/manifest.mpd", state="PLAYING")
+
+        self.held.ask(self.media, 1020285)
+        self.held.status(self.media.status)
+        self.assertEqual([], self.media.seeks)
+
+        self.session_starts(media_status(session=8))
+        self.assertEqual([1020.285], self.media.seeks)
+
+    def test_a_seek_with_a_session_goes_straight_to_the_receiver(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.media.status = media_status(session=1, state="PLAYING", at=15.8)
+
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1061.45], self.media.seeks)
+
+    def test_a_seek_the_receiver_refuses_is_said_as_a_refused_seek_with_its_place(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.media.status = media_status(session=1, state="PLAYING")
+        self.media.refuse = "Failed to execute seek 1061.45."
+
+        self.held.ask(self.media, 1061450)
+
+        refused = [e for e in self.said() if e["event"] == "seekRefused"]
+        self.assertEqual(1, len(refused))
+        self.assertEqual(1061450, refused[0]["positionMs"])
+        self.assertIn("Failed to execute seek", refused[0]["message"])
+
+    def test_the_status_listener_applies_a_held_seek(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        status = media_status(session=1, at=0.4)
+        self.media.status = status
+
+        chromecast_helper.Listener(None).new_media_status(status)
+
+        self.assertEqual([1020.285], self.media.seeks)
+
+    def test_a_seek_held_15_s_against_a_session_for_another_address_is_sent_anyway_and_says_why(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        other = media_status(session=3, content="http://pi:8771/c/ab/manifest.mpd?token=renamed", state="PLAYING")
+        self.media.status = other
+        self.held.ask(self.media, 1020285)
+
+        self.clock[0] += 14.9
+        self.held.status(other)
+        self.assertEqual([], self.media.seeks)
+
+        self.clock[0] += 0.2
+        self.held.status(other)
+        self.held.status(other)
+
+        self.assertEqual([1020.285], self.media.seeks)
+        sent_anyway = [n for n in self.notes() if "sent anyway" in n]
+        self.assertEqual(1, len(sent_anyway))
+        self.assertIn("http://pi:8771/c/ab/manifest.mpd?token=renamed", sent_anyway[0])
+        self.assertIn(TOY_STORY, sent_anyway[0])
+        self.assertIn("not the address loaded", sent_anyway[0])
+
+    def test_a_reload_of_the_same_address_holds_a_seek_while_the_status_still_has_the_old_session(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+
+        self.held.ask(self.media, 1020285)
+        self.held.status(before)
+        self.assertEqual([], self.media.seeks)
+
+        self.session_starts(media_status(session=6, at=0.4))
+
+        self.assertEqual([1020.285], self.media.seeks)
+        self.assertTrue(any("stale one from before this load" in n for n in self.notes()))
+
+    def test_after_a_reload_a_seek_goes_straight_to_the_receiver_once_the_new_session_exists(self):
+        self.media.status = media_status(session=5, state="PLAYING", at=600.0)
+        self.held.loading(TOY_STORY, self.media.status)
+        self.media.status = media_status(session=6, state="PLAYING", at=1.0)
+
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1061.45], self.media.seeks)
+
+    def test_a_seek_held_15_s_against_the_stale_session_is_sent_anyway_and_says_it_was_the_stale_one(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+
+        self.clock[0] += 15.1
+        self.held.status(before)
+
+        self.assertEqual([1020.285], self.media.seeks)
+        sent_anyway = [n for n in self.notes() if "sent anyway" in n]
+        self.assertEqual(1, len(sent_anyway))
+        self.assertIn("stale one from before this load", sent_anyway[0])
+
+    def test_once_the_stale_session_outlives_the_wait_later_seeks_on_that_load_go_straight_through(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        self.clock[0] += 15.1
+        self.held.status(before)
+
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1020.285, 1061.45], self.media.seeks)
+        self.assertEqual(1, len([n for n in self.notes() if "sent anyway" in n]))
+        self.assertTrue(any("session 5 is trusted" in n for n in self.notes()))
+
+    def test_the_next_load_waits_for_a_new_session_again_after_the_stale_one_was_trusted(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        self.clock[0] += 15.1
+        self.held.status(before)
+
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1020.285], self.media.seeks)
+
+    def test_a_seek_sent_straight_away_clears_a_held_one_so_a_later_status_does_not_send_it(self):
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        self.media.status = media_status(session=1, state="PLAYING", at=0.4)
+
+        self.held.ask(self.media, 1061450)
+        self.held.status(self.media.status)
+
+        self.assertEqual([1061.45], self.media.seeks)
+        self.assertTrue(any("1020285ms dropped" in n for n in self.notes()))
+
+    def test_a_held_seek_a_status_already_took_is_not_sent_after_a_newer_seek(self):
+        deferred = []
+        held = chromecast_helper.HeldSeek(run=deferred.append, clock=lambda: self.clock[0])
+        held.loading(TOY_STORY, self.media.status)
+        held.ask(self.media, 1020285)
+        self.media.status = media_status(session=1, state="PLAYING", at=0.4)
+        held.status(self.media.status)
+        self.assertEqual(1, len(deferred))
+
+        held.ask(self.media, 1061450)
+        deferred[0]()
+
+        self.assertEqual([1061.45], self.media.seeks)
+        self.assertTrue(any("1020285ms not sent" in n for n in self.notes()))
 
 
 if __name__ == "__main__":

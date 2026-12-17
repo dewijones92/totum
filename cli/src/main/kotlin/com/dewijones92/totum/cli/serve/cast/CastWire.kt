@@ -27,6 +27,7 @@ internal sealed interface CastEvent {
     data class Note(val message: String) : CastEvent
     data class Connection(val state: String) : CastEvent
     data class Tracks(val tracks: List<CastTrack>, val active: List<Int>) : CastEvent
+    data class SeekRefused(val positionMs: Long, val message: String) : CastEvent
 }
 
 @Suppress("TooManyFunctions")
@@ -76,6 +77,10 @@ internal object CastWire {
             "note" -> CastEvent.Note(obj.text("message") ?: "")
             "connection" -> CastEvent.Connection(obj.text("state") ?: "unknown")
             "tracks" -> CastEvent.Tracks(tracksOf(obj["tracks"]), activeOf(obj["active"]))
+            "seekRefused" -> CastEvent.SeekRefused(
+                obj["positionMs"]?.jsonPrimitive?.longOrNull ?: 0,
+                obj.text("message") ?: "no reason given",
+            )
             else -> null
         }
     }

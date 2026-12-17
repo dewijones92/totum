@@ -46,4 +46,7 @@ public interface CastControl {
     public var onTracks: () -> Unit
         get() = {}
         set(value) {}
+    public var onSeekRefused: (positionMs: Long, why: String) -> Unit
+        get() = { _, _ -> }
+        set(value) {}
 }

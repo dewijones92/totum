@@ -43,6 +43,9 @@ internal interface TargetPlayer {
     var onLost: (reason: String) -> Unit
         get() = {}
         set(value) {}
+    var onSeekRefused: (positionMs: Long, why: String) -> Unit
+        get() = { _, _ -> }
+        set(value) {}
     val failure: String? get() = null
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false

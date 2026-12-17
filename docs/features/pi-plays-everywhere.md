@@ -252,6 +252,18 @@ card. The layout the rest of this page described is gone; the facts below are wh
   applied by the next Play at the saved place (`play restarts item N ... (the sound changed while it was paused)`); an end
   that arrives while a start waits is ignored (`an end ... arrived while the start of <id> is waiting`).
 
+- **A seek during a TV load lands once the receiver can take it, and a refused seek is not shown as the place (2026-12-17,
+  [ADR 247](../adr/0247-a-seek-sent-before-a-receiver-can-take-it-is-held-until-it-can-and-a-refused-seek-is-not-kept-as-the-place.md)).**
+  A Chromecast has no media session until it has taken the load, and pychromecast drops a seek sent before then
+  (`SEEK command requested but no session is active.`); the deck kept showing that place while the TV played from 0
+  (report 20261213T161809). The helper now holds such a seek and sends it once a status shows a new session for the URL it
+  loaded, never the stale session id a reload of the same address leaves in pychromecast's status (`seek to <ms>ms held`, `held seek to <ms>ms applied`, `... replaces the held seek`, `... cleared: <why>` as
+  notes); a new load or a stop clears it. A seek the receiver still refuses comes back as `seekRefused`, and the deck lets
+  go of the loading place and follows the receiver (`the receiver did not take the seek to <ms>ms (...); the place follows
+  what the receiver reports again [heldPlace=... receiverSays=... wasLoading=...]`). AirPlay holds a seek it cannot send yet
+  (no playback connection, or no video v2 item uuid) until the receiver plays; DLNA, Kodi and a Jellyfin client hold one
+  until the renderer has played since the load, and it replaces the load's start place.
+
 - **A seek on a soundbar lands, and a TV's natural end counts even when the deck thought it paused (2026-12-08,
   [ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)).**
   With Skip silences or Boost on, mpv reads the processed sound from a pipe it cannot seek in, so `MpvPlayer.seek` restarts the
@@ -406,6 +418,17 @@ that place, a seek replaces it, a start at a place keeps it, a stalled picture s
 believed again after 2 minutes) and `LoadingPlaceTest` (the 5 s slack, a 0 never reaching a later place, a paused deck, the hold's
 end); eight of the nine deck cases seen failing first (the ninth, "a receiver that cannot say where it is", already held). Not covered:
 `ChromecastPlayer.stepPictureDown(fromMs)` preferring the deck's place (the double stands in for it), a real Chromecast.
+
+ADR 247 (2026-12-17): `chromecast_helper_test.py` `HeldSeekTest` (held then sent once, replaced, cleared by a load and a stop,
+the previous item's session ignored, straight through with a session, a refusal is `seekRefused`, the status listener applies
+it, a seek held 15 s against a session for another address or the stale one is sent anyway with a note, a reload of the same
+address waits for a new session id, the stale session is trusted for the rest of its load once the backstop has fired, a
+direct seek drops a held one and an older one already taken is not sent after it), `airplay_helper_test.py` `SeekBeforeReadyTest` (held until the receiver plays, replaced, cleared by a load),
+`DlnaControlTest` (+2: held until playing and it beats the start place, a newer one replaces it), `TargetDeckLoadingPlaceTest`
+(+4, each against a control run: a refused seek during a load is not the place, a refusal of an older seek is ignored, a
+late refusal after a reload leaves the reload's place, an Add or Play next during the load leaves the refusal free to move
+the place), `CastWireTest` (+1). Not run by
+the builder; not covered: a real Chromecast, a real LG, a real DLNA renderer.
 
 ADR 213 second amendment (2026-12-04): `TargetDeckRestartPlaceTest` (a paused film whose TV then reads 0 keeps its place, a lost
 link with the receiver at 0 keeps the last 5 s place, a restart resumes from the saved place, a seek back to the start is

@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
 
 class TargetDeckLoadingPlaceTest {
@@ -64,7 +65,7 @@ class TargetDeckLoadingPlaceTest {
     private var now = 1_000_000L
     private val owner = Requester("dewi", "Dewi's phone")
 
-    private fun deck() = TargetDeck(
+    private fun deck(player: TargetPlayer = this.player, dir: File = this.dir) = TargetDeck(
         Target("lg-tv", "LG TV", TargetKind.TV),
         player,
         ConnectingLink(),
@@ -178,6 +179,83 @@ class TargetDeckLoadingPlaceTest {
         deck.control(TargetControl(TargetAction.SEEK, positionMs = 50_000))
 
         assertEquals(50_000L, deck.state().positionMs)
+    }
+
+    private class Seeking(val placeAfterSeeks: Long?, val placeAtTheEnd: Long?)
+
+    private fun seeksWhileLoading(seeks: List<Long>, refused: Long?): Seeking = runBlocking {
+        val player = SlowStartPlayer().apply { unstartedMs = null }
+        val deck = deck(player, Files.createTempDirectory("deck-loading-seeks").toFile())
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        seeks.forEach { deck.control(TargetControl(TargetAction.SEEK, positionMs = it)) }
+        val placeAfterSeeks = deck.state().positionMs
+        refused?.let { deck.seekRefused(it, "Failed to execute seek ${it / 1_000.0}.") }
+        player.receiverRunsAt(15_779)
+        Seeking(placeAfterSeeks, deck.state().positionMs)
+    }
+
+    @Test
+    fun `a seek while it loads that the receiver did not take is not kept as the place`() {
+        val kept = seeksWhileLoading(listOf(1_020_285L), refused = null)
+        val refused = seeksWhileLoading(listOf(1_020_285L), refused = 1_020_285L)
+
+        assertEquals("the load holds the asked-for place", 1_020_285L, refused.placeAfterSeeks)
+        assertEquals("control: without the refusal the hold keeps the seek", 1_020_285L, kept.placeAtTheEnd)
+        assertEquals("the TV plays from the start, and the deck says so", 15_779L, refused.placeAtTheEnd)
+    }
+
+    @Test
+    fun `a refusal of an older seek leaves the newer one's place`() {
+        val seeks = listOf(1_020_285L, 1_061_450L)
+        val untouched = seeksWhileLoading(seeks, refused = null)
+        val refused = seeksWhileLoading(seeks, refused = 1_020_285L)
+
+        assertEquals("the refusal of the older seek changes nothing", untouched.placeAtTheEnd, refused.placeAtTheEnd)
+        assertEquals("still loading towards the newer seek", 1_061_450L, refused.placeAtTheEnd)
+    }
+
+    private fun lateRefusalAfter(reload: Boolean): Long? = runBlocking {
+        val player = SlowStartPlayer().apply { unstartedMs = null }
+        val deck = deck(player, Files.createTempDirectory("deck-loading-reload").toFile())
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        if (reload) {
+            deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 300_000))
+        }
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+        deck.state().positionMs
+    }
+
+    @Test
+    fun `a late refusal of a seek asked before a reload leaves the new load's place`() {
+        val notReloaded = lateRefusalAfter(reload = false)
+        val reloaded = lateRefusalAfter(reload = true)
+
+        assertEquals("control: with no reload the refusal lets the receiver's place stand", 15_779L, notReloaded)
+        assertEquals("the reload's place holds until the receiver reaches it", 300_000L, reloaded)
+    }
+
+    private fun refusalAfterAnAdd(mode: QueueMode?): Long? = runBlocking {
+        val player = SlowStartPlayer().apply { unstartedMs = null }
+        val deck = deck(player, Files.createTempDirectory("deck-loading-add").toFile())
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        mode?.let { deck.enqueue(TargetQueueRequest(listOf(film("bbbbbbbbbbb")), it)) }
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+        deck.state().positionMs
+    }
+
+    @Test
+    fun `an item added while one loads leaves a refusal of the seek asked during the load free to move the place`() {
+        val nothingAdded = refusalAfterAnAdd(mode = null)
+        val addedAtTheEnd = refusalAfterAnAdd(mode = QueueMode.END)
+        val addedNext = refusalAfterAnAdd(mode = QueueMode.NEXT)
+
+        assertEquals("control: with nothing added the refusal lets the receiver's place stand", 15_779L, nothingAdded)
+        assertEquals("an add at the end starts nothing, so the refusal still counts", 15_779L, addedAtTheEnd)
+        assertEquals("a play-next starts nothing either", 15_779L, addedNext)
     }
 
     @Test

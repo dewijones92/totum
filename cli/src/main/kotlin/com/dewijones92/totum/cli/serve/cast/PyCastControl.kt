@@ -55,6 +55,8 @@ internal class PyCastControl(
 
     override var onTracks: () -> Unit = {}
 
+    override var onSeekRefused: (positionMs: Long, why: String) -> Unit = { _, _ -> }
+
     @Volatile override var model: String? = null
         private set
 
@@ -83,39 +85,53 @@ internal class PyCastControl(
     }
 
     private fun read(started: Process) {
-        started.inputStream.bufferedReader().forEachLine { text ->
-            when (val event = CastWire.parse(text)) {
-                is CastEvent.Ready -> {
-                    ready = true
-                    model = event.model
-                    event.video?.let { pictures = it }
-                    Diag.log(
-                        "cast-target",
-                        "$label: connected, ${event.name} (${event.model}), " +
-                            "pictures ${if (pictures) "accepted" else "not accepted"}",
-                    )
-                }
-                is CastEvent.Status -> status(event)
-                is CastEvent.Volume -> {
-                    deviceVolume = event.percent
-                    Diag.log("cast-target", "$label: the device's volume is ${event.percent}%")
-                }
-                is CastEvent.Handback -> Diag.log(
-                    "cast-target",
-                    "$label: handed back, ${if (event.quit) "receiver app quit" else "left open"}: ${event.why}",
-                )
-                is CastEvent.Note -> Diag.log("cast-target", "$label: helper note: ${event.message}")
-                is CastEvent.Tracks -> tracks(event)
-                is CastEvent.Connection -> connection(event.state)
-                is CastEvent.Failure -> {
-                    problem = event.message
-                    Diag.warn("cast-target", "$label: ${event.message}")
-                }
-                null -> Diag.log("cast-target", "$label: unreadable helper line: ${text.take(LOGGED)}")
-            }
-        }
+        started.inputStream.bufferedReader().forEachLine { text -> handle(CastWire.parse(text), text) }
         Diag.log("cast-target", "$label: helper ${started.pid()} ended, exit ${started.waitFor()}")
         if (process === started) process = null
+    }
+
+    private fun handle(event: CastEvent?, text: String) {
+        when (event) {
+            is CastEvent.Ready -> ready(event)
+            is CastEvent.Status -> status(event)
+            is CastEvent.Volume -> {
+                deviceVolume = event.percent
+                Diag.log("cast-target", "$label: the device's volume is ${event.percent}%")
+            }
+            is CastEvent.Handback -> Diag.log(
+                "cast-target",
+                "$label: handed back, ${if (event.quit) "receiver app quit" else "left open"}: ${event.why}",
+            )
+            is CastEvent.Note -> Diag.log("cast-target", "$label: helper note: ${event.message}")
+            is CastEvent.Tracks -> tracks(event)
+            is CastEvent.Connection -> connection(event.state)
+            is CastEvent.Failure -> {
+                problem = event.message
+                Diag.warn("cast-target", "$label: ${event.message}")
+            }
+            is CastEvent.SeekRefused -> seekRefused(event)
+            null -> Diag.log("cast-target", "$label: unreadable helper line: ${text.take(LOGGED)}")
+        }
+    }
+
+    private fun ready(event: CastEvent.Ready) {
+        ready = true
+        model = event.model
+        event.video?.let { pictures = it }
+        Diag.log(
+            "cast-target",
+            "$label: connected, ${event.name} (${event.model}), " +
+                "pictures ${if (pictures) "accepted" else "not accepted"}",
+        )
+    }
+
+    private fun seekRefused(event: CastEvent.SeekRefused) {
+        Diag.warn(
+            "cast-target",
+            "dewidebug $label: the receiver did not take the seek to ${event.positionMs}ms: " +
+                "${event.message}; telling the deck so its place follows the receiver again",
+        )
+        onSeekRefused(event.positionMs, event.message)
     }
 
     private fun tracks(event: CastEvent.Tracks) {

@@ -242,10 +242,7 @@ internal class KodiControl(
         }
     }
 
-    override fun seek(positionMs: Long) {
-        watch.moved(positionMs)
-        seekNow(positionMs)
-    }
+    override fun seek(positionMs: Long) = watch.seek(positionMs)
 
     override fun volume(percent: Int) {
         try {

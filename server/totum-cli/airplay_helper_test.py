@@ -192,6 +192,86 @@ class PlayerTest(unittest.TestCase):
         self.assertEqual(2, len([c for c in self.device.calls if c.startswith("start ")]))
 
 
+class NotReadyYetDevice(FakeDevice):
+    """A receiver that cannot take a seek until playback has started, like pyatv before its connection exists."""
+
+    def __init__(self):
+        super().__init__()
+        self.ready = False
+
+    async def scrub(self, seconds):
+        self.calls.append("scrub %s ready=%s" % (seconds, self.ready))
+        return self.ready
+
+
+class SeekBeforeReadyTest(unittest.TestCase):
+    def setUp(self):
+        self.said = Said()
+        patch = mock.patch.object(sys, "stdout", self.said.out)
+        patch.start()
+        self.addCleanup(patch.stop)
+        mock.patch.object(airplay_helper, "POLL_SECONDS", 0.01).start()
+        self.addCleanup(mock.patch.stopall)
+        self.device = NotReadyYetDevice()
+        self.player = airplay_helper.Player(self.device, "192.168.0.219")
+
+    def run_async(self, steps):
+        async def go():
+            await steps()
+            await asyncio.sleep(0.05)
+
+        asyncio.run(go())
+
+    def load(self, url="http://pi/c/ab/hls.m3u8"):
+        return self.player.command({"cmd": "load", "url": url, "type": "x", "title": "Toy Story 2", "startMs": 0})
+
+    def starts_playing(self):
+        self.device.ready = True
+        self.device.info_now = {"position": 0.4, "duration": 5400.0, "rate": 1.0}
+
+    def sent(self):
+        return [c for c in self.device.calls if c.startswith("scrub") and c.endswith("ready=True")]
+
+    def test_a_seek_before_the_receiver_is_ready_is_held_and_sent_once_it_plays(self):
+        async def steps():
+            await self.load()
+            await self.player.command({"cmd": "seek", "positionMs": 1020285})
+            self.starts_playing()
+            await asyncio.sleep(0.05)
+
+        self.run_async(steps)
+
+        self.assertEqual(["scrub 1020.285 ready=True"], self.sent())
+        notes = [n["message"] for n in self.said.of("note")]
+        self.assertTrue(any("held" in n and "1020285ms" in n for n in notes))
+        self.assertTrue(any("applied" in n for n in notes))
+
+    def test_a_newer_seek_replaces_the_held_one(self):
+        async def steps():
+            await self.load()
+            await self.player.command({"cmd": "seek", "positionMs": 1020285})
+            await self.player.command({"cmd": "seek", "positionMs": 1061450})
+            self.starts_playing()
+            await asyncio.sleep(0.05)
+
+        self.run_async(steps)
+
+        self.assertEqual(["scrub 1061.45 ready=True"], self.sent())
+
+    def test_a_new_load_clears_a_held_seek(self):
+        async def steps():
+            await self.load()
+            await self.player.command({"cmd": "seek", "positionMs": 1020285})
+            await self.load("http://pi/c/cd/hls.m3u8")
+            self.starts_playing()
+            await asyncio.sleep(0.05)
+
+        self.run_async(steps)
+
+        self.assertEqual([], self.sent())
+        self.assertTrue(any("cleared: a new item is being loaded" in n["message"] for n in self.said.of("note")))
+
+
 class CredentialsTest(unittest.TestCase):
     def test_credentials_are_stored_private_and_read_back_and_never_printed(self):
         with tempfile.TemporaryDirectory() as directory:

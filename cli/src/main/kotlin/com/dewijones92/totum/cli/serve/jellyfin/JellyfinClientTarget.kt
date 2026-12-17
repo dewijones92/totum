@@ -152,10 +152,7 @@ internal class JellyfinClientPlayer(
         command(if (paused) "pause" else "resume") { id -> api.playstate(id, if (paused) "Pause" else "Unpause") }
     }
 
-    override fun seek(positionMs: Long) {
-        watch.moved(positionMs)
-        seekNow(positionMs)
-    }
+    override fun seek(positionMs: Long) = watch.seek(positionMs)
 
     override fun volume(percent: Int) {
         command("volume $percent%") { id -> api.setVolume(id, percent) }
