@@ -195,7 +195,7 @@ public class DlnaControl(
         }
     }
 
-    override fun seek(positionMs: Long) = watch.seek(positionMs)
+    override fun seek(positionMs: Long): Unit = watch.seek(positionMs)
 
     override fun volume(percent: Int) {
         val service = rendering()
