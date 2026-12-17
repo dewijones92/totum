@@ -1,7 +1,7 @@
 ---
 title: How a batch runs: refine, ship each feature, soak and review, report
 kind: reference
-updated: 2026-11-28
+updated: 2026-12-17
 ---
 
 # How a batch runs
@@ -39,8 +39,10 @@ The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi'
     the Pi's newest dump into `~/claude-tasks/state-dumps/` (600), prints its app version and age and warns past 3 days.
   2. **Each feature ships on its own** so Dewi can try it on his phone: tests (a bug fix's test seen red first), docs
      and ADRs in the same change, preflight and `./gradlew detekt` across all modules until clean, the changed
-     tests run, a look at the changed screen on the emulator, then push and watch CI on the commit to its end (the
-     full gate is CI's job; see Build & test). No soak per feature.
+     tests run, a look at the changed screen on the emulator, then its own pull request (ADR 248): watch the PR's
+     checks to the end, merge when the required checks are green, then watch main's CI on the merge to its end (the
+     full gate is CI's job; see Build & test, and `release-and-performance.md` for the PR steps). Merges stay ~20 min
+     apart so each one releases. No soak per feature.
   3. **The batch ends with a soak, an Opus review and Haiku sweeps in parallel** (Dewi, 2026-11-01). The sweeps:
      one or two check each change for consistency across every list, way in and kind of item (tap, link,
      notification, search, restore, queue, home; the queue rows that lost their dates were this kind of miss), and
@@ -48,6 +50,6 @@ The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi'
      Then the soak (see "Before shipping a playback or
      extraction change") against the release from before the batch, and a `reviewer` agent on the batch's commits,
      given the requests and the accepted decisions. Read the whole report, check each finding against the code, fix
-     what holds up with a test seen red first, and push.
+     what holds up with a test seen red first, and land it by PR.
   4. **Then report** in the end-of-run shape (🚧 Needs you, Changed, 🔍 Found, ⚠️ Couldn't confirm), and mark the
      phone reports the batch answered as fixed, with the first release that contains each fix.
