@@ -102,6 +102,8 @@ internal class ChromecastPlayer(
 
     private var lostHandler: (reason: String) -> Unit = {}
 
+    @Volatile private var lastSeek: Pair<Long, Long>? = null
+
     init {
         control.onLost = { reason ->
             wake?.markAsleep()
@@ -142,6 +144,14 @@ internal class ChromecastPlayer(
         get() = lostHandler
         set(value) {
             lostHandler = value
+        }
+
+    override var onSeekRefused: (positionMs: Long, why: String) -> Unit = { _, _ -> }
+        set(value) {
+            field = value
+            control.onSeekRefused = { tvMs, why ->
+                value(lastSeek?.takeIf { it.first == tvMs }?.second ?: tvMs, why)
+            }
         }
 
     override fun stepPictureDown(fromMs: Long?): String? = synchronized(itemLock) {
@@ -268,6 +278,7 @@ internal class ChromecastPlayer(
                 "$label: seek to ${positionMs}ms of the source is ${tvMs}ms on the TV"
             )
         }
+        lastSeek = tvMs to positionMs
         control.seek(tvMs)
     }
 

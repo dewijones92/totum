@@ -289,6 +289,9 @@ internal class TargetDeck(
     @Volatile
     private var zeroReadsIgnored = 0
 
+    @Volatile
+    private var lastSeekAskedMs: Long? = null
+
     private fun volumeNow(): Int? = volumeControl?.percent ?: player.volumePercent
 
     private fun isLive(): Boolean = queue.current?.item?.item?.contentKind == MediaContentKind.LIVE || player.live
@@ -567,6 +570,7 @@ internal class TargetDeck(
             TargetAction.SEEK -> control.positionMs?.let {
                 Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
                 player.seek(it)
+                lastSeekAskedMs = it
                 placeMs = it
                 forgetPlayerRead("a seek to ${it}ms")
                 if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
@@ -1258,6 +1262,29 @@ internal class TargetDeck(
             lastSeenMs = null
             movedAtMs = clock()
         }
+    }
+
+    suspend fun seekRefused(positionMs: Long, why: String): Unit = lock.withLock {
+        if (positionMs != lastSeekAskedMs) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the receiver did not take a seek to ${positionMs}ms ($why), but the last " +
+                    "seek asked was to ${lastSeekAskedMs ?: "nothing"}ms; an older one, so the place is left alone",
+            )
+            return@withLock
+        }
+        lastSeekAskedMs = null
+        val wasLoading = loadingPlace.isLoading
+        val receiverMs = player.positionMs
+        loadingPlace.clear("the receiver did not take the seek to ${positionMs}ms")
+        forgetPlayerRead("a seek the receiver did not take")
+        Diag.warn(
+            "targets",
+            "dewidebug ${target.id}: the receiver did not take the seek to ${positionMs}ms ($why); the place " +
+                "follows what the receiver reports again [heldPlace=${placeMs}ms receiverSays=" +
+                "${receiverMs ?: "unreadable"}ms wasLoading=$wasLoading]",
+        )
+        if (receiverMs != null) placeMs = receiverMs
     }
 
     suspend fun lost(reason: String) = lock.withLock { lostLocked(reason) }

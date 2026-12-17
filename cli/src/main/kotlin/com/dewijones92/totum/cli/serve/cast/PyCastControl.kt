@@ -55,6 +55,8 @@ internal class PyCastControl(
 
     override var onTracks: () -> Unit = {}
 
+    override var onSeekRefused: (positionMs: Long, why: String) -> Unit = { _, _ -> }
+
     @Volatile override var model: String? = null
         private set
 
@@ -110,6 +112,14 @@ internal class PyCastControl(
                 is CastEvent.Failure -> {
                     problem = event.message
                     Diag.warn("cast-target", "$label: ${event.message}")
+                }
+                is CastEvent.SeekRefused -> {
+                    Diag.warn(
+                        "cast-target",
+                        "dewidebug $label: the receiver did not take the seek to ${event.positionMs}ms: " +
+                            "${event.message}; telling the deck so its place follows the receiver again",
+                    )
+                    onSeekRefused(event.positionMs, event.message)
                 }
                 null -> Diag.log("cast-target", "$label: unreadable helper line: ${text.take(LOGGED)}")
             }

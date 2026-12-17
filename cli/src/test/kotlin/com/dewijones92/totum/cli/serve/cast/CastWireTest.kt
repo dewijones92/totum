@@ -78,6 +78,17 @@ class CastWireTest {
     }
 
     @Test
+    fun `a seek the receiver did not take is read back with its place and why`() {
+        assertEquals(
+            CastEvent.SeekRefused(1_061_450, "Failed to execute seek 1061.45. (the receiver has a media session)"),
+            CastWire.parse(
+                """{"event":"seekRefused","positionMs":1061450,""" +
+                    """"message":"Failed to execute seek 1061.45. (the receiver has a media session)"}""",
+            ),
+        )
+    }
+
+    @Test
     fun `a playing reading moves on with the clock and a paused one stands still`() {
         val playing = CastReading(10_000, 60_000, playing = true, atMs = 1_000)
         val paused = CastReading(10_000, 60_000, playing = false, atMs = 1_000)

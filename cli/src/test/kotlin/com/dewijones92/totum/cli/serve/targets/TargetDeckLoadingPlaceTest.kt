@@ -181,6 +181,34 @@ class TargetDeckLoadingPlaceTest {
     }
 
     @Test
+    fun `a seek while it loads that the receiver did not take is not kept as the place`() = runBlocking {
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        player.unstartedMs = null
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        assertEquals(1_020_285L, deck.state().positionMs)
+
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+
+        assertEquals("the TV plays from the start, and the deck says so", 15_779L, deck.state().positionMs)
+    }
+
+    @Test
+    fun `a refusal of an older seek leaves the newer one's place`() = runBlocking {
+        val deck = deck()
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        player.unstartedMs = null
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_061_450))
+
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+
+        assertEquals("still loading towards the newer seek", 1_061_450L, deck.state().positionMs)
+    }
+
+    @Test
     fun `a receiver that never starts is believed again after two minutes of playing`() = runBlocking {
         val deck = deck()
         deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
