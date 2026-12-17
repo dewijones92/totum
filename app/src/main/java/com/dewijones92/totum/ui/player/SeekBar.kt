@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.player
 
+import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -50,14 +52,17 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun SeekBar(
     state: PlaybackState,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     modifier: Modifier = Modifier,
     bufferAhead: BufferAhead? = rememberBufferAhead(state),
+    onVideo: SeekBarOnVideo? = null,
 ) {
     val live = state.live()
     val duration = live.durationMs
     var dragValue by remember(state.itemId) { mutableStateOf<Float?>(null) }
     val position = dragValue?.toLong() ?: live.positionMs
+    val touch = remember(state.itemId) { SeekBarTouchTracker() }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (liveNow(state.itemId, state.contentKind)) {
@@ -70,9 +75,22 @@ internal fun SeekBar(
             DisposableEffect(Unit) { onDispose { dragValue = null } }
             Slider(
                 value = position.coerceIn(0, duration).toFloat(),
-                onValueChange = { dragValue = it },
+                onValueChange = {
+                    touch.changed(it.toLong(), live.positionMs)
+                    dragValue = it
+                },
                 onValueChangeFinished = {
-                    dragValue?.let { onSeekTo(it.toLong()) }
+                    dragValue?.let { value ->
+                        val place = SeekBarPlace(
+                            onVideo = onVideo != null,
+                            controlsShown = onVideo?.controlsShown?.invoke() ?: true,
+                            fullScreen = onVideo?.fullScreen ?: false,
+                            landscape = landscape,
+                        )
+                        val detail = seekBarDetail(touch.finished(value.toLong(), duration), place)
+                        onSeekTo(SeekAsk(SeekSource.SEEK_BAR, value.toLong(), detail))
+                    }
+                    touch.reset()
                     dragValue = null
                 },
                 valueRange = 0f..duration.toFloat(),
@@ -95,6 +113,29 @@ internal fun SeekBar(
                 style = MaterialTheme.typography.labelMedium,
             )
         }
+    }
+}
+
+private class SeekBarTouchTracker {
+    private var fromMs = 0L
+    private var firstMs = 0L
+    private var changes = 0
+    private var startedAt = 0L
+
+    fun changed(valueMs: Long, positionMs: Long) {
+        if (changes == 0) {
+            fromMs = positionMs
+            firstMs = valueMs
+            startedAt = SystemClock.uptimeMillis()
+        }
+        changes++
+    }
+
+    fun finished(toMs: Long, lengthMs: Long): SeekBarTouch =
+        SeekBarTouch(fromMs, firstMs, toMs, changes, SystemClock.uptimeMillis() - startedAt, lengthMs)
+
+    fun reset() {
+        changes = 0
     }
 }
 
@@ -216,19 +257,23 @@ private fun ChapterMarkerBar(chapters: List<Chapter>, durationMs: Long) {
 
 /** The chapters as a tappable list; tapping one seeks the player to its start. */
 @Composable
-internal fun ChapterList(chapters: List<Chapter>, onSeekTo: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun ChapterList(chapters: List<Chapter>, onSeekTo: (SeekAsk) -> Unit, modifier: Modifier = Modifier) {
     if (chapters.isEmpty()) return
+    val sorted = chapters.sortedBy { it.start }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.chapters_title),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        chapters.sortedBy { it.start }.forEach { chapter ->
+        sorted.forEachIndexed { index, chapter ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSeekTo(chapter.start.inWholeMilliseconds) }
+                    .clickable {
+                        val detail = "chapter ${index + 1} of ${sorted.size} tapped"
+                        onSeekTo(SeekAsk(SeekSource.CHAPTER_LIST, chapter.start.inWholeMilliseconds, detail))
+                    }
                     .padding(vertical = 6.dp),
             ) {
                 Text(

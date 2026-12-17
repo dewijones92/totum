@@ -81,7 +81,7 @@ internal fun TranscriptDigestPanel(
     state: PlaybackState,
     cues: List<Cue>,
     positionMs: Long,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
 ) {
     val host = LocalDigests.current ?: return
     val seconds = ((state.durationMs ?: cues.lastOrNull()?.endMs ?: 0L) / MS).toInt()
@@ -135,7 +135,7 @@ private fun SummariseButton(phase: Phase, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DigestCard(digest: TranscriptDigest, positionMs: Long, onSeekTo: (Long) -> Unit, onAgain: () -> Unit) {
+private fun DigestCard(digest: TranscriptDigest, positionMs: Long, onSeekTo: (SeekAsk) -> Unit, onAgain: () -> Unit) {
     val playing = digest.chapters.indexOfLast { it.startSec * MS <= positionMs }
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -159,14 +159,14 @@ private fun DigestCard(digest: TranscriptDigest, positionMs: Long, onSeekTo: (Lo
 }
 
 @Composable
-private fun ChapterRow(chapter: DigestChapter, playing: Boolean, onSeekTo: (Long) -> Unit) {
+private fun ChapterRow(chapter: DigestChapter, playing: Boolean, onSeekTo: (SeekAsk) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                Diag.log("digest", "chapter tapped: \"${chapter.title}\" at ${chapter.startSec}s")
-                onSeekTo(chapter.startSec * MS)
+                val detail = "chapter tapped: \"${chapter.title}\" at ${chapter.startSec}s"
+                onSeekTo(SeekAsk(SeekSource.DIGEST_CHAPTER, chapter.startSec * MS, detail))
             }
             .padding(vertical = 4.dp)
             .testTag(DIGEST_CHAPTER_TAG),
@@ -185,7 +185,7 @@ private fun ChapterRow(chapter: DigestChapter, playing: Boolean, onSeekTo: (Long
 }
 
 @Composable
-private fun AskBox(asked: List<Asked>, onSeekTo: (Long) -> Unit, onAsk: (String) -> Unit) {
+private fun AskBox(asked: List<Asked>, onSeekTo: (SeekAsk) -> Unit, onAsk: (String) -> Unit) {
     var question by remember { mutableStateOf("") }
     val send = {
         val text = question.trim()
@@ -214,7 +214,7 @@ private fun AskBox(asked: List<Asked>, onSeekTo: (Long) -> Unit, onAsk: (String)
 }
 
 @Composable
-private fun AskedRow(asked: Asked, onSeekTo: (Long) -> Unit) {
+private fun AskedRow(asked: Asked, onSeekTo: (SeekAsk) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         Text(stringResource(R.string.digest_question, asked.question), fontWeight = FontWeight.SemiBold)
         when (val phase = asked.phase) {
@@ -235,8 +235,8 @@ private fun AskedRow(asked: Asked, onSeekTo: (Long) -> Unit) {
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .clickable {
-                                Diag.log("digest", "answer moment tapped: ${moment.atSec}s \"${moment.quote}\"")
-                                onSeekTo(moment.atSec * MS)
+                                val detail = "answer moment tapped: ${moment.atSec}s \"${moment.quote}\""
+                                onSeekTo(SeekAsk(SeekSource.ASK_MOMENT, moment.atSec * MS, detail))
                             }
                             .padding(vertical = 4.dp)
                             .testTag(DIGEST_MOMENT_TAG),
