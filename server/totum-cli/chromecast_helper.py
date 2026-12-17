@@ -142,55 +142,111 @@ def in_background(work):
 
 SEND_ANYWAY_AFTER_S = 15.0
 
+NO_SESSION = "no session"
+STALE_SESSION = "stale session"
+ANOTHER_ADDRESS = "another address"
+
+
+def session_of(status):
+    return getattr(status, "media_session_id", None) if status is not None else None
+
+
+def content_of(status):
+    return getattr(status, "content_id", None) if status is not None else None
+
 
 class HeldSeek:
     def __init__(self, run=in_background, clock=time.monotonic):
         self.run = run
         self.clock = clock
         self.lock = threading.Lock()
+        self.sending = threading.Lock()
         self.url = None
+        self.stale_session = None
         self.media = None
         self.position_ms = None
         self.held_at = None
+        self.turn = 0
+
+    def waiting_on(self, status):
+        session = session_of(status)
+        if session is None:
+            return NO_SESSION
+        if session == self.stale_session:
+            return STALE_SESSION
+        content = content_of(status)
+        if self.url is not None and content is not None and content != self.url:
+            return ANOTHER_ADDRESS
+        return None
 
     def has_session(self, status):
-        if status is None or getattr(status, "media_session_id", None) is None:
-            return False
-        content = getattr(status, "content_id", None)
-        return self.url is None or content is None or content == self.url
+        return self.waiting_on(status) is None
 
-    def held_too_long_for_another_address(self, status):
-        if status is None or getattr(status, "media_session_id", None) is None or self.held_at is None:
+    def describe(self, status):
+        waiting = self.waiting_on(status)
+        if waiting == NO_SESSION:
+            return "no media session for %s yet" % (self.url or "anything")
+        if waiting == STALE_SESSION:
+            return "only media session %s, the stale one from before this load of %s" % (session_of(status), self.url)
+        if waiting == ANOTHER_ADDRESS:
+            return "media session %s for %s, not the address loaded (%s)" % (
+                session_of(status),
+                content_of(status),
+                self.url,
+            )
+        return "media session %s" % session_of(status)
+
+    def held_too_long(self, status):
+        if self.waiting_on(status) in (None, NO_SESSION) or self.held_at is None:
             return False
         return self.clock() - self.held_at >= SEND_ANYWAY_AFTER_S
 
-    def loading(self, url):
+    def loading(self, url, status):
         self.clear("a new item is being loaded")
         self.url = url
+        self.stale_session = session_of(status)
+        if self.stale_session is not None:
+            note(
+                "dewidebug loading %s: a seek waits for a media session other than %s, the receiver's session "
+                "before this load [its address=%s]" % (url, self.stale_session, content_of(status))
+            )
 
     def clear(self, why):
         with self.lock:
             dropped, self.position_ms = self.position_ms, None
             self.held_at = None
+            self.turn += 1
         if dropped is not None:
             note("dewidebug held seek to %dms cleared: %s" % (dropped, why))
 
     def ask(self, media, position_ms):
         status = media.status
         if self.has_session(status):
-            self.send(media, position_ms, "the receiver has a media session")
+            with self.lock:
+                superseded, self.position_ms = self.position_ms, None
+                self.held_at = None
+                self.turn += 1
+                turn = self.turn
+            if superseded is not None:
+                note(
+                    "dewidebug held seek to %dms dropped: the newer seek to %dms goes straight to the receiver"
+                    % (superseded, position_ms)
+                )
+            self.send(media, position_ms, turn, "the receiver has a media session")
             return
         with self.lock:
             replaced, self.position_ms = self.position_ms, position_ms
             self.media = media
             self.held_at = self.clock()
+            self.turn += 1
         note(
-            "dewidebug seek to %dms held: the receiver has no media session for %s yet [session=%s content=%s]%s"
+            "dewidebug seek to %dms held: the receiver has %s [session=%s stale=%s content=%s]%s"
             % (
                 position_ms,
-                self.url or "anything",
-                getattr(status, "media_session_id", None) if status is not None else None,
-                getattr(status, "content_id", None) if status is not None else None,
+                self.describe(status),
+                session_of(status),
+                self.stale_session,
+                content_of(status),
                 "; it replaces the held seek to %dms" % replaced if replaced is not None else "",
             )
         )
@@ -198,21 +254,22 @@ class HeldSeek:
     def status(self, status):
         if self.position_ms is None:
             return
-        anyway = not self.has_session(status) and self.held_too_long_for_another_address(status)
-        if not anyway and not self.has_session(status):
+        waiting = self.waiting_on(status)
+        anyway = waiting is not None and self.held_too_long(status)
+        if waiting is not None and not anyway:
             return
         with self.lock:
             position_ms, self.position_ms = self.position_ms, None
             media = self.media
             held_for = self.clock() - self.held_at if self.held_at is not None else 0.0
             self.held_at = None
+            turn = self.turn
         if position_ms is None or media is None:
             return
         if anyway:
             note(
-                "dewidebug held seek to %dms sent anyway after %.1fs: the receiver has media session %s for %s, "
-                "not the address loaded (%s); holding it longer would leave every seek unanswered"
-                % (position_ms, held_for, status.media_session_id, status.content_id, self.url)
+                "dewidebug held seek to %dms sent anyway after %.1fs: the receiver has %s; holding it longer "
+                "would leave every seek unanswered" % (position_ms, held_for, self.describe(status))
             )
         else:
             note(
@@ -220,13 +277,22 @@ class HeldSeek:
                 % (position_ms, status.media_session_id, status.player_state, int((now_of(status) or 0) * MS))
             )
         why = "sent anyway after being held %.1fs" % held_for if anyway else "held until the receiver had a media session"
-        self.run(lambda: self.send(media, position_ms, why))
+        self.run(lambda: self.send(media, position_ms, turn, why))
 
-    def send(self, media, position_ms, why):
-        try:
-            media.seek(position_ms / MS)
-        except Exception as problem:
-            say(event="seekRefused", positionMs=position_ms, message="%s (%s)" % (problem, why))
+    def send(self, media, position_ms, turn, why):
+        with self.sending:
+            with self.lock:
+                overtaken = turn != self.turn
+            if overtaken:
+                note(
+                    "dewidebug seek to %dms not sent (%s): a newer seek, load or stop came after it"
+                    % (position_ms, why)
+                )
+                return
+            try:
+                media.seek(position_ms / MS)
+            except Exception as problem:
+                say(event="seekRefused", positionMs=position_ms, message="%s (%s)" % (problem, why))
 
 
 SEEKS = HeldSeek()
@@ -325,7 +391,7 @@ def main():
             if name == "load":
                 handback.loading(cast)
                 TRACKS.last = None
-                SEEKS.loading(command["url"])
+                SEEKS.loading(command["url"], media.status)
                 load(media, command)
             elif name == "pause":
                 media.pause()
