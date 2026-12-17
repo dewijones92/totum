@@ -118,6 +118,8 @@ internal fun VideoStageWithControls(
 ) {
     CountRecompositions("stage")
     var controlsVisible by remember { mutableStateOf(true) }
+    val toggleControls = { controlsVisible = !controlsVisible }
+    val swallowedWhileHiding = remember { SwallowedWhileHiding() }
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
     // Auto-hide while playing; any toggle restarts the timer via the key change.
@@ -152,10 +154,12 @@ internal fun VideoStageWithControls(
             // otherwise, and a vertical drag never reaches the adjustment gestures.
             .videoAdjustmentGestures(gestures, enabled = fullscreen)
             .reportVideoBounds(LocalVideoBounds.current)
+            .testTag(VIDEO_STAGE_TAG)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { controlsVisible = !controlsVisible },
+                onClick = toggleControls,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // Inline, the stage is already the video's shape, so the surface fills it.
@@ -178,20 +182,22 @@ internal fun VideoStageWithControls(
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
         ) {
-            VideoControlsOverlay(
-                state = state,
-                settings = settings,
-                fullscreen = fullscreen,
-                onToggleFullscreen = onToggleFullscreen,
-                onDismiss = onDismiss,
-                onMore = onMore,
-                onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
-                onSeekBackward = onSeekBackward,
-                onSeekForward = onSeekForward,
-                bufferAhead = bufferAhead,
-                controlsShown = { controlsVisible },
-            )
+            Box(Modifier.fillMaxSize().noInputWhileHiding({ controlsVisible }, toggleControls, swallowedWhileHiding)) {
+                VideoControlsOverlay(
+                    state = state,
+                    settings = settings,
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = onToggleFullscreen,
+                    onDismiss = onDismiss,
+                    onMore = onMore,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSeekTo = onSeekTo,
+                    onSeekBackward = onSeekBackward,
+                    onSeekForward = onSeekForward,
+                    bufferAhead = bufferAhead,
+                    controlsShown = { controlsVisible },
+                )
+            }
         }
     }
 }
@@ -276,6 +282,7 @@ private fun VideoControlsOverlay(
 private val CUES_BOTTOM = 12.dp
 private const val FULLSCREEN_TITLE_WIDTH = 0.6f
 internal const val FULLSCREEN_TITLE_TAG = "fullscreen-title"
+internal const val VIDEO_STAGE_TAG = "video-stage"
 private val CUES_BOTTOM_WITH_CONTROLS = 56.dp
 
 private const val CONTROLS_AUTOHIDE_MS = 3_000L
