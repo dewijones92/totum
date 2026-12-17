@@ -377,5 +377,141 @@ class ChooseCaptionsTest(unittest.TestCase):
         self.assertIn("switched off", said)
 
 
+TOY_STORY = "http://pi:8771/c/ab/manifest.mpd"
+
+
+def media_status(session=None, content=TOY_STORY, state="BUFFERING", at=0.0):
+    return types.SimpleNamespace(
+        media_session_id=session,
+        content_id=content,
+        player_state=state,
+        idle_reason=None,
+        current_time=at,
+        adjusted_current_time=at,
+        duration=None,
+    )
+
+
+class FakeMedia:
+    """Like pychromecast's controller: a seek with no media session raises instead of reaching the TV."""
+
+    def __init__(self, status=None):
+        self.status = status
+        self.seeks = []
+        self.refuse = None
+
+    def seek(self, position):
+        if self.status is None or self.status.media_session_id is None:
+            raise RuntimeError("Failed to execute seek %s." % position)
+        if self.refuse:
+            raise RuntimeError(self.refuse)
+        self.seeks.append(position)
+
+
+class HeldSeekTest(unittest.TestCase):
+    def setUp(self):
+        self.held = chromecast_helper.HeldSeek(run=lambda work: work())
+        self.media = FakeMedia()
+        self.out = io.StringIO()
+        patcher = mock.patch.object(sys, "stdout", self.out)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def said(self):
+        return [json.loads(line) for line in self.out.getvalue().splitlines()]
+
+    def notes(self):
+        return [event["message"] for event in self.said() if event["event"] == "note"]
+
+    def session_starts(self, status):
+        self.media.status = status
+        self.held.status(status)
+
+    def test_a_seek_before_the_receiver_has_a_session_is_held_and_sent_once_the_session_exists(self):
+        self.held.loading(TOY_STORY)
+
+        self.held.ask(self.media, 1020285)
+        self.assertEqual([], self.media.seeks)
+
+        self.session_starts(media_status(session=1, at=0.4))
+        self.session_starts(media_status(session=1, state="PLAYING", at=1.2))
+
+        self.assertEqual([1020.285], self.media.seeks)
+        self.assertTrue(any("held" in n and "1020285ms" in n for n in self.notes()))
+        self.assertTrue(any("applied" in n for n in self.notes()))
+        self.assertEqual([], [e for e in self.said() if e["event"] == "seekRefused"])
+
+    def test_a_newer_seek_replaces_the_held_one(self):
+        self.held.loading(TOY_STORY)
+        self.held.ask(self.media, 1020285)
+
+        self.held.ask(self.media, 1061450)
+        self.session_starts(media_status(session=1))
+
+        self.assertEqual([1061.45], self.media.seeks)
+        self.assertTrue(any("replaces the held seek to 1020285ms" in n for n in self.notes()))
+
+    def test_a_new_load_clears_a_held_seek(self):
+        self.held.loading(TOY_STORY)
+        self.held.ask(self.media, 1020285)
+
+        self.held.loading("http://pi:8771/c/cd/manifest.mpd")
+        self.session_starts(media_status(session=2, content="http://pi:8771/c/cd/manifest.mpd"))
+
+        self.assertEqual([], self.media.seeks)
+        self.assertTrue(any("cleared: a new item is being loaded" in n for n in self.notes()))
+
+    def test_a_stop_clears_a_held_seek(self):
+        self.held.loading(TOY_STORY)
+        self.held.ask(self.media, 1020285)
+
+        self.held.clear("the item was stopped")
+        self.session_starts(media_status(session=1))
+
+        self.assertEqual([], self.media.seeks)
+
+    def test_the_previous_item_s_session_does_not_take_a_seek_meant_for_the_new_one(self):
+        self.held.loading(TOY_STORY)
+        self.media.status = media_status(session=7, content="http://pi:8771/c/old/manifest.mpd", state="PLAYING")
+
+        self.held.ask(self.media, 1020285)
+        self.held.status(self.media.status)
+        self.assertEqual([], self.media.seeks)
+
+        self.session_starts(media_status(session=8))
+        self.assertEqual([1020.285], self.media.seeks)
+
+    def test_a_seek_with_a_session_goes_straight_to_the_receiver(self):
+        self.held.loading(TOY_STORY)
+        self.media.status = media_status(session=1, state="PLAYING", at=15.8)
+
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1061.45], self.media.seeks)
+
+    def test_a_seek_the_receiver_refuses_is_said_as_a_refused_seek_with_its_place(self):
+        self.held.loading(TOY_STORY)
+        self.media.status = media_status(session=1, state="PLAYING")
+        self.media.refuse = "Failed to execute seek 1061.45."
+
+        self.held.ask(self.media, 1061450)
+
+        refused = [e for e in self.said() if e["event"] == "seekRefused"]
+        self.assertEqual(1, len(refused))
+        self.assertEqual(1061450, refused[0]["positionMs"])
+        self.assertIn("Failed to execute seek", refused[0]["message"])
+
+    def test_the_status_listener_applies_a_held_seek(self):
+        self.held.loading(TOY_STORY)
+        self.held.ask(self.media, 1020285)
+        status = media_status(session=1, at=0.4)
+        self.media.status = status
+
+        with mock.patch.object(chromecast_helper, "SEEKS", self.held):
+            chromecast_helper.Listener(None).new_media_status(status)
+
+        self.assertEqual([1020.285], self.media.seeks)
+
+
 if __name__ == "__main__":
     unittest.main()

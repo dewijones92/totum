@@ -135,6 +135,77 @@ class TrackReporter:
 TRACKS = TrackReporter()
 
 
+def in_background(work):
+    threading.Thread(target=work, daemon=True).start()
+
+
+class HeldSeek:
+    def __init__(self, run=in_background):
+        self.run = run
+        self.lock = threading.Lock()
+        self.url = None
+        self.media = None
+        self.position_ms = None
+
+    def has_session(self, status):
+        if status is None or getattr(status, "media_session_id", None) is None:
+            return False
+        content = getattr(status, "content_id", None)
+        return self.url is None or content is None or content == self.url
+
+    def loading(self, url):
+        self.clear("a new item is being loaded")
+        self.url = url
+
+    def clear(self, why):
+        with self.lock:
+            dropped, self.position_ms = self.position_ms, None
+        if dropped is not None:
+            note("dewidebug held seek to %dms cleared: %s" % (dropped, why))
+
+    def ask(self, media, position_ms):
+        status = media.status
+        if self.has_session(status):
+            self.send(media, position_ms, "the receiver has a media session")
+            return
+        with self.lock:
+            replaced, self.position_ms = self.position_ms, position_ms
+            self.media = media
+        note(
+            "dewidebug seek to %dms held: the receiver has no media session for %s yet [session=%s content=%s]%s"
+            % (
+                position_ms,
+                self.url or "anything",
+                getattr(status, "media_session_id", None) if status is not None else None,
+                getattr(status, "content_id", None) if status is not None else None,
+                "; it replaces the held seek to %dms" % replaced if replaced is not None else "",
+            )
+        )
+
+    def status(self, status):
+        if self.position_ms is None or not self.has_session(status):
+            return
+        with self.lock:
+            position_ms, self.position_ms = self.position_ms, None
+            media = self.media
+        if position_ms is None or media is None:
+            return
+        note(
+            "dewidebug held seek to %dms applied: the receiver now has media session %s [state=%s at %dms]"
+            % (position_ms, status.media_session_id, status.player_state, int((now_of(status) or 0) * MS))
+        )
+        self.run(lambda: self.send(media, position_ms, "held until the receiver had a media session"))
+
+    def send(self, media, position_ms, why):
+        try:
+            media.seek(position_ms / MS)
+        except Exception as problem:
+            say(event="seekRefused", positionMs=position_ms, message="%s (%s)" % (problem, why))
+
+
+SEEKS = HeldSeek()
+
+
 class Listener:
     def __init__(self, cast):
         self.cast = cast
@@ -149,6 +220,7 @@ class Listener:
             contentId=status.content_id,
         )
         TRACKS.report(status)
+        SEEKS.status(status)
 
 
 def choose_captions(media, track_id):
@@ -227,18 +299,20 @@ def main():
             if name == "load":
                 handback.loading(cast)
                 TRACKS.last = None
+                SEEKS.loading(command["url"])
                 load(media, command)
             elif name == "pause":
                 media.pause()
             elif name == "resume":
                 media.play()
             elif name == "seek":
-                media.seek(command["positionMs"] / MS)
+                SEEKS.ask(media, command["positionMs"])
             elif name == "volume":
                 cast.set_volume(command["percent"] / 100)
             elif name == "captions":
                 choose_captions(media, command.get("trackId"))
             elif name == "stop":
+                SEEKS.clear("the item was stopped")
                 if media.status is not None and media.status.media_session_id is not None:
                     media.stop()
             elif name == "release":
