@@ -18,12 +18,12 @@ internal fun BackupService.BackupSettings.withExtra(
             settings.restore(values)
             val saved = values[key]
             if (saved == null) {
-                Diag.log(tag, "dewidebug backup restore: this backup carries no $what")
+                Diag.log(tag, "dewidebug backup restore: this backup does not carry $what")
                 return
             }
             runCatching { apply(saved) }
                 .onSuccess { Diag.log(tag, "dewidebug backup restore: $what restored from key $key") }
-                .onFailure { Diag.warn(tag, "dewidebug backup restore: the backup's $what is unreadable", it) }
+                .onFailure { Diag.warn(tag, "dewidebug backup restore: $what in this backup could not be read", it) }
         }
     }
 }
