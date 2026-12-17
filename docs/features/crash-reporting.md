@@ -206,7 +206,10 @@ from <ms> to <ms> (<jump>): <detail>`. The sources: the seek bar, the chapter li
 a moment in an Ask answer, a time link in the description, a transcript line (each a string literal, so R8 cannot rename
 it). The seek bar's detail says whether it was a tap or a drag (`seekGesture`: at most 3 value changes and a movement of at
 most a hundredth of the length after the first touch is a tap), where the first touch landed and how far that was from the
-thumb, how far and how long it moved, and whether the bar was over the video or under the artwork, the video controls were
+thumb (the "first touch" is the first value the slider reports, which for a drag is where the finger was when the drag
+began, not where it went down; so a drag delivered as a single move, as an instrumented test's lone `moveTo` is, reports
+one change where it ended and is said as a tap; a finger normally sends several moves, so on a phone only a flick that
+arrives as one move would be misnamed, and the values alone cannot tell it from a tap), how far and how long it moved, and whether the bar was over the video or under the artwork, the video controls were
 shown, the player was full screen and the phone was in landscape. A `controlsShown=false` on a seek-bar line means the
 bar was still being dragged when its controls began to hide: since [ADR 249](../adr/0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md)
 a touch that goes down during the fade-out never reaches the bar (the down shows the controls again, logged under
