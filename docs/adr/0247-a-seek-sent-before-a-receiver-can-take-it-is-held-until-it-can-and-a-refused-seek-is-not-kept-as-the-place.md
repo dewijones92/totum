@@ -40,7 +40,10 @@ The same shape exists on the other cast controls:
    previous item's session must not take a seek meant for the new one). The held seek is applied once, when a media
    status shows that session, on its own thread (the status callback runs on pychromecast's socket thread, and a seek
    waits for a reply). A newer seek replaces a held one; a new load or a stop clears it. Each step is a `note`:
-   `held`, `replaces the held seek`, `applied`, `cleared: <why>`.
+   `held`, `replaces the held seek`, `applied`, `cleared: <why>`. **A backstop:** a seek held for 15 s while the
+   receiver has a media session for a different address is sent anyway, with a note naming both addresses (`sent anyway
+   after Ns`). The deck has relied on the receiver reporting the loaded address since 1 Dec 2026, so this should never
+   fire; if it does, a silently held seek would otherwise leave every seek unanswered.
 2. **The load's `current_time` stays the deck's start place.** A held seek is one sent after the load, and a new load
    clears it, so it can never ride on that load.
 3. **A seek the receiver refuses is a `seekRefused` event**, with the place and the reason, instead of a generic
@@ -76,8 +79,11 @@ All of it is inside the Pi image: `chromecast_helper.py`, `airplay_helper.py` an
 
 Seen red against the old code (by reasoning; the builder ran no tests):
 
-- `server/totum-cli/chromecast_helper_test.py` `HeldSeekTest` (8): the old helper sent the seek straight to
-  `media.seek`, which with no session raised (`[]` seeks recorded, no `held` note).
+- `server/totum-cli/chromecast_helper_test.py` `HeldSeekTest` (9): the old helper sent the seek straight to
+  `media.seek`, which with no session raised (`[]` seeks recorded, no `held` note); the ninth pins the 15 s backstop
+  (not sent at 14.9 s, sent once at 15.1 s, the note names both addresses). Every test that calls the status listener
+  gets its own `TRACKS` and `SEEKS` (`fresh_listener_state`): the first version's listener test left `TRACKS.last` set,
+  so the next `StatusPositionTest` printed a `tracks` line as well and failed with "Extra data".
 - `server/totum-cli/airplay_helper_test.py` `SeekBeforeReadyTest` (3): the old `Player` scrubbed once while not ready
   and never again.
 - `:core:cast` `DlnaControlTest` (+2): the old seek went to the renderer while it was `TRANSITIONING`, and the start
