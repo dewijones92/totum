@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.KeepAwake
+import com.dewijones92.totum.data.targets.SwitchOffBox
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
@@ -60,7 +61,7 @@ internal fun TargetStrip(
     targets: TargetsRepository,
     state: TargetState,
     colour: Color,
-    switchOff: Boolean,
+    switchOff: SwitchOffBox,
     onSwitchOff: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
@@ -91,7 +92,7 @@ internal fun TargetStrip(
             }
             if (state.canSwitchOff) {
                 LabelledCheckbox(
-                    checked = switchOff,
+                    checked = switchOff.checked,
                     label = stringResource(R.string.target_sleep_switch_off, state.target.label),
                     onChange = onSwitchOff,
                 )
@@ -110,7 +111,16 @@ internal fun TargetStrip(
             "targets",
             "dewidebug ${state.target.id}: player strip shows ${state.connection} power=${state.power} " +
                 "volume=${state.volume}% wording=${state.volumeWording} linked=${state.linked} " +
-                "keepAwake=${state.keepAwake} canSwitchOff=${state.canSwitchOff} switchOffWhenTimerEnds=$switchOff",
+                "keepAwake=${state.keepAwake} canSwitchOff=${state.canSwitchOff} " +
+                "switchOffWhenTimerEnds=${switchOff.checked}",
+        )
+    }
+    LaunchedEffect(state.target.id, switchOff, state.canSwitchOff) {
+        Diag.log(
+            "targets",
+            "dewidebug ${state.target.id}: the switch-off-when-the-timer-ends box shows ticked=${switchOff.checked} " +
+                "from ${switchOff.source.words} [shown=${state.canSwitchOff} timer=${state.sleep?.kind ?: "none"} " +
+                "piSwitchesOff=${state.sleep?.switchesOff}]",
         )
     }
 }

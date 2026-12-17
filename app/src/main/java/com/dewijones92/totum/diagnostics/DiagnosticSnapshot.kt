@@ -184,6 +184,10 @@ internal class DiagnosticSnapshot(
         )
         put("settings.skipCategories", settings.skipCategories.joinToString(",") { it.id })
         put(
+            "settings.switchOffWhenTimerEnds",
+            settings.switchOffTargets.sorted().joinToString(",").ifEmpty { "no target" },
+        )
+        put(
             "settings.homeServer",
             "configured=${settings.homeServerBase.isNotBlank()} " +
                 "signedIn=${settings.homeServerToken.isNotBlank()} " +

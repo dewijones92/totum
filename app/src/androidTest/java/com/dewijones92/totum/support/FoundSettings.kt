@@ -21,6 +21,11 @@ private fun AppPreferences.putBackQuietGroups(now: Settings, found: Settings) {
     (now.quietGroups - found.quietGroups).forEach { setGroupNotifications(it, true) }
 }
 
+private fun AppPreferences.putBackSwitchOffTargets(now: Settings, found: Settings) {
+    (found.switchOffTargets - now.switchOffTargets).forEach { setSwitchOffWhenTimerEnds(it, true) }
+    (now.switchOffTargets - found.switchOffTargets).forEach { setSwitchOffWhenTimerEnds(it, false) }
+}
+
 private fun AppPreferences.putBackSourceSkips(now: Settings, found: Settings) {
     (now.sourceSkips.keys + found.sourceSkips.keys)
         .filter { now.sourceSkips[it] != found.sourceSkips[it] }
@@ -76,6 +81,7 @@ private val SETTINGS = listOf(
     Setting("inboxAll", { it.inboxAll }) { _, found -> setInboxAll(found.inboxAll) },
     Setting("inboxSources", { it.inboxSources }, AppPreferences::putBackSources),
     Setting("quietGroups", { it.quietGroups }, AppPreferences::putBackQuietGroups),
+    Setting("switchOffTargets", { it.switchOffTargets }, AppPreferences::putBackSwitchOffTargets),
     Setting("youTubeUploadAlerts", { it.youTubeUploadAlerts }) { _, found ->
         setYouTubeUploadAlerts(found.youTubeUploadAlerts)
     },
