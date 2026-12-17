@@ -1,13 +1,200 @@
 package com.dewijones92.totum.backup
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.domain.MediaFilter
+import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
+import com.dewijones92.totum.playback.SilenceMode
+import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.settings.InMemoryAppPreferences
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreferenceBackupTest {
+
+    private val warnings = mutableListOf<String>()
+
+    @After
+    fun silence() {
+        Diag.sink = Diag.Sink { _, _, _, _ -> }
+    }
+
+    private fun capturingWarnings() {
+        Diag.sink = Diag.Sink { level, tag, message, _ ->
+            if (level == Diag.Level.WARN && tag == "backup") warnings += message
+        }
+    }
+
+    private fun InMemoryAppPreferences.withEverySettingAdded17Dec(): InMemoryAppPreferences = apply {
+        setDataLimitMb(1024)
+        setTidyQueue(false)
+        setTidyAfterDays(3)
+        setSilenceMode(SilenceMode.STANDARD)
+        setRepeatMode(RepeatMode.GROUP_SHUFFLED)
+        setSendReportsToHome(false)
+        setReportGesture(false)
+        setCopyHomeOnWifi(true)
+        setDownloadChoice(DownloadChoice.Video(720))
+        setHomeServer("home.example.test", "")
+        setMediaFilter(MediaFilter.UNPLAYED)
+    }
+
+    private fun AppPreferences.Settings.added17Dec(): List<Any?> = listOf(
+        dataLimitMb,
+        tidyQueue,
+        tidyAfterDays,
+        silenceMode,
+        repeatMode,
+        sendReportsToHome,
+        reportGesture,
+        copyHomeOnWifi,
+        downloadChoice,
+        homeServerBase,
+        mediaFilter,
+    )
+
+    private fun roundTrip(
+        onOther: InMemoryAppPreferences.() -> Unit = {},
+        onPhone: InMemoryAppPreferences.() -> Unit,
+    ): AppPreferences.Settings {
+        val phone = InMemoryAppPreferences().apply(onPhone)
+        val other = InMemoryAppPreferences().apply(onOther)
+        other.asBackupSettings().restore(phone.asBackupSettings().export())
+        return other.settings.value
+    }
+
+    @Test
+    fun `the data limit, tidy, repeat, silence, reports, copy home, download, server and filter come back`() {
+        val came = roundTrip { withEverySettingAdded17Dec() }
+
+        assertEquals(1024, came.dataLimitMb)
+        assertEquals(false, came.tidyQueue)
+        assertEquals(3, came.tidyAfterDays)
+        assertEquals(SilenceMode.STANDARD, came.silenceMode)
+        assertEquals(RepeatMode.GROUP_SHUFFLED, came.repeatMode)
+        assertEquals(false, came.sendReportsToHome)
+        assertEquals(false, came.reportGesture)
+        assertEquals(true, came.copyHomeOnWifi)
+        assertEquals(DownloadChoice.Video(720), came.downloadChoice)
+        assertEquals("home.example.test", came.homeServerBase)
+        assertEquals(MediaFilter.UNPLAYED, came.mediaFilter)
+    }
+
+    @Test
+    fun `each repeat, silence and filter choice comes back as itself`() {
+        RepeatMode.entries.forEach { mode ->
+            assertEquals("$mode", mode, roundTrip { setRepeatMode(mode) }.repeatMode)
+        }
+        SilenceMode.entries.forEach { mode ->
+            val differs = SilenceMode.entries.first { it != mode }
+            assertEquals("$mode", mode, roundTrip({ setSilenceMode(differs) }) { setSilenceMode(mode) }.silenceMode)
+        }
+        MediaFilter.entries.forEach { filter ->
+            assertEquals("$filter", filter, roundTrip { setMediaFilter(filter) }.mediaFilter)
+        }
+    }
+
+    @Test
+    fun `the remembered download choice comes back as ask, sound, best video or a capped video`() {
+        listOf(null, DownloadChoice.Sound, DownloadChoice.Video(null), DownloadChoice.Video(720)).forEach { choice ->
+            val differs = if (choice == DownloadChoice.Sound) DownloadChoice.Video(480) else DownloadChoice.Sound
+
+            val came = roundTrip({ setDownloadChoice(differs) }) { setDownloadChoice(choice) }
+
+            assertEquals("choice=$choice", choice, came.downloadChoice)
+        }
+    }
+
+    @Test
+    fun `a restored home server keeps this phone's own prowlarr key`() {
+        val phone = InMemoryAppPreferences().apply { setHomeServer("home.example.test", "the-phone-key") }
+        val other = InMemoryAppPreferences().apply { setHomeServer("", "the-other-key") }
+
+        other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+        assertEquals("home.example.test", other.settings.value.homeServerBase)
+        assertEquals("the-other-key", other.settings.value.prowlarrApiKey)
+    }
+
+    @Test
+    fun `a backup from before these settings were carried leaves this phone's values alone`() {
+        val added = setOf(
+            "dataLimitMb", "tidyQueue", "tidyAfterDays", "silenceMode", "repeatMode", "sendReportsToHome",
+            "reportGesture", "copyHomeOnWifi", "downloadChoice", "homeServerBase", "mediaFilter",
+        )
+        val older = InMemoryAppPreferences().asBackupSettings().export() - added
+        val other = InMemoryAppPreferences().withEverySettingAdded17Dec()
+        val before = other.settings.value.added17Dec()
+
+        other.asBackupSettings().restore(older)
+
+        assertEquals(before, other.settings.value.added17Dec())
+    }
+
+    @Test
+    fun `an unreadable value for each new setting is skipped, logged and leaves this phone's value`() {
+        capturingWarnings()
+        val unreadable = mapOf(
+            "dataLimitMb" to "lots",
+            "tidyQueue" to "maybe",
+            "tidyAfterDays" to "-2",
+            "silenceMode" to "LOUD",
+            "repeatMode" to "FOREVER",
+            "sendReportsToHome" to "maybe",
+            "reportGesture" to "maybe",
+            "copyHomeOnWifi" to "maybe",
+            "downloadChoice" to "video:tall",
+            "homeServerBase" to "  ",
+            "mediaFilter" to "SOMETHING_A_NEWER_BUILD_WROTE",
+        )
+        val other = InMemoryAppPreferences().withEverySettingAdded17Dec()
+        val before = other.settings.value.added17Dec()
+
+        other.asBackupSettings().restore(unreadable)
+
+        assertEquals(before, other.settings.value.added17Dec())
+        unreadable.keys.forEach { key ->
+            assertTrue("no warning names $key: $warnings", warnings.any { "setting $key skipped" in it })
+        }
+    }
+
+    @Test
+    fun `the home server token, the prowlarr key and the sabr experiment never reach a backup`() {
+        val phone = InMemoryAppPreferences().apply {
+            setHomeServer("home.example.test", "prowlarr-secret-value")
+            setHomeServerToken("token-secret-value")
+            setSabrPlayback(true)
+        }
+
+        val exported = phone.asBackupSettings().export()
+
+        listOf("homeServerToken", "prowlarrApiKey", "sabrPlayback").forEach { key ->
+            assertTrue("$key was exported", exported.keys.none { it.equals(key, ignoreCase = true) })
+        }
+        assertTrue("a key mentions sabr: ${exported.keys}", exported.keys.none { "sabr" in it.lowercase() })
+        assertTrue(
+            "a secret reached the backup",
+            exported.values.none { "prowlarr-secret-value" in it || "token-secret-value" in it },
+        )
+    }
+
+    @Test
+    fun `a backup that somehow carries the secrets or the sabr switch restores none of them`() {
+        val other = InMemoryAppPreferences().apply { setHomeServer("home.example.test", "kept-key") }
+
+        other.asBackupSettings().restore(
+            mapOf("homeServerToken" to "planted", "prowlarrApiKey" to "planted", "sabrPlayback" to "true"),
+        )
+
+        assertEquals("", other.settings.value.homeServerToken)
+        assertEquals("kept-key", other.settings.value.prowlarrApiKey)
+        assertEquals(false, other.settings.value.sabrPlayback)
+    }
 
     @Test
     fun `the rewind switch, the explore cap and each show's intro and outro reach a backup and come back`() {
