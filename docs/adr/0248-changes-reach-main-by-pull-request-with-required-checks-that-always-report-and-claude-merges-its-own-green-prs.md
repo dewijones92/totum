@@ -9,7 +9,13 @@ updated: 2026-12-17
 
 - Status: Accepted. The files land first; the ruleset is switched on afterwards by the orchestrator with Dewi's go
   (`tools/ci/apply-ruleset.sh`), and whoever switches it on adds the date here. Until then this is the working rule,
-  not yet an enforced one.
+  not yet an enforced one. **Switching it on, in this order:** (1) merge this change to main first: until it is there,
+  `aerarium.yml` filters pull requests by path, so a Totum-only PR gets no `Gate (privacy, lint, types, unit, e2e)` run
+  and, once that check is required, waits for it for ever; (2) `tools/ci/apply-ruleset.sh --dry-run`, then
+  `tools/ci/apply-ruleset.sh`; (3) read its last lines: it lists every open PR (`gh api …/pulls?state=open`) and warns
+  about any whose head commit has no check run for one of the three required checks (read-only calls); (4) push to each
+  PR it warns about, or close and reopen it, so the PR's workflows run under the new triggers, and run the dry run again
+  until it warns about none.
 - Date: 2026-12-17
 - Extends: [ADR 41](0041-renovate-runs-at-weekends-and-media3-waits-for-a-soak.md) (Renovate's automerge),
   [ADR 202](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md) (the
@@ -36,8 +42,8 @@ copied checks banned emojis, which ADR 43 asks for in state strings and which ar
 ## Decision
 
 **The ruleset** is `.github/rulesets/main.json`, in the REST rulesets format, applied and kept in step by
-`tools/ci/apply-ruleset.sh` (finds the ruleset by name, PUT if it exists, POST if not, then reads it back; `--dry-run`
-only reads). On the default branch: changes arrive by pull request with **0 approvals**, every review thread resolved,
+`tools/ci/apply-ruleset.sh` (finds the ruleset by name, PUT if it exists, POST if not, then reads it back, then lists
+the open PRs whose head commit lacks a run of a required check; `--dry-run` only reads, the PR check included). On the default branch: changes arrive by pull request with **0 approvals**, every review thread resolved,
 merge commit or squash only, the three required checks below, no force push, no deletion, no bypass actors. The same
 script sets the repository's merge settings: merge commits and squash on, rebase off, the branch deleted on merge, and
 the commit title and message taken from the PR's title and body.
@@ -104,9 +110,12 @@ is `docs/todos/` and reports come from the phone's diagnostics, not GitHub issue
 - `What changed (Totum)` and `What changed (Aerarium)` each add a short job (~15 s) before their workflow's other jobs.
   Neither is a required check, so renaming them touches no ruleset; `promote-release.py` reads job ids (`changes`),
   not names.
-- `changed-areas.sh` decides what every required check runs, so it has its own test, `changed_areas_test.py` (11: each
-  app alone, both, a rename out of and into `aerarium/`, a move inside it, a path with spaces; and through a stand-in
-  `gh`: the file list is asked for with the old names, and an unreadable or empty list, or no PR, runs everything).
-  What it cannot test is `gh`'s own evaluation of the `--jq` filter; the test pins the filter's text instead.
+- `changed-areas.sh` decides what every required check runs, so it has its own test, `changed_areas_test.py` (13: each
+  app alone, both, a rename out of and into `aerarium/`, a move inside it, a path with spaces, lines that name no file
+  running everything (the script falls back whenever non-blank input yields neither area), no files needing no area;
+  and through a stand-in `gh`: the file list is asked for with the old names, and an unreadable or empty list, or no
+  PR, runs everything). What it cannot test is `gh`'s own evaluation of the `--jq` filter; the test pins the filter's
+  text instead. `apply-ruleset.sh`'s open-PR check has no test: it is read-only `gh` calls, run by hand with
+  `--dry-run`.
 - `CODEOWNERS` asks Dewi to review every PR; no review is required, so it is a notification, not a gate.
 - Two links to renamed ADRs (75 and 108) were broken when the link check was written, and are fixed in the same change.

@@ -39,8 +39,14 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
     pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
     and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
     (Aerarium)`: a Totum-only PR gets the Aerarium gate as skipped. A renamed file counts under its old path too. It
-    fails open (any doubt runs everything). Preflight check 18 fails if a required
-    check's job is renamed or its workflow gains a pull-request path filter.
+    fails open (any doubt runs everything, a list whose lines name no file included). Preflight check 18 fails if a
+    required check's job is renamed or its workflow gains a pull-request path filter.
+  - **Switching the ruleset on, or changing its required checks:** only once the workflows that make every required
+    check report are on main (before ADR 248's change merged, `aerarium.yml` filtered pull requests by path, so a
+    Totum-only PR would wait for ever for the Aerarium gate). Run `tools/ci/apply-ruleset.sh --dry-run`, then
+    `tools/ci/apply-ruleset.sh`. Both end by listing the open PRs and warning about any whose head commit has no
+    check run for a required check (read-only `gh` calls). Push to each one it warns about, or close and reopen it, so
+    its workflows run under the new triggers, and rerun the dry run until it warns about none.
   - Renovate merges its own PRs once every check is green (`platformAutomerge` stays off: GitHub's auto-merge would
     wait only for the three required checks, not the emulator job).
 - Every push to main publishes a signed APK to its **own** release, tagged
