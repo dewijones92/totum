@@ -43,10 +43,12 @@ internal class DeckSleep(
         val itemIds: List<String>,
         val title: String?,
         val ramp: FadeRamp,
-        val switchOff: Boolean,
+        switchOff: Boolean,
         val stop: Boolean,
         val treat: Boolean,
     ) {
+        @Volatile
+        var switchOff: Boolean = switchOff
         var job: Job? = null
         var fade: VolumeFade? = null
         var base: Int? = null
@@ -96,6 +98,26 @@ internal class DeckSleep(
     }
 
     fun switchesOff(): Boolean = armed?.switchOff == true
+
+    fun switchOffWhenItEnds(switchOff: Boolean): Boolean {
+        val sleep = armed
+        if (sleep == null) {
+            Diag.log(
+                "sleep",
+                "dewidebug sleep timer on $label: asked to ${if (switchOff) "" else "not "}switch off when it ends, " +
+                    "but no timer is armed (it ended or was cancelled first); nothing armed, nothing changed",
+            )
+            return false
+        }
+        val was = sleep.switchOff
+        sleep.switchOff = switchOff
+        Diag.log(
+            "sleep",
+            "dewidebug sleep timer on $label: switch off when it ends $was -> $switchOff, asked from the phone; " +
+                "the ${sleep.kind} timer, its fade (${sleep.ramp.length}) and its title are kept",
+        )
+        return true
+    }
 
     suspend fun takeTreat(): Boolean? {
         val sleep = armed?.takeIf { it.treat } ?: return null
