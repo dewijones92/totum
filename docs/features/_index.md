@@ -43,7 +43,7 @@ alone until they need more.
 | 📱 Phone use: unlocks and screen time from Android's usage history in Stats, and an optional "still want in?" nudge when you unlock again soon | library | built 2026-11-13 (ADR 160; needs Usage access; checked on totum-api35) | [phone-use.md](phone-use.md) |
 | Downloads clean-up suggestions | downloads | built 2026-10-13 — four groups, review then delete, dequeues what it deletes | [downloads-cleanup.md](downloads-cleanup.md) |
 | Shuffle all (channel, podcast, group) | queue/channel | shipped — every page, Shorts asked, one queue group; 🔀 on every group chip (2026-10-14) | [shuffle-all.md](shuffle-all.md) |
-| Google Drive backup | backup | built 2026-10-15 — a Drive folder or file via the picker, latest + 7 dailies, on every change, merge on restore, launch prompt | [drive-backup.md](drive-backup.md) |
+| Google Drive backup | backup | built 2026-10-15 — a Drive folder or file via the picker, latest + 7 dailies, on every change, merge on restore, launch prompt; fresh-phone restore verified on an emulator 2026-12-17, every setting in or left out by decision | [drive-backup.md](drive-backup.md) |
 | A polite YouTube client | network/playback | built 2026-10-15 — one gate (4 in flight, 2/s), 429 and bot back-off, banner, `polite.*` in reports | [polite-youtube-client.md](polite-youtube-client.md) |
 | Out-of-date banner | ui/diagnostics | built 2026-10-12 — red banner on every tab when a newer release exists; 2026-11-06 it downloads and installs the APK (checked first) and the first launch after an update shows What's new (ADR 130); reports carry `update.*` | [out-of-date-banner.md](out-of-date-banner.md) |
 | Unified media model + playback (one controller, mini/full player) | playback | shipped | — |

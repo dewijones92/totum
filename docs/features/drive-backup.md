@@ -1,9 +1,9 @@
 ---
 title: Google Drive backup
 kind: feature
-status: built 2026-10-15 — verified on the emulator against a local folder; not yet seen with Google Drive on the phone
+status: built 2026-10-15 — verified on the emulator against a local folder, the fresh-phone restore included (2026-12-17); not yet seen with Google Drive on the phone
 area: backup
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # Google Drive backup
@@ -24,6 +24,22 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   own (nothing is removed), so a restored queue does not fetch again what you stopped. A change to the memory triggers a
   backup like any other signal (`"cancelledDownloads"` in `changes()`). A restored cancel is forgotten the same way as
   any other: when its item leaves the queue the sweep saw it in, or when you ask for it again.
+- **Also (2026-12-17, [ADR 53](../adr/0053-google-drive-backup.md) amendment):** twelve settings that had been added
+  since without a decision, found when a fresh-phone restore did not bring back a 1 GB daily mobile-data limit:
+  the daily mobile-data limit (`dataLimitMb`), the weekly queue tidy and its age (`tidyQueue`, `tidyAfterDays`), the
+  silence mode, the repeat mode, sending reports home and the report gesture, copying home downloads on Wi-Fi
+  (`copyHomeOnWifi`), the remembered download choice (`downloadChoice`: ask, sound, best video or a capped video) and
+  place (`downloadPlace`: ask, phone or home), the feed filter (`mediaFilter`) and the home server's address
+  (`homeServerBase`). They are optional keys, so an older backup restores and leaves these at the phone's own values.
+  **The home server's token is not carried:** sign in to the home server again on the new phone. A restored address
+  keeps the new phone's own Prowlarr key, a blank address is never restored, and an address equal to the phone's own is
+  not rewritten (that would pin the release's built-in host). Until you sign in, a restored "home" download place sends
+  downloads home without asking and the home server refuses them; the restore logs a warning when that is the case.
+- **Not in a backup, by decision (2026-12-17, Dewi):** the home server's token (`homeServerToken`) and the Prowlarr API
+  key (`prowlarrApiKey`), because they are secrets and never go in a file on Drive (the same reason `BackupCodec`
+  strips the old `totumToken` from links, below), and the SABR playback switch (`sabrPlayback`), an experiment that
+  belongs to one device. `PreferenceBackupTest` pins that every other setting is in the backup, so a new setting fails
+  it until someone decides.
 - **Not in a backup (transient):** a work-app group's pause in progress, bedtime's "off for tonight", an alarm's state
   for today, the recorded "Show taps was switched on by us" value and the snoozed notification keys.
 - **Not in a backup, by decision (2026-11-07, my call, found by the end-of-batch review):** trip mode's settings
@@ -53,17 +69,24 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
 - **Weekly check:** the newest copy is read and decoded without restoring it, and the row says "✅ Backup checked 2 days ago"
   or "❌ Backup could not be read: …" (a failure notifies); see [backup-checked](backup-checked.md).
 - **Reports:** `backup.location`, `backup.status`, `backup.neverAsk`; every backup and restore is logged under
-  `backup`.
+  `backup`. A restore logs one line listing the settings restored, those not in this backup and those skipped as
+  unreadable (each skipped one also gets a warning naming its key), and each extra says whether the backup carries it
+  ("this backup does not carry the last Play on… device").
 
 Verified on `totum-api35` with a local folder through the same picker: the launch prompt appears, the first backup
 writes the latest and daily files (45 KB), pausing playback triggers a backup 32 s later ("history, progress"),
-Back up now updates the card, and Restore… lists both copies and merges. **Not verified:** Google Drive itself (not
-on the emulator), and the fresh-phone restore prompt (testing it would wipe the emulator's YouTube sign-in).
+Back up now updates the card, and Restore… lists both copies and merges. **The fresh-phone restore prompt was verified
+2026-12-17** on a throwaway emulator (not `totum-api35`, whose YouTube sign-in a fresh install would wipe), with a local
+folder through the same picker: the prompt offered a restore, the backup was chosen, the group came back, and backing
+up continued to that folder. That run is what found the lost settings above. The earlier line here said it was not
+verified, which was true until then. **Not verified:** Google Drive itself, which has still not been seen on a device.
 
-Tests: `DriveBackupTest`, `BackupSchedulerTest`, `BackupServiceTest` (groups and history, queue left out).
+Tests: `DriveBackupTest`, `BackupSchedulerTest`, `BackupServiceTest` (groups and history, queue left out),
+`PreferenceBackupTest` (every setting round-trips, older backups and unreadable values leave the phone's own, the
+secrets and SABR are never exported, every setting is decided), `BackupExtraTest` (`withExtra`: exported, restored and
+logged, an unreadable value logged not thrown, the log lines read whatever the extra is called).
 
-Tests owed (2026-11-06): `withExtra` (a key is exported, restored, and a malformed value is logged not thrown);
-`mergedWorkApps` (adds a missing group, replaces a factory-default one, keeps a changed one and its pause, switch is
+Tests owed (2026-11-06): `mergedWorkApps` (adds a missing group, replaces a factory-default one, keeps a changed one and its pause, switch is
 OR) and `mergedAlarms` (adds missing, skips a past one-off, replaces a factory pickup or fridge, keeps the phone's);
 `encodeChoices` and `decodeChoices` round trip; a restore through `DailyAlarmController` re-schedules.
 

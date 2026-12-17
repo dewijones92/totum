@@ -2,7 +2,7 @@
 title: Google Drive backup through the system picker, merged on restore
 kind: adr
 status: accepted
-updated: 2026-10-15
+updated: 2026-12-17
 ---
 
 # 53. Google Drive backup through the system picker, merged on restore
@@ -51,3 +51,32 @@ Not backed up, because it is transient or belongs to the moment: a group's pause
 each alarm's state for the day, the quiet groups' remembered states, the snoozed notification keys, "Show taps was switched
 on by us", the recorder's last result. The backup scheduler is signalled by changes to bedtime, work-app and alarm
 settings; a change to the recorder choices alone waits for the next change.
+
+## Amendment 2026-12-17: every setting is a decision, and 12 that were lost now come back
+
+A fresh-phone restore on a throwaway emulator (17 Dec) did not bring back a daily mobile-data limit of 1 GB.
+`asBackupSettings` lists the backed-up settings by hand, so that each one is a deliberate in-or-out decision, but 15 of
+the 40 `AppPreferences.Settings` fields had been added since without one: neither in the list nor recorded as left out.
+Dewi decided (17 Dec) which go in.
+
+- **Now in a backup**, as optional keys of the settings map (no version bump; an older backup simply lacks them and the
+  phone keeps its values): `dataLimitMb`, `tidyQueue`, `tidyAfterDays`, `silenceMode`, `repeatMode`,
+  `sendReportsToHome`, `reportGesture`, `copyHomeOnWifi`, `downloadChoice`, `downloadPlace`, `mediaFilter` and
+  `homeServerBase`. Enums go by name and come back only by exact name; `downloadChoice` and `downloadPlace` go as their
+  own `stored` strings, with `ask` for "always ask"; `dataLimitMb` must be 0 or more and `tidyAfterDays` 1 or more.
+  Restore uses the existing setters, as for every other key.
+- **Left out by decision**: `homeServerToken` and `prowlarrApiKey`, which are secrets and never go in a file on Drive
+  (`BackupCodec` strips the retired `totumToken` from links for the same reason), and `sabrPlayback`, an experiment
+  switch that belongs to one device.
+- **The home server's address without its token.** A restored address brings no new state: a fresh install already has
+  an address and no token, because the address falls back to the one built into the release. The restore keeps the
+  restoring phone's own Prowlarr key, never writes a blank address, and does not rewrite an address equal to the phone's
+  own (writing it would pin the built-in host so a later build could not change it). The person signs in to the home
+  server again on the new phone; the restore logs that the token is not in a backup, with whether this phone is signed in.
+- **Found, not changed:** whether "home" is offered or used for a download depends only on the address, not a sign-in.
+  A restored "home" on a phone not yet signed in sends downloads home without asking, and the home server refuses them
+  until the person signs in. The restore logs a warning when that happens.
+- **Every restore decision is logged** under `backup`: an unreadable value is a warning naming the key, never thrown, and
+  one line lists the settings restored, those not in the backup and those skipped.
+- **A test pins the decision**: every `Settings` field must be in the backup or one of the three left out, so the next
+  setting added without a decision fails `PreferenceBackupTest`.
