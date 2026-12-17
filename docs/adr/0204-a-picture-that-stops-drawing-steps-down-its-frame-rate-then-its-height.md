@@ -2,7 +2,7 @@
 title: A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # 204. A picture that stops drawing steps down, frame rate first and then height, on the phone and on the Pi
@@ -364,3 +364,9 @@ skipped in 30 s). The phone now stops it, and with separate video and audio stre
   service glue is not (it needs a player).
 
 Tested by `HiddenPictureGateTest` (10; the cases are in `docs/tests/_index.md`).
+
+**Gap found 17 December 2026 ([ADR 245](0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md)).** This
+amendment's "a paused player gets its video track off too, harmlessly" was not harmless. With the track off, a resume
+rewind's keyframe seek took its sync points from the side-loaded subtitle part of the merged source (one, at 0), and the item
+went back to its start (seven times in reports 0.1.1076 and 0.1.1079). The switch itself is unchanged; the rewind now lands
+exactly while the track is off, and the unasked rewind guard puts back such a seek adjustment.
