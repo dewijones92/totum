@@ -339,7 +339,6 @@ internal class TargetDeck(
         val lookingUp = placedOnTheItemBeingLookedUp(request)
         val currentEnded = ended && !lookingUp
         val hasCurrentItem = queue.current != null || pending != null
-        forgetSeekAsked("a queue was sent to it")
         queue = if (request.mode == QueueMode.REPLACE) {
             QueueSnapshot(wanted.map { QueueEntry(it, group) })
         } else {
@@ -365,6 +364,7 @@ internal class TargetDeck(
                 if (starts) "the run starts" else "the run only queues",
         )
         if (starts) {
+            forgetSeekAsked("a queue was sent to it that starts a new run")
             supersedeStart("a new run was queued to start")
             val first = queue.entries.indexOfFirst {
                 it.item.item.id.value == (request.startItemId ?: wanted.first().item.id.value)
@@ -1364,6 +1364,7 @@ internal class TargetDeck(
         placeMs = 0
         forgetPlayerRead("the place was forgotten")
         loadingPlace.clear("the place was forgotten")
+        forgetSeekAsked("the place was forgotten")
     }
 
     private suspend fun moveTo(index: Int) {

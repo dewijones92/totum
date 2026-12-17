@@ -236,6 +236,28 @@ class TargetDeckLoadingPlaceTest {
         assertEquals("the reload's place holds until the receiver reaches it", 300_000L, reloaded)
     }
 
+    private fun refusalAfterAnAdd(mode: QueueMode?): Long? = runBlocking {
+        val player = SlowStartPlayer().apply { unstartedMs = null }
+        val deck = deck(player, Files.createTempDirectory("deck-loading-add").toFile())
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        mode?.let { deck.enqueue(TargetQueueRequest(listOf(film("bbbbbbbbbbb")), it)) }
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+        deck.state().positionMs
+    }
+
+    @Test
+    fun `an item added while one loads leaves a refusal of the seek asked during the load free to move the place`() {
+        val nothingAdded = refusalAfterAnAdd(mode = null)
+        val addedAtTheEnd = refusalAfterAnAdd(mode = QueueMode.END)
+        val addedNext = refusalAfterAnAdd(mode = QueueMode.NEXT)
+
+        assertEquals("control: with nothing added the refusal lets the receiver's place stand", 15_779L, nothingAdded)
+        assertEquals("an add at the end starts nothing, so the refusal still counts", 15_779L, addedAtTheEnd)
+        assertEquals("a play-next starts nothing either", 15_779L, addedNext)
+    }
+
     @Test
     fun `a receiver that never starts is believed again after two minutes of playing`() = runBlocking {
         val deck = deck()
