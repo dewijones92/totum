@@ -2,7 +2,7 @@
 title: Rewind on resume, and skipping each show's intro and outro
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-17
 ---
 
 # 57. Rewind on resume, and skipping each show's intro and outro
@@ -61,6 +61,14 @@ he sets once.
   every other seek stays exact. Emulator after the fix: 0.13–0.38 s after an 8 s pause, 0.27 s after 150 s.
   `[seek]` lines now log every load in the 10 s after a seek (none = it played from the buffer). Tests:
   `AResumeRewindLandsOnAKeyframeTest` (red first, against a plain seek), `ARewindDoesNotFetchTheCaptionsAgainTest`.
+
+- **The keyframe landing sent the item to 0:00 while the picture was off (2026-12-17, reports 0.1.1076 and 0.1.1079, [ADR
+  245](0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md)).** The gap: the 23 October change
+  assumed `PREVIOUS_SYNC` takes its keyframes from the video. Media3's merge takes them from its first **enabled** period, and
+  once ADR 204 switched the video track off with no picture on screen, that was the side-loaded subtitle, whose only sync
+  point is at 0: seven rewinds landed at the start. The rewind now lands on the keyframe at or before only while a video
+  track is selected and not switched off (`rewindSeekFor`), otherwise exactly, which costs nothing for sound. The unasked
+  rewind guard puts back a seek adjusted to the start of a seekable item, once, with an exact seek.
 
 - **A resume also asks the account (2026-11-06, report 0.1.859).** After a pause of 3 s or more, or the first play after
   the app is reopened on a paused item, the player asks `PlaybackProgressStore.watchedFurtherElsewhereMs`. For a
