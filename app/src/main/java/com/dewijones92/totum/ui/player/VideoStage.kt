@@ -119,6 +119,7 @@ internal fun VideoStageWithControls(
     CountRecompositions("stage")
     var controlsVisible by remember { mutableStateOf(true) }
     val toggleControls = { controlsVisible = !controlsVisible }
+    val showControls = { controlsVisible = true }
     val swallowedWhileHiding = remember { SwallowedWhileHiding() }
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
@@ -182,7 +183,7 @@ internal fun VideoStageWithControls(
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
         ) {
-            Box(Modifier.fillMaxSize().noInputWhileHiding({ controlsVisible }, toggleControls, swallowedWhileHiding)) {
+            Box(Modifier.fillMaxSize().noInputWhileHiding({ controlsVisible }, showControls, swallowedWhileHiding)) {
                 VideoControlsOverlay(
                     state = state,
                     settings = settings,

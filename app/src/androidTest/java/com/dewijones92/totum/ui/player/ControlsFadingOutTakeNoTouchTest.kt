@@ -103,6 +103,23 @@ class ControlsFadingOutTakeNoTouchTest {
     }
 
     @Test
+    fun aSlowPressOnTheSeekBarWhileTheControlsFadeOutBringsThemBackBeforeItLifts() {
+        show()
+        tapTheVideoAwayFromEveryControl()
+        composeTestRule.mainClock.advanceTimeBy(PART_OF_THE_FADE_MS)
+
+        seekBar().performTouchInput { down(centerLeft.copy(x = width * NEAR_THE_START)) }
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        seekBar().assertExists()
+
+        seekBar().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+
+        assertEquals("a press meant to show the controls seeked: ${asks.map { it.toMs }}", 0, asks.size)
+        seekBar().assertExists()
+    }
+
+    @Test
     fun aTapOnTheSeekBarWhileTheControlsFadeInStillSeeks() {
         show()
         tapTheVideoAwayFromEveryControl()
