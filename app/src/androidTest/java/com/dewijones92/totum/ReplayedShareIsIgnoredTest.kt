@@ -21,8 +21,8 @@ import org.junit.Test
  * replayed an old share over whatever was playing, with a unit-tested rule underneath that was
  * given the wrong input. Asserted from the activity's own `share` lines.
  *
- * The links have no video id, so each is turned away before any resolve: nothing starts the engine
- * and nothing reaches the device's real queue, whichever way the test goes.
+ * The links carry an id of a video's shape, so a share that plays starts a resolve and reaches the
+ * device's real queue through `playNow`, seconds later; `@After` waits for each one's done line.
  */
 class ReplayedShareIsIgnoredTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -34,9 +34,29 @@ class ReplayedShareIsIgnoredTest {
     fun clearTrail() = Breadcrumbs.clear()
 
     @After
-    fun finishEverything() = instrumentation.runOnMainSync {
-        Stage.entries.forEach { stage ->
-            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
+    fun finishEverything() {
+        instrumentation.runOnMainSync {
+            Stage.entries.forEach { stage ->
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
+            }
+        }
+        awaitEveryPlayedShareToFinish()
+    }
+
+    private fun awaitEveryPlayedShareToFinish() {
+        val deadline = System.currentTimeMillis() + SHARE_WORK_MS
+        while (shareTrail().let { it.count(::done) < it.count(::played) }) {
+            if (System.currentTimeMillis() > deadline) {
+                val trail = shareTrail()
+                val queueTrail = Breadcrumbs.snapshot().filter { it.tag == "queue" }.map { it.message }
+                throw AssertionError(
+                    "${trail.count(::done)} of ${trail.count(::played)} played share(s) said " +
+                        "'${MainActivity.SHARE_DONE}' within ${SHARE_WORK_MS}ms, so their queue work may still " +
+                        "change the queue after the test. Share trail: $trail. " +
+                        "Queue trail: ${queueTrail.takeLast(QUEUE_LINES_SHOWN)}",
+                )
+            }
+            Thread.sleep(POLL_MS)
         }
     }
 
@@ -99,10 +119,14 @@ class ReplayedShareIsIgnoredTest {
 
     private fun ignored(line: String) = line.startsWith("ignored a replayed share")
 
+    private fun done(line: String) = line.startsWith(MainActivity.SHARE_DONE)
+
     private companion object {
         const val FIRST = "https://www.youtube.com/watch?v=noVideo0001"
         const val SECOND = "https://www.youtube.com/watch?v=noVideo0002"
         const val TIMEOUT_MS = 10_000L
+        const val SHARE_WORK_MS = 150_000L
+        const val QUEUE_LINES_SHOWN = 20
         const val POLL_MS = 50L
     }
 }

@@ -5,7 +5,7 @@ status: fixed 2026-09-23 — decided by how Android delivered the intent, not by
 area: share
 priority: high
 requested: 2026-09-23
-updated: 2026-09-23
+updated: 2026-12-17
 ---
 
 # An old share replays after the process is killed
@@ -59,6 +59,9 @@ they read didn't exist yet: the old in-process mark did cover a same-process rec
 - **The resolve runs on the app scope.** Tied to the activity, a rebuild cancelled it, and the
   rebuilt activity now reads the share as a replay, so the link would have been lost. The trade-off:
   a slow resolve (up to about a minute offline) can now start playing after the activity is gone.
+  Since 2026-12-17 the end of that work is logged: `shared link done -> <url>: handed to the queue,
+  played=<true|false> after <N>ms` (or `stopped before it reached the queue` when the resolve threw or
+  was cancelled), so a report says whether, and how long after, a share reached the queue.
 - **A link with no video id is turned away before the resolve.** That meant `youTubeVideoId` had to
   read `v` as a query parameter wherever it sits (`watch?feature=shared&v=…`), or those links would
   have been thrown away.
