@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback
 
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -83,18 +84,9 @@ internal class UnaskedRewindGuard(private val player: () -> ExoPlayer?) : Player
             live,
             seekable,
         ) ?: return
-        val putBack = item to oldPosition.positionMs
-        if (kind == UnaskedRewind.Kind.SEEK_ADJUSTMENT && putBack == lastPutBack) {
-            Vitals.add("playback.unaskedRewindsLeftAfterOnePutBack")
-            Diag.warn(
-                "playback",
-                "the player sent $item back to ${newPosition.positionMs}ms again from ${oldPosition.positionMs}ms " +
-                    "(${kind.words}) after it was put back there once with an exact seek -> leaving it, " +
-                    "so the guard cannot loop",
-            )
+        if (kind == UnaskedRewind.Kind.SEEK_ADJUSTMENT && !firstPutBack(item, oldPosition.positionMs, newPosition)) {
             return
         }
-        lastPutBack = putBack
         Vitals.add("playback.unaskedRewinds")
         Vitals.add("playback.unaskedRewinds.${kind.counter}")
         Diag.warn(
@@ -103,6 +95,32 @@ internal class UnaskedRewindGuard(private val player: () -> ExoPlayer?) : Player
                 "(${kind.words}: ${kind.why}) -> putting it back with an exact seek",
         )
         player.seekWith(SeekParameters.EXACT, oldPosition.positionMs)
+    }
+
+    private fun firstPutBack(item: String, fromMs: Long, newPosition: Player.PositionInfo): Boolean {
+        val putBack = item to fromMs
+        if (putBack != lastPutBack) {
+            lastPutBack = putBack
+            return true
+        }
+        Vitals.add("playback.unaskedRewindsLeftAfterOnePutBack")
+        Diag.warn(
+            "playback",
+            "the player sent $item back to ${newPosition.positionMs}ms again from ${fromMs}ms " +
+                "(${UnaskedRewind.Kind.SEEK_ADJUSTMENT.words}) after it was put back there once with an exact seek " +
+                "-> leaving it, so the guard cannot loop",
+        )
+        return false
+    }
+
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val forgotten = lastPutBack ?: return
+        lastPutBack = null
+        Diag.log(
+            "playback",
+            "dewidebug unasked-rewind guard: forgetting that ${forgotten.first} was put back at " +
+                "${forgotten.second}ms, the item changed to ${mediaItem?.mediaId ?: "nothing"} (reason $reason)",
+        )
     }
 
     private fun reasonName(reason: Int): String = when (reason) {
