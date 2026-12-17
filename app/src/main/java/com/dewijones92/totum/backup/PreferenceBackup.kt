@@ -13,6 +13,7 @@ import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.playback.SpeechGate
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.DownloadChoice
+import com.dewijones92.totum.settings.DownloadPlace
 import com.dewijones92.totum.settings.PlaybackMode
 
 /**
@@ -63,6 +64,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_REPORT_GESTURE to reportGesture.toString(),
                 KEY_COPY_HOME_ON_WIFI to copyHomeOnWifi.toString(),
                 KEY_DOWNLOAD_CHOICE to (downloadChoice?.stored ?: ASK),
+                KEY_DOWNLOAD_PLACE to (downloadPlace?.stored ?: ASK),
                 KEY_HOME_SERVER_BASE to homeServerBase,
                 KEY_MEDIA_FILTER to mediaFilter.name,
             )
@@ -130,6 +132,16 @@ private fun AppPreferences.restoreDownloads(restore: SettingsRestore) {
     restore.key(KEY_AUTO_DOWNLOAD, String::flag, ::setAutoDownloadQueue)
     restore.key(KEY_AUTO_DOWNLOAD_WIFI, String::flag, ::setAutoDownloadWifiOnly)
     restore.key(KEY_DOWNLOAD_CHOICE, ::readDownloadChoice) { setDownloadChoice(it.value) }
+    restore.key(KEY_DOWNLOAD_PLACE, ::readDownloadPlace) { place ->
+        setDownloadPlace(place.value)
+        if (place.value == DownloadPlace.HOME && settings.value.homeServerToken.isBlank()) {
+            Diag.warn(
+                TAG,
+                "dewidebug backup restore: downloads are remembered as going home, but this phone is not signed " +
+                    "in to the home server yet; a download sent home is refused until it signs in",
+            )
+        }
+    }
     restore.key(KEY_DATA_LIMIT_MB, { it.atLeast(0) }, ::setDataLimitMb)
     restore.key(KEY_TIDY_QUEUE, String::flag, ::setTidyQueue)
     restore.key(KEY_TIDY_AFTER_DAYS, { it.atLeast(1) }, ::setTidyAfterDays)
@@ -219,6 +231,9 @@ private fun readSkipCategories(raw: String): Set<SkipCategory> =
 private fun readDownloadChoice(raw: String): Pick<DownloadChoice?>? =
     if (raw == ASK) Pick(null) else DownloadChoice.parse(raw)?.let { Pick(it) }
 
+private fun readDownloadPlace(raw: String): Pick<DownloadPlace?>? =
+    if (raw == ASK) Pick(null) else DownloadPlace.parse(raw)?.let { Pick(it) }
+
 private const val TAG = "backup"
 private const val RAW_SHOWN = 40
 private const val ASK = "ask"
@@ -258,5 +273,6 @@ private const val KEY_SEND_REPORTS_HOME = "sendReportsToHome"
 private const val KEY_REPORT_GESTURE = "reportGesture"
 private const val KEY_COPY_HOME_ON_WIFI = "copyHomeOnWifi"
 private const val KEY_DOWNLOAD_CHOICE = "downloadChoice"
+private const val KEY_DOWNLOAD_PLACE = "downloadPlace"
 private const val KEY_HOME_SERVER_BASE = "homeServerBase"
 private const val KEY_MEDIA_FILTER = "mediaFilter"

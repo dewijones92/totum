@@ -9,11 +9,13 @@ import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.DownloadChoice
+import com.dewijones92.totum.settings.DownloadPlace
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.Modifier
 
 class PreferenceBackupTest {
 
@@ -180,6 +182,54 @@ class PreferenceBackupTest {
         assertTrue(
             "a secret reached the backup",
             exported.values.none { "prowlarr-secret-value" in it || "token-secret-value" in it },
+        )
+    }
+
+    @Test
+    fun `the remembered download place comes back as ask, the phone or home`() {
+        listOf(null, DownloadPlace.PHONE, DownloadPlace.HOME).forEach { place ->
+            val differs = if (place == DownloadPlace.HOME) DownloadPlace.PHONE else DownloadPlace.HOME
+
+            val came = roundTrip({ setDownloadPlace(differs) }) { setDownloadPlace(place) }
+
+            assertEquals("place=$place", place, came.downloadPlace)
+        }
+    }
+
+    @Test
+    fun `a backup from before the download place was carried leaves this phone's place alone`() {
+        val older = InMemoryAppPreferences().asBackupSettings().export() - "downloadPlace"
+        val other = InMemoryAppPreferences().apply { setDownloadPlace(DownloadPlace.HOME) }
+
+        other.asBackupSettings().restore(older)
+
+        assertEquals(DownloadPlace.HOME, other.settings.value.downloadPlace)
+    }
+
+    @Test
+    fun `an unreadable download place is skipped, logged and leaves this phone's place`() {
+        capturingWarnings()
+        val other = InMemoryAppPreferences().apply { setDownloadPlace(DownloadPlace.PHONE) }
+
+        other.asBackupSettings().restore(mapOf("downloadPlace" to "garage"))
+
+        assertEquals(DownloadPlace.PHONE, other.settings.value.downloadPlace)
+        assertTrue("no warning names downloadPlace: $warnings", warnings.any { "setting downloadPlace skipped" in it })
+    }
+
+    @Test
+    fun `every setting is either in a backup or left out by decision`() {
+        val fields = AppPreferences.Settings::class.java.declaredFields
+            .filterNot { Modifier.isStatic(it.modifiers) }
+            .map { it.name }
+        val exported = InMemoryAppPreferences().asBackupSettings().export().keys
+
+        val leftOut = fields.filter { field -> exported.none { it.startsWith(field) } }.toSet()
+
+        assertEquals(
+            "a setting is neither backed up nor left out by decision (docs/features/drive-backup.md)",
+            setOf("homeServerToken", "prowlarrApiKey", "sabrPlayback"),
+            leftOut,
         )
     }
 
