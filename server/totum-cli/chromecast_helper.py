@@ -211,6 +211,14 @@ class HeldSeek:
                 "before this load [its address=%s]" % (url, self.stale_session, content_of(status))
             )
 
+    def trust_stale_session(self):
+        stale, self.stale_session = self.stale_session, None
+        note(
+            "dewidebug media session %s is trusted for %s from now on: it outlived the %ds wait, so this receiver "
+            "keeps its session id across a load, and later seeks go straight to it"
+            % (stale, self.url, SEND_ANYWAY_AFTER_S)
+        )
+
     def clear(self, why):
         with self.lock:
             dropped, self.position_ms = self.position_ms, None
@@ -271,6 +279,8 @@ class HeldSeek:
                 "dewidebug held seek to %dms sent anyway after %.1fs: the receiver has %s; holding it longer "
                 "would leave every seek unanswered" % (position_ms, held_for, self.describe(status))
             )
+            if waiting == STALE_SESSION:
+                self.trust_stale_session()
         else:
             note(
                 "dewidebug held seek to %dms applied: the receiver now has media session %s [state=%s at %dms]"

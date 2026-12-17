@@ -586,6 +586,33 @@ class HeldSeekTest(unittest.TestCase):
         self.assertEqual(1, len(sent_anyway))
         self.assertIn("stale one from before this load", sent_anyway[0])
 
+    def test_once_the_stale_session_outlives_the_wait_later_seeks_on_that_load_go_straight_through(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        self.clock[0] += 15.1
+        self.held.status(before)
+
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1020.285, 1061.45], self.media.seeks)
+        self.assertEqual(1, len([n for n in self.notes() if "sent anyway" in n]))
+        self.assertTrue(any("session 5 is trusted" in n for n in self.notes()))
+
+    def test_the_next_load_waits_for_a_new_session_again_after_the_stale_one_was_trusted(self):
+        before = media_status(session=5, state="PLAYING", at=600.0)
+        self.media.status = before
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1020285)
+        self.clock[0] += 15.1
+        self.held.status(before)
+
+        self.held.loading(TOY_STORY, self.media.status)
+        self.held.ask(self.media, 1061450)
+
+        self.assertEqual([1020.285], self.media.seeks)
+
     def test_a_seek_sent_straight_away_clears_a_held_one_so_a_later_status_does_not_send_it(self):
         self.held.loading(TOY_STORY, self.media.status)
         self.held.ask(self.media, 1020285)
