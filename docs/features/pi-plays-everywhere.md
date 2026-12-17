@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -321,7 +321,11 @@ the phone records an item it reads playing (the first read after launch only lea
   PIN). A paired LG is on only while its panel says `Active` (port 3001 stays open in standby), can be put on an input and
   can be switched off. **⏻ Switch off** is on the remote panel and next to the selected chip when the Pi says it can.
 - **Sleep timer.** A checkbox under the timer, off by default, switches the device off after the fade, the pause and the
-  volume being put back.
+  volume being put back. Since [ADR 246](../adr/0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md)
+  (17 Dec 2026, Dewi: it "doesn't persist when I restart app"): while a timer is armed the box shows what the Pi's timer will
+  do, and ticking it changes that timer (its time left, items, fade and title are kept; an older Pi re-arms the same timer
+  from what the phone sends); with no timer armed it is a choice saved on the phone per device, kept across a restart and in
+  a backup, and sent with the next timer. Every tick is logged with what was sent.
 - **Kodi on the Fire Stick.** `TOTUM_ADB_TARGETS=Kodi=192.168.0.211:5555|the Fire Stick`, `TOTUM_START_APPS=Kodi=org.xbmc.kodi/.Splash`
   and optionally `TOTUM_SHOWN_ON=Kodi=LG TV@HDMI_1`. A Kodi that does not answer has its stick woken (only if asleep) and Kodi
   started, again every 20 s for up to a minute; otherwise "❌ Kodi didn't start".
@@ -427,6 +431,9 @@ ADR 220: `TargetPlacementTest`, `TargetPlayLogTest` (core/data), `DeviceMarksTes
 
 ADR 224: `TargetPlayTrackerTest`, `TargetPlayJournalTest`, `PiPlayCollectorTest`, `TargetsClientTest` (core/data),
 `PlayJournalKeeperTest`, `TargetPlaysRouteTest`, `TargetRoutesTest` (cli), `PiPlaysInHistoryTest` (app).
+
+ADR 246: `SwitchOffWhenTimerEndsTest` (core/data), `SwitchOffChoiceTest`, `PreferenceBackupTest` (app),
+`TargetDeckPowerOffTest` (cli), instrumented `SwitchOffWhenTimerEndsPreferenceTest`.
 
 ADR 177: `SteppedPowerWolTest`, `KodiStartTest`, `KodiStartThenPlayTest`, `DevicePowersTest`, `WebOsTvTest`, `PinnedTrustTest`, `WebOsPairingTest`, `TargetDeckPowerOffTest`, `CommandParsingTest`, `PlayOnTest`, `TargetsRepositoryTest`; stand-ins `FakeSsapServer` and `FakeAdb`. Added 2026-11-28 after the real-device run: `SteppedPowerDeferredStepTest`, `ShownOnStepTest`, `CecNudgeTest`, `KodiUnreachableWordsTest`, `TargetDeckVolumeRefusalTest`, and the flapping-check, evidence and CEC tests in `DevicePowersTest`.
 
