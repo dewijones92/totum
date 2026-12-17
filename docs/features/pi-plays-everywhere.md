@@ -256,8 +256,8 @@ card. The layout the rest of this page described is gone; the facts below are wh
   [ADR 247](../adr/0247-a-seek-sent-before-a-receiver-can-take-it-is-held-until-it-can-and-a-refused-seek-is-not-kept-as-the-place.md)).**
   A Chromecast has no media session until it has taken the load, and pychromecast drops a seek sent before then
   (`SEEK command requested but no session is active.`); the deck kept showing that place while the TV played from 0
-  (report 20261213T161809). The helper now holds such a seek and sends it once a status shows a session for the URL it
-  loaded (`seek to <ms>ms held`, `held seek to <ms>ms applied`, `... replaces the held seek`, `... cleared: <why>` as
+  (report 20261213T161809). The helper now holds such a seek and sends it once a status shows a new session for the URL it
+  loaded, never the stale session id a reload of the same address leaves in pychromecast's status (`seek to <ms>ms held`, `held seek to <ms>ms applied`, `... replaces the held seek`, `... cleared: <why>` as
   notes); a new load or a stop clears it. A seek the receiver still refuses comes back as `seekRefused`, and the deck lets
   go of the loading place and follows the receiver (`the receiver did not take the seek to <ms>ms (...); the place follows
   what the receiver reports again [heldPlace=... receiverSays=... wasLoading=...]`). AirPlay holds a seek it cannot send yet
@@ -412,10 +412,11 @@ end); eight of the nine deck cases seen failing first (the ninth, "a receiver th
 
 ADR 247 (2026-12-17): `chromecast_helper_test.py` `HeldSeekTest` (held then sent once, replaced, cleared by a load and a stop,
 the previous item's session ignored, straight through with a session, a refusal is `seekRefused`, the status listener applies
-it, a seek held 15 s against a session for another address is sent anyway with a note), `airplay_helper_test.py` `SeekBeforeReadyTest` (held until the receiver plays, replaced, cleared by a load),
+it, a seek held 15 s against a session for another address or the stale one is sent anyway with a note, a reload of the same
+address waits for a new session id, a direct seek drops a held one and an older one already taken is not sent after it), `airplay_helper_test.py` `SeekBeforeReadyTest` (held until the receiver plays, replaced, cleared by a load),
 `DlnaControlTest` (+2: held until playing and it beats the start place, a newer one replaces it), `TargetDeckLoadingPlaceTest`
-(+2, each against a control run without the refusal: a refused seek during a load is not the place, a refusal of an
-older seek is ignored), `CastWireTest` (+1). Not run by
+(+3, each against a control run: a refused seek during a load is not the place, a refusal of an older seek is ignored, a
+late refusal after a reload leaves the reload's place), `CastWireTest` (+1). Not run by
 the builder; not covered: a real Chromecast, a real LG, a real DLNA renderer.
 
 ADR 213 second amendment (2026-12-04): `TargetDeckRestartPlaceTest` (a paused film whose TV then reads 0 keeps its place, a lost
