@@ -2,13 +2,11 @@ name: Aerarium
 
 on:
   push:
+    branches: [main]
     paths:
       - "aerarium/**"
       - ".github/workflows/aerarium.yml"
   pull_request:
-    paths:
-      - "aerarium/**"
-      - ".github/workflows/aerarium.yml"
   workflow_dispatch:
 
 concurrency:
@@ -26,8 +24,33 @@ defaults:
     working-directory: aerarium
 
 jobs:
+  changes:
+    name: What changed (Aerarium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      aerarium: ${{ steps.areas.outputs.aerarium }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci
+      - name: Decide which checks this change needs
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/ci/changed-areas.sh --pr "$PR" >> "$GITHUB_OUTPUT"
+
   gate:
     name: Gate (privacy, lint, types, unit, e2e)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.aerarium != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
