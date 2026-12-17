@@ -3,31 +3,44 @@ set -u
 
 usage() {
   echo "usage: changed-areas.sh --pr <number>   (lists the pull request's files through gh; no number = not a PR)" >&2
-  echo "       changed-areas.sh --files         (paths on stdin, one per line)" >&2
+  echo "       changed-areas.sh --files         (on stdin, one file per line: its path, then a tab and its old path" >&2
+  echo "                                         if it was renamed)" >&2
   echo "prints totum=true|false and aerarium=true|false, the areas whose checks the change needs (ADR 248)" >&2
+}
+
+PR_FILES_JQ='.[] | [.filename, (.previous_filename // "")] | @tsv'
+TAB="$(printf '\t')"
+
+counts_as() {
+  case "$1" in
+    aerarium/* | .github/workflows/aerarium.yml)
+      aerarium=true
+      [ -n "$first_aerarium" ] || first_aerarium="$1"
+      ;;
+    *)
+      totum=true
+      [ -n "$first_totum" ] || first_totum="$1"
+      ;;
+  esac
 }
 
 classify() {
   totum=false
   aerarium=false
   count=0
+  renamed=0
   first_totum=""
   first_aerarium=""
-  while IFS= read -r path; do
+  while IFS="$TAB" read -r path previous; do
     [ -n "$path" ] || continue
     count=$((count + 1))
-    case "$path" in
-      aerarium/* | .github/workflows/aerarium.yml)
-        aerarium=true
-        [ -n "$first_aerarium" ] || first_aerarium="$path"
-        ;;
-      *)
-        totum=true
-        [ -n "$first_totum" ] || first_totum="$path"
-        ;;
-    esac
+    counts_as "$path"
+    if [ -n "${previous:-}" ] && [ "$previous" != "$path" ]; then
+      renamed=$((renamed + 1))
+      counts_as "$previous"
+    fi
   done
-  echo "dewidebug changed-areas: $count changed file(s) in $1: totum=$totum (first: ${first_totum:-none}) aerarium=$aerarium (first: ${first_aerarium:-none})" >&2
+  echo "dewidebug changed-areas: $count changed file(s) in $1 ($renamed renamed, each counted under its old path too): totum=$totum (first: ${first_totum:-none}) aerarium=$aerarium (first: ${first_aerarium:-none})" >&2
   echo "totum=$totum"
   echo "aerarium=$aerarium"
 }
@@ -48,7 +61,7 @@ case "${1:-}" in
       everything "not a pull request (event=${GITHUB_EVENT_NAME:-none})"
       exit 0
     fi
-    if ! listing="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${pr}/files" --jq '.[].filename')"; then
+    if ! listing="$(gh api --paginate "repos/${GITHUB_REPOSITORY:-}/pulls/${pr}/files" --jq "$PR_FILES_JQ")"; then
       everything "the file list of pull request #$pr could not be read"
       exit 0
     fi
