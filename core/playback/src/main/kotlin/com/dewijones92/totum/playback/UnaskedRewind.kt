@@ -40,7 +40,9 @@ internal object UnaskedRewind {
 
     @Suppress("LongParameterList")
     fun kindOf(reason: Int, fromMs: Long, toMs: Long, sameItem: Boolean, live: Boolean, seekable: Boolean): Kind? {
-        if (!sameItem || live || fromMs < FROM_AT_LEAST_MS || toMs > TO_AT_MOST_MS) return null
+        val samePlayback = sameItem && !live
+        val backToTheStart = fromMs >= FROM_AT_LEAST_MS && toMs <= TO_AT_MOST_MS
+        if (!samePlayback || !backToTheStart) return null
         return when (reason) {
             Player.DISCONTINUITY_REASON_INTERNAL -> Kind.INTERNAL
             Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> Kind.SEEK_ADJUSTMENT.takeIf { seekable }
