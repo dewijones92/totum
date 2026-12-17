@@ -1,7 +1,7 @@
 ---
 title: The emulator totum-api35 and its perishable YouTube sign-in
 kind: reference
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # The emulator
@@ -58,7 +58,7 @@ code is single-use and short-lived. So treat the token as an asset:
   It drives the real `YouTubeAccount.signIn()`, which persists the tokens itself — and it early-returns
   when already signed in, so it doubles as the signed-in assertion. Back the token up again afterwards.
 
-**Run every new or changed instrumented UI test at 320x640 @ 160 dpi before pushing** (CI's emulator, the `android-emulator-runner` default), as well as at the emulator's own 1080x2400 @ 420: `tools/emulator/small-screen-itest.sh <test class FQN>...` does it (below). A control below the fold of a scrollable screen is clipped to `Rect(0,0,0,0)` there and `performClick` taps nothing, so the test needs `performScrollTo()` first (`TargetBarAcrossTabsTest`, red on CI run 48364867967, 2026-12-09). In a `LazyColumn` the node is not even composed below the fold, so scroll the list to it with `performScrollToNode`; the shared helper is `ComposeTestRule.scrollListTo(target, list)` / `scrollListToText(text, list)` in `app/src/androidTest/.../ui/ComposeScrolling.kt` (`PutInOrderTest` and `QueueGroupCollapseTest` each failed on CI, 2026-12-12, passing locally, until they scrolled).
+**Run every new or changed instrumented UI test at 320x640 @ 160 dpi before pushing** (CI's emulator, the `android-emulator-runner` default), as well as at the emulator's own 1080x2400 @ 420: `tools/emulator/small-screen-itest.sh <test class FQN>...` does it (below). A control below the fold of a scrollable screen is clipped to `Rect(0,0,0,0)` there and `performClick` taps nothing, so the test needs `performScrollTo()` first (`TargetBarAcrossTabsTest`, red on CI run 48364867967, 2026-12-09). In a `LazyColumn` the node is not even composed below the fold, so scroll the list to it with `performScrollToNode`; the shared helper is `ComposeTestRule.scrollListTo(target, list)` / `scrollListToText(text, list)` in `app/src/androidTest/.../ui/ComposeScrolling.kt` (`PutInOrderTest` and `QueueGroupCollapseTest` each failed on CI, 2026-12-12, passing locally, until they scrolled). A list that scrolls itself when it opens (the queues jump to the playing row, ADR 243) needs the other direction: `ComposeTestRule.scrollListToTopUntil(shown, list)` scrolls to index 0 until the node at the top is composed (`TargetBarAcrossTabsTest`, red on PR #60's CI, 2026-12-17).
 
 **`tools/emulator/small-screen-itest.sh`: when to use it.** Any change to a screen's height or to a list's rows (a taller row, a new header, banner or card above a list, a bigger sheet), and any new or changed instrumented test that asserts a node is displayed or taps it. It must run when a screen got taller or a list got longer, not only when a test changed: the test that fails is often a different one (wave E made queue rows taller and `QueueGroupCollapseTest` went red on CI).
 
