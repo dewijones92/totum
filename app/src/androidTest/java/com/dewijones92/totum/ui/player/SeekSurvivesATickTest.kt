@@ -51,10 +51,13 @@ class SeekSurvivesATickTest {
         }
 
         slider().performTouchInput {
-            down(centerLeft.copy(x = width * 0.1f))
-            moveTo(centerLeft.copy(x = width * 0.8f))
+            down(centerLeft.copy(x = width * DRAG_FROM))
+            FIRST_MOVES.forEach { moveTo(centerLeft.copy(x = width * it)) }
         }
         composeTestRule.runOnIdle { state.value = playing.copy(positionMs = 10_500) }
+        composeTestRule.waitForIdle()
+        slider().performTouchInput { LAST_MOVES.forEach { moveTo(centerLeft.copy(x = width * it)) } }
+        composeTestRule.runOnIdle { state.value = playing.copy(positionMs = 11_000) }
         composeTestRule.waitForIdle()
         slider().performTouchInput { up() }
         composeTestRule.waitForIdle()
@@ -71,8 +74,8 @@ class SeekSurvivesATickTest {
         composeTestRule.setContent { TotumTheme { SeekBar(state = state.value, onSeekTo = {}) } }
 
         slider().performTouchInput {
-            down(centerLeft.copy(x = width * 0.1f))
-            moveTo(centerLeft.copy(x = width * 0.8f))
+            down(centerLeft.copy(x = width * DRAG_FROM))
+            (FIRST_MOVES + LAST_MOVES).forEach { moveTo(centerLeft.copy(x = width * it)) }
         }
         composeTestRule.runOnIdle { state.value = playing.copy(durationMs = null) }
         composeTestRule.waitForIdle()
@@ -80,5 +83,11 @@ class SeekSurvivesATickTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(formatTime(11_000)).assertExists()
+    }
+
+    private companion object {
+        const val DRAG_FROM = 0.1f
+        val FIRST_MOVES = listOf(0.2f, 0.3f, 0.4f, 0.5f)
+        val LAST_MOVES = listOf(0.6f, 0.7f, 0.8f)
     }
 }
