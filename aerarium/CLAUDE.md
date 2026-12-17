@@ -57,8 +57,11 @@ pnpm test        # vitest only
 PW_CHROMIUM_PATH=~/.cache/ms-playwright/chromium-1169/chrome-linux/chrome pnpm e2e   # Chromium 147+ cannot navigate on Dewi's WSL
 ```
 
-CI is `.github/workflows/aerarium.yml` (paths `aerarium/**` only). Totum's `ci.yml` ignores `aerarium/**`,
-so neither app's commits build, release or block the other.
+CI is `.github/workflows/aerarium.yml`: pushes to `main` touching `aerarium/**` only, and every pull request, where
+its `What changed` job skips the gate unless the PR touches Aerarium. Totum's `ci.yml` ignores `aerarium/**` on pushes
+and skips its work on an Aerarium-only PR, so neither app's commits build, release or block the other. Changes reach
+`main` by pull request (root `CLAUDE.md`, [Totum ADR 248](../docs/adr/0248-changes-reach-main-by-pull-request-with-two-required-checks-and-claude-merges-its-own-green-prs.md));
+Aerarium's gate is not one of the required checks, so watch it on the PR before merging.
 
 ## Deployment
 

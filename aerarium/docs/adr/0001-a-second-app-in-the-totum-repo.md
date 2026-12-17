@@ -2,7 +2,7 @@
 title: A second app in the Totum repo, fully separate
 status: accepted
 date: 2026-10-31
-updated: 2026-11-28
+updated: 2026-12-17
 ---
 
 # 0001 · A second app in the Totum repo
@@ -28,6 +28,11 @@ aerarium/**`. Each has its own concurrency group.
 
 - An Aerarium push never builds or releases a Totum APK, and a red Totum build never blocks Aerarium.
 - `main` has no branch protection, so there are no required checks that a path filter could leave pending.
+  (Amended 2026-12-17, [Totum ADR 248](../../../docs/adr/0248-changes-reach-main-by-pull-request-with-two-required-checks-and-claude-merges-its-own-green-prs.md):
+  changes now reach main by pull request with required checks, so neither workflow filters pull requests by path. A
+  `What changed` job, `tools/ci/changed-areas.sh`, skips each app's work when a PR does not touch it, and a skipped job
+  counts as passing. Pushes to main keep their path filters, so the split above still holds for releases, and
+  `aerarium.yml` runs on pushes to main only. Aerarium's gate is not a required check.)
 - Renovate sees both apps; Aerarium's npm updates arrive as their own PRs.
 
 ## Reconsidered 2026-11-28: it stays here

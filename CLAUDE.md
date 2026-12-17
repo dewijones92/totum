@@ -38,8 +38,9 @@ are Totum's; 5 and 7 bind both apps.
 3. **Never re-run an older `main` CI run while one is in flight**: `ci.yml` sets `concurrency: cancel-in-progress`, so it
    *cancels the current one*, and the tip run is what publishes the APK; a spuriously failed old run is proved by the newer
    commit, the tip being a superset. The release (a prerelease, promoted to Latest only if the whole run passes: ADR 202)
-   is published when the build job ("Quality gates + build", ~17-19 min) ends, so **pushes closer together than that release nothing**: leave ~20 min between pushes, or batch commits into one
-   push. Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
+   is published when the build job ("Quality gates + build", ~17-19 min) ends, so **merges to main closer together than
+   that release nothing**: leave ~20 min between merges (a merge is a push to main), or put several commits in one PR.
+   Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate** (at most 4 in flight, back-off on a 429 or a "not a bot" refusal),
    on the phone, the Pi and the CLI: "Be a polite client to YouTube" below.
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key ("Repo,
@@ -112,7 +113,7 @@ that earned it. A builder brief names the rows that apply to its task.
 | bump the Room schema or edit a migration | `docs/how-to/room-schema.md` |
 | refine, run or close a batch | `docs/how-to/batch-process.md` |
 | add a log line, a state block or a diagnostics field | `docs/how-to/logging.md` |
-| push, release, look into a cancelled CI run, touch signing | `docs/how-to/release-and-performance.md` |
+| push, open or merge a PR, release, look into a cancelled CI run, touch signing | `docs/how-to/release-and-performance.md` |
 | write or move a test | `docs/tests/_index.md` |
 | decide what to work on | `docs/spec.md`, `docs/todos/_index.md` |
 | touch `server/` or anything on the Pi | `server/README.md` (ADR 85); the crash sink is `tools/crashlog-server/` |
@@ -177,13 +178,14 @@ General (both apps):
      big batch** (Dewi, 2026-11-20): tap the Quick Settings tile **📦 Send my state**, then run `tools/state/pull-state.sh`.
   2. **Each feature ships on its own** so Dewi can try it on his phone: tests (a bug fix's test seen red first), docs and
      ADRs in the same change, preflight and `./gradlew detekt` across all modules until clean, the changed tests run, a
-     look at the changed screen on the emulator, then push and watch CI on the commit to its end. No soak per feature.
+     look at the changed screen on the emulator, then its PR (below, Build & test): watch the PR's checks, merge when
+     green, and watch main's CI on the merge to its end. No soak per feature.
   3. **The batch ends with a soak, an Opus review and Haiku sweeps in parallel** (Dewi, 2026-11-01): one or two sweeps
      check each change for consistency across every list, way in and kind of item (tap, link, notification, search,
      restore, queue, home), and one looks for use cases the batch missed; a sweep's finding is a hypothesis, so check it
      against the code first. Then the soak (below) against the release from before the batch, and a `reviewer` agent on
      the batch's commits, given the requests and the accepted decisions. Read the whole report, check each finding against
-     the code, fix what holds up with a test seen red first, and push.
+     the code, fix what holds up with a test seen red first, and land it by PR.
   4. **Then report** in the end-of-run shape (🚧 Needs you, Changed, 🔍 Found, ⚠️ Couldn't confirm), and mark the
      phone reports the batch answered as fixed, with the first release that contains each fix.
 - **Anything that asks an AI gets dry runs before it ships** (Dewi, 2026-11-01: *"anything I ask you to do with AI,
@@ -252,7 +254,9 @@ Totum only:
   process (`Politeness.gated(engine)`, `Politeness.gated(clientBuilder)`); `HomeDownloads` and `YtDlpLiveHls` require it, so
   a new Pi path to YouTube takes it as a parameter rather than building its own client or engine.
 - **Repo, signing, releases.** Remote `github.com/dewijones92/totum` (public); the laptop's clone and the Pi's are both
-  `~/code/totum`; default branch `main`, pushing to it is fine and CI must stay green (CI runs: hard stop 3). Every push to
+  `~/code/totum`; default branch `main`, which changes reach **only by pull request** (ADR 248: the ruleset in
+  `.github/rulesets/main.json`, required checks `Quality gates + build` and `pr-quality`, no approval needed, no force
+  push), and CI must stay green (CI runs: hard stop 3). Every push to
   main publishes a signed APK to its **own** release, tagged `v0.1.<run number>` to match `versionName`, as a
   **prerelease** (canary: the Pixel 4a's Obtainium takes prereleases); the `promote` job makes it the repo's "Latest
   release" (stable: the Pixel 7's Obtainium, prereleases off) only when every job in its run, the emulator tests
@@ -330,9 +334,17 @@ python3 tools/ci/preflight.py    # what the Gradle gate CANNOT see — run befor
 
 **Quick checks locally, the rest in CI** (Dewi, 2026-11-04: *"quick checks locally, then the rest in the CI"*). Before a
 push run only preflight, `./gradlew detekt` until clean, and the tests you wrote or changed (a bug fix's test seen red
-first); then push and **watch CI on that commit to its end** (every workflow it triggers, not just the release), fixing a
+first); then push the branch and **watch CI to its end** (every workflow it triggers, not just the release), fixing a
 red run with the very next push. Kept local because CI cannot do them: the soak (real YouTube, signed in, home network)
 and looking at a changed screen.
+
+**Every change goes by pull request** (ADR 248). A branch per feature (`fix/…`, `feat/…`, `chore/…`), a PR whose title
+is a Conventional Commit (it becomes the merge commit's subject and a release-notes line) and whose description fills
+the template; watch the PR's checks (`gh pr checks --watch`) and merge your own PR when the required checks are green,
+no approval needed: `gh pr merge --merge --delete-branch` by default, which keeps a builder's small commits for
+`git bisect`, or `--squash` when the commits are noise. Resolve every review thread first. Then watch main's CI on the
+merge and the release, as before, and keep merges ~20 min apart (hard stop 3). The emulator job is not required: a red
+one does not block the merge but still keeps that build off Latest (ADR 202).
 
 - **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches
   what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does
