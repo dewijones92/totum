@@ -25,7 +25,7 @@ RULESET = {
 WORKFLOWS = {
     "ci.yml": {
         True: {"push": {"branches": ["main"], "paths-ignore": ["aerarium/**"]}, "pull_request": None},
-        "jobs": {"changes": {"name": "What changed"}, "build": {"name": "Quality gates + build"}},
+        "jobs": {"changes": {"name": "What changed (Totum)"}, "build": {"name": "Quality gates + build"}},
     },
     "pr-quality.yml": {
         True: {"pull_request": {"types": ["opened", "edited", "synchronize", "reopened"]}},
