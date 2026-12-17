@@ -206,8 +206,9 @@ it). The seek bar's detail says whether it was a tap or a drag (`seekGesture`: a
 most a hundredth of the length after the first touch is a tap), where the first touch landed and how far that was from the
 thumb, how far and how long it moved, and whether the bar was over the video or under the artwork, the video controls were
 shown, the player was full screen and the phone was in landscape. A `controlsShown=false` on a seek-bar line means the
-bar was touched while its controls were fading out (see Found in the change: `AnimatedVisibility` keeps them touchable
-until the fade ends). The digest's own `chapter tapped` and `answer moment tapped` lines and the transcript's
+bar was still being dragged when its controls began to hide: since [ADR 249](../adr/0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md)
+a touch that starts during the fade-out never reaches the bar (it shows the controls again, logged under `[player]`),
+so any other `controlsShown=false` line means that gate let a touch through. The digest's own `chapter tapped` and `answer moment tapped` lines and the transcript's
 `line tapped` moved into the seam's detail. Not through the seam: a moment opened from a notification or the Moments list
 (`MomentActions.play`, which logs its own line with where it came from) and the restart-to-0 of Previous
 (`PlaybackQueue`); both still get the `the app seeks to` line with its calling frame.

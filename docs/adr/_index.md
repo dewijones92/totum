@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Architecture decision records
@@ -254,3 +254,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 242 | [A show is its cleaned title, not a folder name, and a later season never makes a second show](0242-a-show-is-its-cleaned-title-not-a-folder-name-and-a-later-season-never-makes-a-second-show.md) | Accepted |
 | 244 | [A video search says where it searches from, a picked or shared file is a phone file, playlists take any of them and a phone file can be copied to the Pi](0244-a-search-says-where-it-searches-from-a-picked-file-is-a-phone-file-and-a-phone-file-can-be-copied-to-the-pi.md) | Accepted |
 | 243 | [Queue placement: put the playing item after a row, Play next moves what is queued, a row tap that plays a run asks, and a device's queue opens on what is playing](0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md) | Accepted |
+| 249 | [A tap while the video controls fade out shows them, and never reaches a control](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) | Accepted |

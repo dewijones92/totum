@@ -3,7 +3,7 @@ title: Quality and speed as an on-video overlay
 kind: feature
 status: shipped
 area: ui
-updated: 2026-11-06
+updated: 2026-12-17
 ---
 
 # Quality and speed live on the video
@@ -58,6 +58,16 @@ Played a YouTube video, opened the overlay, and drove it through `uiautomator`:
 Worth knowing for future device checks: the overlay auto-hides a few seconds into playback,
 and each tap on the video *toggles* it, so a `screencap` taken after a `sleep` usually
 catches an empty frame. Dump immediately after the tap, with no sleep, or pause first.
+
+**A tap while the overlay fades out shows it, and never reaches a control** (2026-12-17,
+[ADR 249](../adr/0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md)).
+`AnimatedVisibility` keeps the overlay composed, and so touchable, until its fade ends, so a tap meant to bring the
+controls back could land on the seek bar (a seek to wherever it touched; report 20261213T181955 is the likely case) or
+a button. `Modifier.noInputWhileHiding` (`ui/player/FadingControlsInput.kt`) on the overlay's root swallows any gesture
+that starts while the controls are hiding: a tap shows them again through the stage's own toggle, a drag does nothing,
+and each is logged under `[player]` with a running count. A touch that starts while they are shown, fading in
+included, goes to them as before. The cost: a full-screen brightness or volume drag that starts during the fade-out
+is swallowed too.
 
 ## Brightness / volume slide gestures (2026-07-27)
 
