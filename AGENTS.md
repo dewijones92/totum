@@ -1,7 +1,7 @@
 ---
 title: Totum — agent entry point
 kind: index
-updated: 2026-11-28
+updated: 2026-12-17
 ---
 
 # AGENTS.md
@@ -44,3 +44,12 @@ are updated in the same pass:
 Every doc carries YAML frontmatter (`status`, `updated`, …). Bump `updated` when
 you touch a doc. This mirrors the DRY law: a fact lives in one place, and that
 place is kept true.
+
+## Landing a change
+
+Changes reach `main` only by pull request: a branch, a PR with a Conventional Commit
+title and the template filled in, the required checks (`Quality gates + build`,
+`pr-quality`, Aerarium's `Gate (privacy, lint, types, unit, e2e)`) green, then merge.
+The steps are in
+[`docs/how-to/release-and-performance.md`](docs/how-to/release-and-performance.md)
+and the why in [ADR 248](docs/adr/0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md).
