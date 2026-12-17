@@ -7,9 +7,6 @@ on:
       - "aerarium/**"
       - ".github/workflows/aerarium.yml"
   pull_request:
-    paths-ignore:
-      - "aerarium/**"
-      - ".github/workflows/aerarium.yml"
   # A hand-startable run, because a push event is not guaranteed to produce one.
   #
   # GitHub Actions had a major outage on 2026-08-06 (15:22 UTC). Five pushes to main landed during
@@ -30,8 +27,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      totum: ${{ steps.areas.outputs.totum }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci
+
+      - name: Decide which checks this change needs
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/ci/changed-areas.sh --pr "$PR" >> "$GITHUB_OUTPUT"
+
   verify-sponsorblock:
     name: SponsorBlock removal (offline)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -44,6 +64,8 @@ jobs:
 
   verify-mock-youtube:
     name: Mock YouTube replay (offline)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -68,6 +90,8 @@ jobs:
   # becoming the stable Latest (the promote job, ADR 202).
   instrumented:
     name: Instrumented tests (emulator)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -158,6 +182,8 @@ jobs:
 
   build:
     name: Quality gates + build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # rolling 'latest' release
@@ -359,7 +385,7 @@ jobs:
 
   promote:
     name: Promote to Latest (stable channel)
-    needs: [verify-sponsorblock, verify-mock-youtube, instrumented, build]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, instrumented, build]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:
