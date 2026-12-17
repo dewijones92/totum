@@ -13,6 +13,7 @@ import com.dewijones92.totum.data.targets.PhoneFiles
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.SleepKind
+import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
@@ -22,6 +23,7 @@ import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetPlays
 import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
+import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TargetsAnswer
@@ -150,6 +152,8 @@ class TargetsRepositoryTest {
         }
 
         override fun signInAgain() = "SIGN IN AGAIN"
+
+        override fun switchOffNotChanged(label: String) = "SWITCH OFF NOT CHANGED on $label"
     }
 
     init {
@@ -1402,6 +1406,23 @@ class TargetsRepositoryTest {
             0,
             api.controlled.last().second.sleep!!.fadeSeconds
         )
+    }
+
+    @Test
+    fun `a switch-off change goes to the Pi as the sleep timer it was asked for, unchanged`() = runTest {
+        val ask = TargetSleepAsk(SleepKind.AFTER_TIME, 600, 20, switchOff = true, onlySwitchOff = true)
+
+        repository.changeSleepSwitchOff("lg-tv", SwitchOffTick.UpdateTimer(ask, "a countdown is armed"))
+
+        assertEquals(listOf("lg-tv" to TargetControl(TargetAction.SLEEP, sleep = ask)), api.controlled)
+    }
+
+    @Test
+    fun `a switch-off the phone could not change sends nothing and the strip says why`() = runTest {
+        repository.switchOffNotChanged("lg-tv", SwitchOffTick.CannotNameItems("cannot name 5 item(s)"))
+
+        assertEquals(emptyList<Pair<String, TargetControl>>(), api.controlled)
+        assertEquals("SWITCH OFF NOT CHANGED on lg-tv", repository.problem.value)
     }
 
     @Test

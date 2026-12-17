@@ -21,6 +21,7 @@ import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.RestoredTargets
 import com.dewijones92.totum.data.targets.SleepKind
+import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
@@ -697,13 +698,27 @@ class TargetsRepository(
 
     override fun cancelSleep(id: String) = sleep(id, TargetSleepAsk(SleepKind.OFF))
 
+    override fun changeSleepSwitchOff(id: String, update: SwitchOffTick.UpdateTimer) = sleep(id, update.ask)
+
+    override fun switchOffNotChanged(id: String, refusal: SwitchOffTick.CannotNameItems) {
+        val label = targetOf(id)?.label ?: id
+        val line = words?.switchOffNotChanged(label) ?: SWITCH_OFF_NOT_CHANGED
+        Diag.warn(
+            "targets",
+            "$id: the switch off was not changed on the Pi and not saved on this phone: ${refusal.why}; " +
+                "the user is told \"$line\"",
+        )
+        trouble.value = line
+        troubleFromRead = false
+    }
+
     fun fadeSeconds(): Int = sleepFade().inWholeSeconds.toInt()
 
     private fun sleep(id: String, ask: TargetSleepAsk) {
         Diag.log(
             "targets",
             "$id: sleep timer ${ask.kind} seconds=${ask.seconds} fade=${ask.fadeSeconds}s items=${ask.itemIds.size} " +
-                "switchOff=${ask.switchOff} chosen on the phone, sent to the Pi",
+                "switchOff=${ask.switchOff} onlySwitchOff=${ask.onlySwitchOff} chosen on the phone, sent to the Pi",
         )
         act(id, TargetControl(TargetAction.SLEEP, sleep = ask))
     }
@@ -836,6 +851,9 @@ class TargetsRepository(
         const val START_WATCH_MISSES = 3
         const val LOGGED_IDS = 6
         const val SIGN_IN_AGAIN = "🔑 Sign in to the home server again"
+        const val SWITCH_OFF_NOT_CHANGED =
+            "⚠️ The switch off wasn't changed: this phone can't name the items the timer counts yet. " +
+                "The timer stands as it was"
         const val STOPPED_ANSWERING = "the home server stopped answering while it started"
         const val HEX = 16
         const val NANOS_PER_MILLI = 1_000_000L

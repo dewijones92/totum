@@ -39,6 +39,7 @@ import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
+import com.dewijones92.totum.data.targets.switchOffBox
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.targets.InMemoryTargetColours
 import com.dewijones92.totum.targets.TargetsRepository
@@ -110,7 +111,7 @@ class RemoteQueueTest {
     private fun showStrip(state: TargetState): Pi = render(state) {
         val shown = repo.targets.collectAsStateWithLifecycle().value.firstOrNull { it.target.id == "lg-tv" }
             ?: return@render
-        TargetStrip(repo, shown, Color.Blue, switchOff = false, onSwitchOff = {})
+        TargetStrip(repo, shown, Color.Blue, switchOff = switchOffBox(shown.sleep, saved = false), onSwitchOff = {})
     }
 
     private fun render(state: TargetState, content: @Composable () -> Unit): Pi {

@@ -17,6 +17,8 @@ interface TargetWords {
     ): String
 
     fun signInAgain(): String
+
+    fun switchOffNotChanged(label: String): String
 }
 
 internal class ContextTargetWords(private val context: Context) : TargetWords {
@@ -60,4 +62,7 @@ internal class ContextTargetWords(private val context: Context) : TargetWords {
     }
 
     override fun signInAgain(): String = context.getString(R.string.target_sign_in_again)
+
+    override fun switchOffNotChanged(label: String): String =
+        context.getString(R.string.target_switch_off_not_changed, label)
 }

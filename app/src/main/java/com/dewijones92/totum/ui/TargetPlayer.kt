@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,7 +70,6 @@ import com.dewijones92.totum.ui.player.WatchViewModel.CommentsState
 import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
 import com.dewijones92.totum.ui.player.endOfGroupSleep
 import com.dewijones92.totum.ui.queue.SelectedRemote
-import com.dewijones92.totum.ui.queue.TargetStrip
 import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,8 +99,8 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val id = live.target.id
     val latest = rememberUpdatedState(live)
     val colour = rememberUpdatedState(remote.colour)
-    val switchOff = rememberSaveable(id) { mutableStateOf(false) }
-    val switchesOff = switchOff.value && live.canSwitchOff
+    val switchOff = rememberSwitchOffBox(container.appPreferences, live)
+    val switchesOff = switchOff.box.value.checked && live.canSwitchOff
     val playable = live.current?.toQueueEntry()?.item
     val face = playable?.item?.face()
     val mapped = face?.let { live.toPlaybackState(it) }
@@ -130,21 +128,7 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val modes = remember(id) { MutableStateFlow<List<ActiveMode>>(emptyList()) }
     val modeList = activeModesOf(ModeInputs(repeat = live.repeat, sleepTimer = sleepTimer.value != SleepTimerState.Off))
     SideEffect { modes.value = modeList }
-    val strip = remember(targets, id) {
-        val render: @Composable (Modifier, @Composable () -> Unit) -> Unit = { modifier, menu ->
-            val now = latest.value
-            TargetStrip(
-                targets = targets,
-                state = now,
-                colour = colour.value,
-                switchOff = switchOff.value,
-                onSwitchOff = { switchOff.value = it },
-                modifier = modifier,
-                actions = menu,
-            )
-        }
-        render
-    }
+    val strip = rememberTargetStrip(container, latest, colour, switchOff)
     LaunchedEffect(id, mapped == null) {
         Diag.log(
             "targets",

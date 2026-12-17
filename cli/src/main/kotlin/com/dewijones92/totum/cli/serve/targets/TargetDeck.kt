@@ -657,6 +657,10 @@ internal class TargetDeck(
     )
 
     private suspend fun armSleep(ask: TargetSleepAsk) {
+        if (ask.onlySwitchOff) {
+            sleep.switchOffWhenItEnds(ask.switchOff)
+            return
+        }
         when (ask.kind) {
             SleepKind.OFF -> sleep.release("cancelled from the phone")
             SleepKind.AFTER_TIME -> if (ask.seconds > 0) {
