@@ -24,8 +24,6 @@ import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.targets.SwitchOffChoice
 import com.dewijones92.totum.ui.queue.TargetStrip
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 internal class SwitchOffBoxState(
     val box: State<SwitchOffBox>,
@@ -47,10 +45,8 @@ internal class SwitchOffBoxState(
 @Composable
 internal fun rememberSwitchOffBox(preferences: AppPreferences, live: TargetState): SwitchOffBoxState {
     val id = live.target.id
-    val savedFlow = remember(preferences, id) {
-        preferences.settings.map { id in it.switchOffTargets }.distinctUntilChanged()
-    }
-    val saved by savedFlow.collectAsStateWithLifecycle(id in preferences.settings.value.switchOffTargets)
+    val settings by preferences.settings.collectAsStateWithLifecycle()
+    val saved = id in settings.switchOffTargets
     val pending = remember(id) { mutableStateOf<PendingSwitchOff?>(null) }
     val wake = remember(id) { mutableLongStateOf(0L) }
     LaunchedEffect(pending.value) {
