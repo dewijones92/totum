@@ -9,7 +9,7 @@ updated: 2026-12-12
 
 - Status: Accepted
 - Date: 2026-12-12 (wave F, pack F7; the number is the pack's working number and the orchestrator renumbers if it clashes)
-- Extends: [ADR 237](0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md) (the `FetchWindow` flow), [ADR 31](0031-downloads-suggest-groups-to-delete.md) (the clean-up groups), [ADR 75](0075-every-delete-goes-through-lockingdownloadmanager.md) (every delete goes through `LockingDownloadManager`), [ADR 238](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md) (the background lane)
+- Extends: [ADR 237](0237-automatic-downloads-start-when-fetching-becomes-allowed-a-podcast-date-reads-in-any-common-shape-and-a-target-says-when-it-cannot-reach-its-source.md) (the `FetchWindow` flow), [ADR 31](0031-downloads-suggest-groups-to-delete.md) (the clean-up groups), [ADR 75](0075-a-locked-download-is-kept-until-unlocked.md) (every delete goes through `LockingDownloadManager`), [ADR 238](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md) (the background lane)
 
 Three decisions Dewi made on 2026-12-12 after the 11 Dec 2026 ideas pass, each answered "Yes to all". The rest of each section (the
 numbers, the shape, the choices the decision left open) is the builder's call, recorded so it can be changed.
