@@ -339,6 +339,7 @@ internal class TargetDeck(
         val lookingUp = placedOnTheItemBeingLookedUp(request)
         val currentEnded = ended && !lookingUp
         val hasCurrentItem = queue.current != null || pending != null
+        forgetSeekAsked("a queue was sent to it")
         queue = if (request.mode == QueueMode.REPLACE) {
             QueueSnapshot(wanted.map { QueueEntry(it, group) })
         } else {
@@ -478,6 +479,7 @@ internal class TargetDeck(
                 Diag.warn("targets", "dewidebug ${target.id}: the player could not be stopped after that", it)
             }
             loadingPlace.clear("the start of item $failedAt threw")
+            forgetSeekAsked("the start of item $failedAt threw")
             playing = false
         }
     }
@@ -1009,6 +1011,7 @@ internal class TargetDeck(
                     "[playing=$playing place=${placeMs}ms]; stopping the player and linking again",
             )
             loadingPlace.clear("the link it held is gone")
+            forgetSeekAsked("the link it held is gone")
             player.stop()
             playing = false
             destination = null
@@ -1264,6 +1267,16 @@ internal class TargetDeck(
         }
     }
 
+    private fun forgetSeekAsked(why: String) {
+        val asked = lastSeekAskedMs ?: return
+        lastSeekAskedMs = null
+        Diag.log(
+            "targets",
+            "dewidebug ${target.id}: the seek to ${asked}ms is no longer the last one asked ($why), so a late " +
+                "refusal of it leaves the place alone",
+        )
+    }
+
     suspend fun seekRefused(positionMs: Long, why: String): Unit = lock.withLock {
         if (positionMs != lastSeekAskedMs) {
             Diag.log(
@@ -1315,6 +1328,7 @@ internal class TargetDeck(
             target.kind,
         )
         loadingPlace.clear("connection lost: $reason")
+        forgetSeekAsked("connection lost: $reason")
         player.stop()
         destination = null
         sleep.release("connection lost: $reason")
@@ -1538,6 +1552,7 @@ internal class TargetDeck(
             val startAtMs = startPoint.ms
             placeMs = startAtMs
             forgetPlayerRead("a load from ${startAtMs}ms")
+            forgetSeekAsked("a load from ${startAtMs}ms")
             val playBegan = clock()
             player.play(
                 PlayRequest(
@@ -1677,6 +1692,7 @@ internal class TargetDeck(
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = 0
         loadingPlace.clear("playback stopped: $why")
+        forgetSeekAsked("playback stopped: $why")
         player.stop()
         playing = false
         sleep.release("playback stopped: $why")

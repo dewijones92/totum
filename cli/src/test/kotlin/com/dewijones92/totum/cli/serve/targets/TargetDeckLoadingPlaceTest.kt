@@ -214,6 +214,28 @@ class TargetDeckLoadingPlaceTest {
         assertEquals("still loading towards the newer seek", 1_061_450L, refused.placeAtTheEnd)
     }
 
+    private fun lateRefusalAfter(reload: Boolean): Long? = runBlocking {
+        val player = SlowStartPlayer().apply { unstartedMs = null }
+        val deck = deck(player, Files.createTempDirectory("deck-loading-reload").toFile())
+        deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE))
+        deck.control(TargetControl(TargetAction.SEEK, positionMs = 1_020_285))
+        if (reload) {
+            deck.enqueue(TargetQueueRequest(listOf(film("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 300_000))
+        }
+        deck.seekRefused(1_020_285, "Failed to execute seek 1020.285.")
+        player.receiverRunsAt(15_779)
+        deck.state().positionMs
+    }
+
+    @Test
+    fun `a late refusal of a seek asked before a reload leaves the new load's place`() {
+        val notReloaded = lateRefusalAfter(reload = false)
+        val reloaded = lateRefusalAfter(reload = true)
+
+        assertEquals("control: with no reload the refusal lets the receiver's place stand", 15_779L, notReloaded)
+        assertEquals("the reload's place holds until the receiver reaches it", 300_000L, reloaded)
+    }
+
     @Test
     fun `a receiver that never starts is believed again after two minutes of playing`() = runBlocking {
         val deck = deck()
