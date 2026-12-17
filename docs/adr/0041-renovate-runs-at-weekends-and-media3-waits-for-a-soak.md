@@ -2,7 +2,7 @@
 title: Renovate runs at weekends, merges only its own green PRs, and Media3 waits for a soak
 kind: adr
 status: accepted
-updated: 2026-10-28
+updated: 2026-12-17
 ---
 
 # 41. Renovate runs at weekends, merges only its own green PRs, and Media3 waits for a soak
@@ -25,7 +25,9 @@ Dewi's phone.
 
 - `schedule: every weekend`, so a run cannot miss the window, and dependency builds land at most once a week.
 - `platformAutomerge: false`: Renovate merges a PR itself, after its checks pass. GitHub's own auto-merge
-  would not wait for CI on an unprotected branch.
+  would not wait for CI on an unprotected branch. (Amended 2026-12-17, [ADR 248](0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md):
+  main now has required checks, so GitHub's auto-merge would wait, but only for those three; Renovate's own merge
+  still waits for every check, the emulator job included, so it stays off.)
 - **Media3 is its own group, never auto-merged, labelled `needs-soak`**: it is the playback engine, and a
   playback change ships only after a soak against the build before it (CLAUDE.md).
 - Kept: Kotlin + KSP, AGP, Chaquopy, FFmpeg and QuickJS are held for review; majors are never auto-merged.

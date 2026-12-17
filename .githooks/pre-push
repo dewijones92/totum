@@ -17,7 +17,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   else
     base="$remote_sha"
   fi
-  if [ -z "$base" ] || ! files="$(git diff --name-only "$base" "$local_sha" 2>/dev/null)"; then
+  if [ -z "$base" ] || ! files="$(git diff --name-only --no-renames "$base" "$local_sha" 2>/dev/null)"; then
     unknown=1
     continue
   fi
@@ -30,8 +30,9 @@ if [ "$unknown" = 1 ]; then
   totum=1
   aerarium=1
 fi
-grep -q '^aerarium/' <<<"$changed" && aerarium=1
-grep -v -e '^aerarium/' -e '^$' -e '^\.github/workflows/aerarium\.yml$' <<<"$changed" | grep -q . && totum=1
+areas="$(printf '%s' "$changed" | sh "$root/tools/ci/changed-areas.sh" --files)" || areas=$'totum=true\naerarium=true'
+grep -q '^aerarium=true$' <<<"$areas" && aerarium=1
+grep -q '^totum=true$' <<<"$areas" && totum=1
 echo "pre-push: totum checks=$totum aerarium checks=$aerarium"
 if [ "$totum" = 1 ] && [ -f "$root/tools/ci/preflight.py" ]; then
   echo "pre-push: running tools/ci/preflight.py"
