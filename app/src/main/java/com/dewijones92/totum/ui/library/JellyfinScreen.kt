@@ -33,6 +33,8 @@ import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -162,7 +164,12 @@ private fun Items(
                                 "jellyfin",
                                 "play ${item.id} (${item.title}) with ${playables.size} from \"${group.title}\""
                             )
-                            container.playbackQueue.playAll(playables, group, startAt = playable.item.id)
+                            container.playbackQueue.playFromHere(
+                                container.placementChooser,
+                                "jellyfin row",
+                                group.title,
+                                RunFromRow(playables, playable.item.id, group),
+                            )
                         }
                     },
                 )

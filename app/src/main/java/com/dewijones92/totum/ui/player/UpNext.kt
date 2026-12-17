@@ -72,6 +72,7 @@ internal fun UpNextSection(queue: QueueControls) {
                     onMoveToBottom = queue.onMoveToEdge?.takeIf { index < queue.upNext.lastIndex }
                         ?.let { move -> { move(index, false) } },
                     onPlayInstead = queue.onPlayInstead?.let { instead -> { instead(index) } },
+                    onPlayingAfterThis = queue.onPlayingAfterThis?.let { after -> { after(index) } },
                 ),
             )
         }

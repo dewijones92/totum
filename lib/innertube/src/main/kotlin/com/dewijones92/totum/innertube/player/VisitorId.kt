@@ -1,6 +1,7 @@
 package com.dewijones92.totum.innertube.player
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.innertube.browse.InnerTubeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -77,7 +78,7 @@ public class HttpVisitorIdSource(
 
     public companion object {
         public const val VISITOR_ID_URL: String = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"
-        private const val WEB_VERSION = "2.20260708.00.00"
+        private const val WEB_VERSION = InnerTubeClient.WEB_SITE_CLIENT_VERSION
         private val JSON = "application/json".toMediaType()
         private const val BODY =
             """{"context":{"client":{"clientName":"WEB","clientVersion":"$WEB_VERSION","clientScreen":"WATCH",""" +

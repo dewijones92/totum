@@ -17,7 +17,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.stars.LIKED_SOURCE
 import com.dewijones92.totum.stars.LIKED_VIDEOS_BROWSE_ID
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
@@ -85,9 +88,13 @@ class LocalPlaylistDetailViewModel(
     }
 
     /** Play from [item] to the end (the tapped item now, the rest queued as a run). */
-    fun playFrom(item: PlayableItem) {
-        val from = items.value.dropWhile { it.item.id != item.item.id }
-        queue.playAll(from, group())
+    fun playFrom(item: PlayableItem, chooser: PlacementChooser? = null) {
+        queue.playFromHere(
+            chooser,
+            "local playlist row",
+            name.value,
+            RunFromRow(items.value, item.item.id, group(), nowKeepsTheListAbove = false),
+        )
     }
 
     /** The playlist as a queue group, so its run is labelled and removable together. */

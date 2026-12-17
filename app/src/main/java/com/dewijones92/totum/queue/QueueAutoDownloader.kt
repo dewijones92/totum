@@ -104,6 +104,7 @@ class QueueAutoDownloader(
      * Wi-Fi only was switched off, until the queue next changed: nothing else re-ran the pass.
      */
     private val fetchWindow: Flow<FetchWindow?> = flowOf(null),
+    private val room: () -> DownloadRoom = { DownloadRoom(freeBytes = null) },
     /**
      * How many downloads may be in flight at once.
      *
@@ -183,8 +184,13 @@ class QueueAutoDownloader(
         Diag.log("download", "dewidebug $said")
     }
 
-    private fun refusalWords(now: FetchWindow): String =
-        if (!now.enabled) "automatic downloads are off" else "Wi-Fi only is on and the network is metered"
+    private fun refusalWords(now: FetchWindow): String = when {
+        !now.enabled -> "automatic downloads are off"
+        !now.networkAllows -> "Wi-Fi only is on and the network is metered"
+        else -> "free space is under the floor"
+    }
+
+    private fun roomNote(): String = "[${room().describe()}]"
 
     /**
      * One sweep of the queue, [maxParallel] items at a time.
@@ -223,7 +229,8 @@ class QueueAutoDownloader(
             lastAnnounced = outstanding to ordered.size
             Diag.log(
                 "download",
-                "pass over $outstanding outstanding of ${ordered.size} queued item(s), up to $lanes at a time",
+                "pass over $outstanding outstanding of ${ordered.size} queued item(s), up to $lanes at a time " +
+                    roomNote(),
             )
         }
         coroutineScope {
@@ -240,7 +247,7 @@ class QueueAutoDownloader(
             Diag.log(
                 "download",
                 "pass done: asked for ${started.get()} of ${ordered.size} queued item(s) " +
-                    "in ${(System.nanoTime() - passStartedAt) / NANOS_PER_MS}ms",
+                    "in ${(System.nanoTime() - passStartedAt) / NANOS_PER_MS}ms ${roomNote()}",
             )
         }
         val held = heldThisPass.entries.sortedByDescending { it.value }.joinToString { "\"${it.key}\" ${it.value}" }
@@ -342,13 +349,16 @@ class QueueAutoDownloader(
      * moved. The change back to allowed is logged too, so the trail says when fetching resumed.
      */
     private fun refused(): Boolean {
+        var seen: DownloadRoom? = null
         val reason = when {
             !isEnabled() -> "automatic downloads are switched off"
             !isAllowedOnThisNetwork() -> "this network is not allowed for automatic downloads"
-            else -> null
+            else -> room().also { seen = it }.takeIf { it.short }
+                ?.let { "automatic downloads are paused for space: ${it.freeText} free, needs ${it.floorText}" }
         }
         if (reason != lastRefusal) {
-            Diag.log("download", reason?.let { "not fetching: $it" } ?: "fetching is allowed again")
+            val inputs = seen?.let { " [${it.describe()}]" }.orEmpty()
+            Diag.log("download", reason?.let { "not fetching: $it$inputs" } ?: "fetching is allowed again$inputs")
             lastRefusal = reason
         }
         return reason != null

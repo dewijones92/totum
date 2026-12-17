@@ -4,7 +4,7 @@ kind: todo
 status: open
 priority: medium
 area: library
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # 📱 On this phone follow-ups
@@ -19,7 +19,13 @@ The phone serves a keyed `/p/<token>/media.<ext>` address, `TargetsRepository.qu
 fetches it; a photo is a still the deck understands (Chromecast and TV as `image/jpeg`, a browser target through `show`,
 a speaker refuses). Built and covered by JVM tests only.
 
-## 🧪 Still to prove on real devices
+## 🧪 Still to prove on real devices (added 2026-12-12, ADR 244)
+
+- **Add files, Open with and Share** (the system picker, the manifest filters, a file in a cloud or app-only folder being refused with its
+  reason, the sheet) and **Add files on a playlist page**, on the Pixel.
+- **📤 Copy to 🏠 Pi** of a real song and a real film: the strip and notification, the ✅, the room-limit refusal, and the Pi's list showing
+  the `home-file:` item; the phone's file untouched.
+- Not built: the phone row knowing the Pi has a copy, a copy landing in Jellyfin's music library, a move.
 
 - A phone video and a song on a Chromecast, a Kodi or DLNA TV, a Bluetooth speaker and a browser target, at home, with the
   phone's screen off.

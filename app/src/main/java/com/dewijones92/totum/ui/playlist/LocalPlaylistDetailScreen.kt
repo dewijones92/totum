@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.searchableText
+import com.dewijones92.totum.phonemedia.PlaylistLanding
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.BulkAction
@@ -54,6 +56,7 @@ import com.dewijones92.totum.ui.common.rememberListShape
 import com.dewijones92.totum.ui.common.rememberSelection
 import com.dewijones92.totum.ui.common.rowFacts
 import com.dewijones92.totum.ui.common.shapedBy
+import com.dewijones92.totum.ui.library.rememberAddFilesLauncher
 
 /** One local playlist: Play all, play from an item, remove items, rename/delete. */
 @Composable
@@ -90,6 +93,15 @@ fun LocalPlaylistDetailScreen(
                     FilterToggle(listFilter, items.size)
                 },
             )
+            if (!viewModel.isStarred) {
+                val landing = remember(id, name) {
+                    PlaylistLanding(name) { added -> added.forEach { container.localPlaylistStore.addItem(id, it) } }
+                }
+                val addFiles = rememberAddFilesLauncher(container, landing)
+                TextButton(onClick = addFiles, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.phone_add_files))
+                }
+            }
             PlaylistBody(
                 items.shapedBy(shape) { it.item },
                 downloadStates,
@@ -170,7 +182,7 @@ private fun PlaylistBody(
                         subtitleLines = rowFacts(media, playlistItem.pillar),
                         downloadState = downloadStates[media.id] ?: DownloadState.NotDownloaded,
                         pillar = playlistItem.pillar,
-                        onPlay = { viewModel.playFrom(playlistItem) },
+                        onPlay = { viewModel.playFrom(playlistItem, chooser) },
                         onDownload = { chooseDownload(media) },
                         onDeleteDownload = { viewModel.deleteDownload(media.id) },
                         onRemoveFromPlaylist = { viewModel.remove(media.id) },

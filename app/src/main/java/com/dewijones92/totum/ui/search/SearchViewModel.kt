@@ -10,6 +10,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.append
 import com.dewijones92.totum.data.podcast.PodcastRepository
+import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.search.HistorySlot
 import com.dewijones92.totum.data.search.SearchHistoryStore
@@ -47,7 +48,10 @@ import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.tracking
+import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.placeFromHere
 import com.dewijones92.totum.stats.UseKind
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import com.dewijones92.totum.ui.common.toMediaItem
@@ -116,6 +120,7 @@ class SearchViewModel(
     private val episodeDownloads: EpisodeDownloads? = null,
     private val operations: Operations? = null,
     private val books: BookPlayer? = null,
+    private val placementChooser: PlacementChooser? = null,
 ) : TrackedViewModel("search") {
 
     data class UiState(
@@ -575,6 +580,11 @@ class SearchViewModel(
     fun playTorrent(hit: SearchHit.Torrent) {
         val server = torrents?.server ?: return
         viewModelScope.launch {
+            val placement = if (placementChooser == null) {
+                PlayPlacement.NOW
+            } else {
+                placementChooser.pick("torrent search hit", hit.title) ?: return@launch
+            }
             playAttempt.value = PlayAttempt(resolving = hit.title)
             val (prepared, items) = prepareTracked(server, hit)
             if (items.isEmpty()) {
@@ -606,7 +616,11 @@ class SearchViewModel(
                     "${items.count { states[it.item.id]?.isPlayed == true }} watched, " +
                     "${items.count { states[it.item.id] is PlayState.InProgress }} started",
             )
-            queue.playAll(items, QueueGroup(id = prepared.hash, title = prepared.name), startAt = startAt)
+            queue.placeFromHere(
+                placement,
+                RunFromRow(items, startAt, QueueGroup(id = prepared.hash, title = prepared.name)),
+                "torrent search hit",
+            )
             playAttempt.value = PlayAttempt()
         }
     }
@@ -783,6 +797,7 @@ class SearchViewModel(
                     episodeDownloads = container.episodeDownloads,
                     operations = container.operations,
                     books = container.bookPlayer,
+                    placementChooser = container.placementChooser,
                 )
             }
         }

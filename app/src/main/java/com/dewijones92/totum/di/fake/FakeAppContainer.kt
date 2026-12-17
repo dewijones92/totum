@@ -131,6 +131,7 @@ import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.SleepTimer
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.queue.GroupDownloads
 import com.dewijones92.totum.queue.ListeningSwitcher
 import com.dewijones92.totum.queue.PlacementChooser
@@ -483,7 +484,13 @@ class FakeAppContainer(
     override val bbcSearchSource: SearchSource = SearchSource { _, _, _ -> SearchOutcome.Success(Page.empty()) }
     override val audiobookTorrentSource: SearchSource? = null
     override val bookPlayer: BookPlayer by lazy {
-        BookPlayer(podcastRepository, playbackQueue, { playbackProgressStore.observeStates().first() }, operations)
+        BookPlayer(
+            podcastRepository,
+            playbackQueue,
+            { playbackProgressStore.observeStates().first() },
+            operations,
+            placementChooser,
+        )
     }
 
     override val queueSkips: QueueSkips by lazy {
@@ -539,6 +546,9 @@ class FakeAppContainer(
     override val offlineChanges: kotlinx.coroutines.flow.Flow<Boolean> = offlineNow
 
     override fun autoDownloadAllowedNow(): Boolean = true
+
+    override val autoDownloadsPausedForRoom: kotlinx.coroutines.flow.StateFlow<DownloadRoom?> =
+        kotlinx.coroutines.flow.MutableStateFlow(null)
     override fun refreshExtractorEngine() = Unit
 
     override fun startQueueAutoDownload() = Unit

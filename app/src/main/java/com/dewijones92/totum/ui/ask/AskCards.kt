@@ -18,6 +18,8 @@ import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.PlayReason
+import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.playFromHere
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.rowFacts
 import kotlinx.coroutines.launch
@@ -47,11 +49,11 @@ private fun ItemsBody(card: AskCard, container: AppContainer, kind: ItemsKind) {
             pillar = playable.handle.pillar,
             onPlay = {
                 Diag.log("ask", "${kind.name}: play \"${playable.item.title}\" with the rest after it")
-                container.playbackQueue.playAll(
-                    items,
-                    group,
-                    startAt = playable.item.id,
-                    reason = PlayReason.Chosen(ChosenWay.ASK_CARD),
+                container.playbackQueue.playFromHere(
+                    container.placementChooser,
+                    "ask card row",
+                    card.suggestion.title,
+                    RunFromRow(items, playable.item.id, group, reason = PlayReason.Chosen(ChosenWay.ASK_CARD)),
                 )
             },
         )

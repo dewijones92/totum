@@ -52,6 +52,7 @@ internal fun QueueOfflineSummary(
     modifier: Modifier = Modifier,
 ) {
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
+    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
     val groupChoices by container.groupDownloads.choices.collectAsStateWithLifecycle()
     val cancelled by container.downloadManager.cancelledByUser.collectAsStateWithLifecycle()
     val offline by remember(container) { container.offlineChanges }.collectAsStateWithLifecycle(container.isOffline())
@@ -64,6 +65,7 @@ internal fun QueueOfflineSummary(
         ) { GroupDownloads.fetchesAutomatically(it, groupChoices, cancelled) },
         autoDownloadOff = !settings.autoDownloadQueue,
         waitingForWifi = settings.autoDownloadQueue && !container.autoDownloadAllowedNow(),
+        pausedForRoom = pausedForRoom != null,
         playable = OfflinePlayable(
             count = playable,
             offline = offline,

@@ -45,6 +45,41 @@ class FetchWindowTest {
     }
 
     @Test
+    fun `a window is closed while free space is under the floor, whatever else allows`() {
+        val allowed = FetchWindow(enabled = true, wifiOnly = true, metered = false)
+
+        assertTrue(allowed.open)
+        assertFalse(allowed.copy(roomShort = true).open)
+    }
+
+    @Test
+    fun `it says why it opened and why it closed over free space`() {
+        val short = FetchWindow(enabled = true, wifiOnly = false, metered = false, roomShort = true)
+
+        assertEquals("free space came back over the floor", short.copy(roomShort = false).whyOpenedAfter(short))
+        assertEquals("free space fell under the floor", short.whyClosedAfter(short.copy(roomShort = false)))
+        assertTrue(short.describe().contains("roomShort=true"))
+    }
+
+    @Test
+    fun `free space joins the window and only a change of its answer makes a new one`() = runTest {
+        val seen = FetchWindow.changes(
+            settings = flowOf(true to false),
+            metered = flowOf(false),
+            roomShort = flowOf(false, false, true, true, false),
+        ).toList()
+
+        assertEquals(
+            listOf(
+                FetchWindow(enabled = true, wifiOnly = false, metered = false, roomShort = false),
+                FetchWindow(enabled = true, wifiOnly = false, metered = false, roomShort = true),
+                FetchWindow(enabled = true, wifiOnly = false, metered = false, roomShort = false),
+            ),
+            seen,
+        )
+    }
+
+    @Test
     fun `a window is built from the settings and the network and repeats are dropped`() = runTest {
         val seen = FetchWindow.changes(
             settings = flowOf(true to true, true to true, true to true),

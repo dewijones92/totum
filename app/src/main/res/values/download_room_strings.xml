@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_downloads_paused_for_room">⚠️ Automatic downloads paused: %1$s free, needs %2$s</string>
+    <string name="auto_downloads_paused_for_room_detail">They start again by themselves once there is room. A download you tap still runs.</string>
+    <plurals name="queue_offline_paused_room">
+        <item quantity="one">⚠️ Paused for space: 1 item not downloaded yet</item>
+        <item quantity="other">⚠️ Paused for space: %1$d items not downloaded yet</item>
+    </plurals>
+</resources>

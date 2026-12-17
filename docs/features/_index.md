@@ -97,6 +97,7 @@ alone until they need more.
 | New-content notifications (background refresh, both pillars; per-kind and per-group switches) | notifications | shipped | [new-content-notifications.md](new-content-notifications.md) |
 | Import / export subscriptions (OPML / NewPipe / Takeout) | subscriptions | shipped | — |
 | Local cross-pillar playlists (mix podcasts + videos) | library | shipped | [../todos/local-cross-pillar-playlists.md](../todos/local-cross-pillar-playlists.md) |
+| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) | [local-playlists.md](local-playlists.md) |
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |
@@ -121,7 +122,7 @@ alone until they need more.
 | Subtitles / captions (menu on the video, cues over the picture) | playback | shipped | [subtitles.md](subtitles.md) |
 | Audio tracks: the right language by default, and a menu to change it | playback | shipped | [audio-tracks.md](audio-tracks.md) |
 | Periodic jobs: one `PeriodicJob` helper and a persisted last run ("✅ checked 2 days ago") | platform | built 2026-11-06 (ADR 129); tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run` still owed) | [periodic-jobs.md](periodic-jobs.md) |
-| The queue tidies itself weekly (played talk older than 14 days, failed downloads) | queue | built 2026-11-06 (tests written 2026-11-07) | [queue-tidy-up.md](queue-tidy-up.md) |
+| The queue tidies itself weekly (played talk older than 14 days, failed downloads, and played downloads no longer queued) | queue | built 2026-11-06 (tests written 2026-11-07); frees played downloads from 2026-12-12 (JVM tests green; not seen on a phone) | [queue-tidy-up.md](queue-tidy-up.md) |
 | Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written in part (`DriveBackupCheckTest` reads every outcome; the Settings row text and a real Drive location still owed) | [backup-checked.md](backup-checked.md) |
 | A daily mobile-data limit (video plays as sound only past it; 📶 chip) | playback | built 2026-11-06 (tests owed; counter not yet seen on a phone) | [mobile-data-budget.md](mobile-data-budget.md) |
 | Search in Settings (fuzzy, jumps to the row or opens its page) | settings | built 2026-11-06 | [settings-search.md](settings-search.md) |

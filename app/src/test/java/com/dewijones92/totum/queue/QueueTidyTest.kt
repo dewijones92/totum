@@ -1,8 +1,11 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.HomeJob
+import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -15,7 +18,14 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.downloads.home.DeletesAtHomeToo
+import com.dewijones92.totum.downloads.home.FakeHomeApi
+import com.dewijones92.totum.downloads.home.HomeDownloads
+import com.dewijones92.totum.downloads.home.HomeNotices
+import com.dewijones92.totum.downloads.home.Pacing
+import com.dewijones92.totum.downloads.home.PhoneSide
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.playback.fake.FakePlaybackController
@@ -30,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,9 +87,51 @@ class QueueTidyTest {
     private val progress = Progress()
     private val downloads = FakeDownloadManager()
     private var locked = emptySet<MediaItemId>()
-    private val undoStore = TidyUndoStore(null, { now })
+    private var clock = now
+    private val undoStore = TidyUndoStore(null, { clock })
+    private val sizes = mutableMapOf<String, Long>()
 
-    private val tidy = QueueTidy(queue, progress, downloads, { locked }, { now }, undoStore)
+    private val tidy = QueueTidy(
+        queue,
+        progress,
+        downloads,
+        { locked },
+        { now },
+        undoStore,
+        sizeOf = { path -> sizes[path] ?: DEFAULT_SIZE },
+    )
+
+    private val mb = 1024L * 1024
+    private val window = TidyUndoStore.UNDO_WINDOW_MS
+
+    private suspend fun downloaded(
+        id: String,
+        megabytes: Long = 10,
+        kind: MediaContentKind = MediaContentKind.STANDARD,
+    ) {
+        sizes["/fake/$id.media"] = megabytes * mb
+        downloads.download(episode(id, kind))
+    }
+
+    private suspend fun downloadedIds() = downloads.observeDownloaded().first().map { it.item.id.value }.sorted()
+
+    private fun said(only: String? = "tidy", block: () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        val previous = com.dewijones92.totum.common.Diag.sink
+        com.dewijones92.totum.common.Diag.sink = com.dewijones92.totum.common.Diag.Sink { _, tag, message, _ ->
+            if (only == null || tag == only) lines += "[$tag] $message"
+        }
+        try {
+            block()
+        } finally {
+            com.dewijones92.totum.common.Diag.sink = previous
+        }
+        return lines
+    }
+
+    private companion object {
+        const val DEFAULT_SIZE = 1_000L
+    }
 
     private fun episode(id: String, kind: MediaContentKind = MediaContentKind.STANDARD) = PlayableItem(
         MediaItem(
@@ -199,7 +252,7 @@ class QueueTidyTest {
         advanceUntilIdle()
         assertEquals(listOf("a", "c", "e"), ids())
 
-        val back = tidy.undo("test")
+        val back = tidy.undo("test").restored
         advanceUntilIdle()
 
         assertEquals(2, back)
@@ -213,9 +266,9 @@ class QueueTidyTest {
         tidy.tidy(14, "test")
         advanceUntilIdle()
 
-        assertEquals(1, tidy.undo("first"))
+        assertEquals(1, tidy.undo("first").restored)
         advanceUntilIdle()
-        assertEquals(0, tidy.undo("second"))
+        assertEquals(0, tidy.undo("second").restored)
         assertEquals(listOf("a", "b"), ids())
     }
 
@@ -243,7 +296,7 @@ class QueueTidyTest {
 
         tidy.tidy(14, "second")
 
-        assertEquals(1, tidy.undo("test"))
+        assertEquals(1, tidy.undo("test").restored)
     }
 
     @Test
@@ -255,8 +308,215 @@ class QueueTidyTest {
 
         tidy.forgetUndo("swiped away")
 
-        assertEquals(0, tidy.undo("test"))
+        assertEquals(0, tidy.undo("test").restored)
         assertEquals(listOf("b"), ids())
+    }
+
+    @Test
+    fun `the download of a played item that left the queue is freed only after the undo window`() =
+        runTest(dispatcher) {
+            queued("old", "keep")
+            progress.played("old", daysAgo = 30, now, day)
+            downloaded("old", megabytes = 40)
+            downloaded("keep", megabytes = 5)
+
+            val result = tidy.tidy(14, "test")
+            advanceUntilIdle()
+
+            assertEquals(1, result.downloadsToFree)
+            assertEquals(40 * mb, result.bytesToFree)
+            assertTrue(result.movedAnything)
+            assertEquals(listOf("keep", "old"), downloadedIds())
+
+            clock += window - 1
+            assertEquals(0, tidy.commitFrees("too early"))
+            assertEquals(listOf("keep", "old"), downloadedIds())
+
+            clock += 1
+            assertEquals(1, tidy.commitFrees("window over"))
+            assertEquals(listOf("keep"), downloadedIds())
+            assertEquals(0, tidy.commitFrees("again"))
+        }
+
+    @Test
+    fun `a played download that is not in the queue at all is freed too, with nothing leaving the queue`() =
+        runTest(dispatcher) {
+            progress.played("gone", daysAgo = 90, now, day)
+            downloaded("gone", megabytes = 25)
+            downloaded("unplayed", megabytes = 25)
+
+            val result = tidy.tidy(14, "test")
+
+            assertEquals(QueueTidy.Result(0, 0, downloadsToFree = 1, bytesToFree = 25 * mb), result)
+            clock += window
+            assertEquals(1, tidy.commitFrees("window over"))
+            assertEquals(listOf("unplayed"), downloadedIds())
+        }
+
+    @Test
+    fun `a locked, music, playing-group, queued or unplayed download survives the tidy`() = runTest(dispatcher) {
+        val peep = QueueGroup("peep", "Peep Show")
+        queued("a", "b", group = peep)
+        queued("queuedPlayed")
+        queue.jumpTo(0)
+        advanceUntilIdle()
+        listOf("a", "b", "locked", "song", "victim").forEach { progress.played(it, 60, now, day) }
+        progress.played("queuedPlayed", daysAgo = 1, now, day)
+        locked = setOf(MediaItemId("locked"))
+        listOf("a", "b", "queuedPlayed", "locked", "unplayed", "victim").forEach { downloaded(it) }
+        downloaded("song", kind = MediaContentKind.MUSIC)
+
+        val result = tidy.tidy(14, "test")
+        advanceUntilIdle()
+        clock += window
+        tidy.commitFrees("window over")
+
+        assertEquals(1, result.downloadsToFree)
+        assertEquals(listOf("a", "b", "locked", "queuedPlayed", "song", "unplayed"), downloadedIds())
+    }
+
+    @Test
+    fun `undo puts the items back and keeps their downloads`() = runTest(dispatcher) {
+        queued("a", "b")
+        progress.played("a", daysAgo = 30, now, day)
+        downloaded("a")
+        progress.played("gone", daysAgo = 30, now, day)
+        downloaded("gone")
+        tidy.tidy(14, "test")
+        advanceUntilIdle()
+
+        val undone = tidy.undo("test")
+        advanceUntilIdle()
+        clock += window
+
+        assertEquals(QueueTidy.Undone(restored = 1, kept = 2), undone)
+        assertEquals(listOf("a", "b"), ids())
+        assertEquals(0, tidy.commitFrees("window over"))
+        assertEquals(listOf("a", "gone"), downloadedIds())
+    }
+
+    @Test
+    fun `swiping the notification away stops the undo but the downloads are still freed when due`() =
+        runTest(dispatcher) {
+            queued("a")
+            progress.played("a", daysAgo = 30, now, day)
+            downloaded("a")
+            tidy.tidy(14, "test")
+            advanceUntilIdle()
+
+            tidy.forgetUndo("swiped")
+            clock += window
+
+            assertEquals(QueueTidy.Undone(0, 0), tidy.undo("late"))
+            assertEquals(1, tidy.commitFrees("window over"))
+            assertEquals(emptyList<String>(), downloadedIds())
+        }
+
+    @Test
+    fun `what changed during the window is judged again before anything is deleted`() = runTest(dispatcher) {
+        queued("old")
+        listOf("requeued", "nowLocked", "playedAgain", "stillFree").forEach {
+            progress.played(it, daysAgo = 30, now, day)
+            downloaded(it)
+        }
+        progress.played("old", daysAgo = 30, now, day)
+        downloaded("old")
+        tidy.tidy(14, "test")
+        advanceUntilIdle()
+
+        queue.enqueue(episode("requeued"))
+        advanceUntilIdle()
+        locked = setOf(MediaItemId("nowLocked"))
+        progress.states.value += MediaItemId("playedAgain") to PlayState.Unplayed
+        clock += window
+
+        assertEquals(2, tidy.commitFrees("window over"))
+        assertEquals(listOf("nowLocked", "playedAgain", "requeued"), downloadedIds())
+    }
+
+    @Test
+    fun `every freed download is logged with its id, size and reason, and the total`() = runTest(dispatcher) {
+        progress.played("one", daysAgo = 30, now, day)
+        progress.played("two", daysAgo = 30, now, day)
+        downloaded("one", megabytes = 10)
+        downloaded("two", megabytes = 30)
+        tidy.tidy(14, "test")
+        clock += window
+
+        val lines = said { kotlinx.coroutines.runBlocking { tidy.commitFrees("window over") } }
+
+        val one = lines.single { "one" in it && "frees" in it }
+        assertTrue(one, "10 MB" in one && "played and no longer in the queue" in one)
+        val total = lines.single { "freed" in it && "total" in it }
+        assertTrue(total, "2 download(s)" in total && "40 MB" in total)
+    }
+
+    private class QuietNotices : HomeNotices {
+        override fun started(title: String) = Unit
+        override fun ready(title: String) = Unit
+        override fun refused(title: String, why: String) = Unit
+        override fun problem(key: String, text: String) = Unit
+        override fun noRoomOnPhone(title: String, needsBytes: Long, hasBytes: Long) = Unit
+    }
+
+    private fun TestScope.homeWith(api: FakeHomeApi) = HomeDownloads(
+        api,
+        PhoneSide({ null }, { emptyList() }, { false }),
+        downloads,
+        Operations(),
+        QuietNotices(),
+        backgroundScope,
+        Pacing(pollMs = 1_000, idleMs = 600_000),
+    )
+
+    private suspend fun TestScope.listedAtHome(api: FakeHomeApi, home: HomeDownloads, id: String) {
+        api.listed = listOf(
+            HomeJob(id, episode(id).toBackup(), HomeJobState.DONE, audioOnly = false, bytes = 5, totalBytes = 10),
+        )
+        home.refresh("test")
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a delete by hand cancels the copy at home too, which is what a tidy free must not do`() =
+        runTest(dispatcher) {
+            val api = FakeHomeApi()
+            val home = homeWith(api)
+            downloaded("gone")
+            listedAtHome(api, home, "gone")
+
+            DeletesAtHomeToo(downloads) { home }.delete(MediaItemId("gone"))
+            testScheduler.runCurrent()
+
+            assertEquals(listOf("gone"), api.cancelled)
+        }
+
+    @Test
+    fun `a tidy free deletes the phone's copy and leaves the copy at home`() = runTest(dispatcher) {
+        val api = FakeHomeApi()
+        val home = homeWith(api)
+        val tidyWithHome = QueueTidy(
+            queue,
+            progress,
+            DeletesAtHomeToo(downloads) { home },
+            { locked },
+            { now },
+            undoStore,
+            sizeOf = { path -> sizes[path] ?: DEFAULT_SIZE },
+        )
+        progress.played("gone", daysAgo = 90, now, day)
+        downloaded("gone")
+        listedAtHome(api, home, "gone")
+        tidyWithHome.tidy(14, "test")
+        clock += window
+
+        val lines = said { kotlinx.coroutines.runBlocking { tidyWithHome.commitFrees("window over") } }
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<String>(), downloadedIds())
+        assertEquals("the Pi's copy is how other devices play it", emptyList<String>(), api.cancelled)
+        val freed = lines.single { "frees gone" in it }
+        assertTrue(freed, "home=kept" in freed)
     }
 
     private fun entry(id: String, group: QueueGroup? = null, kind: MediaContentKind = MediaContentKind.STANDARD) =

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.search
 
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import kotlinx.coroutines.test.runTest
@@ -59,6 +60,39 @@ class FallbackSearchSourceTest {
         ).search(query, 10, after = null)
 
         assertEquals(listOf("from-fallback"), titles(outcome))
+    }
+
+    @Test
+    fun `a fallback after a failure says why in the log`() = runTest {
+        Breadcrumbs.clear()
+
+        FallbackSearchSource(source(SearchOutcome.Failure("HTTP 429")), source(found("x")))
+            .search(query, 10, after = null)
+
+        val line = Breadcrumbs.snapshot().last { it.tag == "search" }.message
+        assertTrue(line, "fell back to the yt-dlp search" in line)
+        assertTrue(line, "the first search failed (HTTP 429)" in line)
+        assertTrue(line, "fallbackResults=1" in line)
+    }
+
+    @Test
+    fun `a fallback after an empty page says it found nothing`() = runTest {
+        Breadcrumbs.clear()
+
+        FallbackSearchSource(source(SearchOutcome.Success(Page.empty())), source(found("x")))
+            .search(query, 10, after = null)
+
+        val line = Breadcrumbs.snapshot().last { it.tag == "search" }.message
+        assertTrue(line, "the first search found nothing" in line)
+    }
+
+    @Test
+    fun `no fallback means no fallback line`() = runTest {
+        Breadcrumbs.clear()
+
+        FallbackSearchSource(source(found("x")), source(found("y"))).search(query, 10, after = null)
+
+        assertTrue(Breadcrumbs.snapshot().none { it.tag == "search" })
     }
 
     @Test

@@ -1,14 +1,6 @@
 package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,10 +8,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -27,6 +16,7 @@ import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.polite.Politeness
+import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.ui.queue.PlayOnRow
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.reach
@@ -58,21 +48,22 @@ fun PoliteBanner(politeness: Politeness, signedIn: Boolean, padStatusBar: Boolea
             stringResource(R.string.polite_bot_signed_out_detail)
         else -> return
     }
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = modifier.fillMaxWidth().testTag(POLITE_BANNER_TAG),
-    ) {
-        Column(
-            Modifier
-                .then(if (padStatusBar) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(detail, style = MaterialTheme.typography.bodySmall)
-        }
-    }
+    StatusBanner(title, listOf(detail), POLITE_BANNER_TAG, padStatusBar, modifier = modifier)
 }
+
+@Composable
+fun DownloadRoomBanner(paused: DownloadRoom?, padStatusBar: Boolean, modifier: Modifier = Modifier) {
+    if (paused == null) return
+    StatusBanner(
+        title = stringResource(R.string.auto_downloads_paused_for_room, paused.freeText, paused.floorText),
+        lines = listOf(stringResource(R.string.auto_downloads_paused_for_room_detail)),
+        tag = DOWNLOAD_ROOM_BANNER_TAG,
+        padStatusBar = padStatusBar,
+        modifier = modifier,
+    )
+}
+
+const val DOWNLOAD_ROOM_BANNER_TAG = "download-room-banner"
 
 private fun clock(epochMs: Long): String =
     DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
@@ -87,6 +78,7 @@ fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
     val all by container.operations.running.collectAsStateWithLifecycle()
     val running = rememberLongRunning(all)
     val homeProblems by container.homeDownloads.problems.collectAsStateWithLifecycle()
+    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
     val ways = remember(container) { refusalWaysOf(container) }
     RefusedTapToasts(container.playbackQueue, signedIn, ways)
     QueueNoticeToasts(container.playbackQueue)
@@ -97,7 +89,9 @@ fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
         val first = update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)
         PoliteBanner(container.polite, signedIn, padStatusBar = first && running.isEmpty())
-        val aboveIsEmpty = running.isEmpty() && !container.polite.bannerUp()
+        val politeIsUp = container.polite.bannerUp()
+        DownloadRoomBanner(pausedForRoom, padStatusBar = first && running.isEmpty() && !politeIsUp)
+        val aboveIsEmpty = running.isEmpty() && !politeIsUp && pausedForRoom == null
         HomeProblemsBanner(homeProblems, padStatusBar = first && aboveIsEmpty)
         if (!selected.hasItsOwnDevicePicker) {
             PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && homeProblems.isEmpty())

@@ -3,9 +3,25 @@ title: 🎶 Playlists from phone files and Totum items, played as a group, with 
 kind: todo
 area: library/pi
 priority: medium
-status: open 2026-12-03 (Dewi's request, 3 Dec 2026; for refining, not built; every question below is open)
-updated: 2026-12-03
+status: partly built 2026-12-12 (wave F pack F10, ADR 244: phone files in playlists, Add files, a playlist plays as a group, Copy to the Pi as a copy; JVM tests only). Still open: the Jellyfin library, a move, duplicates by content, the Pi playing a mixed playlist (see "Built" below)
+updated: 2026-12-12
 ---
+
+## Built 2026-12-12 ([ADR 244](../adr/0244-a-search-says-where-it-searches-from-a-picked-file-is-a-phone-file-and-a-phone-file-can-be-copied-to-the-pi.md), [local playlists](../features/local-playlists.md))
+
+Dewi, 2026-12-12: *"I'd love to be able to create playlists from any file on my phone or anything in Totum ... which act like a group
+within the current queue ... maybe if I add audio files to Totum I have an option to move them to the Raspberry Pi"*.
+
+- Question 5 (what a playlist holds): any `PlayableItem`, a phone file included; **Add files** puts picked files into a playlist.
+- Question 9 (one item or two): built as both, the playlist plays on the phone, and **Copy to the Pi** is a separate action.
+- Questions 3, 4 (move, away or asleep), as built: **copy, never move** (the phone keeps its file); a copy is one upload on the progress
+  strip with Cancel and a ✅ or ❌, refused with the reason when it is over the Pi's room limit; away from home it fails like any upload and
+  is not queued or resumed after the app is killed.
+- Question 2 (duplicates): the Pi id is a hash of the phone path, so the same path twice is one item and "already there" is reported
+  without sending; the same bytes at two paths are two items (no content hash).
+- **Still open**: 1 and 8 and Dewi's Jellyfin decision (the copy lands in the Pi's downloads, not the Jellyfin music library, and no scan
+  is asked for), 3 as a real move, 6 (a playlist holding a phone file still plays on the phone only; the phone row does not know the Pi has a copy), 7 (no tags or transcoding), 10 (the menu action is only on a row, not on a selection).
+
 
 # 🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi
 

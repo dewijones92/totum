@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.Locale
 
 /**
  * Minimal client for YouTube's private InnerTube API. Two shapes:
@@ -37,6 +38,8 @@ public class InnerTubeClient(
     private val playerUrl: String = PLAYER_URL,
     private val tvClientVersion: String = TV_CLIENT_VERSION,
     private val webClientVersion: String = WEB_CLIENT_VERSION,
+    private val webSiteClientVersion: String = WEB_SITE_CLIENT_VERSION,
+    private val deviceLocale: () -> Locale = Locale::getDefault,
     private val androidClientVersion: String = ANDROID_CLIENT_VERSION,
     private val musicSearchUrl: String = MUSIC_SEARCH_URL,
     private val musicBrowseUrl: String = MUSIC_BROWSE_URL,
@@ -237,8 +240,10 @@ public class InnerTubeClient(
      * Public video search (WEB client, no auth). The WEB response carries each
      * result's upload date, which yt-dlp's flat `ytsearch` does not.
      */
-    public suspend fun search(target: SearchTarget): InnerTubeResponse =
-        execute(searchUrl, webContext(target.fields()), Identity.WEB)
+    public suspend fun search(target: SearchTarget, from: YouTubeLocale = searchLocale()): InnerTubeResponse =
+        execute(searchUrl, webSearchContext(target.fields(), from), Identity.WEB)
+
+    public fun searchLocale(): YouTubeLocale = YouTubeLocale.of(deviceLocale())
 
     /**
      * Public search, but AS THE ACCOUNT, so the query joins your search history and feeds the
@@ -252,10 +257,14 @@ public class InnerTubeClient(
      * can know from here, so nothing depends on it: the caller falls back to the anonymous WEB
      * search when this returns nothing usable, and logs which one answered.
      */
-    public suspend fun searchAsAccount(target: SearchTarget, accessToken: AccessToken): InnerTubeResponse =
+    public suspend fun searchAsAccount(
+        target: SearchTarget,
+        accessToken: AccessToken,
+        from: YouTubeLocale = searchLocale(),
+    ): InnerTubeResponse =
         execute(
             searchUrl,
-            tvContext(target.fields()),
+            tvSearchContext(target.fields(), from),
             Identity.TV,
             accessToken,
             clientHeaders = mapOf(
@@ -304,6 +313,12 @@ public class InnerTubeClient(
 
     private fun tvContext(fields: String): String =
         """{"context":{"client":{"clientName":"TVHTML5","clientVersion":"$tvClientVersion"}},$fields}"""
+
+    private fun tvSearchContext(fields: String, from: YouTubeLocale): String =
+        clientContext(""""clientName":"TVHTML5","clientVersion":"$tvClientVersion",${from.fields()}""", fields)
+
+    private fun webSearchContext(fields: String, from: YouTubeLocale): String =
+        clientContext(""""clientName":"WEB","clientVersion":"$webSiteClientVersion",${from.fields()}""", fields)
 
     private fun androidContext(videoId: String): String =
         clientContext(
@@ -461,6 +476,7 @@ public class InnerTubeClient(
         public const val TV_DOWNGRADED_USER_AGENT: String =
             "Mozilla/5.0 (DirectFB; Linux x86_64) Cobalt/4.13031-qa (unlike Gecko) Starboard/1"
         public const val WEB_CLIENT_VERSION: String = "2.20240726.00.00"
+        public const val WEB_SITE_CLIENT_VERSION: String = "2.20260708.00.00"
 
         /** The embedded player as SmartTube 32.38 declares it (captured 2026-09-06). */
         public const val EMBEDDED_CLIENT_VERSION: String = "2.20260708.00.00"

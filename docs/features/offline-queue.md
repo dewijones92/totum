@@ -3,7 +3,7 @@ title: Offline queue
 kind: feature
 status: shipped
 area: downloads
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Offline queue
@@ -18,8 +18,16 @@ it to work offline … I expect the gui / labels etc to be very very clear"*.
 
 `QueueAutoDownloader` watches the queue and fetches the audio of every entry. Playback prefers
 the local file — decided by `routeNow` in `:core:domain`, **for both pillars** — so a downloaded
-item never touches the network. Nothing is deleted automatically: leaving the queue keeps the
-file, and it is removed from Library like any other download.
+item never touches the network. Leaving the queue keeps the file, and it is removed from Library like any other download. The
+one automatic delete is the weekly [queue tidy](queue-tidy-up.md) (2026-12-12, ADR 241): a played download that is no longer in
+the queue is deleted 6 hours after its notification, so Undo works; music, locked and queued downloads are never touched.
+
+**A full phone pauses the fetching (2026-12-12, [ADR 241](../adr/0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)).**
+While free space on the download volume is under **2 GB** (`DownloadRoom`), automatic downloads do not start, a download you
+tap still runs, and the shell banner says "⚠️ Automatic downloads paused: 1.4 GB free, needs 2 GB" on every tab (with the queue's
+summary line "⚠️ Paused for space: N items not downloaded yet"). Space is read once a minute; when it is back over the floor
+the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses. The refusal line and the
+`pass over` / `pass done` lines carry `free=… floor=…`.
 
 **One fetch per item (2026-11-20, [ADR 186](../adr/0186-one-fetch-per-item-a-playing-stream-is-its-own-download.md)).**
 The playing item is not fetched beside its own stream. A YouTube audio stream playing through the playback cache is its own

@@ -47,6 +47,7 @@ import com.dewijones92.totum.ui.common.LocalLivePosition
 import com.dewijones92.totum.ui.common.LocalMoments
 import com.dewijones92.totum.ui.common.LocalPictureOffer
 import com.dewijones92.totum.ui.common.LocalQueueSkip
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import com.dewijones92.totum.ui.common.QueueSkip
 import com.dewijones92.totum.ui.common.face
 import com.dewijones92.totum.ui.common.steady
@@ -71,6 +72,7 @@ import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
 import com.dewijones92.totum.ui.player.endOfGroupSleep
 import com.dewijones92.totum.ui.queue.SelectedRemote
 import com.dewijones92.totum.ui.queue.TargetStrip
+import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -113,7 +115,10 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     }
     val unavailableNow = live.unavailableFeatures()
     val unavailable = remember(unavailableNow) { unavailableNow }
-    val queue = remember(id, live.entries, live.at) { targetQueueControls(live, targets) }
+    val playingAfterThis = rememberPlayingAfterThisOnTarget(targets, LocalSnackbarOffers.current)
+    val queue = remember(id, live.entries, live.at, playingAfterThis) {
+        targetQueueControls(live, targets, playingAfterThis)
+    }
     val links = remember(id, live.entries, live.at, switchesOff) {
         val snapshot = live.entries.toSnapshot(live.at)
         PlayerLinks(
@@ -190,7 +195,11 @@ internal fun ProvideTargetPlayer(player: TargetPlayer, content: @Composable () -
     )
 }
 
-internal fun targetQueueControls(state: TargetState, deck: TargetDeck): QueueControls {
+internal fun targetQueueControls(
+    state: TargetState,
+    deck: TargetDeck,
+    playingAfterThis: ((TargetState, MediaItem) -> Unit)? = null,
+): QueueControls {
     val upNext: List<Pair<Int, TargetEntry>> = state.stillToCome().map { it.index to it.value }
     val entries: List<QueueEntry> = upNext.mapNotNull { it.second.toQueueEntry() }
     val id = state.target.id
@@ -204,6 +213,12 @@ internal fun targetQueueControls(state: TargetState, deck: TargetDeck): QueueCon
         onRemove = { i ->
             upNext.getOrNull(i)?.let { (index, entry) ->
                 deck.act(id, TargetControl(TargetAction.REMOVE, index = index, itemId = entry.item.itemId))
+            }
+        },
+        onPlayingAfterThis = playingAfterThis?.let { place ->
+            {
+                    i ->
+                entries.getOrNull(i)?.item?.item?.let { media -> place(state, media) }
             }
         },
     )

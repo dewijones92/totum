@@ -6,8 +6,11 @@ import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.HomeJobsApi
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.ItemShields
+import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.domain.percentOf
+import com.dewijones92.totum.domain.phoneFileForThePi
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -23,6 +26,36 @@ internal class PhoneUploads(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val refresh: suspend (String) -> Unit,
 ) {
+    suspend fun copyPhoneFile(item: PlayableItem, alreadyOnPi: (MediaItemId) -> Boolean, limitBytes: Long) {
+        val forThePi = item.phoneFileForThePi()
+            ?: return Diag.warn(
+                TAG,
+                "${item.item.id.value}: not an audio or video file on this phone, so nothing to copy to the Pi",
+            )
+        val piId = forThePi.playable.item.id
+        val title = forThePi.playable.item.title
+        if (alreadyOnPi(piId)) {
+            Diag.log(TAG, "\"$title\": the Pi already has this phone file (${piId.value}); not sent again")
+            return notices.ready(title)
+        }
+        val file = File(forThePi.phonePath).takeIf { it.isFile && it.canRead() }
+        if (file == null) {
+            Diag.warn(TAG, "\"$title\": the phone file is no longer there or cannot be read; nothing sent to the Pi")
+            return notices.refused(title, "the file is no longer on this phone")
+        }
+        Diag.log(
+            TAG,
+            "\"$title\": copying a phone ${if (forThePi.audioOnly) "audio" else "video"} file to the Pi as " +
+                "${piId.value} (${file.length()}B, room on the Pi ${limitBytes}B); the phone keeps its file",
+        )
+        send(
+            DownloadedMedia(forThePi.playable, forThePi.phonePath, forThePi.audioOnly),
+            file,
+            move = false,
+            limitBytes = limitBytes,
+        )
+    }
+
     suspend fun send(copy: DownloadedMedia, file: File, move: Boolean, limitBytes: Long) {
         val home = client ?: return Diag.warn(TAG, "\"${copy.item.title}\": no home server; not sent to the Pi")
         val item = copy.item
@@ -43,6 +76,7 @@ internal class PhoneUploads(
         Diag.log(TAG, "\"$title\": sending ${formatBytes(size)} to the Pi (move=$move, limit=${limitBytes}B)")
         var stored = false
         var failure: String? = null
+        val startedAtMs = nowMs()
         try {
             operations.track(key, OperationKind.HOME_UPLOAD, title) { progress ->
                 notices.uploading(title, 0)
@@ -65,11 +99,11 @@ internal class PhoneUploads(
             throw cancelled
         }
         if (stored) {
-            Diag.log(TAG, "\"$title\": the Pi has it (${formatBytes(size)} sent)")
+            Diag.log(TAG, "\"$title\": the Pi has it (${formatBytes(size)} sent in ${nowMs() - startedAtMs}ms)")
             notices.ready(title)
             refresh("uploaded ${item.id.value}")
         } else {
-            Diag.warn(TAG, "\"$title\": not stored on the Pi: $failure")
+            Diag.warn(TAG, "\"$title\": not stored on the Pi after ${nowMs() - startedAtMs}ms: $failure")
             moves.refused(item)
             notices.refused(title, failure.orEmpty())
         }

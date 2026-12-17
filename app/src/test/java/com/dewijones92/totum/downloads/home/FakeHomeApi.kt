@@ -18,6 +18,7 @@ internal class FakeHomeApi : HomeJobsApi {
     var listed: List<HomeJob> = emptyList()
     var refuse: String? = null
     var freeBytes = 1L
+    var uploadLimit = 0L
     var problems: List<HomeProblem> = emptyList()
     var piVersion: String? = null
     var away = false
@@ -36,7 +37,13 @@ internal class FakeHomeApi : HomeJobsApi {
         return HomeAnswer.Ok(job.item.itemId)
     }
     override suspend fun jobs(): HomeAnswer<HomeJobs> =
-        if (away) gone() else HomeAnswer.Ok(HomeJobs(listed, freeBytes, true, problems, piVersion = piVersion))
+        if (away) {
+            gone()
+        } else {
+            HomeAnswer.Ok(
+                HomeJobs(listed, freeBytes, true, problems, piVersion = piVersion, uploadLimitBytes = uploadLimit),
+            )
+        }
     val cancelled = mutableListOf<String>()
     override suspend fun cancel(id: String): HomeAnswer<Unit> {
         cancelled += id

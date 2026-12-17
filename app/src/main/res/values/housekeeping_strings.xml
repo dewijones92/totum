@@ -18,7 +18,7 @@
     <string name="housekeeping_channel_description">Tells you when Totum has tidied up or found a problem with your backup</string>
 
     <string name="settings_tidy_queue">Tidy the queue each week</string>
-    <string name="settings_tidy_queue_summary">🧹 Played talk older than the age below leaves the queue, and failed downloads are cleared. Music, locked items and the group playing now are never touched.</string>
+    <string name="settings_tidy_queue_summary">🧹 Played talk older than the age below leaves the queue, failed downloads are cleared, and played downloads that are no longer queued are deleted from the phone 6 hours later (Undo in the notification keeps them). Music, locked items and the group playing now are never touched.</string>
     <string name="settings_tidy_age">Tidy played talk older than</string>
     <plurals name="settings_tidy_age_days">
         <item quantity="one">%d day</item>
@@ -42,6 +42,18 @@
     <plurals name="tidy_undone">
         <item quantity="one">↩️ Put %d played item back in the queue</item>
         <item quantity="other">↩️ Put %d played items back in the queue</item>
+    </plurals>
+    <plurals name="tidy_undone_kept">
+        <item quantity="one">%d played download kept</item>
+        <item quantity="other">%d played downloads kept</item>
+    </plurals>
+    <plurals name="tidy_undone_only_kept">
+        <item quantity="one">↩️ Keeping %d played download on the phone</item>
+        <item quantity="other">↩️ Keeping %d played downloads on the phone</item>
+    </plurals>
+    <plurals name="tidy_downloads_freed">
+        <item quantity="one">%1$d played download (%2$s) will be freed in %3$d hours unless you undo</item>
+        <item quantity="other">%1$d played downloads (%2$s) will be freed in %3$d hours unless you undo</item>
     </plurals>
     <string name="tidy_undo_nothing">⏳ Too late: the tidy-up can not be undone any more</string>
 

@@ -13,8 +13,11 @@ What ADR 238 left on purpose, each with what would settle it.
 
 - **The freshen can never finish in its budget (Dewi's call).** 1,634 feeds at 2 a second is about 14 minutes; the budget is
   8 minutes, and the field run ended with 670 channels still stale. ADR 238 only moved the sweep to the background lane; the
-  cadence (on open, every 2 h) and the budget were not touched. Choices: slice the sweep (check the 250 stalest each run), a
-  longer `maxAge` than 6 h, or a longer budget on charger and Wi-Fi. No clear default, so not built.
+  cadence (on open, every 2 h) and the budget were not touched. **Sliced on 2026-12-12 (wave F pack F7, [ADR 241](../adr/0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)):
+  Dewi chose "400 stalest a run"; built and unit-tested, not seen on a phone.** What is left is a Dewi call: 400 a run every 2 h
+  is about 200 checks an hour, so each of 1,634 channels is checked about every 8 hours against a 6 h `maxAge`; a longer
+  `maxAge`, a bigger slice (about 550 would keep inside 6 h) or a more frequent run would change that. The next
+  report's `slice N of M` lines (`stale before=… after=…`) show where it settles.
 - **Does the sweep slow down on two slots?** The background lane holds at most half the four slots, so the sweep now has two.
   It keeps 2 a second only while a feed answers in under a second. Read the next report: the freshen's own line
   (`channel freshen (...): ... stale before=N after=M`) against an earlier one, and the gate's summary line.

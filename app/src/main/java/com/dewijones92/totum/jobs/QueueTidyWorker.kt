@@ -6,6 +6,7 @@ import androidx.work.NetworkType
 import androidx.work.WorkerParameters
 import com.dewijones92.totum.R
 import com.dewijones92.totum.TotumApplication
+import com.dewijones92.totum.domain.formatBytes
 import com.dewijones92.totum.notifications.HousekeepingNotifier
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.TidyUndoStore
@@ -24,12 +25,13 @@ class QueueTidyWorker(context: Context, params: WorkerParameters) : CoroutineWor
             if (loaded == null) return@run JobOutcome.Failed("the queue had not loaded yet", retry = true)
             val result = container.queueTidy.tidy(settings.tidyAfterDays, "weekly")
             val detail = tidyDetail(applicationContext, result)
+            if (result.downloadsToFree > 0) QueueTidyFreeWorker.scheduleAfterUndoWindow(applicationContext)
             if (result.movedAnything) {
                 HousekeepingNotifier(applicationContext).tell(
                     HousekeepingNotifier.TIDY_ID,
                     applicationContext.getString(R.string.tidy_notification_title),
                     detail,
-                    undo = result.playedMoved.takeIf { it > 0 }?.let {
+                    undo = (result.playedMoved + result.downloadsToFree).takeIf { it > 0 }?.let {
                         HousekeepingNotifier.Undo(
                             label = applicationContext.getString(R.string.tidy_undo),
                             onTap = QueueTidyUndoReceiver.undoIntent(applicationContext),
@@ -66,10 +68,23 @@ fun tidyDetail(context: Context, result: QueueTidy.Result): String {
                 ),
             )
         }
+        if (result.downloadsToFree > 0) {
+            add(
+                context.resources.getQuantityString(
+                    R.plurals.tidy_downloads_freed,
+                    result.downloadsToFree,
+                    result.downloadsToFree,
+                    formatBytes(result.bytesToFree),
+                    TidyUndoStore.UNDO_WINDOW_MS / MS_PER_HOUR,
+                ),
+            )
+        }
     }
-    return when (parts.size) {
-        0 -> context.getString(R.string.tidy_nothing)
-        1 -> parts.first()
-        else -> context.getString(R.string.tidy_joined, parts[0], parts[1])
+    return if (parts.isEmpty()) {
+        context.getString(R.string.tidy_nothing)
+    } else {
+        parts.reduce { joined, next -> context.getString(R.string.tidy_joined, joined, next) }
     }
 }
+
+private const val MS_PER_HOUR = 3_600_000L
