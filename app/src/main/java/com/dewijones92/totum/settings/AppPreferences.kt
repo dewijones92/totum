@@ -110,6 +110,7 @@ interface AppPreferences {
     fun setInboxAll(enabled: Boolean)
     fun setInboxSource(source: SourceId, enabled: Boolean)
     fun setGroupNotifications(group: String, enabled: Boolean)
+    fun setSwitchOffWhenTimerEnds(targetId: String, enabled: Boolean)
     fun setYouTubeUploadAlerts(enabled: Boolean)
     fun setPodcastEpisodeAlerts(enabled: Boolean)
     fun setSourceSkips(source: SourceId, skips: SourceSkips)
@@ -195,6 +196,7 @@ interface AppPreferences {
         val inboxAll: Boolean = false,
         val inboxSources: Set<String> = emptySet(),
         val quietGroups: Set<String> = emptySet(),
+        val switchOffTargets: Set<String> = emptySet(),
         val youTubeUploadAlerts: Boolean = true,
         val podcastEpisodeAlerts: Boolean = true,
         val sourceSkips: Map<SourceId, SourceSkips> = emptyMap(),
@@ -272,6 +274,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
             inboxAll = prefs.getBoolean(KEY_INBOX_ALL, false),
             inboxSources = prefs.getStringSet(KEY_INBOX_SOURCES, null).orEmpty().toSet(),
             quietGroups = prefs.getStringSet(KEY_QUIET_GROUPS, null).orEmpty().toSet(),
+            switchOffTargets = prefs.getStringSet(KEY_SWITCH_OFF_TARGETS, null).orEmpty().toSet(),
             youTubeUploadAlerts = prefs.getBoolean(KEY_YOUTUBE_ALERTS, true),
             podcastEpisodeAlerts = prefs.getBoolean(KEY_PODCAST_ALERTS, true),
             sourceSkips = decodeSourceSkips(prefs.getString(KEY_SOURCE_SKIPS, null)),
@@ -473,6 +476,13 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         }) { it.copy(quietGroups = now) }
     }
 
+    override fun setSwitchOffWhenTimerEnds(targetId: String, enabled: Boolean) {
+        val now = _settings.value.switchOffTargets.let { if (enabled) it + targetId else it - targetId }
+        change("switchOffTargets", "$targetId switch off when the timer ends -> $enabled (${now.size} target(s))", {
+            putStringSet(KEY_SWITCH_OFF_TARGETS, now)
+        }) { it.copy(switchOffTargets = now) }
+    }
+
     override fun setYouTubeUploadAlerts(enabled: Boolean): Unit =
         change("youTubeUploadAlerts", enabled, { putBoolean(KEY_YOUTUBE_ALERTS, enabled) }) {
             it.copy(youTubeUploadAlerts = enabled)
@@ -551,6 +561,7 @@ class SharedPrefsAppPreferences(context: Context, prefsName: String = "totum_set
         const val KEY_REPORT_GESTURE = "report_gesture"
         const val KEY_INBOX_SOURCES = "inbox_sources"
         const val KEY_QUIET_GROUPS = "quiet_groups"
+        const val KEY_SWITCH_OFF_TARGETS = "switch_off_targets"
         const val KEY_YOUTUBE_ALERTS = "youtube_upload_alerts"
         const val KEY_PODCAST_ALERTS = "podcast_episode_alerts"
         const val KEY_SOURCE_SKIPS = "source_skips"
@@ -609,6 +620,9 @@ class InMemoryAppPreferences : AppPreferences {
     }
     override fun setGroupNotifications(group: String, enabled: Boolean) = _settings.update {
         it.copy(quietGroups = if (enabled) it.quietGroups - group else it.quietGroups + group)
+    }
+    override fun setSwitchOffWhenTimerEnds(targetId: String, enabled: Boolean) = _settings.update {
+        it.copy(switchOffTargets = if (enabled) it.switchOffTargets + targetId else it.switchOffTargets - targetId)
     }
     override fun setYouTubeUploadAlerts(enabled: Boolean) = _settings.update { it.copy(youTubeUploadAlerts = enabled) }
     override fun setPodcastEpisodeAlerts(enabled: Boolean) = _settings.update {

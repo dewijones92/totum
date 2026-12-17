@@ -2,7 +2,7 @@
 title: One player for every destination: the device is a colour and a line, not a second player
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # 229. One player for every destination: the device is a colour and a line, not a second player
@@ -69,7 +69,7 @@ player but to have one.
   and Comments tabs show the same wording as a note. The wording is one family (`player_unavailable_*`).
 - **Target-only actions live in one strip, in the slot the phone uses for the cast strip.** `TargetStrip` (`LocalDestinationStrip`): the
   link line, captions (ADR 191), volume (icon, slider, percentage, an owner word only where it is known), Switch off, Colour, "🔌 Stop and
-  switch off when the timer ends", and the power, keep-awake and trouble lines. On the phone that slot is the cast strip. The Queue tab's
+  switch off when the timer ends" (what it shows and keeps: [ADR 246](0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md)), and the power, keep-awake and trouble lines. On the phone that slot is the cast strip. The Queue tab's
   `RemoteStatus` is the same facts as a slim status line above the Up next list, with Stop.
 - **Nothing else differs.** Layout, sizes, order, the chips row, the seek bar and its time labels, `SeekSteps` (back 10, forward 30),
   Up next, and the mini player are the phone's composables.

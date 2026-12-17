@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.SleepKind
+import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
@@ -10,6 +11,7 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TroubleKind
+import com.dewijones92.totum.data.targets.switchOffTick
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -229,6 +231,86 @@ class TargetDeckPowerOffTest {
         assertTrue(deck.state().sleep?.switchesOff == true)
         deck.control(after(30, switchOff = false))
         assertFalse(deck.state().sleep?.switchesOff == true)
+    }
+
+    private fun onlySwitchOff(switchOff: Boolean, ask: TargetSleepAsk = TargetSleepAsk(SleepKind.AFTER_TIME, 999)) =
+        TargetControl(TargetAction.SLEEP, sleep = ask.copy(switchOff = switchOff, onlySwitchOff = true))
+
+    @Test
+    fun `ticking switch off during a countdown keeps the countdown and switches the TV off when it ends`() = runTest {
+        val deck = deck(PowerLink())
+        deck.playing("a")
+        deck.control(after(30, switchOff = false))
+        runCurrent()
+        moveTo(10_000)
+
+        deck.control(onlySwitchOff(true))
+
+        assertTrue(deck.state().sleep?.switchesOff == true)
+        assertEquals("the countdown kept its deadline", 20_000L, deck.state().sleep?.remainingMs)
+        events.clear()
+        moveTo(40_000)
+        assertEquals("switched off once, at the original deadline: $events", 1, events.count { it == "switch off" })
+    }
+
+    @Test
+    fun `unticking switch off during a countdown leaves the TV on when it ends`() = runTest {
+        val deck = deck(PowerLink())
+        deck.playing("a")
+        deck.control(after(30, switchOff = true))
+        runCurrent()
+
+        deck.control(onlySwitchOff(false))
+        events.clear()
+        moveTo(40_000)
+
+        assertTrue("paused: $events", "pause" in events)
+        assertFalse("never switched off: $events", "switch off" in events)
+    }
+
+    @Test
+    fun `a switch off update with no timer armed arms nothing`() = runTest {
+        val deck = deck(PowerLink())
+        deck.playing("a")
+
+        deck.control(onlySwitchOff(true))
+
+        assertNull(deck.state().sleep)
+    }
+
+    @Test
+    fun `a switch off update to an after-items timer keeps its items, whatever ids it carries`() = runTest {
+        val deck = deck(PowerLink())
+        deck.playing("a", "b")
+        deck.control(
+            TargetControl(
+                TargetAction.SLEEP,
+                sleep = TargetSleepAsk(SleepKind.AFTER_ITEMS, fadeSeconds = 0, itemIds = listOf("a")),
+            ),
+        )
+
+        deck.control(onlySwitchOff(true, TargetSleepAsk(SleepKind.AFTER_ITEMS, itemIds = listOf("not-playing"))))
+        events.clear()
+        deck.ended(failed = false)
+
+        assertEquals("switched off when its item ended: $events", 1, events.count { it == "switch off" })
+    }
+
+    @Test
+    fun `a Pi too old to know the update re-arms the same countdown from what the phone sends`() = runTest {
+        val deck = deck(PowerLink())
+        deck.playing("a")
+        deck.control(after(30, switchOff = false))
+        runCurrent()
+        moveTo(10_000)
+        val update = switchOffTick(deck.state(), switchOff = true) as SwitchOffTick.UpdateTimer
+
+        deck.control(TargetControl(TargetAction.SLEEP, sleep = update.ask.copy(onlySwitchOff = false)))
+        runCurrent()
+
+        assertTrue(deck.state().sleep?.switchesOff == true)
+        assertEquals(20_000L, deck.state().sleep?.remainingMs)
+        assertEquals(SleepKind.AFTER_TIME, deck.state().sleep?.kind)
     }
 
     @Test

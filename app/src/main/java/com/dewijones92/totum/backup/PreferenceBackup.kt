@@ -43,6 +43,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_INBOX_ALL to inboxAll.toString(),
                 KEY_INBOX_SOURCES to inboxSources.sorted().joinToString("\n"),
                 KEY_QUIET_GROUPS to quietGroups.sorted().joinToString("\n"),
+                KEY_SWITCH_OFF_TARGETS to switchOffTargets.sorted().joinToString("\n"),
                 KEY_YOUTUBE_ALERTS to youTubeUploadAlerts.toString(),
                 KEY_PODCAST_ALERTS to podcastEpisodeAlerts.toString(),
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
@@ -89,6 +90,9 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 )
             }
             values[KEY_QUIET_GROUPS]?.lines()?.filter { it.isNotBlank() }?.forEach { setGroupNotifications(it, false) }
+            values[KEY_SWITCH_OFF_TARGETS]?.lines()?.filter { it.isNotBlank() }?.forEach {
+                setSwitchOffWhenTimerEnds(it, true)
+            }
             values[KEY_YOUTUBE_ALERTS]?.toBooleanStrictOrNull()?.let(::setYouTubeUploadAlerts)
             values[KEY_PODCAST_ALERTS]?.toBooleanStrictOrNull()?.let(::setPodcastEpisodeAlerts)
             values[KEY_SOURCE_SKIPS]?.let(
@@ -121,6 +125,7 @@ private const val KEY_CAPTION_LANGUAGE = "captionLanguage"
 private const val KEY_SECOND_CAPTION_LANGUAGE = "secondCaptionLanguage"
 private const val KEY_INBOX_ALL = "inboxAll"
 private const val KEY_QUIET_GROUPS = "quietGroups"
+private const val KEY_SWITCH_OFF_TARGETS = "switchOffTargets"
 private const val KEY_YOUTUBE_ALERTS = "youTubeUploadAlerts"
 private const val KEY_PODCAST_ALERTS = "podcastEpisodeAlerts"
 private const val KEY_INBOX_SOURCES = "inboxSources"
