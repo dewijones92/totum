@@ -15,7 +15,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.targets.PlayerFeature
-import com.dewijones92.totum.data.targets.SwitchOffBox
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
@@ -23,7 +22,6 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.Unavailable
 import com.dewijones92.totum.data.targets.kindEmoji
 import com.dewijones92.totum.data.targets.onATarget
-import com.dewijones92.totum.data.targets.switchOffBox
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.data.targets.toSnapshot
 import com.dewijones92.totum.data.targets.unavailableFeatures
@@ -36,8 +34,6 @@ import com.dewijones92.totum.playback.ModeInputs
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.activeModesOf
-import com.dewijones92.totum.settings.AppPreferences
-import com.dewijones92.totum.targets.SwitchOffChoice
 import com.dewijones92.totum.targets.TargetDeck
 import com.dewijones92.totum.targets.asTimerState
 import com.dewijones92.totum.targets.stillToCome
@@ -74,12 +70,9 @@ import com.dewijones92.totum.ui.player.WatchViewModel.CommentsState
 import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
 import com.dewijones92.totum.ui.player.endOfGroupSleep
 import com.dewijones92.totum.ui.queue.SelectedRemote
-import com.dewijones92.totum.ui.queue.TargetStrip
 import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 @Suppress("LongParameterList")
 internal class TargetPlayer(
@@ -106,8 +99,8 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val id = live.target.id
     val latest = rememberUpdatedState(live)
     val colour = rememberUpdatedState(remote.colour)
-    val box = rememberSwitchOffBox(container.appPreferences, live)
-    val switchesOff = box.value.checked && live.canSwitchOff
+    val switchOff = rememberSwitchOffBox(container.appPreferences, live)
+    val switchesOff = switchOff.box.value.checked && live.canSwitchOff
     val playable = live.current?.toQueueEntry()?.item
     val face = playable?.item?.face()
     val mapped = face?.let { live.toPlaybackState(it) }
@@ -135,22 +128,7 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val modes = remember(id) { MutableStateFlow<List<ActiveMode>>(emptyList()) }
     val modeList = activeModesOf(ModeInputs(repeat = live.repeat, sleepTimer = sleepTimer.value != SleepTimerState.Off))
     SideEffect { modes.value = modeList }
-    val strip = remember(targets, id) {
-        val choice = SwitchOffChoice(targets, container.appPreferences::setSwitchOffWhenTimerEnds)
-        val render: @Composable (Modifier, @Composable () -> Unit) -> Unit = { modifier, menu ->
-            val now = latest.value
-            TargetStrip(
-                targets = targets,
-                state = now,
-                colour = colour.value,
-                switchOff = box.value,
-                onSwitchOff = { choice.tick(latest.value, box.value, it) },
-                modifier = modifier,
-                actions = menu,
-            )
-        }
-        render
-    }
+    val strip = rememberTargetStrip(container, latest, colour, switchOff)
     LaunchedEffect(id, mapped == null) {
         Diag.log(
             "targets",
@@ -179,16 +157,6 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
             strip = strip,
         )
     }
-}
-
-@Composable
-private fun rememberSwitchOffBox(preferences: AppPreferences, live: TargetState): State<SwitchOffBox> {
-    val id = live.target.id
-    val savedFlow = remember(preferences, id) {
-        preferences.settings.map { id in it.switchOffTargets }.distinctUntilChanged()
-    }
-    val saved by savedFlow.collectAsStateWithLifecycle(id in preferences.settings.value.switchOffTargets)
-    return rememberUpdatedState(switchOffBox(live.sleep, saved))
 }
 
 @Composable

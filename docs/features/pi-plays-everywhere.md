@@ -325,7 +325,9 @@ the phone records an item it reads playing (the first read after launch only lea
   (17 Dec 2026, Dewi: it "doesn't persist when I restart app"): while a timer is armed the box shows what the Pi's timer will
   do, and ticking it changes that timer (its time left, items, fade and title are kept; an older Pi re-arms the same timer
   from what the phone sends); with no timer armed it is a choice saved on the phone per device, kept across a restart and in
-  a backup, and sent with the next timer. Every tick is logged with what was sent.
+  a backup, and sent with the next timer. Every tick is logged with what was sent. A tick during a timer shows at once
+  and is held until the Pi reports it (the phone reads the Pi about every 2 s), for at most 6 s; then the box shows what
+  the Pi reports and a report says `the Pi did not confirm the switch off within 6 s; showing what it reports`.
 - **Kodi on the Fire Stick.** `TOTUM_ADB_TARGETS=Kodi=192.168.0.211:5555|the Fire Stick`, `TOTUM_START_APPS=Kodi=org.xbmc.kodi/.Splash`
   and optionally `TOTUM_SHOWN_ON=Kodi=LG TV@HDMI_1`. A Kodi that does not answer has its stick woken (only if asleep) and Kodi
   started, again every 20 s for up to a minute; otherwise "❌ Kodi didn't start".

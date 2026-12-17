@@ -35,6 +35,14 @@ app"*. Three causes, read from the code and that report:
 - **While a timer is armed on the target** (`TargetState.sleep` present and not `OFF`), the box **shows the Pi's
   `sleep.switchesOff`**. One pure rule, `switchOffBox(sleep, saved)` in `:core:data` (`SwitchOffWhenTimerEnds.kt`), answers
   the box's value and its source (`PI_TIMER` or `SAVED_PREFERENCE`).
+- **A tick shows at once, before the Pi reports it.** The phone reads the Pi about every 2 s, so a tick during a timer
+  looked as if it had not taken for up to that long. A tick that sends an update holds a `PendingSwitchOff` (target id,
+  value, time); `switchOffBox(state, saved, pending, nowMs)` shows it with a third source, `PENDING_TICK`, until the Pi's
+  `sleep.switchesOff` matches it (`the Pi confirmed switchOff=… after Nms`), the timer goes (the saved choice shows), or
+  6 s pass (`SWITCH_OFF_CONFIRM_MS`). On the timeout the box falls back to the Pi's value and the phone warns: `the Pi did
+  not confirm the switch off within 6 s; showing what it reports [ticked=… piSwitchesOff=… waited=…]`. The end of the wait
+  is returned as `SwitchOffBox.pendingEnded`, so the screen only clears the hold and logs it; the strip's existing log line
+  records every change of source. A tick that sends nothing (no timer, or items it cannot name) holds nothing.
 - **A tick while a timer is armed updates that timer on the Pi.** `switchOffTick(state, switchOff)` (`:core:data`) builds
   the update: `TargetSleepAsk(kind, …, switchOff, onlySwitchOff = true)`.
   - **A new Pi** (`TargetDeck.armSleep`) sees `onlySwitchOff` and calls `DeckSleep.switchOffWhenItEnds`, which changes only
@@ -87,8 +95,11 @@ app"*. Three causes, read from the code and that report:
 - The box tells the truth while a timer runs and is the same after a restart. Ticking it during a timer does what it says.
 - The "⏻ … will be switched off when the timer ends" line stays: it is the Pi's state in words, and now agrees with the box.
 - Tests (each written against the new API, so on the old code they do not compile, the strongest red there is; the
-  behaviour each pins was absent): `SwitchOffWhenTimerEndsTest` (`:core:data`, 8: the box's value and source, the update
-  ask for an armed countdown and after-items timer, the unnameable case, and the wire omitting the flag),
+  behaviour each pins was absent): `SwitchOffWhenTimerEndsTest` (`:core:data`, 13: the box's value and source, the update
+  ask for an armed countdown and after-items timer, the unnameable case, and the wire omitting the flag; then the pending
+  tick: shown at once as `PENDING_TICK` up to 5 999 ms, ended by the Pi confirming it, by a 6 s timeout with the plain
+  warning, by the timer going or a tick on another target, and nothing waiting is the plain rule; red on the code before
+  it because there was no pending source),
   `SwitchOffChoiceTest` (`:app` JVM, 5: what a tick saves and sends), `PreferenceBackupTest` (+1),
   `SwitchOffWhenTimerEndsPreferenceTest` (instrumented, 4: the box after a restart, from real SharedPreferences),
   `TargetDeckPowerOffTest` (`:cli`, +5: a tick keeps the deadline and switches off at it, an untick leaves the TV on, no timer

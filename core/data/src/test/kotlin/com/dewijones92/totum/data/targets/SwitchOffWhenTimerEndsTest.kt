@@ -55,6 +55,72 @@ class SwitchOffWhenTimerEndsTest {
     }
 
     @Test
+    fun `a tick shows at once while the Pi has not reported it yet`() {
+        val ticked = PendingSwitchOff("lg-tv", switchOff = true, tickedAtMs = 10_000)
+
+        assertEquals(
+            SwitchOffBox(true, SwitchOffSource.PENDING_TICK),
+            switchOffBox(state(countdown), saved = true, pending = ticked, nowMs = 11_900),
+        )
+        assertEquals(
+            SwitchOffBox(true, SwitchOffSource.PENDING_TICK),
+            switchOffBox(state(countdown), saved = true, pending = ticked, nowMs = 15_999),
+        )
+    }
+
+    @Test
+    fun `the Pi confirming the tick ends the wait and the box shows the Pi's timer`() {
+        val ticked = PendingSwitchOff("lg-tv", switchOff = true, tickedAtMs = 10_000)
+
+        val confirmed = state(countdown.copy(switchesOff = true))
+
+        val box = switchOffBox(confirmed, saved = true, pending = ticked, nowMs = 12_100)
+
+        assertEquals(true, box.checked)
+        assertEquals(SwitchOffSource.PI_TIMER, box.source)
+        assertEquals(PendingEnd("the Pi confirmed switchOff=true after 2100ms", timedOut = false), box.pendingEnded)
+    }
+
+    @Test
+    fun `a tick the Pi does not confirm within six seconds falls back to what the Pi reports, and says so`() {
+        val ticked = PendingSwitchOff("lg-tv", switchOff = true, tickedAtMs = 10_000)
+
+        val box = switchOffBox(state(countdown), saved = true, pending = ticked, nowMs = 16_000)
+
+        assertEquals(false, box.checked)
+        assertEquals(SwitchOffSource.PI_TIMER, box.source)
+        assertTrue(box.pendingEnded!!.timedOut)
+        assertTrue(
+            box.pendingEnded!!.why,
+            box.pendingEnded!!.why.startsWith(
+                "the Pi did not confirm the switch off within 6 s; showing what it reports",
+            ),
+        )
+    }
+
+    @Test
+    fun `a tick waiting when the timer goes, or for another target, is not shown`() {
+        val ticked = PendingSwitchOff("lg-tv", switchOff = true, tickedAtMs = 10_000)
+
+        val noTimer = switchOffBox(state(null), saved = false, pending = ticked, nowMs = 11_000)
+        assertEquals(SwitchOffBox(false, SwitchOffSource.SAVED_PREFERENCE), noTimer.copy(pendingEnded = null))
+        assertFalse(noTimer.pendingEnded!!.timedOut)
+
+        val onTheBar = ticked.copy(targetId = "bar")
+        val elsewhere = switchOffBox(state(countdown), saved = true, pending = onTheBar, nowMs = 11_000)
+        assertEquals(SwitchOffBox(false, SwitchOffSource.PI_TIMER), elsewhere.copy(pendingEnded = null))
+        assertFalse(elsewhere.pendingEnded!!.timedOut)
+    }
+
+    @Test
+    fun `with nothing waiting the box is what the Pi or the saved choice says`() {
+        assertEquals(
+            switchOffBox(countdown, saved = true),
+            switchOffBox(state(countdown), saved = true, pending = null, nowMs = 99_000),
+        )
+    }
+
+    @Test
     fun `a tick with no timer armed sends nothing to the Pi`() {
         assertEquals(SwitchOffTick.NoTimer, switchOffTick(state(null), switchOff = true))
         assertEquals(SwitchOffTick.NoTimer, switchOffTick(state(TargetSleep(SleepKind.OFF)), switchOff = true))

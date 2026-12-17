@@ -3,15 +3,59 @@ package com.dewijones92.totum.data.targets
 public enum class SwitchOffSource(public val words: String) {
     PI_TIMER("the timer armed on the Pi"),
     SAVED_PREFERENCE("the choice saved on this phone"),
+    PENDING_TICK("a tick on this phone the Pi has not confirmed yet"),
 }
 
-public data class SwitchOffBox(val checked: Boolean, val source: SwitchOffSource)
+public data class PendingSwitchOff(val targetId: String, val switchOff: Boolean, val tickedAtMs: Long)
+
+public data class PendingEnd(val why: String, val timedOut: Boolean)
+
+public data class SwitchOffBox(
+    val checked: Boolean,
+    val source: SwitchOffSource,
+    val pendingEnded: PendingEnd? = null,
+)
+
+public const val SWITCH_OFF_CONFIRM_MS: Long = 6_000L
 
 public fun switchOffBox(sleep: TargetSleep?, saved: Boolean): SwitchOffBox =
     if (sleep != null && sleep.kind != SleepKind.OFF) {
         SwitchOffBox(sleep.switchesOff, SwitchOffSource.PI_TIMER)
     } else {
         SwitchOffBox(saved, SwitchOffSource.SAVED_PREFERENCE)
+    }
+
+public fun switchOffBox(
+    state: TargetState,
+    saved: Boolean,
+    pending: PendingSwitchOff?,
+    nowMs: Long,
+): SwitchOffBox {
+    val reported = switchOffBox(state.sleep, saved)
+    if (pending == null) return reported
+    val ended = pendingEnd(state.target.id, reported, pending, nowMs - pending.tickedAtMs)
+        ?: return SwitchOffBox(pending.switchOff, SwitchOffSource.PENDING_TICK)
+    return reported.copy(pendingEnded = ended)
+}
+
+private fun pendingEnd(id: String, reported: SwitchOffBox, pending: PendingSwitchOff, waitedMs: Long): PendingEnd? =
+    when {
+        pending.targetId != id -> PendingEnd("the tick was on ${pending.targetId}, not on $id", timedOut = false)
+        reported.source != SwitchOffSource.PI_TIMER -> PendingEnd(
+            "no timer is armed on the Pi any more [waited=${waitedMs}ms], so the box shows the choice saved on " +
+                "this phone",
+            timedOut = false,
+        )
+        reported.checked == pending.switchOff -> PendingEnd(
+            "the Pi confirmed switchOff=${pending.switchOff} after ${waitedMs}ms",
+            timedOut = false,
+        )
+        waitedMs >= SWITCH_OFF_CONFIRM_MS -> PendingEnd(
+            "the Pi did not confirm the switch off within ${SWITCH_OFF_CONFIRM_MS / MS_PER_SECOND} s; showing what it " +
+                "reports [ticked=${pending.switchOff} piSwitchesOff=${reported.checked} waited=${waitedMs}ms]",
+            timedOut = true,
+        )
+        else -> null
     }
 
 public sealed interface SwitchOffTick {
