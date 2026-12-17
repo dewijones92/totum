@@ -50,10 +50,33 @@ internal class FoundAppState private constructor(
     private fun putTheQueueBack(): String? {
         val queueNow = app.playbackQueue
         if (queueNow.state.value.shape() == queue.shape()) return null
-        queueNow.reorder("a test is over: the queue is put back as found") { queue }
-        val settled = waitUntil { queueNow.state.value.shape() == queue.shape() && savedQueueIsTheFoundOne() }
-        return "the queue of ${queue.entries.size} item(s) was not put back and saved".takeUnless { settled }
+        var applied = 0
+        val settled = waitUntil {
+            val now = queueNow.state.value
+            if (now.shape() == queue.shape()) return@waitUntil savedQueueIsTheFoundOne()
+            if (applied > 0) {
+                Log.i(
+                    TAG,
+                    "dewidebug the queue changed again after put-back #$applied, so it is re-applied: " +
+                        "now ${now.described()}, found ${queue.described()}",
+                )
+            }
+            applied++
+            queueNow.reorder("a test is over: the queue is put back as found (put-back #$applied)") { queue }
+            false
+        }
+        Log.i(TAG, "dewidebug queue put-back over: settled=$settled after $applied put-back(s)")
+        return if (settled) {
+            null
+        } else {
+            "the queue of ${queue.entries.size} item(s) was not put back and saved within ${PUT_BACK_MS}ms " +
+                "($applied put-back(s); now ${queueNow.state.value.described()}; " +
+                "saved matches=${savedQueueIsTheFoundOne()})"
+        }
     }
+
+    private fun QueueSnapshot.described() =
+        "${entries.size} item(s) cursor=$currentIndex [${entries.take(SHOWN).joinToString { it.item.item.id.value }}]"
 
     private fun savedQueueIsTheFoundOne() =
         runBlocking { app.queueStore.load() }.entryIdsAndCursor() == queue.entryIdsAndCursor()
@@ -116,6 +139,7 @@ internal class FoundAppState private constructor(
         private const val HYDRATE_MS = 30_000L
         private const val PUT_BACK_MS = 10_000L
         private const val POLL_MS = 100L
+        private const val SHOWN = 5
 
         fun take(): FoundAppState {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
