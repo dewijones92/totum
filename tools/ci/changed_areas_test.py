@@ -68,6 +68,18 @@ class FilesTest(unittest.TestCase):
     def test_a_path_with_spaces_is_one_path(self):
         self.assertEqual({"totum": "false", "aerarium": "true"}, areas_of("aerarium/docs/a note.md"))
 
+    def test_lines_that_name_no_file_run_everything_and_say_why(self):
+        for lines in (["\taerarium/docs/old.md"], ["\tdocs/old.md", "\t\taerarium/old.ts"]):
+            with self.subTest(lines=lines):
+                answer, result = run(["--files"], "".join(line + "\n" for line in lines))
+
+                self.assertEqual({"totum": "true", "aerarium": "true"}, answer)
+                self.assertIn("the list looks malformed", result.stderr)
+
+    def test_no_files_at_all_needs_no_area(self):
+        self.assertEqual({"totum": "false", "aerarium": "false"}, areas_of())
+        self.assertEqual({"totum": "false", "aerarium": "false"}, areas_of("", "  ", "\t"))
+
 
 class FakeGh:
     """A `gh` on PATH that records its arguments and prints what it is given, or fails."""

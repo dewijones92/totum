@@ -28,10 +28,20 @@ classify() {
   totum=false
   aerarium=false
   count=0
+  lines=0
   renamed=0
   first_totum=""
   first_aerarium=""
-  while IFS="$TAB" read -r path previous; do
+  while IFS= read -r line; do
+    case "$line" in
+      *[![:space:]]*) lines=$((lines + 1)) ;;
+      *) continue ;;
+    esac
+    path="${line%%"$TAB"*}"
+    previous=""
+    case "$line" in
+      *"$TAB"*) previous="${line#*"$TAB"}" ;;
+    esac
     [ -n "$path" ] || continue
     count=$((count + 1))
     counts_as "$path"
@@ -40,6 +50,10 @@ classify() {
       counts_as "$previous"
     fi
   done
+  if [ "$totum" = false ] && [ "$aerarium" = false ] && [ "$lines" -gt 0 ]; then
+    everything "$lines line(s) in $1 but no area found from them ($count named a file; the list looks malformed)"
+    return
+  fi
   echo "dewidebug changed-areas: $count changed file(s) in $1 ($renamed renamed, each counted under its old path too): totum=$totum (first: ${first_totum:-none}) aerarium=$aerarium (first: ${first_aerarium:-none})" >&2
   echo "totum=$totum"
   echo "aerarium=$aerarium"
