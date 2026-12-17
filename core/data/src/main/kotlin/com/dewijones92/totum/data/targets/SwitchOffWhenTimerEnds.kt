@@ -51,8 +51,9 @@ private fun pendingEnd(id: String, reported: SwitchOffBox, pending: PendingSwitc
             timedOut = false,
         )
         waitedMs >= SWITCH_OFF_CONFIRM_MS -> PendingEnd(
-            "the Pi did not confirm the switch off within ${SWITCH_OFF_CONFIRM_MS / MS_PER_SECOND} s; showing what it " +
-                "reports [ticked=${pending.switchOff} piSwitchesOff=${reported.checked} waited=${waitedMs}ms]",
+            "the Pi did not confirm the switch off within ${SWITCH_OFF_CONFIRM_MS / MS_PER_SECOND} s; " +
+                "showing what it reports [ticked=${pending.switchOff} piSwitchesOff=${reported.checked} " +
+                "waited=${waitedMs}ms]",
             timedOut = true,
         )
         else -> null
