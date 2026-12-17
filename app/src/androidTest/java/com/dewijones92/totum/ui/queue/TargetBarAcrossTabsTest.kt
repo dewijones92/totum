@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.queue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -38,6 +39,7 @@ import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.AppShell
 import com.dewijones92.totum.ui.TestShots
+import com.dewijones92.totum.ui.scrollListToTopUntil
 import com.dewijones92.totum.ui.player.DESTINATION_BADGE_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -205,7 +207,8 @@ class TargetBarAcrossTabsTest {
         val pi = Pi(listOf(lg.copy(playing = false), soundbar))
         start(pi)
         tab(R.string.destination_queue)
-        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(REMOTE_HEADING_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(REMOTE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.scrollListToTopUntil(hasTestTag(REMOTE_HEADING_TAG), hasTestTag(REMOTE_LIST_TAG), WAIT_MS)
 
         assertEquals("the one player is drawn on the Queue tab too", 1, badgeCount())
         assertEquals("only the one player offers Play", 1, describedCount(R.string.play))
