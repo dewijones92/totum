@@ -33,3 +33,7 @@ number per kind, so the system tells two items apart by the whole id; a `Pending
 hash. The identifier rather than the data URI the todo first suggested, because two of the sites (group news, live) already
 carry the video's URL as the intent's data. See the ADR for the decision and the one-off clean-up of ongoing notices posted under
 the old numbers.
+
+`DownloadCancelReceiverTest` (instrumented, from PR #58) pins the device half ADR 240 left untested: the colliding pair
+`"video-190"` / `"video-3205"` (both `hashCode() and 0xFFFF == 0x92b6`) get different Cancel `PendingIntent`s, the same id
+twice returns the same intent, and each intent is findable by its own `NoticeKey` identity.
