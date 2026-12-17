@@ -38,6 +38,20 @@ class TitleTest(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual([], pr_quality.title_problems(title))
 
+    def test_github_s_own_revert_title_passes_as_it_comes(self):
+        for title in (
+            'Revert "fix(player): every seek says which control asked"',
+            'Revert "Merge F7: automatic downloads"',
+            'Revert "Revert "feat: a seek bar that logs""',
+        ):
+            with self.subTest(title=title):
+                self.assertEqual([], pr_quality.title_problems(title))
+
+    def test_a_revert_title_needs_the_quoted_title(self):
+        for title in ('Revert ""', 'Revert " "', "Revert fix: something", 'revert "fix: something"'):
+            with self.subTest(title=title):
+                self.assertEqual(1, len(pr_quality.title_problems(title)))
+
     def test_an_emoji_in_the_title_is_welcome(self):
         self.assertEqual([], pr_quality.title_problems("fix(targets): ✅ a switch-off tick shows at once"))
 
@@ -50,7 +64,6 @@ class TitleTest(unittest.TestCase):
             "feature: not a type",
             "fix: ab",
             "Merge F7: automatic downloads",
-            'Revert "fix: something"',
             "",
         ):
             with self.subTest(title=title):

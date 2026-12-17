@@ -5,7 +5,7 @@
     pr_quality.py files   every tracked file: size, secret or local-config names, YAML, relative markdown links
 
 The title is a Conventional Commit, because it becomes the subject of the merge or squash commit and so a
-line of the release notes. The description must say something beyond the template: the template's own
+line of the release notes; GitHub's Revert button's own title, `Revert "<title>"`, is accepted as it comes. The description must say something beyond the template: the template's own
 headings, comments and checklist lines count for nothing, ticked or not. Emojis are welcome in both
 (ADR 43); this is the one difference from the outdoor-ar-poc checks it was copied from.
 
@@ -27,6 +27,7 @@ TEMPLATE = ROOT / ".github/PULL_REQUEST_TEMPLATE.md"
 
 TYPES = ("feat", "fix", "docs", "test", "chore", "refactor", "style", "ci", "perf", "build", "revert")
 TITLE = re.compile(rf"^({'|'.join(TYPES)})(\([a-z0-9._/-]+\))?!?: \S.{{2,}}$")
+GITHUB_REVERT = re.compile(r'^Revert ".*\S.*"$')
 MIN_DESCRIPTION_CHARS = 40
 
 MB = 1024 * 1024
@@ -69,11 +70,11 @@ EXTERNAL = ("http://", "https://", "mailto:", "#")
 
 
 def title_problems(title: str) -> list[str]:
-    if TITLE.match(title.strip()):
+    if TITLE.match(title.strip()) or GITHUB_REVERT.match(title.strip()):
         return []
     return [
         f"PR title is not a Conventional Commit: {title.strip()!r}. Expected '<type>(<optional scope>): <summary>', "
-        f"type one of {', '.join(TYPES)}"
+        f"type one of {', '.join(TYPES)}, or GitHub's own 'Revert \"<title>\"'"
     ]
 
 
