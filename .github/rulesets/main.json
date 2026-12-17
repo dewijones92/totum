@@ -38,6 +38,9 @@
           },
           {
             "context": "pr-quality"
+          },
+          {
+            "context": "Gate (privacy, lint, types, unit, e2e)"
           }
         ]
       }

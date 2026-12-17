@@ -48,7 +48,10 @@ class RequiredChecksTest(unittest.TestCase):
     def test_the_real_ruleset_and_workflows_have_no_problems(self):
         ruleset = json.loads((ROOT / ".github/rulesets/main.json").read_text())
         workflows = {p.name: yaml.safe_load(p.read_text()) or {} for p in (ROOT / ".github/workflows").glob("*.yml")}
-        self.assertEqual(["Quality gates + build", "pr-quality"], preflight.required_contexts(ruleset))
+        self.assertEqual(
+            ["Quality gates + build", "pr-quality", "Gate (privacy, lint, types, unit, e2e)"],
+            preflight.required_contexts(ruleset),
+        )
         self.assertEqual([], preflight.required_check_problems(ruleset, workflows))
 
     def test_a_paths_ignore_on_pull_request_is_caught(self):

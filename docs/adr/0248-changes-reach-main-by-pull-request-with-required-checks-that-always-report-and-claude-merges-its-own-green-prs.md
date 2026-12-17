@@ -1,11 +1,11 @@
 ---
-title: Changes reach main by pull request, with two required checks, and Claude merges its own green PRs
+title: Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
 kind: adr
 status: accepted
 updated: 2026-12-17
 ---
 
-# 248. Changes reach main by pull request, with two required checks, and Claude merges its own green PRs
+# 248. Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
 
 - Status: Accepted. The files land first; the ruleset is switched on afterwards by the orchestrator with Dewi's go
   (`tools/ci/apply-ruleset.sh`), and whoever switches it on adds the date here. Until then this is the working rule,
@@ -16,9 +16,11 @@ updated: 2026-12-17
   release channels, unchanged), [Aerarium ADR 0001](../../aerarium/docs/adr/0001-a-second-app-in-the-totum-repo.md)
   (CI split by path)
 - Source: decided with Dewi on 2026-12-17 (relayed by the orchestrator): the copied checks and what is not copied, the
-  two required checks, a required check that always reports, Claude merging its own PRs with no approval, merge commits
-  and squash both allowed, the ruleset kept as a file and applied later, and the rules below. The default merge method,
-  keeping Renovate's own automerge, the fail-open `changes` job and the two preflight checks are Claude's call.
+  required checks, a required check that always reports, Claude merging its own PRs with no approval, merge commits
+  and squash both allowed, the ruleset kept as a file and applied later, and the rules below. Later the same day Dewi
+  added Aerarium's gate as a third required check (the orchestrator's recommendation, after this ADR first listed it as
+  a possible follow-up). The default merge method, keeping Renovate's own automerge, the fail-open `changes` job and the
+  two preflight checks are Claude's call.
 
 ## Context
 
@@ -36,12 +38,15 @@ copied checks banned emojis, which ADR 43 asks for in state strings and which ar
 **The ruleset** is `.github/rulesets/main.json`, in the REST rulesets format, applied and kept in step by
 `tools/ci/apply-ruleset.sh` (finds the ruleset by name, PUT if it exists, POST if not, then reads it back; `--dry-run`
 only reads). On the default branch: changes arrive by pull request with **0 approvals**, every review thread resolved,
-merge commit or squash only, the two required checks below, no force push, no deletion, no bypass actors. The same
+merge commit or squash only, the three required checks below, no force push, no deletion, no bypass actors. The same
 script sets the repository's merge settings: merge commits and squash on, rebase off, the branch deleted on merge, and
 the commit title and message taken from the PR's title and body.
 
-**Required checks: `Quality gates + build` and `pr-quality`.** The emulator job is not required: it is the flakiest
-thing in the pipeline and still decides promotion to Latest, as before (ADR 202). Branches need not be up to date with
+**Required checks: `Quality gates + build`, `pr-quality` and `Gate (privacy, lint, types, unit, e2e)`** (Aerarium's
+gate, in `aerarium.yml`), each the job's `name`, which is the check-run name GitHub reports. Aerarium's gate is
+required so a red one blocks an Aerarium PR: it runs the privacy guard that keeps personal data out of this public repo
+(Aerarium ADR 0004). The emulator job is not required: it is the flakiest thing in the pipeline and still decides
+promotion to Latest, as before (ADR 202). Branches need not be up to date with
 main before merging (`strict_required_status_checks_policy: false`): with ~18-minute builds and merges in sequence, a
 strict policy would re-run every waiting PR after each merge; main's own run tests the merged result, as it did before.
 
@@ -51,8 +56,10 @@ too), and every other job runs with `if: !cancelled() && needs.changes.outputs.t
 counts as passing, so an Aerarium-only PR gets `Quality gates + build` as skipped and can merge. The job fails open:
 not a PR, an unreadable file list, an empty one or one at the API's 3000-file cap all mean "run everything", and the
 `!= 'false'` test runs the work even when the `changes` job itself failed. Pushes to main keep their path filters, so an
-Aerarium-only merge still builds and releases no APK. `aerarium.yml` does the same with its own output, and its push
-trigger is limited to main (pull requests now cover branches). Preflight check 18 fails when a required check names no
+Aerarium-only merge still builds and releases no APK. `aerarium.yml` does the same with its own output (`gate` runs
+with `!cancelled() && needs.changes.outputs.aerarium != 'false'`), so a Totum-only PR gets the Aerarium gate as
+skipped, which passes, and every PR of either kind gets all three checks. Its push trigger is limited to main (pull
+requests now cover branches). Preflight check 18 fails when a required check names no
 job, or names one whose workflow filters pull requests by path or leaves out an event type.
 
 **`pr-quality`** (`.github/workflows/pr-quality.yml`, `tools/ci/pr_quality.py`) runs on `pull_request` including
@@ -71,7 +78,7 @@ commits keep `git bisect` useful. Squash is for a PR whose commits are noise (fi
 subject is the PR title.
 
 **Renovate keeps merging its own PRs** (`platformAutomerge: false`). With required checks, GitHub's auto-merge would
-now wait, but only for the two required checks; Renovate's own automerge waits for every check on the PR, the emulator
+now wait, but only for the three required checks; Renovate's own automerge waits for every check on the PR, the emulator
 job and the offline YouTube and SponsorBlock checks included, which is the bar ADR 41 set.
 
 **How a session works now** (CLAUDE.md): a branch per feature, a PR, watch the PR's checks to the end, merge when
@@ -86,10 +93,10 @@ is `docs/todos/` and reports come from the phone's diagnostics, not GitHub issue
 - Every change runs CI twice: on its PR and again on main after the merge, the emulator job included. The repo is
   public, so standard runners cost nothing, but a change takes a PR run (~18 min to the required checks) plus main's run
   before its release. A PR run publishes nothing; only main's does.
-- An Aerarium PR is not blocked by a red Aerarium gate: `Gate (privacy, lint, types, unit, e2e)` is not a required
-  check. Its workflow now always reports, so making it required is a one-line change to the ruleset.
-- The check names are coupled to job names: renaming the `build` job's `name` or the `pr-quality` job without the
-  ruleset would leave every PR waiting. Preflight check 18 catches that before a push.
-- `What changed` adds a short job (~15 s) before every CI run's other jobs.
+- A red Aerarium gate blocks an Aerarium PR, and a PR touching both apps needs both gates green. A Totum-only PR
+  waits only for the short `What changed` job of `aerarium.yml` before its Aerarium gate is skipped.
+- The check names are coupled to job names: renaming any of the three jobs' `name` without the ruleset would leave
+  every PR waiting. Preflight check 18 catches that before a push.
+- `What changed` adds a short job (~15 s) before every CI run's other jobs, in both workflows.
 - `CODEOWNERS` asks Dewi to review every PR; no review is required, so it is a notification, not a gate.
 - Two links to renamed ADRs (75 and 108) were broken when the link check was written, and are fixed in the same change.

@@ -60,8 +60,10 @@ PW_CHROMIUM_PATH=~/.cache/ms-playwright/chromium-1169/chrome-linux/chrome pnpm e
 CI is `.github/workflows/aerarium.yml`: pushes to `main` touching `aerarium/**` only, and every pull request, where
 its `What changed` job skips the gate unless the PR touches Aerarium. Totum's `ci.yml` ignores `aerarium/**` on pushes
 and skips its work on an Aerarium-only PR, so neither app's commits build, release or block the other. Changes reach
-`main` by pull request (root `CLAUDE.md`, [Totum ADR 248](../docs/adr/0248-changes-reach-main-by-pull-request-with-two-required-checks-and-claude-merges-its-own-green-prs.md));
-Aerarium's gate is not one of the required checks, so watch it on the PR before merging.
+`main` by pull request (root `CLAUDE.md`, [Totum ADR 248](../docs/adr/0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md)),
+and Aerarium's gate, `Gate (privacy, lint, types, unit, e2e)`, is one of the required checks: a red gate blocks the
+merge, and a PR that does not touch Aerarium passes it as skipped. Renaming that job means changing
+`.github/rulesets/main.json` in the same change (preflight check 18 fails otherwise).
 
 ## Deployment
 

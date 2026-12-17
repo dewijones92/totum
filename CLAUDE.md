@@ -255,8 +255,9 @@ Totum only:
   a new Pi path to YouTube takes it as a parameter rather than building its own client or engine.
 - **Repo, signing, releases.** Remote `github.com/dewijones92/totum` (public); the laptop's clone and the Pi's are both
   `~/code/totum`; default branch `main`, which changes reach **only by pull request** (ADR 248: the ruleset in
-  `.github/rulesets/main.json`, required checks `Quality gates + build` and `pr-quality`, no approval needed, no force
-  push), and CI must stay green (CI runs: hard stop 3). Every push to
+  `.github/rulesets/main.json`, required checks `Quality gates + build`, `pr-quality` and Aerarium's
+  `Gate (privacy, lint, types, unit, e2e)`, each skipped and so passing on a PR that does not touch its app; no approval
+  needed, no force push), and CI must stay green (CI runs: hard stop 3). Every push to
   main publishes a signed APK to its **own** release, tagged `v0.1.<run number>` to match `versionName`, as a
   **prerelease** (canary: the Pixel 4a's Obtainium takes prereleases); the `promote` job makes it the repo's "Latest
   release" (stable: the Pixel 7's Obtainium, prereleases off) only when every job in its run, the emulator tests

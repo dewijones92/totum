@@ -15,7 +15,7 @@
   "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "Auto-merge low-risk updates once every check on the PR is green. Renovate merges them itself (platformAutomerge off, ADR 248): GitHub's auto-merge would wait only for the ruleset's two required checks (Quality gates + build, pr-quality), so a bump that broke the emulator tests or the offline YouTube and SponsorBlock checks could still land; Renovate waits for all of them.",
+      "description": "Auto-merge low-risk updates once every check on the PR is green. Renovate merges them itself (platformAutomerge off, ADR 248): GitHub's auto-merge would wait only for the ruleset's three required checks (Quality gates + build, pr-quality, Aerarium's gate), so a bump that broke the emulator tests or the offline YouTube and SponsorBlock checks could still land; Renovate waits for all of them.",
       "matchUpdateTypes": [
         "patch",
         "minor"
