@@ -11,7 +11,7 @@ updated: 2026-12-12
 
 Dewi's request (3 Dec 2026): the queue of a Pi target (a TV, a speaker, a browser, a Jellyfin app) should do what the phone's
 own queue does, in the same way, so that the Queue tab is one habit whichever device is selected. This is
-[ADR 108](../adr/0108-consistent-everywhere-with-its-exceptions-recorded.md)'s rule ("the same kind of thing looks and behaves the same
+[ADR 108](../adr/0108-consistent-everywhere-and-its-recorded-exceptions.md)'s rule ("the same kind of thing looks and behaves the same
 wherever it appears") applied to the remote queue, which ADR 108 has so far left to the targets work.
 
 **Done already:** 🎯 jump to what's playing is on the remote page too, through the phone's own helper and button

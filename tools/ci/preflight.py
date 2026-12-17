@@ -45,8 +45,16 @@ Checks, cheapest first:
 16. An instrumented test in `:app` that reaches the real app (`TotumApplication` or `MainActivity`) declares the
     `LeavesTheAppAsItFound` rule, so it puts the queue, settings, history and the rest back as it found them
     (`DiagnosticsContentTest` emptied the emulator's queue on every run), or is listed with a reason.
+17. The tracked files pass the `pr-quality` file checks (`pr_quality.py files`, ADR 248): no file over 5 MB but the
+    allow-listed ffmpeg and ffprobe binaries, no secret or local-config name, valid YAML, no broken relative markdown
+    link. Two links to renamed ADRs were broken when the check was written.
+18. Every required check in `.github/rulesets/main.json` is the name of a job that runs on every pull request: no
+    `paths`/`paths-ignore` filter and no missing event type, because a check that never reports leaves a PR waiting
+    forever (ADR 248).
 """
 import fnmatch
+import importlib.util
+import json
 import pathlib
 import re
 import subprocess
@@ -820,6 +828,94 @@ def check_small_screen_script_stays_safe() -> int:
     return problems
 
 
+PR_QUALITY = ROOT / "tools/ci/pr_quality.py"
+
+
+def check_tracked_files_pass_pr_quality() -> int:
+    spec = importlib.util.spec_from_file_location("pr_quality", PR_QUALITY)
+    pr_quality = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pr_quality)
+    problems, summary = pr_quality.file_problems()
+    for problem in problems:
+        fail(f"{problem} (the pr-quality check would refuse the PR)")
+    if not problems:
+        print(f"  ok: tracked files pass pr-quality's file checks ({summary})")
+    return len(problems)
+
+
+RULESET = ROOT / ".github/rulesets/main.json"
+WORKFLOWS = ROOT / ".github/workflows"
+PATH_FILTERS = ("paths", "paths-ignore")
+DEFAULT_PR_TYPES = {"opened", "synchronize", "reopened"}
+
+
+def required_contexts(ruleset: dict) -> list[str]:
+    return [
+        check["context"]
+        for rule in ruleset.get("rules") or []
+        if rule.get("type") == "required_status_checks"
+        for check in (rule.get("parameters") or {}).get("required_status_checks") or []
+    ]
+
+
+def pull_request_trigger(workflow: dict) -> dict | None:
+    on = workflow.get(True, workflow.get("on"))
+    if isinstance(on, str):
+        return {} if on == "pull_request" else None
+    if isinstance(on, list):
+        return {} if "pull_request" in on else None
+    if isinstance(on, dict) and "pull_request" in on:
+        return on["pull_request"] or {}
+    return None
+
+
+def required_check_problems(ruleset: dict, workflows: dict[str, dict]) -> list[str]:
+    problems = []
+    for context in required_contexts(ruleset):
+        owners = [
+            (file, job_id)
+            for file, workflow in sorted(workflows.items())
+            for job_id, job in (workflow.get("jobs") or {}).items()
+            if (job or {}).get("name", job_id) == context
+        ]
+        if not owners:
+            problems.append(
+                f"required check {context!r} is the name of no job in .github/workflows, so every PR would wait for it forever"
+            )
+        for file, job_id in owners:
+            trigger = pull_request_trigger(workflows[file])
+            where = f"required check {context!r} ({file}, job {job_id})"
+            if trigger is None:
+                problems.append(f"{where} does not run on pull_request, so no PR would ever get it")
+                continue
+            filters = [key for key in PATH_FILTERS if key in trigger]
+            if filters:
+                problems.append(
+                    f"{where} filters pull_request by {' and '.join(filters)}: a PR the filter leaves out never gets the "
+                    "check and waits forever; skip the job's work with `if:` instead, which counts as passing (ADR 248)"
+                )
+            types = set(trigger.get("types") or DEFAULT_PR_TYPES)
+            if not DEFAULT_PR_TYPES <= types:
+                problems.append(
+                    f"{where} runs on pull_request types {sorted(types)}, missing {sorted(DEFAULT_PR_TYPES - types)}: "
+                    "a PR event without a run leaves the check missing on that commit"
+                )
+    return problems
+
+
+def check_required_checks_always_report() -> int:
+    if not RULESET.exists():
+        return fail(f"{RULESET.relative_to(ROOT)} is missing, so the required checks cannot be checked (ADR 248)")
+    ruleset = json.loads(RULESET.read_text())
+    workflows = {path.name: yaml.safe_load(path.read_text()) or {} for path in sorted(WORKFLOWS.glob("*.yml"))}
+    problems = required_check_problems(ruleset, workflows)
+    for problem in problems:
+        fail(problem)
+    if not problems:
+        print(f"  ok: every required check ({', '.join(required_contexts(ruleset))}) runs on every pull request")
+    return len(problems)
+
+
 def main() -> int:
     print(f"preflight: {WORKFLOW.relative_to(ROOT)}")
     problems, workflow = check_yaml()
@@ -853,6 +949,8 @@ def main() -> int:
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()
+    problems += check_tracked_files_pass_pr_quality()
+    problems += check_required_checks_always_report()
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1
