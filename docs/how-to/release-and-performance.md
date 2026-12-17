@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-02
+updated: 2026-12-17
 ---
 
 # Releases and performance
@@ -16,7 +16,39 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   directories keep their old names on purpose (`~/code/dewiuniapp-signing`, the
   private `dewijones92/uniapp-signing-backup`): renaming anything holding release
   keys buys tidiness at the cost of risk. Default branch is
-  `main`; pushing to it is fine and CI (GitHub Actions) must stay green.
+  `main`, and CI (GitHub Actions) must stay green.
+- **Changes reach main only by pull request** ([ADR 248](../adr/0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md),
+  2026-12-17; until 2026-12-17 pushing straight to main was fine). The ruleset is a file,
+  `.github/rulesets/main.json`, applied and kept in step by `tools/ci/apply-ruleset.sh` (`--dry-run` shows the current
+  state first): PRs with no approval needed, every review thread resolved, merge commit or squash, no force push, no
+  deletion, no bypass. The three required checks are **`Quality gates + build`** (`ci.yml`), **`pr-quality`**
+  (`pr-quality.yml`: a Conventional Commit title, a description beyond the template, no file over 5 MB but the bundled
+  ffmpeg/ffprobe, no secret names, valid YAML, relative links resolve; `python3 tools/ci/pr_quality.py files` runs the
+  file half locally, and preflight runs it too) and Aerarium's **`Gate (privacy, lint, types, unit, e2e)`**
+  (`aerarium.yml`). The procedure:
+  1. A branch per feature; commit; preflight, detekt and the changed tests as before; push the branch.
+  2. `gh pr create` with a Conventional Commit title (it becomes the merge commit's subject, so a line of the release
+     notes) and the template filled in. `pr-quality` re-runs when the title or description is edited.
+  3. `gh pr checks --watch` to the end. The emulator job runs on the PR but is not required; a red one does not block
+     the merge and still keeps main's build of it off Latest.
+  4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
+     the commits are fix-ups of one change. No approval is needed.
+  5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
+     pushes (the ~20-minute spacing, cancellation, never re-running an old run) applies to merges.
+  - **A required check must always report**, or a PR waits for it forever. `ci.yml` therefore has no path filter on
+    pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
+    and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
+    (Aerarium)`: a Totum-only PR gets the Aerarium gate as skipped. A renamed file counts under its old path too. It
+    fails open (any doubt runs everything, a list whose lines name no file included). Preflight check 18 fails if a
+    required check's job is renamed or its workflow gains a pull-request path filter.
+  - **Switching the ruleset on, or changing its required checks:** only once the workflows that make every required
+    check report are on main (before ADR 248's change merged, `aerarium.yml` filtered pull requests by path, so a
+    Totum-only PR would wait for ever for the Aerarium gate). Run `tools/ci/apply-ruleset.sh --dry-run`, then
+    `tools/ci/apply-ruleset.sh`. Both end by listing the open PRs and warning about any whose head commit has no
+    check run for a required check (read-only `gh` calls). Push to each one it warns about, or close and reopen it, so
+    its workflows run under the new triggers, and rerun the dry run until it warns about none.
+  - Renovate merges its own PRs once every check is green (`platformAutomerge` stays off: GitHub's auto-merge would
+    wait only for the three required checks, not the emulator job).
 - Every push to main publishes a signed APK to its **own** release, tagged
   `v0.1.<run number>` to match `versionName` (consumed by Dewi's Obtainium).
   This replaced a rolling `latest` tag on 2026-07-27: Obtainium's default
@@ -59,7 +91,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
   ("Quality gates + build") takes ~17-19 min and publishes only at its end, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
-  crash fix waited). Leave ~20 min between pushes, or batch commits into one push. Release signing key lives in
+  crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
   in this repo's Actions secrets (CI signing; write-only), and backed up in
   the PRIVATE repo `dewijones92/uniapp-signing-backup` (survives laptop
