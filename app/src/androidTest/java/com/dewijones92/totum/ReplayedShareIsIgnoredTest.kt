@@ -50,7 +50,10 @@ class ReplayedShareIsIgnoredTest {
         val deadline = System.currentTimeMillis() + SHARE_SETTLE_MS
         while (unfinishedShares() && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
         val cancelled = runBlocking {
-            SharesInFlight.cancelAndJoinAll("the test ended and a live resolve can back off for minutes on CI")
+            SharesInFlight.cancelAndJoinAll(
+                "the test ended and a live resolve can back off for minutes on CI",
+                joinWithinMs = SHARE_JOIN_MS,
+            )
         }
         if (unfinishedShares() || SharesInFlight.count > 0) {
             val trail = shareTrail()
@@ -132,6 +135,7 @@ class ReplayedShareIsIgnoredTest {
         const val SECOND = "https://www.youtube.com/watch?v=noVideo0002"
         const val TIMEOUT_MS = 10_000L
         const val SHARE_SETTLE_MS = 10_000L
+        const val SHARE_JOIN_MS = 60_000L
         const val QUEUE_LINES_SHOWN = 20
         const val POLL_MS = 50L
     }

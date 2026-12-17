@@ -12,9 +12,11 @@ import com.dewijones92.totum.domain.placeholderTitleFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The watch URL in a share's text, or null when it carries none.
@@ -85,19 +87,28 @@ internal object SharesInFlight {
     val count: Int get() = jobs.size
 
     fun launch(scope: CoroutineScope, work: suspend () -> Unit): Job {
-        val job = scope.launch(start = CoroutineStart.LAZY) { work() }
+        val job = scope.launch(start = CoroutineStart.ATOMIC) { work() }
         jobs += job
         job.invokeOnCompletion { jobs -= job }
-        job.start()
         return job
     }
 
-    suspend fun cancelAndJoinAll(why: String): Int {
+    suspend fun cancelAndJoinAll(why: String, joinWithinMs: Long): Int {
         val open = jobs.toList()
-        if (open.isNotEmpty()) {
-            Diag.warn("share", "dewidebug cancelling ${open.size} share(s) still resolving: $why")
+        if (open.isEmpty()) {
+            Diag.log("share", "dewidebug no share still resolving, nothing to cancel: $why")
+            return 0
         }
-        open.forEach { it.cancelAndJoin() }
+        Diag.warn("share", "dewidebug cancelling ${open.size} share(s) still resolving: $why")
+        open.forEach { it.cancel(CancellationException(why)) }
+        val joined = withTimeoutOrNull(joinWithinMs) { open.joinAll() } != null
+        if (!joined) {
+            Diag.warn(
+                "share",
+                "dewidebug ${open.count { it.isActive }} of ${open.size} cancelled share(s) still running after " +
+                    "${joinWithinMs}ms: a call that cannot be interrupted (a yt-dlp extraction) is still inside",
+            )
+        }
         return open.size
     }
 }
