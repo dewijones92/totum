@@ -37,6 +37,7 @@ import com.dewijones92.totum.ui.common.mayAskForNotifications
 import com.dewijones92.totum.ui.common.rememberTickingNow
 import com.dewijones92.totum.ui.report.QuickReportHost
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * A [FragmentActivity], not a bare `ComponentActivity`, purely so Cast works.
@@ -218,7 +219,7 @@ class MainActivity : FragmentActivity() {
         }
         // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
         // by a rebuild, which now reads the share as a replay, so the link would be lost.
-        container.applicationScope.launch { container.playShared(url, placeholder, way, SHARED_SOURCE) }
+        SharesInFlight.launch(container.applicationScope) { container.playShared(url, placeholder, way, SHARED_SOURCE) }
     }
 
     private fun handleSharedFiles(intent: Intent, via: String, restored: Boolean): Boolean {
@@ -300,11 +301,15 @@ private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem
                     "shared link could not be resolved now; queued by its id so it is not lost -> $url",
                 )
             }
+        outcome = "handed to the queue, still starting"
         val played = playbackQueue.playNow(
             PlayableItem(item, PlayHandle.Video(url)),
             reason = PlayReason.Chosen(way),
         )
         outcome = "handed to the queue, played=$played"
+    } catch (cancelled: CancellationException) {
+        outcome = "cancelled (${cancelled.message}), $outcome"
+        throw cancelled
     } finally {
         Diag.log("share", "${MainActivity.SHARE_DONE} $url: $outcome after ${System.currentTimeMillis() - startedAt}ms")
     }
