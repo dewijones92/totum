@@ -40,7 +40,7 @@ aerarium/**`. Each has its own concurrency group.
 ## Reconsidered 2026-11-28: it stays here
 
 An outside review (Fable, 28 Nov 2026) suggested moving Aerarium to its own private repo, on the grounds that a finance app
-sits in a public media repo. Dewi declined: *"don't move it to its own repo … I wanted to share the same Claude MD in this
-repo … I want to not repeat myself"*. One root `CLAUDE.md` (the quality bar, logging, testing and agent rules) governs both
+sits in a public media repo. Dewi declined: _"don't move it to its own repo … I wanted to share the same Claude MD in this
+repo … I want to not repeat myself"_. One root `CLAUDE.md` (the quality bar, logging, testing and agent rules) governs both
 apps, and a second repo would mean a second copy of it to keep in step. The public-repo risk stays with [ADR 0004](0004-no-personal-data-in-the-public-repo.md)
 (no personal data in the repo, enforced by the privacy guard on every push), not with where the code lives.
