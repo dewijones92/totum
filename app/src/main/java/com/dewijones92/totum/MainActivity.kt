@@ -13,8 +13,10 @@ import androidx.fragment.app.FragmentActivity
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.phone.SharedFiles
+import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.CrashActivity
 import com.dewijones92.totum.domain.ChosenWay
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayableItem
@@ -216,21 +218,7 @@ class MainActivity : FragmentActivity() {
         }
         // App-scoped: a resolve can take a minute offline, and one tied to this activity was cancelled
         // by a rebuild, which now reads the share as a replay, so the link would be lost.
-        container.applicationScope.launch {
-            val item = container.videoPlaybackLauncher.describe(url, SHARED_SOURCE)
-                // Report 0.1.477: shared offline, 53s of retries, then nothing. Queued by its id instead,
-                // and resolved when it plays; a bad connection is the common cause, not a bad link.
-                ?: placeholder.also {
-                    Diag.warn(
-                        "share",
-                        "shared link could not be resolved now; queued by its id so it is not lost -> $url",
-                    )
-                }
-            container.playbackQueue.playNow(
-                PlayableItem(item, PlayHandle.Video(url)),
-                reason = PlayReason.Chosen(way),
-            )
-        }
+        container.applicationScope.launch { container.playShared(url, placeholder, way, SHARED_SOURCE) }
     }
 
     private fun handleSharedFiles(intent: Intent, via: String, restored: Boolean): Boolean {
@@ -289,11 +277,35 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private val SHARED_SOURCE = SourceId("shared")
+        internal const val SHARE_DONE = "shared link done ->"
         private const val EXTRA_OPEN_PLAYER = "totum.openPlayer"
         const val EXTRA_FROM_NOTIFICATION = "totum.fromNotification"
 
         fun intent(context: Context, openPlayer: Boolean): Intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_OPEN_PLAYER, openPlayer)
+    }
+}
+
+private suspend fun AppContainer.playShared(url: HttpUrl, placeholder: MediaItem, way: ChosenWay, source: SourceId) {
+    val startedAt = System.currentTimeMillis()
+    var outcome = "stopped before it reached the queue"
+    try {
+        val item = videoPlaybackLauncher.describe(url, source)
+            // Report 0.1.477: shared offline, 53s of retries, then nothing. Queued by its id instead,
+            // and resolved when it plays; a bad connection is the common cause, not a bad link.
+            ?: placeholder.also {
+                Diag.warn(
+                    "share",
+                    "shared link could not be resolved now; queued by its id so it is not lost -> $url",
+                )
+            }
+        val played = playbackQueue.playNow(
+            PlayableItem(item, PlayHandle.Video(url)),
+            reason = PlayReason.Chosen(way),
+        )
+        outcome = "handed to the queue, played=$played"
+    } finally {
+        Diag.log("share", "${MainActivity.SHARE_DONE} $url: $outcome after ${System.currentTimeMillis() - startedAt}ms")
     }
 }

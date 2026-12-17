@@ -2,7 +2,7 @@
 title: A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-17
 ---
 
 # 177. A device says how it comes on and goes off in one place; the LG is driven over webOS and a Kodi Android has killed is started over adb
@@ -54,7 +54,11 @@ power were wanted, and each would have been a copy of `TvWake` and of the phone-
 - **A sleep timer can switch the TV off afterwards, off by default** (`TargetSleepAsk.switchOff`, a checkbox under the timer,
   shown only for a device that can be switched off): the existing fade and pause run first, the volume is put back, and only
   then is the device switched off. The state says "⏻ … will be switched off when the timer ends" while it is armed. A target
-  that cannot be switched off is still stopped, and the Pi logs why it did not switch it off.
+  that cannot be switched off is still stopped, and the Pi logs why it did not switch it off. (Amended by
+  [ADR 246](0246-switch-off-when-the-timer-ends-is-kept-per-target-and-a-tick-changes-the-armed-timer.md), 17 Dec 2026: the
+  checkbox was screen state, so a restart unticked it, and a tick during a timer changed nothing on the Pi. While a timer is
+  armed it now shows the Pi's `switchesOff` and a tick changes that timer; otherwise it is a per-target choice saved on the
+  phone.)
 - **Kodi start over adb** (`Adb`, `AdbWakeStick`, `AdbStartApp`): when a Kodi target does not answer, the Pi connects to the
   stick, reads `mWakefulness`, sends `KEYCODE_WAKEUP` only if it is asleep or dozing, then `am start -n org.xbmc.kodi/.Splash`,
   and repeats the start every 20 s for up to 60 s. While it does, the phone reads "🔌 Starting Kodi on the Fire Stick…" (the

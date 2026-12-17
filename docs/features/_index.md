@@ -83,7 +83,7 @@ alone until they need more.
 | Radio from several songs (multi-select → 📻 Radio from these) | music | shipped | [adr 27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md) |
 | New uploads into shuffled groups and a 📥 New inbox (every 2 h on Wi-Fi, or ⋮ → Pull new uploads) | queue | shipped | [adr 59](../adr/0059-new-uploads-flow-into-shuffled-groups-and-an-inbox.md) |
 | Silent tail ends the item; SponsorBlock end cards skipped by default | playback | shipped | [adr 58](../adr/0058-a-silent-tail-ends-the-item.md) |
-| Rewind on resume (2–20 s by pause length, never music) and each show's intro/outro skipped | playback | shipped | [adr 57](../adr/0057-rewind-on-resume-and-per-show-intro-outro.md) |
+| Rewind on resume (2–20 s by pause length, never music; on a keyframe only while a video track plays, so a hidden picture no longer sends it to 0:00) and each show's intro/outro skipped | playback | shipped | [adr 57](../adr/0057-rewind-on-resume-and-per-show-intro-outro.md), [adr 245](../adr/0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md) |
 | Playback queue (unified up-next; play a row in place of the current one; mode switches retain item and position) | playback | shipped; mode repairs in 0.1.603 | [playback-queue.md](playback-queue.md) |
 | Streaming reliability (chunked fetch, hardware-aware codec, expired-URL recovery, SABR's four false endings) | playback | shipped | [streaming-reliability.md](streaming-reliability.md) |
 | Permanent vs transient failure, and playback that goes nowhere (ended / failed / stalled / never asked) | playback | shipped | [failure-handling.md](failure-handling.md) |

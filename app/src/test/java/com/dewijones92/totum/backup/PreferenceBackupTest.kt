@@ -287,6 +287,20 @@ class PreferenceBackupTest {
     }
 
     @Test
+    fun `each target's switch off when the timer ends reaches a backup and comes back`() {
+        val phone = InMemoryAppPreferences().apply {
+            setSwitchOffWhenTimerEnds("lg-tv", true)
+            setSwitchOffWhenTimerEnds("kodi", true)
+            setSwitchOffWhenTimerEnds("kodi", false)
+        }
+        val other = InMemoryAppPreferences()
+
+        other.asBackupSettings().restore(phone.asBackupSettings().export())
+
+        assertEquals(setOf("lg-tv"), other.settings.value.switchOffTargets)
+    }
+
+    @Test
     fun `the remembered bulk play placement reaches a backup and comes back`() {
         PlayPlacement.entries.forEach { placement ->
             val phone = InMemoryAppPreferences().apply { setPlayPlacement(placement) }

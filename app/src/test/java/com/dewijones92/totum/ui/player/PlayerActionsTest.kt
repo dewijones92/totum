@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.player
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.SoundSettings
+import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
@@ -43,6 +44,14 @@ class PlayerActionsTest {
 
         override fun cancelSleep(id: String) {
             sleeps += "cancel $id"
+        }
+
+        override fun changeSleepSwitchOff(id: String, update: SwitchOffTick.UpdateTimer) {
+            sleeps += "switch off $id switchOff=${update.ask.switchOff}"
+        }
+
+        override fun switchOffNotChanged(id: String, refusal: SwitchOffTick.CannotNameItems) {
+            sleeps += "switch off not changed $id"
         }
     }
 

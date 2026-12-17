@@ -49,6 +49,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_INBOX_ALL to inboxAll.toString(),
                 KEY_INBOX_SOURCES to inboxSources.sorted().joinToString("\n"),
                 KEY_QUIET_GROUPS to quietGroups.sorted().joinToString("\n"),
+                KEY_SWITCH_OFF_TARGETS to switchOffTargets.sorted().joinToString("\n"),
                 KEY_YOUTUBE_ALERTS to youTubeUploadAlerts.toString(),
                 KEY_PODCAST_ALERTS to podcastEpisodeAlerts.toString(),
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
@@ -151,6 +152,9 @@ private fun AppPreferences.restoreHome(restore: SettingsRestore) {
     restore.key(KEY_SEND_REPORTS_HOME, String::flag, ::setSendReportsToHome)
     restore.key(KEY_REPORT_GESTURE, String::flag, ::setReportGesture)
     restore.key(KEY_COPY_HOME_ON_WIFI, String::flag, ::setCopyHomeOnWifi)
+    restore.key(KEY_SWITCH_OFF_TARGETS, { it.lines().filter(String::isNotBlank) }) { targets ->
+        targets.forEach { setSwitchOffWhenTimerEnds(it, true) }
+    }
     restore.key(KEY_HOME_SERVER_BASE, { it.trim().takeIf(String::isNotBlank) }) { base ->
         val now = settings.value
         if (base == now.homeServerBase) {
@@ -257,6 +261,7 @@ private const val KEY_CAPTION_LANGUAGE = "captionLanguage"
 private const val KEY_SECOND_CAPTION_LANGUAGE = "secondCaptionLanguage"
 private const val KEY_INBOX_ALL = "inboxAll"
 private const val KEY_QUIET_GROUPS = "quietGroups"
+private const val KEY_SWITCH_OFF_TARGETS = "switchOffTargets"
 private const val KEY_YOUTUBE_ALERTS = "youTubeUploadAlerts"
 private const val KEY_PODCAST_ALERTS = "podcastEpisodeAlerts"
 private const val KEY_INBOX_SOURCES = "inboxSources"

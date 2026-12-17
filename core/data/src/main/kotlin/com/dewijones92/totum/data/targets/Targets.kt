@@ -75,6 +75,7 @@ public data class TargetEntry(
 @Serializable
 public enum class SleepKind { OFF, AFTER_TIME, AFTER_ITEMS }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetSleepAsk(
     val kind: SleepKind,
@@ -85,6 +86,7 @@ public data class TargetSleepAsk(
     val switchOff: Boolean = false,
     val stop: Boolean = false,
     val treat: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val onlySwitchOff: Boolean = false,
 )
 
 @Serializable
