@@ -88,5 +88,9 @@ Seen red against the old code (by reasoning; the builder ran no tests):
   and never again.
 - `:core:cast` `DlnaControlTest` (+2): the old seek went to the renderer while it was `TRANSITIONING`, and the start
   place's seek overrode it at the first playing poll (`0:02:05`, not `0:17:00`).
-- `:cli` `TargetDeckLoadingPlaceTest` (+2): there was no `seekRefused`; the deck kept 1 020 285 ms.
+- `:cli` `TargetDeckLoadingPlaceTest` (+2): there was no `seekRefused`; the deck kept 1 020 285 ms. Each test runs
+  the same sequence without the refusal as a control (the refused seek: the hold keeps 1 020 285 ms without it, 15 779
+  ms with it; the older seek's refusal: the same answer either way). The receiver is unreadable from the start of the
+  load, as a Chromecast with no media session is; a first version made it unreadable only after the load had begun,
+  so the receiver's first read of 0 had already ended the hold and the older-seek test failed for that reason.
 - `:cli` `CastWireTest` (+1): `seekRefused` parsed to null before.

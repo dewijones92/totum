@@ -414,7 +414,8 @@ ADR 247 (2026-12-17): `chromecast_helper_test.py` `HeldSeekTest` (held then sent
 the previous item's session ignored, straight through with a session, a refusal is `seekRefused`, the status listener applies
 it, a seek held 15 s against a session for another address is sent anyway with a note), `airplay_helper_test.py` `SeekBeforeReadyTest` (held until the receiver plays, replaced, cleared by a load),
 `DlnaControlTest` (+2: held until playing and it beats the start place, a newer one replaces it), `TargetDeckLoadingPlaceTest`
-(+2: a refused seek during a load is not the place, a refusal of an older seek is ignored), `CastWireTest` (+1). Not run by
+(+2, each against a control run without the refusal: a refused seek during a load is not the place, a refusal of an
+older seek is ignored), `CastWireTest` (+1). Not run by
 the builder; not covered: a real Chromecast, a real LG, a real DLNA renderer.
 
 ADR 213 second amendment (2026-12-04): `TargetDeckRestartPlaceTest` (a paused film whose TV then reads 0 keeps its place, a lost
