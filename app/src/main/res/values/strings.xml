@@ -1652,6 +1652,7 @@
     <string name="target_more_devices">More devices</string>
     <string name="target_stop">Stop</string>
     <string name="target_sign_in_again">🔑 Sign in to the home server again</string>
+    <string name="target_switch_off_not_changed">⚠️ The switch off wasn\'t changed: this phone can\'t name the items %1$s\'s timer counts yet. The timer stands as it was</string>
     <string name="target_trouble_not_connected">📶 Couldn\'t reach %1$s: it isn\'t connected (off or out of range)</string>
     <string name="target_trouble_switch_on">🔌 Switch %1$s on, then try again</string>
     <string name="target_trouble_switched_off">📺 %1$s was switched off</string>

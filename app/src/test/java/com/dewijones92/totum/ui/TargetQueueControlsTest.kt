@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui
 
 import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.targets.SwitchOffTick
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
@@ -26,6 +27,10 @@ class TargetQueueControlsTest {
         override fun sleepAfterItems(id: String, itemIds: List<String>, title: String?, switchOff: Boolean) = Unit
 
         override fun cancelSleep(id: String) = Unit
+
+        override fun changeSleepSwitchOff(id: String, update: SwitchOffTick.UpdateTimer) = Unit
+
+        override fun switchOffNotChanged(id: String, refusal: SwitchOffTick.CannotNameItems) = Unit
     }
 
     private fun entry(id: String) = TargetEntry(
