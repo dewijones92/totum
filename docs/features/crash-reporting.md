@@ -195,6 +195,30 @@ or lock screen | a package>` (`onPlayerCommandRequest`, `SessionSeeks`), and the
 `seekTo` adds `the app seeks to Nms [at <calling frame>]`. The vital `main.watch` says the stall
 watch is alive even when nothing stalled. See ADR 103.
 
+**Which control asked, and how (2026-12-17, report 20261213T181955).** The calling frame named
+`PhonePlayerActions.seekTo` and nothing more: the seek bar, the chapter list, a time link and the digest all reach it,
+and the seek bar logged nothing, so "why did it go back to the start" could not be answered. Every seek to a place the
+player screen asks for now goes through one seam (the skip buttons, ⏪ 10 s and ⏩ 30 s, do not: they are relative seeks,
+`PhonePlayerActions.seekBackward`/`seekForward` on the phone and `TargetPlayerActions.seekBy` on a target, and stay
+outside it, ADR 249), `SeekAsk(source, toMs, detail)` (`ui/player/SeekAsk.kt`), turned into
+`(SeekAsk) -> Unit` by `rememberSeekAsks` and logged once under `[seek]` as `dewidebug <source in words> asked for a seek
+from <ms> to <ms> (<jump>): <detail>`. The sources: the seek bar, the chapter list, a chapter of the transcript digest,
+a moment in an Ask answer, a time link in the description, a transcript line (each a string literal, so R8 cannot rename
+it). The seek bar's detail says whether it was a tap or a drag (`seekGesture`: at most 3 value changes and a movement of at
+most a hundredth of the length after the first touch is a tap), where the first touch landed and how far that was from the
+thumb (the "first touch" is the first value the slider reports, which for a drag is where the finger was when the drag
+began, not where it went down; so a drag delivered as a single move, as an instrumented test's lone `moveTo` is, reports
+one change where it ended and is said as a tap; a finger normally sends several moves, so on a phone only a flick that
+arrives as one move would be misnamed, and the values alone cannot tell it from a tap), how far and how long it moved, and whether the bar was over the video or under the artwork, the video controls were
+shown, the player was full screen and the phone was in landscape. A `controlsShown=false` on a seek-bar line means the
+bar was still being dragged when its controls began to hide: since [ADR 249](../adr/0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md)
+a touch that goes down during the fade-out never reaches the bar (the down shows the controls again, logged under
+`[player]`),
+so any other `controlsShown=false` line means that gate let a touch through. The digest's own `chapter tapped` and `answer moment tapped` lines and the transcript's
+`line tapped` moved into the seam's detail. Not through the seam: a moment opened from a notification or the Moments list
+(`MomentActions.play`, which logs its own line with where it came from) and the restart-to-0 of Previous
+(`PlaybackQueue`); both still get the `the app seeks to` line with its calling frame.
+
 ## Every pause says why, and a flight recorder (2026-11-06)
 
 Code first for Batch A; tests follow in the testing stretch. Decision and limits: ADR 120.

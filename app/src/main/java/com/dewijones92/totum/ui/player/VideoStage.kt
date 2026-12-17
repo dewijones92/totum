@@ -111,13 +111,16 @@ internal fun VideoStageWithControls(
     onToggleFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
 ) {
     CountRecompositions("stage")
     var controlsVisible by remember { mutableStateOf(true) }
+    val toggleControls = { controlsVisible = !controlsVisible }
+    val showControls = { controlsVisible = true }
+    val swallowedWhileHiding = remember { SwallowedWhileHiding() }
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
     // Auto-hide while playing; any toggle restarts the timer via the key change.
@@ -152,10 +155,12 @@ internal fun VideoStageWithControls(
             // otherwise, and a vertical drag never reaches the adjustment gestures.
             .videoAdjustmentGestures(gestures, enabled = fullscreen)
             .reportVideoBounds(LocalVideoBounds.current)
+            .testTag(VIDEO_STAGE_TAG)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { controlsVisible = !controlsVisible },
+                onClick = toggleControls,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // Inline, the stage is already the video's shape, so the surface fills it.
@@ -178,19 +183,22 @@ internal fun VideoStageWithControls(
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
         ) {
-            VideoControlsOverlay(
-                state = state,
-                settings = settings,
-                fullscreen = fullscreen,
-                onToggleFullscreen = onToggleFullscreen,
-                onDismiss = onDismiss,
-                onMore = onMore,
-                onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
-                onSeekBackward = onSeekBackward,
-                onSeekForward = onSeekForward,
-                bufferAhead = bufferAhead,
-            )
+            Box(Modifier.fillMaxSize().noInputWhileHiding({ controlsVisible }, showControls, swallowedWhileHiding)) {
+                VideoControlsOverlay(
+                    state = state,
+                    settings = settings,
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = onToggleFullscreen,
+                    onDismiss = onDismiss,
+                    onMore = onMore,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSeekTo = onSeekTo,
+                    onSeekBackward = onSeekBackward,
+                    onSeekForward = onSeekForward,
+                    bufferAhead = bufferAhead,
+                    controlsShown = { controlsVisible },
+                )
+            }
         }
     }
 }
@@ -204,11 +212,12 @@ private fun VideoControlsOverlay(
     onToggleFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     bufferAhead: State<BufferAhead?>,
     onMore: (() -> Unit)?,
+    controlsShown: () -> Boolean,
 ) {
     // White content over a dark scrim so controls read against any frame.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -254,6 +263,7 @@ private fun VideoControlsOverlay(
                 state = state,
                 onSeekTo = onSeekTo,
                 bufferAhead = bufferAhead,
+                onVideo = SeekBarOnVideo(fullscreen, controlsShown),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 48.dp, bottom = 8.dp),
@@ -273,6 +283,7 @@ private fun VideoControlsOverlay(
 private val CUES_BOTTOM = 12.dp
 private const val FULLSCREEN_TITLE_WIDTH = 0.6f
 internal const val FULLSCREEN_TITLE_TAG = "fullscreen-title"
+internal const val VIDEO_STAGE_TAG = "video-stage"
 private val CUES_BOTTOM_WITH_CONTROLS = 56.dp
 
 private const val CONTROLS_AUTOHIDE_MS = 3_000L
@@ -282,11 +293,12 @@ private val PORTRAIT_STAGE_HEIGHT = 460.dp
 @Composable
 private fun OverlaySeekBar(
     state: PlaybackState,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     bufferAhead: State<BufferAhead?>,
+    onVideo: SeekBarOnVideo,
     modifier: Modifier,
 ) {
-    SeekBar(state = state, onSeekTo = onSeekTo, bufferAhead = bufferAhead.value, modifier = modifier)
+    SeekBar(state = state, onSeekTo = onSeekTo, bufferAhead = bufferAhead.value, modifier = modifier, onVideo = onVideo)
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
