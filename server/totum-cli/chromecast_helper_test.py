@@ -24,7 +24,22 @@ class Status:
         self.content_id = "http://pi/y/abc.mp4"
 
 
+def fresh_listener_state(test, seeks=None):
+    """The listener reports through module-wide TRACKS and SEEKS; each test gets its own so none leaks into the next."""
+    fresh = {
+        "TRACKS": chromecast_helper.TrackReporter(),
+        "SEEKS": seeks or chromecast_helper.HeldSeek(run=lambda work: work()),
+    }
+    for name, value in fresh.items():
+        patcher = mock.patch.object(chromecast_helper, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 class StatusPositionTest(unittest.TestCase):
+    def setUp(self):
+        fresh_listener_state(self)
+
     def said(self, status):
         out = io.StringIO()
         with mock.patch.object(sys, "stdout", out):
@@ -303,7 +318,7 @@ def text(track_id, language, name="English"):
 
 class TrackEventTest(unittest.TestCase):
     def setUp(self):
-        chromecast_helper.TRACKS.last = None
+        fresh_listener_state(self)
 
     def said(self, *statuses):
         out = io.StringIO()
@@ -410,7 +425,9 @@ class FakeMedia:
 
 class HeldSeekTest(unittest.TestCase):
     def setUp(self):
-        self.held = chromecast_helper.HeldSeek(run=lambda work: work())
+        self.clock = [100.0]
+        self.held = chromecast_helper.HeldSeek(run=lambda work: work(), clock=lambda: self.clock[0])
+        fresh_listener_state(self, seeks=self.held)
         self.media = FakeMedia()
         self.out = io.StringIO()
         patcher = mock.patch.object(sys, "stdout", self.out)
@@ -507,10 +524,29 @@ class HeldSeekTest(unittest.TestCase):
         status = media_status(session=1, at=0.4)
         self.media.status = status
 
-        with mock.patch.object(chromecast_helper, "SEEKS", self.held):
-            chromecast_helper.Listener(None).new_media_status(status)
+        chromecast_helper.Listener(None).new_media_status(status)
 
         self.assertEqual([1020.285], self.media.seeks)
+
+    def test_a_seek_held_15_s_against_a_session_for_another_address_is_sent_anyway_and_says_why(self):
+        self.held.loading(TOY_STORY)
+        other = media_status(session=3, content="http://pi:8771/c/ab/manifest.mpd?token=renamed", state="PLAYING")
+        self.media.status = other
+        self.held.ask(self.media, 1020285)
+
+        self.clock[0] += 14.9
+        self.held.status(other)
+        self.assertEqual([], self.media.seeks)
+
+        self.clock[0] += 0.2
+        self.held.status(other)
+        self.held.status(other)
+
+        self.assertEqual([1020.285], self.media.seeks)
+        sent_anyway = [n for n in self.notes() if "sent anyway" in n]
+        self.assertEqual(1, len(sent_anyway))
+        self.assertIn("http://pi:8771/c/ab/manifest.mpd?token=renamed", sent_anyway[0])
+        self.assertIn(TOY_STORY, sent_anyway[0])
 
 
 if __name__ == "__main__":
