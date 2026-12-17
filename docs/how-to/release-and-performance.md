@@ -36,9 +36,10 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
      pushes (the ~20-minute spacing, cancellation, never re-running an old run) applies to merges.
   - **A required check must always report**, or a PR waits for it forever. `ci.yml` therefore has no path filter on
-    pull requests: its `What changed` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR, and a job
-    skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round: a Totum-only PR gets the
-    Aerarium gate as skipped. It fails open (any doubt runs everything). Preflight check 18 fails if a required
+    pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
+    and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
+    (Aerarium)`: a Totum-only PR gets the Aerarium gate as skipped. A renamed file counts under its old path too. It
+    fails open (any doubt runs everything). Preflight check 18 fails if a required
     check's job is renamed or its workflow gains a pull-request path filter.
   - Renovate merges its own PRs once every check is green (`platformAutomerge` stays off: GitHub's auto-merge would
     wait only for the three required checks, not the emulator job).

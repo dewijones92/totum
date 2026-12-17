@@ -30,7 +30,8 @@ aerarium/**`. Each has its own concurrency group.
 - `main` has no branch protection, so there are no required checks that a path filter could leave pending.
   (Amended 2026-12-17, [Totum ADR 248](../../../docs/adr/0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md):
   changes now reach main by pull request with required checks, so neither workflow filters pull requests by path. A
-  `What changed` job, `tools/ci/changed-areas.sh`, skips each app's work when a PR does not touch it, and a skipped job
+  `What changed` job in each workflow (`What changed (Totum)`, `What changed (Aerarium)`), both running
+  `tools/ci/changed-areas.sh`, skips each app's work when a PR does not touch it, and a skipped job
   counts as passing. Pushes to main keep their path filters, so the split above still holds for releases, and
   `aerarium.yml` runs on pushes to main only. Aerarium's gate is a required check: a red one blocks an Aerarium PR,
   a Totum-only PR passes it as skipped, and a Totum-only PR is still never held by Aerarium's work, nor the reverse.)

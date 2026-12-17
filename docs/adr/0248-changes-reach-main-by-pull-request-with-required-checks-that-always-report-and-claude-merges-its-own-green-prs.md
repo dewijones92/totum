@@ -50,13 +50,16 @@ promotion to Latest, as before (ADR 202). Branches need not be up to date with
 main before merging (`strict_required_status_checks_policy: false`): with ~18-minute builds and merges in sequence, a
 strict policy would re-run every waiting PR after each merge; main's own run tests the merged result, as it did before.
 
-**A required check always reports.** `ci.yml` has no path filter on `pull_request`. A first job, `What changed`, lists
-the PR's files (`tools/ci/changed-areas.sh`, the one place that says what counts as Aerarium; the pre-push hook uses it
-too), and every other job runs with `if: !cancelled() && needs.changes.outputs.totum != 'false'`. A job skipped by `if:`
+**A required check always reports.** `ci.yml` has no path filter on `pull_request`. A first job, `What changed (Totum)`,
+lists the PR's files (`tools/ci/changed-areas.sh`, the one place that says what counts as Aerarium; the pre-push hook
+uses it too). A renamed file counts under its old path as well as its new one (the API's `previous_filename`; the hook
+lists both with `git diff --no-renames`), so moving a file out of `aerarium/` still runs Aerarium's gate. Every other
+job runs with `if: !cancelled() && needs.changes.outputs.totum != 'false'`. A job skipped by `if:`
 counts as passing, so an Aerarium-only PR gets `Quality gates + build` as skipped and can merge. The job fails open:
 not a PR, an unreadable file list, an empty one or one at the API's 3000-file cap all mean "run everything", and the
 `!= 'false'` test runs the work even when the `changes` job itself failed. Pushes to main keep their path filters, so an
-Aerarium-only merge still builds and releases no APK. `aerarium.yml` does the same with its own output (`gate` runs
+Aerarium-only merge still builds and releases no APK. `aerarium.yml` does the same in its own `What changed (Aerarium)`
+job (the two names differ so a PR's checks list tells them apart) with its own output (`gate` runs
 with `!cancelled() && needs.changes.outputs.aerarium != 'false'`), so a Totum-only PR gets the Aerarium gate as
 skipped, which passes, and every PR of either kind gets all three checks. Its push trigger is limited to main (pull
 requests now cover branches). Preflight check 18 fails when a required check names no
@@ -64,7 +67,8 @@ job, or names one whose workflow filters pull requests by path or leaves out an 
 
 **`pr-quality`** (`.github/workflows/pr-quality.yml`, `tools/ci/pr_quality.py`) runs on `pull_request` including
 `edited`, one concurrency group per PR. It checks: the title is a Conventional Commit (it becomes the merge commit's
-subject, so a line of the release notes); the description has at least 40 characters of its own, where the template's
+subject, so a line of the release notes), or GitHub's own `Revert "<title>"` that the Revert button writes, accepted
+as it comes so undoing a merge never needs a retyped title; the description has at least 40 characters of its own, where the template's
 headings, comments and checklist lines (ticked or not) count for nothing; no tracked file over 5 MB, except the bundled
 `libffmpeg.so` and `libffprobe.so` per ABI (CLAUDE.md, Architecture), which are allow-listed by name with a 10 MB
 ceiling of their own rather than by raising the limit; no keystore, secret or local config file name (the emulator's
@@ -94,9 +98,15 @@ is `docs/todos/` and reports come from the phone's diagnostics, not GitHub issue
   public, so standard runners cost nothing, but a change takes a PR run (~18 min to the required checks) plus main's run
   before its release. A PR run publishes nothing; only main's does.
 - A red Aerarium gate blocks an Aerarium PR, and a PR touching both apps needs both gates green. A Totum-only PR
-  waits only for the short `What changed` job of `aerarium.yml` before its Aerarium gate is skipped.
+  waits only for the short `What changed (Aerarium)` job before its Aerarium gate is skipped.
 - The check names are coupled to job names: renaming any of the three jobs' `name` without the ruleset would leave
   every PR waiting. Preflight check 18 catches that before a push.
-- `What changed` adds a short job (~15 s) before every CI run's other jobs, in both workflows.
+- `What changed (Totum)` and `What changed (Aerarium)` each add a short job (~15 s) before their workflow's other jobs.
+  Neither is a required check, so renaming them touches no ruleset; `promote-release.py` reads job ids (`changes`),
+  not names.
+- `changed-areas.sh` decides what every required check runs, so it has its own test, `changed_areas_test.py` (11: each
+  app alone, both, a rename out of and into `aerarium/`, a move inside it, a path with spaces; and through a stand-in
+  `gh`: the file list is asked for with the old names, and an unreadable or empty list, or no PR, runs everything).
+  What it cannot test is `gh`'s own evaluation of the `--jq` filter; the test pins the filter's text instead.
 - `CODEOWNERS` asks Dewi to review every PR; no review is required, so it is a notification, not a gate.
 - Two links to renamed ADRs (75 and 108) were broken when the link check was written, and are fixed in the same change.
