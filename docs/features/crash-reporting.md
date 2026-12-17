@@ -27,7 +27,7 @@ signal (below, ADR 206).
 | `Breadcrumbs` / `Diag` | `:lib:common` | The rolling event trail, and the one call that logs *and* remembers |
 | `installAndroidLogSink()` | `:app` | Routes `Diag` to logcat — the only `android.util.Log` use left |
 | `CrashReporter` | `:app` | Uncaught handler; builds the report |
-| `DiagnosticsStore` | `:app` | Pending reports on disk, capped at 50 reports, 40 MB and 14 days |
+| `DiagnosticsStore` | `:app` | Pending reports on disk, capped at 50 reports, 40 MB and 14 days; each written under a `.partial` name and renamed into place, so nothing lists a report before it is whole |
 | `DiagnosticsUploader` | `:app` | Sends pending reports at launch, on a tap, in the background and when the network returns; deletes only on success |
 | `tools/crashlog-server` | the Pi | FastAPI sink → files + SQLite index, behind Google auth |
 | `app/…/diagnostics/DiagnosticSnapshot.kt` | the app | the `state` block of every report — playback, queue, disk, settings, account, network, outbound sync — built from cached values only, so it can never hang or throw (moved out of `AppContainer` 2026-09-06; keys unchanged) |
@@ -713,3 +713,21 @@ Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCac
   from the real sink, and `CrashReporter.reportNonFatal`, which still has no callers (reported to Dewi as a question).
 Tests: `ReportWordingTest`, `DiagnosticsUploaderTest` (set-aside, 403 kept, crash settle, state age), `ReportDrainTest`,
 `DiagnosticsNoteBoxTest` (instrumented), `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
+
+### A report is listed only once it is whole (2026-12-17)
+
+`DiagnosticsStore.write` used to create `<time>-<uuid>.json` and then write into it, so for the length of the write the file
+was listed by `pending()` while empty or half-written. `QuickReportOverlayTest` caught it once (`JSONException: End of input
+at character 0`: it waited for the new file and read it before its contents landed). The real readers had the same window: a
+drain that started meanwhile (`DiagnosticsUploader.sendFreshReports` picks the newest pending file) could post a truncated
+body. The sink accepts any body and stores an unparseable one as it came (`_write_report`, `parsed` left empty), so the
+phone, told it was accepted, deletes its file: the report arrives as a fragment and the whole one is gone. Whether that has
+happened on a phone was not checked against the sink's stored reports; the window is the length of one write, longer for a
+report carrying screenshots.
+
+Now `writeIn` writes `<name>.partial`, which `pending()` does not list (its extension is not `json`), and renames it into place
+in the same folder, which is atomic. A correctness fix, not a behaviour change: the same reports are written, kept and sent.
+If the rename fails the partial file is deleted, the log says `report <name> (N bytes) could not be moved into place …`, and
+`write` throws `IOException`, as a failed write already could. A `.partial` file more than an hour old was left by a process
+that died mid-write; `prune` deletes it and logs `half-written report <name> (N bytes) removed …`.
+Tests: `DiagnosticsStoreWriteTest` (JVM, 3).

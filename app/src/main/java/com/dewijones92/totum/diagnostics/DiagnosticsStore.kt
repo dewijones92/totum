@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.dewijones92.totum.common.Diag
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -20,6 +21,8 @@ internal object DiagnosticsStore {
     internal const val MAX_AGE_DAYS = 14L
     internal const val STATE_CACHE_NAME = "state-cache.gz"
     internal const val REFUSED_DIR = "refused"
+    internal const val WRITING_SUFFIX = ".partial"
+    internal const val PARTIAL_MAX_AGE_HOURS = 1L
     private const val MAX_REFUSED = 20
     private const val STATE_CACHE_MAX_AGE_HOURS = 24L
     private const val MS_PER_HOUR = 60L * 60 * 1000
@@ -30,9 +33,29 @@ internal object DiagnosticsStore {
         File(context.filesDir, "diagnostics").apply { mkdirs() }
 
     fun write(context: Context, report: JSONObject): File {
-        val file = File(dir(context), "${System.currentTimeMillis()}-${UUID.randomUUID()}.json")
-        file.writeText(report.toString())
+        val file = writeIn(dir(context), "${System.currentTimeMillis()}-${UUID.randomUUID()}.json", report.toString())
         prune(context)
+        return file
+    }
+
+    internal fun writeIn(
+        dir: File,
+        name: String,
+        text: String,
+        writeBody: (File, String) -> Unit = { target, body -> target.writeText(body) },
+    ): File {
+        val partial = File(dir, name + WRITING_SUFFIX)
+        val file = File(dir, name)
+        writeBody(partial, text)
+        if (!partial.renameTo(file)) {
+            val bytes = partial.length()
+            partial.delete()
+            Diag.warn(
+                "diagnostics",
+                "report $name ($bytes bytes) could not be moved into place from ${partial.name}; it was not kept",
+            )
+            throw IOException("report $name could not be moved into place from ${partial.name}")
+        }
         return file
     }
 
@@ -104,6 +127,18 @@ internal object DiagnosticsStore {
                 Diag.log("diagnostics", "receipt ${receipt.name} removed: its report has gone")
             }
         }
+        dir.listFiles { f -> f.name.endsWith(WRITING_SUFFIX) }.orEmpty()
+            .filter { now - it.lastModified() > PARTIAL_MAX_AGE_HOURS * MS_PER_HOUR }
+            .forEach { partial ->
+                val bytes = partial.length()
+                if (partial.delete()) {
+                    Diag.warn(
+                        "diagnostics",
+                        "half-written report ${partial.name} ($bytes bytes) removed: it was started more than " +
+                            "$PARTIAL_MAX_AGE_HOURS hour(s) ago and never finished, so the process writing it died",
+                    )
+                }
+            }
         val cache = File(dir, STATE_CACHE_NAME)
         if (cache.exists() && now - cache.lastModified() > STATE_CACHE_MAX_AGE_HOURS * MS_PER_HOUR && cache.delete()) {
             Diag.log(
