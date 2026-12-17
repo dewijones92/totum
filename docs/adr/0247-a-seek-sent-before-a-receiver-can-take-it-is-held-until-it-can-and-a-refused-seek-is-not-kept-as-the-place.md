@@ -54,7 +54,10 @@ The same shape exists on the other cast controls:
    a note saying which (`sent anyway after Ns: the receiver has only media session <id>, the stale one from before this
    load of <url>`, or `... media session <id> for <address>, not the address loaded (<url>)`). Neither should last 15 s
    (a receiver takes a load in a second or two, and the deck has relied on the receiver reporting the loaded address
-   since 1 Dec 2026); if one does, a silently held seek would otherwise leave every seek unanswered.
+   since 1 Dec 2026); if one does, a silently held seek would otherwise leave every seek unanswered. Once the backstop
+   has fired against the stale session, that session is trusted for the rest of the load (`media session <id> is
+   trusted for <url> from now on`), so a receiver that keeps its id across a load costs one 15 s wait per load, not one
+   per seek; the next load records the stale id again.
 2. **The load's `current_time` stays the deck's start place.** A held seek is one sent after the load, and a new load
    clears it, so it can never ride on that load.
 3. **A seek the receiver refuses is a `seekRefused` event**, with the place and the reason, instead of a generic
@@ -65,9 +68,13 @@ The same shape exists on the other cast controls:
    forgets the player's last reading and takes the receiver's own reading as the place, logging both
    (`the receiver did not take the seek to <ms>ms (<why>); the place follows what the receiver reports again
    [heldPlace=… receiverSays=… wasLoading=…]`). A refusal of an older seek (the deck has sought again since) leaves the
-   newer place alone and says so. The last seek asked is forgotten on every load, stop and queue sent to the deck (and
-   when a start throws, the link is gone or the connection is lost), so a refusal that arrives late for the same place
-   cannot move a place that a later load set (`the seek to <ms>ms is no longer the last one asked (<why>)`).
+   newer place alone and says so. The last seek asked is forgotten on every load, stop, queue sent that starts a new
+   run, and forgotten place (a move to another item, the current item removed), and when a start throws, the link is
+   gone or the connection is lost, so a refusal that arrives late for the same place cannot move a place that a later
+   load set (`the seek to <ms>ms is no longer the last one asked (<why>)`). A queue that only adds (Add, Play next, with
+   something loaded) does not forget it: nothing is loaded, the seek asked is still the one in flight, and its refusal
+   must still move the place. The first version forgot it on every queue sent, which brought the original bug back
+   for a seek during a load followed by an Add.
 5. **AirPlay holds the same way.** `PyatvDevice.scrub` says whether it sent the seek; `Player` holds one it could not
    send, applies it at the first poll that shows the receiver playing or paused, replaces it with a newer one and clears
    it on a new load or a stop. A held seek that then throws is a `seekRefused` event.
@@ -114,7 +121,9 @@ All of it is inside the Pi image: `chromecast_helper.py`, `airplay_helper.py` an
 
 Seen red against the old code (by reasoning; the builder ran no tests):
 
-- `server/totum-cli/chromecast_helper_test.py` `HeldSeekTest` (14): the old helper sent the seek straight to
+- `server/totum-cli/chromecast_helper_test.py` `HeldSeekTest` (16; the last two added after the second review: once
+  the backstop has fired against the stale session, the next seek on that load goes straight through with one
+  `sent anyway` note in all, and a new load waits for a new session again): the old helper sent the seek straight to
   `media.seek`, which with no session raised (`[]` seeks recorded, no `held` note); the ninth pins the 15 s backstop
   (not sent at 14.9 s, sent once at 15.1 s, the note names both addresses). Added after the local review: a reload of
   the same address whose status still carries the old session id holds the seek until a new id arrives, and a seek
@@ -136,6 +145,10 @@ Seen red against the old code (by reasoning; the builder ran no tests):
   so the receiver's first read of 0 had already ended the hold and the older-seek test failed for that reason. A third
   (added after the local review): a refusal that arrives after the same item was loaded again from 300 000 ms leaves
   that place (the first version still matched the old seek and let the receiver's 15 779 ms stand), against a control
-  without the reload where the refusal does move the place. A stop is not tested on its own: after a stop the deck
+  without the reload where the refusal does move the place. A fourth (added after the second review): a seek during
+  the load, then an Add at the end or a Play next, then the refusal: the refusal still moves the place to the
+  receiver's 15 779 ms, against a control with nothing added (the version that forgot on every queue sent left
+  1 020 285 ms). The forgotten-place call has no test of its own: every path through it then loads or stops, and both
+  already forget, so it guards a future path rather than changing today's behaviour. A stop is not tested on its own: after a stop the deck
   reads the receiver directly, so the place it shows is the same either way.
 - `:cli` `CastWireTest` (+1): `seekRefused` parsed to null before.
