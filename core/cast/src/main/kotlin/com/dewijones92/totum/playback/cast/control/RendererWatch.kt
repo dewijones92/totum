@@ -37,7 +37,9 @@ public class RendererWatch(
 
     @Volatile private var sawPlaying = false
 
-    @Volatile private var pendingSeekMs = 0L
+    @Volatile private var pendingSeekMs: Long? = null
+
+    @Volatile private var settled = false
 
     @Volatile private var generation = 0
 
@@ -54,6 +56,7 @@ public class RendererWatch(
             generation++
             loaded = false
             sawPlaying = false
+            settled = false
             latest = null
             misses = 0
         }
@@ -61,11 +64,35 @@ public class RendererWatch(
 
     public fun loaded(startAtMs: Long) {
         synchronized(lock) {
-            pendingSeekMs = startAtMs
+            pendingSeekMs = startAtMs.takeIf { it > 0 }
+            settled = false
             loadedAt = clock()
             loaded = true
         }
         startPolling()
+    }
+
+    public fun seek(positionMs: Long) {
+        moved(positionMs)
+        var replaced: Long? = null
+        val held = synchronized(lock) {
+            val holding = loaded && !settled
+            if (holding) {
+                replaced = pendingSeekMs
+                pendingSeekMs = positionMs
+            }
+            holding
+        }
+        if (!held) {
+            seekNow(positionMs)
+            return
+        }
+        val replacing = replaced?.let { "; it replaces the held seek to ${it}ms" }.orEmpty()
+        Diag.log(
+            "cast-target",
+            "dewidebug $label: seek to ${positionMs}ms held until the renderer is playing or paused " +
+                "(it has not been since the load)$replacing",
+        )
     }
 
     public fun refused() {
@@ -130,10 +157,17 @@ public class RendererWatch(
             val playing = seen.state == RendererState.PLAYING
             latest = CastReading(seen.positionMs, seen.durationMs, playing, clock())
             if (playing) sawPlaying = true
-            if ((playing || seen.state == RendererState.PAUSED) && pendingSeekMs > 0) {
-                val wanted = pendingSeekMs
-                pendingSeekMs = 0
-                seekNow(wanted)
+            if (playing || seen.state == RendererState.PAUSED) {
+                settled = true
+                pendingSeekMs?.let { wanted ->
+                    pendingSeekMs = null
+                    Diag.log(
+                        "cast-target",
+                        "dewidebug $label: held seek to ${wanted}ms applied: the renderer is ${seen.state} " +
+                            "at ${seen.positionMs}ms",
+                    )
+                    seekNow(wanted)
+                }
             }
             if (seen.state == RendererState.OVER) {
                 val waited = clock() - loadedAt

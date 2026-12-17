@@ -115,9 +115,42 @@ class DlnaControlTest {
     }
 
     @Test
+    fun `a seek before the renderer has played is held and sent once it plays, and it beats the start place`() {
+        val c = ready()
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 125_000)
+        renderer.transportState = "TRANSITIONING"
+
+        c.seek(1_020_285)
+        assertEquals(0, renderer.count("Seek"))
+
+        renderer.transportState = "PLAYING"
+        c.poll()
+        c.poll()
+
+        assertEquals(1, renderer.count("Seek"))
+        assertEquals("0:17:00", renderer.last("Seek").args["Target"])
+    }
+
+    @Test
+    fun `a newer seek before the renderer has played replaces the held one`() {
+        val c = ready()
+        c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        renderer.transportState = "TRANSITIONING"
+
+        c.seek(1_020_285)
+        c.seek(1_061_450)
+        renderer.transportState = "PLAYING"
+        c.poll()
+
+        assertEquals(1, renderer.count("Seek"))
+        assertEquals("0:17:41", renderer.last("Seek").args["Target"])
+    }
+
+    @Test
     fun `pause, resume, seek and stop are the renderer's own actions`() {
         val c = ready()
         c.load("http://pi/x/hls.m3u8", "application/vnd.apple.mpegurl", "T", 0)
+        c.poll()
 
         c.pause(true)
         assertEquals("PAUSED_PLAYBACK", renderer.transportState)

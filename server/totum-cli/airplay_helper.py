@@ -39,8 +39,12 @@ def cmtime_seconds(value):
     return None
 
 
+def to_ms(seconds):
+    return int(round(seconds * MS))
+
+
 def cmtime_ms(seconds):
-    return {"flags": 1, "value": int(round(seconds * MS)), "epoch": 0, "timescale": MS}
+    return {"flags": 1, "value": to_ms(seconds), "epoch": 0, "timescale": MS}
 
 
 def _merge_v2_info(payload, state):
@@ -329,11 +333,17 @@ class PyatvDevice:
                         "time": cmtime_ms(seconds),
                     }
                 )
-            elif player is not None:
-                note("dewidebug airplay v2 seek %.1fs skipped: item uuid not received yet" % seconds)
-            return
+                return True
+            note(
+                "dewidebug airplay v2 seek %.1fs not sent yet: %s"
+                % (seconds, "item uuid not received yet" if player is not None else "the video v2 player is not ready")
+            )
+            return False
         if self.connection is not None:
             await self.connection.post("/scrub?position=%f" % seconds, allow_error=True)
+            return True
+        note("dewidebug airplay seek %.1fs not sent yet: no playback connection to the receiver yet" % seconds)
+        return False
 
     async def halt(self):
         if self.atv is not None:
@@ -362,6 +372,42 @@ class Player:
         self.stopping = False
         self.watcher = None
         self.last = {"position": 0.0, "duration": None, "rate": 0.0}
+        self.held_seek = None
+
+    def clear_held_seek(self, why):
+        dropped, self.held_seek = self.held_seek, None
+        if dropped is not None:
+            note("dewidebug held seek to %dms cleared: %s" % (to_ms(dropped), why))
+
+    async def seek(self, seconds):
+        sent = await self.device.scrub(seconds)
+        if sent is not False:
+            self.clear_held_seek("a newer seek reached the receiver")
+            return
+        replaced, self.held_seek = self.held_seek, seconds
+        note(
+            "dewidebug seek to %dms held until the receiver can take it [route=%s]%s"
+            % (
+                to_ms(seconds),
+                getattr(self.device, "route", None),
+                "; it replaces the held seek to %dms" % to_ms(replaced) if replaced is not None else "",
+            )
+        )
+
+    async def apply_held_seek(self):
+        seconds = self.held_seek
+        if seconds is None:
+            return
+        try:
+            sent = await self.device.scrub(seconds)
+        except Exception as problem:
+            self.held_seek = None
+            say(event="seekRefused", positionMs=to_ms(seconds), message=self.explain(problem))
+            return
+        if sent is False:
+            return
+        self.held_seek = None
+        note("dewidebug held seek to %dms applied: the receiver is playing the item now" % to_ms(seconds))
 
     def status(self, state, idle=None):
         say(
@@ -375,6 +421,7 @@ class Player:
 
     async def load(self, command):
         await self.halt("a new item is being loaded")
+        self.clear_held_seek("a new item is being loaded")
         self.url = command["url"]
         self.stopping = False
         self.last = {"position": 0.0, "duration": None, "rate": 0.0}
@@ -423,6 +470,7 @@ class Player:
                 self.status("BUFFERING")
             else:
                 self.status("PLAYING" if rate and rate > 0 else "PAUSED")
+                await self.apply_held_seek()
 
     async def halt(self, why):
         task = self.device.play_task
@@ -446,7 +494,7 @@ class Player:
         elif name == "resume":
             await self.device.rate(1.0)
         elif name == "seek":
-            await self.device.scrub(command["positionMs"] / MS)
+            await self.seek(command["positionMs"] / MS)
             self.last["position"] = command["positionMs"] / MS
         elif name == "volume":
             note(
@@ -454,6 +502,7 @@ class Player:
                 % command.get("percent")
             )
         elif name == "stop":
+            self.clear_held_seek("the item was stopped")
             await self.halt("stop")
         elif name == "release":
             await self.halt("release")
