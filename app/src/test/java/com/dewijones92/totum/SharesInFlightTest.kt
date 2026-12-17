@@ -1,5 +1,6 @@
 package com.dewijones92.totum
 
+import com.dewijones92.totum.common.Breadcrumbs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -58,16 +59,21 @@ class SharesInFlightTest {
     @Test
     fun `a share that cannot be interrupted is left running once the join bound passes`() = runBlocking {
         val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
         val share = SharesInFlight.launch(scope) {
             started.countDown()
-            Thread.sleep(BLOCKING_MS)
+            release.await(WAIT_S, TimeUnit.SECONDS)
         }
         assertTrue("the share never started", started.await(WAIT_S, TimeUnit.SECONDS))
+        Breadcrumbs.clear()
 
         val cancelled = SharesInFlight.cancelAndJoinAll("the test ended", joinWithinMs = SHORT_JOIN_MS)
 
         assertEquals(1, cancelled)
         assertEquals(1, SharesInFlight.count)
+        val trail = Breadcrumbs.snapshot().map { it.message }
+        assertTrue("the log did not say one share is still running: $trail", trail.any { "1 of 1 cancelled" in it })
+        release.countDown()
         share.join()
         assertEquals(0, SharesInFlight.count)
     }
@@ -85,7 +91,6 @@ class SharesInFlightTest {
         const val SLOW_FINALLY_MS = 300L
         const val JOIN_MS = 5_000L
         const val SHORT_JOIN_MS = 100L
-        const val BLOCKING_MS = 1_000L
         const val TEARDOWN_JOIN_MS = 5_000L
     }
 }

@@ -105,7 +105,7 @@ internal object SharesInFlight {
         if (!joined) {
             Diag.warn(
                 "share",
-                "dewidebug ${open.count { it.isActive }} of ${open.size} cancelled share(s) still running after " +
+                "dewidebug ${open.count { !it.isCompleted }} of ${open.size} cancelled share(s) still running after " +
                     "${joinWithinMs}ms: a call that cannot be interrupted (a yt-dlp extraction) is still inside",
             )
         }
