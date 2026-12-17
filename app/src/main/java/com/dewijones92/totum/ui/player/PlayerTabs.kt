@@ -52,7 +52,7 @@ internal class PlayerTabContent(
     val comments: CommentsState,
     val replies: CommentReplies,
     val watchActions: WatchActions,
-    val onSeekTo: (Long) -> Unit,
+    val onSeekTo: (SeekAsk) -> Unit,
 )
 
 @Composable
