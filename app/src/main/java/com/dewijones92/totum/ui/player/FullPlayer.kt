@@ -137,7 +137,7 @@ fun FullPlayerOverlay(
     onStopSleepAfterItem: () -> Unit,
     onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onSetSpeed: (Float) -> Unit,
@@ -240,7 +240,7 @@ private fun DraggablePlayerContent(
     onStopSleepAfterItem: () -> Unit,
     onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onSetSpeed: (Float) -> Unit,
@@ -328,7 +328,7 @@ private fun ColumnScope.PlayerStage(
     onEnterFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)?,
@@ -383,7 +383,7 @@ private fun PlayerDetails(
     onStopSleepAfterItem: () -> Unit,
     onCancelSleep: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onSetSpeed: (Float) -> Unit,
@@ -439,7 +439,7 @@ const val PLAYER_METADATA_TAG: String = "player-views-and-date"
 @Composable
 internal fun NotesChaptersAndSponsors(
     state: PlaybackState,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     fromTheWatchPage: String? = null,
 ) {
     val description = state.description?.takeIf { it.isNotBlank() } ?: fromTheWatchPage
@@ -581,11 +581,15 @@ internal fun PlayerNote(text: String) {
  * off-screen. Chapter timestamps (e.g. `1:23`) are tappable and seek playback.
  */
 @Composable
-private fun DescriptionSection(description: String, onSeekTo: (Long) -> Unit) {
+private fun DescriptionSection(description: String, onSeekTo: (SeekAsk) -> Unit) {
     var expanded by rememberSaveable(description) { mutableStateOf(false) }
     val linkColor = MaterialTheme.colorScheme.primary
     val open = rememberLinkOpener()
-    val annotated = remember(description, linkColor) { description.withLinks(linkColor, open, onSeekTo) }
+    val annotated = remember(description, linkColor) {
+        description.withLinks(linkColor, open) { ms ->
+            onSeekTo(SeekAsk(SeekSource.TIME_LINK, ms, "a time in the description tapped"))
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.description_title),

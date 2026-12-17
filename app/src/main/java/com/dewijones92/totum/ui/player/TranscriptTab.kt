@@ -90,7 +90,7 @@ internal fun rememberHasTranscript(state: PlaybackState): Boolean {
 }
 
 @Composable
-internal fun TranscriptSection(state: PlaybackState, onSeekTo: (Long) -> Unit) {
+internal fun TranscriptSection(state: PlaybackState, onSeekTo: (SeekAsk) -> Unit) {
     val loader = LocalTranscripts.current ?: return
     if (rememberResultHidden(state)) {
         HiddenUntilWatched(state)
@@ -139,7 +139,7 @@ private fun HiddenUntilWatched(state: PlaybackState) {
 }
 
 @Composable
-private fun TranscriptLines(transcript: TranscriptResult.Loaded, positionMs: Long, onSeekTo: (Long) -> Unit) {
+private fun TranscriptLines(transcript: TranscriptResult.Loaded, positionMs: Long, onSeekTo: (SeekAsk) -> Unit) {
     val cues = transcript.cues
     var query by remember { mutableStateOf("") }
     var match by remember(cues) { mutableIntStateOf(0) }
@@ -183,9 +183,9 @@ private fun TranscriptLines(transcript: TranscriptResult.Loaded, positionMs: Lon
                     found = i in matches,
                     focused = matches.getOrNull(match) == i
                 ) {
-                    Diag.log("transcript", "line tapped: seek to ${cue.startMs}ms")
                     following = true
-                    onSeekTo(cue.startMs)
+                    val detail = "line tapped, ${i + 1} of ${cues.size} [matchedSearch=${i in matches}]"
+                    onSeekTo(SeekAsk(SeekSource.TRANSCRIPT_LINE, cue.startMs, detail))
                 }
             }
         }

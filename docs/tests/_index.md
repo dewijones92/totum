@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Testing
@@ -1678,3 +1678,4 @@ globs); the two Kotlin measurement classes skip, and pass, when there is no corp
 | 🧵 The home-server request is built off the thread that called (ADR 240 section 7) | JVM unit | `:core:data` `HomePiCallTest` (the lambda runs on a `DefaultDispatcher-worker` thread when the call comes from another named thread). **Not seen red**: the old signature took an already-built `Request.Builder`, so the question could not be asked of it; the new one makes the old shape impossible. Not re-measured on a phone |
 | 🏷️ The Pi version banner shows at 10 releases apart or when a phone call got `no such route` (ADR 240 section 8) | JVM unit | `:core:data` `PiVersionCheckTest` (13: nine apart quiet, ten loud, a different line loud, a missed route loud with close versions and with no Pi version, several routes named once, the reason names the threshold), `:app` `PiVersionBannerTest` (8: through `HomeDownloads`; a miss raises it and is told once; a version change clears it; the log line carries both versions and the routes). Seen red: nine apart, a missed route and the reason text |
 | 🕢 The morning job fires at 07:30 on both Europe/London change dates (ADR 240 section 5) | JVM unit | `:app` `MorningWorkerTest` (12: the spring and autumn re-arm, a first run armed the evening before, one armed inside the repeated hour, and the nine from before now on `ZonedDateTime`). Seen red: `expected 07:30+01:00 but was 08:30+01:00`, `expected 07:30Z but was 06:30Z` |
+| 🎯 A seek from the player screen says which control asked, from where to where and how (2026-12-17, report 20261213T181955): the one `[seek]` line per ask, every source in words (never an enum or class name), a place the screen could not read said so, tap vs drag on the seek bar (at most 3 changes and a hundredth of the length is a tap), the seek bar's detail (first touch, distance from the thumb, movement, over the video or not, controls shown, full screen, landscape) | JVM unit, instrumented | `:app` `SeekAskTest` (7); instrumented `SeekSurvivesATickTest` now also checks a drag is said as `a drag on the seek bar under the artwork`. New code, so the JVM tests do not compile against the old; not run by the builder. Not covered: a real tap on a phone, the overlay's `controlsShown` read during a fade |

@@ -85,7 +85,7 @@ fun FullPlayerOverlay(
     onStopSleepAfterItem = actions::stopSleepAfterItem,
     onCancelSleep = actions::cancelSleep,
     onTogglePlayPause = actions::togglePlayPause,
-    onSeekTo = actions::seekTo,
+    onSeekTo = rememberSeekAsks(actions::seekTo),
     onSeekBackward = actions::seekBackward,
     onSeekForward = actions::seekForward,
     onSetSpeed = actions::setSpeed,

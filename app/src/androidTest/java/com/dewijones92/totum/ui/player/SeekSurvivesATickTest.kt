@@ -37,9 +37,16 @@ class SeekSurvivesATickTest {
     fun aDragReleasedJustAfterAPositionTickStillSeeks() {
         val state = mutableStateOf(playing)
         val seeks = mutableListOf<Long>()
+        val asks = mutableListOf<SeekAsk>()
         composeTestRule.setContent {
             TotumTheme {
-                SeekBar(state = state.value, onSeekTo = { seeks += it })
+                SeekBar(
+                    state = state.value,
+                    onSeekTo = {
+                        asks += it
+                        seeks += it.toMs
+                    },
+                )
             }
         }
 
@@ -54,6 +61,8 @@ class SeekSurvivesATickTest {
 
         assertEquals("the seek was lost: $seeks", 1, seeks.size)
         assertTrue("seeked to ${seeks.single()}, not near the drag", seeks.single() > 60_000)
+        assertEquals(SeekSource.SEEK_BAR, asks.single().source)
+        assertTrue(asks.single().detail, asks.single().detail.startsWith("a drag on the seek bar under the artwork"))
     }
 
     @Test

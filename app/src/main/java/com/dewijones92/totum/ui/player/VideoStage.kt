@@ -111,7 +111,7 @@ internal fun VideoStageWithControls(
     onToggleFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
@@ -190,6 +190,7 @@ internal fun VideoStageWithControls(
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
                 bufferAhead = bufferAhead,
+                controlsShown = { controlsVisible },
             )
         }
     }
@@ -204,11 +205,12 @@ private fun VideoControlsOverlay(
     onToggleFullscreen: () -> Unit,
     onDismiss: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     bufferAhead: State<BufferAhead?>,
     onMore: (() -> Unit)?,
+    controlsShown: () -> Boolean,
 ) {
     // White content over a dark scrim so controls read against any frame.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -254,6 +256,7 @@ private fun VideoControlsOverlay(
                 state = state,
                 onSeekTo = onSeekTo,
                 bufferAhead = bufferAhead,
+                onVideo = SeekBarOnVideo(fullscreen, controlsShown),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 48.dp, bottom = 8.dp),
@@ -282,11 +285,12 @@ private val PORTRAIT_STAGE_HEIGHT = 460.dp
 @Composable
 private fun OverlaySeekBar(
     state: PlaybackState,
-    onSeekTo: (Long) -> Unit,
+    onSeekTo: (SeekAsk) -> Unit,
     bufferAhead: State<BufferAhead?>,
+    onVideo: SeekBarOnVideo,
     modifier: Modifier,
 ) {
-    SeekBar(state = state, onSeekTo = onSeekTo, bufferAhead = bufferAhead.value, modifier = modifier)
+    SeekBar(state = state, onSeekTo = onSeekTo, bufferAhead = bufferAhead.value, modifier = modifier, onVideo = onVideo)
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

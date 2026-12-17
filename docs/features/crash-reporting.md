@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Crash reporting
@@ -194,6 +194,23 @@ command reaching the media session is logged as `[seek] <what> asked by <the app
 or lock screen | a package>` (`onPlayerCommandRequest`, `SessionSeeks`), and the app's own
 `seekTo` adds `the app seeks to Nms [at <calling frame>]`. The vital `main.watch` says the stall
 watch is alive even when nothing stalled. See ADR 103.
+
+**Which control asked, and how (2026-12-17, report 20261213T181955).** The calling frame named
+`PhonePlayerActions.seekTo` and nothing more: the seek bar, the chapter list, a time link and the digest all reach it,
+and the seek bar logged nothing, so "why did it go back to the start" could not be answered. Every seek the player
+screen asks for now goes through one seam, `SeekAsk(source, toMs, detail)` (`ui/player/SeekAsk.kt`), turned into
+`(SeekAsk) -> Unit` by `rememberSeekAsks` and logged once under `[seek]` as `dewidebug <source in words> asked for a seek
+from <ms> to <ms> (<jump>): <detail>`. The sources: the seek bar, the chapter list, a chapter of the transcript digest,
+a moment in an Ask answer, a time link in the description, a transcript line (each a string literal, so R8 cannot rename
+it). The seek bar's detail says whether it was a tap or a drag (`seekGesture`: at most 3 value changes and a movement of at
+most a hundredth of the length after the first touch is a tap), where the first touch landed and how far that was from the
+thumb, how far and how long it moved, and whether the bar was over the video or under the artwork, the video controls were
+shown, the player was full screen and the phone was in landscape. A `controlsShown=false` on a seek-bar line means the
+bar was touched while its controls were fading out (see Found in the change: `AnimatedVisibility` keeps them touchable
+until the fade ends). The digest's own `chapter tapped` and `answer moment tapped` lines and the transcript's
+`line tapped` moved into the seam's detail. Not through the seam: a moment opened from a notification or the Moments list
+(`MomentActions.play`, which logs its own line with where it came from) and the restart-to-0 of Previous
+(`PlaybackQueue`); both still get the `the app seeks to` line with its calling frame.
 
 ## Every pause says why, and a flight recorder (2026-11-06)
 
