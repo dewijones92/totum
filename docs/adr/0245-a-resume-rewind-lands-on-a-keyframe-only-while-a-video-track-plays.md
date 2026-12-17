@@ -78,8 +78,11 @@ The unasked rewind guard (`UnaskedRewindGuard`, report 0.1.597, which had no ADR
   ever acts, its warn line and `playback.unaskedRewinds.seekAdjustment` say so.
 - Upstream: the merge choosing its first enabled period, even when that period's seek map knows nothing about the media, is
   Media3's behaviour; per the repo rule a short issue is drafted for Dewi rather than posted (not done in this change).
-- Tests: `RewindSeekTest` (4, the decision), `AResumeRewindWithTheVideoTrackOffLandsExactlyTest` (3, the extension on a
-  proxied `ExoPlayer`: exact with the track off or sound only, `PREVIOUS_SYNC` and back to exact with the picture on),
+- Tests: `RewindSeekTest` (4, the decision), `AResumeRewindWithTheVideoTrackOffLandsExactlyTest` (4, the extension on a
+  proxied `ExoPlayer`: exact with the track off or sound only, `PREVIOUS_SYNC` and back to exact with the picture on, exact
+  with a selected track switched off; a JVM test cannot build a non-empty `Tracks`, since `TrackGroup` calls the unmocked
+  `TextUtils.isEmpty`, so the proxy answers `Tracks.EMPTY` and the picture-on cases pass `videoSelected = true`, a parameter
+  whose default is the production read, `currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)`),
   `UnaskedRewindTest` (5, the seek-adjustment kind with the reports' 629856, 2303769 and 1828877 ms and its negatives: not
   seekable, landed past 1 s, aimed under 5 s, another item, live, a plain seek), `UnaskedRewindGuardTest` (4, the put-back is
   exact and restores the player's parameters, once only, not on an unseekable item, not on a plain seek), and the

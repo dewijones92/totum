@@ -13,7 +13,6 @@ class AResumeRewindWithTheVideoTrackOffLandsExactlyTest {
 
     @Test
     fun `paused with no screen, the video track off, the rewind to 629856ms is an exact seek`() {
-        fake.videoSelected = false
         fake.videoSwitchedOff = true
 
         fake.player.rewindToKeyframeBefore(629_856)
@@ -24,8 +23,6 @@ class AResumeRewindWithTheVideoTrackOffLandsExactlyTest {
 
     @Test
     fun `a sound-only item rewinds with an exact seek`() {
-        fake.videoSelected = false
-
         fake.player.rewindToKeyframeBefore(2_303_769)
 
         assertEquals(listOf(SeekRecordingPlayer.Seek(SeekParameters.EXACT, 2_303_769)), fake.seeks)
@@ -33,9 +30,18 @@ class AResumeRewindWithTheVideoTrackOffLandsExactlyTest {
 
     @Test
     fun `with the picture on screen it still lands on the keyframe before, and the player goes back to exact`() {
-        fake.player.rewindToKeyframeBefore(4_325_320)
+        fake.player.rewindToKeyframeBefore(4_325_320, videoSelected = true)
 
         assertEquals(listOf(SeekRecordingPlayer.Seek(SeekParameters.PREVIOUS_SYNC, 4_325_320)), fake.seeks)
         assertEquals(SeekParameters.EXACT, fake.seekParameters)
+    }
+
+    @Test
+    fun `a video track selected but switched off still rewinds exactly`() {
+        fake.videoSwitchedOff = true
+
+        fake.player.rewindToKeyframeBefore(629_856, videoSelected = true)
+
+        assertEquals(listOf(SeekRecordingPlayer.Seek(SeekParameters.EXACT, 629_856)), fake.seeks)
     }
 }

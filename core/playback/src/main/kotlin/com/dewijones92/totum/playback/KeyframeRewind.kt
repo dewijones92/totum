@@ -29,8 +29,10 @@ internal fun rewindSeekFor(videoSelected: Boolean, videoSwitchedOff: Boolean): R
 }
 
 @UnstableApi
-internal fun ExoPlayer.rewindToKeyframeBefore(positionMs: Long) {
-    val videoSelected = currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+internal fun ExoPlayer.rewindToKeyframeBefore(
+    positionMs: Long,
+    videoSelected: Boolean = currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO),
+) {
     val videoSwitchedOff = VideoTrackSwitch.disabled(this)
     val seek = rewindSeekFor(videoSelected, videoSwitchedOff)
     val parameters = when (seek.landing) {
