@@ -1004,7 +1004,7 @@ internal const val EXTRA_SKIP_SILENCE_ENABLED: String = "enabled"
  * else — podcasts, muxed streams, local files — passes straight through.
  */
 @UnstableApi
-private class MergingAudioVideoFactory(
+internal class MergingAudioVideoFactory(
     private val default: DefaultMediaSourceFactory,
 ) : MediaSource.Factory {
 

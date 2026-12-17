@@ -3,7 +3,7 @@ title: Streaming reliability — chunked fetch, codec choice, expired-URL recove
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # Making video actually play
@@ -598,3 +598,12 @@ streams, fetches) a picture nobody sees.
   `video track on: the first picture frame came Nms after the switch`, `picture parked=true|false for the app`.
 - **Not proven on a device:** the battery and heat saved, the join when the page reopens, picture-in-picture, and whether the
   switch makes the player report a brief buffering.
+- 🐛 **With the track off, Play went back to 0:00 — fixed 17 December 2026 ([ADR
+  245](../adr/0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md)).** Dewi: *"it randomly goes back to
+  the start of the item"* (reports 0.1.1076 and 0.1.1079, seven times). The resume rewind's keyframe seek took its sync
+  points from the side-loaded subtitle part of the merged source, the first part still enabled once the video was off, and
+  that part's only sync point is at 0. The rewind now lands exactly while the track is off (`rewindSeekFor`), and the
+  unasked rewind guard puts back a seek the player adjusted to the start of a seekable item, once, with an exact seek. In a
+  report: `resume rewind to Nms, landing exactly: the video track is switched off ... [videoSelected=false
+  videoSwitchedOff=true]`, and, if the guard ever acts, `the player sent <id> back to 0ms by itself ... (a seek adjusted to
+  the start: ...) -> putting it back with an exact seek` with `playback.unaskedRewinds.seekAdjustment`.
