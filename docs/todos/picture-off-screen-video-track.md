@@ -5,7 +5,7 @@ status: built 2026-12-11 (wave E pack M, ADR 204 amendment); battery saving and 
 area: playback
 priority: low
 requested: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # Switch the video track off while no picture is on screen
@@ -19,6 +19,12 @@ type off through the Listen/Watch seam's `VideoTrackSwitch`, a returning surface
 target, never for an audio-only item. The ADR 204 amendment of that date has the design, the logs and what was decided by
 Claude. The finding that shaped it: the app's screens are gated on `hasVideo` (the selected track), so a disabled track would
 have made the picture unreachable; the service now publishes "parked" and `hasVideo` stays true while parked.
+
+**A side effect, fixed 17 Dec 2026** ([ADR 245](../adr/0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md)):
+with the track off, a resume rewind's keyframe seek landed at 0:00 (reports 0.1.1076 and 0.1.1079, seven times), because
+Media3's merged source then took its sync points from the side-loaded subtitle. The rewind now lands exactly while the track
+is off, and the unasked rewind guard puts such a seek back. Any other seek that ever uses keyframe parameters while the
+track is off would meet the same behaviour; `seekWith` is the only place that sets them today.
 
 ## Still open
 
