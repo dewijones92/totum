@@ -46,9 +46,21 @@ class Rig:
             f'echo "deploy $@ only-if-pi-older=${{TOTUM_ONLY_IF_PI_OLDER:-unset}}" >> "{self.calls}"\n'
             "exit ${FAKE_DEPLOY_EXIT:-0}\n",
         )
+        self.uptime = self.dir / "uptime"
+        self.uptime.write_text("864000.25 3000000.10\n")
+        self.fake(
+            "timedatectl",
+            f'echo "timedatectl $@" >> "{self.calls}"\n'
+            'echo "${FAKE_NTP-yes}"\n'
+            "exit ${FAKE_NTP_EXIT:-0}\n",
+        )
         self.fake(
             "docker",
             f'echo "docker $@" >> "{self.calls}"\n[ "$1" = logs ] && exit 0\n'
+            'if [ "$1" = inspect ]; then\n'
+            '  if [ -n "${FAKE_INSPECT_EXIT:-}" ]; then echo "Error: No such object: $4" >&2; exit "$FAKE_INSPECT_EXIT"; fi\n'
+            '  echo "${FAKE_RESTARTS:-0}"; exit 0\n'
+            "fi\n"
             f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
             f': > "{self.dir}/composed"\n'
             f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
@@ -121,6 +133,9 @@ class Rig:
     def busy_since(self, seconds_ago):
         self.busy.write_text("%d\n" % (time.time() - seconds_ago))
 
+    def up_for(self, seconds):
+        self.uptime.write_text("%d.42 %d.10\n" % (seconds, seconds * 3))
+
     def run(self, real_deploy=False, **extra):
         env = {
             **{k: v for k, v in os.environ.items() if not k.startswith("TOTUM_")},
@@ -133,8 +148,11 @@ class Rig:
             "TOTUM_DEPLOY_DIR": str(self.dir / "clone"),
             "TOTUM_DEPLOY_LOCK": str(self.dir / "deploy.lock"),
             "TOTUM_UPDATE_STATE": str(self.state),
+            "TOTUM_TIMEDATECTL": str(self.dir / "timedatectl"),
+            "TOTUM_UPTIME_FILE": str(self.uptime),
             **extra,
         }
+        env = {k: v for k, v in env.items() if v is not None}
         done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return done, calls
@@ -648,6 +666,123 @@ class UpdateToLatestTest(unittest.TestCase):
                     self.assertEqual([], calls)
                     self.assertNotIn("Illegal number", done.stderr)
 
+    def test_a_clock_not_yet_synced_judges_and_records_nothing(self):
+        for answer in ("no", "", "maybe"):
+            with self.subTest(answer=answer):
+                self.pi_on("0.1.1076")
+                self.rig.answer("health", "EXIT 7")
+                self.rig.answer("latest", "EXIT 6")
+                self.rig.last_ok(7 * HOUR)
+
+                done, calls = self.rig.run(FAKE_NTP=answer)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(
+                    f"the clock is not synced yet (NTPSynchronized={answer}); nothing judged or recorded", done.stdout
+                )
+                self.assertIn("timedatectl show -p NTPSynchronized --value", calls)
+                self.assertFalse(any(c.startswith("curl ") for c in calls), calls)
+                self.assertGreater(self.rig.recorded_age(), 7 * HOUR - 60)
+                self.assertFalse(self.rig.down.exists())
+                self.assertFalse(self.rig.busy.exists())
+
+    def test_a_clock_that_cannot_be_checked_is_said_and_the_run_goes_on(self):
+        for setup in ("fails", "missing"):
+            with self.subTest(setup=setup):
+                self.pi_on("0.1.1130")
+                if setup == "fails":
+                    extra = {"FAKE_NTP_EXIT": "1"}
+                else:
+                    extra = {"TOTUM_TIMEDATECTL": str(self.rig.dir / "no-such-timedatectl")}
+
+                done, calls = self.rig.run(**extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn("could not check whether the clock is synced", done.stdout)
+                self.assertIn("up to date", done.stdout)
+                self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_time_powered_off_does_not_count_towards_the_six_hours(self):
+        for setup in ("health down", "dns down"):
+            with self.subTest(setup=setup):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(8 * HOUR)
+                self.rig.up_for(5 * 60)
+                if setup == "health down":
+                    self.rig.answer("health", "EXIT 7")
+                else:
+                    self.rig.answer("latest", "EXIT 6")
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn("booted 5 min ago", done.stdout)
+                self.assertIn("min before this boot; counting its age from the boot instead (5 min ago)", done.stdout)
+                self.assertIn("the last successful check was 5 min ago", done.stdout)
+
+    def test_the_health_grace_and_the_busy_limit_start_no_earlier_than_boot(self):
+        self.pi_on("0.1.1076")
+        self.rig.last_ok(60)
+        self.rig.down_since(31 * 60)
+        self.rig.up_for(5 * 60)
+        self.rig.answer("health", "EXIT 7")
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unreachable for 5 min of the 30 min allowed", done.stdout)
+
+        self.pi_on("0.1.1076")
+        self.rig.busy_since(49 * HOUR)
+        self.rig.up_for(5 * 60)
+
+        done, calls = self.rig.run(FAKE_DEPLOY_EXIT="3")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(busy for 5 min of the 48 h allowed)", done.stdout)
+
+    def test_a_record_from_this_boot_is_aged_as_it_says(self):
+        self.pi_on("0.1.1076")
+        self.rig.answer("latest", "EXIT 6")
+        self.rig.last_ok(6 * HOUR + 60)
+        self.rig.up_for(7 * HOUR)
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
+        self.assertNotIn("before this boot", done.stdout)
+
+    def test_an_unreadable_uptime_is_said_and_ages_are_not_limited(self):
+        for content in (None, "", "soon"):
+            with self.subTest(content=content):
+                self.pi_on("0.1.1076")
+                self.rig.answer("latest", "EXIT 6")
+                self.rig.last_ok(6 * HOUR + 60)
+                missing = self.rig.dir / "no-such-uptime"
+                if content is not None:
+                    self.rig.uptime.write_text(content)
+
+                done, calls = self.rig.run(**({"TOTUM_UPTIME_FILE": str(missing)} if content is None else {}))
+
+                self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
+                self.assertIn("could not read the time since boot", done.stdout)
+
+    def test_every_run_logs_the_containers_restart_count_and_never_fails_on_it(self):
+        for extra, said in (
+            ({"FAKE_RESTARTS": "3"}, "totum-fetch restart-count=3"),
+            ({"FAKE_INSPECT_EXIT": "1"}, "could not read totum-fetch's restart count (Error: No such object"),
+            ({"FAKE_RESTARTS": "7", "FAKE_NTP": "no"}, "totum-fetch restart-count=7"),
+        ):
+            with self.subTest(extra=extra):
+                self.pi_on("0.1.1130")
+
+                done, calls = self.rig.run(**extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertIn("docker inspect -f {{.RestartCount}} totum-fetch", calls)
+                self.assertFalse(any(c.startswith("TOTUM_VERSION=") for c in calls), "inspect builds nothing")
+
     def test_a_record_in_the_future_is_reset_to_now_and_said(self):
         self.pi_on("0.1.1076")
         self.rig.answer("latest", "EXIT 7")
@@ -782,7 +917,7 @@ class UpdateUnitsTest(unittest.TestCase):
         self.assertIn('Environment="TOTUM_DOCKER=sudo --preserve-env=TOTUM_VERSION docker"', text)
         self.assertNotIn("RemainAfterExit=yes", text)
 
-    def test_the_service_waits_for_the_clock_because_its_records_are_times(self):
+    def test_the_service_lists_time_sync_target_where_systemd_waits_on_it(self):
         text = self.unit("totum-update.service")
 
         self.assertRegex(text, r"(?m)^After=.*\btime-sync\.target\b")

@@ -20,11 +20,17 @@ set -f
 # when it was first seen down, kept in totum-update-health-down beside that record (TOTUM_HEALTH_DOWN_STATE; also
 # written by deploy-when-idle.sh when /health is unreadable after a build). The down record is cleared only when
 # /health answers on two runs in a row: the first answer marks it "answered" and records no successful check, and a
-# failure after that keeps the first time, so a container that keeps falling over still runs out of grace. The Pi
+# failure after that keeps the first time, so a container down on alternate runs still runs out of grace (one up for
+# two runs in a row between falls is not caught; the restart count below is the backstop). The Pi
 # busy counts as a good check, but busy on every run for 48 hours (TOTUM_BUSY_LIMIT_HOURS) since it was first seen
 # busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check) needs a person. A record that is
 # not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
 # be written, or does not hold what was written when read back, fails the run.
+#
+# Every run first logs totum-fetch's docker restart count (docker inspect, read-only; TOTUM_CONTAINER), then asks
+# `timedatectl show -p NTPSynchronized --value` (TOTUM_TIMEDATECTL): on anything but yes it judges and records nothing
+# and exits 0, and when timedatectl is missing or fails it says so and carries on. A record older than this boot
+# (from /proc/uptime, TOTUM_UPTIME_FILE) is aged from the boot, so time powered off never counts towards a limit.
 #
 # Exit 0: a successful check, or a passing fault within 6 hours of the last one. Passing faults: curl could not
 # resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub answering something not
@@ -58,6 +64,10 @@ busy_file=${TOTUM_BUSY_STATE:-$(dirname "$state_file")/totum-update-busy-since}
 busy_hours=${TOTUM_BUSY_LIMIT_HOURS:-48}
 curl_cmd=${TOTUM_CURL:-curl}
 python_cmd=${TOTUM_PYTHON:-python3}
+docker_cmd=${TOTUM_DOCKER:-docker}
+container=${TOTUM_CONTAINER:-totum-fetch}
+timedatectl_cmd=${TOTUM_TIMEDATECTL:-timedatectl}
+uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
 just_recovered=0
 
@@ -141,6 +151,10 @@ record_age() {
         return
     fi
     rec_age=$((rec_now - rec))
+    if [ -n "$boot_at" ] && [ "$rec" -lt "$boot_at" ]; then
+        say "$1 says $rec, $(((boot_at - rec) / 60)) min before this boot; counting its age from the boot instead ($(((rec_now - boot_at) / 60)) min ago), so time powered off is not counted"
+        rec_age=$((rec_now - boot_at))
+    fi
     rec_state=ok
 }
 
@@ -186,7 +200,7 @@ health_answered() {
             ;;
     esac
     just_recovered=1
-    say "$health_url answers again, after being first seen down $((rec_age / 60)) min ago; $down_file stays, marked answered, until it answers on a second run in a row, so a container that keeps falling over keeps its first time"
+    say "$health_url answers again, after being first seen down $((rec_age / 60)) min ago; $down_file stays, marked answered, until it answers on a second run in a row, so a container down on alternate runs keeps its first time"
 }
 
 health_down() {
@@ -230,6 +244,34 @@ passing_fault() {
 }
 
 say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h"
+
+restarts=$($docker_cmd inspect -f '{{.RestartCount}}' "$container" 2>&1)
+if [ $? -eq 0 ]; then
+    say "$container restart-count=$(one_line "$restarts" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
+else
+    say "could not read $container's restart count ($(one_line "$restarts" 120)); carrying on"
+fi
+
+synced=$($timedatectl_cmd show -p NTPSynchronized --value 2>&1)
+if [ $? -ne 0 ]; then
+    say "could not check whether the clock is synced ($timedatectl_cmd: $(one_line "$synced" 120)); carrying on as if it were"
+elif [ "$synced" != yes ]; then
+    say "the clock is not synced yet (NTPSynchronized=$(one_line "$synced" 40)); nothing judged or recorded"
+    exit 0
+fi
+
+boot_at=
+uptime_line=$(cat "$uptime_file" 2>/dev/null)
+uptime_seconds=${uptime_line%%[. ]*}
+case $uptime_seconds in
+    '' | *[!0-9]* | ??????????*)
+        say "could not read the time since boot from $uptime_file ('$(one_line "$uptime_line" 40)'); record ages are not limited to this boot"
+        ;;
+    *)
+        boot_at=$(($(date +%s) - uptime_seconds))
+        say "booted $((uptime_seconds / 60)) min ago (from $uptime_file); no record's age counts from before then"
+        ;;
+esac
 
 http_get "$health_url" 10
 health=$got_body

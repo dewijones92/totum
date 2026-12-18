@@ -30,7 +30,10 @@ updated: 2026-12-18
   record itself when `/health` is unreadable after a build, the 48-hour limit on busy, the read-back of every record,
   non-digit records reset and said, `time-sync.target` on the unit and exit 2 for a numeric setting that is not a whole
   number; how each is built (the record's `answered` mark, exit 14, the busy record's name, the minimum of 1 for the two
-  poll intervals, and the record helpers moving into `releases.sh`) is Claude's call.
+  poll intervals, and the record helpers moving into `releases.sh`) is Claude's call. The sixth round (the orchestrator,
+  after checking the Pi itself) asked for the NTP check, record ages limited to this boot, the restart count logged
+  every run, and the alternate-runs limit said plainly; the messages, `TOTUM_UPTIME_FILE`, `TOTUM_TIMEDATECTL` and
+  `TOTUM_CONTAINER` in the updater, and carrying on when the uptime cannot be read are Claude's call.
 
 ## Context
 
@@ -95,10 +98,24 @@ Options weighed with Dewi:
        run exits **12**, so a container left down (by a failed build, say: the deploy's 8 fails the unit, and the next run
        would otherwise have turned it green again) shows as a failed unit about 30 to 60 minutes after it dies, given the
        15-minute timer and its random delay, rather than 6 hours;
-     - **a flapping container does not hide** (fifth round): one answer from `/health` no longer clears the record. The
-       first answer rewrites it as `<time> answered`, keeping the first time, and that run records no successful check;
-       the next run clears it if `/health` answers again, and if it does not, drops the mark and keeps counting from the
-       first time. Before this, a container that answered on every other run reset its grace each time and never failed;
+     - **a container down on alternate runs does not hide** (fifth round): one answer from `/health` no longer clears
+       the record. The first answer rewrites it as `<time> answered`, keeping the first time, and that run records no
+       successful check; the next run clears it if `/health` answers again, and if it does not, drops the mark and keeps
+       counting from the first time. Before this, a container that answered on every other run reset its grace each
+       time and never failed. **This catches only that pattern**: a container that is up for two runs in a row between
+       falls (up, up, down) clears the record each time and is not caught; that would need the container's own restart
+       count. As a cheap backstop (sixth round), every run logs `docker inspect -f '{{.RestartCount}}' totum-fetch`
+       through the same docker command the deploy uses (read-only, `TOTUM_CONTAINER`), so a report shows the count
+       climbing; it never fails the run;
+     - **a clock not yet synced judges nothing** (sixth round): every run first asks `timedatectl show -p
+       NTPSynchronized --value` (`TOTUM_TIMEDATECTL`); on anything but `yes` it says "the clock is not synced yet",
+       writes no record, judges no age and exits 0. When `timedatectl` is missing or fails, it says it could not check
+       and carries on as before. The Pi boots with `fake-hwclock` (every reboot logs 1 Jan until NTP answers), so
+       without this a run just after boot could date records wrongly;
+     - **time powered off does not count** (sixth round): the boot time is read from `/proc/uptime`
+       (`TOTUM_UPTIME_FILE`) and `now`, and a last-ok, busy or down record older than this boot is aged from the boot
+       instead, and said. So the first 6 hours after a boot cannot exit 10, and the 30-minute grace and the 48-hour busy
+       limit also start no earlier than the boot. An unreadable uptime is said and ages are then not limited;
      - **busy has a limit of its own**: busy still counts as a successful check, but the first busy time goes into
        `.git/totum-update-busy-since` (`TOTUM_BUSY_STATE`), any other successful check clears it, and busy on every run for
        48 hours (`TOTUM_BUSY_LIMIT_HOURS`) exits **14**. The serving pattern is over-inclusive by design (ADR 235), so a log
@@ -127,8 +144,10 @@ Options weighed with Dewi:
    `Environment=TOTUM_MAX_WAIT_MINUTES=60` (the timer tries again 15 minutes later anyway, so a longer wait buys nothing; by
    hand the wait stays 180) and `TimeoutStartSec=4h`, well over the 60-minute wait plus a pull and a build, so systemd never
    kills a run that is still waiting or building; the unit test reads both values from the unit and asserts the margin.
-   `After=` and `Wants=time-sync.target`, because the records are times and a run before the clock is set would date them
-   wrongly. No
+   `After=` and `Wants=time-sync.target` are kept, but **they do not wait on this Pi**: it runs systemd 247 (Debian 11)
+   with `systemd-time-wait-sync` disabled, so `time-sync.target` is reached without waiting for NTP (checked by the
+   orchestrator on 18 Dec 2026). The NTP check in the script (decision 1) is what holds a run back until the clock is
+   synced. No
    `RemainAfterExit` (the trap `torrserver-watchdog.service` records) and no `[Install]`: the timer starts it.
 3. **`server/systemd/totum-update.timer`**: `OnCalendar=*:0/15`, `RandomizedDelaySec=4min`, `Persistent=true` (a run missed
    while the Pi was off happens at boot). systemd does not start a unit that is still running; the deploy lock (decision 6)
