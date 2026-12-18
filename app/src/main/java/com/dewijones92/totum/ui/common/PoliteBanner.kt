@@ -7,11 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.SlowDown
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
@@ -27,41 +28,86 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PoliteBanner(politeness: Politeness, signedIn: Boolean, padStatusBar: Boolean, modifier: Modifier = Modifier) {
+fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerContent? {
     val slowDown by politeness.gate.slowDown.collectAsStateWithLifecycle()
     val botUntil by politeness.botBackOff.until.collectAsStateWithLifecycle()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(slowDown, botUntil) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(REFRESH_MS)
-        }
+    var now by remember(politeness) { mutableLongStateOf(politeness.now()) }
+    LaunchedEffect(politeness, slowDown, botUntil) {
+        wakeAtEachExpiry(politeness.now, slowDown, botUntil) { now = it }
     }
     val slow = slowDown?.takeIf { it.untilMs > now }
     val bot = botUntil?.takeIf { it > now }
-    val (title, detail) = when {
-        slow != null -> stringResource(R.string.polite_slow_down_title) to
-            stringResource(R.string.polite_slow_down_detail, clock(slow.untilMs), slow.reason)
-        bot != null && signedIn -> stringResource(R.string.polite_bot_title) to
-            stringResource(R.string.polite_bot_detail, clock(bot))
-        bot != null -> stringResource(R.string.polite_bot_signed_out_title) to
-            stringResource(R.string.polite_bot_signed_out_detail)
-        else -> return
+    return when {
+        slow != null -> BannerContent(
+            politeIdentity(PoliteProblem.SLOW_DOWN, slow.sinceMs),
+            stringResource(R.string.polite_slow_down_title),
+            listOf(stringResource(R.string.polite_slow_down_detail, clock(slow.untilMs), slow.reason)),
+        )
+        bot != null && signedIn -> BannerContent(
+            politeIdentity(PoliteProblem.BOT_SIGNED_IN, bot),
+            stringResource(R.string.polite_bot_title),
+            listOf(stringResource(R.string.polite_bot_detail, clock(bot))),
+        )
+        bot != null -> BannerContent(
+            politeIdentity(PoliteProblem.BOT_SIGNED_OUT, bot),
+            stringResource(R.string.polite_bot_signed_out_title),
+            listOf(stringResource(R.string.polite_bot_signed_out_detail)),
+        )
+        else -> null
     }
-    StatusBanner(title, listOf(detail), POLITE_BANNER_TAG, padStatusBar, modifier = modifier)
+}
+
+private suspend fun wakeAtEachExpiry(
+    wallNow: () -> Long,
+    slowDown: SlowDown?,
+    botUntil: Long?,
+    setNow: (Long) -> Unit,
+) {
+    var at = wallNow()
+    setNow(at)
+    while (true) {
+        val next = listOfNotNull(slowDown?.untilMs, botUntil).filter { it > at }.minOrNull() ?: return
+        delay((next - at).coerceAtMost(WALL_CLOCK_CHECK_MS))
+        val before = at
+        at = wallNow()
+        setNow(at)
+        slowDown?.takeIf { it.untilMs in (before + 1)..at }?.let {
+            logExpiry("YouTube slow-down", it.untilMs, at, it.reason)
+        }
+        botUntil?.takeIf { it in (before + 1)..at }?.let {
+            logExpiry("anonymous YouTube bot back-off", it, at, "a bot check")
+        }
+    }
+}
+
+private fun logExpiry(what: String, until: Long, at: Long, reason: String) {
+    Diag.log(
+        "banner",
+        "dewidebug banner $POLITE_BANNER_TAG: the $what ended: its end time ${Breadcrumbs.formatTime(until)} " +
+            "passed (noticed at ${Breadcrumbs.formatTime(at)}, ${at - until} ms after; it was for $reason), " +
+            "so its problem ends here and a renewed one shows again",
+    )
 }
 
 @Composable
-fun DownloadRoomBanner(paused: DownloadRoom?, padStatusBar: Boolean, modifier: Modifier = Modifier) {
-    if (paused == null) return
-    StatusBanner(
+fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
+    if (paused == null) return null
+    return BannerContent(
+        identity = DOWNLOAD_ROOM_PAUSED,
         title = stringResource(R.string.auto_downloads_paused_for_room, paused.freeText, paused.floorText),
         lines = listOf(stringResource(R.string.auto_downloads_paused_for_room_detail)),
-        tag = DOWNLOAD_ROOM_BANNER_TAG,
-        padStatusBar = padStatusBar,
-        modifier = modifier,
     )
 }
+
+enum class PoliteProblem(val key: String) {
+    SLOW_DOWN("slow-down"),
+    BOT_SIGNED_IN("bot-signed-in"),
+    BOT_SIGNED_OUT("bot-signed-out"),
+}
+
+fun politeIdentity(problem: PoliteProblem, generation: Long): BannerIdentity =
+    BannerIdentity(setOf("${problem.key}@$generation"))
+val DOWNLOAD_ROOM_PAUSED = BannerIdentity(setOf("paused-for-space"))
 
 const val DOWNLOAD_ROOM_BANNER_TAG = "download-room-banner"
 
@@ -69,16 +115,47 @@ private fun clock(epochMs: Long): String =
     DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 const val POLITE_BANNER_TAG = "polite-banner"
-private const val REFRESH_MS = 15_000L
+private const val WALL_CLOCK_CHECK_MS = 15_000L
+
+class ShellBannerContents(val polite: BannerContent?, val room: BannerContent?, val home: BannerContent?)
 
 @Composable
-fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
+fun shellBannerContents(container: AppContainer, signedIn: Boolean): ShellBannerContents {
+    val homeProblems by container.homeDownloads.problems.collectAsStateWithLifecycle()
+    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
+    return ShellBannerContents(
+        polite = politeBannerContent(container.polite, signedIn),
+        room = downloadRoomBannerContent(pausedForRoom),
+        home = homeProblemsBannerContent(homeProblems),
+    )
+}
+
+@Composable
+fun ShellBannerEndsInPictureInPicture(container: AppContainer, banners: BannerVisibility) {
+    val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
+    val now = shellBannerContents(container, signedIn)
+    RecordEndInPictureInPicture(banners, POLITE_BANNER_TAG, now.polite)
+    RecordEndInPictureInPicture(banners, DOWNLOAD_ROOM_BANNER_TAG, now.room)
+    RecordEndInPictureInPicture(banners, HOME_PROBLEMS_BANNER_TAG, now.home)
+}
+
+@Composable
+private fun RecordEndInPictureInPicture(banners: BannerVisibility, tag: String, content: BannerContent?) {
+    val ended = content == null
+    LaunchedEffect(banners, tag, ended) { if (ended) banners.gone(tag, inPictureInPicture = true) }
+}
+
+@Composable
+fun ShellBanners(
+    container: AppContainer,
+    selected: TopLevelDestination,
+    banners: BannerVisibility = rememberBannerVisibility(),
+) {
     val update by container.appUpdate.status.collectAsStateWithLifecycle()
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val all by container.operations.running.collectAsStateWithLifecycle()
     val running = rememberLongRunning(all)
-    val homeProblems by container.homeDownloads.problems.collectAsStateWithLifecycle()
-    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
+    val contents = shellBannerContents(container, signedIn)
     val ways = remember(container) { refusalWaysOf(container) }
     RefusedTapToasts(container.playbackQueue, signedIn, ways)
     QueueNoticeToasts(container.playbackQueue)
@@ -88,13 +165,23 @@ fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)
-        PoliteBanner(container.polite, signedIn, padStatusBar = first && running.isEmpty())
-        val politeIsUp = container.polite.bannerUp()
-        DownloadRoomBanner(pausedForRoom, padStatusBar = first && running.isEmpty() && !politeIsUp)
-        val aboveIsEmpty = running.isEmpty() && !politeIsUp && pausedForRoom == null
-        HomeProblemsBanner(homeProblems, padStatusBar = first && aboveIsEmpty)
+        val politeContent = contents.polite
+        val roomContent = contents.room
+        val homeContent = contents.home
+        val politeIsUp = banners.holdsTheTop(POLITE_BANNER_TAG, politeContent)
+        val roomIsUp = banners.holdsTheTop(DOWNLOAD_ROOM_BANNER_TAG, roomContent)
+        val homeIsUp = banners.holdsTheTop(HOME_PROBLEMS_BANNER_TAG, homeContent)
+        StatusBanner(politeContent, POLITE_BANNER_TAG, padStatusBar = first && running.isEmpty(), banners = banners)
+        StatusBanner(
+            roomContent,
+            DOWNLOAD_ROOM_BANNER_TAG,
+            padStatusBar = first && running.isEmpty() && !politeIsUp,
+            banners = banners,
+        )
+        val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
+        StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
         if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && homeProblems.isEmpty())
+            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && !homeIsUp)
         }
     }
 }

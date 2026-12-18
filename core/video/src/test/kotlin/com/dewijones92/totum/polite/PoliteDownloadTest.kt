@@ -188,9 +188,9 @@ class PolitenessWiringTest {
     }
 
     @Test
-    fun `the banner is up while a slow-down lasts and not otherwise`() {
-        assertFalse(polite.bannerUp())
+    fun `it is quiet, so ready-ahead waits, while a slow-down lasts and not otherwise`() {
+        assertFalse(polite.quiet)
         gate.tooManyRequests("x", retryAfterMs = null)
-        assertTrue(polite.bannerUp())
+        assertTrue(polite.quiet)
     }
 }
