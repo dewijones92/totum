@@ -111,6 +111,17 @@ class Rig:
             f'echo "systemctl $@" >> "{self.calls}"\n'
             + self.stdin_probe("systemctl")
             + self.mode_probe("systemctl stdout", 1)
+            + 'if [ "$1" = is-enabled ]; then\n'
+            + f'  n=$(cat "{self.dir}/is-enabled.n" 2>/dev/null || echo 0)\n'
+            + f'  echo $((n + 1)) > "{self.dir}/is-enabled.n"\n'
+            + '  if [ -n "${FAKE_TIMER_LATER:-}" ] && [ "$n" -ge "${FAKE_TIMER_FROM:-1}" ]; then\n'
+            + '    printf "%b" "$FAKE_TIMER_LATER"; exit 1\n'
+            + "  fi\n"
+            + '  [ -n "${FAKE_TIMER_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_SLEEP"\n'
+            + '  printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
+            + '  [ -n "${FAKE_TIMER_THEN_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_THEN_SLEEP"\n'
+            + '  exit "${FAKE_TIMER_EXIT:-0}"\n'
+            + "fi\n"
             + '[ -n "${FAKE_SYSTEMCTL_SLEEP:-}" ] && exec sleep "$FAKE_SYSTEMCTL_SLEEP"\n'
             "printf '%b\\n' \"${FAKE_RELOAD-no\\n\\nno\\n\\nno}\"\n"
             "exit ${FAKE_SYSTEMCTL_EXIT:-0}\n",
@@ -253,6 +264,107 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("Latest 0.1.1130 is newer than the Pi's 0.1.1076", done.stdout)
         self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
         self.assertLess(self.rig.recorded_age(), 60, "a deploy is a successful check")
+
+    def test_an_enabled_timer_is_asked_before_the_pi_and_again_just_before_the_hand_off(self):
+        self.pi_on("0.1.1076")
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        asked = [i for i, c in enumerate(calls) if c == "systemctl is-enabled totum-update.timer"]
+        self.assertEqual(2, len(asked), calls)
+        first_curl = next(i for i, c in enumerate(calls) if c.startswith("curl "))
+        self.assertLess(asked[0], first_curl, "the first hold check comes before the Pi or GitHub is asked")
+        self.assertLess(asked[1], calls.index("deploy 0.1.1130 only-if-pi-older=1"))
+        self.assertGreater(asked[1], max(i for i, c in enumerate(calls) if c.startswith("curl ")))
+        self.assertIn("totum-update.timer is enabled, so updates are not held (at the start", done.stdout)
+        self.assertIn(
+            "totum-update.timer is enabled, so updates are not held (just before handing 0.1.1130", done.stdout
+        )
+        self.assertIn("hold-timer=totum-update.timer", done.stdout)
+
+    def test_a_timer_switched_off_holds_the_update_asks_nothing_else_and_records_nothing(self):
+        for answer, code in (("disabled\\n", "1"), ("masked\\n", "1"), ("static\\n", "0"), ("linked\\n", "0")):
+            with self.subTest(answer=answer):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(HOUR)
+                state = answer[:-2]
+
+                done, calls = self.rig.run(FAKE_TIMER=answer, FAKE_TIMER_EXIT=code)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(
+                    f"the update timer is {state}, so updates are held; nothing deployed "
+                    f"(is-enabled totum-update.timer exit {code}, at the start",
+                    done.stdout,
+                )
+                self.assertIn("A hold is not a fault: the unit does not fail and no successful check", done.stdout)
+                self.assertEqual([], self.deploys(calls))
+                self.assertFalse(any(c.startswith(("curl ", "docker ")) for c in calls), calls)
+                self.assertEqual(["systemctl is-enabled totum-update.timer"], [c for c in calls if "systemctl" in c])
+                self.assertGreater(self.rig.recorded_age(), HOUR - 60, "a hold records no successful check")
+                self.assertFalse(self.rig.down.exists())
+
+    def test_a_long_hold_never_fails_the_unit(self):
+        self.pi_on("0.1.1076")
+        self.rig.last_ok(30 * HOUR)
+
+        done, calls = self.rig.run(FAKE_TIMER="disabled\\n", FAKE_TIMER_EXIT="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("so updates are held; nothing deployed", done.stdout)
+        self.assertNotIn("no successful check for", done.stdout)
+
+    def test_a_timer_state_that_cannot_be_read_is_refused_as_a_passing_fault(self):
+        refused = "not known whether updates are held; refusing, as a hold must fail safe: nothing was deployed"
+        for name, extra, said in (
+            ("no answer", {"FAKE_TIMER": "", "FAKE_TIMER_EXIT": "1"}, "systemctl exit 1, stdout ''"),
+            ("enabled but failing", {"FAKE_TIMER_EXIT": "1"}, "systemctl exit 1, stdout 'enabled'"),
+            (
+                "a hang",
+                {"FAKE_TIMER_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1"},
+                "(timed out after 1 s, stdout",
+            ),
+            ("no systemctl", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, "no-such-systemctl exit 127, stdout ''"),
+            (
+                "a partial answer, then a hang",
+                {"FAKE_TIMER": "disabled\\n", "FAKE_TIMER_THEN_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1"},
+                "(timed out after 1 s, stdout 'disabled'",
+            ),
+        ):
+            for hours, code in ((1, 0), (7, STALE)):
+                with self.subTest(name=name, hours=hours):
+                    self.pi_on("0.1.1076")
+                    self.rig.last_ok(hours * HOUR)
+                    extra = {k: v.replace("{dir}", str(self.rig.dir)) for k, v in extra.items()}
+
+                    done, calls = self.rig.run(limit=20, **extra)
+
+                    self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                    self.assertIn("could not read whether totum-update.timer is enabled (", done.stdout)
+                    self.assertIn(said, done.stdout)
+                    self.assertIn(refused, done.stdout)
+                    self.assertEqual([], self.deploys(calls))
+                    self.assertFalse(any(c.startswith(("curl ", "docker ")) for c in calls), calls)
+                    self.assertGreater(self.rig.recorded_age(), hours * HOUR - 60, "a refusal is no successful check")
+
+    def test_a_timer_switched_off_after_the_first_check_is_caught_before_the_hand_off(self):
+        self.pi_on("0.1.1076")
+        self.rig.last_ok(HOUR)
+
+        done, calls = self.rig.run(FAKE_TIMER_LATER="disabled\\n")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("totum-update.timer is enabled, so updates are not held (at the start", done.stdout)
+        self.assertIn(
+            "the update timer is disabled, so updates are held; nothing deployed (is-enabled totum-update.timer exit "
+            "1, just before handing 0.1.1130",
+            done.stdout,
+        )
+        self.assertTrue(any("releases/latest" in c for c in calls), "GitHub was asked between the two checks")
+        self.assertEqual(2, calls.count("systemctl is-enabled totum-update.timer"))
+        self.assertEqual([], self.deploys(calls))
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60)
 
     def test_the_same_release_deploys_nothing_and_says_up_to_date(self):
         self.pi_on("0.1.1130")
@@ -655,6 +767,8 @@ class UpdateToLatestTest(unittest.TestCase):
             ("6", 0, "could not read the Pi's release before the pull", False),
             ("9", 0, "could not fetch or pull (a network blip passes", False),
             (str(HELD), 0, "another deploy holds the deploy lock", False),
+            ("16", 0, "deploy-when-idle found updates held (the update timer switched off while it waited)", False),
+            ("17", 0, "deploy-when-idle could not read whether updates are held, so it refused", False),
             ("11", 11, "deployed but not healthy", False),
             ("4", 4, "deploy-when-idle exited 4", False),
             ("7", 7, "deploy-when-idle exited 7", False),
@@ -675,7 +789,7 @@ class UpdateToLatestTest(unittest.TestCase):
                     self.assertGreater(self.rig.recorded_age(), HOUR - 60, "the record is left as it was")
 
     def test_passing_faults_for_six_hours_fail_the_unit(self):
-        for setup in ("github", "github garbage", "health", "deploy 6", "deploy 9", "lock"):
+        for setup in ("github", "github garbage", "health", "deploy 6", "deploy 9", "deploy 17", "lock"):
             with self.subTest(setup=setup):
                 self.pi_on("0.1.1076")
                 self.rig.last_ok(6 * HOUR + 60)
@@ -1163,53 +1277,80 @@ class UpdateToLatestTest(unittest.TestCase):
         )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(3, calls.count("mktemp "), calls)
+        self.assertEqual(5, calls.count("mktemp "), calls)
         self.assertIn("wrote to stderr: Warning: a notice", done.stdout)
         self.assertIn("totum-fetch restart-count=4", done.stdout)
         self.assertEqual([], sorted(p.name for p in self.rig.dir.glob(".totum-update-*")))
 
-    def test_with_no_temporary_file_at_all_nothing_is_asked_without_one_and_the_run_still_judges(self):
+    def test_with_no_temporary_file_at_all_the_hold_cannot_be_read_so_nothing_else_is_asked_or_deployed(self):
         self.pi_on("0.1.1076")
+        self.rig.last_ok(HOUR)
         self.rig.fake("mktemp-fails", "exit 1\n")
 
         done, calls = self.rig.run(
             TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"),
             TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
-            FAKE_NTP_STDERR="Warning: a notice",
-            FAKE_RELOAD="yes\\n\\nyes\\n\\nyes",
         )
 
         here = self.rig.dir
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn(f"{here}/timedatectl not asked: could not make a temporary file for its answer", done.stdout)
-        self.assertIn(
-            "could not check whether the clock is synced (not asked, as there was no temporary file", done.stdout
-        )
         self.assertIn(f"{here}/systemctl not asked: could not make a temporary file for its answer", done.stdout)
-        self.assertIn("could not ask systemd whether the unit files", done.stdout)
+        self.assertIn("could not read whether totum-update.timer is enabled (not asked, as there was no", done.stdout)
+        self.assertIn("refusing, as a hold must fail safe: nothing was deployed", done.stdout)
+        self.assertEqual([], calls)
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60, "refused, so no successful check is recorded")
+
+    def test_with_no_temporary_file_for_the_second_hold_check_nothing_is_handed_to_deploy(self):
+        self.pi_on("0.1.1076")
+        self.rig.last_ok(HOUR)
+        self.rig.fake(
+            "mktemp-four",
+            f'n=$(cat "{self.rig.dir}/mktemp.n" 2>/dev/null || echo 0)\n'
+            f'echo $((n + 1)) > "{self.rig.dir}/mktemp.n"\n'
+            '[ "$n" -ge 4 ] && exit 1\n'
+            f'f="{self.rig.dir}/scratch-$n"; : > "$f"; echo "$f"\n',
+        )
+
+        done, calls = self.rig.run(
+            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-four"),
+            TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
+        )
+
+        here = self.rig.dir
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("timedatectl show -p NTPSynchronized --value", calls)
+        self.assertIn("totum-update.timer is enabled, so updates are not held (at the start", done.stdout)
         self.assertIn("restart count not read", done.stdout)
-        self.assertFalse(any(c.startswith(("timedatectl ", "systemctl ", "docker inspect")) for c in calls), calls)
-        self.assertNotIn("Warning: a notice", done.stdout)
-        self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
+        self.assertIn(f"{here}/systemctl not asked: could not make a temporary file for its answer", done.stdout)
+        self.assertIn(
+            "(not asked, as there was no temporary file for its answer, stdout '', just before handing", done.stdout
+        )
+        self.assertEqual(["systemctl is-enabled totum-update.timer"], [c for c in calls if c.startswith("systemctl ")])
+        self.assertEqual([], self.deploys(calls))
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60, "refused, so no successful check is recorded")
+        self.assertEqual([], sorted(p.name for p in here.glob("scratch-*")))
 
     def test_a_second_temporary_file_that_cannot_be_made_asks_nothing_and_leaves_no_file_behind(self):
         self.pi_on("0.1.1130")
         self.rig.fake(
-            "mktemp-once",
-            f'[ -e "{self.rig.dir}/made-one" ] && exit 1\n'
-            f': > "{self.rig.dir}/made-one"\n'
-            f'f="{self.rig.dir}/scratch-one"; : > "$f"; echo "$f"\n',
+            "mktemp-all-but-the-second",
+            f'n=$(cat "{self.rig.dir}/mktemp.n" 2>/dev/null || echo 0)\n'
+            f'echo $((n + 1)) > "{self.rig.dir}/mktemp.n"\n'
+            '[ "$n" -eq 1 ] && exit 1\n'
+            f'f="{self.rig.dir}/scratch-$n"; : > "$f"; echo "$f"\n',
         )
 
         done, calls = self.rig.run(
-            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-once"),
+            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-all-but-the-second"),
             TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
         )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("timedatectl not asked: could not make a temporary file for its stderr", done.stdout)
         self.assertFalse(any(c.startswith("timedatectl ") for c in calls), calls)
-        self.assertFalse((self.rig.dir / "scratch-one").exists())
+        self.assertFalse((self.rig.dir / "scratch-0").exists())
+        self.assertEqual([], sorted(p.name for p in self.rig.dir.glob("scratch-*")))
         self.assertIn("up to date", done.stdout)
 
     def test_the_unsynced_limit_and_the_docker_timeout_must_be_at_least_one(self):
@@ -1263,7 +1404,9 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertEqual(
             [
                 f"timeout -k 5 10 {here}/timedatectl show -p NTPSynchronized --value",
+                f"timeout -k 5 10 {here}/systemctl is-enabled totum-update.timer",
                 f"timeout -k 5 20 {here}/docker inspect -f {{{{.RestartCount}}}} totum-fetch",
+                f"timeout -k 5 10 {here}/systemctl is-enabled totum-update.timer",
                 f"timeout -k 5 10 {here}/systemctl show totum-tv-arp.service totum-update.service totum-update.timer "
                 "-p NeedDaemonReload --value",
             ],
@@ -1284,7 +1427,12 @@ class UpdateToLatestTest(unittest.TestCase):
             ("0", {"FAKE_RELOAD": "no\\n\\nyes"}, unread + "2 value(s) for 3 unit(s)", 0),
             ("0", {"FAKE_RELOAD": ""}, unread + "0 value(s) for 3 unit(s)", 0),
             ("0", {"FAKE_SYSTEMCTL_EXIT": "1"}, unasked + "{dir}/systemctl exit 1", 0),
-            ("0", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, unasked + "{dir}/no-such-systemctl exit 127", 0),
+            (
+                "0",
+                {"TOTUM_SYSTEMCTL": "{dir}/systemctl-with-no-show"},
+                unasked + "{dir}/systemctl-with-no-show exit 127",
+                0,
+            ),
             (
                 "0",
                 {"FAKE_SYSTEMCTL_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1"},
@@ -1294,6 +1442,11 @@ class UpdateToLatestTest(unittest.TestCase):
         ):
             with self.subTest(deploy=deploy, extra=extra):
                 self.pi_on("0.1.1076")
+                self.rig.fake(
+                    "systemctl-with-no-show",
+                    f'[ "$1" = is-enabled ] && exec "{self.rig.dir}/systemctl" "$@"\n'
+                    'echo "systemctl-with-no-show: not found" >&2\nexit 127\n',
+                )
                 extra = {k: v.replace("{dir}", str(self.rig.dir)) for k, v in extra.items()}
                 said = said.replace("{dir}", str(self.rig.dir))
 
@@ -1303,7 +1456,7 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertIn(said, done.stdout)
                 if not said.startswith(changed):
                     self.assertNotIn("run sudo systemctl daemon-reload", done.stdout)
-                asked = [c for c in calls if c.startswith("systemctl ")]
+                asked = [c for c in calls if c.startswith("systemctl ") and not c.startswith("systemctl is-enabled ")]
                 self.assertTrue(all(c.startswith("systemctl show ") for c in asked), asked)
                 self.assertFalse(any("daemon-reload" in c for c in calls), calls)
                 if code == 0:
@@ -1331,7 +1484,7 @@ class UpdateToLatestTest(unittest.TestCase):
                 done, calls = self.rig.run(FAKE_RELOAD="yes")
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-                self.assertFalse(any(c.startswith("systemctl ") for c in calls), calls)
+                self.assertFalse(any(c.startswith("systemctl show ") for c in calls), calls)
                 self.assertNotIn("unit files", done.stdout)
 
     def test_by_default_systemd_is_asked_about_every_unit_file_in_the_clones_server_systemd(self):
@@ -1543,6 +1696,36 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.assertIn("another deploy holds the deploy lock", done.stdout)
         self.assertFalse(any(c.startswith("TOTUM_VERSION=") for c in calls))
         self.assertFalse(any(c.startswith("git pull") for c in calls))
+
+    def test_a_hold_set_while_deploy_when_idle_waits_stops_it_before_the_pull(self):
+        self.rig.answer("health", health("0.1.1076"))
+        self.rig.last_ok(HOUR)
+
+        done, calls = self.rig.run(real_deploy=True, FAKE_TIMER_LATER="disabled\\n", FAKE_TIMER_FROM="2")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(3, calls.count("systemctl is-enabled totum-update.timer"))
+        self.assertIn("the update timer is disabled, so updates are held; nothing deployed", done.stdout)
+        self.assertIn("before the pull). The clone was not pulled and nothing was built.", done.stdout)
+        self.assertIn("deploy-when-idle found updates held", done.stdout)
+        self.assertFalse(any(c.startswith("git pull") for c in calls))
+        self.assertFalse(any(c.startswith("TOTUM_VERSION=") for c in calls))
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60)
+
+    def test_a_hold_set_during_the_build_stops_it_before_docker_compose_up(self):
+        self.rig.answer("health", health("0.1.1076"))
+        self.rig.last_ok(HOUR)
+
+        done, calls = self.rig.run(real_deploy=True, FAKE_TIMER_LATER="masked\\n", FAKE_TIMER_FROM="3")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(4, calls.count("systemctl is-enabled totum-update.timer"))
+        self.assertTrue(any(c.startswith("git pull") for c in calls))
+        self.assertIn("docker compose build", calls)
+        self.assertNotIn("docker compose up -d", calls)
+        self.assertIn("0.1.1130 was built but not started; totum-fetch still runs what it ran.", done.stdout)
+        self.assertIn("deploy-when-idle found updates held", done.stdout)
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60)
 
 
 class UpdateUnitsTest(unittest.TestCase):
