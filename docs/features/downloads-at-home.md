@@ -177,9 +177,13 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   any limit, so a Pi that reboots more often than every 6 hours never exits 10 or 15, nor one rebooting every 30
   minutes 12: the stated trade-off. The unsynced count lives in the unit's own runtime folder, `/run/totum-update`, and
   `timedatectl` is cut off after 10 seconds like a failed one. The units are linked from the clone, so a pull that
-  changes them needs `sudo systemctl daemon-reload`: after a deploy that pulled, the journal says "the unit files
-  changed; run sudo systemctl daemon-reload" when systemd says so (the script never runs it). `systemctl --failed` shows only the latest run; the
-  journal keeps them all. Not yet installed or run on the Pi. A route the Pi did not know is held in
+  changes them needs `sudo systemctl daemon-reload`: after every deploy, the journal says "the unit files changed; run
+  sudo systemctl daemon-reload" with the units named when systemd says so for any unit in `server/systemd` (the script
+  never runs it). The deploy builds first, checks for quiet again and only then replaces the container; a request in the
+  seconds between that check and the replacement can still be cut (closing it needs an admission guard in the server).
+  `server/README.md` has the hold (disable the timer) and the recovery when `totum-fetch` is down (the guard then refuses
+  with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them all. Not yet installed or run on
+  the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run

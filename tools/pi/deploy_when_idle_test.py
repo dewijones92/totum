@@ -23,16 +23,22 @@ def health(version):
 class DeployWhenIdleTest(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp(prefix="deploy-idle-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
         self.calls = self.dir / "calls.txt"
         self.fds = self.dir / "fds.txt"
         self.lock = self.dir / "deploy.lock"
         self.down = self.dir / "totum-update-health-down"
+        self.clock = self.dir / "uptime"
+        self.clock.write_text("1000.00 4000.00\n")
+        self.max_times = self.dir / "max-times"
         self.answers = self.dir / "answers"
         self.answers.mkdir()
         self.fake("curl", self.curl_body())
         self.fake("docker", self.docker_body())
         self.fake("git", self.git_body())
-        self.fake("sleep", self.fd_note("sleep") + f'echo "sleep $1" >> "{self.calls}"\nexit 0\n')
+        self.fake(
+            "sleep", self.fd_note("sleep") + f'echo "sleep $1" >> "{self.calls}"\n' + self.advance("$1") + "exit 0\n"
+        )
         self.fake("python", self.fd_note("python") + f'echo "python" >> "{self.calls}"\nexec python3 "$@"\n')
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
         (self.dir / "deploy").mkdir()
@@ -49,6 +55,12 @@ class DeployWhenIdleTest(unittest.TestCase):
         for index, value in enumerate(values):
             (self.answers / f"{name}.{index}").write_text(value)
 
+    def advance(self, seconds):
+        return f'read up rest < "{self.clock}"; echo "$((${{up%%.*}} + {seconds})).00 0" > "{self.clock}"\n'
+
+    def max_times_seen(self):
+        return [int(t) for t in self.max_times.read_text().split()] if self.max_times.exists() else []
+
     def counter(self, name):
         return (
             f'n=$(cat "{self.dir}/{name}.n" 2>/dev/null || echo 0)\n'
@@ -63,6 +75,11 @@ class DeployWhenIdleTest(unittest.TestCase):
             + 'for a in "$@"; do case $a in -f*) fail_on_http=1 ;; esac; done\n'
             + f'if [ "$kind" = health ] && [ -f "{self.dir}/composed" ]; then\n'
             + f'  echo "curl health-built" >> "{self.calls}"\n'
+            + '  prev=\n'
+            + f'  for a in "$@"; do [ "$prev" = --max-time ] && echo "$a" >> "{self.max_times}"; prev=$a; done\n'
+            + '  if [ -n "${FAKE_BUILT_SECONDS:-}" ]; then '
+            + self.advance("FAKE_BUILT_SECONDS")
+            + "  fi\n"
             + self.counter("curl-built")
             + f'  f="{self.answers}/built.$n"\n'
             + '  [ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/built.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
@@ -108,10 +125,11 @@ class DeployWhenIdleTest(unittest.TestCase):
             + "  exit 0\n"
             + "fi\n"
             + f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
+            + '[ "$2" = build ] && exit "${FAKE_BUILD_EXIT:-0}"\n'
             + f': > "{self.dir}/composed"\n'
             + f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
             + f'printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/built.0"\n'
-            + "exit ${FAKE_COMPOSE_EXIT:-0}\n"
+            + "exit ${FAKE_UP_EXIT:-0}\n"
         )
 
     def git_body(self):
@@ -153,6 +171,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_UPDATE_STATE": str(self.dir / "last-ok"),
             "TOTUM_POLL_SECONDS": "60",
             "TOTUM_MAX_WAIT_MINUTES": "5",
+            "TOTUM_UPTIME_FILE": str(self.clock),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -177,9 +196,12 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("quiet: nothing is playing or starting", done.stdout)
         self.assertIn("TOTUM_VERSION=0.1.912", calls)
         self.assertIn("git pull --ff-only -q origin main", calls)
-        self.assertIn("docker compose up -d --build", calls)
         self.assertNotIn("sleep 60", calls)
-        self.assertLess(calls.index("TOTUM_VERSION=0.1.912"), calls.index("curl health-built"))
+        build, up = calls.index("docker compose build"), calls.index("docker compose up -d")
+        self.assertEqual(["curl targets"], [c for c in calls[build:up] if c.startswith("curl ")], "re-checked")
+        self.assertIn("docker logs --since 10m totum-fetch", calls[build:up])
+        self.assertLess(up, calls.index("curl health-built"))
+        self.assertEqual(["docker compose build", "docker compose up -d"], [c for c in calls if "compose" in c])
         self.assertIn("done: totum-fetch answers on http://127.0.0.1:8772/health with 0.1.912 after 0s", done.stdout)
 
     def test_waits_while_a_target_is_playing_then_deploys(self):
@@ -314,15 +336,17 @@ class DeployWhenIdleTest(unittest.TestCase):
                 self.assertFalse(self.deployed(calls))
 
     def test_a_failed_compose_has_its_own_exit_code_whatever_compose_exits(self):
-        for compose in ("1", "3", "5", "75"):
-            with self.subTest(compose=compose):
-                self.setUp()
-                self.quiet()
+        for step, fault in (("build", "FAKE_BUILD_EXIT"), ("up", "FAKE_UP_EXIT")):
+            for compose in ("1", "3", "5", "75"):
+                with self.subTest(step=step, compose=compose):
+                    self.setUp()
+                    self.quiet()
 
-                done, calls = self.run_script("0.1.912", FAKE_COMPOSE_EXIT=compose)
+                    done, calls = self.run_script("0.1.912", **{fault: compose})
 
-                self.assertEqual(8, done.returncode, done.stdout + done.stderr)
-                self.assertIn(f"docker compose exited {compose} (this script exits 8 for it)", done.stdout)
+                    self.assertEqual(8, done.returncode, done.stdout + done.stderr)
+                    self.assertIn(f"docker compose {step} exited {compose} (this script exits 8 for it)", done.stdout)
+                    self.assertEqual(step == "up", "docker compose up -d" in calls, "a failed build replaces nothing")
 
     def test_the_script_holds_no_timer_or_cron(self):
         text = SCRIPT.read_text()
@@ -449,7 +473,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(self.deployed(calls))
         children = ("curl health", "curl targets", "curl health-built", "sleep 60", "sleep 10", "python", PULL)
-        for child in (*children, "docker compose up -d --build"):
+        for child in (*children, "docker compose build", "docker compose up -d"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
 
@@ -606,8 +630,54 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(3, done.returncode, done.stdout + done.stderr)
         self.assertIn(PULL, calls)
-        self.assertIn("busy again after the pull (playing or starting on: LG TV); not rebuilding", done.stdout)
+        self.assertIn("busy again after the pull (playing or starting on: LG TV); not building", done.stdout)
         self.assertFalse(self.deployed(calls))
+
+    def test_busy_again_after_the_build_builds_but_replaces_nothing(self):
+        for busy, said in (
+            ([PLAYING], "playing or starting on: LG TV"),
+            ([IDLE], "1 log line(s) of serving in the last 10 min, the last: [home] serving film.mkv"),
+        ):
+            with self.subTest(said=said):
+                self.setUp()
+                self.sequence("targets", [IDLE, IDLE, *busy])
+                self.sequence("logs", ["", "", "[home] serving film.mkv bytes 0-99 of 100\n"])
+
+                done, calls = self.run_script("0.1.912")
+
+                self.assertEqual(3, done.returncode, done.stdout + done.stderr)
+                self.assertIn("docker compose build", calls)
+                self.assertNotIn("docker compose up -d", calls)
+                self.assertNotIn("curl health-built", calls)
+                self.assertIn(f"built but not replaced: busy again ({said}", done.stdout)
+
+    def test_targets_unreadable_after_the_build_replace_nothing(self):
+        self.sequence("targets", [IDLE, IDLE, "FAIL"])
+        self.sequence("logs", [""])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(7, done.returncode, done.stdout + done.stderr)
+        self.assertIn("docker compose build", calls)
+        self.assertNotIn("docker compose up -d", calls)
+        self.assertIn("This is not the same as busy", done.stdout)
+
+    def test_a_pattern_grep_cannot_apply_makes_the_logs_unreadable_never_quiet(self):
+        serving = "[home] serving film.mkv bytes 0-99 of 100\n"
+        for setting, check in (("TOTUM_NOT_SERVED_PATTERN", "not-served"), ("TOTUM_SERVED_PATTERN", "served")):
+            for args in (("0.1.912",), ("--check",)):
+                with self.subTest(setting=setting, args=args):
+                    self.setUp()
+                    self.sequence("targets", [IDLE])
+                    self.sequence("logs", [serving])
+
+                    done, calls = self.run_script(*args, **{setting: "["})
+
+                    self.assertEqual(7, done.returncode, done.stdout + done.stderr)
+                    self.assertIn(f"grep could not apply the {check} pattern '[' ({setting})", done.stdout)
+                    self.assertIn("(grep exit 2)", done.stdout)
+                    self.assertFalse(self.deployed(calls))
+                    self.assertNotIn(PULL, calls)
 
     def test_targets_unreadable_after_the_pull_pulls_but_does_not_rebuild(self):
         self.sequence("targets", [IDLE, "FAIL"])
@@ -687,17 +757,23 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn(f"recorded http://127.0.0.1:8772/health as first seen down now in {self.down}", done.stdout)
         self.assertLess(time.time() - int(self.down.read_text().strip()), 60)
 
-    def test_an_earlier_down_record_is_kept_so_the_grace_keeps_counting(self):
-        self.quiet()
-        self.sequence("built", ["FAIL"])
-        first_seen = "%d answered" % (time.time() - 600)
-        self.down.write_text(first_seen + "\n")
+    def test_an_earlier_down_record_keeps_its_time_and_loses_its_answered_mark(self):
+        first_seen = "%d" % (time.time() - 600)
+        for note, said in (
+            (" answered", "removed the answered mark from"),
+            ("", "already records http://127.0.0.1:8772/health as down; left as it is"),
+        ):
+            with self.subTest(note=note):
+                self.setUp()
+                self.quiet()
+                self.sequence("built", ["FAIL"])
+                self.down.write_text(first_seen + note + "\n")
 
-        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+                done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
 
-        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(first_seen, self.down.read_text().strip())
-        self.assertIn("already records http://127.0.0.1:8772/health as down; left as it is", done.stdout)
+                self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(first_seen, self.down.read_text().strip())
+                self.assertIn(said, done.stdout)
 
     def test_a_down_record_that_cannot_be_written_is_said_and_still_exits_11(self):
         self.quiet()
@@ -738,6 +814,59 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(2, calls.count("sleep 10"))
         self.assertIn("with 0.1.912 after 20s", done.stdout)
+
+    def test_the_health_wait_counts_the_time_its_requests_take(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", FAKE_BUILT_SECONDS="10")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(4, calls.count("curl health-built"), "requests at 0, 20 and 40 s, and a last one at 60 s")
+        self.assertEqual(3, calls.count("sleep 10"))
+        self.assertEqual([10, 10, 10, 1], self.max_times_seen())
+        self.assertIn("but after 70s", done.stdout)
+
+    def test_each_health_request_and_sleep_is_capped_to_the_time_left(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", TOTUM_HEALTHY_POLL_SECONDS="25")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["sleep 25", "sleep 25", "sleep 10"], [c for c in calls if c.startswith("sleep ")])
+        self.assertEqual([10, 10, 10, 1], self.max_times_seen())
+        self.assertIn("but after 60s", done.stdout)
+
+    def test_a_reply_that_arrives_after_the_limit_does_not_count(self):
+        self.quiet()
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", FAKE_BUILT_SECONDS="70")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(1, calls.count("curl health-built"), "the first request is made at once")
+        self.assertIn("reports 0.1.912, but only after the limit of 60 s", done.stdout)
+        self.assertFalse(self.down.exists(), "a container that answers is not down")
+
+    def test_a_release_with_a_trailing_newline_is_not_a_release(self):
+        self.quiet()
+        self.sequence("built", ['{"ok":true,"version":"0.1.912\\n"}'])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="0")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("reports '0.1.912 '", done.stdout)
+
+    def test_a_pi_release_with_a_trailing_newline_is_unreadable_before_the_pull(self):
+        self.quiet()
+        self.sequence("health", ['{"ok":true,"version":"0.1.1076\\n"}'])
+
+        done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1")
+
+        self.assertEqual(6, done.returncode, done.stdout + done.stderr)
+        self.assertIn("the Pi's release before the pull is '0.1.1076 ', not a release number", done.stdout)
+        self.assertNotIn(PULL, calls)
+        self.assertFalse(self.deployed(calls))
 
 
 if __name__ == "__main__":

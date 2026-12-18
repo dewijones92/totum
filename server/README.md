@@ -103,45 +103,72 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
 - waits until no target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes
   (`docker logs`; the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not
   counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
-  cannot read the targets or the logs at all (an HTTP error, or JSON with no list of `targets`), that is not "busy": it stops
-  at once (exit 7);
+  cannot read the targets or the logs at all (an HTTP error, JSON with no list of `targets`, or a served pattern `grep`
+  cannot use), that is not "busy": it stops at once (exit 7);
 - on the timer's route only, reads `/health` again after the wait and before the pull: if the Pi is no longer older than the
   release (a newer one was deployed by hand while it waited), it deploys nothing, leaves the clone as it was and says so;
-- runs `git pull` (exit 9 if it fails) and `docker compose up -d --build` (exit 8 if it fails, whatever compose said);
+- runs `git pull` (exit 9 if it fails), checks for quiet, runs `docker compose build` (the running container is left alone),
+  checks for quiet **again**, and only then `docker compose up -d`, which replaces the container (exit 8 if either compose
+  step fails, whatever compose said). Busy at that last check exits 3, "built but not replaced", with the old container still
+  running. A request that starts in the seconds between that check and the replacement can still be cut (ADR 250);
 - then polls `/health` every 10 seconds for up to 5 minutes (`TOTUM_HEALTHY_POLL_SECONDS`, `TOTUM_HEALTHY_MINUTES`) until the
-  container reports the release it was built on; if it never does, it exits 11, "deployed but not healthy", and when
-  `/health` could not be read at all it writes the time to `.git/totum-update-health-down` (unless a time is there already),
-  so the updater's 30-minute grace below counts from the failed deploy.
+  container reports the release it was built on. The 5 minutes count the requests as well as the sleeps (seconds since boot,
+  from `/proc/uptime`), each capped to the time left, and an answer after the limit does not count. If it never does, it
+  exits 11, "deployed but not healthy", and when `/health` could not be read at all it writes the time to
+  `.git/totum-update-health-down` (unless a time is there already, which it keeps, dropping any `answered` mark), so the
+  updater's 30-minute grace below counts from the failed deploy.
 
 Its numeric settings (`TOTUM_QUIET_MINUTES`, `TOTUM_POLL_SECONDS`, `TOTUM_MAX_WAIT_MINUTES`, `TOTUM_HEALTHY_MINUTES`,
 `TOTUM_HEALTHY_POLL_SECONDS`) must be whole numbers, the two poll intervals at least 1; anything else exits 2 before it does
 anything. The updater's (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`, `TOTUM_BUSY_LIMIT_HOURS`,
-`TOTUM_UNSYNCED_LIMIT_HOURS`, `TOTUM_DOCKER_TIMEOUT_SECONDS`, `TOTUM_SYSTEMD_TIMEOUT_SECONDS`) likewise, the last three at
-least 1.
+`TOTUM_UNSYNCED_LIMIT_HOURS`, `TOTUM_DOCKER_TIMEOUT_SECONDS`, `TOTUM_SYSTEMD_TIMEOUT_SECONDS`, `TOTUM_KILL_AFTER_SECONDS`)
+likewise, the last four at least 1. A limit of 0 for the other three fails at once: `TOTUM_STALE_HOURS=0` fails the first
+passing fault (exit 10).
 
-Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once:
+Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once, enabling the timer by
+its full path after the link:
 
 ```bash
-sudo systemctl link /home/pi/code/totum/server/systemd/totum-update.{service,timer}
-sudo systemctl enable --now totum-update.timer
+sudo systemctl link /home/pi/code/totum/server/systemd/totum-update.service /home/pi/code/totum/server/systemd/totum-update.timer
+sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer
 systemctl list-timers totum-update.timer          # when it runs next
 journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date", "newer than the Pi's", "busy: ...", "cannot read ..."
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
 
+**To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back), stop
+the timer: `sudo systemctl disable --now totum-update.timer`. To resume, enable it again by its full path, since `disable`
+can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping
+`totum-fetch`, or its container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
+
+**Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
+every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
+service and is what the deploy itself runs, with the release to run (Latest's number, or the one it ran) as `TOTUM_VERSION`:
+
+```bash
+sudo systemctl stop totum-update.service                       # only if a run is in progress
+cd ~/code/totum && git pull --ff-only -q origin main
+cd server/totum-fetch && TOTUM_VERSION=0.1.N sudo --preserve-env=TOTUM_VERSION docker compose up -d --build
+curl -fsS http://127.0.0.1:8772/health                          # "version" should say 0.1.N
+```
+
+Use it whenever the guard refuses because the targets or the logs are unreadable and you have looked at why: it skips the
+quiet check, the lock and the clone check.
+
 The units are linked from the clone, so **a pull that changes a file in `server/systemd` needs `sudo systemctl
 daemon-reload` on the Pi afterwards**, or systemd keeps running the old unit. That goes for a pull by hand and for the
-updater's own: after a deploy that pulled (the deploy's 0 or 11) it asks `systemctl show totum-update.service
-totum-update.timer -p NeedDaemonReload --value` and, on a `yes`, logs "the unit files changed; run sudo systemctl
-daemon-reload". It never runs that itself; if the question fails or times out it says so and carries on. Look for that
-line in the journal after a release that touched the units.
+updater's own: after every deploy, whatever it returned (a pull comes before the deploy's last quiet checks, so even a busy
+result can follow one), it asks `systemctl show <every unit file in server/systemd> -p NeedDaemonReload --value` and, on a
+`yes`, logs "the unit files changed; run sudo systemctl daemon-reload" with the units named. It never runs that itself; if
+the question fails or times out it says so and carries on. Look for that line in the journal after a release that touched
+the units.
 
 `systemctl --failed` shows only the latest run: a run that passes clears it, so a fault that comes and goes can be gone from
 there by the time you look. The journal keeps every run.
 
 The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: a release that is not a release
 number, `/health` answering something that is not JSON or a 404, GitHub answering a 403 or 404, no `curl`, Latest not saying
-prerelease false and draft false, a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
+prerelease false and draft false (as JSON booleans), a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
 (sudo wanting a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is
 not a whole number (2). It also fails at
 once (exit 13) when it cannot write its own records. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
@@ -168,8 +195,8 @@ or does not hold what was written when read back, exits 13.
 **Clock and boots:** the Pi boots with `fake-hwclock`, and `time-sync.target` does not wait for NTP there
 (`systemd-time-wait-sync` is disabled), so each run first asks `timedatectl show -p NTPSynchronized --value` and, on anything
 but `yes`, says "the clock is not synced yet", judges nothing and exits 0 (if `timedatectl` cannot answer, or does not
-answer within 10 seconds, `TOTUM_SYSTEMD_TIMEOUT_SECONDS` under `timeout -k 5`, it says so, leaves the unsynced count as it
-was, and carries on). So that a clock that never syncs cannot hide everything for ever, the first
+answer within 10 seconds, `TOTUM_SYSTEMD_TIMEOUT_SECONDS` under `timeout -k 5`, `TOTUM_KILL_AFTER_SECONDS`, it says so,
+leaves the unsynced count as it was, and carries on). So that a clock that never syncs cannot hide everything for ever, the first
 unsynced run records the **uptime** (not the clock, which is what cannot be trusted) in `/run/totum-update/unsynced-since`:
 the unit's own `RuntimeDirectory=totum-update` (kept between runs by `RuntimeDirectoryPreserve=yes`, emptied by a boot), set
 through `TOTUM_UNSYNCED_STATE=%t/totum-update/unsynced-since`. Run by hand, the script uses `$XDG_RUNTIME_DIR` or

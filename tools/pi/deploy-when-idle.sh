@@ -19,18 +19,25 @@ set -f
 # tracked files and nothing unpushed. TOTUM_ONLY_IF_PI_OLDER=1 (the timer's route sets it) reads the Pi's release
 # again after the wait and before the pull, and deploys nothing unless the Pi is still older.
 #
-# After docker compose it polls /health every TOTUM_HEALTHY_POLL_SECONDS (10) for up to TOTUM_HEALTHY_MINUTES (5)
-# until the container reports the release it was built on; a /targets answer without a list of targets is unreadable.
-# When it gives up there with /health unreadable, it writes the time to update-to-latest.sh's health-down record
+# After the pull it runs docker compose build, checks for quiet once more (busy: exit 3 with nothing replaced), and
+# only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
+# last check and the replacement can still be cut (ADR 250). It then polls /health every TOTUM_HEALTHY_POLL_SECONDS
+# (10) until the container reports the release it was built on, within TOTUM_HEALTHY_MINUTES (5) counted on one
+# clock, seconds since boot from /proc/uptime (TOTUM_UPTIME_FILE; the wall clock when unreadable), that covers the
+# requests as well as the sleeps: each request and each sleep is capped to the time left, and a reply that arrives
+# after the limit does not count. A /targets answer without a list of targets is unreadable, and so are the logs
+# when grep cannot apply a pattern (exit 2, a bad TOTUM_SERVED_PATTERN or TOTUM_NOT_SERVED_PATTERN). When it gives
+# up with /health unreadable, it writes the time to update-to-latest.sh's health-down record
 # (.git/totum-update-health-down, TOTUM_HEALTH_DOWN_STATE) unless one is there, so the updater's grace starts at the
-# failed deploy rather than at its next run.
+# failed deploy rather than at its next run; one that is there keeps its time and loses any "answered" mark.
 #
 # Exit 0 deployed and answering on the release (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad
 # argument or a numeric setting (TOTUM_QUIET_MINUTES, TOTUM_POLL_SECONDS, TOTUM_MAX_WAIT_MINUTES,
-# TOTUM_HEALTHY_MINUTES, TOTUM_HEALTHY_POLL_SECONDS) that is not a whole number, 3 still busy at the limit, 4 the clone is not on main, has changes or is ahead of origin/main, 5 the Pi
-# is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or the container's logs
-# could not be read, 8 docker compose failed, 9 git could not fetch or pull, 11 deployed but not healthy (rebuilt,
-# but /health did not report the release in time), 75 another deploy holds the lock.
+# TOTUM_HEALTHY_MINUTES, TOTUM_HEALTHY_POLL_SECONDS) that is not a whole number, 3 still busy at the limit, or busy
+# again after the pull or the build (nothing replaced), 4 the clone is not on main, has changes or is ahead of
+# origin/main, 5 the Pi is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or
+# the container's logs could not be read, 8 docker compose build or up failed, 9 git could not fetch or pull, 11
+# deployed but not healthy (rebuilt, but /health did not report the release in time), 75 another deploy holds the lock.
 
 tag=deploy-when-idle
 here=$(cd "$(dirname "$0")" && pwd)
@@ -118,7 +125,21 @@ print(", ".join(str(t.get("target", {}).get("label") or t.get("target", {}).get(
         return
     fi
     not_served_now=$(printf '%s\n' "$logs" | grep -Ec "$not_served_pattern")
-    served_lines=$(printf '%s\n' "$logs" | grep -Ev "$not_served_pattern" | grep -E "$served_pattern")
+    grep_exit=$?
+    if [ "$grep_exit" -le 1 ]; then
+        kept_lines=$(printf '%s\n' "$logs" | grep -Ev "$not_served_pattern")
+        grep_exit=$?
+    fi
+    if [ "$grep_exit" -gt 1 ]; then
+        unreadable_now="grep could not apply the not-served pattern '$(one_line "$not_served_pattern" 80)' (TOTUM_NOT_SERVED_PATTERN) to the logs of $container (grep exit $grep_exit), so it is not known whether anything was served"
+        return
+    fi
+    served_lines=$(printf '%s\n' "$kept_lines" | grep -E "$served_pattern")
+    grep_exit=$?
+    if [ "$grep_exit" -gt 1 ]; then
+        unreadable_now="grep could not apply the served pattern '$(one_line "$served_pattern" 80)' (TOTUM_SERVED_PATTERN) to the logs of $container (grep exit $grep_exit), so it is not known whether anything was served"
+        return
+    fi
     if [ -n "$served_lines" ]; then
         served=$(printf '%s\n' "$served_lines" | wc -l | tr -d ' ')
         last=$(printf '%s\n' "$served_lines" | tail -n 1 | cut -c1-120)
@@ -160,8 +181,7 @@ pi_still_older() {
         say "cannot read $health_url before the pull ($(one_line "$health" 160)), so it is not known whether $version is still newer than the Pi; nothing was deployed"
         exit 6
     fi
-    pi_now=$(printf '%s' "$health" | release_json version)
-    if ! is_release "$pi_now"; then
+    if ! pi_now=$(printf '%s' "$health" | release_number_json version); then
         say "the Pi's release before the pull is '$(one_line "$pi_now" 40)', not a release number, so it is not known whether $version is still newer; nothing was deployed"
         exit 6
     fi
@@ -233,7 +253,7 @@ fi
 if [ "$only_if_pi_older" = 1 ]; then
     pi_still_older
 fi
-say "deploying $version: git pull, then docker compose up -d --build in $dir"
+say "deploying $version: git pull, docker compose build, a last quiet check, then docker compose up -d in $dir"
 clone_ready
 pulled=$($git_cmd pull --ff-only -q origin main 2>&1 9>&-)
 if [ $? -ne 0 ]; then
@@ -243,36 +263,79 @@ fi
 quiet_reason
 stop_if_unreadable
 if [ -n "$busy_now" ]; then
-    say "busy again after the pull ($busy_now); not rebuilding. Run it again when it suits."
+    say "busy again after the pull ($busy_now); not building. Run it again when it suits."
     exit 3
 fi
-TOTUM_VERSION="$version" $docker_cmd compose up -d --build 9>&-
+TOTUM_VERSION="$version" $docker_cmd compose build 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
-    say "docker compose exited $status (this script exits 8 for it); the container may be down, check: docker logs $container"
+    say "docker compose build exited $status (this script exits 8 for it); nothing was replaced, $container still runs what it ran, check the build's lines above"
     exit 8
 fi
-say "$container is rebuilt on $version; waiting up to $healthy_minutes min for $health_url to report it"
-healthy_waited=0
+quiet_reason
+stop_if_unreadable
+if [ -n "$busy_now" ]; then
+    say "built but not replaced: busy again ($busy_now); $container still runs what it ran, and the next run builds $version again (from docker's cache) and checks again"
+    exit 3
+fi
+TOTUM_VERSION="$version" $docker_cmd compose up -d 9>&-
+status=$?
+if [ "$status" -ne 0 ]; then
+    say "docker compose up exited $status (this script exits 8 for it); the container may be down, check: docker logs $container"
+    exit 8
+fi
+uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
+if read_uptime "$uptime_file"; then
+    clock_said="seconds since boot from $uptime_file"
+else
+    clock_said="the wall clock, as $uptime_file is unreadable"
+fi
+clock_now() {
+    if read_uptime "$uptime_file"; then
+        printf '%s\n' "$uptime_seconds"
+    else
+        date +%s
+    fi
+}
+healthy_limit=$((healthy_minutes * 60))
+healthy_started=$(clock_now)
+say "$container is replaced by $version; waiting up to $healthy_limit s for $health_url to report it (timed by $clock_said, requests and sleeps alike)"
 while :; do
-    seen=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-)
+    healthy_left=$((healthy_limit - ($(clock_now) - healthy_started)))
+    probe_max=10
+    if [ "$healthy_left" -lt "$probe_max" ]; then
+        probe_max=$healthy_left
+    fi
+    if [ "$probe_max" -lt 1 ]; then
+        probe_max=1
+    fi
+    seen=$($curl_cmd -fsS --max-time "$probe_max" "$health_url" 2>&1 9>&-)
     if [ $? -eq 0 ]; then
         seen_read=1
-        running=$(printf '%s' "$seen" | release_json version)
+        running=$(printf '%s' "$seen" | release_number_json version)
         seen_said="reports '$(one_line "$running" 40)'"
     else
         seen_read=0
         running=
         seen_said="cannot be read ($(one_line "$seen" 120))"
     fi
-    if [ -n "$running" ] && [ "$running" = "$version" ]; then
+    healthy_waited=$(($(clock_now) - healthy_started))
+    if [ "$healthy_waited" -le "$healthy_limit" ] && [ -n "$running" ] && [ "$running" = "$version" ]; then
         say "done: $container answers on $health_url with $version after ${healthy_waited}s"
         exit 0
     fi
-    if [ $((healthy_waited + healthy_poll_seconds)) -gt $((healthy_minutes * 60)) ]; then
+    if [ "$healthy_waited" -ge "$healthy_limit" ]; then
+        if [ -n "$running" ] && [ "$running" = "$version" ]; then
+            seen_said="reports $version, but only after the limit of $healthy_limit s"
+        fi
         say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; this does not pass by itself, look at: docker logs $container"
         if [ "$seen_read" = 0 ] && [ -e "$down_file" ]; then
-            say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then"
+            (drop_answered_mark "$down_file") 9>&-
+            case $? in
+                0) say "removed the answered mark from $down_file and kept its first-seen-down time, so the updater's grace keeps counting from then and one answer before this deploy does not count towards clearing it" ;;
+                1) say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then" ;;
+                *) say "so the answered mark in $down_file could not be removed; the updater may clear it on its next answer" ;;
+            esac
         elif [ "$seen_read" = 0 ]; then
             if (write_record "$down_file") 9>&-; then
                 say "recorded $health_url as first seen down now in $down_file, so update-to-latest.sh's grace counts from this failed deploy"
@@ -282,7 +345,10 @@ while :; do
         fi
         exit 11
     fi
-    say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${healthy_poll_seconds}s"
-    $sleep_cmd "$healthy_poll_seconds" 9>&-
-    healthy_waited=$((healthy_waited + healthy_poll_seconds))
+    nap=$((healthy_limit - healthy_waited))
+    if [ "$nap" -gt "$healthy_poll_seconds" ]; then
+        nap=$healthy_poll_seconds
+    fi
+    say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${nap}s"
+    $sleep_cmd "$nap" 9>&-
 done

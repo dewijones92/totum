@@ -1,5 +1,7 @@
 import os
 import re
+import shutil
+import signal
 import stat
 import subprocess
 import tempfile
@@ -32,8 +34,14 @@ def latest(tag, prerelease=False, draft=False, leave_out=()):
 
 
 class Rig:
-    def __init__(self):
+    def __init__(self, test):
         self.dir = Path(tempfile.mkdtemp(prefix="update-latest-"))
+        test.addCleanup(self.close)
+        self.children = self.dir / "children"
+        self.units = self.dir / "units"
+        self.units.mkdir()
+        for name in ("totum-tv-arp.service", "totum-tv-arp.sh", "totum-update.service", "totum-update.timer"):
+            (self.units / name).write_text("")
         self.calls = self.dir / "calls.txt"
         self.state = self.dir / "last-ok"
         self.down = self.dir / "totum-update-health-down"
@@ -54,6 +62,7 @@ class Rig:
             "timedatectl",
             f'echo "timedatectl $@" >> "{self.calls}"\n'
             + self.stdin_probe("timedatectl")
+            + self.mode_probe("timedatectl stdout", 1)
             + self.mode_probe("timedatectl stderr", 2)
             + '[ -n "${FAKE_NTP_SLEEP:-}" ] && exec sleep "$FAKE_NTP_SLEEP"\n'
             'if [ -n "${FAKE_NTP_IGNORE_TERM:-}" ]; then trap "" TERM; exec sleep "$FAKE_NTP_IGNORE_TERM"; fi\n'
@@ -68,7 +77,9 @@ class Rig:
             + self.stdin_probe("inspect")
             + self.mode_probe("inspect stdout", 1)
             + '  [ -n "${FAKE_INSPECT_SLEEP:-}" ] && exec sleep "$FAKE_INSPECT_SLEEP"\n'
-            '  if [ -n "${FAKE_INSPECT_FORK:-}" ]; then setsid sleep "$FAKE_INSPECT_FORK" & wait; exit 0; fi\n'
+            '  if [ -n "${FAKE_INSPECT_FORK:-}" ]; then\n'
+            f'    setsid sleep "$FAKE_INSPECT_FORK" & echo $! >> "{self.children}"; wait; exit 0\n'
+            "  fi\n"
             '  if [ -n "${FAKE_INSPECT_IGNORE_TERM:-}" ]; then\n'
             '    trap "" TERM; exec sleep "$FAKE_INSPECT_IGNORE_TERM"\n'
             "  fi\n"
@@ -88,15 +99,31 @@ class Rig:
             "exit 0\n",
         )
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
-        self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nexit 0\n')
+        self.fake(
+            "sleep",
+            f'echo "sleep $1" >> "{self.calls}"\n'
+            f'read up rest < "{self.uptime}"\n'
+            f'echo "$((${{up%%.*}} + $1)).25 0" > "{self.uptime}"\n'
+            "exit 0\n",
+        )
         self.fake(
             "systemctl",
             f'echo "systemctl $@" >> "{self.calls}"\n'
             + self.stdin_probe("systemctl")
+            + self.mode_probe("systemctl stdout", 1)
             + '[ -n "${FAKE_SYSTEMCTL_SLEEP:-}" ] && exec sleep "$FAKE_SYSTEMCTL_SLEEP"\n'
-            "printf '%b\\n' \"${FAKE_RELOAD-no\\n\\nno}\"\n"
+            "printf '%b\\n' \"${FAKE_RELOAD-no\\n\\nno\\n\\nno}\"\n"
             "exit ${FAKE_SYSTEMCTL_EXIT:-0}\n",
         )
+
+    def close(self):
+        if self.children.exists():
+            for pid in self.children.read_text().split():
+                try:
+                    os.kill(int(pid), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        shutil.rmtree(self.dir, ignore_errors=True)
 
     def stdin_probe(self, name):
         return (
@@ -186,6 +213,7 @@ class Rig:
             "TOTUM_UPTIME_FILE": str(self.uptime),
             "TOTUM_UNSYNCED_STATE": str(self.unsynced),
             "TOTUM_SYSTEMCTL": str(self.dir / "systemctl"),
+            "TOTUM_UNIT_DIR": str(self.units),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -204,13 +232,13 @@ class Rig:
 
 class UpdateToLatestTest(unittest.TestCase):
     def setUp(self):
-        self.rig = Rig()
+        self.rig = Rig(self)
 
     def deploys(self, calls):
         return [c for c in calls if c.startswith("deploy ")]
 
     def pi_on(self, pi, tag="v0.1.1130", **latest_fields):
-        self.rig = Rig()
+        self.rig = Rig(self)
         self.rig.answer("health", health(pi))
         self.rig.answer("latest", latest(tag, **latest_fields))
 
@@ -271,6 +299,9 @@ class UpdateToLatestTest(unittest.TestCase):
             ({"draft": True}, "prerelease=false draft=true"),
             ({"leave_out": ("prerelease",)}, "prerelease=unsaid draft=false"),
             ({"leave_out": ("draft",)}, "prerelease=false draft=unsaid"),
+            ({"prerelease": '"false"'}, 'prerelease="false" draft=false'),
+            ({"draft": '"false"'}, 'prerelease=false draft="false"'),
+            ({"prerelease": 0}, "prerelease=0 draft=false"),
         ):
             with self.subTest(said=said):
                 self.pi_on("0.1.1076", tag="v0.1.1135", **fields)
@@ -293,7 +324,7 @@ class UpdateToLatestTest(unittest.TestCase):
             ("STATUS 503\n<html>unicorn</html>", "HTTP 503"),
         ):
             with self.subTest(said=said):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.last_ok(HOUR)
                 self.rig.answer("health", health("0.1.1076"))
                 self.rig.answer("latest", answer)
@@ -313,7 +344,7 @@ class UpdateToLatestTest(unittest.TestCase):
             ("EXIT 60", "curl exit 60"),
         ):
             with self.subTest(said=said):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.last_ok(60)
                 self.rig.answer("health", health("0.1.1076"))
                 self.rig.answer("latest", answer)
@@ -343,7 +374,15 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("was not readable JSON (<html>rate limited</html>)", done.stdout)
 
     def test_a_tag_that_is_not_a_release_number_needs_a_person(self):
-        for tag in ("", "v0.1.01131", "v0.1.1234567890", "v0.1", "v0.1.1130\\n0.1.01131"):
+        for tag in (
+            "",
+            "v0.1.01131",
+            "v0.1.1234567890",
+            "v0.1",
+            "v0.1.1130\\n0.1.01131",
+            "v0.1.1130\\n",
+            "v0.1.1130\\n\\n",
+        ):
             with self.subTest(tag=tag):
                 self.pi_on("0.1.1076", tag=tag)
 
@@ -356,7 +395,7 @@ class UpdateToLatestTest(unittest.TestCase):
     def test_health_first_seen_unreachable_passes_without_asking_github_and_starts_its_grace(self):
         for answer in ("EXIT 7", "STATUS 502\nbad gateway"):
             with self.subTest(answer=answer):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.last_ok(60)
                 self.rig.answer("health", answer)
                 self.rig.answer("latest", latest("v0.1.1130"))
@@ -386,7 +425,7 @@ class UpdateToLatestTest(unittest.TestCase):
     def test_health_unreachable_past_its_grace_fails_even_with_a_recent_good_check(self):
         for answer in ("EXIT 7", "STATUS 502\nbad gateway"):
             with self.subTest(answer=answer):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.last_ok(60)
                 self.rig.down_since(31 * 60)
                 self.rig.answer("health", answer)
@@ -462,6 +501,22 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertEqual(first_seen, self.rig.down.read_text().strip())
         self.assertIn("unreachable for 20 min of the 30 min allowed", done.stdout)
 
+    def test_a_health_answer_that_needs_a_person_drops_the_answered_mark_and_keeps_the_time(self):
+        for answer, note in (("STATUS 404\nnot found", "answered"), ("EXIT 60", "answered"), ("STATUS 403\nno", "")):
+            with self.subTest(answer=answer, note=note):
+                self.pi_on("0.1.1130")
+                self.rig.last_ok(60)
+                self.rig.down_since(20 * 60, note=note)
+                first_seen = self.rig.down.read_text().split()[0]
+                self.rig.answer("health", answer)
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(first_seen, self.rig.down.read_text().strip())
+                self.assertEqual(bool(note), "removed the answered mark from" in done.stdout, done.stdout)
+                self.assertFalse(any("releases/latest" in c for c in calls))
+
     @unittest.skipIf(os.geteuid() == 0, "root can write a read-only folder")
     def test_a_down_record_that_cannot_be_marked_or_cleared_fails_the_run(self):
         for note, said in (("", "could not write"), ("answered", "could not clear")):
@@ -499,7 +554,7 @@ class UpdateToLatestTest(unittest.TestCase):
     def test_health_answering_from_something_else_needs_a_person(self):
         for answer, said in (("STATUS 404\nnot found", "HTTP 404"), ("<html>nginx</html>", "not readable JSON")):
             with self.subTest(said=said):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.answer("health", answer)
                 self.rig.answer("latest", latest("v0.1.1130"))
 
@@ -510,9 +565,16 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertIn(said, done.stdout)
 
     def test_a_debug_versionless_or_odd_pi_release_needs_a_person(self):
-        for answer in (health("0.1.0-dev"), '{"ok":true}', health("0.1.01076"), health("0.1.1076\\n0.1.01076")):
+        for answer in (
+            health("0.1.0-dev"),
+            '{"ok":true}',
+            health("0.1.01076"),
+            health("0.1.1076\\n0.1.01076"),
+            health("0.1.1076\\n"),
+            '{"ok":true,"version":1076}',
+        ):
             with self.subTest(answer=answer):
-                self.rig = Rig()
+                self.rig = Rig(self)
                 self.rig.answer("latest", latest("v0.1.1130"))
                 self.rig.answer("health", answer)
 
@@ -705,6 +767,7 @@ class UpdateToLatestTest(unittest.TestCase):
             "TOTUM_UNSYNCED_LIMIT_HOURS",
             "TOTUM_DOCKER_TIMEOUT_SECONDS",
             "TOTUM_SYSTEMD_TIMEOUT_SECONDS",
+            "TOTUM_KILL_AFTER_SECONDS",
         ):
             for value in ("ten", "07", "-1", "1.5", "1234567890"):
                 with self.subTest(name=name, value=value):
@@ -988,22 +1051,27 @@ class UpdateToLatestTest(unittest.TestCase):
         self.pi_on("0.1.1130")
         started = time.monotonic()
 
-        done, calls = self.rig.run(limit=30, FAKE_INSPECT_FORK="15", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
+        done, calls = self.rig.run(limit=30, FAKE_INSPECT_FORK="6", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertLess(time.monotonic() - started, 10)
+        self.assertLess(time.monotonic() - started, 5)
         self.assertIn("totum-fetch restart count unreadable (timed out after 1 s;", done.stdout)
         self.assertIn("up to date", done.stdout)
 
-    def test_a_docker_that_ignores_term_is_killed_five_seconds_later(self):
+    def test_a_docker_that_ignores_term_is_killed_once_its_grace_is_over(self):
         self.pi_on("0.1.1130")
         started = time.monotonic()
 
-        done, calls = self.rig.run(limit=20, FAKE_INSPECT_IGNORE_TERM="30", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
+        done, calls = self.rig.run(
+            limit=20,
+            FAKE_INSPECT_IGNORE_TERM="30",
+            TOTUM_DOCKER_TIMEOUT_SECONDS="1",
+            TOTUM_KILL_AFTER_SECONDS="1",
+        )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertLess(time.monotonic() - started, 15)
-        self.assertIn("timed out after 1 s, and killed 5 s later because it ignored TERM", done.stdout)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIn("timed out after 1 s, and killed 1 s later because it ignored TERM", done.stdout)
         self.assertIn("up to date", done.stdout)
 
     def test_temporary_files_come_from_mktemp_else_the_record_folder(self):
@@ -1015,29 +1083,62 @@ class UpdateToLatestTest(unittest.TestCase):
         )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(2, calls.count("mktemp "), calls)
+        self.assertEqual(3, calls.count("mktemp "), calls)
         self.assertIn("wrote to stderr: Warning: a notice", done.stdout)
         self.assertIn("totum-fetch restart-count=4", done.stdout)
         self.assertEqual([], sorted(p.name for p in self.rig.dir.glob(".totum-update-*")))
 
-    def test_with_no_temporary_file_at_all_the_run_still_judges(self):
-        self.pi_on("0.1.1130")
+    def test_with_no_temporary_file_at_all_nothing_is_asked_without_one_and_the_run_still_judges(self):
+        self.pi_on("0.1.1076")
         self.rig.fake("mktemp-fails", "exit 1\n")
 
         done, calls = self.rig.run(
             TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"),
             TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
             FAKE_NTP_STDERR="Warning: a notice",
+            FAKE_RELOAD="yes\\n\\nyes\\n\\nyes",
+        )
+
+        here = self.rig.dir
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"{here}/timedatectl not asked: could not make a temporary file for its answer", done.stdout)
+        self.assertIn(
+            "could not check whether the clock is synced (not asked, as there was no temporary file", done.stdout
+        )
+        self.assertIn(f"{here}/systemctl not asked: could not make a temporary file for its answer", done.stdout)
+        self.assertIn("could not ask systemd whether the unit files", done.stdout)
+        self.assertIn("restart count not read", done.stdout)
+        self.assertFalse(any(c.startswith(("timedatectl ", "systemctl ", "docker inspect")) for c in calls), calls)
+        self.assertNotIn("Warning: a notice", done.stdout)
+        self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
+
+    def test_a_second_temporary_file_that_cannot_be_made_asks_nothing_and_leaves_no_file_behind(self):
+        self.pi_on("0.1.1130")
+        self.rig.fake(
+            "mktemp-once",
+            f'[ -e "{self.rig.dir}/made-one" ] && exit 1\n'
+            f': > "{self.rig.dir}/made-one"\n'
+            f'f="{self.rig.dir}/scratch-one"; : > "$f"; echo "$f"\n',
+        )
+
+        done, calls = self.rig.run(
+            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-once"),
+            TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
         )
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("could not make a temporary file for", done.stdout)
-        self.assertIn("its stderr is dropped", done.stdout)
-        self.assertIn("restart count not read", done.stdout)
+        self.assertIn("timedatectl not asked: could not make a temporary file for its stderr", done.stdout)
+        self.assertFalse(any(c.startswith("timedatectl ") for c in calls), calls)
+        self.assertFalse((self.rig.dir / "scratch-one").exists())
         self.assertIn("up to date", done.stdout)
 
     def test_the_unsynced_limit_and_the_docker_timeout_must_be_at_least_one(self):
-        for name in ("TOTUM_UNSYNCED_LIMIT_HOURS", "TOTUM_DOCKER_TIMEOUT_SECONDS", "TOTUM_SYSTEMD_TIMEOUT_SECONDS"):
+        for name in (
+            "TOTUM_UNSYNCED_LIMIT_HOURS",
+            "TOTUM_DOCKER_TIMEOUT_SECONDS",
+            "TOTUM_SYSTEMD_TIMEOUT_SECONDS",
+            "TOTUM_KILL_AFTER_SECONDS",
+        ):
             with self.subTest(name=name):
                 done, calls = self.rig.run(**{name: "0"})
 
@@ -1050,7 +1151,7 @@ class UpdateToLatestTest(unittest.TestCase):
             ({"FAKE_NTP_SLEEP": "30"}, "could not check whether the clock is synced (timed out after 1 s, stdout"),
             (
                 {"FAKE_NTP_IGNORE_TERM": "30"},
-                "could not check whether the clock is synced (timed out after 1 s, and killed 5 s later because it "
+                "could not check whether the clock is synced (timed out after 1 s, and killed 1 s later because it "
                 "ignored TERM, stdout",
             ),
         ):
@@ -1059,10 +1160,12 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.rig.unsynced.write_text("60\n")
                 started = time.monotonic()
 
-                done, calls = self.rig.run(limit=20, TOTUM_SYSTEMD_TIMEOUT_SECONDS="1", **extra)
+                done, calls = self.rig.run(
+                    limit=20, TOTUM_SYSTEMD_TIMEOUT_SECONDS="1", TOTUM_KILL_AFTER_SECONDS="1", **extra
+                )
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-                self.assertLess(time.monotonic() - started, 15)
+                self.assertLess(time.monotonic() - started, 5)
                 self.assertIn(said, done.stdout)
                 self.assertIn(f"the unsynced count in {self.rig.unsynced} is left as it was", done.stdout)
                 self.assertEqual("60", self.rig.unsynced.read_text().strip())
@@ -1076,25 +1179,30 @@ class UpdateToLatestTest(unittest.TestCase):
 
         here = self.rig.dir
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("docker-timeout=20s systemd-timeout=10s", done.stdout)
+        self.assertIn("docker-timeout=20s systemd-timeout=10s kill-after=5s", done.stdout)
         self.assertEqual(
             [
                 f"timeout -k 5 10 {here}/timedatectl show -p NTPSynchronized --value",
                 f"timeout -k 5 20 {here}/docker inspect -f {{{{.RestartCount}}}} totum-fetch",
-                f"timeout -k 5 10 {here}/systemctl show totum-update.service totum-update.timer -p NeedDaemonReload "
-                "--value",
+                f"timeout -k 5 10 {here}/systemctl show totum-tv-arp.service totum-update.service totum-update.timer "
+                "-p NeedDaemonReload --value",
             ],
             [c for c in calls if c.startswith("timeout ")],
         )
 
     def test_after_a_deploy_it_says_when_the_unit_files_need_a_daemon_reload_and_never_runs_it(self):
-        changed = "the unit files changed; run sudo systemctl daemon-reload"
-        unasked = "could not ask systemd whether the unit files changed ("
+        changed = "the unit files changed; run sudo systemctl daemon-reload (NeedDaemonReload=yes for:"
+        unasked = "could not ask systemd whether the unit files in {dir}/units changed ("
+        unread = "could not read systemd's answer about the unit files in {dir}/units ("
+        same = "the unit files are as systemd loaded them (NeedDaemonReload, asked about:"
         for deploy, extra, said, code in (
-            ("0", {"FAKE_RELOAD": "yes\\n\\nno"}, changed, 0),
-            ("0", {"FAKE_RELOAD": "no\\n\\nyes"}, changed, 0),
-            ("11", {"FAKE_RELOAD": "yes\\n\\nno"}, changed, 11),
-            ("0", {}, "the unit files are as systemd loaded them (NeedDaemonReload for totum-update.service", 0),
+            ("0", {"FAKE_RELOAD": "yes\\n\\nno\\n\\nno"}, changed + " totum-tv-arp.service;", 0),
+            ("0", {"FAKE_RELOAD": "no\\n\\nno\\n\\nyes"}, changed + " totum-update.timer;", 0),
+            ("11", {"FAKE_RELOAD": "no\\n\\nyes\\n\\nno"}, changed + " totum-update.service;", 11),
+            ("0", {}, same + " totum-tv-arp.service=no totum-update.service=no totum-update.timer=no)", 0),
+            ("0", {"FAKE_RELOAD": "yesterday\\n\\nno\\n\\nyes-ish"}, same + " totum-tv-arp.service=yesterday", 0),
+            ("0", {"FAKE_RELOAD": "no\\n\\nyes"}, unread + "2 value(s) for 3 unit(s)", 0),
+            ("0", {"FAKE_RELOAD": ""}, unread + "0 value(s) for 3 unit(s)", 0),
             ("0", {"FAKE_SYSTEMCTL_EXIT": "1"}, unasked + "{dir}/systemctl exit 1", 0),
             ("0", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, unasked + "{dir}/no-such-systemctl exit 127", 0),
             (
@@ -1113,8 +1221,8 @@ class UpdateToLatestTest(unittest.TestCase):
 
                 self.assertEqual(code, done.returncode, done.stdout + done.stderr)
                 self.assertIn(said, done.stdout)
-                if said != changed:
-                    self.assertNotIn(changed, done.stdout)
+                if not said.startswith(changed):
+                    self.assertNotIn("run sudo systemctl daemon-reload", done.stdout)
                 asked = [c for c in calls if c.startswith("systemctl ")]
                 self.assertTrue(all(c.startswith("systemctl show ") for c in asked), asked)
                 self.assertFalse(any("daemon-reload" in c for c in calls), calls)
@@ -1122,17 +1230,44 @@ class UpdateToLatestTest(unittest.TestCase):
                     self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
                     self.assertLess(self.rig.recorded_age(), 60)
 
-    def test_systemd_is_asked_about_the_unit_files_only_after_a_deploy_that_pulled(self):
-        for pi, deploy in (("0.1.1130", None), ("0.1.1076", "3"), ("0.1.1076", "5"), ("0.1.1076", "9"),
-                           ("0.1.1076", str(HELD))):
-            with self.subTest(pi=pi, deploy=deploy):
+    def test_systemd_is_asked_about_the_unit_files_after_every_deploy_whatever_it_returned(self):
+        changed = "the unit files changed; run sudo systemctl daemon-reload (NeedDaemonReload=yes for: totum-tv-arp"
+        for deploy, code in (("3", 0), ("5", 0), ("9", 0), (str(HELD), 0), ("8", 8), ("4", 4), ("1", 1)):
+            with self.subTest(deploy=deploy):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT=deploy, FAKE_RELOAD="yes\\n\\nno\\n\\nno")
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(1, len([c for c in calls if c.startswith("systemctl show ")]), calls)
+                self.assertIn(changed, done.stdout)
+
+    def test_systemd_is_not_asked_when_nothing_was_handed_to_deploy(self):
+        for pi in ("0.1.1130", "0.1.1135"):
+            with self.subTest(pi=pi):
                 self.pi_on(pi)
 
-                done, calls = self.rig.run(FAKE_DEPLOY_EXIT=deploy, FAKE_RELOAD="yes")
+                done, calls = self.rig.run(FAKE_RELOAD="yes")
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 self.assertFalse(any(c.startswith("systemctl ") for c in calls), calls)
                 self.assertNotIn("unit files", done.stdout)
+
+    def test_by_default_systemd_is_asked_about_every_unit_file_in_the_clones_server_systemd(self):
+        self.pi_on("0.1.1076")
+        kinds = (".service", ".timer", ".socket", ".path", ".target", ".mount")
+        expected = sorted(p.name for p in UNITS.iterdir() if p.suffix in kinds)
+        reload = "\\n\\n".join("no" for _ in expected)
+        repo = os.path.normpath(os.path.abspath(SCRIPT.parent.parent.parent))
+
+        done, calls = self.rig.run(TOTUM_UNIT_DIR=None, FAKE_RELOAD=reload)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"units={repo}/server/systemd", done.stdout)
+        self.assertIn(f"systemctl show {' '.join(expected)} -p NeedDaemonReload --value", calls)
+        self.assertGreater(len(expected), 2, "the other Pi units are asked about, not just the update's two")
+        self.assertIn("totum-update.service=no totum-update.timer=no)", done.stdout)
 
     def test_no_command_it_runs_reads_the_callers_stdin(self):
         self.pi_on("0.1.1076")
@@ -1140,19 +1275,22 @@ class UpdateToLatestTest(unittest.TestCase):
         done, calls = self.rig.run(stdin_text="from-the-caller\n", FAKE_READ_STDIN="1")
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("systemctl show totum-update.service totum-update.timer -p NeedDaemonReload --value", calls)
+        self.assertIn(
+            "systemctl show totum-tv-arp.service totum-update.service totum-update.timer -p NeedDaemonReload --value",
+            calls,
+        )
         self.assertIn("docker inspect -f {{.RestartCount}} totum-fetch", calls)
         self.assertEqual([], [c for c in calls if "read stdin" in c])
 
     def test_a_fallback_temporary_file_is_readable_by_its_owner_only(self):
-        self.pi_on("0.1.1130")
+        self.pi_on("0.1.1076")
         self.rig.fake("mktemp-fails", "exit 1\n")
 
         done, calls = self.rig.run(umask=0, FAKE_STAT_SCRATCH="1", TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"))
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("timedatectl stderr mode 600", calls)
-        self.assertIn("inspect stdout mode 600", calls)
+        for probe in ("timedatectl stdout", "timedatectl stderr", "inspect stdout", "systemctl stdout"):
+            self.assertIn(f"{probe} mode 600", calls)
 
     def test_a_fallback_temporary_file_never_takes_over_a_file_already_there(self):
         self.pi_on("0.1.1130")
@@ -1189,8 +1327,7 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertEqual("planted\n", planted[0].read_text())
         self.assertTrue(linked[0].is_symlink())
         self.assertEqual("victim\n", victim.read_text())
-        self.assertIn("timedatectl's stderr", done.stdout)
-        self.assertIn("its stderr is dropped", done.stdout)
+        self.assertIn("timedatectl not asked: could not make a temporary file for its answer", done.stdout)
         self.assertIn("restart count not read", done.stdout)
         self.assertNotIn("Warning: a notice", done.stdout)
         self.assertIn("up to date", done.stdout)
@@ -1241,6 +1378,18 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("no record of a successful check", done.stdout)
         self.assertLess(self.rig.recorded_age(), 60)
 
+    def test_a_stale_limit_of_zero_fails_the_first_passing_fault_as_a_zero_grace_does(self):
+        self.rig.answer("health", health("0.1.1076"))
+        self.rig.answer("latest", "EXIT 7")
+
+        done, calls = self.rig.run(TOTUM_STALE_HOURS="0")
+
+        self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no record of a successful check", done.stdout)
+        self.assertIn("no successful check for 0 h 0 min (limit 0 h", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
+        self.assertEqual([], self.deploys(calls))
+
     def test_the_record_lives_in_the_clones_git_folder_by_default(self):
         done, calls = self.rig.run(TOTUM_UPDATE_STATE="", TOTUM_CURL=str(self.rig.dir / "no-such-curl"))
 
@@ -1265,7 +1414,7 @@ class UpdateToLatestTest(unittest.TestCase):
 
 class UpdateThroughTheRealDeployTest(unittest.TestCase):
     def setUp(self):
-        self.rig = Rig()
+        self.rig = Rig(self)
         self.rig.answer("latest", latest("v0.1.1130"))
         self.rig.answer("targets", IDLE)
 
