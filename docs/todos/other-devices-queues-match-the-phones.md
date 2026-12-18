@@ -4,7 +4,7 @@ kind: todo
 area: queue/casting
 priority: medium
 status: open 2026-12-03 (Dewi's request, 3 Dec 2026; for refining, not built; the 🎯 jump to what's playing is the one gap already closed)
-updated: 2026-12-12
+updated: 2026-12-18
 ---
 
 # 📋 Other devices' queues match the phone's
@@ -21,7 +21,8 @@ shared "Queue" title row (`ActionsHeader`) in every state with Jump as its only 
 come, as the player does ([ADR 229](../adr/0229-one-player-for-every-destination-the-device-is-a-colour-and-a-line.md)); each tool below joins that header when its `TargetAction` exists.
 Since 2026-12-11 the page's header also has a **Put in order** icon (`TargetAction.PLACE_IN_ORDER` and its undo `RESTORE_ORDER`,
 [ADR 233](../adr/0233-put-in-order-numbers-rows-one-two-three-and-places-them-after-what-is-playing.md)): the first order-changing
-action on a device's list, sharing `OrderPicks`, the bar and `QueueSnapshot.placingInOrder` with the phone. The table below still
+action on a device's list, sharing `OrderPicks`, the bar and `QueueSnapshot.placingInOrder` with the phone (and, since
+2026-12-18, the long-press "🔢 Make this number…" chooser, through the same `OrderPicks.place`). The table below still
 lists drag, move to top or bottom, shuffle, clear, sort, filter and select as gaps; none of them is covered by it.
 
 **Done 2026-12-12 (wave F pack F9, [ADR 243](../adr/0243-queue-placement-put-the-playing-item-after-a-row-play-next-moves-what-is-queued-a-row-tap-asks-and-a-device-queue-opens-on-what-is-playing.md);

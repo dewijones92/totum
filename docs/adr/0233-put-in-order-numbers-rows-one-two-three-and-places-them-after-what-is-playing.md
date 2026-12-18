@@ -2,12 +2,12 @@
 title: Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # 233. Put in order numbers rows one, two, three and places them straight after what is playing, on the phone and on a device
 
-- Status: Accepted
+- Status: Accepted; amended 2026-12-18 (choose a number, Dewi's option A)
 - Date: 2026-12-11
 - Extends: [ADR 40](0040-the-queue-drags-by-real-positions.md) (the queue moves by real positions), [ADR 63](0063-the-queue-says-whose-each-run-is.md) (runs are drawn from the entries), [ADR 66](0066-one-sort-and-filter-menu-everywhere.md) (a queue sort changes the play order, with an undo), [ADR 116](0116-speaker-queues-play-on-the-pi.md) and [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) (a device's queue is the shared queue model), [ADR 128](0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md) (one snackbar for undo), [ADR 226](0226-download-files-are-named-from-a-digest-the-queue-saves-only-what-changed-and-a-cancel-survives-a-restore.md) (the queue saves only what changed)
 
@@ -63,6 +63,46 @@ orchestrator's design with Dewi's "sensible decisions" as the brief; none of the
   (`numbered n` / `lost number n, k later number(s) moved down`), the start (`numbering started (<how>) with N numbered`), Clear,
   Done with nothing numbered, the send to a device, an undo and a number lost to a removal each say so. The deck logs the same
   operation line with the target id as the queue name.
+
+## Dewi 18 Dec: choose a number
+
+Dewi, a diagnostics note on 18 Dec 2026: *"in this mode I'd love to be able to specify… okay this is number one. this is
+number two. this is number three oh actually no this this other item is number two"*. Tapping could only add a row at the end
+or take its number away, so making a row number 2 meant untapping everything from 2 on and tapping again. Two shapes were put
+to him; he chose A (*"A sounds good"*).
+
+- **A (chosen): the row takes k and the rows at k and after move down one.** While numbering, a long-press on any row, numbered
+  or not, opens a small chooser, "🔢 Make this number…", with a button for every number in use plus the next one: a numbered
+  row, with N numbered, gets 1 to N (its own number shown as the current one), an unnumbered row 1 to N+1. Picking k puts the
+  row at k; a numbered row moving from j to k shifts the rows between, as a list move does. X1 Y2 Z3, long-press W, pick 2:
+  X1 W2 Y3 Z4; then long-press Z (4), pick 1: Z1 X2 W3 Y4. A plain tap, the bar's count, the badges, Done, Clear, Cancel and
+  Undo are unchanged.
+- **B (rejected): the row takes k and the row that had k loses its number.** Nothing already numbered should silently drop out:
+  a row Dewi numbered on purpose would lose its place because another took it, and he would have to notice and number it again.
+- **One path, `OrderPicks.place(id, number)`**, with `OrderPicks.choices(id)` as the one rule for which numbers are offered;
+  both the phone's list and a device's list reach it through `numberChoiceFor` (`ui/queue/OrderNumberChoice.kt`), so a device
+  has it the moment the phone does, with nothing new on the Pi (Done still sends `PLACE_IN_ORDER` with the ids in order). A
+  number outside the range offered is clamped and the clamp logged; picking the row's own number changes nothing and says so;
+  a pick while the mode is off is ignored and logged.
+- **Long-press while numbering only.** Before this, a long-press on the phone's list started a bulk selection outside the mode
+  and, while numbering (the mode hides the selection, `LocalRowSelection` is null), opened the row's ⋮ sheet; on a device's list
+  it opened the row's sheet in and out of the mode. Now, while numbering, it opens the chooser on both lists; outside the mode
+  it does what it did. The row's sheet is still on its ⋮ button while numbering. The long-press carries the accessibility label
+  "Choose its number" (`MediaItemRow.onLongPressLabel`, passed to `combinedClickable` through `selectableClicks`), so TalkBack
+  offers it as an action; each number button is described "Make it number k", and the current one has the state "Its number
+  now".
+- **The chooser is the app's small-chooser dialog** (an `AlertDialog` of buttons and a Cancel, as `PlacementChoiceDialog`
+  asks Now / After this one / End), with the numbers in a wrapping, scrollable `FlowRow`. It does not show the row's title,
+  so it does not have to go through the spoiler shield (ADR 141); the row held is the one the hand is on. The bar's hint now
+  says "or hold a row to give it a number".
+- **Logged:** a hold, `dewidebug put in order on <queue>: <id> (row #i) held, offering numbers 1..N [its number= numbered=]`;
+  a pick, `<id> chose number k (had number j | no number), m other row(s) moved [numbered=]`; and `is already number k,
+  nothing moved`, `asked for number k, outside 1..N, so it takes …`, `chose no number, nothing changed`.
+- Tests: `PutInOrderChooseANumberTest` (`:app`, 12: insert at k, move up and down, the next number, clamping both ends, its
+  own number, the numbers offered, Dewi's example, a tap after a pick, outside the mode), `PutInOrderTest` (instrumented, +4:
+  hold and pick on the phone with the badges, the count and Done's order; the chooser's range and its Cancel; a hold outside
+  the mode offers no number; on a device the labelled long-press action, a pick and the order Done sends). Written with the
+  change; none was run by the builder.
 
 ## Consequences
 

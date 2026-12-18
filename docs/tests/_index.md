@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Testing
@@ -84,6 +84,8 @@ compiled by the gate and not run (builders cannot use the emulator).
 | A device applies the same operation and its undo, and keeps the result across a restart (ADR 233) | `:cli` `TargetDeckPutInOrderTest` (5; 3 red against a deck that ignored the actions) | `expected:<[now, d, b, a, c]> but was:<[now, a, b, c, d]>`; `expected:<[now, c, a, b]> but was:<[now, a, b, c]>` |
 | Tapping numbers rows in tap order, untapping closes the gap, Clear keeps the mode, Cancel and Done with nothing numbered leave the queue alone, Done places and Undo restores (ADR 233) | `:app` `PutInOrderOnThePhoneTest` (9, the state holder and the real `PlaybackQueue`) | written after the operation, so not seen red |
 | The mode on the real Queue tab, phone and device (ADR 233) | `:app` instrumented `PutInOrderTest` (4) | not run: a Compose test cannot run here |
+| 🔢 Choose a number (18 Dec 2026, ADR 233's amendment): `OrderPicks.place` puts an unnumbered row at k and moves the rest down, moves a numbered row up or down as a list move, takes the next number (N+1), clamps below 1 and past the range offered, changes nothing for its own number, is ignored outside the mode; `choices` offers 1..N to a numbered row and 1..N+1 to an unnumbered one; Dewi's X Y Z W example; a plain tap still works after a pick | `:app` `PutInOrderChooseANumberTest` (12, the state holder on the JVM) | written with the change and not run by the builder; on the old code it does not compile (`place` and `choices` did not exist), so it has not been seen failing on an assertion |
+| 🔢 Choose a number on the real Queue tab: hold a row while numbering, pick 2, the badges and the count follow and Done places that order; an unnumbered row is offered N+1 and no more, and the chooser's Cancel changes nothing; outside the mode a hold offers no number; on a device the row's long-press action is labelled "Choose its number", a pick through it and Done sends that order | `:app` instrumented `PutInOrderTest` (+4, 8 in all) | not run by the builder (no emulator) |
 
 ## Wave F, pack F9: queue placement (12 Dec 2026, ADR 243)
 

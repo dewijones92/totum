@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-12
+updated: 2026-12-18
 ---
 
 # Playback queue
@@ -116,7 +116,13 @@ decisions", and none was put to Dewi.
   down. A bar under the header says "🔢 3 in order" and that tapping a row to play it is paused, with **Done**, **Clear** and
   **Cancel** (Back is Cancel; Done waits for at least one number). A row's ⋮ menu offers **🔢 Put in order from here**, which
   starts the mode with that row as 1. A bulk selection in progress is cleared when the mode starts; the drag grips are hidden
-  while it is on.
+  while it is on. **Choose a number** (18 Dec 2026): while numbering, hold any row (TalkBack: its "Choose its number" action)
+  and "🔢 Make this number…" offers a button for every number in use plus the next (a numbered row of N numbered gets 1 to N,
+  an unnumbered one 1 to N+1; its own number is shown as the current one). The row takes the number picked and the rows from
+  there on move down one; a numbered row moved from one number to another shifts the ones it passes, as a list move does (X1 Y2
+  Z3, hold W, pick 2: X1 W2 Y3 Z4; hold Z, pick 1: Z1 X2 W3 Y4). Cancel on the chooser changes nothing. Outside the mode a hold
+  does what it did (a bulk selection on the phone's list, the row's menu on a device's list); while numbering it used to open
+  the row's menu, which is still on the ⋮ button.
 - **Where the numbered rows go:** straight after the queue's place (the playing item; after a peek or a removal, the
   remembered place; with neither, the very top), in number order. The playing item is never moved, so it keeps playing; you may
   number it (it stays and the rest follow it). Everything not numbered keeps its relative order behind them. A numbered item
@@ -133,12 +139,14 @@ decisions", and none was put to Dewi.
   so Done has nothing to switch to "manual order".
 - **Logged:** `dewidebug put in order on <queue>: placed N of M numbered, after the playing item <id> | after the remembered
   place <id> | at the top [newFirst= oldPositions= left= size= cursor=]`, a `cancelled (<why>) with N numbered` line, and a line
-  for each tap, start, Clear, send and undo.
+  for each tap, start, Clear, send and undo; a hold logs `<id> (row #i) held, offering numbers 1..N [its number= numbered=]`,
+  and a pick `<id> chose number k (had number j | no number), m other row(s) moved [numbered=]`, `is already number k, nothing
+  moved`, `asked for number k, outside 1..N, so it takes …` or `chose no number, nothing changed`.
 - **At Dewi's scale (about 5,860 queued):** the operation is one pass over the list and one diff save. With gapped positions
   (ADR 239, 12 Dec 2026) the save writes only the rows whose position had to change: the numbered rows that moved, not every row
   between the place and the furthest numbered row as it did while positions were dense; it was not timed on a device. Numbering
   itself is a list of ids, and a row's number is one lookup in a list as long as the numbers given.
-- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
+- **Tests:** `PlacingInOrderTest` (`:core:data`), `PutInOrderOnThePhoneTest` and `PutInOrderChooseANumberTest` (`:app`), `TargetDeckPutInOrderTest` (`:cli`),
   `PutInOrderTest` (instrumented, compiled by the gate, not run by the builder).
 
 ## Gapless hand-over

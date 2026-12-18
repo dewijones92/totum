@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import kotlin.math.abs
 
 @Stable
 class OrderPicks internal constructor(val queueName: String, private val state: MutableState<List<String>?>) {
@@ -61,6 +62,32 @@ class OrderPicks internal constructor(val queueName: String, private val state: 
             "numbered ${before.size + 1}"
         }
         Diag.log("queue", "dewidebug put in order on $queueName: $id $what [numbered=${state.value?.size}]")
+    }
+
+    fun choices(id: String): IntRange = 1..(if (numberOf(id) != null) ids.size else ids.size + 1)
+
+    fun place(id: String, number: Int) {
+        val said = "dewidebug put in order on $queueName: $id"
+        if (!active) {
+            Diag.log("queue", "$said asked for number $number while not numbering, ignored")
+            return
+        }
+        val before = ids
+        val from = numberOf(id)
+        val allowed = choices(id)
+        val to = number.coerceIn(allowed)
+        if (to != number) {
+            val range = "${allowed.first}..${allowed.last}"
+            Diag.log("queue", "$said asked for number $number, outside $range, so it takes $to")
+        }
+        if (from == to) {
+            Diag.log("queue", "$said is already number $to, nothing moved [numbered=${before.size}]")
+            return
+        }
+        state.value = (before - id).toMutableList().apply { add(to - 1, id) }
+        val moved = if (from == null) before.size - to + 1 else abs(from - to)
+        val had = from?.let { "number $it" } ?: "no number"
+        Diag.log("queue", "$said chose number $to (had $had), $moved other row(s) moved [numbered=${ids.size}]")
     }
 
     fun clear() {

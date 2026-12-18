@@ -178,6 +178,8 @@ fun MediaItemRow(
     onPlayingAfterThis: (() -> Unit)? = null,
     /** Drawn over the artwork, for a state that belongs to the row (the queue's order number). */
     thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    onLongPressLabel: String? = null,
 ) {
     var showSheet by remember { mutableStateOf(false) }
     val external = item.opensExternally
@@ -206,9 +208,10 @@ fun MediaItemRow(
             .rowCard(tint.orSelected(id), MaterialTheme.shapes.large, cardInset)
             .selectableClicks(
                 id = id,
-                enabled = item.mediaUrl != null || item.isOnThisPhone || hasMenu,
+                enabled = item.mediaUrl != null || item.isOnThisPhone || hasMenu || onLongPress != null,
                 onClick = { if (item.mediaUrl != null || item.isOnThisPhone) onPlay() },
-                onLongClick = if (hasMenu) ({ showSheet = true }) else null,
+                onLongClick = onLongPress ?: if (hasMenu) ({ showSheet = true }) else null,
+                onLongClickLabel = onLongPressLabel.takeIf { onLongPress != null },
             )
             // Tighter vertically than horizontally: 16dp all round made every row a third taller
             // than its artwork needed.
