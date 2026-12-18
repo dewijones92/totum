@@ -56,18 +56,27 @@ def mutated(change):
     return preflight.release_channel_problems(workflow)
 
 
-def with_kick_pi(change):
+def a_kick_job(needs="promote", parts=None):
+    return {
+        "needs": needs,
+        "if": kick_pi_if(KICK_PI_PARTS if parts is None else parts),
+        "continue-on-error": True,
+        "environment": "totum-pi",
+        "permissions": {},
+        "steps": [
+            {"env": {"SSH_KEY": "${{ secrets.TOTUM_PI_KICK_SSH_KEY }}"}, "run": 'ssh pi "kick ${VERSION}"'},
+        ],
+    }
+
+
+def with_kick_pi(change, name="kick-pi"):
     def both(jobs):
-        jobs["kick-pi"] = {
-            "needs": "promote",
-            "if": kick_pi_if(KICK_PI_PARTS),
-            "continue-on-error": True,
-            "environment": "totum-pi",
-            "permissions": {},
-            "steps": [{"run": 'ssh pi "kick ${VERSION}"'}],
-        }
-        change(jobs["kick-pi"])
+        jobs[name] = a_kick_job()
+        change(jobs[name])
     return mutated(both)
+
+
+AFTER_KICK_PARTS = [p for p in KICK_PI_PARTS if not p.startswith("needs.promote.")]
 
 
 class ReleaseChannelsTest(unittest.TestCase):
@@ -239,6 +248,65 @@ class ReleaseChannelsTest(unittest.TestCase):
         def change(kick):
             kick["environment"] = {"name": "totum-pi", "url": "https://example.invalid"}
         self.assertEqual([], with_kick_pi(change))
+
+    def test_the_kick_rules_follow_the_role_not_the_name_kick_pi(self):
+        self.assertEqual([], with_kick_pi(lambda kick: None, name="poke-the-pi"))
+        for broken, said in (
+            ("enable", "poke-the-pi's if: must and in \"vars.TOTUM_PI_KICK_ENABLED == 'true'\""),
+            ("permissions", "poke-the-pi must set permissions: {}"),
+            ("environment", "poke-the-pi must run in environment: totum-pi"),
+        ):
+            with self.subTest(broken=broken):
+                def change(kick):
+                    if broken == "enable":
+                        kick["if"] = kick_pi_if([p for p in KICK_PI_PARTS if not p.startswith("vars.")])
+                    elif broken == "permissions":
+                        kick["permissions"] = {"contents": "read"}
+                    else:
+                        kick["environment"] = "production"
+                problems = with_kick_pi(change, name="poke-the-pi")
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn(said, problems[0])
+
+    def test_a_job_after_promote_is_held_to_the_kick_rules_by_its_environment_or_by_the_kick_key(self):
+        for role in ("environment", "secret"):
+            with self.subTest(role=role):
+                def change(jobs):
+                    job = {"needs": "promote", "if": KICK_IF, "steps": [{"run": "echo hello"}]}
+                    if role == "environment":
+                        job["environment"] = "totum-pi"
+                    else:
+                        job["steps"][0]["env"] = {"K": "${{ secrets.TOTUM_PI_KICK_SSH_KEY }}"}
+                    jobs["notify"] = job
+                problems = mutated(change)
+                self.assertTrue(any("notify's if: must and in" in p and "TOTUM_PI_KICK_ENABLED" in p for p in problems))
+                self.assertTrue(any("notify must set permissions: {}" in p for p in problems), problems)
+                if role == "secret":
+                    self.assertTrue(any("notify must run in environment: totum-pi" in p for p in problems), problems)
+
+    def test_a_second_job_reaching_the_pi_after_the_kick_is_held_to_the_rules_too(self):
+        def change(jobs):
+            jobs["kick-pi"] = a_kick_job()
+            second = a_kick_job(needs="kick-pi", parts=AFTER_KICK_PARTS)
+            del second["permissions"]
+            jobs["kick-again"] = second
+        problems = mutated(change)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("kick-again must set permissions: {}", problems[0])
+
+    def test_a_job_two_steps_after_promote_is_not_one_promote_must_wait_for(self):
+        def change(jobs):
+            jobs["kick-pi"] = a_kick_job()
+            jobs["kick-again"] = a_kick_job(needs="kick-pi", parts=AFTER_KICK_PARTS)
+        self.assertEqual([], mutated(change))
+
+    def test_a_job_two_steps_after_promote_must_still_be_limited_to_a_push_to_main(self):
+        def change(jobs):
+            jobs["kick-pi"] = a_kick_job()
+            jobs["kick-again"] = a_kick_job(needs="kick-pi", parts=["!cancelled()", KICK_PI_PARTS[-1]])
+        problems = mutated(change)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("kick-again runs after promote and must be limited to a push to main", problems[0])
 
     def test_a_promote_job_with_an_or_is_caught(self):
         def change(jobs):

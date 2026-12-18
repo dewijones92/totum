@@ -422,7 +422,13 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   part (for `promote` too). For `kick-pi` itself, `vars.TOTUM_PI_KICK_ENABLED == 'true'` and
   `needs.promote.outputs.version != ''` must be parts as well, and it must have `permissions: {}` and
   `environment: totum-pi` (the long form `{name: totum-pi}` counts). A substring check had let
-  `startsWith(github.ref, 'refs/heads/main')` or a trailing `|| github.event_name == 'pull_request'` pass.
+  `startsWith(github.ref, 'refs/heads/main')` or a trailing `|| github.event_name == 'pull_request'` pass. In the last
+  round (the orchestrator's item) these rules follow the role, not the name: "after promote" now includes a job that
+  needs it through another job (which promote therefore need not wait for), and any such job that names an environment
+  or mentions `TOTUM_PI_KICK_SSH_KEY`, whatever it is called, must meet the push-to-`main` parts, the enable variable,
+  `permissions: {}` and `environment: totum-pi`; the promoted-version part is required only of a job that needs
+  `promote` directly, since only that job can read `needs.promote` (Claude's call). Keyed on the name, a second job or a
+  renamed one would have reached the key unchecked.
 - **What actually guards the key** (same round). The job's `if:` does not stop a branch pushed to this repo from editing
   `ci.yml`; the `totum-pi` environment's branch policy (`main` only, set with the two `gh api` calls in `server/README.md`)
   does, because GitHub will not start a job in that environment for any other branch. On the Pi the key's only limit
@@ -442,5 +448,8 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   defaults: with no overrides and fakes on `PATH`, `sudo` gets `-n systemctl start --no-block totum-update.service` and
   `logger` takes the lines) and `tools/ci/preflight_release_channels_test.py` (+5: jobs after promote, and the real
   `kick-pi` job's wiring; +9 later the same day: each required part, a part that only contains the words, any `||`, a
-  group spanning an `&&`, `permissions`, the environment and its long form, and `promote` with an `||`). The ssh
+  group spanning an `&&`, `permissions`, the environment and its long form, and `promote` with an `||`; +5 in the last
+  round: a renamed kick job held to each rule, a job after promote held to them by its environment or by the key, a
+  second such job after the kick, and a job two steps after promote neither counted for promote nor let off the
+  push-to-`main` parts). The ssh
   step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.

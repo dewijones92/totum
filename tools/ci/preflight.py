@@ -33,12 +33,13 @@ Checks, cheapest first:
 11. Releases follow the two channels of ADR 202: every `gh release create` is `--prerelease --latest=false`,
     anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main. A job that
-    needs the promote job (the Pi kick, ADR 250) runs after it, so it cannot gate it and is not counted; it is held
-    to a push to main too, so no pull_request run reaches its environment or secrets. Both conditions are read as
-    parts joined by `&&` (any `||`, or a group spanning an `&&`, fails), and `github.event_name == 'push'` and
-    `github.ref == 'refs/heads/main'` must each be a part. `kick-pi` must also and in
-    `vars.TOTUM_PI_KICK_ENABLED == 'true'` and `needs.<promote>.outputs.version != ''`, set `permissions: {}`
-    and run in `environment: totum-pi`.
+    needs the promote job, directly or through another job (the Pi kick, ADR 250), runs after it, so it cannot gate
+    it and is not counted; it is held to a push to main too, so no pull_request run reaches its environment or
+    secrets. Both conditions are read as parts joined by `&&` (any `||`, or a group spanning an `&&`, fails), and
+    `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a part. Any job after promote
+    that names an environment or mentions `TOTUM_PI_KICK_SSH_KEY`, whatever it is called, must also and in
+    `vars.TOTUM_PI_KICK_ENABLED == 'true'` (and `needs.<promote>.outputs.version != ''` when it needs promote
+    directly), set `permissions: {}` and run in `environment: totum-pi`.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -500,7 +501,7 @@ RELEASE_CREATE = re.compile(r"gh release create")
 RELEASE_EDIT = re.compile(r"gh release edit|make_latest")
 PROMOTE_SCRIPT = "promote-release.py"
 PUSH_TO_MAIN = ("github.event_name == 'push'", "github.ref == 'refs/heads/main'")
-KICK_JOB = "kick-pi"
+KICK_SECRET = "TOTUM_PI_KICK_SSH_KEY"
 KICK_ENABLED = "vars.TOTUM_PI_KICK_ENABLED == 'true'"
 KICK_ENVIRONMENT = "totum-pi"
 
@@ -508,6 +509,19 @@ KICK_ENVIRONMENT = "totum-pi"
 def job_needs(job: dict) -> set[str]:
     needs = (job or {}).get("needs") or []
     return {needs} if isinstance(needs, str) else set(needs)
+
+
+def jobs_after(jobs: dict, root: str) -> set[str]:
+    after: set[str] = set()
+    frontier = {root}
+    while frontier:
+        frontier = {name for name, other in jobs.items() if job_needs(other) & frontier and name not in after} - {root}
+        after |= frontier
+    return after
+
+
+def reaches_the_pi(job: dict) -> bool:
+    return "environment" in (job or {}) or KICK_SECRET in str(job)
 
 
 def and_terms(condition: object) -> list[str] | None:
@@ -537,10 +551,9 @@ def push_to_main_problems(job_name: str, condition: object, message: str) -> lis
 def kick_job_problems(job_name: str, job: dict, promote_name: str) -> list[str]:
     problems = []
     terms = and_terms(job.get("if"))
-    required = {
-        KICK_ENABLED: "only once the Pi's side is set up and switched on",
-        f"needs.{promote_name}.outputs.version != ''": f"only when {promote_name} promoted a release",
-    }
+    required = {KICK_ENABLED: "only once the Pi's side is set up and switched on"}
+    if promote_name in job_needs(job):
+        required[f"needs.{promote_name}.outputs.version != ''"] = f"only when {promote_name} promoted a release"
     for term, why in required.items():
         if terms is not None and term not in terms:
             problems.append(f"{job_name}'s if: must and in {term!r} as a part of its own, so it runs {why}")
@@ -578,7 +591,7 @@ def release_channel_problems(workflow: dict) -> list[str]:
     for job_name, job in jobs.items():
         if not any(PROMOTE_SCRIPT in (step.get("run") or "") for step in job.get("steps") or []):
             continue
-        after = {name for name, other in jobs.items() if job_name in job_needs(other)}
+        after = jobs_after(jobs, job_name)
         others = {name for name in jobs if name != job_name} - after
         needs = job_needs(job)
         for name in sorted(after):
@@ -591,7 +604,7 @@ def release_channel_problems(workflow: dict) -> list[str]:
                 f"{name} runs after {job_name} and must be limited to a push to main as it is, so no pull_request "
                 "run reaches its environment or secrets",
             )
-            if name == KICK_JOB:
+            if reaches_the_pi(jobs[name]):
                 problems += kick_job_problems(name, jobs[name], job_name)
         if others - needs:
             problems.append(f"{job_name} must need every other job so a new job gates promotion; missing {sorted(others - needs)}")
