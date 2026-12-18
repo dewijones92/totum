@@ -169,7 +169,8 @@ schema):
     the whole path, never a base name alone, so the `!` entries are kept to the plain forms. The log names each file
     with the pattern that excluded it. It is checked only when the answer would otherwise be failure, so it costs two
     calls only then.
-  It runs on `pull_request` (opened, synchronize, reopened, ready_for_review), on `pull_request_review` (submitted),
+  It runs on `pull_request` (opened, edited, synchronize, reopened, ready_for_review; `edited` from the second
+  amendment below), on `pull_request_review` (submitted),
   on `check_run` (created and completed; only CodeRabbit's, filtered in the job's `if:` and again in the script, so a
   CodeRabbit check starting or finishing re-judges the PR with nobody re-running anything), and by `workflow_dispatch`
   with a PR number. That number must be written plainly (digits only, no sign, space or leading zero:
@@ -233,3 +234,71 @@ schema):
   the head, skipped and rate-limited runs whose text says "Review completed", 1000 listed files, a look-alike login and
   a Renovate PR carrying another author's commit) and `tools/ci/preflight_required_checks_test.py` (a required commit
   status, who posts it, its `statuses: write` and its job's `if:`).
+
+## Amendment, 18 Dec 2026 (later): the gate guards against shared heads and races
+
+The same gate went into Dewi's AR repo (`outdoor-ar-poc` PR #20, its ADR 0006), where CodeRabbit's reviews of it found
+holes that Totum's copy has too. They are fixed here the same way:
+
+- **No exemption while another open PR shares the head commit.** The status belongs to the commit, not the PR, so a
+  Renovate or path-filter exemption judged on one PR's diff would also turn a second PR on the same commit green.
+  Such a PR needs a real CodeRabbit review. The open PRs on the head (`commits/<head>/pulls`, open, same head SHA,
+  another number) are listed again just before an exemption's success is posted, and the exemption is withdrawn if
+  one has appeared. They are listed once more just after it is posted, and the unexempted verdict is posted over the
+  success if one has appeared (CodeRabbit on totum #74: a peer's own run posting failure in between was otherwise
+  overwritten by the success).
+- **Renovate's commits must end at the head**: the last commit read must be the PR's head commit, so a commit list
+  read from another revision of the PR earns no exemption.
+- **Pending first.** Every run posts pending ("Judging whether CodeRabbit has reviewed <sha>") on the head before
+  judging. When the event names the head (`pull_request`, `pull_request_review`, or a CodeRabbit `check_run` that lists
+  the PR from this repo) it goes up before any read; for a dispatch, or a CodeRabbit check that names no PR, just after
+  the PR is read, so a failure of that first read leaves the previous status. After pending is up, a run that fails
+  part-way, or hits an API error, leaves pending rather than an earlier success. If posting pending itself fails, the
+  job fails and the previous status stays. A fork PR gets no pending, as it gets no verdict. When the PR has left the
+  head the event named, its current head gets pending straight after the PR is read, before anything else (CodeRabbit
+  on per-chordas #20: looking up peers first let a failed lookup leave an earlier success on the current head). The
+  open PRs still on the event's head are then judged again, so a late event cannot strand them at pending; that
+  judgement, made on another PR's run, never posts an exemption (only a review's success, pending or failure), because
+  a peer that retargets after its final read could otherwise get a stale exemption over its own run's failure. Its
+  own runs post the exemption, or a dispatch. Every attempt keeps the event's head, so a PR that leaves it after its
+  first read still has those peers judged (CodeRabbit on totum #74).
+- **Judged again when the PR moved.** The PR is read again just before the verdict is posted; when its head or base
+  moved meanwhile, nothing is posted for what was read, the head it moved to gets pending, and the PR is judged again,
+  up to three attempts in all. A base can move without any event this workflow hears, so this retry is what settles
+  it. A PR still moving after three attempts keeps its pending on the head it moved to (CodeRabbit on totum #74: the
+  last attempt left that head with no status), and the log gives `gh workflow run ai-review.yml -f pr=<n>`.
+- **`edited` re-runs the gate**, so retargeting a PR judges its files against the new base's filters (a title or
+  description edit re-posts the same answer).
+- **A renamed file counts under both paths**: a rename is filtered out only when its new and its previous path
+  (`previous_filename`) are both excluded, so moving a reviewed file into an excluded path still needs a review.
+- **Reviews are read to the last page** (no 1000-review cap), so a full review after a long thread is still found.
+
+Accepted residual risks (single-maintainer repo; the per-PR check run that would close them was not adopted):
+
+- A posted status has no expiry and names no base. A retarget re-runs the gate through `edited`, but a later change
+  to the base branch's `path_filters` does not re-judge PRs already exempted under the old ones: such a change is
+  itself a reviewed PR, and a dispatch re-judges any PR.
+- A second PR opened on a head that already shows an exemption's success shows that success until its own gate run,
+  seconds later, posts pending and then failure for both.
+- Runs for different PRs on the same commit are not serialised. The peer re-check just after an exemption is posted
+  leaves only a peer that appears after that read, and that peer's own run then posts after it; if that re-check's
+  read fails, the run fails with the success still up. A PR retargeted and retargeted
+  back within one run's reads could be judged on the in-between diff, but each retarget queues a run for the same PR
+  behind this one, and the last judges the final state. When a CodeRabbit check names no PR, its run is grouped by
+  commit rather than PR number, so it can overlap the PR's own run; the PR's next event, or a dispatch, re-judges it.
+- Peer recovery is fail-closed, not complete: a peer left pending on the event's head stays pending if a later read
+  fails, or if a PR the same run already judged is made pending again by another PR's stale event;
+  `gh workflow run ai-review.yml -f pr=<n>` for that peer settles it.
+- Peer recovery judges a peer at its current head, not the event's head it was found on, so a peer that has moved on
+  and already had an exemption's success posted on its new head by its own run can be set to pending and then failure
+  there (CodeRabbit on totum #74). Fails closed; the peer's next event or a dispatch restores the exemption.
+- Closing the last other open PR on a head does not re-judge the PR left on it, so a PR refused an exemption only
+  because the head was shared stays at failure, and Renovate does not merge it, until its next event or a dispatch
+  (CodeRabbit on totum #74). Fails closed.
+- Tests: `tools/ci/ai_review_gate_test.py` grew from 40 to 67 (shared heads for both exemptions, the withdrawal and
+  the success posted over when a peer appears as it is posted, the current head pending before the peer lookup, no
+  exemption posted on another PR's run, commits not ending at the head, a non-Renovate bot, more than 1000 reviews,
+  renames both ways, pending before any read and none for a fork, a stale event re-judging the stranded PR, also when
+  the PR leaves the event's head on a later attempt, a PR that moves once, one that keeps moving and one whose last
+  attempt moves it to a new head, an edit judged against the new base, and an API error leaving pending where an
+  exemption would have been green).

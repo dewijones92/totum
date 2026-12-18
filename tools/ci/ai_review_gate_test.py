@@ -17,6 +17,8 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
+import yaml
+
 SCRIPT = pathlib.Path(__file__).with_name("ai_review_gate.py")
 REPO = "owner/repo"
 HEAD = "a" * 40
@@ -24,6 +26,7 @@ OLDER = "b" * 40
 BASE = "c" * 40
 CODERABBIT = "coderabbitai[bot]"
 CONTEXT = "AI review"
+JUDGING = "Judging whether CodeRabbit has reviewed"
 
 FAKE_GH = '''#!/usr/bin/env python3
 import json, pathlib, sys
@@ -34,6 +37,7 @@ with open(here / "calls.jsonl", "a") as calls:
 method = args[args.index("-X") + 1] if "-X" in args else "GET"
 path = next(a for a in args[1:] if not a.startswith("-") and a != method and "=" not in a.split("?")[0])
 routes = json.loads((here / "routes.json").read_text())
+asked = path
 if path not in routes:
     path = path.split("?")[0]
 if method == "POST":
@@ -45,7 +49,18 @@ if method == "POST":
 if path not in routes or routes[path] == "fail":
     sys.stderr.write("HTTP 404: Not Found (" + path + ")\\n")
     sys.exit(1)
-print(json.dumps(routes[path]))
+answer = routes[path]
+if isinstance(answer, dict) and "__pages__" in answer:
+    query = dict(p.split("=", 1) for p in asked.split("?", 1)[1].split("&")) if "?" in asked else {}
+    page = int(query.get("page", "1"))
+    answer = answer["__pages__"][page - 1] if page <= len(answer["__pages__"]) else []
+elif isinstance(answer, dict) and "__sequence__" in answer:
+    counts_file = here / "counts.json"
+    counts = json.loads(counts_file.read_text()) if counts_file.exists() else {}
+    counts[path] = counts.get(path, 0) + 1
+    counts_file.write_text(json.dumps(counts))
+    answer = answer["__sequence__"][min(counts[path], len(answer["__sequence__"])) - 1]
+print(json.dumps(answer))
 '''
 
 
@@ -87,8 +102,12 @@ def review(commit, login="coderabbitai[bot]", state="COMMENTED", body=FULL_REVIE
     return {"user": {"login": login}, "commit_id": commit, "state": state, "body": body}
 
 
-def commit(login):
-    return {"sha": "d" * 40, "author": {"login": login} if login else None, "commit": {"message": "x"}}
+def on_head(number, head=HEAD, state="open"):
+    return {"number": number, "state": state, "head": {"sha": head}}
+
+
+def commit(login, sha=HEAD):
+    return {"sha": sha, "author": {"login": login} if login else None, "commit": {"message": "x"}}
 
 
 def minutes_ago(minutes):
@@ -130,6 +149,7 @@ class Gate:
             f"repos/{REPO}/pulls/{pull['number']}/reviews": list(reviews),
             f"repos/{REPO}/commits/{pull['head']['sha']}/check-runs": {"check_runs": list(runs)},
             f"repos/{REPO}/pulls/{pull['number']}/commits": [commit("renovate[bot]")],
+            f"repos/{REPO}/commits/{pull['head']['sha']}/pulls": [on_head(pull["number"], pull["head"]["sha"])],
             **config_at(BASE, *REAL_EXCLUSIONS),
             **changed("app/src/main/kotlin/Main.kt"),
         }
@@ -158,7 +178,7 @@ class Gate:
         return done, calls
 
     @staticmethod
-    def posted(calls):
+    def all_posts(calls):
         posts = [c for c in calls if "POST" in c]
         found = []
         for call in posts:
@@ -166,6 +186,14 @@ class Gate:
             path = next(a for a in call if a.startswith("repos/"))
             found.append({"path": path, **fields})
         return found
+
+    @staticmethod
+    def posted(calls):
+        return [p for p in Gate.all_posts(calls) if not p["description"].startswith(JUDGING)]
+
+    @staticmethod
+    def judging(calls):
+        return [p for p in Gate.all_posts(calls) if p["description"].startswith(JUDGING)]
 
 
 class GateRulesTest(unittest.TestCase):
@@ -175,6 +203,11 @@ class GateRulesTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         posts = Gate.posted(calls)
         self.assertEqual(1, len(posts), done.stdout)
+        everything = Gate.all_posts(calls)
+        self.assertEqual(2, len(everything), done.stdout)
+        self.assertEqual(("pending", f"{JUDGING} aaaaaaa"), (everything[0]["state"], everything[0]["description"]))
+        self.assertEqual(f"repos/{REPO}/statuses/{HEAD}", everything[0]["path"])
+        self.assertEqual(posts[0], everything[1])
         self.assertEqual(f"repos/{REPO}/statuses/{HEAD}", posts[0]["path"])
         self.assertEqual(CONTEXT, posts[0]["context"])
         self.assertLessEqual(len(posts[0]["description"]), 140)
@@ -213,6 +246,58 @@ class GateRulesTest(unittest.TestCase):
                 self.assertEqual("failure", post["state"])
                 self.assertIn("comment @coderabbitai review", post["description"])
                 self.assertIn("author=renovate[bot] but", out)
+
+    def test_a_renovate_pr_sharing_its_head_with_another_open_pr_needs_a_review(self):
+        routes = {
+            f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(12)],
+        }
+
+        post, out = self.judged(pull=pr(author="renovate[bot]", commits=1), extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("comment @coderabbitai review", post["description"])
+        self.assertIn("all 1 commit(s) by renovate[bot], but open PR(s) [12] share this head commit", out)
+
+    def test_a_renovate_pr_sharing_its_head_still_passes_with_a_real_review(self):
+        routes = {
+            f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(12)],
+        }
+
+        post, _ = self.judged(
+            pull=pr(author="renovate[bot]", commits=1), reviews=[review(HEAD)], extra_routes=routes
+        )
+
+        self.assertEqual("success", post["state"])
+        self.assertIn("CodeRabbit reviewed aaaaaaa", post["description"])
+
+    def test_a_full_review_after_more_than_a_thousand_others_is_found(self):
+        old = [review(OLDER, body=REPLY) for _ in range(100)]
+        pages = {f"repos/{REPO}/pulls/7/reviews": {"__pages__": [old] * 11 + [[review(HEAD)]]}}
+
+        done, calls = Gate(self, extra_routes=pages).run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["success"], [p["state"] for p in Gate.posted(calls)])
+        self.assertIn("coderabbit-reviews=1101", done.stdout)
+        self.assertEqual(12, sum(1 for c in calls if any("pulls/7/reviews" in a for a in c)))
+
+    def test_renovate_commits_that_do_not_end_at_the_head_are_not_exempt(self):
+        routes = {f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]"), commit("renovate[bot]", OLDER)]}
+
+        post, out = self.judged(pull=pr(author="renovate[bot]", commits=2), extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("the commits read end at bbbbbbb, not the head aaaaaaa", out)
+
+    def test_another_bot_is_not_exempt(self):
+        commits = {f"repos/{REPO}/pulls/7/commits": [commit("dependabot[bot]")]}
+
+        post, out = self.judged(pull=pr(author="dependabot[bot]", commits=1), extra_routes=commits)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("author=dependabot[bot];", out)
 
     def test_only_renovate_s_prs_have_their_commits_read(self):
         done, calls = Gate(self, reviews=[review(HEAD)]).run()
@@ -373,13 +458,80 @@ class PathFiltersTest(unittest.TestCase):
         self.assertIn(".coderabbit.yaml at base ccccccc: 4 exclusion(s)", out)
 
     def test_one_reviewable_file_among_filtered_ones_still_needs_a_review(self):
-        files = changed("gradle/wrapper/gradle-wrapper.properties", "pnpm-lock.yaml", "gradle/libs.versions.toml")
+        files = changed(
+            "gradle/wrapper/gradle-wrapper.properties",
+            "pnpm-lock.yaml",
+            "gradle/libs.versions.toml",
+        )
 
         post, out = self.judged(extra_routes=files)
 
         self.assertEqual("failure", post["state"])
         self.assertIn("comment @coderabbitai review", post["description"])
-        self.assertIn("1 of 3 changed file(s) left to review, first 'gradle/libs.versions.toml'", out)
+        self.assertIn("1 of 3 changed path(s) left to review, first 'gradle/libs.versions.toml'", out)
+
+    def test_a_file_moved_from_a_reviewed_path_to_an_excluded_one_still_needs_a_review(self):
+        moved = {
+            f"repos/{REPO}/pulls/7/files": [
+                {
+                    "filename": "app/src/main/jniLibs/arm64-v8a/PlaybackQueue.kt",
+                    "previous_filename": "core/data/src/main/kotlin/PlaybackQueue.kt",
+                    "status": "renamed",
+                }
+            ]
+        }
+
+        post, out = self.judged(extra_routes=moved)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn(
+            "1 of 2 changed path(s) left to review, first "
+            "'core/data/src/main/kotlin/PlaybackQueue.kt' (1 rename(s)",
+            out,
+        )
+
+    def test_a_rename_between_excluded_paths_is_still_filtered_out(self):
+        moved = {
+            f"repos/{REPO}/pulls/7/files": [
+                {
+                    "filename": "app/src/main/jniLibs/x86_64/libffmpeg.so",
+                    "previous_filename": "app/src/main/jniLibs/arm64-v8a/libffmpeg.so",
+                    "status": "renamed",
+                }
+            ]
+        }
+
+        post, out = self.judged(extra_routes=moved)
+
+        self.assertEqual("success", post["state"])
+        self.assertIn("nothing-to-review=True", out)
+
+    def test_a_filtered_out_pr_sharing_its_head_with_another_open_pr_needs_a_review(self):
+        routes = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/commits/{HEAD}/pulls": [
+                on_head(7),
+                on_head(9),
+                on_head(3, state="closed"),
+                on_head(5, OLDER),
+            ],
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("comment @coderabbitai review", post["description"])
+        self.assertIn("every changed file is filtered out, but open PR(s) [9] share this head commit", out)
+
+    def test_a_filtered_out_pr_sharing_its_head_only_with_closed_or_other_head_prs_passes(self):
+        routes = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(3, state="closed"), on_head(5, OLDER)],
+        }
+
+        post, _ = self.judged(extra_routes=routes)
+
+        self.assertEqual("success", post["state"])
 
     def test_a_pr_cannot_filter_out_its_own_files_by_editing_the_config(self):
         routes = {
@@ -390,7 +542,7 @@ class PathFiltersTest(unittest.TestCase):
         post, out = self.judged(extra_routes=routes)
 
         self.assertEqual("failure", post["state"])
-        self.assertIn("2 of 2 changed file(s) left to review", out)
+        self.assertIn("2 of 2 changed path(s) left to review", out)
 
     def test_no_config_at_the_base_filters_nothing(self):
         routes = {
@@ -438,6 +590,8 @@ class PathFiltersTest(unittest.TestCase):
 
 
 class GateEventsTest(unittest.TestCase):
+
+    judged = GateRulesTest.judged
 
     def test_a_check_run_from_another_app_is_ignored(self):
         event = {
@@ -527,18 +681,274 @@ class GateEventsTest(unittest.TestCase):
         self.assertIn("cannot pass until Dewi relaxes the ruleset", done.stdout)
         self.assertIn("-> AI review=success", done.stdout)
 
+    def test_a_pr_that_moves_while_it_is_judged_is_judged_again_at_where_it_moved_to(self):
+        files = changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so")
+        older = {
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, OLDER)],
+        }
+        moved_base = pr()
+        moved_base["base"] = {"sha": "e" * 40}
+        cases = (
+            (pr(head=OLDER), "head aaaaaaa -> bbbbbbb, base ccccccc -> ccccccc", OLDER),
+            (moved_base, "head aaaaaaa -> aaaaaaa, base ccccccc -> eeeeeee", HEAD),
+        )
+        for later, what, judged_head in cases:
+            with self.subTest(what=what):
+                routes = {**files, **older, f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), later]}}
+
+                done, calls = Gate(self, extra_routes=routes).run()
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"PR #7 moved while it was judged ({what}", done.stdout)
+                self.assertIn("AI review=success is not posted and aaaaaaa keeps its pending", done.stdout)
+                self.assertIn("PR #7: judging again, attempt 2 of 3", done.stdout)
+                verdicts = Gate.posted(calls)
+                self.assertEqual([f"repos/{REPO}/statuses/{judged_head}"], [p["path"] for p in verdicts])
+
+    def test_a_pr_that_keeps_moving_is_left_pending_and_says_how_to_re_judge(self):
+        moved_base = pr()
+        moved_base["base"] = {"sha": "e" * 40}
+        routes = {f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), moved_base] * 3}}
+
+        done, calls = Gate(self, extra_routes=routes).run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertEqual({"pending"}, {p["state"] for p in Gate.judging(calls)})
+        self.assertIn("PR #7 kept moving for 3 attempts, so its head stays pending", done.stdout)
+        self.assertIn("gh workflow run ai-review.yml -f pr=7", done.stdout)
+
+    def test_an_exemption_is_withdrawn_when_a_peer_reaches_the_head_while_it_is_judged(self):
+        routes = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/commits/{HEAD}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("comment @coderabbitai review", post["description"])
+        self.assertIn("open PR(s) [9] reached head aaaaaaa while it was judged, so the exemption is withdrawn", out)
+
+    def test_a_renovate_exemption_is_withdrawn_when_a_peer_reaches_the_head(self):
+        routes = {
+            f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
+            f"repos/{REPO}/commits/{HEAD}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
+        }
+
+        post, out = self.judged(pull=pr(author="renovate[bot]", commits=1), extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("so the exemption is withdrawn", out)
+
+    def test_an_exemption_is_posted_over_when_a_peer_reaches_the_head_as_it_is_posted(self):
+        late_peer = {"__sequence__": [[on_head(7)], [on_head(7)], [on_head(7), on_head(9)]]}
+        cases = (
+            ("path filters", pr(), changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so")),
+            ("renovate", pr(author="renovate[bot]", commits=1), {}),
+        )
+        for name, pull, files in cases:
+            with self.subTest(exemption=name):
+                routes = {**files, f"repos/{REPO}/commits/{HEAD}/pulls": late_peer}
+
+                done, calls = Gate(self, pull=pull, extra_routes=routes).run()
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                verdicts = Gate.posted(calls)
+                self.assertEqual([f"repos/{REPO}/statuses/{HEAD}"] * 2, [p["path"] for p in verdicts])
+                self.assertEqual(["success", "failure"], [p["state"] for p in verdicts])
+                self.assertIn("open PR(s) [9] reached head aaaaaaa as its exemption was posted", done.stdout)
+
+    def test_a_pr_that_moves_to_a_new_head_on_its_last_attempt_leaves_that_head_pending(self):
+        heads = [HEAD, OLDER, "d" * 40, "e" * 40]
+        reads = [pr(head=heads[0])]
+        for head in heads[1:-1]:
+            reads += [pr(head=head), pr(head=head)]
+        reads.append(pr(head=heads[-1]))
+        routes = {
+            f"repos/{REPO}/pulls/7": {"__sequence__": reads},
+            **{f"repos/{REPO}/commits/{h}/check-runs": {"check_runs": []} for h in heads},
+        }
+
+        done, calls = Gate(self, extra_routes=routes).run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertIn(f"repos/{REPO}/statuses/{heads[-1]}", [p["path"] for p in Gate.judging(calls)])
+        self.assertIn("PR #7 kept moving for 3 attempts", done.stdout)
+
+    def test_a_pr_that_leaves_the_event_s_head_on_a_later_attempt_still_has_its_peers_judged(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}},
+        }
+        routes = {
+            f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), pr(head=OLDER)]},
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7, OLDER), on_head(12, HEAD)],
+            f"repos/{REPO}/pulls/12": pr(number=12),
+            f"repos/{REPO}/pulls/12/reviews": [review(HEAD)],
+        }
+
+        done, calls = Gate(self, reviews=[review(OLDER)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("PR #7: judging again, attempt 2 of 3", done.stdout)
+        self.assertIn("open PR(s) [12] on aaaaaaa are judged again", done.stdout)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual(
+            {f"repos/{REPO}/statuses/{OLDER}": "success", f"repos/{REPO}/statuses/{HEAD}": "success"}, verdicts
+        )
+
+    def test_a_check_run_naming_the_pr_puts_pending_up_before_any_read(self):
+        listed = {"number": 7, "head": {"sha": HEAD, "repo": {"url": f"https://api.github.com/repos/{REPO}"}}}
+        event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
+                                                     "head_sha": HEAD, "pull_requests": [listed]}}
+
+        done, calls = Gate(self, extra_routes={f"repos/{REPO}/pulls/7": "fail"}).run("check_run", event)
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["POST", "GET"], [c[c.index("-X") + 1] for c in calls])
+        self.assertEqual(["pending"], [p["state"] for p in Gate.judging(calls)])
+
+    def test_a_check_run_from_a_fork_puts_no_pending_up(self):
+        listed = {"number": 7, "head": {"sha": HEAD, "repo": {"url": "https://api.github.com/repos/someone/fork"}}}
+        event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
+                                                     "head_sha": HEAD, "pull_requests": [listed]}}
+
+        done, calls = Gate(self, pull=pr(head_repo="someone/fork")).run("check_run", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.all_posts(calls))
+
+    def test_a_stale_event_re_judges_the_open_pr_it_marked_pending(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
+        }
+        routes = {
+            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
+            f"repos/{REPO}/pulls/12": pr(number=12, head=OLDER),
+            f"repos/{REPO}/pulls/12/reviews": [review(OLDER)],
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+        }
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("PR #7 is no longer open at bbbbbbb", done.stdout)
+        self.assertIn("open PR(s) [12] on bbbbbbb are judged again", done.stdout)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual(
+            {f"repos/{REPO}/statuses/{HEAD}": "success", f"repos/{REPO}/statuses/{OLDER}": "success"}, verdicts
+        )
+
+    def test_a_stale_event_puts_pending_on_the_current_head_before_it_looks_for_peers(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
+        }
+        routes = {f"repos/{REPO}/commits/{OLDER}/pulls": "fail"}
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertEqual(
+            [f"repos/{REPO}/statuses/{OLDER}", f"repos/{REPO}/statuses/{HEAD}"],
+            [p["path"] for p in Gate.judging(calls)],
+        )
+
+    def test_a_peer_judged_on_another_prs_run_is_never_posted_an_exemption(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
+        }
+        routes = {
+            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
+            f"repos/{REPO}/pulls/12": pr(number=12, head=OLDER),
+            f"repos/{REPO}/pulls/12/reviews": [],
+            f"repos/{REPO}/pulls/12/files": [{"filename": "app/src/main/jniLibs/arm64-v8a/libffmpeg.so"}],
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+        }
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual(
+            {f"repos/{REPO}/statuses/{HEAD}": "success", f"repos/{REPO}/statuses/{OLDER}": "failure"}, verdicts
+        )
+        self.assertIn("PR #12 is judged on another PR's run, so its exemption is not posted", done.stdout)
+        self.assertIn("gh workflow run ai-review.yml -f pr=12", done.stdout)
+
+    def test_an_edit_judges_the_pr_against_its_current_base(self):
+        event = {"action": "edited", "pull_request": {"number": 7}, "changes": {"base": {"ref": {"from": "feat/x"}}}}
+
+        done, calls = Gate(self).run("pull_request", event)
+
+        self.assertEqual(["failure"], [p["state"] for p in Gate.posted(calls)])
+        self.assertIn(f"repos/{REPO}/contents/.coderabbit.yaml?ref={BASE}", [a for c in calls for a in c])
+
     def test_a_closed_pr_gets_no_status(self):
         done, calls = Gate(self, pull=pr(state="closed")).run()
 
         self.assertEqual([], Gate.posted(calls))
         self.assertIn("is closed; no status set", done.stdout)
 
-    def test_a_failed_api_call_fails_the_job(self):
+    def test_a_failed_api_call_fails_the_job_and_leaves_pending(self):
         done, calls = Gate(self, extra_routes={f"repos/{REPO}/pulls/7/reviews": "fail"}).run()
 
         self.assertEqual(1, done.returncode)
         self.assertEqual([], Gate.posted(calls))
-        self.assertIn("an API call failed", done.stdout)
+        self.assertEqual(["pending"], [p["state"] for p in Gate.judging(calls)])
+        self.assertIn("an API call failed, so the status is left pending", done.stdout)
+
+    def test_an_api_error_mid_run_leaves_pending_where_an_exemption_was_green(self):
+        shared_later = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/commits/{HEAD}/pulls": "fail",
+        }
+        event = {
+            "action": "opened",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}},
+        }
+
+        done, calls = Gate(self, extra_routes=shared_later).run("pull_request", event)
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        posts = Gate.all_posts(calls)
+        self.assertEqual([("pending", f"{JUDGING} aaaaaaa")], [(p["state"], p["description"]) for p in posts])
+        self.assertEqual("POST", calls[0][calls[0].index("-X") + 1])
+        self.assertEqual(f"repos/{REPO}/statuses/{HEAD}", posts[0]["path"])
+
+    def test_pending_goes_up_before_any_read_when_the_event_names_the_head(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}},
+        }
+
+        done, calls = Gate(self, extra_routes={f"repos/{REPO}/pulls/7": "fail"}).run("pull_request", event)
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["pending"], [p["state"] for p in Gate.judging(calls)])
+        self.assertEqual(["POST", "GET"], [c[c.index("-X") + 1] for c in calls])
+
+    def test_a_fork_event_gets_no_pending_either(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {
+                "number": 7,
+                "state": "open",
+                "head": {"sha": HEAD, "repo": {"full_name": "someone/fork"}},
+            },
+        }
+
+        done, calls = Gate(self, pull=pr(head_repo="someone/fork"), reviews=[review(HEAD)]).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.all_posts(calls))
 
     def test_a_refused_status_post_fails_the_job(self):
         routes = {f"POST repos/{REPO}/statuses/{HEAD}": "fail"}
@@ -566,10 +976,16 @@ class WorkflowTest(unittest.TestCase):
             for rule in ruleset["rules"] if rule["type"] == "required_status_checks"
             for c in rule["parameters"]["required_status_checks"]
         ]
+        config = yaml.safe_load((root / ".coderabbit.yaml").read_text())
+        exclusions = [f[1:] for f in config["reviews"]["path_filters"] if f.startswith("!")]
 
         self.assertIn(f"COMMIT_STATUS_CONTEXT: {CONTEXT}", workflow)
         self.assertIn(CONTEXT, required)
+        self.assertIn("    name: Set the AI review status\n", workflow)
+        self.assertNotIn(f"    name: {CONTEXT}\n", workflow)
         self.assertIn("statuses: write", workflow)
+        self.assertIn("types: [opened, edited, synchronize, reopened, ready_for_review]", workflow)
+        self.assertEqual(sorted(REAL_EXCLUSIONS), sorted(exclusions))
         self.assertIn("types: [created, completed]", workflow)
         self.assertIn("github.event.check_run.app.slug == 'coderabbitai'", workflow)
         self.assertIn("python3 tools/ci/ai_review_gate.py", workflow)

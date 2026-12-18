@@ -28,7 +28,10 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   file half locally, and preflight runs it too) and Aerarium's **`Gate (privacy, lint, types, unit, e2e)`**
   (`aerarium.yml`), and since 18 Dec 2026 **`AI review`**, a commit status that `ai-review.yml` sets: green once
   CodeRabbit's check on the PR's current head concluded success with "Review completed", or a full CodeRabbit review
-  (not a chat reply) is on the head (Renovate's PRs pass when Renovate wrote every commit). Under 10 stars CodeRabbit
+  (not a chat reply) is on the head (Renovate's PRs pass when Renovate wrote every commit, and a PR whose every file
+  is path-filtered passes, but neither exemption while another open PR shares the head commit). Each gate run first
+  posts pending ("Judging whether CodeRabbit has reviewed <sha>"), so a run that fails part-way leaves pending, never
+  an earlier success. Under 10 stars CodeRabbit
   reviews only when asked, so **comment `@coderabbitai review` on the PR after opening it and after every push** (or
   tick "Trigger review" in its comment); the status turns green on its own when CodeRabbit's check finishes, and its
   threads must be resolved like anyone's.
@@ -42,7 +45,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   - **Recovery:** if `AI review` is stuck at pending, judge the PR again with `gh workflow run ai-review.yml -f pr=<n>`
     (nothing re-runs the gate on its own when a CodeRabbit run is abandoned, and the run that posted pending did not
     fail, so `--failed` finds nothing to re-run); once it runs, a CodeRabbit run left unfinished for over 30 minutes no
-    longer counts. If a gate run failed on an API error, `gh run rerun <id> --failed`. Or comment
+    longer counts. The same dispatch settles a PR left at "Judging whether CodeRabbit has reviewed" because its head or base kept moving for three
+    attempts (the log says so). If a gate run failed on an API error, `gh run rerun <id> --failed`. Or comment
     `@coderabbitai review` on the PR again.
 
   The procedure:
