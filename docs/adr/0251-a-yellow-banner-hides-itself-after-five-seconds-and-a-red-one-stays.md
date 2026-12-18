@@ -67,11 +67,14 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
 - **The cover is one `StateFlow` with two writers.** The player, reel or page part changes through composition while the
   app is visible, so a `SideEffect` writes it after each recomposition. The background part is written by a
   `LifecycleEventObserver` (`followLifecycle`, added in a `DisposableEffect`) on each lifecycle event, **not** through
-  recomposition: the window's recomposer pauses once the app stops (ADR 61: frame-bound work stops in the background),
-  while the countdown's `withTimeoutOrNull` is not frame-bound, so a background state read through recomposition (the
-  first cut on review) would never have been written and the banner would have hidden unseen. Both writers go through
-  one function, `bannerCoverOf(shellCovered, lifecycleState)`: covered by the shell wins, then the background, else not
-  covered.
+  recomposition. The reason is reasoned from the Compose source, not observed: the window's recomposer appears to pause
+  once the app drops below `STARTED` (ADR 61: frame-bound work stops in the background), while the countdown's
+  `withTimeoutOrNull` is not frame-bound, so a background state read through recomposition (the first cut on review)
+  would likely never have been written and the banner would have hidden unseen. The design does not depend on that
+  reading: the observer writes the cover whether or not the recomposer pauses. A phone report proves it in the wild: a
+  `countdown paused: covered, N ms of its 5 s left` line with `covered=app-in-background` in a banner's log. No emulator
+  check was made, because no debug hook raises a banner. Both writers go through one function,
+  `bannerCoverOf(shellCovered, lifecycleState)`: covered by the shell wins, then the background, else not covered.
 - **Three effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken) {
   banners.watch(tag, content, cover) }`, which logs the appearance, waits with `withTimeoutOrNull` for the time left or
   for a cover (whichever comes first), then hides; `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
