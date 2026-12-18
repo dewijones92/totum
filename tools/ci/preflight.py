@@ -36,8 +36,10 @@ Checks, cheapest first:
     needs the promote job, directly or through another job (the Pi kick, ADR 250), runs after it, so it cannot gate
     it and is not counted; it is held to a push to main too, so no pull_request run reaches its environment or
     secrets. Both conditions are read as parts joined by `&&` (any `||`, or a group spanning an `&&`, fails), and
-    `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a part. Any job after promote
-    that names an environment or mentions `TOTUM_PI_KICK_SSH_KEY`, whatever it is called, must also and in
+    `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a part. Every job in the
+    workflow, whatever it is called, that can reach the Pi's kick key (it names `environment: totum-pi`, mentions
+    `TOTUM_PI_KICK_SSH_KEY` in any case, uses `toJSON(secrets)` or passes `secrets: inherit`) must run after promote,
+    and it and any other job after promote that names an environment must also and in
     `vars.TOTUM_PI_KICK_ENABLED == 'true'` (and `needs.<promote>.outputs.version != ''` when it needs promote
     directly), set `permissions: {}` and run in `environment: totum-pi`.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
@@ -520,8 +522,26 @@ def jobs_after(jobs: dict, root: str) -> set[str]:
     return after
 
 
-def reaches_the_pi(job: dict) -> bool:
-    return "environment" in (job or {}) or KICK_SECRET in str(job)
+KICK_SECRET_MENTION = re.compile(re.escape(KICK_SECRET), re.IGNORECASE)
+ALL_SECRETS_MENTION = re.compile(r"tojson\s*\(\s*secrets\s*\)", re.IGNORECASE)
+
+
+def environment_name(job: dict) -> object:
+    environment = (job or {}).get("environment")
+    return environment.get("name") if isinstance(environment, dict) else environment
+
+
+def pi_reach(job: dict) -> str | None:
+    job = job or {}
+    if str(environment_name(job) or "").strip().lower() == KICK_ENVIRONMENT:
+        return f"it names environment: {KICK_ENVIRONMENT}"
+    if KICK_SECRET_MENTION.search(str(job)):
+        return f"it mentions {KICK_SECRET}"
+    if ALL_SECRETS_MENTION.search(str(job)):
+        return "it uses toJSON(secrets)"
+    if str(job.get("secrets", "")).strip().lower() == "inherit":
+        return "it passes secrets: inherit"
+    return None
 
 
 def and_terms(condition: object) -> list[str] | None:
@@ -559,10 +579,7 @@ def kick_job_problems(job_name: str, job: dict, promote_name: str) -> list[str]:
             problems.append(f"{job_name}'s if: must and in {term!r} as a part of its own, so it runs {why}")
     if job.get("permissions") != {}:
         problems.append(f"{job_name} must set permissions: {{}}, so its token can do nothing in the repo")
-    environment = job.get("environment")
-    if isinstance(environment, dict):
-        environment = environment.get("name")
-    if environment != KICK_ENVIRONMENT:
+    if environment_name(job) != KICK_ENVIRONMENT:
         problems.append(
             f"{job_name} must run in environment: {KICK_ENVIRONMENT}, whose branch policy keeps the Pi's key to main"
         )
@@ -588,8 +605,25 @@ def release_channel_problems(workflow: dict) -> list[str]:
                     problems.append(f"{label} edits a release without setting make_latest explicitly")
                 if "outputs.promote" not in str(step.get("if", "")):
                     problems.append(f"{label} changes Latest without checking the decision in steps.<id>.outputs.promote")
+    promoters = [
+        name for name, job in jobs.items()
+        if any(PROMOTE_SCRIPT in (step.get("run") or "") for step in job.get("steps") or [])
+    ]
+    after_promotion = set().union(*(jobs_after(jobs, name) for name in promoters))
+    for name, job in jobs.items():
+        reach = pi_reach(job)
+        if reach is None or name in after_promotion:
+            continue
+        problems.append(
+            f"{name} can reach the Pi's kick key ({reach}) but does not run after the promote job; only a job that "
+            "needs promote, directly or through another job, may"
+        )
+        problems += push_to_main_problems(
+            name, job.get("if"), f"{name} can reach the Pi's kick key and must be limited to a push to main"
+        )
+        problems += kick_job_problems(name, job, promoters[0] if promoters else "promote")
     for job_name, job in jobs.items():
-        if not any(PROMOTE_SCRIPT in (step.get("run") or "") for step in job.get("steps") or []):
+        if job_name not in promoters:
             continue
         after = jobs_after(jobs, job_name)
         others = {name for name in jobs if name != job_name} - after
@@ -604,7 +638,7 @@ def release_channel_problems(workflow: dict) -> list[str]:
                 f"{name} runs after {job_name} and must be limited to a push to main as it is, so no pull_request "
                 "run reaches its environment or secrets",
             )
-            if reaches_the_pi(jobs[name]):
+            if "environment" in jobs[name] or pi_reach(jobs[name]):
                 problems += kick_job_problems(name, jobs[name], job_name)
         if others - needs:
             problems.append(f"{job_name} must need every other job so a new job gates promotion; missing {sorted(others - needs)}")

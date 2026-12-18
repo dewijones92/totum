@@ -308,6 +308,74 @@ class ReleaseChannelsTest(unittest.TestCase):
         self.assertEqual(1, len(problems), problems)
         self.assertIn("kick-again runs after promote and must be limited to a push to main", problems[0])
 
+    def test_a_job_not_after_promote_that_can_reach_the_pi_is_caught(self):
+        key_step = {"run": "echo hi", "env": {"K": "${{ secrets.TOTUM_PI_KICK_SSH_KEY }}"}}
+        for probe, job, said in (
+            (
+                "A: names the environment, no if",
+                {"runs-on": "ubuntu-24.04", "environment": "totum-pi", "steps": [key_step]},
+                "it names environment: totum-pi",
+            ),
+            ("B: the key only", {"runs-on": "ubuntu-24.04", "steps": [key_step]}, "it mentions TOTUM_PI_KICK_SSH_KEY"),
+            (
+                "the environment in the long form and another case",
+                {"environment": {"name": "Totum-Pi"}, "steps": [{"run": "echo"}]},
+                "it names environment: totum-pi",
+            ),
+            (
+                "secrets: inherit",
+                {"uses": "./.github/workflows/x.yml", "secrets": "inherit"},
+                "it passes secrets: inherit",
+            ),
+            (
+                "toJSON(secrets)",
+                {"steps": [{"run": "echo", "env": {"K": "${{ toJSON(secrets) }}"}}]},
+                "it uses toJSON(secrets)",
+            ),
+        ):
+            with self.subTest(probe=probe):
+                def change(jobs):
+                    jobs["grab"] = job
+                    jobs["promote"]["needs"] = list(jobs["promote"]["needs"]) + ["grab"]
+                problems = mutated(change)
+                self.assertTrue(
+                    any(f"grab can reach the Pi's kick key ({said}" in p and "does not run after the promote job" in p
+                        for p in problems),
+                    problems,
+                )
+                self.assertTrue(any("grab must set permissions: {}" in p for p in problems), problems)
+
+    def test_a_job_after_promote_that_can_reach_every_secret_is_held_to_the_kick_rules(self):
+        push_to_main = "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+        for probe, job in (
+            (
+                "C: the key in lower case",
+                {"steps": [{"run": "echo", "env": {"K": "${{ secrets.totum_pi_kick_ssh_key }}"}}]},
+            ),
+            ("D: secrets: inherit", {"uses": "./.github/workflows/x.yml", "secrets": "inherit"}),
+            ("E: toJSON(secrets)", {"steps": [{"run": "echo", "env": {"K": "${{ toJSON(secrets) }}"}}]}),
+        ):
+            with self.subTest(probe=probe):
+                def change(jobs):
+                    jobs["grab"] = {"needs": "promote", "if": push_to_main, **job}
+                problems = mutated(change)
+                self.assertTrue(any("grab's if: must and in" in p and "TOTUM_PI_KICK_ENABLED" in p for p in problems))
+                self.assertTrue(any("grab must set permissions: {}" in p for p in problems), problems)
+                self.assertTrue(any("grab must run in environment: totum-pi" in p for p in problems), problems)
+                self.assertFalse(any("does not run after the promote job" in p for p in problems), problems)
+
+    def test_the_promote_job_itself_may_not_reach_the_pi(self):
+        def change(jobs):
+            jobs["promote"]["environment"] = "totum-pi"
+        problems = mutated(change)
+        self.assertTrue(any("promote can reach the Pi's kick key" in p for p in problems), problems)
+
+    def test_a_job_that_cannot_reach_the_pi_is_left_alone_wherever_it_runs(self):
+        def change(jobs):
+            jobs["lint"] = {"steps": [{"run": "echo secrets.OTHER_KEY"}], "environment": "docs"}
+            jobs["promote"]["needs"] = list(jobs["promote"]["needs"]) + ["lint"]
+        self.assertEqual([], mutated(change))
+
     def test_a_promote_job_with_an_or_is_caught(self):
         def change(jobs):
             jobs["promote"]["if"] = (
