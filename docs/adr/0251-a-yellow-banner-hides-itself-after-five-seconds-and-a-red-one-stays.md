@@ -86,8 +86,8 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
   its collector and wakes only when the transition changes (twice per exit or re-show); the rewording effect runs once
   per new content, records it and returns; and the cover's `SideEffect` (once per recomposition of the banner) and its
   lifecycle observer (once per lifecycle event) each write one value. No timer, no frame callback, nothing per playback
-  tick. (The YouTube banner already had a 15 s loop that re-reads the clock to expire its own back-off, now in
-  `politeBannerContent`; that is unchanged.)
+  tick. (The YouTube banner reads the clock to expire its own back-off, in `politeBannerContent`: it wakes at the
+  earliest pending end, below in "When a YouTube slow-down or back-off ends", and not at all when none is pending.)
 - **Two clocks, one for each job.** The countdown measures time on screen with a monotonic clock (`elapsedClock`,
   defaulting to `SystemClock.elapsedRealtime`), so the wall clock jumping forward (a time-zone or network time change)
   does not hide a banner early. The wall clock (`wallClock`, `System.currentTimeMillis`) only stamps the times in log
@@ -132,6 +132,30 @@ banner goes away entirely, so a problem that clears and comes back within that t
 
 The words still update live: while a banner is up its text changes at once, and while it is hidden the new words are kept
 for the next time it shows and for the log.
+
+### When a YouTube slow-down or back-off ends
+
+**A YouTube slow-down ends when its `untilMs` passes, and a bot back-off when its `until` passes.** That is the end of
+the problem, as a home problem clearing is: the content becomes `null`, `gone` is recorded, and a fresh 429 or bot check
+after it shows the banner again for 5 s. A renewal before the end (a 429 during a slow-down, which moves `untilMs` on)
+is the same problem continuing and stays hidden.
+
+The first cut sampled the clock every 15 s, so the outcome depended on timing (found by CodeRabbit on its re-review of
+#73, comment 4980692139; the fix below is the orchestrator's choice): a slow-down that ended and was renewed by a new
+429 inside one 15 s gap never made the content `null`, so the problem never ended and the renewed warning stayed
+hidden, while the same renewal with a sample in the gap showed it. Now `politeBannerContent` reads the wall clock
+through `Politeness.now` (`System.currentTimeMillis` by default, injected by tests) and its effect, restarted whenever
+the slow-down or the back-off changes, sleeps until the earliest pending end, re-reads the clock there and returns once
+nothing is pending. The 15 s is kept only as a cap on one sleep (`WALL_CLOCK_CHECK_MS`) while an end is pending,
+because the two clocks differ: the ends are wall-clock times, while `delay` runs on a clock that stops while the phone
+sleeps, so one long sleep could wake well after the end; the cap bounds that to 15 s of awake time. Nothing else needs
+the refresh: the banner's words show the end as a fixed `HH:mm` and change only when the value does. A renewal that
+lands in that bounded window after a deep sleep still stays hidden; not handled.
+
+Each end is logged when it is noticed, with the reason and how late: `dewidebug banner polite-banner: the YouTube
+slow-down ended: its end time T passed (noticed at T2, N ms after; it was for HTTP 429 on <call>), so its problem ends
+here and a renewed one shows again` (or `the anonymous YouTube bot back-off ended`, `it was for a bot check`), followed by
+`BannerVisibility`'s `gone: its problem ended ...` line.
 
 ### What "reopened" means
 
@@ -189,6 +213,7 @@ the shown, hidden, paused and resumed lines: `no`, `player-or-page` or `app-in-b
 | `same problem, new wording (rewording N), stays up: broken` | a red banner's words changed |
 | `kept: broken, it stays up as long as the problem lasts` | a red banner appears |
 | `gone: its problem ended ...` | the content went `null`, saying whether it had already hidden and whether it was during picture-in-picture |
+| `the YouTube slow-down ended: ...` / `the anonymous YouTube bot back-off ended: ...` | its end time passed, logged before the `gone` line with how late it was noticed |
 
 A rewording can come once a minute (the free space), so it is counted, not logged every time: the first rewording since
 the banner showed is logged, then every 20th, each line carrying its running number; every rewording also updates
@@ -242,7 +267,11 @@ lines can still say whether a banner was showing or had hidden.
   gone and back; red and back; banners independent; a polite kind change returns; holding the top until the exit
   finishes; no content; a cancelled wait hides nothing; a restart counted apart from a first show; a stale timeout hides
   nothing; the log lines; the injected log-time formatter; rewordings counted).
-  Instrumented `WarningBannersHideAfterFiveSecondsTest` (17, a paused clock: yellow gone after 5 s; red there after 30 s;
+  Instrumented `WarningBannersHideAfterFiveSecondsTest` (21, a paused clock: a slow-down that ends and is renewed 1 s
+  later, inside the old 15 s gap, shows again; one renewed before its end stays hidden past the old end; a bot back-off
+  that ends and comes back 1 s later shows again; a bot check during a bot back-off keeps it hidden (`BotBackOff` does
+  not move `until` during a back-off, so this is the only renewal before its end there is); the four drive
+  `Politeness`, the gate and the back-off from the test's main clock; yellow gone after 5 s; red there after 30 s;
   a new problem back; a number changing stays hidden; the room banner's free space changing after it hid stays hidden;
   its new free space shown while up and still gone 5 s after it appeared; the same message rebuilt as a new equal list,
   with a composition count proving it was rebuilt, stays hidden; a problem going away stays hidden; a banner appearing
@@ -253,7 +282,9 @@ lines can still say whether a banner was showing or had hidden.
   beside the YouTube one whose problem lasted staying hidden; the padding moving to the downloads banner; a reworded
   hidden YouTube banner leaving it there). `DownloadRoomBannerTest` follows the new signature. The orchestrator ran
   them green at `ace193cf9`: 32 JVM and 19 instrumented on the emulator (the 17 in this class and the 2 in
-  `DownloadRoomBannerTest`). Seen red against the code they change: 2 lifecycle tests, under a no-op lifecycle
+  `DownloadRoomBannerTest`), before the four expiry tests were added; those were written to be red against the 15 s
+  sampling (the two that end and come back) and to pass on it (the two renewals before the end, which it never got
+  wrong), and are not yet run. Seen red against the code they change: 2 lifecycle tests, under a no-op lifecycle
   observer (at `081993adb`), and the picture-in-picture test, against `f53e37637`'s app code; the rest were not run
   against the old code. The lifecycle test proves the observer writes the background with no
   composition at all, which the `SideEffect`-only first cut could not do (it had nothing outside composition to call);

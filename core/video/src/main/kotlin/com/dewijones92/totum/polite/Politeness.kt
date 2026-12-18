@@ -11,9 +11,10 @@ class Politeness(
     val gate: PoliteGate = PoliteGate(),
     val botBackOff: BotBackOff = BotBackOff(),
     val meter: RequestMeter = RequestMeter(),
+    val now: () -> Long = System::currentTimeMillis,
 ) {
     val quiet: Boolean
-        get() = (gate.slowDown.value?.untilMs ?: 0) > System.currentTimeMillis()
+        get() = (gate.slowDown.value?.untilMs ?: 0) > now()
 
     fun gated(engine: YtDlpEngine): YtDlpEngine = PoliteYtDlpEngine(engine, gate, botBackOff)
 

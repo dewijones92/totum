@@ -10,7 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.SlowDown
 import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
@@ -29,12 +31,9 @@ import java.time.format.DateTimeFormatter
 fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerContent? {
     val slowDown by politeness.gate.slowDown.collectAsStateWithLifecycle()
     val botUntil by politeness.botBackOff.until.collectAsStateWithLifecycle()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(slowDown, botUntil) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(REFRESH_MS)
-        }
+    var now by remember(politeness) { mutableLongStateOf(politeness.now()) }
+    LaunchedEffect(politeness, slowDown, botUntil) {
+        wakeAtEachExpiry(politeness.now, slowDown, botUntil) { now = it }
     }
     val slow = slowDown?.takeIf { it.untilMs > now }
     val bot = botUntil?.takeIf { it > now }
@@ -58,6 +57,38 @@ fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerConten
     }
 }
 
+private suspend fun wakeAtEachExpiry(
+    wallNow: () -> Long,
+    slowDown: SlowDown?,
+    botUntil: Long?,
+    setNow: (Long) -> Unit,
+) {
+    var at = wallNow()
+    setNow(at)
+    while (true) {
+        val next = listOfNotNull(slowDown?.untilMs, botUntil).filter { it > at }.minOrNull() ?: return
+        delay((next - at).coerceAtMost(WALL_CLOCK_CHECK_MS))
+        val before = at
+        at = wallNow()
+        setNow(at)
+        slowDown?.takeIf { it.untilMs in (before + 1)..at }?.let {
+            logExpiry("YouTube slow-down", it.untilMs, at, it.reason)
+        }
+        botUntil?.takeIf { it in (before + 1)..at }?.let {
+            logExpiry("anonymous YouTube bot back-off", it, at, "a bot check")
+        }
+    }
+}
+
+private fun logExpiry(what: String, until: Long, at: Long, reason: String) {
+    Diag.log(
+        "banner",
+        "dewidebug banner $POLITE_BANNER_TAG: the $what ended: its end time ${Breadcrumbs.formatTime(until)} " +
+            "passed (noticed at ${Breadcrumbs.formatTime(at)}, ${at - until} ms after; it was for $reason), " +
+            "so its problem ends here and a renewed one shows again",
+    )
+}
+
 @Composable
 fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
     if (paused == null) return null
@@ -79,7 +110,7 @@ private fun clock(epochMs: Long): String =
     DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 const val POLITE_BANNER_TAG = "polite-banner"
-private const val REFRESH_MS = 15_000L
+private const val WALL_CLOCK_CHECK_MS = 15_000L
 
 class ShellBannerContents(val polite: BannerContent?, val room: BannerContent?, val home: BannerContent?)
 

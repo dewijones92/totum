@@ -19,10 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
+import com.dewijones92.totum.common.BotBackOff
+import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.polite.Politeness
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.BannerVisibility
@@ -121,6 +124,92 @@ class WarningBannersHideAfterFiveSecondsTest {
         val container = FakeAppContainer(autoDownloadsPausedForRoom = room)
         container.polite.gate.tooManyRequests("the test", 10 * 60_000L)
         return container
+    }
+
+    private fun wall(): Long = WALL_START_MS + composeTestRule.mainClock.currentTime
+
+    private fun timedContainer() = FakeAppContainer(
+        polite = Politeness(PoliteGate(now = ::wall), BotBackOff(::wall), now = ::wall),
+    )
+
+    private fun openShellBannersWhen(container: FakeAppContainer, open: MutableState<Boolean>) {
+        composeTestRule.setContent {
+            TotumTheme { if (open.value) ShellBanners(container, TopLevelDestination.Videos) }
+        }
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    private fun slowDownLeftMs(container: FakeAppContainer) = container.polite.gate.slowDown.value!!.untilMs - wall()
+
+    private fun botBackOffLeftMs(container: FakeAppContainer) = container.polite.botBackOff.until.value!! - wall()
+
+    private fun shownThenHiddenAfterOpening(open: MutableState<Boolean>) {
+        pass(7_000)
+        composeTestRule.runOnUiThread { open.value = true }
+        pass(1_000)
+        politeBanner().assertIsDisplayed()
+        pass(5_000)
+        politeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aSlowDownThatEndsAndIsRenewedASecondLaterShowsAgain() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.gate.tooManyRequests("the test", 60_000L)
+        shownThenHiddenAfterOpening(open)
+
+        pass(slowDownLeftMs(container) + 1_000)
+        container.polite.gate.tooManyRequests("the test, again", 60_000L)
+        pass(1_000)
+
+        politeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aSlowDownRenewedBeforeItEndsStaysHidden() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.gate.tooManyRequests("the test", 60_000L)
+        shownThenHiddenAfterOpening(open)
+
+        pass(slowDownLeftMs(container) - 5_000)
+        container.polite.gate.tooManyRequests("another call", 60_000L)
+        pass(10_000)
+
+        politeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aBotBackOffThatEndsAndIsRenewedASecondLaterShowsAgain() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.botBackOff.refused("the test")
+        shownThenHiddenAfterOpening(open)
+
+        pass(botBackOffLeftMs(container) + 1_000)
+        container.polite.botBackOff.refused("the test, again")
+        pass(1_000)
+
+        politeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aBotCheckDuringABotBackOffKeepsItHidden() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.botBackOff.refused("the test")
+        shownThenHiddenAfterOpening(open)
+
+        pass(botBackOffLeftMs(container) - 5_000)
+        container.polite.botBackOff.refused("another call")
+        pass(1_000)
+
+        politeBanner().assertDoesNotExist()
     }
 
     @Test
@@ -417,5 +506,6 @@ class WarningBannersHideAfterFiveSecondsTest {
 
     private companion object {
         const val GB = 1024.0 * 1024 * 1024
+        const val WALL_START_MS = 1_800_000_000_000L
     }
 }
