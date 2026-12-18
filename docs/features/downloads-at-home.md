@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-12
+updated: 2026-12-18
 ---
 
 # 🏠 Downloads at home
@@ -161,10 +161,15 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   more than one until 2026-12-12, which fired for any Pi not redeployed within the hour) **or a phone call got "no such route"
   from the Pi** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
   section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
-  updates the Pi by hand once nothing plays and nothing was served for 10 minutes. A route the Pi did not know is held in
+  updates the Pi by hand once nothing plays and nothing was served for 10 minutes. Since 18 Dec 2026
+  ([ADR 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)) the Pi does that itself: the
+  `totum-update` timer runs `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release (never a
+  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Not yet installed or run on
+  the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
-  `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
+  `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run
+  on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
   that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands
   in the other phone's **Library → New from my phones** (Play, Add to queue, Dismiss) within about five minutes. Code:

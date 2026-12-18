@@ -84,11 +84,41 @@ cd server/<service> && sudo docker compose up -d --force-recreate    # torrserve
 cd server/totum-audio && sudo docker compose up -d --build --force-recreate   # after changing server.py
 ```
 
-To update `totum-fetch` without cutting off a film, run `tools/pi/deploy-when-idle.sh 0.1.N` by hand on the Pi: it waits until no
-target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes (`docker logs`), printing
-each decision, then runs the same `git pull` and `docker compose up -d --build`. It never runs by itself (no timer, no cron);
-`--check` only says whether the Pi is quiet ([ADR 235](../docs/adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)).
-`GET /health` carries `version`, and the phone shows a banner when its release and the Pi's are more than one apart.
+**`totum-fetch` updates itself to each Latest release** ([ADR 250](../docs/adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)).
+`server/systemd/totum-update.timer` runs `totum-update.service` every 15 minutes (plus up to 4 minutes at random; a run missed
+while the Pi was off happens at boot). The service runs `tools/pi/update-to-latest.sh` as `pi`: it reads the Pi's release from
+`127.0.0.1:8772/health` (`version`) and the repo's newest **Latest** release from GitHub's public API (`releases/latest`,
+`tag_name`; never a prerelease, no token), and when Latest is newer it runs `deploy-when-idle.sh <that release>`, which waits
+until no target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes (`docker logs`;
+the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not counted), then runs the
+same `git pull` and `docker compose up -d --build`. It gives up after 180 minutes of busy and the next run tries again. A `flock`
+on `/tmp/totum-update.lock` stops two runs overlapping (the second says so and exits 0). Only `totum-fetch` is updated; the other
+services above are still deployed by hand. Install it once:
+
+```bash
+sudo systemctl link /home/pi/code/totum/server/systemd/totum-update.{service,timer}
+sudo systemctl enable --now totum-update.timer
+systemctl list-timers totum-update.timer          # when it runs next
+journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date", "newer than the Pi's", "busy: ...", "cannot read ..."
+```
+
+The unit gives docker as `sudo --preserve-env=TOTUM_VERSION docker`: `/var/lib/totum-fetch/fetch.env` is root-only, so a plain
+`docker compose` as `pi` fails with `open /var/lib/totum-fetch/fetch.env: permission denied`, and a plain `sudo docker` drops
+`TOTUM_VERSION`, which compose then refuses. The same form works by hand, which is still the way to deploy a particular release
+(or a prerelease) now, without waiting for the timer:
+
+```bash
+cd ~/code/totum
+TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh 0.1.N   # wait for quiet, then deploy 0.1.N
+TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh --check # only say whether the Pi is quiet
+TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/update-to-latest.sh         # what the timer does, once, now
+```
+
+A Pi deployed by hand ahead of Latest is left alone ("the Pi is ahead") until Latest passes it. `GET /health` carries `version`,
+and the phone shows a banner when its release and the Pi's are 10 or more apart (one apart until 2026-12-12,
+[ADR 240](../docs/adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
+section 8; this line said "more than one" until 2026-12-18). The tests are `python3 tools/pi/deploy_when_idle_test.py` and
+`python3 tools/pi/update_to_latest_test.py` (fake `curl`, `docker`, `git`, `flock` and deploy; nothing on the machine is changed).
 
 Each compose file pins its project `name:`, so the project (and `totum-audio`'s image) keeps its name whichever
 directory it runs from. `updatepi.sh` finds these projects through docker's own labels and updates them weekly.
