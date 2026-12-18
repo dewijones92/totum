@@ -40,7 +40,13 @@ updated: 2026-12-18
   orchestrator, after a reviewer reproduced the hang with a docker that outlived `sudo`) asked for the restart count
   read through a file, `mktemp` for temporary files, the unit's own runtime directory for the unsynced record, a
   minimum of 1 for the unsynced limit, the left-as-it-was line and exit 15 in the reboot trade-off; the fallback file's
-  name, `set -C`, the separate message for exit 137 and `TOTUM_MKTEMP`/`TOTUM_RUNTIME_BASE` are Claude's call.
+  name, `set -C`, the separate message for exit 137 and `TOTUM_MKTEMP`/`TOTUM_RUNTIME_BASE` are Claude's call. The
+  ninth round (the orchestrator) asked for `timedatectl` under `timeout -k 5` with a 10-second limit of its own (at least
+  1), the `daemon-reload` note in `server/README.md`, the `NeedDaemonReload` line after a deploy (never running the reload
+  itself), the "at least 1" rules in the exit-2 docs, and tests pinning `</dev/null` on the inspect and `umask 077`/`set
+  -C` on the fallback file; one setting for both systemd questions (`TOTUM_SYSTEMD_TIMEOUT_SECONDS`, `systemctl` under the
+  same timeout), asking about the timer as well as the service, asking only after the deploy's 0 or 11, and
+  `TOTUM_SYSTEMCTL` are Claude's call.
 
 ## Context
 
@@ -121,12 +127,16 @@ Options weighed with Dewi:
        process that outlived the killed command while holding its output (a docker left behind by `sudo`; the reviewer
        reproduced it with a child in its own session) held the run for as long as it lived. A command that ignores TERM is killed 5 s later and logs "… and killed 5 s later because it ignored
        TERM". Temporary files (this one and `timedatectl`'s stderr) come from `mktemp` (`TOTUM_MKTEMP`), else a
-       `.totum-update-<what>.<pid>` file created without clobbering in the unsynced record's folder; with neither,
+       `.totum-update-<what>.<pid>` file created with `umask 077` and without clobbering (`set -C`, so a file or link
+       already at that name is never written through) in the unsynced record's folder; with neither,
        `timedatectl`'s stderr is dropped and the restart count is not read, and both are said;
      - **a clock not yet synced judges nothing** (sixth round): every run first asks `timedatectl show -p
        NTPSynchronized --value` (`TOTUM_TIMEDATECTL`); on anything but `yes` it says "the clock is not synced yet",
        judges no age, writes none of the other records and exits 0. When `timedatectl` is missing or fails, it says it
-       could not check, that the unsynced count is left as it was, and carries on as before. Only its stdout is the
+       could not check, that the unsynced count is left as it was, and carries on as before. Since the ninth round it
+       runs under `timeout -k 5 10` (`TOTUM_SYSTEMD_TIMEOUT_SECONDS`, at least 1) with `/dev/null` as its stdin, and a
+       timeout ("timed out after 10 s", or "… and killed 5 s later because it ignored TERM") is treated exactly as a
+       `timedatectl` that failed, so a wedged systemd costs at most 15 s and never holds the run. Only its stdout is the
        answer; anything on stderr is logged on its own
        line (seventh round: merged, a warning on stderr read as "not synced"). The Pi boots with `fake-hwclock` (every
        reboot logs 1 Jan until NTP answers), so without this a run just after boot could date records wrongly;
@@ -162,8 +172,18 @@ Options weighed with Dewi:
        would pass for ever; a record that is not digits, is dated in the future (a clock that jumped back), has a leading
        zero or is too large to be a time is said, reset to now and not trusted;
      - **a numeric setting that is not a whole number** (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`,
-       `TOTUM_BUSY_LIMIT_HOURS`, and the deploy's five) exits **2** with its name and value before anything runs, rather
-       than failing in shell arithmetic; the deploy's two poll intervals must be at least 1, since 0 would poll for ever;
+       `TOTUM_BUSY_LIMIT_HOURS`, `TOTUM_UNSYNCED_LIMIT_HOURS`, `TOTUM_DOCKER_TIMEOUT_SECONDS`,
+       `TOTUM_SYSTEMD_TIMEOUT_SECONDS`, and the deploy's five) exits **2** with its name and value before anything runs,
+       rather than failing in shell arithmetic. Some must also be **at least 1**, and 0 exits 2 too: the deploy's two
+       poll intervals (0 would poll for ever), the unsynced limit (0 would fail every unsynced run at once), and the
+       docker and `timedatectl`/`systemctl` timeouts (0 means no timeout to `timeout`);
+     - **the unit files after a pull** (ninth round): the units are linked from the clone (`systemctl link`), so a pull
+       that changes one leaves systemd running the old copy until `daemon-reload`. After the deploy returns 0 or 11 (it
+       pulled and built), the updater asks `systemctl show totum-update.service totum-update.timer -p NeedDaemonReload
+       --value` (`TOTUM_SYSTEMCTL`, under the same timeout as `timedatectl`, stdin `/dev/null`) and on a `yes` for either
+       logs "the unit files changed; run sudo systemctl daemon-reload"; otherwise it logs what systemd said. It **never
+       runs the reload itself**, and a question that fails or times out is said and the run carries on with its own
+       exit. A deploy that pulled nothing (busy, the Pi no longer older, a failed pull, the lock held) asks nothing;
      - **needs a person**: any other curl failure (127, no curl; an HTTP 403 or 404; a certificate error), `/health`
        answering something that is not JSON, a release that is not a release number (the Pi's or GitHub's), Latest not
        saying prerelease false and draft false: exit **4**. From the deploy, deployed but not healthy (11), a clone not ready

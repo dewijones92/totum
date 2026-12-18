@@ -53,6 +53,10 @@ class Rig:
         self.fake(
             "timedatectl",
             f'echo "timedatectl $@" >> "{self.calls}"\n'
+            + self.stdin_probe("timedatectl")
+            + self.mode_probe("timedatectl stderr", 2)
+            + '[ -n "${FAKE_NTP_SLEEP:-}" ] && exec sleep "$FAKE_NTP_SLEEP"\n'
+            'if [ -n "${FAKE_NTP_IGNORE_TERM:-}" ]; then trap "" TERM; exec sleep "$FAKE_NTP_IGNORE_TERM"; fi\n'
             'echo "${FAKE_NTP-yes}"\n'
             '[ -n "${FAKE_NTP_STDERR:-}" ] && echo "$FAKE_NTP_STDERR" >&2\n'
             "exit ${FAKE_NTP_EXIT:-0}\n",
@@ -61,7 +65,9 @@ class Rig:
             "docker",
             f'echo "docker $@" >> "{self.calls}"\n[ "$1" = logs ] && exit 0\n'
             'if [ "$1" = inspect ]; then\n'
-            '  [ -n "${FAKE_INSPECT_SLEEP:-}" ] && exec sleep "$FAKE_INSPECT_SLEEP"\n'
+            + self.stdin_probe("inspect")
+            + self.mode_probe("inspect stdout", 1)
+            + '  [ -n "${FAKE_INSPECT_SLEEP:-}" ] && exec sleep "$FAKE_INSPECT_SLEEP"\n'
             '  if [ -n "${FAKE_INSPECT_FORK:-}" ]; then setsid sleep "$FAKE_INSPECT_FORK" & wait; exit 0; fi\n'
             '  if [ -n "${FAKE_INSPECT_IGNORE_TERM:-}" ]; then\n'
             '    trap "" TERM; exec sleep "$FAKE_INSPECT_IGNORE_TERM"\n'
@@ -83,6 +89,26 @@ class Rig:
         )
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
         self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nexit 0\n')
+        self.fake(
+            "systemctl",
+            f'echo "systemctl $@" >> "{self.calls}"\n'
+            + self.stdin_probe("systemctl")
+            + '[ -n "${FAKE_SYSTEMCTL_SLEEP:-}" ] && exec sleep "$FAKE_SYSTEMCTL_SLEEP"\n'
+            "printf '%b\\n' \"${FAKE_RELOAD-no\\n\\nno}\"\n"
+            "exit ${FAKE_SYSTEMCTL_EXIT:-0}\n",
+        )
+
+    def stdin_probe(self, name):
+        return (
+            '[ -n "${FAKE_READ_STDIN:-}" ] && got=$(cat) && [ -n "$got" ] && '
+            f'echo "{name} read stdin: $got" >> "{self.calls}"\n'
+        )
+
+    def mode_probe(self, name, fd):
+        return (
+            '[ -n "${FAKE_STAT_SCRATCH:-}" ] && '
+            f'echo "{name} mode $(stat -L -c %a /proc/$$/fd/{fd})" >> "{self.calls}"\n'
+        )
 
     def fake(self, name, body):
         path = self.dir / name
@@ -144,7 +170,7 @@ class Rig:
     def up_for(self, seconds):
         self.uptime.write_text("%d.42 %d.10\n" % (seconds, seconds * 3))
 
-    def run(self, real_deploy=False, limit=60, **extra):
+    def run(self, real_deploy=False, limit=60, stdin_text=None, umask=None, **extra):
         env = {
             **{k: v for k, v in os.environ.items() if not k.startswith("TOTUM_")},
             "TOTUM_CURL": str(self.dir / "curl"),
@@ -159,10 +185,19 @@ class Rig:
             "TOTUM_TIMEDATECTL": str(self.dir / "timedatectl"),
             "TOTUM_UPTIME_FILE": str(self.uptime),
             "TOTUM_UNSYNCED_STATE": str(self.unsynced),
+            "TOTUM_SYSTEMCTL": str(self.dir / "systemctl"),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
-        done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=limit)
+        done = subprocess.run(
+            ["sh", str(SCRIPT)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=limit,
+            input=stdin_text,
+            preexec_fn=None if umask is None else (lambda: os.umask(umask)),
+        )
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return done, calls
 
@@ -669,6 +704,7 @@ class UpdateToLatestTest(unittest.TestCase):
             "TOTUM_BUSY_LIMIT_HOURS",
             "TOTUM_UNSYNCED_LIMIT_HOURS",
             "TOTUM_DOCKER_TIMEOUT_SECONDS",
+            "TOTUM_SYSTEMD_TIMEOUT_SECONDS",
         ):
             for value in ("ten", "07", "-1", "1.5", "1234567890"):
                 with self.subTest(name=name, value=value):
@@ -1001,13 +1037,163 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("up to date", done.stdout)
 
     def test_the_unsynced_limit_and_the_docker_timeout_must_be_at_least_one(self):
-        for name in ("TOTUM_UNSYNCED_LIMIT_HOURS", "TOTUM_DOCKER_TIMEOUT_SECONDS"):
+        for name in ("TOTUM_UNSYNCED_LIMIT_HOURS", "TOTUM_DOCKER_TIMEOUT_SECONDS", "TOTUM_SYSTEMD_TIMEOUT_SECONDS"):
             with self.subTest(name=name):
                 done, calls = self.rig.run(**{name: "0"})
 
                 self.assertEqual(BAD_SETTING, done.returncode, done.stdout + done.stderr)
                 self.assertIn(f"{name} is 0, below its least useful value of 1", done.stdout)
                 self.assertEqual([], calls)
+
+    def test_a_timedatectl_that_hangs_is_timed_out_and_counts_as_one_that_failed(self):
+        for extra, said in (
+            ({"FAKE_NTP_SLEEP": "30"}, "could not check whether the clock is synced (timed out after 1 s, stdout"),
+            (
+                {"FAKE_NTP_IGNORE_TERM": "30"},
+                "could not check whether the clock is synced (timed out after 1 s, and killed 5 s later because it "
+                "ignored TERM, stdout",
+            ),
+        ):
+            with self.subTest(extra=extra):
+                self.pi_on("0.1.1130")
+                self.rig.unsynced.write_text("60\n")
+                started = time.monotonic()
+
+                done, calls = self.rig.run(limit=20, TOTUM_SYSTEMD_TIMEOUT_SECONDS="1", **extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertLess(time.monotonic() - started, 15)
+                self.assertIn(said, done.stdout)
+                self.assertIn(f"the unsynced count in {self.rig.unsynced} is left as it was", done.stdout)
+                self.assertEqual("60", self.rig.unsynced.read_text().strip())
+                self.assertIn("up to date", done.stdout)
+
+    def test_timedatectl_systemctl_and_docker_inspect_each_run_under_timeout_with_their_own_limit(self):
+        self.pi_on("0.1.1076")
+        self.rig.fake("timeout", f'echo "timeout $@" >> "{self.rig.calls}"\nexec timeout "$@"\n')
+
+        done, calls = self.rig.run(TOTUM_TIMEOUT=str(self.rig.dir / "timeout"))
+
+        here = self.rig.dir
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("docker-timeout=20s systemd-timeout=10s", done.stdout)
+        self.assertEqual(
+            [
+                f"timeout -k 5 10 {here}/timedatectl show -p NTPSynchronized --value",
+                f"timeout -k 5 20 {here}/docker inspect -f {{{{.RestartCount}}}} totum-fetch",
+                f"timeout -k 5 10 {here}/systemctl show totum-update.service totum-update.timer -p NeedDaemonReload "
+                "--value",
+            ],
+            [c for c in calls if c.startswith("timeout ")],
+        )
+
+    def test_after_a_deploy_it_says_when_the_unit_files_need_a_daemon_reload_and_never_runs_it(self):
+        changed = "the unit files changed; run sudo systemctl daemon-reload"
+        unasked = "could not ask systemd whether the unit files changed ("
+        for deploy, extra, said, code in (
+            ("0", {"FAKE_RELOAD": "yes\\n\\nno"}, changed, 0),
+            ("0", {"FAKE_RELOAD": "no\\n\\nyes"}, changed, 0),
+            ("11", {"FAKE_RELOAD": "yes\\n\\nno"}, changed, 11),
+            ("0", {}, "the unit files are as systemd loaded them (NeedDaemonReload for totum-update.service", 0),
+            ("0", {"FAKE_SYSTEMCTL_EXIT": "1"}, unasked + "{dir}/systemctl exit 1", 0),
+            ("0", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, unasked + "{dir}/no-such-systemctl exit 127", 0),
+            (
+                "0",
+                {"FAKE_SYSTEMCTL_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1"},
+                unasked + "timed out after 1 s",
+                0,
+            ),
+        ):
+            with self.subTest(deploy=deploy, extra=extra):
+                self.pi_on("0.1.1076")
+                extra = {k: v.replace("{dir}", str(self.rig.dir)) for k, v in extra.items()}
+                said = said.replace("{dir}", str(self.rig.dir))
+
+                done, calls = self.rig.run(limit=20, FAKE_DEPLOY_EXIT=deploy, **extra)
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                if said != changed:
+                    self.assertNotIn(changed, done.stdout)
+                asked = [c for c in calls if c.startswith("systemctl ")]
+                self.assertTrue(all(c.startswith("systemctl show ") for c in asked), asked)
+                self.assertFalse(any("daemon-reload" in c for c in calls), calls)
+                if code == 0:
+                    self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
+                    self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_systemd_is_asked_about_the_unit_files_only_after_a_deploy_that_pulled(self):
+        for pi, deploy in (("0.1.1130", None), ("0.1.1076", "3"), ("0.1.1076", "5"), ("0.1.1076", "9"),
+                           ("0.1.1076", str(HELD))):
+            with self.subTest(pi=pi, deploy=deploy):
+                self.pi_on(pi)
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT=deploy, FAKE_RELOAD="yes")
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertFalse(any(c.startswith("systemctl ") for c in calls), calls)
+                self.assertNotIn("unit files", done.stdout)
+
+    def test_no_command_it_runs_reads_the_callers_stdin(self):
+        self.pi_on("0.1.1076")
+
+        done, calls = self.rig.run(stdin_text="from-the-caller\n", FAKE_READ_STDIN="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("systemctl show totum-update.service totum-update.timer -p NeedDaemonReload --value", calls)
+        self.assertIn("docker inspect -f {{.RestartCount}} totum-fetch", calls)
+        self.assertEqual([], [c for c in calls if "read stdin" in c])
+
+    def test_a_fallback_temporary_file_is_readable_by_its_owner_only(self):
+        self.pi_on("0.1.1130")
+        self.rig.fake("mktemp-fails", "exit 1\n")
+
+        done, calls = self.rig.run(umask=0, FAKE_STAT_SCRATCH="1", TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"))
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("timedatectl stderr mode 600", calls)
+        self.assertIn("inspect stdout mode 600", calls)
+
+    def test_a_fallback_temporary_file_never_takes_over_a_file_already_there(self):
+        self.pi_on("0.1.1130")
+        here = self.rig.dir
+        victim = here / "victim"
+        victim.write_text("victim\n")
+        self.rig.fake(
+            "mktemp-plants",
+            "pid=$PPID\n"
+            "while :; do\n"
+            '  up=$(sed -n "s/^PPid:[[:space:]]*//p" /proc/$pid/status)\n'
+            '  case $(tr "\\0" " " < /proc/$up/cmdline 2>/dev/null) in\n'
+            "    *update-to-latest.sh*) pid=$up ;;\n"
+            "    *) break ;;\n"
+            "  esac\n"
+            "done\n"
+            f'if [ ! -e "{here}/planted.done" ]; then\n'
+            f'  : > "{here}/planted.done"\n'
+            f'  printf "planted\\n" > "{here}/.totum-update-ntp.$pid"\n'
+            f'  ln -s "{victim}" "{here}/.totum-update-restarts.$pid"\n'
+            "fi\n"
+            "exit 1\n",
+        )
+
+        done, calls = self.rig.run(
+            TOTUM_MKTEMP=str(here / "mktemp-plants"), FAKE_NTP_STDERR="Warning: a notice", FAKE_RESTARTS="4"
+        )
+
+        planted = list(here.glob(".totum-update-ntp.*"))
+        linked = list(here.glob(".totum-update-restarts.*"))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(1, len(planted), sorted(p.name for p in here.iterdir()))
+        self.assertEqual(1, len(linked), sorted(p.name for p in here.iterdir()))
+        self.assertEqual("planted\n", planted[0].read_text())
+        self.assertTrue(linked[0].is_symlink())
+        self.assertEqual("victim\n", victim.read_text())
+        self.assertIn("timedatectl's stderr", done.stdout)
+        self.assertIn("its stderr is dropped", done.stdout)
+        self.assertIn("restart count not read", done.stdout)
+        self.assertNotIn("Warning: a notice", done.stdout)
+        self.assertIn("up to date", done.stdout)
 
     def test_a_record_in_the_future_is_reset_to_now_and_said(self):
         self.pi_on("0.1.1076")

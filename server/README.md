@@ -115,7 +115,9 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
 
 Its numeric settings (`TOTUM_QUIET_MINUTES`, `TOTUM_POLL_SECONDS`, `TOTUM_MAX_WAIT_MINUTES`, `TOTUM_HEALTHY_MINUTES`,
 `TOTUM_HEALTHY_POLL_SECONDS`) must be whole numbers, the two poll intervals at least 1; anything else exits 2 before it does
-anything. The updater's (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`, `TOTUM_BUSY_LIMIT_HOURS`) likewise.
+anything. The updater's (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`, `TOTUM_BUSY_LIMIT_HOURS`,
+`TOTUM_UNSYNCED_LIMIT_HOURS`, `TOTUM_DOCKER_TIMEOUT_SECONDS`, `TOTUM_SYSTEMD_TIMEOUT_SECONDS`) likewise, the last three at
+least 1.
 
 Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once:
 
@@ -126,6 +128,13 @@ systemctl list-timers totum-update.timer          # when it runs next
 journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date", "newer than the Pi's", "busy: ...", "cannot read ..."
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
+
+The units are linked from the clone, so **a pull that changes a file in `server/systemd` needs `sudo systemctl
+daemon-reload` on the Pi afterwards**, or systemd keeps running the old unit. That goes for a pull by hand and for the
+updater's own: after a deploy that pulled (the deploy's 0 or 11) it asks `systemctl show totum-update.service
+totum-update.timer -p NeedDaemonReload --value` and, on a `yes`, logs "the unit files changed; run sudo systemctl
+daemon-reload". It never runs that itself; if the question fails or times out it says so and carries on. Look for that
+line in the journal after a release that touched the units.
 
 `systemctl --failed` shows only the latest run: a run that passes clears it, so a fault that comes and goes can be gone from
 there by the time you look. The journal keeps every run.
@@ -158,8 +167,9 @@ use. A record that is not digits, dated in the future or too large is said and r
 or does not hold what was written when read back, exits 13.
 **Clock and boots:** the Pi boots with `fake-hwclock`, and `time-sync.target` does not wait for NTP there
 (`systemd-time-wait-sync` is disabled), so each run first asks `timedatectl show -p NTPSynchronized --value` and, on anything
-but `yes`, says "the clock is not synced yet", judges nothing and exits 0 (if `timedatectl` cannot answer, it says so, leaves
-the unsynced count as it was, and carries on). So that a clock that never syncs cannot hide everything for ever, the first
+but `yes`, says "the clock is not synced yet", judges nothing and exits 0 (if `timedatectl` cannot answer, or does not
+answer within 10 seconds, `TOTUM_SYSTEMD_TIMEOUT_SECONDS` under `timeout -k 5`, it says so, leaves the unsynced count as it
+was, and carries on). So that a clock that never syncs cannot hide everything for ever, the first
 unsynced run records the **uptime** (not the clock, which is what cannot be trusted) in `/run/totum-update/unsynced-since`:
 the unit's own `RuntimeDirectory=totum-update` (kept between runs by `RuntimeDirectoryPreserve=yes`, emptied by a boot), set
 through `TOTUM_UNSYNCED_STATE=%t/totum-update/unsynced-since`. Run by hand, the script uses `$XDG_RUNTIME_DIR` or

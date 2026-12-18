@@ -28,7 +28,9 @@ set -f
 # be written, or does not hold what was written when read back, fails the run.
 #
 # Every run first asks `timedatectl show -p NTPSynchronized --value` (TOTUM_TIMEDATECTL; stdout is the answer, any
-# stderr is logged on its own). On anything but yes it judges nothing and exits 0, recording the uptime (not the
+# stderr is logged on its own), through `timeout -k 5` (TOTUM_TIMEOUT) with its own limit
+# (TOTUM_SYSTEMD_TIMEOUT_SECONDS, 10 by default, at least 1), so a wedged systemd costs at most 15 s; a timeout is
+# treated as a timedatectl that failed (below). On anything but yes it judges nothing and exits 0, recording the uptime (not the
 # clock) when it was first seen unsynced (TOTUM_UNSYNCED_STATE, which the unit sets to its RuntimeDirectory,
 # /run/totum-update/unsynced-since; by hand, totum-update-unsynced-since in $XDG_RUNTIME_DIR or /run/user/<uid>
 # (TOTUM_RUNTIME_BASE) when writable, which a boot empties, else beside the last-ok record, where an uptime larger than
@@ -39,9 +41,16 @@ set -f
 # often than every 6 hours never exits 10 or 15, and one that reboots more often than every 30 minutes never exits 12
 # (the stated trade-off, ADR 250). After reading /health, every run that gets that far logs totum-fetch's docker
 # restart count (docker inspect, read-only; TOTUM_CONTAINER) through `timeout -k 5` (TOTUM_TIMEOUT,
-# TOTUM_DOCKER_TIMEOUT_SECONDS, 20 by default) into a temporary file read once timeout returns, so a wedged dockerd,
-# or a docker left running after sudo was killed, costs at most 25 s. Temporary files come from mktemp
-# (TOTUM_MKTEMP), else the unsynced record's folder.
+# TOTUM_DOCKER_TIMEOUT_SECONDS, 20 by default, at least 1) into a temporary file read once timeout returns, so a wedged
+# dockerd, or a docker left running after sudo was killed, costs at most 25 s. Temporary files come from mktemp
+# (TOTUM_MKTEMP), else the unsynced record's folder (created with umask 077 and never over a file already there).
+# timedatectl, docker inspect and systemctl get /dev/null as their stdin.
+#
+# After deploy-when-idle.sh returns 0 or 11 (it pulled and built), it asks `systemctl show totum-update.service
+# totum-update.timer -p NeedDaemonReload --value` (TOTUM_SYSTEMCTL, under the same timeout as timedatectl). The units
+# are linked from the clone, so a pull that changed them leaves systemd running the old ones: on a yes it logs "the
+# unit files changed; run sudo systemctl daemon-reload". It never runs that itself, and a query that fails or times
+# out is said and the run carries on.
 #
 # Exit 0: a successful check, a passing fault within 6 hours of the last one, or the clock not synced yet for less
 # than its limit. Passing faults: curl could not
@@ -49,7 +58,9 @@ set -f
 # JSON, /health unreachable within its grace, and from deploy-when-idle.sh the Pi's release unreadable before the
 # pull (6), a failed fetch or pull (9) and another deploy holding the lock (75).
 # Exit 2: a numeric setting (TOTUM_STALE_HOURS, TOTUM_HEALTH_GRACE_MINUTES, TOTUM_BUSY_LIMIT_HOURS,
-# TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS) that is not a whole number.
+# TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS, TOTUM_SYSTEMD_TIMEOUT_SECONDS) that is not a whole number,
+# or 0 for the three that must be at least 1 (TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS,
+# TOTUM_SYSTEMD_TIMEOUT_SECONDS).
 # Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...), /health not JSON, a release
 # that is not a release number, Latest not saying prerelease false and draft false.
 # Exit 10: passing faults for more than 6 hours with no successful check.
@@ -82,6 +93,8 @@ container=${TOTUM_CONTAINER:-totum-fetch}
 timeout_cmd=${TOTUM_TIMEOUT:-timeout}
 docker_timeout=${TOTUM_DOCKER_TIMEOUT_SECONDS:-20}
 timedatectl_cmd=${TOTUM_TIMEDATECTL:-timedatectl}
+systemctl_cmd=${TOTUM_SYSTEMCTL:-systemctl}
+systemd_timeout=${TOTUM_SYSTEMD_TIMEOUT_SECONDS:-10}
 uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
 unsynced_hours=${TOTUM_UNSYNCED_LIMIT_HOURS:-6}
 mktemp_cmd=${TOTUM_MKTEMP:-mktemp}
@@ -105,6 +118,7 @@ need_whole_number TOTUM_HEALTH_GRACE_MINUTES "$grace_minutes"
 need_whole_number TOTUM_BUSY_LIMIT_HOURS "$busy_hours"
 need_whole_number TOTUM_UNSYNCED_LIMIT_HOURS "$unsynced_hours" 1
 need_whole_number TOTUM_DOCKER_TIMEOUT_SECONDS "$docker_timeout" 1
+need_whole_number TOTUM_SYSTEMD_TIMEOUT_SECONDS "$systemd_timeout" 1
 
 http_get() {
     got_url=$1
@@ -270,7 +284,7 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s"
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s systemd-timeout=${systemd_timeout}s"
 
 boot_at=
 uptime_line=$(cat "$uptime_file" 2>/dev/null)
@@ -333,22 +347,49 @@ scratch_file() {
     return 1
 }
 
-if ntp_err_file=$(scratch_file ntp); then
-    synced=$($timedatectl_cmd show -p NTPSynchronized --value 2>"$ntp_err_file")
-    ntp_exit=$?
-    ntp_err=$(cat "$ntp_err_file" 2>/dev/null)
-    rm -f "$ntp_err_file" 2>/dev/null
-else
-    say "could not make a temporary file for $timedatectl_cmd's stderr ($mktemp_cmd failed, and so did $(dirname "$unsynced_file")); its stderr is dropped"
-    synced=$($timedatectl_cmd show -p NTPSynchronized --value 2>/dev/null)
-    ntp_exit=$?
-    ntp_err=
-fi
-if [ -n "$ntp_err" ]; then
-    say "$timedatectl_cmd wrote to stderr: $(one_line "$ntp_err" 200)"
-fi
-if [ "$ntp_exit" -ne 0 ]; then
-    say "could not check whether the clock is synced ($timedatectl_cmd exit $ntp_exit, stdout '$(one_line "$synced" 60)'); carrying on as if it were, and the unsynced count in $unsynced_file is left as it was"
+timed_out_said() {
+    case $1 in
+        124) printf 'timed out after %s s' "$2" ;;
+        137) printf 'timed out after %s s, and killed 5 s later because it ignored TERM' "$2" ;;
+        *) return 1 ;;
+    esac
+}
+
+ask_systemd() {
+    ask_what=$1
+    shift
+    if ask_err_file=$(scratch_file "$ask_what"); then
+        ask_out=$($timeout_cmd -k 5 "$systemd_timeout" "$@" 2>"$ask_err_file" </dev/null)
+        ask_exit=$?
+        ask_err=$(cat "$ask_err_file" 2>/dev/null)
+        rm -f "$ask_err_file" 2>/dev/null
+    else
+        say "could not make a temporary file for $1's stderr ($mktemp_cmd failed, and so did $(dirname "$unsynced_file")); its stderr is dropped"
+        ask_out=$($timeout_cmd -k 5 "$systemd_timeout" "$@" 2>/dev/null </dev/null)
+        ask_exit=$?
+        ask_err=
+    fi
+    if [ -n "$ask_err" ]; then
+        say "$1 wrote to stderr: $(one_line "$ask_err" 200)"
+    fi
+    ask_said=$(timed_out_said "$ask_exit" "$systemd_timeout") || ask_said="$1 exit $ask_exit"
+}
+
+unit_files_check() {
+    ask_systemd reload $systemctl_cmd show totum-update.service totum-update.timer -p NeedDaemonReload --value
+    if [ "$ask_exit" -ne 0 ]; then
+        say "could not ask systemd whether the unit files changed ($ask_said, stdout '$(one_line "$ask_out" 60)'); carrying on, so if this pull changed server/systemd nobody has been told"
+    elif printf '%s\n' "$ask_out" | grep -qx yes; then
+        say "the unit files changed; run sudo systemctl daemon-reload (NeedDaemonReload for totum-update.service and .timer: $(one_line "$ask_out" 20); this script never runs it)"
+    else
+        say "the unit files are as systemd loaded them (NeedDaemonReload for totum-update.service and .timer: $(one_line "$ask_out" 20))"
+    fi
+}
+
+ask_systemd ntp $timedatectl_cmd show -p NTPSynchronized --value
+synced=$ask_out
+if [ "$ask_exit" -ne 0 ]; then
+    say "could not check whether the clock is synced ($ask_said, stdout '$(one_line "$synced" 60)'); carrying on as if it were, and the unsynced count in $unsynced_file is left as it was"
 elif [ "$synced" = yes ]; then
     clear_record "$unsynced_file" "a stale record would count a later unsynced spell from too early" "the clock is synced"
 else
@@ -367,11 +408,8 @@ if restarts_file=$(scratch_file restarts); then
         0)
             say "$container restart-count=$(one_line "$restarts" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
             ;;
-        124)
-            say "$container restart count unreadable (timed out after $docker_timeout s; dockerd may be wedged); carrying on"
-            ;;
-        137)
-            say "$container restart count unreadable (timed out after $docker_timeout s, and killed 5 s later because it ignored TERM; dockerd may be wedged); carrying on"
+        124 | 137)
+            say "$container restart count unreadable ($(timed_out_said "$restarts_exit" "$docker_timeout"); dockerd may be wedged); carrying on"
             ;;
         *)
             say "could not read $container's restart count (exit $restarts_exit: $(one_line "$restarts" 120)); carrying on"
@@ -446,6 +484,9 @@ esac
 say "Latest $latest is newer than the Pi's $pi_release; handing it to $deploy_cmd, which waits until nothing plays and checks the Pi again before the pull"
 TOTUM_ONLY_IF_PI_OLDER=1 $deploy_cmd "$latest"
 status=$?
+case $status in
+    0 | 11) unit_files_check ;;
+esac
 case $status in
     0)
         say "done: deploy-when-idle deployed $latest (the Pi was on $pi_release)"
