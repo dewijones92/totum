@@ -48,6 +48,12 @@ open_prs_missing_checks() {
       waiting=$((waiting + 1))
       continue
     fi
+    if ! statuses="$(gh api --paginate "repos/$repo/commits/$sha/statuses" --jq '.[].context')"; then
+      echo "⚠️ PR #$number ($title): its commit statuses could not be read, so it may wait for ever"
+      waiting=$((waiting + 1))
+      continue
+    fi
+    runs="$runs"$'\n'"$statuses"
     missing=""
     while IFS= read -r context; do
       [ -n "$context" ] || continue

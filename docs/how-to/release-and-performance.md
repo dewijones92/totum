@@ -1,7 +1,7 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Releases and performance
@@ -25,10 +25,15 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   (`pr-quality.yml`: a Conventional Commit title, a description beyond the template, no file over 5 MB but the bundled
   ffmpeg/ffprobe, no secret names, valid YAML, relative links resolve; `python3 tools/ci/pr_quality.py files` runs the
   file half locally, and preflight runs it too) and Aerarium's **`Gate (privacy, lint, types, unit, e2e)`**
-  (`aerarium.yml`). The procedure:
+  (`aerarium.yml`). Since 18 Dec 2026 a fourth, **`AI review`**, is a commit status that `ai-review.yml` sets: green
+  once CodeRabbit has reviewed the PR's current head commit (Renovate's PRs pass). Under 10 stars CodeRabbit reviews
+  only when asked, so **comment `@coderabbitai review` on the PR after opening it and after every push** (or tick
+  "Trigger review" in its comment); the status turns green on its own when CodeRabbit's check finishes, and its threads
+  must be resolved like anyone's. The procedure:
   1. A branch per feature; commit; preflight, detekt and the changed tests as before; push the branch.
   2. `gh pr create` with a Conventional Commit title (it becomes the merge commit's subject, so a line of the release
-     notes) and the template filled in. `pr-quality` re-runs when the title or description is edited.
+     notes) and the template filled in. `pr-quality` re-runs when the title or description is edited. Then
+     `gh pr comment <n> --body "@coderabbitai review"`, and again after each push.
   3. `gh pr checks --watch` to the end. The emulator job runs on the PR but is not required; a red one does not block
      the merge and still keeps main's build of it off Latest.
   4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
@@ -48,7 +53,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
     check run for a required check (read-only `gh` calls). Push to each one it warns about, or close and reopen it, so
     its workflows run under the new triggers, and rerun the dry run until it warns about none.
   - Renovate merges its own PRs once every check is green (`platformAutomerge` stays off: GitHub's auto-merge would
-    wait only for the three required checks, not the emulator job).
+    wait only for the required checks, not the emulator job).
 - Every push to main publishes a signed APK to its **own** release, tagged
   `v0.1.<run number>` to match `versionName` (consumed by Dewi's Obtainium).
   This replaced a rolling `latest` tag on 2026-07-27: Obtainium's default

@@ -14,9 +14,8 @@ reviews:
   auto_review:
     enabled: true
     drafts: true
-    ignore_title_keywords:
-      - "chore(deps)"
-      - "fix(deps)"
+    ignore_usernames:
+      - "renovate[bot]"
   path_filters:
     - "!gradle/wrapper/**"
     - "!app/src/main/jniLibs/**"
@@ -48,8 +47,9 @@ reviews:
         addresses, names), a deploy that could interrupt playback, and anything that would fail without sudo.
     - path: ".github/workflows/**"
       instructions: >-
-        The three required checks are matched by job name; flag a renamed job. Main pushes cancel in-flight main
-        runs. Flag a secret reachable from a pull_request run from a fork.
+        Three required checks are matched by job name, and the fourth, AI review, is a commit status that
+        ai-review.yml posts under its COMMIT_STATUS_CONTEXT; flag a renamed job or context. Main pushes cancel
+        in-flight main runs. Flag a secret reachable from a pull_request run from a fork.
   tools:
     detekt:
       enabled: false

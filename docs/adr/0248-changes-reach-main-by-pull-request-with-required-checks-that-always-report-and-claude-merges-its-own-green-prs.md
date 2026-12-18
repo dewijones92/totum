@@ -120,20 +120,65 @@ is `docs/todos/` and reports come from the phone's diagnostics, not GitHub issue
 - `CODEOWNERS` asks Dewi to review every PR; no review is required, so it is a notification, not a gate.
 - Two links to renamed ADRs (75 and 108) were broken when the link check was written, and are fixed in the same change.
 
-## Amendment, 18 Dec 2026: CodeRabbit reviews every PR
+## Amendment, 18 Dec 2026: CodeRabbit reviews every PR, and `AI review` gates the merge
 
 Dewi asked for a free AI reviewer on PRs (*"is there free github or sumin ai pr gate thing we can add to the repo???"*)
 and, after the options were laid out, chose CodeRabbit (*"add code rabbit then please, use sensible conig etc"*). It is
 free for public repos. The configuration is `.coderabbit.yaml` (Claude's call, checked against CodeRabbit's published
 schema):
 
-- **Not a required check.** It reviews and comments; it never blocks by status (`fail_commit_status: false`). Its
-  inline comments are review threads, and the ruleset requires threads resolved, so a comment it leaves must be
-  answered or resolved before the PR merges: that is the gate, and it is the same one a person's comment gets.
+- **A fourth required check, `AI review`, says CodeRabbit has reviewed the PR's current head** (Dewi: *"gated the
+  PR"*). `.github/workflows/ai-review.yml` runs `tools/ci/ai_review_gate.py`, which sets the commit status `AI review`
+  on the head commit:
+  - **success** when a `coderabbitai[bot]` review has `commit_id` equal to the head, or a `CodeRabbit` check run (app
+    `coderabbitai`) on the head concluded `success` and its output says "Review completed" or "Finished" (with nothing
+    to say, CodeRabbit may post no review at all; on #70 the check's title was "Finished");
+  - **pending** while a CodeRabbit check run on the head is still going;
+  - **failure** otherwise, with the description "CodeRabbit has not reviewed <sha>: comment @coderabbitai review on the
+    PR". A review of an older commit does not count, so every push needs a new review;
+  - **success for Renovate's PRs** (`renovate[bot]`), which ADR 41 automerges on green checks and CodeRabbit skips;
+  - **success when every file the PR changes is filtered out** by a `!` entry of `reviews.path_filters` (the Gradle
+    wrapper, the bundled ffmpeg binaries, `pnpm-lock.yaml`, the CPD baseline): CodeRabbit then says "No files to
+    review" and posts no review and no "Review completed", so without this such a PR would fail for ever (a peer
+    repo hit it). The filters are read from `.coderabbit.yaml` at the PR's **base** commit through the contents API,
+    so a PR cannot widen its own exclusions; no file there means nothing is filtered, and a PR listing no files is
+    not taken as filtered. The globs are matched as minimatch does (`*` within a directory, `**` across them, a
+    leading `**/` also at the top level), and the log names each file with the pattern that excluded it.
+    It is checked only when the answer would otherwise be failure, so it costs two calls only then.
+  It runs on `pull_request` (opened, synchronize, reopened, ready_for_review), on `pull_request_review` (submitted),
+  on `check_run` (completed; only CodeRabbit's, filtered in the job's `if:` and again in the script, so a CodeRabbit
+  check finishing re-judges the PR with nobody re-running anything), and by `workflow_dispatch` with a PR number. Every
+  decision is logged with its inputs (`dewidebug ai-review: …`: the head, the author, CodeRabbit's reviews and the
+  commits they were on, its check runs with status, conclusion and title).
+- **Why a commit status and not the job's own check:** CodeRabbit's own check run, `CodeRabbit`, concludes `skipped`
+  when it does not review, and GitHub counts a skipped required check as passed, so requiring it would gate nothing.
+  The gate's job cannot be the check either: under `check_run` a job's check does not land on the PR's head
+  (`GITHUB_SHA` is the default branch there); a peer repo found a `pull_request_review` run's check did land on the
+  head, but the `check_run` case alone rules the job's own check out. So the job posts
+  `POST /repos/{owner}/{repo}/statuses/{head}` with `statuses: write`, and the job itself is named "Set the AI review
+  status": a job named `AI review` would put its own green check on the head and satisfy the rule whatever the status
+  said. The context is declared once, as the workflow's `env: COMMIT_STATUS_CONTEXT`, which preflight check 18 reads to
+  know who posts it. The job succeeds whatever the status says; it fails only when an API call fails.
+- **Under 10 stars CodeRabbit does not review by itself.** This repo has 1, so CodeRabbit's PR comment says auto
+  reviews are off and its check concludes `skipped`. Someone has to ask: **the orchestrator comments
+  `@coderabbitai review` on every PR it opens and after every push to one**, or Dewi ticks "Trigger review" in
+  CodeRabbit's comment. It answers in about 30 seconds and reviews in a few minutes; its check finishing sets the
+  status. Its inline comments are review threads, and the ruleset requires threads resolved, so they must be answered
+  or resolved before the merge, as a person's would. Its own status stays off (`fail_commit_status: false`).
+- **Fork PRs get no status:** their token is read-only, so the gate logs the decision and posts nothing, and the PR
+  waits for `AI review` until Dewi merges it another way. Acceptable for a personal repo with no outside contributors.
+- **A PR can change the gate's script** (the job runs the checked-out PR's copy on `pull_request`). Accepted: only
+  Dewi and Claude push branches here, and a change to it is reviewed like any other.
 - `chill` profile, British English, no poem or sequence diagrams; drafts reviewed too, because PRs here open as drafts.
-- Renovate's `chore(deps)` and `fix(deps)` PRs are skipped (ADR 41 automerges them on green checks).
+- Renovate's PRs are skipped by author (`auto_review.ignore_usernames: ["renovate[bot]"]`), which replaced the first
+  draft's title keywords (`chore(deps)`, `fix(deps)`) after CodeRabbit's own finding on #70.
 - It reads `CLAUDE.md` and `AGENTS.md` (both apps) as its guidelines, with per-path notes for Kotlin, tests, ADRs,
   docs, `server/` and workflows. It is told never to ask for code comments, which the repo forbids.
 - Its detekt, markdownlint and LanguageTool runs are off (CI runs detekt with the repo's own config; the other two
   would comment on prose style); shellcheck, actionlint, gitleaks, ruff and yamllint are on.
-- Installing the CodeRabbit GitHub app on this repo is Dewi's step: the file does nothing until the app is installed.
+- The CodeRabbit GitHub app is installed on the repo (seen on 18 Dec 2026). `AI review` joins the required checks in
+  `.github/rulesets/main.json`, applied with `tools/ci/apply-ruleset.sh` after this change merges; its open-PR report
+  now reads commit statuses as well as check runs, so it does not call `AI review` missing on a PR that has it. An open
+  PR gets the status on its next push, or by `gh workflow run ai-review.yml -f pr=<number>`.
+- Tests: `tools/ci/ai_review_gate_test.py` (a fake `gh`; every rule and event above) and
+  `tools/ci/preflight_required_checks_test.py` (a required commit status and who posts it).

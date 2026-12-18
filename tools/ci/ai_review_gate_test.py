@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Tests for ai_review_gate.py, which sets the required `AI review` commit status (ADR 248).
+
+A fake `gh` on PATH answers each API path from a table and records every call, so each rule is checked against
+the status the gate would post, or its absence.
+
+Run: python3 tools/ci/ai_review_gate_test.py
+"""
+import base64
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = pathlib.Path(__file__).with_name("ai_review_gate.py")
+REPO = "owner/repo"
+HEAD = "a" * 40
+OLDER = "b" * 40
+BASE = "c" * 40
+CODERABBIT = "coderabbitai[bot]"
+CONTEXT = "AI review"
+
+FAKE_GH = '''#!/usr/bin/env python3
+import json, pathlib, sys
+here = pathlib.Path(sys.argv[0]).resolve().parent
+args = sys.argv[1:]
+with open(here / "calls.jsonl", "a") as calls:
+    calls.write(json.dumps(args) + "\\n")
+method = args[args.index("-X") + 1] if "-X" in args else "GET"
+path = next(a for a in args[1:] if not a.startswith("-") and a != method and "=" not in a.split("?")[0])
+routes = json.loads((here / "routes.json").read_text())
+if path not in routes:
+    path = path.split("?")[0]
+if method == "POST":
+    if routes.get("POST " + path) == "fail":
+        sys.stderr.write("HTTP 403: Resource not accessible by integration\\n")
+        sys.exit(1)
+    print("{}")
+    sys.exit(0)
+if path not in routes or routes[path] == "fail":
+    sys.stderr.write("HTTP 404: Not Found (" + path + ")\\n")
+    sys.exit(1)
+print(json.dumps(routes[path]))
+'''
+
+
+def pr(author="dewijones92", head=HEAD, head_repo=REPO, state="open", number=7):
+    return {
+        "number": number,
+        "state": state,
+        "user": {"login": author},
+        "head": {"sha": head, "repo": {"full_name": head_repo} if head_repo else None},
+        "base": {"sha": BASE},
+    }
+
+
+def config_at(ref, *exclusions):
+    text = "reviews:\n  profile: chill\n  path_filters:\n" + "".join(f'    - "!{e}"\n' for e in exclusions)
+    content = base64.b64encode(text.encode()).decode()
+    return {f"repos/{REPO}/contents/.coderabbit.yaml?ref={ref}": {"encoding": "base64", "content": content}}
+
+
+def changed(*names):
+    return {f"repos/{REPO}/pulls/7/files": [{"filename": n} for n in names]}
+
+
+REAL_EXCLUSIONS = ("gradle/wrapper/**", "app/src/main/jniLibs/**", "**/pnpm-lock.yaml", "config/cpd/baseline.txt")
+
+
+def review(commit, login="coderabbitai[bot]", state="COMMENTED"):
+    return {"user": {"login": login}, "commit_id": commit, "state": state}
+
+
+def check(status="completed", conclusion="success", title="Review completed", summary="", app="coderabbitai", id=1):
+    return {
+        "id": id,
+        "name": "CodeRabbit",
+        "status": status,
+        "conclusion": conclusion,
+        "app": {"slug": app},
+        "output": {"title": title, "summary": summary},
+    }
+
+
+class Gate:
+    def __init__(self, test, pull=None, reviews=(), runs=(), extra_routes=None):
+        self.dir = pathlib.Path(tempfile.mkdtemp(prefix="ai-review-"))
+        gh = self.dir / "gh"
+        gh.write_text(FAKE_GH.replace("#!/usr/bin/env python3", f"#!{sys.executable}", 1))
+        gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+        pull = pull or pr()
+        routes = {
+            f"repos/{REPO}/pulls/{pull['number']}": pull,
+            f"repos/{REPO}/pulls/{pull['number']}/reviews": list(reviews),
+            f"repos/{REPO}/commits/{pull['head']['sha']}/check-runs": {"check_runs": list(runs)},
+            **config_at(BASE, *REAL_EXCLUSIONS),
+            **changed("app/src/main/kotlin/Main.kt"),
+        }
+        routes.update(extra_routes or {})
+        (self.dir / "routes.json").write_text(json.dumps(routes))
+
+    def run(self, event_name="pull_request", event=None, **env):
+        event = event if event is not None else {"action": "synchronize", "pull_request": {"number": 7}}
+        event_file = self.dir / "event.json"
+        event_file.write_text(json.dumps(event))
+        environment = {
+            **{k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")},
+            "PATH": f"{self.dir}{os.pathsep}{os.environ.get('PATH', '')}",
+            "GITHUB_REPOSITORY": REPO,
+            "GITHUB_EVENT_NAME": event_name,
+            "GITHUB_EVENT_PATH": str(event_file),
+            "GITHUB_RUN_ID": "99",
+            "COMMIT_STATUS_CONTEXT": CONTEXT,
+            **env,
+        }
+        done = subprocess.run([sys.executable, str(SCRIPT)], env=environment, capture_output=True, text=True)
+        calls_file = self.dir / "calls.jsonl"
+        calls = [json.loads(line) for line in calls_file.read_text().splitlines()] if calls_file.exists() else []
+        return done, calls
+
+    @staticmethod
+    def posted(calls):
+        posts = [c for c in calls if "POST" in c]
+        found = []
+        for call in posts:
+            fields = dict(call[i + 1].split("=", 1) for i, a in enumerate(call) if a == "-f")
+            path = next(a for a in call if a.startswith("repos/"))
+            found.append({"path": path, **fields})
+        return found
+
+
+class GateRulesTest(unittest.TestCase):
+
+    def judged(self, **gate):
+        done, calls = Gate(self, **gate).run()
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        posts = Gate.posted(calls)
+        self.assertEqual(1, len(posts), done.stdout)
+        self.assertEqual(f"repos/{REPO}/statuses/{HEAD}", posts[0]["path"])
+        self.assertEqual(CONTEXT, posts[0]["context"])
+        self.assertLessEqual(len(posts[0]["description"]), 140)
+        self.assertEqual(f"https://github.com/{REPO}/actions/runs/99", posts[0]["target_url"])
+        return posts[0], done.stdout
+
+    def test_renovate_is_exempt(self):
+        post, out = self.judged(pull=pr(author="renovate[bot]"))
+        self.assertEqual("success", post["state"])
+        self.assertIn("Renovate", post["description"])
+        self.assertIn("author=renovate[bot]", out)
+
+    def test_a_coderabbit_review_on_the_head_passes(self):
+        post, out = self.judged(reviews=[review(HEAD)])
+        self.assertEqual("success", post["state"])
+        self.assertIn("CodeRabbit reviewed aaaaaaa", post["description"])
+
+    def test_a_review_on_an_older_commit_only_fails(self):
+        post, out = self.judged(reviews=[review(OLDER)], runs=[check(conclusion="skipped", title="Review skipped")])
+        self.assertEqual("failure", post["state"])
+        self.assertIn("comment @coderabbitai review", post["description"])
+        self.assertIn("coderabbit-reviews=1 (on commits ['bbbbbbb'])", out)
+
+    def test_a_review_on_the_head_by_someone_else_does_not_count(self):
+        post, _ = self.judged(reviews=[review(HEAD, login="dewijones92")])
+        self.assertEqual("failure", post["state"])
+
+    def test_a_successful_check_saying_review_completed_passes(self):
+        post, _ = self.judged(runs=[check(title="CodeRabbit", summary="## Review completed\nNo actionable comments")])
+        self.assertEqual("success", post["state"])
+        self.assertIn("CodeRabbit finished reviewing aaaaaaa", post["description"])
+
+    def test_a_successful_check_titled_finished_passes(self):
+        post, _ = self.judged(runs=[check(title="Finished", summary="")])
+        self.assertEqual("success", post["state"])
+        self.assertIn("(Finished)", post["description"])
+
+    def test_a_skipped_check_fails(self):
+        post, out = self.judged(runs=[check(conclusion="skipped", title="Review skipped")])
+        self.assertEqual("failure", post["state"])
+        self.assertIn("conclusion=skipped", out)
+
+    def test_a_successful_check_that_says_nothing_of_a_review_does_not_count(self):
+        post, _ = self.judged(runs=[check(title="Review skipped", summary="Auto reviews are disabled")])
+        self.assertEqual("failure", post["state"])
+
+    def test_a_check_from_another_app_named_coderabbit_does_not_count(self):
+        post, _ = self.judged(runs=[check(app="someone-else", title="Finished")])
+        self.assertEqual("failure", post["state"])
+
+    def test_a_check_in_progress_is_pending(self):
+        post, out = self.judged(runs=[check(status="in_progress", conclusion=None, title="Reviewing")])
+        self.assertEqual("pending", post["state"])
+        self.assertIn("CodeRabbit is reviewing aaaaaaa", post["description"])
+
+    def test_a_finished_check_wins_over_one_still_running(self):
+        post, _ = self.judged(runs=[check(status="queued", conclusion=None, id=2), check(title="Finished")])
+        self.assertEqual("success", post["state"])
+
+    def test_nothing_at_all_fails_and_says_what_to_do(self):
+        post, out = self.judged()
+        self.assertEqual("failure", post["state"])
+        self.assertEqual(
+            "CodeRabbit has not reviewed aaaaaaa: comment @coderabbitai review on the PR", post["description"]
+        )
+        self.assertIn("no CodeRabbit check run", out)
+        self.assertIn("-> AI review=failure", out)
+
+
+class PathFiltersTest(unittest.TestCase):
+
+    judged = GateRulesTest.judged
+
+    def test_a_pr_whose_every_file_is_filtered_out_passes(self):
+        files = changed(
+            "gradle/wrapper/gradle-wrapper.jar",
+            "pnpm-lock.yaml",
+            "aerarium/web/pnpm-lock.yaml",
+            "config/cpd/baseline.txt",
+            "app/src/main/jniLibs/arm64-v8a/libffmpeg.so",
+        )
+
+        post, out = self.judged(runs=[check(conclusion="skipped", title="Review skipped")], extra_routes=files)
+
+        self.assertEqual("success", post["state"])
+        self.assertEqual(
+            "Nothing for CodeRabbit to review in aaaaaaa: every changed file is filtered out", post["description"]
+        )
+        self.assertIn("nothing-to-review=True", out)
+        self.assertIn("pnpm-lock.yaml by **/pnpm-lock.yaml", out)
+        self.assertIn(".coderabbit.yaml at base ccccccc: 4 exclusion(s)", out)
+
+    def test_one_reviewable_file_among_filtered_ones_still_needs_a_review(self):
+        files = changed("gradle/wrapper/gradle-wrapper.properties", "pnpm-lock.yaml", "gradle/libs.versions.toml")
+
+        post, out = self.judged(extra_routes=files)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("comment @coderabbitai review", post["description"])
+        self.assertIn("1 of 3 changed file(s) left to review, first 'gradle/libs.versions.toml'", out)
+
+    def test_a_pr_cannot_filter_out_its_own_files_by_editing_the_config(self):
+        routes = {
+            **changed(".coderabbit.yaml", "notes/big.lock"),
+            **config_at(HEAD, ".coderabbit.yaml", "notes/**"),
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("2 of 2 changed file(s) left to review", out)
+
+    def test_no_config_at_the_base_filters_nothing(self):
+        routes = {
+            **changed("gradle/wrapper/gradle-wrapper.jar"),
+            f"repos/{REPO}/contents/.coderabbit.yaml?ref={BASE}": "fail",
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("no .coderabbit.yaml at base ccccccc", out)
+
+    def test_a_pr_listing_no_files_is_not_taken_as_filtered(self):
+        post, out = self.judged(extra_routes=changed())
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("lists no changed files", out)
+
+    def test_globs_match_the_way_minimatch_does(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import ai_review_gate as gate
+
+        cases = [
+            ("**/pnpm-lock.yaml", "pnpm-lock.yaml", True),
+            ("**/pnpm-lock.yaml", "a/b/pnpm-lock.yaml", True),
+            ("**/pnpm-lock.yaml", "a/pnpm-lock.yaml.bak", False),
+            ("gradle/wrapper/**", "gradle/wrapper/a/b.jar", True),
+            ("gradle/wrapper/**", "gradle/wrapperx/b.jar", False),
+            ("docs/*.md", "docs/a.md", True),
+            ("docs/*.md", "docs/a/b.md", False),
+            ("config/cpd/baseline.txt", "config/cpd/baseline.txt", True),
+            ("config/cpd/baseline.txt", "config/cpd/baseline_txt", False),
+        ]
+        for pattern, path, expected in cases:
+            with self.subTest(pattern=pattern, path=path):
+                self.assertEqual(expected, gate.excluded_by(path, [pattern]) is not None)
+
+
+class GateEventsTest(unittest.TestCase):
+
+    def test_a_check_run_from_another_app_is_ignored(self):
+        event = {
+            "action": "completed",
+            "check_run": {
+                "name": "Quality gates + build",
+                "app": {"slug": "github-actions"},
+                "head_sha": HEAD,
+                "pull_requests": [{"number": 7}],
+            },
+        }
+
+        done, calls = Gate(self).run("check_run", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], calls)
+        self.assertIn("from app 'github-actions', not 'coderabbitai'; ignored", done.stdout)
+
+    def test_coderabbit_s_check_run_judges_the_prs_it_names(self):
+        event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
+                                                     "head_sha": HEAD, "pull_requests": [{"number": 7}],
+                                                     "status": "completed", "conclusion": "success"}}
+
+        done, calls = Gate(self, runs=[check(title="Finished")]).run("check_run", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["success"], [p["state"] for p in Gate.posted(calls)])
+
+    def test_coderabbit_s_check_run_naming_no_pr_finds_them_by_head_commit(self):
+        event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
+                                                     "head_sha": HEAD, "pull_requests": []}}
+        prs = [{"number": 7, "state": "open"}, {"number": 3, "state": "closed"}]
+        routes = {f"repos/{REPO}/commits/{HEAD}/pulls": prs}
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("check_run", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("open PRs [7]", done.stdout)
+        self.assertEqual(["success"], [p["state"] for p in Gate.posted(calls)])
+
+    def test_a_review_event_judges_its_pr(self):
+        event = {"action": "submitted", "pull_request": {"number": 7}, "review": {"user": {"login": CODERABBIT}}}
+
+        done, calls = Gate(self, reviews=[review(HEAD)]).run("pull_request_review", event)
+
+        self.assertEqual(["success"], [p["state"] for p in Gate.posted(calls)])
+
+    def test_a_dispatch_judges_the_pr_it_is_given(self):
+        done, calls = Gate(self).run("workflow_dispatch", {"inputs": {"pr": "7"}}, PR_NUMBER="7")
+
+        self.assertEqual(["failure"], [p["state"] for p in Gate.posted(calls)])
+
+    def test_a_dispatch_without_a_number_does_nothing_and_says_so(self):
+        done, calls = Gate(self).run("workflow_dispatch", {"inputs": {}}, PR_NUMBER="")
+
+        self.assertEqual(0, done.returncode)
+        self.assertEqual([], calls)
+        self.assertIn("without a PR number", done.stdout)
+
+    def test_a_fork_gets_no_status_and_the_log_says_why(self):
+        done, calls = Gate(self, pull=pr(head_repo="someone/fork"), reviews=[review(HEAD)]).run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertIn("comes from a fork (someone/fork)", done.stdout)
+        self.assertIn("-> AI review=success", done.stdout)
+
+    def test_a_closed_pr_gets_no_status(self):
+        done, calls = Gate(self, pull=pr(state="closed")).run()
+
+        self.assertEqual([], Gate.posted(calls))
+        self.assertIn("is closed; no status set", done.stdout)
+
+    def test_a_failed_api_call_fails_the_job(self):
+        done, calls = Gate(self, extra_routes={f"repos/{REPO}/pulls/7/reviews": "fail"}).run()
+
+        self.assertEqual(1, done.returncode)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertIn("an API call failed", done.stdout)
+
+    def test_a_refused_status_post_fails_the_job(self):
+        routes = {f"POST repos/{REPO}/statuses/{HEAD}": "fail"}
+
+        done, calls = Gate(self, extra_routes=routes).run()
+
+        self.assertEqual(1, done.returncode)
+        self.assertIn("Resource not accessible by integration", done.stdout)
+
+    def test_it_says_what_it_needs_when_run_without_the_context(self):
+        done, _ = Gate(self).run(COMMIT_STATUS_CONTEXT="")
+
+        self.assertEqual(2, done.returncode)
+        self.assertIn("needs GITHUB_REPOSITORY, COMMIT_STATUS_CONTEXT", done.stdout)
+
+
+class WorkflowTest(unittest.TestCase):
+
+    def test_the_workflow_posts_the_context_the_ruleset_requires_and_its_job_has_another_name(self):
+        root = SCRIPT.resolve().parents[2]
+        workflow = (root / ".github/workflows/ai-review.yml").read_text()
+        ruleset = json.loads((root / ".github/rulesets/main.json").read_text())
+        required = [
+            c["context"]
+            for rule in ruleset["rules"] if rule["type"] == "required_status_checks"
+            for c in rule["parameters"]["required_status_checks"]
+        ]
+
+        self.assertIn(f"COMMIT_STATUS_CONTEXT: {CONTEXT}", workflow)
+        self.assertIn(CONTEXT, required)
+        self.assertIn("statuses: write", workflow)
+        self.assertIn("github.event.check_run.app.slug == 'coderabbitai'", workflow)
+        self.assertIn("python3 tools/ci/ai_review_gate.py", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()

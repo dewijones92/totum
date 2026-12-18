@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Sets the `AI review` commit status on a pull request's head: has CodeRabbit reviewed this commit? (ADR 248)
+
+Run by .github/workflows/ai-review.yml on pull_request, pull_request_review, check_run and workflow_dispatch. It reads
+the event from GITHUB_EVENT_NAME and GITHUB_EVENT_PATH (PR_NUMBER for workflow_dispatch), asks the API through `gh`,
+and posts the status named by COMMIT_STATUS_CONTEXT. It exits 0 whatever the status says; 1 when an API call fails,
+2 when it is run without what it needs.
+
+A PR whose every changed file matches a `!` entry of `reviews.path_filters` in .coderabbit.yaml passes too, because
+CodeRabbit answers "No files to review" and posts nothing. The filters are read at the PR's BASE commit, so a PR cannot
+widen its own exclusions. Globs follow minimatch: `*` stays within one directory, `**` crosses them, and a leading
+`**/` also matches at the top level.
+
+Run the tests: python3 tools/ci/ai_review_gate_test.py
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+
+import yaml
+
+CONFIG = ".coderabbit.yaml"
+CODERABBIT_LOGIN = "coderabbitai[bot]"
+CODERABBIT_APP = "coderabbitai"
+CODERABBIT_CHECK = "CodeRabbit"
+RENOVATE_LOGIN = "renovate[bot]"
+REVIEWED_WORDS = ("Review completed", "Finished")
+PAGE = 100
+MAX_PAGES = 10
+MAX_DESCRIPTION = 140
+
+
+class ApiFailed(Exception):
+    pass
+
+
+def log(message: str) -> None:
+    print(f"dewidebug ai-review: {message}", flush=True)
+
+
+def gh_api(path: str, *fields: str, method: str = "GET", missing_ok: bool = False):
+    args = ["gh", "api", "-X", method, path]
+    for field in fields:
+        args += ["-f", field]
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        if missing_ok and "404" in result.stderr:
+            return None
+        raise ApiFailed(f"gh api -X {method} {path} exited {result.returncode}: {result.stderr.strip()[:300]}")
+    try:
+        return json.loads(result.stdout or "null")
+    except json.JSONDecodeError as error:
+        raise ApiFailed(f"gh api -X {method} {path} answered something that is not JSON ({error})") from error
+
+
+def gh_pages(path: str) -> list:
+    items = []
+    for page in range(1, MAX_PAGES + 1):
+        joiner = "&" if "?" in path else "?"
+        batch = gh_api(f"{path}{joiner}per_page={PAGE}&page={page}") or []
+        items += batch
+        if len(batch) < PAGE:
+            break
+    return items
+
+
+def short(sha: str) -> str:
+    return (sha or "")[:7]
+
+
+def glob_regex(pattern: str) -> re.Pattern:
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out)
+
+
+def excluded_by(path: str, exclusions: list[str]) -> str | None:
+    return next((p for p in exclusions if glob_regex(p).fullmatch(path)), None)
+
+
+def base_exclusions(repo: str, base: str) -> tuple[list[str], str]:
+    """The `!` entries of reviews.path_filters in .coderabbit.yaml at the PR's base commit, and where they came from."""
+    found = gh_api(f"repos/{repo}/contents/{CONFIG}?ref={base}", missing_ok=True)
+    if not found:
+        return [], f"no {CONFIG} at base {short(base)}"
+    try:
+        config = yaml.safe_load(base64.b64decode(found.get("content") or "").decode("utf-8")) or {}
+    except (yaml.YAMLError, ValueError) as error:
+        return [], f"{CONFIG} at base {short(base)} could not be read ({type(error).__name__}: {error})"
+    filters = ((config.get("reviews") or {}).get("path_filters") or []) if isinstance(config, dict) else []
+    exclusions = [f[1:] for f in filters if isinstance(f, str) and f.startswith("!")]
+    return exclusions, f"{CONFIG} at base {short(base)}: {len(exclusions)} exclusion(s) {exclusions}"
+
+
+def nothing_to_review(repo: str, pr: dict) -> tuple[bool, str]:
+    """True when every file the PR changes is one CodeRabbit is told to skip, so it says "No files to review"."""
+    exclusions, source = base_exclusions(repo, pr["base"]["sha"])
+    files = [f.get("filename") or "" for f in gh_pages(f"repos/{repo}/pulls/{pr['number']}/files")]
+    if not files:
+        return False, f"the PR lists no changed files, so nothing is known to be filtered ({source})"
+    if len(files) >= PAGE * MAX_PAGES:
+        return False, f"{len(files)} changed files, as many as this script reads, so the list may be partial ({source})"
+    left = [f for f in files if not excluded_by(f, exclusions)]
+    if left:
+        return False, f"{len(left)} of {len(files)} changed file(s) left to review, first {left[0]!r} ({source})"
+    shown = ", ".join(f"{f} by {excluded_by(f, exclusions)}" for f in files[:5])
+    return True, f"all {len(files)} changed file(s) are excluded from review ({shown}; {source})"
+
+
+def counted_as_reviewed(run: dict) -> bool:
+    output = run.get("output") or {}
+    said = f"{output.get('title') or ''} {output.get('summary') or ''}"
+    return run.get("conclusion") == "success" and any(word in said for word in REVIEWED_WORDS)
+
+
+def described(run: dict) -> str:
+    title = ((run.get("output") or {}).get("title") or "").replace("\n", " ")[:60]
+    return f"id={run.get('id')} status={run.get('status')} conclusion={run.get('conclusion')} title={title!r}"
+
+
+def by_coderabbit(reviews: list) -> list:
+    return [r for r in reviews if (r.get("user") or {}).get("login") == CODERABBIT_LOGIN]
+
+
+def decide(pr: dict, reviews: list, runs: list) -> tuple[str, str, str]:
+    """(state, description, reason) for the PR's current head."""
+    head = pr["head"]["sha"]
+    author = (pr.get("user") or {}).get("login") or ""
+    if author == RENOVATE_LOGIN:
+        return "success", "Renovate's PR: exempt, it merges on green checks (ADR 41)", f"author={author}"
+    on_head = [r for r in by_coderabbit(reviews) if r.get("commit_id") == head]
+    if on_head:
+        return (
+            "success",
+            f"CodeRabbit reviewed {short(head)}",
+            f"{len(on_head)} CodeRabbit review(s) on the head (states {sorted({r.get('state') for r in on_head})})",
+        )
+    finished = [r for r in runs if counted_as_reviewed(r)]
+    if finished:
+        title = ((finished[0].get("output") or {}).get("title") or "").replace("\n", " ")[:40]
+        return (
+            "success",
+            f"CodeRabbit finished reviewing {short(head)} ({title})",
+            f"CodeRabbit check run on the head concluded success: {described(finished[0])}",
+        )
+    running = [r for r in runs if r.get("status") != "completed"]
+    if running:
+        return (
+            "pending",
+            f"CodeRabbit is reviewing {short(head)}",
+            f"CodeRabbit check run still going: {described(running[0])}",
+        )
+    seen = "; ".join(described(r) for r in runs) or "no CodeRabbit check run"
+    return (
+        "failure",
+        f"CodeRabbit has not reviewed {short(head)}: comment @coderabbitai review on the PR",
+        f"no CodeRabbit review on the head and no finished CodeRabbit check ({seen})",
+    )
+
+
+def pr_numbers(event_name: str, event: dict, repo: str) -> list[int]:
+    if event_name in ("pull_request", "pull_request_target", "pull_request_review"):
+        return [event["pull_request"]["number"]]
+    if event_name == "workflow_dispatch":
+        number = os.environ.get("PR_NUMBER", "").strip()
+        if not number.isdigit():
+            log(f"workflow_dispatch without a PR number (PR_NUMBER={number!r}); nothing to do")
+            return []
+        return [int(number)]
+    if event_name == "check_run":
+        run = event.get("check_run") or {}
+        app = (run.get("app") or {}).get("slug")
+        if app != CODERABBIT_APP:
+            log(f"check_run {run.get('name')!r} from app {app!r}, not {CODERABBIT_APP!r}; ignored")
+            return []
+        listed = [p["number"] for p in run.get("pull_requests") or []]
+        if listed:
+            log(f"CodeRabbit check run {described(run)} on {short(run.get('head_sha'))}: PRs {listed} from the event")
+            return listed
+        found = [
+            p["number"]
+            for p in gh_api(f"repos/{repo}/commits/{run.get('head_sha')}/pulls") or []
+            if p.get("state") == "open"
+        ]
+        log(f"CodeRabbit check run on {short(run.get('head_sha'))} names no PR; by its head commit: open PRs {found}")
+        return found
+    log(f"event {event_name!r} is not one this gate reads; nothing to do")
+    return []
+
+
+def judge(repo: str, number: int, context: str, target_url: str) -> None:
+    pr = gh_api(f"repos/{repo}/pulls/{number}")
+    head = pr["head"]["sha"]
+    head_repo = ((pr["head"].get("repo") or {}).get("full_name")) or "(deleted)"
+    author = (pr.get("user") or {}).get("login") or ""
+    if pr.get("state") != "open":
+        log(f"PR #{number} is {pr.get('state')}; no status set")
+        return
+    reviews = gh_pages(f"repos/{repo}/pulls/{number}/reviews")
+    checks = gh_api(f"repos/{repo}/commits/{head}/check-runs?check_name={CODERABBIT_CHECK}&per_page={PAGE}")
+    checks = checks or {}
+    runs = [r for r in checks.get("check_runs") or [] if (r.get("app") or {}).get("slug") == CODERABBIT_APP]
+    state, description, reason = decide(pr, reviews, runs)
+    if state == "failure":
+        skipped, why = nothing_to_review(repo, pr)
+        log(f"PR #{number} files against CodeRabbit's path filters: nothing-to-review={skipped} ({why})")
+        if skipped:
+            state, reason = "success", f"{why}; CodeRabbit says 'No files to review' for such a PR"
+            description = f"Nothing for CodeRabbit to review in {short(head)}: every changed file is filtered out"
+    description = description[:MAX_DESCRIPTION]
+    theirs = by_coderabbit(reviews)
+    log(
+        f"PR #{number} head={head} author={author} head-repo={head_repo} "
+        f"coderabbit-reviews={len(theirs)} (on commits {sorted({short(r.get('commit_id')) for r in theirs})}) "
+        f"coderabbit-check-runs={len(runs)} -> {context}={state} ({reason})"
+    )
+    if head_repo != repo:
+        log(
+            f"PR #{number} comes from a fork ({head_repo}): this run's token cannot post statuses, so {context} "
+            f"is not set and the PR waits for it; a maintainer merges it by hand (ADR 248)"
+        )
+        return
+    gh_api(
+        f"repos/{repo}/statuses/{head}",
+        f"state={state}",
+        f"context={context}",
+        f"description={description}",
+        f"target_url={target_url}",
+        method="POST",
+    )
+    log(f"posted {context}={state} on {short(head)}: {description}")
+
+
+def main() -> int:
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    context = os.environ.get("COMMIT_STATUS_CONTEXT", "")
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+    event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+    if not (repo and context and event_name and event_path):
+        log("needs GITHUB_REPOSITORY, COMMIT_STATUS_CONTEXT, GITHUB_EVENT_NAME and GITHUB_EVENT_PATH")
+        return 2
+    with open(event_path, encoding="utf-8") as handle:
+        event = json.load(handle)
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    target_url = f"{server}/{repo}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+    log(f"event={event_name} action={event.get('action')} repo={repo} context={context!r}")
+    try:
+        for number in pr_numbers(event_name, event, repo):
+            judge(repo, number, context, target_url)
+    except ApiFailed as error:
+        log(f"an API call failed, so the status may be missing or stale: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
