@@ -29,7 +29,7 @@ concurrency:
 jobs:
   changes:
     name: What changed (Totum)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -52,7 +52,7 @@ jobs:
     name: SponsorBlock removal (offline)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - name: Install ffmpeg + yt-dlp
@@ -66,12 +66,12 @@ jobs:
     name: Mock YouTube replay (offline)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Install yt-dlp + mitmproxy (pinned to the cassette's recording versions)
         run: python3 -m pip install "yt-dlp==2026.6.9" "mitmproxy==12.2.2"
       - name: Replay cassette and verify offline extraction
@@ -92,13 +92,13 @@ jobs:
     name: Instrumented tests (emulator)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -184,14 +184,14 @@ jobs:
     name: Quality gates + build
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write # rolling 'latest' release
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -390,7 +390,7 @@ jobs:
     name: Promote to Latest (stable channel)
     needs: [changes, verify-sponsorblock, verify-mock-youtube, instrumented, build]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     outputs:
@@ -447,7 +447,7 @@ jobs:
     name: Kick the Pi's update
     needs: promote
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.promote.result == 'success' && needs.promote.outputs.version != '' && vars.TOTUM_PI_KICK_ENABLED == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     continue-on-error: true
     environment: totum-pi
