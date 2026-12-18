@@ -94,7 +94,9 @@ The same night's deploy by hand found two more faults:
 Options weighed with Dewi:
 
 - **CI pushes the release to the Pi.** GitHub cannot reach the Pi. Opening SSH to it, or running a self-hosted runner for a
-  public repo (any fork's pull request could run code on it), was rejected.
+  public repo (any fork's pull request could run code on it), was rejected. (Corrected the same day: GitHub can reach the
+  Pi, as Aerarium's deploy job already does over a forced-command SSH key. CI now only *kicks* the pull-based check; see
+  the amendment at the end.)
 - **Blue/green** (a second `totum-fetch` started beside the first, traffic switched over). Rejected: the Pi has not got the
   RAM for two, and two copies would fight over the Bluetooth speakers and the TVs.
 - **The Pi pulls** (chosen): a timer on the Pi asks GitHub whether there is a newer Latest release, and deploys it through the
@@ -350,6 +352,8 @@ Options weighed with Dewi:
   the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
   `build` then `up -d` without the quiet check between them, so it is only for a container that is down (`/health`
   refused, or `docker ps` not listing `totum-fetch`), never one that is up and may be playing.
+- **No push of the release itself.** Since the amendment below, CI kicks the check; it still sends nothing but a release
+  number, and the Pi still fetches, judges and deploys on its own.
 - **No push to the phone.** The phone's drift banner (ADR 235, ADR 240) is unchanged; it should simply stop showing.
 
 ## Consequences
@@ -378,3 +382,52 @@ Options weighed with Dewi:
 - What it decided is in `journalctl -u totum-update` (one line per decision, with both releases). Nothing here was run on the
   Pi; the scripts are tested with fakes (`tools/pi/update_to_latest_test.py`, `tools/pi/deploy_when_idle_test.py`, in CI and in
   preflight).
+
+## Amendment, 18 Dec 2026: CI kicks the update as soon as a release is promoted
+
+Source: Dewi, 2026-12-18 (relayed by the orchestrator), asked whether CI should start the Pi's check the moment a release
+becomes Latest rather than wait for the timer: *"if that is better then yes"*. Keeping the timer as the backstop, the
+forced-command pattern copied from Aerarium's deploy, a new key and the `totum-pi` environment came in the orchestrator's
+brief; the script's exit codes, the separate job, its warnings and the preflight rule are Claude's call.
+
+- **What happens.** After `ci.yml`'s `promote` job has made `v0.1.N` Latest and read it back, a `kick-pi` job ("Kick the
+  Pi's update") runs `ssh pi@<PI_HOST> kick 0.1.N` with its own key. On the Pi that key's `authorized_keys` line is
+  `restrict,command="/home/pi/code/totum/tools/pi/kick-update.sh"`, so sshd runs only that script, with the request in
+  `SSH_ORIGINAL_COMMAND`. The script accepts exactly `kick <version>` (three numbers, `releases.sh`'s `is_release`), logs
+  the request on one line to stdout and the journal (`logger -t totum-kick`), refuses anything else with exit 2 and starts
+  nothing, and otherwise runs `sudo -n systemctl start --no-block totum-update.service` and returns at once (`-n` so sudo
+  can never wait for a password; exit 3 with sudo's or systemctl's own words if it fails). If the unit is already running,
+  `start` is a no-op and the script says so: that run may have read Latest before the promotion, and then the timer's
+  next run deploys it.
+- **It decides nothing.** The kick only starts the same unit the timer starts; `update-to-latest.sh` still reads Latest from
+  GitHub itself, and the deploy lock, the clone check and the idle guard decide whether and when anything is deployed. The
+  version CI sends is logged, never trusted, so a kick with an old or a made-up number at worst starts one check early.
+- **The 15-minute timer stays as the backstop.** A kick that does not arrive (CI cannot reach the Pi, the key is missing,
+  the job is switched off) costs at most one timer interval. So a failed kick never fails the release or the run: the job
+  turns every outcome into a `::warning::` with the reason (refused, could not start, ssh exit 255, the secrets missing)
+  and exits 0, and it is `continue-on-error` as well.
+- **Where it runs, and who can reach it.** `kick-pi` needs `promote` and runs only when `promote` succeeded and set the
+  version (the read-back step writes it only when Latest is the new tag), on a push to `main`, with the repository
+  variable `TOTUM_PI_KICK_ENABLED` set to `true`, in the environment `totum-pi`, whose branch policy is `main` only. It has
+  no token permissions (`permissions: {}`). Its secrets are `TOTUM_PI_KICK_SSH_KEY` (a new key: one key per forced
+  command, so Aerarium's `PI_DEPLOY_SSH_KEY` can never start this and this key can never deploy Aerarium) and
+  `PI_KNOWN_HOSTS` and `PI_HOST`, the values Aerarium's deploy uses (they are secrets of the `aerarium-production`
+  environment, not of the repository, so they are set in `totum-pi` too); ssh runs with `IdentitiesOnly`, `BatchMode`, `StrictHostKeyChecking=yes` and a
+  20-second `ConnectTimeout`, and the key and host are never printed (`PI_HOST` is a secret, so GitHub masks it). Preflight
+  check 11 now knows a job that needs the promote job runs after it (so it cannot gate the promotion and is not counted
+  among the jobs promote must wait for) and fails unless such a job is limited to a push to `main`, so no `pull_request`
+  run can reach the environment or its secrets.
+- **Why the forced command lives in the Totum clone, not in dot-files as Aerarium's `deploy.sh` does.** Aerarium's script
+  deploys images and must not change when a commit lands, so it sits in dot-files, which only Dewi pushes to. This one
+  only starts `totum-update.service`, whose `ExecStart` is already `/home/pi/code/totum/tools/pi/update-to-latest.sh` from
+  the same clone, and which already `git pull`s `main` and builds it on every deploy. Anyone who can land a commit on
+  `main` already controls what the Pi deploys and runs, so keeping the kick beside the scripts it starts gives them nothing
+  new, and it keeps the script, its tests and the unit in one place. The script changes on the Pi only when a deploy pulls
+  `main`, so a change to it takes effect one deploy later.
+- **Setting it up is the orchestrator's step** (the key, the secret, the environment and the variable, and the
+  `authorized_keys` line on the Pi); `server/README.md` gives the commands. Until then the job is skipped and the timer
+  carries on alone.
+- Tests: `tools/pi/kick_update_test.py` (fake `sudo`, `systemctl` and `logger`; a valid kick, a running unit, 15 refused
+  requests, no command, a request split over lines, sudo failing or missing, the journal refusing a line) and
+  `tools/ci/preflight_release_channels_test.py` (+5: jobs after promote, and the real `kick-pi` job's wiring). The ssh
+  step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.

@@ -32,7 +32,9 @@ Checks, cheapest first:
     `tools/handoff/**/test_*.py` and `tools/pi/*_test.py`, so a nested suite is not skipped.
 11. Releases follow the two channels of ADR 202: every `gh release create` is `--prerelease --latest=false`,
     anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
-    and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
+    and the promote job needs every other job, never uses `always()`, and is limited to a push to main. A job that
+    needs the promote job (the Pi kick, ADR 250) runs after it, so it cannot gate it and is not counted; it is held
+    to a push to main too, so no pull_request run reaches its environment or secrets.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -495,6 +497,11 @@ RELEASE_EDIT = re.compile(r"gh release edit|make_latest")
 PROMOTE_SCRIPT = "promote-release.py"
 
 
+def job_needs(job: dict) -> set[str]:
+    needs = (job or {}).get("needs") or []
+    return {needs} if isinstance(needs, str) else set(needs)
+
+
 def release_channel_problems(workflow: dict) -> list[str]:
     problems = []
     jobs = workflow.get("jobs") or {}
@@ -517,9 +524,18 @@ def release_channel_problems(workflow: dict) -> list[str]:
     for job_name, job in jobs.items():
         if not any(PROMOTE_SCRIPT in (step.get("run") or "") for step in job.get("steps") or []):
             continue
-        others = {name for name in jobs if name != job_name}
-        needs = job.get("needs") or []
-        needs = {needs} if isinstance(needs, str) else set(needs)
+        after = {name for name, other in jobs.items() if job_name in job_needs(other)}
+        others = {name for name in jobs if name != job_name} - after
+        needs = job_needs(job)
+        for name in sorted(after):
+            condition = str(jobs[name].get("if", ""))
+            if "always()" in condition:
+                problems.append(f"{name} runs after {job_name} but uses always(); use !cancelled()")
+            if "github.event_name == 'push'" not in condition or "refs/heads/main" not in condition:
+                problems.append(
+                    f"{name} runs after {job_name} and must be limited to a push to main as it is, so no pull_request "
+                    "run reaches its environment or secrets"
+                )
         if others - needs:
             problems.append(f"{job_name} must need every other job so a new job gates promotion; missing {sorted(others - needs)}")
         condition = str(job.get("if", ""))

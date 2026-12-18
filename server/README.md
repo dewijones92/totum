@@ -225,6 +225,33 @@ count again), and one that reboots more often than every 30 minutes never reache
 To let a deploy by hand win over one the timer started that is still waiting, `sudo systemctl stop totum-update.service`
 first.
 
+**CI kicks it as soon as a release is promoted** (ADR 250, amendment of 18 Dec 2026). After `ci.yml` makes `v0.1.N` Latest,
+its `kick-pi` job runs `ssh pi@<the Pi> kick 0.1.N` with a key whose only power is `tools/pi/kick-update.sh`: that script
+accepts exactly `kick <release>`, starts `totum-update.service` without waiting (`sudo -n systemctl start --no-block`), and
+refuses anything else. The unit then decides as it does on the timer, which stays as the backstop: a kick that fails shows as
+a warning on the run, never a failure. What it did: `journalctl -t totum-kick`. Set it up once:
+
+```bash
+# On the laptop: a new key, used for nothing else (one key per forced command)
+ssh-keygen -t ed25519 -N '' -C totum-pi-kick -f ~/totum-pi-kick
+# On the Pi: append one line to ~pi/.ssh/authorized_keys (the public key from ~/totum-pi-kick.pub)
+restrict,command="/home/pi/code/totum/tools/pi/kick-update.sh" ssh-ed25519 AAAA... totum-pi-kick
+# On the laptop: the private key into the totum-pi environment (branch policy: main only), then switch it on
+gh secret set TOTUM_PI_KICK_SSH_KEY --env totum-pi < ~/totum-pi-kick
+gh variable set TOTUM_PI_KICK_ENABLED --body true
+# Test it from the laptop: one line back, "started totum-update.service for 0.1.N ..." (or why it refused)
+ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> kick 0.1.N
+ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> uptime     # must say "refused", proving the key runs nothing else
+journalctl -t totum-kick -n 20 --no-pager                              # on the Pi
+```
+
+The job also needs `PI_KNOWN_HOSTS` and `PI_HOST`, the same values Aerarium's deploy uses. Those are secrets of the
+`aerarium-production` environment, not of the repository (checked on 18 Dec 2026), so a job in `totum-pi` cannot see them:
+set both in `totum-pi` as well (`gh secret set PI_HOST --env totum-pi`, `gh secret set PI_KNOWN_HOSTS --env totum-pi <
+known_hosts`). Without them the job warns "the totum-pi environment lacks …" and the timer carries on. Keep the private key out of
+backups that leave the laptop, or delete `~/totum-pi-kick` once the secret is set: GitHub holds the copy that matters, and a
+new key is two commands away.
+
 The unit gives docker as `sudo --preserve-env=TOTUM_VERSION docker`: `/var/lib/totum-fetch/fetch.env` is root-only, so a plain
 `docker compose` as `pi` fails with `open /var/lib/totum-fetch/fetch.env: permission denied`, and a plain `sudo docker` drops
 `TOTUM_VERSION`, which compose then refuses. The same form works by hand, which is still the way to deploy a particular release
@@ -241,7 +268,7 @@ A Pi deployed by hand ahead of Latest is left alone ("the Pi is ahead") until La
 and the phone shows a banner when its release and the Pi's are 10 or more apart (one apart until 2026-12-12,
 [ADR 240](../docs/adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
 section 8; this line said "more than one" until 2026-12-18). The tests are `python3 tools/pi/deploy_when_idle_test.py` and
-`python3 tools/pi/update_to_latest_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep`, `python3` and deploy, plus a few
+`python3 tools/pi/update_to_latest_test.py`, and for the kick `python3 tools/pi/kick_update_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep`, `python3` and deploy, plus a few
 runs with the real `flock`; nothing on the machine is changed). The pull takes the tip of `main`, not the commit the release was built from, so the compose file and the image's
 helpers can be newer than the release they are built with (inherited from ADR 235; open in ADR 250).
 

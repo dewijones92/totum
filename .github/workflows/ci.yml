@@ -242,6 +242,7 @@ jobs:
           python3 tools/ci/ai_review_gate_test.py
           python3 tools/pi/deploy_when_idle_test.py
           python3 tools/pi/update_to_latest_test.py
+          python3 tools/pi/kick_update_test.py
           python3 tools/ci/test-summary.py "Unit tests" \
             $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
 
@@ -392,6 +393,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.promoted.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -418,6 +421,7 @@ jobs:
           python3 tools/ci/promote-release.py --needs "${RUNNER_TEMP}/needs.json" --tag "${tag}" --latest "${latest}"
 
       - name: Promote to Latest
+        id: promoted
         if: ${{ steps.decide.outputs.promote == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -430,8 +434,50 @@ jobs:
           for attempt in 1 2 3 4 5; do
             now="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
             echo "read back (attempt ${attempt}/5): Latest release is ${now}"
-            test "${now}" = "${tag}" && exit 0
+            if test "${now}" = "${tag}"; then
+              echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             sleep 4
           done
           echo "Latest is ${now}, expected ${tag}"
           exit 1
+
+  kick-pi:
+    name: Kick the Pi's update
+    needs: promote
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.promote.result == 'success' && needs.promote.outputs.version != '' && vars.TOTUM_PI_KICK_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    environment: totum-pi
+    permissions: {}
+    steps:
+      - name: Ask the Pi to check for the new Latest now (the 15-minute timer is the backstop)
+        env:
+          SSH_KEY: ${{ secrets.TOTUM_PI_KICK_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PI_KNOWN_HOSTS }}
+          PI_HOST: ${{ secrets.PI_HOST }}
+          VERSION: ${{ needs.promote.outputs.version }}
+        run: |
+          set -u
+          umask 077
+          if [ -z "${SSH_KEY}" ] || [ -z "${KNOWN_HOSTS}" ] || [ -z "${PI_HOST}" ]; then
+            echo "::warning::Pi not kicked for ${VERSION}: the totum-pi environment lacks TOTUM_PI_KICK_SSH_KEY, PI_KNOWN_HOSTS or PI_HOST; the Pi's 15-minute timer deploys it instead"
+            exit 0
+          fi
+          printf '%s\n' "${SSH_KEY}" > "${RUNNER_TEMP}/kick_key"
+          printf '%s\n' "${KNOWN_HOSTS}" > "${RUNNER_TEMP}/kick_known_hosts"
+          echo "dewidebug kicking the Pi's update for ${VERSION} (run ${GITHUB_RUN_NUMBER}, ${GITHUB_SHA})"
+          ssh -i "${RUNNER_TEMP}/kick_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o UserKnownHostsFile="${RUNNER_TEMP}/kick_known_hosts" -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "pi@${PI_HOST}" "kick ${VERSION}" && code=0 || code=$?
+          case ${code} in
+            0) echo "dewidebug the Pi took the kick for ${VERSION}" ;;
+            2) echo "::warning::the Pi refused 'kick ${VERSION}' (exit 2, its line above says why); its 15-minute timer deploys it instead" ;;
+            3) echo "::warning::the Pi could not start totum-update for ${VERSION} (exit 3, its line above says why); its 15-minute timer deploys it instead" ;;
+            255) echo "::warning::could not reach the Pi over ssh for ${VERSION} (exit 255: connection, host key or key refused); its 15-minute timer deploys it instead" ;;
+            *) echo "::warning::kicking the Pi for ${VERSION} ended with exit ${code}; its 15-minute timer deploys it instead" ;;
+          esac
+          exit 0
