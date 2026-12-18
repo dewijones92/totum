@@ -206,8 +206,10 @@ schema):
 - **A PR can change the gate's script** (the job runs the checked-out PR's copy on `pull_request`). Accepted: only
   Dewi and Claude push branches here, and a change to it is reviewed like any other. So none of the gate's rules,
   the base-commit config read included, is a security boundary; together they are a process guard for a one-owner repo.
-- **Recovery:** if the status is stuck, or a gate run failed on an API error, re-run the failed "Set the AI review
-  status" job (`gh run rerun <id> --failed`), or comment `@coderabbitai review` on the PR again.
+- **Recovery:** if the status is stuck at pending, judge the PR again with `gh workflow run ai-review.yml -f pr=<n>`:
+  an abandoned CodeRabbit run sends no event, so nothing re-runs the gate on its own, and the run that posted pending
+  did not fail, so `gh run rerun --failed` finds nothing. The 30-minute bound applies once the gate runs again. If a
+  gate run failed on an API error, `gh run rerun <id> --failed`. Or comment `@coderabbitai review` on the PR again.
 - `chill` profile, British English, no poem or sequence diagrams; drafts reviewed too, because PRs here open as drafts.
 - Renovate's PRs are skipped by author (`auto_review.ignore_usernames: ["renovate[bot]"]`), which replaced the first
   draft's title keywords (`chore(deps)`, `fix(deps)`) after CodeRabbit's own finding on #70.

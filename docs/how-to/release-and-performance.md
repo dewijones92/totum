@@ -39,9 +39,11 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
     `AI review` from `.github/rulesets/main.json`, runs `tools/ci/apply-ruleset.sh`, merges, then puts it back and runs
     the script again. `bypass_actors` stays empty (ADR 248): a session never does this itself, it asks Dewi. A fork PR
     gets no status and cannot pass until Dewi relaxes the ruleset this way.
-  - **Recovery:** if `AI review` is stuck, or a gate run failed on an API error, re-run the failed "Set the AI review
-    status" job (`gh run rerun <id> --failed`), or comment `@coderabbitai review` on the PR again. A CodeRabbit run left
-    unfinished for over 30 minutes no longer holds the status at pending.
+  - **Recovery:** if `AI review` is stuck at pending, judge the PR again with `gh workflow run ai-review.yml -f pr=<n>`
+    (nothing re-runs the gate on its own when a CodeRabbit run is abandoned, and the run that posted pending did not
+    fail, so `--failed` finds nothing to re-run); once it runs, a CodeRabbit run left unfinished for over 30 minutes no
+    longer counts. If a gate run failed on an API error, `gh run rerun <id> --failed`. Or comment
+    `@coderabbitai review` on the PR again.
 
   The procedure:
   1. A branch per feature; commit; preflight, detekt and the changed tests as before; push the branch.
