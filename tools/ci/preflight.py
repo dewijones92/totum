@@ -39,7 +39,8 @@ Checks, cheapest first:
     `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a part. Every job in the
     workflow, whatever it is called, that can reach the Pi's kick key (it names `environment: totum-pi`, has an
     environment that is an expression, mentions `TOTUM_PI_KICK_SSH_KEY` in any case, uses `toJSON(secrets)` or a bare
-    `${{ secrets }}`, passes `secrets: inherit`, calls a workflow with `uses:`, or mentions `totum-pi` in any case)
+    `${{ secrets }}`, passes `secrets: inherit`, calls a workflow with `uses:`, or mentions `totum-pi` as a word, in
+    any case, so `totum-pixel` is not a mention)
     must run after promote, and it and any other job after promote that names an environment must also and in
     `vars.TOTUM_PI_KICK_ENABLED == 'true'` (and `needs.<promote>.outputs.version != ''` when it needs promote
     directly), set `permissions: {}` and run in `environment: totum-pi`. This is a tripwire, not the control (the
@@ -528,7 +529,7 @@ def jobs_after(jobs: dict, root: str) -> set[str]:
 KICK_SECRET_MENTION = re.compile(re.escape(KICK_SECRET), re.IGNORECASE)
 ALL_SECRETS_MENTION = re.compile(r"tojson\s*\(\s*secrets\s*\)", re.IGNORECASE)
 BARE_SECRETS = re.compile(r"\$\{\{\s*secrets\s*\}\}", re.IGNORECASE)
-KICK_ENVIRONMENT_MENTION = re.compile(re.escape(KICK_ENVIRONMENT), re.IGNORECASE)
+KICK_ENVIRONMENT_MENTION = re.compile(rf"\b{re.escape(KICK_ENVIRONMENT)}\b", re.IGNORECASE)
 
 
 def environment_name(job: dict) -> object:

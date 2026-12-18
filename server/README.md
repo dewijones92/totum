@@ -146,6 +146,8 @@ as well, the check came before the build that mattered; report it rather than re
 the timer: `sudo systemctl disable --now totum-update.timer`. To resume, enable it again by its full path, since `disable`
 can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping
 `totum-fetch`, or its container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
+CI's kick (below) starts `totum-update.service` directly, timer or no timer, so a hold also turns the kick off, from the
+laptop: `gh variable set TOTUM_PI_KICK_ENABLED --body false` (`--body true` to resume).
 
 **Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
 every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
@@ -260,7 +262,7 @@ with the enable variable, `permissions: {}` and `environment: totum-pi`), so a m
 follows nothing: it does not evaluate an environment given by an expression, expand a matrix, work out a secret name
 computed in an expression, open a called workflow, or read any workflow file but `ci.yml`. What it can see but not
 follow counts as reaching the key: an `environment` containing `${{`, a job with `uses:`, a bare `${{ secrets }}`, and any
-job that mentions `totum-pi` in any case. A computed secret name in a job with none of those, a matrix feeding anything
+job that mentions `totum-pi` as a word, in any case (`totum-pixel` is not a mention). A computed secret name in a job with none of those, a matrix feeding anything
 but the environment, and other workflow files are not seen at all, so never weaken the branch policy on the strength of
 preflight passing.
 

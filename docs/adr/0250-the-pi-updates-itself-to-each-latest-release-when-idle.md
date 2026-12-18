@@ -346,7 +346,8 @@ Options weighed with Dewi:
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
   disable --now totum-update.timer`, and `sudo systemctl enable --now` with the timer's full path to resume. Stopping
-  `totum-fetch` does not stop the timer.
+  `totum-fetch` does not stop the timer. Since the amendment below, CI's kick starts the service whatever the timer's
+  state, so the hold also sets `TOTUM_PI_KICK_ENABLED` to `false` until it ends.
 - **No recovery of its own when `totum-fetch` is down.** The idle guard reads `/targets` first, so a container that is down
   stops every deploy at exit 7, and a down `/health` fails the updater with 12 after its grace. `server/README.md` gives
   the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
@@ -449,7 +450,8 @@ call.
   as reaching the key, so each must run after promote and meet the kick rules: an `environment` whose value contains
   `${{` (short or long form, so a matrix or a variable feeding the environment is caught there), a job with `uses:` (a
   called workflow; such a job cannot name an environment, so after promote it always fails the rules), a bare
-  `${{ secrets }}` (any spacing or case), and any job whose text mentions `totum-pi` in any case. What it still does not
+  `${{ secrets }}` (any spacing or case), and any job whose text mentions `totum-pi` in any case (as a word since the
+  tenth round, so `totum-pixel` and `totum-pip` are not mentions, while `totum-pi-kick` is). What it still does not
   see: a computed secret name in a job with none of those, a matrix that feeds anything but the environment, and other
   workflow files. Those are left to the branch policy. A job after promote that names some other environment is held to
   the kick rules as before; a test now pins that (the orchestrator's item).

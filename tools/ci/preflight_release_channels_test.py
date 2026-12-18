@@ -362,6 +362,7 @@ class ReleaseChannelsTest(unittest.TestCase):
             ("secrets-bare", {**base, "env": {"k": "${{ secrets }}"}}, "it uses ${{ secrets }}"),
             ("secrets-bare, tight and upper case", {**base, "env": {"k": "${{SECRETS}}"}}, "it uses ${{ secrets }}"),
             ("totum-pi in a step", {"steps": [{"run": "echo deploy through TOTUM-PI"}]}, "it mentions totum-pi"),
+            ("totum-pi-kick in a step", {"steps": [{"run": "echo totum-pi-kick"}]}, "it mentions totum-pi"),
             ("plain-env", {**base, "environment": "totum-pi"}, "it names environment: totum-pi"),
         ):
             with self.subTest(probe=probe):
@@ -374,6 +375,15 @@ class ReleaseChannelsTest(unittest.TestCase):
                         for p in problems),
                     problems,
                 )
+
+    def test_a_longer_name_that_starts_with_totum_pi_is_not_a_mention(self):
+        for word in ("totum-pixel", "TOTUM-PIP", "totum-pi2", "totum-pi_x"):
+            with self.subTest(word=word):
+                def change(jobs):
+                    jobs["grab"] = {"runs-on": "ubuntu-24.04", "steps": [{"run": f"echo {word}"}]}
+                    jobs["promote"]["needs"] = list(jobs["promote"]["needs"]) + ["grab"]
+                problems = mutated(change)
+                self.assertFalse(any("grab can reach the Pi's kick key" in p for p in problems), problems)
 
     def test_a_job_after_promote_that_preflight_cannot_follow_is_held_to_the_kick_rules(self):
         for probe, job in (

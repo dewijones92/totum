@@ -1,4 +1,5 @@
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -11,8 +12,9 @@ NOT_STARTED = 3
 
 
 class Rig:
-    def __init__(self, state="inactive", start_exit=0, start_says=""):
+    def __init__(self, test, state="inactive", start_exit=0, start_says=""):
         self.dir = Path(tempfile.mkdtemp(prefix="kick-update-"))
+        test.addCleanup(shutil.rmtree, self.dir, True)
         self.calls = self.dir / "calls.txt"
         self.journal = self.dir / "journal.txt"
         self.fake(
@@ -53,7 +55,7 @@ class Rig:
 class KickUpdateTest(unittest.TestCase):
 
     def test_a_valid_kick_starts_the_unit_without_waiting_through_sudo_that_cannot_prompt(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, calls, journal = rig.run("kick 0.1.1130")
 
@@ -65,7 +67,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("request: 'kick 0.1.1130'", journal)
 
     def test_with_no_overrides_it_runs_sudo_n_systemctl_and_logger_by_their_plain_names(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, calls, journal = rig.run(
             "kick 0.1.1130",
@@ -85,7 +87,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("logger -t totum-kick -- started totum-update.service for 0.1.1130", journal)
 
     def test_an_already_running_unit_is_started_again_as_a_no_op_and_says_so(self):
-        rig = Rig(state="activating")
+        rig = Rig(self, state="activating")
 
         done, calls, _ = rig.run("kick 0.1.1130")
 
@@ -95,7 +97,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("the timer's next run deploys it", done.stdout)
 
     def test_the_unit_name_can_be_overridden(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, calls, _ = rig.run("kick 0.1.5", TOTUM_KICK_UNIT="other.service")
 
@@ -122,7 +124,7 @@ class KickUpdateTest(unittest.TestCase):
         }
         for label, request in requests.items():
             with self.subTest(label):
-                rig = Rig()
+                rig = Rig(self)
 
                 done, calls, journal = rig.run(request)
 
@@ -133,7 +135,7 @@ class KickUpdateTest(unittest.TestCase):
                 self.assertIn("Nothing was started", journal)
 
     def test_no_ssh_command_at_all_is_refused(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, calls, _ = rig.run(None)
 
@@ -142,7 +144,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("refused: no command was given", done.stdout)
 
     def test_a_refused_request_is_logged_on_one_line_however_it_was_split(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, _, journal = rig.run("kick 0.1.1\nreboot")
 
@@ -151,7 +153,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertNotIn("\nreboot", journal)
 
     def test_sudo_failing_exits_non_zero_with_its_reason(self):
-        rig = Rig(start_exit=1, start_says="sudo: a password is required")
+        rig = Rig(self, start_exit=1, start_says="sudo: a password is required")
 
         done, calls, journal = rig.run("kick 0.1.1130")
 
@@ -164,7 +166,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertNotIn("started totum-update.service", done.stdout)
 
     def test_a_missing_sudo_exits_non_zero_with_its_reason(self):
-        rig = Rig()
+        rig = Rig(self)
 
         done, _, _ = rig.run("kick 0.1.1130", TOTUM_SUDO=str(rig.dir / "no-such-sudo"))
 
@@ -172,7 +174,7 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("could not start totum-update.service for 0.1.1130 (exit 127", done.stdout)
 
     def test_a_journal_that_refuses_a_line_does_not_stop_the_kick(self):
-        rig = Rig()
+        rig = Rig(self)
         rig.fake("logger", "exit 1\n")
 
         done, calls, _ = rig.run("kick 0.1.1130")
