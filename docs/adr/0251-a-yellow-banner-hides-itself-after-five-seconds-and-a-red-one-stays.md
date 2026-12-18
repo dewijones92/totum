@@ -21,7 +21,9 @@ updated: 2026-12-18
   5, which banners, and that the look does not change are his. The orchestrator's calls on review: keying on which
   problems a banner shows rather than its words, a problem going away never bringing a hidden banner back, counting the
   5 s only while the banners are on screen, handing the status-bar padding over only once an exit has finished, counting
-  a restart apart from a first show, and removing `Politeness.bannerUp()`. Counting the app being in the background as
+  a restart apart from a first show, and removing `Politeness.bannerUp()`; then, on a further review, writing the
+  background cover from a lifecycle observer rather than recomposition, and timing the countdown with a monotonic clock.
+  Counting the app being in the background as
   covered, beside the full player, the Shorts reel and a page over the shell, is the builder's call (the same unseen 5 s
   in another form); so is every other shape below.
   The ADR number is 251 because 250 is held by an unmerged branch (`feat/pi-updates-itself`).
@@ -62,17 +64,33 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
   countdown pauses while covered and resumes with what was left; a banner that appears while covered is "not yet seen"
   and its 5 s start when it is first on screen. A banner can still hide while covered when its 5 s end at the moment it is
   covered.
-- **Two effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken) {
+- **The cover is one `StateFlow` with two writers.** The player, reel or page part changes through composition while the
+  app is visible, so a `SideEffect` writes it after each recomposition. The background part is written by a
+  `LifecycleEventObserver` (`followLifecycle`, added in a `DisposableEffect`) on each lifecycle event, **not** through
+  recomposition: the window's recomposer pauses once the app stops (ADR 61: frame-bound work stops in the background),
+  while the countdown's `withTimeoutOrNull` is not frame-bound, so a background state read through recomposition (the
+  first cut on review) would never have been written and the banner would have hidden unseen. Both writers go through
+  one function, `bannerCoverOf(shellCovered, lifecycleState)`: covered by the shell wins, then the background, else not
+  covered.
+- **Three effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken) {
   banners.watch(tag, content, cover) }`, which logs the appearance, waits with `withTimeoutOrNull` for the time left or
-  for a cover (whichever comes first), then hides; and `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
-  }`, which only records and logs new words for the same problems and starts no timer. `cover` is a `StateFlow` the
-  banner updates from a `SideEffect`, so covering pauses the countdown without restarting the effect. A different set of
-  problems restarts the first effect (the old wait is cancelled); new words restart only the second. Nothing runs while a
-  banner is hidden or red. (The YouTube banner already had a 15 s loop that re-reads the clock to expire its own back-off,
-  now in `politeBannerContent`; that is unchanged.)
-- **Log times come from the existing log-time formatter.** `BannerVisibility` takes `formatTime` in its constructor,
-  defaulting to `Breadcrumbs.formatTime` (`:lib:common`, `HH:mm:ss.SSS`, the one the crash report and the Diagnostics screen
-  print log lines with), so a test can pin it; there is no second formatter.
+  for a cover (whichever comes first), then hides; `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
+  }`, which only records and logs new words for the same problems and starts no timer; and the exit watcher, a
+  `snapshotFlow` over the banner's `MutableTransitionState` that calls `exitFinished` once an exit is idle. Covering
+  pauses the countdown without restarting the first effect. A different set of problems restarts the first effect (the
+  old wait is cancelled); new words restart only the second. **What runs while a banner is hidden or red:** the first
+  effect has returned (a hidden banner's wait ended; a red one never starts one); the exit watcher stays suspended in
+  its collector and wakes only when the transition changes (twice per exit or re-show); the rewording effect runs once
+  per new content, records it and returns; and the cover's `SideEffect` (once per recomposition of the banner) and its
+  lifecycle observer (once per lifecycle event) each write one value. No timer, no frame callback, nothing per playback
+  tick. (The YouTube banner already had a 15 s loop that re-reads the clock to expire its own back-off, now in
+  `politeBannerContent`; that is unchanged.)
+- **Two clocks, one for each job.** The countdown measures time on screen with a monotonic clock (`elapsedClock`,
+  defaulting to `SystemClock.elapsedRealtime`), so the wall clock jumping forward (a time-zone or network time change)
+  does not hide a banner early. The wall clock (`wallClock`, `System.currentTimeMillis`) only stamps the times in log
+  lines and the `banner.<tag>` state, through the existing log-time formatter: `BannerVisibility` takes `formatTime` in
+  its constructor, defaulting to `Breadcrumbs.formatTime` (`:lib:common`, `HH:mm:ss.SSS`, the one the crash report and
+  the Diagnostics screen print log lines with), so a test can pin it; there is no second formatter.
 - **The status-bar padding follows what holds the top.** `ShellBanners` builds each banner's `BannerContent` once
   (`politeBannerContent`, `downloadRoomBannerContent`, `homeProblemsBannerContent`) and hands it to `StatusBanner` and to
   `banners.holdsTheTop(tag, content)`; the three wrapper composables are gone, since each only named a tag. A banner holds
@@ -183,13 +201,20 @@ lines can still say whether a banner was showing or had hidden.
   closed, however long after. If the back-off has ended by then, the banner has gone and nothing shows.
 - **The shell below re-lays-out while a banner shrinks.** The banners are the `Scaffold` top bar, so its height, and the tab's
   content padding, change on each frame of the 5 s hide's exit. One short transition, not a loop, not measured.
+- **A hidden banner showing again can still jump once.** The padding handover waits for an exit, not for an enter: when
+  a hidden banner above another shows again (a new problem), it holds the top at once, so the banner below drops its
+  status-bar padding in that frame while the re-shown one is still expanding. Rare (it needs a lower banner up while the
+  upper one is hidden, then a new problem in the upper one) and one jump, not a loop; left as a known consequence, not
+  fixed.
 - A test that waits on a yellow banner for longer than 5 s now finds it gone: there was none.
-- Tests: `:app` `BannerVisibilityTest` (JVM, 26, virtual time with an injected clock: the five seconds not a moment
+- Tests: `:app` `BannerVisibilityTest` (JVM, 29, virtual time with injected clocks: the five seconds not a moment
   sooner; a broken banner never hidden; a warning appearing while covered is not yet seen and starts its 5 s when on
-  screen; covering pauses and uncovering resumes with what was left; the app in the background pauses too; the same
-  problems stay hidden and start no timer; a number changing inside a problem after it hid keeps it hidden; the same
-  problem watched again in new words stays hidden; a problem going away after it hid keeps it hidden, and so does its
-  coming back, while a key outside the set that hid shows it; a problem going away while up restarts the 5 s; a rewording
+  screen; covering pauses and uncovering resumes with what was left; the app in the background pauses too; the app's
+  lifecycle stopping writes `BACKGROUND` through `followLifecycle` with nothing composed, pausing the countdown until it
+  starts again; a player over the shell outranks the background, and a removed observer writes nothing; the wall clock
+  jumping an hour forward does not eat into the 5 s; the same problems stay hidden and start no timer; a number
+  changing inside a problem after it hid keeps it hidden; the same problem watched again in new words stays hidden; a
+  problem going away after it hid keeps it hidden, and so does its coming back, while a key outside the set that hid shows it; a problem going away while up restarts the 5 s; a rewording
   while up keeps the first 5 s; a new key returns; a rewording for a different problem changes nothing; the home identity
   is its keys, red is the broken flag; gone and back; red and back; banners independent; a polite kind change returns;
   holding the top until the exit finishes; no content; a cancelled wait hides nothing; a restart counted apart from a
@@ -204,5 +229,9 @@ lines can still say whether a banner was showing or had hidden.
   `ShellBanners`; the padding moving to the downloads banner; a reworded hidden YouTube banner leaving it there).
   `DownloadRoomBannerTest` follows the new signature. The orchestrator ran the round before this one green (19 JVM, 14
   instrumented on the emulator), but none was seen red against the code it changes: they were written without running
-  them, and no run against the old code was made. Not covered: `PlayOnRow` taking the padding (it needs a Pi target,
-  absent from the fake container) and the look of the animation.
+  them, and no run against the old code was made. The lifecycle test proves the observer writes the background with no
+  composition at all, which the `SideEffect`-only first cut could not do (it had nothing outside composition to call);
+  it does not prove that the real window recomposer pauses on a phone, nor drive a real activity to `CREATED`. No
+  instrumented test was added for it: whether the Compose test rule's recomposer pauses on stop as the window's does
+  was not checked, and if it does not, such a test would pass with the first cut too. Not covered: `PlayOnRow` taking
+  the padding (it needs a Pi target, absent from the fake container) and the look of the animation.

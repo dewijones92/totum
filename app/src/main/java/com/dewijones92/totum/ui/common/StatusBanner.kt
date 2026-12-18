@@ -18,18 +18,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -92,13 +92,13 @@ fun StatusBanner(
 @Composable
 private fun rememberBannerCover(): StateFlow<BannerCover> {
     val shellCovered = LocalAnimationsHidden.current
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val now = when {
-        shellCovered -> BannerCover.SHELL
-        !lifecycle.isAtLeast(Lifecycle.State.STARTED) -> BannerCover.BACKGROUND
-        else -> BannerCover.NONE
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val shell by rememberUpdatedState(shellCovered)
+    val cover = remember { MutableStateFlow(bannerCoverOf(shellCovered, lifecycle.currentState)) }
+    SideEffect { cover.value = bannerCoverOf(shellCovered, lifecycle.currentState) }
+    DisposableEffect(lifecycle, cover) {
+        val stop = cover.followLifecycle(lifecycle) { shell }
+        onDispose { stop() }
     }
-    val cover = remember { MutableStateFlow(now) }
-    SideEffect { cover.value = now }
     return cover
 }

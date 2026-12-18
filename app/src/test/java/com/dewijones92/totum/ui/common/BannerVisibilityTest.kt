@@ -1,5 +1,8 @@
 package com.dewijones92.totum.ui.common
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
@@ -21,8 +24,19 @@ class BannerVisibilityTest {
 
     private val said = mutableListOf<String>()
     private var nowMs = 0L
-    private val banners = BannerVisibility(clock = { nowMs }, log = { said += it }, formatTime = { "at-$it-ms" })
+    private var wallJumpMs = 0L
+    private val banners = BannerVisibility(
+        wallClock = { nowMs + wallJumpMs },
+        elapsedClock = { nowMs },
+        log = { said += it },
+        formatTime = { "at-$it-ms" },
+    )
     private val cover = MutableStateFlow(BannerCover.NONE)
+
+    private class TestApp : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle: Lifecycle get() = registry
+    }
 
     private val title = "🏠 Home server"
     private fun piVersion(apart: Int) = HomeProblem(
@@ -135,6 +149,69 @@ class BannerVisibilityTest {
         assertTrue(banners.isUp("home", warning))
         covered(BannerCover.NONE)
         pass(4_000)
+        assertTrue(banners.isHidden("home", warning))
+    }
+
+    @Test
+    fun `the app stopping says background with no recomposition, pausing the countdown until it starts`() = runTest {
+        val app = TestApp().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val stop = cover.followLifecycle(app.lifecycle) { false }
+        assertEquals(BannerCover.NONE, cover.value)
+        watching("lifecycle", warning)
+        pass(1_000)
+
+        app.registry.currentState = Lifecycle.State.CREATED
+        runCurrent()
+        assertEquals("ON_STOP alone, nothing composed, says background", BannerCover.BACKGROUND, cover.value)
+        assertTrue(said.last().contains("countdown paused: covered, 4000 ms of its 5 s left"))
+        assertTrue(said.last().contains("covered=app-in-background"))
+        pass(10 * WARNING_BANNER_VISIBLE_MS)
+        assertTrue("50 s in the background: still up", banners.isUp("lifecycle", warning))
+
+        app.registry.currentState = Lifecycle.State.STARTED
+        runCurrent()
+        assertEquals(BannerCover.NONE, cover.value)
+        assertTrue(said.last().contains("countdown resumes: on screen again, 4000 ms of its 5 s left"))
+        pass(3_999)
+        assertTrue(banners.isUp("lifecycle", warning))
+        pass(1)
+        assertTrue(banners.isHidden("lifecycle", warning))
+        stop()
+    }
+
+    @Test
+    fun `a player or page over the shell outranks the background, and a stopped follower writes nothing`() {
+        val app = TestApp()
+        var shell = true
+        val stop = cover.followLifecycle(app.lifecycle) { shell }
+
+        app.registry.currentState = Lifecycle.State.RESUMED
+        assertEquals(BannerCover.SHELL, cover.value)
+        app.registry.currentState = Lifecycle.State.CREATED
+        assertEquals("covered by the player and in the background", BannerCover.SHELL, cover.value)
+
+        shell = false
+        stop()
+        app.registry.currentState = Lifecycle.State.RESUMED
+        assertEquals("no longer following: the lifecycle writes nothing", BannerCover.SHELL, cover.value)
+        assertEquals(BannerCover.BACKGROUND, bannerCoverOf(shellCovered = false, Lifecycle.State.CREATED))
+        assertEquals(BannerCover.NONE, bannerCoverOf(shellCovered = false, Lifecycle.State.STARTED))
+    }
+
+    @Test
+    fun `the wall clock jumping forward does not eat into the five seconds on screen`() = runTest {
+        watching("home", warning)
+        pass(1_000)
+
+        wallJumpMs = 60 * 60 * 1_000L
+        covered(BannerCover.SHELL)
+
+        assertTrue(said.last().contains("countdown paused: covered, 4000 ms of its 5 s left"))
+        assertTrue("an hour's jump on the wall clock hid nothing", banners.isUp("home", warning))
+        covered(BannerCover.NONE)
+        pass(3_999)
+        assertTrue(banners.isUp("home", warning))
+        pass(1)
         assertTrue(banners.isHidden("home", warning))
     }
 

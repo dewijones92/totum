@@ -252,7 +252,7 @@ class WarningBannersHideAfterFiveSecondsTest {
     @Test
     fun coveringTheShellPausesTheFiveSecondsAndUncoveringResumesThem() {
         val covered = mutableStateOf(false)
-        val banners = BannerVisibility(clock = { composeTestRule.mainClock.currentTime })
+        val banners = BannerVisibility(elapsedClock = { composeTestRule.mainClock.currentTime })
         showShellBanners(slowedDownContainer(), covered, banners)
         pass(2_000)
 

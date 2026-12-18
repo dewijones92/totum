@@ -1,8 +1,11 @@
 package com.dewijones92.totum.ui.common
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
@@ -46,7 +49,8 @@ enum class BannerAppearance(val hides: Boolean) {
 }
 
 class BannerVisibility(
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
     private val log: (String) -> Unit = { Diag.log(LOG_TAG, it) },
     private val formatTime: (Long) -> String = Breadcrumbs::formatTime,
 ) {
@@ -85,7 +89,7 @@ class BannerVisibility(
             leaving.remove(tag)
             rewordings.remove(tag)
         }
-        val time = formatTime(clock())
+        val time = formatTime(wallClock())
         val reason = reasonFor(appearance, before, content.identity, hidden[tag])
         say(tag, content, reason, stateFor(appearance, time, cover), cover)
         countAppearance(appearance)
@@ -99,7 +103,7 @@ class BannerVisibility(
         val count = (rewordings[tag] ?: 0) + 1
         rewordings[tag] = count
         Vitals.add("banner.rewordings")
-        val now = formatTime(clock())
+        val now = formatTime(wallClock())
         val (reason, state) = when {
             content.broken ->
                 "same problem, new wording (rewording $count), stays up: broken" to
@@ -120,7 +124,7 @@ class BannerVisibility(
         if (content.broken) return
         hidden[tag] = content.identity
         leaving[tag] = true
-        val time = formatTime(clock())
+        val time = formatTime(wallClock())
         val state = "hidden at $time after $SECONDS s on screen, still up"
         say(tag, now, "hidden after $SECONDS s on screen", state, cover)
         Vitals.add("banner.warningsHiddenAfterTimeout")
@@ -132,7 +136,7 @@ class BannerVisibility(
         leaving.remove(tag)
         val wasHidden = hidden.remove(tag) != null
         val how = if (wasHidden) "its problem ended, after it had hidden" else "its problem ended while it showed"
-        say(tag, content, "gone: $how", "not up, ended at ${formatTime(clock())} ($how)")
+        say(tag, content, "gone: $how", "not up, ended at ${formatTime(wallClock())} ($how)")
     }
 
     suspend fun watch(tag: String, content: BannerContent?, cover: StateFlow<BannerCover> = NEVER_COVERED) {
@@ -152,7 +156,7 @@ class BannerVisibility(
         while (left > 0) {
             if (cover.value != BannerCover.NONE) {
                 cover.first { it == BannerCover.NONE }
-                val time = formatTime(clock())
+                val time = formatTime(wallClock())
                 val (reason, state) = if (seen) {
                     "countdown resumes: on screen again, $left ms of its $SECONDS s left" to
                         "shown, on screen again since $time, hides in $left ms"
@@ -162,11 +166,11 @@ class BannerVisibility(
                 say(tag, lastSeen[tag] ?: content, reason, state, BannerCover.NONE)
                 seen = true
             }
-            val started = clock()
+            val started = elapsedClock()
             val coveredBy = withTimeoutOrNull(left) { cover.first { it != BannerCover.NONE } } ?: return
-            left -= (clock() - started).coerceAtLeast(0)
+            left -= (elapsedClock() - started).coerceAtLeast(0)
             if (left > 0) {
-                val time = formatTime(clock())
+                val time = formatTime(wallClock())
                 say(
                     tag,
                     lastSeen[tag] ?: content,
@@ -243,6 +247,18 @@ private fun facts(content: BannerContent, cover: BannerCover?): String =
 
 private fun BannerContent?.isSameProblemAs(other: BannerContent): Boolean =
     this != null && identity == other.identity && broken == other.broken
+
+fun bannerCoverOf(shellCovered: Boolean, app: Lifecycle.State): BannerCover = when {
+    shellCovered -> BannerCover.SHELL
+    !app.isAtLeast(Lifecycle.State.STARTED) -> BannerCover.BACKGROUND
+    else -> BannerCover.NONE
+}
+
+fun MutableStateFlow<BannerCover>.followLifecycle(lifecycle: Lifecycle, shellCovered: () -> Boolean): () -> Unit {
+    val observer = LifecycleEventObserver { _, event -> value = bannerCoverOf(shellCovered(), event.targetState) }
+    lifecycle.addObserver(observer)
+    return { lifecycle.removeObserver(observer) }
+}
 
 @Composable
 fun rememberBannerVisibility(): BannerVisibility = remember { BannerVisibility() }
