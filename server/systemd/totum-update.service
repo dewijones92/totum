@@ -1,8 +1,8 @@
 [Unit]
 Description=Update totum-fetch to the newest Latest release once nothing plays
 Documentation=https://github.com/dewijones92/totum/tree/main/server
-After=network-online.target docker.service
-Wants=network-online.target
+After=network-online.target docker.service time-sync.target
+Wants=network-online.target time-sync.target
 
 [Service]
 Type=oneshot

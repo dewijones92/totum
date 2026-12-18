@@ -167,8 +167,11 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Every deploy, by hand or
   from the timer, holds one lock, deploys only from a clean clone on `main` with nothing unpushed, and the timer's checks
   the Pi is still older after the wait and before it pulls. A fault that only looks passing fails the unit after 6 hours
-  without a successful check (a busy Pi counts as one), a build that never reports its release on `/health` within 5
-  minutes fails it at once, and `/health` unreachable fails it after 30 minutes. Not yet installed or run on the Pi. A route the Pi did not know is held in
+  without a successful check (a busy Pi counts as one, but busy on every run for 48 hours with no deploy fails it), a build
+  that never reports its release on `/health` within 5 minutes fails it at once, and `/health` unreachable fails it about 30
+  to 60 minutes after the container dies, given the 15-minute timer and its random delay (cleared only by answers on two
+  runs in a row, so a container that keeps falling over is not hidden). `systemctl --failed` shows only the latest run; the
+  journal keeps them all. Not yet installed or run on the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run

@@ -4,6 +4,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.calls = self.dir / "calls.txt"
         self.fds = self.dir / "fds.txt"
         self.lock = self.dir / "deploy.lock"
+        self.down = self.dir / "totum-update-health-down"
         self.answers = self.dir / "answers"
         self.answers.mkdir()
         self.fake("curl", self.curl_body())
@@ -148,6 +150,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_PYTHON": str(self.dir / "python"),
             "TOTUM_FLOCK": str(self.dir / "flock"),
             "TOTUM_DEPLOY_LOCK": str(self.lock),
+            "TOTUM_UPDATE_STATE": str(self.dir / "last-ok"),
             "TOTUM_POLL_SECONDS": "60",
             "TOTUM_MAX_WAIT_MINUTES": "5",
             **extra,
@@ -334,6 +337,41 @@ class DeployWhenIdleTest(unittest.TestCase):
         repo = os.path.normpath(os.path.abspath(SCRIPT.parent.parent.parent))
         self.assertIn(f"lock={repo}/.git/totum-deploy.lock", done.stdout)
 
+    def test_the_health_down_record_is_the_updaters_by_default(self):
+        self.quiet()
+
+        done, calls = self.run_script("--check", TOTUM_UPDATE_STATE=None)
+
+        repo = os.path.normpath(os.path.abspath(SCRIPT.parent.parent.parent))
+        self.assertIn(f"health-down={repo}/.git/totum-update-health-down", done.stdout)
+
+    def test_the_health_wait_defaults_to_5_minutes_polled_every_10_seconds(self):
+        self.quiet()
+
+        done, calls = self.run_script("--check")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("healthy-within=5min healthy-poll=10s", done.stdout)
+
+    def test_a_numeric_setting_that_is_not_a_whole_number_stops_before_anything(self):
+        settings = (
+            ("TOTUM_HEALTHY_MINUTES", "five", "not a whole number"),
+            ("TOTUM_HEALTHY_POLL_SECONDS", "0", "below its least useful value of 1"),
+            ("TOTUM_POLL_SECONDS", "0", "below its least useful value of 1"),
+            ("TOTUM_QUIET_MINUTES", "010", "not a whole number"),
+            ("TOTUM_MAX_WAIT_MINUTES", "1h", "not a whole number"),
+        )
+        for name, value, said in settings:
+            with self.subTest(name=name, value=value):
+                self.quiet()
+
+                done, calls = self.run_script("0.1.912", **{name: value})
+
+                self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+                self.assertIn(name, done.stdout)
+                self.assertIn(said, done.stdout)
+                self.assertEqual([], calls)
+
     def test_a_deploy_by_hand_takes_the_deploy_lock(self):
         self.quiet()
 
@@ -404,12 +442,13 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.sequence("targets", [PLAYING, IDLE])
         self.sequence("logs", [""])
         self.sequence("health", [health("0.1.1")])
+        self.sequence("built", ["FAIL", health("0.1.912")])
 
         done, calls = self.run_script("0.1.912", TOTUM_ONLY_IF_PI_OLDER="1")
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(self.deployed(calls))
-        children = ("curl health", "curl targets", "curl health-built", "sleep 60", "python", PULL)
+        children = ("curl health", "curl targets", "curl health-built", "sleep 60", "sleep 10", "python", PULL)
         for child in (*children, "docker compose up -d --build"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
@@ -638,6 +677,39 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("deployed but not healthy: totum-fetch was rebuilt on 0.1.912, but after 60s", done.stdout)
         self.assertIn("cannot be read (curl: (7) Failed to connect)", done.stdout)
 
+    def test_a_rebuilt_container_that_never_answers_starts_the_updaters_health_grace(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"recorded http://127.0.0.1:8772/health as first seen down now in {self.down}", done.stdout)
+        self.assertLess(time.time() - int(self.down.read_text().strip()), 60)
+
+    def test_an_earlier_down_record_is_kept_so_the_grace_keeps_counting(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+        first_seen = "%d answered" % (time.time() - 600)
+        self.down.write_text(first_seen + "\n")
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(first_seen, self.down.read_text().strip())
+        self.assertIn("already records http://127.0.0.1:8772/health as down; left as it is", done.stdout)
+
+    def test_a_down_record_that_cannot_be_written_is_said_and_still_exits_11(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+        down = self.dir / "no-such-folder" / "down"
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", TOTUM_HEALTH_DOWN_STATE=str(down))
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"could not write {down}", done.stdout)
+        self.assertIn("is not recorded; update-to-latest.sh's grace will count from its next run", done.stdout)
+
     def test_a_rebuilt_container_reporting_another_release_is_deployed_but_not_healthy(self):
         self.quiet()
         self.sequence("built", [health("0.1.911")])
@@ -646,6 +718,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(11, done.returncode, done.stdout + done.stderr)
         self.assertIn("reports '0.1.911'", done.stdout)
+        self.assertFalse(self.down.exists(), "a container that answers is not down")
 
     def test_a_rebuilt_container_answering_an_http_error_is_not_healthy_whatever_its_body_says(self):
         self.quiet()

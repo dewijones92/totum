@@ -109,7 +109,13 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
   release (a newer one was deployed by hand while it waited), it deploys nothing, leaves the clone as it was and says so;
 - runs `git pull` (exit 9 if it fails) and `docker compose up -d --build` (exit 8 if it fails, whatever compose said);
 - then polls `/health` every 10 seconds for up to 5 minutes (`TOTUM_HEALTHY_POLL_SECONDS`, `TOTUM_HEALTHY_MINUTES`) until the
-  container reports the release it was built on; if it never does, it exits 11, "deployed but not healthy".
+  container reports the release it was built on; if it never does, it exits 11, "deployed but not healthy", and when
+  `/health` could not be read at all it writes the time to `.git/totum-update-health-down` (unless a time is there already),
+  so the updater's 30-minute grace below counts from the failed deploy.
+
+Its numeric settings (`TOTUM_QUIET_MINUTES`, `TOTUM_POLL_SECONDS`, `TOTUM_MAX_WAIT_MINUTES`, `TOTUM_HEALTHY_MINUTES`,
+`TOTUM_HEALTHY_POLL_SECONDS`) must be whole numbers, the two poll intervals at least 1; anything else exits 2 before it does
+anything. The updater's (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`, `TOTUM_BUSY_LIMIT_HOURS`) likewise.
 
 Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once:
 
@@ -121,10 +127,14 @@ journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
 
+`systemctl --failed` shows only the latest run: a run that passes clears it, so a fault that comes and goes can be gone from
+there by the time you look. The journal keeps every run.
+
 The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: a release that is not a release
 number, `/health` answering something that is not JSON or a 404, GitHub answering a 403 or 404, no `curl`, Latest not saying
 prerelease false and draft false, a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
-(sudo wanting a password, say), a failed build, or a build that never reported its release on `/health` (11). It also fails at
+(sudo wanting a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is
+not a whole number (2). It also fails at
 once (exit 13) when it cannot write its own records. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
 5xx from GitHub; GitHub answering something that is not JSON; a failed fetch or pull; another deploy holding the lock) exits 0,
 **unless the last successful check (up to date, the Pi ahead, deployed, or the Pi busy, since it answered) is 6 hours old or
@@ -133,8 +143,16 @@ more**: then it exits 10 and the unit shows `failed`. The time of that check is 
 keeps failing for another reason (permissions on the clone, a full disk, auth, a rewritten `origin/main`) shows only through
 that 6-hour rule, so read the pull's own words in the journal. **`/health` unreachable has a shorter grace**: it passes for 30
 minutes from when it was first seen down (`TOTUM_HEALTH_GRACE_MINUTES`; the time is in
-`/home/pi/code/totum/.git/totum-update-health-down`, cleared by any answer), then the run exits 12, so a `totum-fetch` left down
-shows within about half an hour. A record dated in the future, or not a time at all, is said and reset to now.
+`/home/pi/code/totum/.git/totum-update-health-down`), then the run exits 12. Runs come every 15 minutes plus a random delay of
+up to 4, so a `totum-fetch` that dies shows as failed **about 30 to 60 minutes after it dies**, given the 15-minute timer and
+its random delay (sooner when it died in a failed deploy, which starts the grace itself). The record is cleared only when
+`/health` answers on **two runs in a row**: the first answer marks it "answered" (and that run records no successful check),
+and if `/health` is down again on the next run the grace still counts from the first time, so a container that keeps falling
+over runs out of grace instead of hiding. **The Pi busy counts as a good check, within a limit**: busy on every run, with no
+deploy, for 48 hours (`TOTUM_BUSY_LIMIT_HOURS`; the first busy time is in `.git/totum-update-busy-since`, cleared by any other
+good check) exits 14, because something that long is more likely the serving pattern matching lines it should not than real
+use. A record that is not digits, dated in the future or too large is said and reset to now; a record that cannot be written,
+or does not hold what was written when read back, exits 13.
 To let a deploy by hand win over one the timer started that is still waiting, `sudo systemctl stop totum-update.service`
 first.
 

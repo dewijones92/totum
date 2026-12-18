@@ -17,20 +17,28 @@ set -f
 # answered and is in use) writes the time to the clone's .git/totum-update-last-ok (TOTUM_UPDATE_STATE). A passing
 # fault exits 0 only while that time is less than 6 hours old (TOTUM_STALE_HOURS); after that it exits 10, so the
 # unit shows failed. /health on the Pi unreachable passes only for 30 minutes (TOTUM_HEALTH_GRACE_MINUTES) from
-# when it was first seen down, kept in totum-update-health-down beside that record (TOTUM_HEALTH_DOWN_STATE) and
-# cleared by any answer from /health. A record dated in the future, too large or with a leading zero is reset to
-# now and said; a record that cannot be written fails the run.
+# when it was first seen down, kept in totum-update-health-down beside that record (TOTUM_HEALTH_DOWN_STATE; also
+# written by deploy-when-idle.sh when /health is unreadable after a build). The down record is cleared only when
+# /health answers on two runs in a row: the first answer marks it "answered" and records no successful check, and a
+# failure after that keeps the first time, so a container that keeps falling over still runs out of grace. The Pi
+# busy counts as a good check, but busy on every run for 48 hours (TOTUM_BUSY_LIMIT_HOURS) since it was first seen
+# busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check) needs a person. A record that is
+# not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
+# be written, or does not hold what was written when read back, fails the run.
 #
 # Exit 0: a successful check, or a passing fault within 6 hours of the last one. Passing faults: curl could not
 # resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub answering something not
 # JSON, /health unreachable within its grace, and from deploy-when-idle.sh the Pi's release unreadable before the
 # pull (6), a failed fetch or pull (9) and another deploy holding the lock (75).
+# Exit 2: a numeric setting (TOTUM_STALE_HOURS, TOTUM_HEALTH_GRACE_MINUTES, TOTUM_BUSY_LIMIT_HOURS) that is not a
+# whole number.
 # Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...), /health not JSON, a release
 # that is not a release number, Latest not saying prerelease false and draft false.
 # Exit 10: passing faults for more than 6 hours with no successful check.
 # Exit 11: deploy-when-idle.sh rebuilt the release but /health did not report it in time (deployed but not healthy).
 # Exit 12: /health unreachable for longer than its grace.
 # Exit 13: a record could not be written or cleared.
+# Exit 14: busy on every run for longer than its limit, with no deploy.
 # Any other exit is deploy-when-idle.sh's own, passed on (4 the clone, 7 cannot read the targets or the logs,
 # 8 docker compose failed, 1 a step failed).
 
@@ -42,17 +50,24 @@ here=$(cd "$(dirname "$0")" && pwd)
 health_url=${TOTUM_HEALTH_URL:-http://127.0.0.1:8772/health}
 latest_url=${TOTUM_LATEST_URL:-https://api.github.com/repos/dewijones92/totum/releases/latest}
 user_agent=${TOTUM_USER_AGENT:-totum-pi-updater}
-state_file=${TOTUM_UPDATE_STATE:-$(clone_git_dir)/totum-update-last-ok}
+state_file=$(update_state_file)
 stale_hours=${TOTUM_STALE_HOURS:-6}
-down_file=${TOTUM_HEALTH_DOWN_STATE:-$(dirname "$state_file")/totum-update-health-down}
+down_file=$(health_down_file)
 grace_minutes=${TOTUM_HEALTH_GRACE_MINUTES:-30}
+busy_file=${TOTUM_BUSY_STATE:-$(dirname "$state_file")/totum-update-busy-since}
+busy_hours=${TOTUM_BUSY_LIMIT_HOURS:-48}
 curl_cmd=${TOTUM_CURL:-curl}
 python_cmd=${TOTUM_PYTHON:-python3}
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
+just_recovered=0
 
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
 
 one_line() { printf '%s' "$1" | tr '\n' ' ' | cut -c1-"$2"; }
+
+need_whole_number TOTUM_STALE_HOURS "$stale_hours"
+need_whole_number TOTUM_HEALTH_GRACE_MINUTES "$grace_minutes"
+need_whole_number TOTUM_BUSY_LIMIT_HOURS "$busy_hours"
 
 http_get() {
     got_url=$1
@@ -86,28 +101,34 @@ http_get() {
     esac
 }
 
-write_record() {
-    if printf '%s\n' "$(date +%s)" >"$1.$$" 2>/dev/null && mv -f "$1.$$" "$1" 2>/dev/null; then
-        return 0
-    fi
-    say "could not write $1; failing, because without that record a fault that lasts would pass for ever"
-    exit 13
-}
-
 record_age() {
     rec_now=$(date +%s)
-    rec=$(cat "$1" 2>/dev/null)
     rec_age=0
+    rec_note=
+    if [ ! -e "$1" ]; then
+        rec_state=none
+        return
+    fi
+    rec_line=$(cat "$1" 2>/dev/null)
+    rec=${rec_line%% *}
+    case $rec_line in
+        *' '*) rec_note=${rec_line#* } ;;
+    esac
     case $rec in
-        '' | *[!0-9]*)
-            rec_state=none
+        '' | *[!0-9]* | 0?* | ?????????????*)
+            say "$1 holds '$(one_line "$rec_line" 30)', which is not a time this script can read (not digits, a leading zero, or too large); resetting it to now"
+            write_record "$1"
+            rec_note=
+            rec_state=reset
             return
             ;;
     esac
-    case $rec in
-        0?* | ?????????????*)
-            say "$1 holds '$(one_line "$rec" 30)', which is not a time this script can read (a leading zero, or too large); resetting it to now"
+    case $rec_note in
+        '' | answered) ;;
+        *)
+            say "$1 holds '$(one_line "$rec_line" 60)', whose note after the time is not one this script writes; resetting it to now"
             write_record "$1"
+            rec_note=
             rec_state=reset
             return
             ;;
@@ -115,6 +136,7 @@ record_age() {
     if [ "$rec" -gt "$rec_now" ]; then
         say "$1 says $rec, $((rec - rec_now)) s in the future (a clock that jumped back?); it cannot be trusted, resetting it to now"
         write_record "$1"
+        rec_note=
         rec_state=reset
         return
     fi
@@ -122,29 +144,66 @@ record_age() {
     rec_state=ok
 }
 
+clear_record() {
+    if [ -e "$1" ]; then
+        if ! rm -f "$1" 2>/dev/null; then
+            say "could not clear $1; failing, because $2"
+            exit 13
+        fi
+        say "cleared $1: $3"
+    fi
+}
+
 checked_ok() {
+    if [ "${1:-}" != busy ]; then
+        clear_record "$busy_file" "a stale busy record would count a later busy spell from too early" "the Pi is no longer held back by being in use"
+    fi
+    if [ "$just_recovered" = 1 ]; then
+        say "not recording a successful check in $state_file: $health_url answered on this run only, after being down; the next run that finds it answering records one"
+        exit 0
+    fi
     write_record "$state_file"
     say "recorded a successful check in $state_file"
     exit 0
 }
 
 health_answered() {
-    if [ -e "$down_file" ]; then
-        if ! rm -f "$down_file" 2>/dev/null; then
-            say "could not clear $down_file after $health_url answered; failing, because a stale record would cut the next outage's grace short"
-            exit 13
-        fi
-        say "$health_url answers again; cleared $down_file"
-    fi
+    record_age "$down_file"
+    case $rec_state in
+        none)
+            return
+            ;;
+        ok)
+            if [ "$rec_note" = answered ]; then
+                clear_record "$down_file" "a stale record would cut the next outage's grace short" \
+                    "$health_url answered on two runs in a row, after being first seen down $((rec_age / 60)) min ago"
+                return
+            fi
+            write_record "$down_file" "$rec answered"
+            ;;
+        reset)
+            write_record "$down_file" "$rec_now answered"
+            ;;
+    esac
+    just_recovered=1
+    say "$health_url answers again, after being first seen down $((rec_age / 60)) min ago; $down_file stays, marked answered, until it answers on a second run in a row, so a container that keeps falling over keeps its first time"
 }
 
 health_down() {
     say "$1"
     record_age "$down_file"
-    if [ "$rec_state" = none ]; then
-        write_record "$down_file"
-        say "first seen down now: recorded in $down_file; this passes for up to $grace_minutes min from now"
-    fi
+    case $rec_state in
+        none)
+            write_record "$down_file"
+            say "first seen down now: recorded in $down_file; this passes for up to $grace_minutes min from now"
+            ;;
+        ok)
+            if [ "$rec_note" = answered ]; then
+                write_record "$down_file" "$rec"
+                say "$health_url answered on the last run but not on this one (a container that keeps falling over?); the grace still counts from when it was first seen down, as recorded in $down_file"
+            fi
+            ;;
+    esac
     down_minutes=$((rec_age / 60))
     if [ "$down_minutes" -ge "$grace_minutes" ]; then
         say "$health_url has been unreachable for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is not answering, which does not pass by itself; look at: docker logs totum-fetch. Nothing was deployed."
@@ -170,7 +229,7 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min"
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h"
 
 http_get "$health_url" 10
 health=$got_body
@@ -250,8 +309,18 @@ case $status in
         checked_ok
         ;;
     3)
-        say "busy, counted as a good check: the Pi answered and is in use, so deploy-when-idle left it on $pi_release; the next run tries $latest again"
-        checked_ok
+        record_age "$busy_file"
+        if [ "$rec_state" = none ]; then
+            write_record "$busy_file"
+            say "first seen busy with $latest waiting: recorded in $busy_file"
+        fi
+        busy_minutes=$((rec_age / 60))
+        if [ "$busy_minutes" -ge $((busy_hours * 60)) ]; then
+            say "busy on every run for $((busy_minutes / 60)) h $((busy_minutes % 60)) min with no deploy (limit $busy_hours h, first seen busy as recorded in $busy_file), so the Pi has stayed on $pi_release behind Latest $latest; if nothing has really been playing that long, the serving pattern may be matching lines it should not. This does not pass by itself, look at: tools/pi/deploy-when-idle.sh --check"
+            exit 14
+        fi
+        say "busy, counted as a good check: the Pi answered and is in use, so deploy-when-idle left it on $pi_release; the next run tries $latest again (busy for $busy_minutes min of the $busy_hours h allowed)"
+        checked_ok busy
         ;;
     6)
         passing_fault "deploy-when-idle could not read the Pi's release before the pull; nothing was deployed"
@@ -263,7 +332,7 @@ case $status in
         passing_fault "another deploy holds the deploy lock (one by hand, or an earlier run still waiting); leaving it to finish"
         ;;
     11)
-        say "deploy-when-idle rebuilt $latest but the container did not report it on $health_url in time (deployed but not healthy); this does not pass by itself, look at: docker logs totum-fetch"
+        say "deploy-when-idle rebuilt $latest but the container did not report it on $health_url in time (deployed but not healthy; if /health was unreadable it recorded it as first seen down in $down_file); this does not pass by itself, look at: docker logs totum-fetch"
         exit 11
         ;;
     *)

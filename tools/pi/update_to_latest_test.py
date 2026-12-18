@@ -13,9 +13,11 @@ UNITS = Path(__file__).resolve().parents[2] / "server" / "systemd"
 IDLE = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":false,"starting":false}]}'
 PLAYING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":true,"starting":false}]}'
 HELD = 75
+BAD_SETTING = 2
 STALE = 10
 DOWN = 12
 UNWRITABLE = 13
+BUSY_TOO_LONG = 14
 HOUR = 3600
 
 
@@ -34,6 +36,7 @@ class Rig:
         self.calls = self.dir / "calls.txt"
         self.state = self.dir / "last-ok"
         self.down = self.dir / "totum-update-health-down"
+        self.busy = self.dir / "totum-update-busy-since"
         self.answers = self.dir / "answers"
         self.answers.mkdir()
         (self.dir / "clone").mkdir()
@@ -110,10 +113,13 @@ class Rig:
         self.state.write_text("%d\n" % (time.time() - seconds_ago))
 
     def recorded_age(self, record=None):
-        return time.time() - int((record or self.state).read_text().strip())
+        return time.time() - int((record or self.state).read_text().split()[0])
 
-    def down_since(self, seconds_ago):
-        self.down.write_text("%d\n" % (time.time() - seconds_ago))
+    def down_since(self, seconds_ago, note=""):
+        self.down.write_text("%d%s\n" % (time.time() - seconds_ago, " " + note if note else ""))
+
+    def busy_since(self, seconds_ago):
+        self.busy.write_text("%d\n" % (time.time() - seconds_ago))
 
     def run(self, real_deploy=False, **extra):
         env = {
@@ -339,15 +345,80 @@ class UpdateToLatestTest(unittest.TestCase):
 
         self.assertEqual(DOWN, done.returncode, done.stdout + done.stderr)
 
-    def test_any_answer_from_health_clears_the_first_seen_down_record(self):
+    def test_the_first_answer_from_health_marks_the_down_record_and_records_no_successful_check(self):
         self.pi_on("0.1.1130")
+        self.rig.last_ok(HOUR)
         self.rig.down_since(25 * 60)
+        first_seen = self.rig.down.read_text().split()[0]
 
         done, calls = self.rig.run()
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(f"{first_seen} answered", self.rig.down.read_text().strip(), "the first time is kept")
+        self.assertIn("answers again, after being first seen down 25 min ago", done.stdout)
+        self.assertIn("stays, marked answered, until it answers on a second run in a row", done.stdout)
+        self.assertIn("not recording a successful check", done.stdout)
+        self.assertGreater(self.rig.recorded_age(), HOUR - 60, "a run that only just recovered is not a good check")
+
+    def test_a_second_answer_in_a_row_clears_the_down_record_and_records_the_check(self):
+        self.pi_on("0.1.1130")
+        self.rig.last_ok(HOUR)
+        self.rig.down_since(25 * 60)
+
+        first, _ = self.rig.run()
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertFalse(self.rig.down.exists())
-        self.assertIn("answers again; cleared", done.stdout)
+        self.assertIn("answered on two runs in a row, after being first seen down 25 min ago", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_a_container_that_answers_once_then_falls_over_keeps_its_first_down_time(self):
+        self.pi_on("0.1.1130")
+        self.rig.last_ok(60)
+        self.rig.down_since(31 * 60)
+
+        answered, _ = self.rig.run()
+        self.rig.answer("health", "EXIT 7")
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, answered.returncode, answered.stdout + answered.stderr)
+        self.assertEqual(DOWN, done.returncode, done.stdout + done.stderr)
+        self.assertIn("answered on the last run but not on this one", done.stdout)
+        self.assertIn("has been unreachable for 31 min (limit 30 min", done.stdout)
+
+    def test_a_fall_after_one_answer_within_the_grace_drops_the_mark_and_keeps_the_time(self):
+        self.rig.last_ok(60)
+        self.rig.down_since(20 * 60, note="answered")
+        first_seen = self.rig.down.read_text().split()[0]
+        self.rig.answer("health", "EXIT 7")
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(first_seen, self.rig.down.read_text().strip())
+        self.assertIn("unreachable for 20 min of the 30 min allowed", done.stdout)
+
+    @unittest.skipIf(os.geteuid() == 0, "root can write a read-only folder")
+    def test_a_down_record_that_cannot_be_marked_or_cleared_fails_the_run(self):
+        for note, said in (("", "could not write"), ("answered", "could not clear")):
+            with self.subTest(note=note):
+                self.pi_on("0.1.1130")
+                folder = self.rig.dir / "read-only"
+                folder.mkdir()
+                down = folder / "down"
+                down.write_text("%d%s\n" % (time.time() - 60, " " + note if note else ""))
+                folder.chmod(0o555)
+                try:
+                    done, calls = self.rig.run(TOTUM_HEALTH_DOWN_STATE=str(down))
+                finally:
+                    folder.chmod(0o755)
+
+                self.assertEqual(UNWRITABLE, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"{said} {down}", done.stdout)
+                self.assertTrue(down.exists())
+                self.assertFalse(self.rig.state.exists(), "nothing is recorded as a good check")
 
     def test_a_dead_container_after_a_failed_build_stops_passing_after_the_grace(self):
         self.pi_on("0.1.1076")
@@ -438,6 +509,16 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
                 self.assertIn("no successful check for 6 h 1 min (limit 6 h", done.stdout)
 
+    def test_passing_faults_for_exactly_six_hours_fail_the_unit(self):
+        self.pi_on("0.1.1076")
+        self.rig.answer("latest", "EXIT 7")
+        self.rig.last_ok(6 * HOUR + 20)
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no successful check for 6 h 0 min (limit 6 h", done.stdout)
+
     def test_passing_faults_just_under_six_hours_still_pass(self):
         for setup in ("github", "deploy 9"):
             with self.subTest(setup=setup):
@@ -462,7 +543,56 @@ class UpdateToLatestTest(unittest.TestCase):
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("busy, counted as a good check: the Pi answered", done.stdout)
+        self.assertIn("first seen busy with 0.1.1130 waiting", done.stdout)
         self.assertLess(self.rig.recorded_age(), 60)
+        self.assertLess(self.rig.recorded_age(self.rig.busy), 60)
+
+    def test_busy_on_every_run_keeps_the_first_busy_time(self):
+        self.pi_on("0.1.1076")
+        self.rig.busy_since(47 * HOUR)
+
+        done, calls = self.rig.run(FAKE_DEPLOY_EXIT="3")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(busy for 2820 min of the 48 h allowed)", done.stdout)
+        self.assertGreater(self.rig.recorded_age(self.rig.busy), 47 * HOUR - 60)
+
+    def test_busy_for_two_days_with_no_deploy_needs_a_person(self):
+        for hours, limit in ((48, None), (2, "1")):
+            with self.subTest(hours=hours, limit=limit):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+                self.rig.busy_since(hours * HOUR + 20)
+                extra = {"TOTUM_BUSY_LIMIT_HOURS": limit} if limit else {}
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT="3", **extra)
+
+                self.assertEqual(BUSY_TOO_LONG, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"busy on every run for {hours} h 0 min with no deploy (limit {limit or 48} h", done.stdout)
+                self.assertIn("the serving pattern may be matching lines it should not", done.stdout)
+                self.assertGreater(self.rig.recorded_age(), 30, "a fault is not recorded as a good check")
+
+    def test_any_other_good_check_clears_the_busy_record(self):
+        for pi, code in (("0.1.1130", "0"), ("0.1.1131", "0"), ("0.1.1076", "0"), ("0.1.1076", "5")):
+            with self.subTest(pi=pi, code=code):
+                self.pi_on(pi)
+                self.rig.busy_since(40 * HOUR)
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT=code)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertFalse(self.rig.busy.exists())
+                self.assertIn("the Pi is no longer held back by being in use", done.stdout)
+
+    def test_a_passing_fault_leaves_the_busy_record_alone(self):
+        self.pi_on("0.1.1076")
+        self.rig.last_ok(60)
+        self.rig.busy_since(40 * HOUR)
+
+        done, calls = self.rig.run(FAKE_DEPLOY_EXIT=str(HELD))
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertGreater(self.rig.recorded_age(self.rig.busy), 40 * HOUR - 60)
 
     def test_a_record_that_cannot_be_written_fails_the_run(self):
         for setup in ("up to date", "first passing fault", "health first seen down"):
@@ -479,6 +609,44 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual(UNWRITABLE, done.returncode, done.stdout + done.stderr)
                 self.assertIn(f"could not write {missing}/", done.stdout)
                 self.assertIn("a fault that lasts would pass for ever", done.stdout)
+
+    def test_a_record_that_does_not_hold_what_was_written_fails_the_run(self):
+        self.pi_on("0.1.1130")
+        folder = self.rig.dir / "a-folder-not-a-file"
+        folder.mkdir()
+
+        done, calls = self.rig.run(TOTUM_UPDATE_STATE=str(folder))
+
+        self.assertEqual(UNWRITABLE, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"could not write {folder} (or it did not hold", done.stdout)
+
+    def test_a_record_that_is_not_digits_is_reset_with_a_clear_message(self):
+        for record in ("abc", "12ab", "", "1700000000 something", "-5"):
+            with self.subTest(record=record):
+                self.pi_on("0.1.1076")
+                self.rig.answer("latest", "EXIT 7")
+                self.rig.state.write_text(record + "\n")
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"holds '{record}'", done.stdout)
+                self.assertIn("resetting it to now", done.stdout)
+                self.assertNotIn("no record of a successful check", done.stdout)
+                self.assertLess(abs(self.rig.recorded_age()), 60)
+
+    def test_a_numeric_setting_that_is_not_a_whole_number_stops_before_anything(self):
+        for name in ("TOTUM_STALE_HOURS", "TOTUM_HEALTH_GRACE_MINUTES", "TOTUM_BUSY_LIMIT_HOURS"):
+            for value in ("ten", "07", "-1", "1.5", "1234567890"):
+                with self.subTest(name=name, value=value):
+                    self.pi_on("0.1.1076")
+
+                    done, calls = self.rig.run(**{name: value})
+
+                    self.assertEqual(BAD_SETTING, done.returncode, done.stdout + done.stderr)
+                    self.assertIn(f"{name} is '{value}', not a whole number", done.stdout)
+                    self.assertEqual([], calls)
+                    self.assertNotIn("Illegal number", done.stderr)
 
     def test_a_record_in_the_future_is_reset_to_now_and_said(self):
         self.pi_on("0.1.1076")
@@ -533,6 +701,7 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertEqual(4, done.returncode, done.stdout + done.stderr)
         self.assertIn(f"state={repo}/.git/totum-update-last-ok", done.stdout)
         self.assertIn(f"health-down={repo}/.git/totum-update-health-down health-grace=30min", done.stdout)
+        self.assertIn(f"busy-since={repo}/.git/totum-update-busy-since busy-limit=48h", done.stdout)
 
     def test_github_is_asked_for_latest_only_with_no_credentials(self):
         self.pi_on("0.1.1130")
@@ -577,6 +746,17 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.assertIn(f"flock -n -E {HELD} 9", calls)
         self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
 
+    def test_a_build_that_never_answers_starts_the_health_grace_at_the_failed_deploy(self):
+        self.rig.answer("health", health("0.1.1076"))
+        self.rig.answer("built", "EXIT 7")
+
+        done, calls = self.rig.run(real_deploy=True, TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("recorded http://127.0.0.1:8772/health as first seen down now", done.stdout)
+        self.assertLess(self.rig.recorded_age(self.rig.down), 60)
+        self.assertIn("if /health was unreadable it recorded it as first seen down", done.stdout)
+
     def test_a_deploy_by_hand_holding_the_lock_makes_the_update_wait_for_the_next_run(self):
         self.rig.answer("health", health("0.1.1076"))
         self.rig.last_ok(60)
@@ -601,6 +781,12 @@ class UpdateUnitsTest(unittest.TestCase):
         self.assertIn("ExecStart=/home/pi/code/totum/tools/pi/update-to-latest.sh", text)
         self.assertIn('Environment="TOTUM_DOCKER=sudo --preserve-env=TOTUM_VERSION docker"', text)
         self.assertNotIn("RemainAfterExit=yes", text)
+
+    def test_the_service_waits_for_the_clock_because_its_records_are_times(self):
+        text = self.unit("totum-update.service")
+
+        self.assertRegex(text, r"(?m)^After=.*\btime-sync\.target\b")
+        self.assertRegex(text, r"(?m)^Wants=.*\btime-sync\.target\b")
 
     def test_the_service_outlives_its_own_longest_wait_for_quiet(self):
         text = self.unit("totum-update.service")

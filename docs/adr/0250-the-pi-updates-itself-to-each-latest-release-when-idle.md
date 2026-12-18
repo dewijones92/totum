@@ -24,7 +24,13 @@ updated: 2026-12-18
   Claude's call. The third Sonnet review of PR #69 (relayed the same day, with the orchestrator's fixes) added the health
   wait after the build (about 5 minutes) and the 30-minute grace for `/health`, and the checked records; busy counting as a
   successful check (reversing Claude's earlier call) and `/targets` without a list counting as unreadable are the
-  orchestrator's calls. The exit numbers 11, 12 and 13, the 10-second poll and the record's name are Claude's call.
+  orchestrator's calls. The exit numbers 11, 12 and 13, the 10-second poll and the record's name are Claude's call. The
+  fifth round (relayed by the orchestrator the same day, after a narrow review) asked for the down record to clear only on
+  two answers in a row with no successful check recorded by the run that first recovered, the deploy to write the down
+  record itself when `/health` is unreadable after a build, the 48-hour limit on busy, the read-back of every record,
+  non-digit records reset and said, `time-sync.target` on the unit and exit 2 for a numeric setting that is not a whole
+  number; how each is built (the record's `answered` mark, exit 14, the busy record's name, the minimum of 1 for the two
+  poll intervals, and the record helpers moving into `releases.sh`) is Claude's call.
 
 ## Context
 
@@ -83,28 +89,46 @@ Options weighed with Dewi:
        clock;
      - **`/health` unreachable has a shorter grace**: it is the Pi's own loopback, so it should only be down while
        `totum-fetch` starts or rebuilds. The first time it is seen down, the time goes into `.git/totum-update-health-down`
-       beside the last-ok record (`TOTUM_HEALTH_DOWN_STATE`), and any answer from `/health` clears it. While that time is
-       under 30 minutes old (`TOTUM_HEALTH_GRACE_MINUTES`) it is a passing fault; after that the run exits **12**, so a
-       container left down (by a failed build, say: the deploy's 8 fails the unit, and the next run would otherwise have
-       turned it green again) shows within about 30 minutes rather than 6 hours;
-     - **the records are checked**: a record that cannot be written (or a down record that cannot be cleared) exits **13**,
-       because without it a fault that lasts would pass for ever; a record dated in the future (a clock that jumped back),
-       one with a leading zero or one too large to be a time is said, reset to now and not trusted;
+       beside the last-ok record (`TOTUM_HEALTH_DOWN_STATE`); `deploy-when-idle.sh` writes it too when `/health` cannot be
+       read at the end of its health wait (exit 11), unless a time is already there, so the grace starts at the failed
+       deploy. While that time is under 30 minutes old (`TOTUM_HEALTH_GRACE_MINUTES`) it is a passing fault; after that the
+       run exits **12**, so a container left down (by a failed build, say: the deploy's 8 fails the unit, and the next run
+       would otherwise have turned it green again) shows as a failed unit about 30 to 60 minutes after it dies, given the
+       15-minute timer and its random delay, rather than 6 hours;
+     - **a flapping container does not hide** (fifth round): one answer from `/health` no longer clears the record. The
+       first answer rewrites it as `<time> answered`, keeping the first time, and that run records no successful check;
+       the next run clears it if `/health` answers again, and if it does not, drops the mark and keeps counting from the
+       first time. Before this, a container that answered on every other run reset its grace each time and never failed;
+     - **busy has a limit of its own**: busy still counts as a successful check, but the first busy time goes into
+       `.git/totum-update-busy-since` (`TOTUM_BUSY_STATE`), any other successful check clears it, and busy on every run for
+       48 hours (`TOTUM_BUSY_LIMIT_HOURS`) exits **14**. The serving pattern is over-inclusive by design (ADR 235), so a log
+       line it should not match could otherwise read as busy for days, with the Pi never updated and nothing failing;
+     - **the records are checked**: a record that cannot be written, does not read back as what was written (its path is a
+       folder, say), or a down or busy record that cannot be cleared exits **13**, because without it a fault that lasts
+       would pass for ever; a record that is not digits, is dated in the future (a clock that jumped back), has a leading
+       zero or is too large to be a time is said, reset to now and not trusted;
+     - **a numeric setting that is not a whole number** (`TOTUM_STALE_HOURS`, `TOTUM_HEALTH_GRACE_MINUTES`,
+       `TOTUM_BUSY_LIMIT_HOURS`, and the deploy's five) exits **2** with its name and value before anything runs, rather
+       than failing in shell arithmetic; the deploy's two poll intervals must be at least 1, since 0 would poll for ever;
      - **needs a person**: any other curl failure (127, no curl; an HTTP 403 or 404; a certificate error), `/health`
        answering something that is not JSON, a release that is not a release number (the Pi's or GitHub's), Latest not
        saying prerelease false and draft false: exit **4**. From the deploy, deployed but not healthy (11), a clone not ready
        (4), the targets or logs unreadable (7), docker compose failing (8) or a step failing (1) are passed on.
 
-     So `systemctl --failed` shows a real fault, a down `totum-fetch` shows within about 30 minutes, and a GitHub outage
-     shows only once it has lasted 6 hours;
+     So `systemctl --failed` shows a real fault, a down `totum-fetch` shows about 30 to 60 minutes after it dies, and a
+     GitHub outage shows only once it has lasted 6 hours. `systemctl --failed` shows only the latest run: a run that passes
+     clears it, so the journal is the record of a fault that came and went;
    - takes every command from the environment (`TOTUM_CURL`, `TOTUM_PYTHON`, `TOTUM_DEPLOY`), as `deploy-when-idle.sh` does,
-     so it is tested with fakes. The release-number rules (read from JSON, is it a release number, which is newer) and the
-     clone's `.git` path live once, in `tools/pi/releases.sh`, which both scripts source.
+     so it is tested with fakes. The release-number rules (read from JSON, is it a release number, which is newer), the
+     clone's `.git` path, the paths of the last-ok and health-down records, writing a record and reading it back, and the
+     whole-number check on settings live once, in `tools/pi/releases.sh`, which both scripts source.
 2. **`server/systemd/totum-update.service`** (oneshot, `User=pi`, `WorkingDirectory=/home/pi/code/totum`, `ExecStart` from the
    Pi's clone as `totum-tv-arp.service` does) with `Environment="TOTUM_DOCKER=sudo --preserve-env=TOTUM_VERSION docker"`,
    `Environment=TOTUM_MAX_WAIT_MINUTES=60` (the timer tries again 15 minutes later anyway, so a longer wait buys nothing; by
    hand the wait stays 180) and `TimeoutStartSec=4h`, well over the 60-minute wait plus a pull and a build, so systemd never
-   kills a run that is still waiting or building; the unit test reads both values from the unit and asserts the margin. No
+   kills a run that is still waiting or building; the unit test reads both values from the unit and asserts the margin.
+   `After=` and `Wants=time-sync.target`, because the records are times and a run before the clock is set would date them
+   wrongly. No
    `RemainAfterExit` (the trap `torrserver-watchdog.service` records) and no `[Install]`: the timer starts it.
 3. **`server/systemd/totum-update.timer`**: `OnCalendar=*:0/15`, `RandomizedDelaySec=4min`, `Persistent=true` (a run missed
    while the Pi was off happens at boot). systemd does not start a unit that is still running; the deploy lock (decision 6)
@@ -183,10 +207,12 @@ Options weighed with Dewi:
 - A deploy needs `pi` to run `sudo` without a password prompt, as Raspberry Pi OS gives `pi` by default. **Not checked on the
   Pi**: if `sudo` asks, `docker logs` fails first and the journal says "cannot read the logs of totum-fetch (sudo: …)" with
   exit 7.
-- Three files in the clone's `.git` folder belong to this ADR: `totum-deploy.lock` (the deploy lock, decision 6),
-  `totum-update-last-ok` (the updater's last successful check, one line of seconds since 1970, decision 1) and
-  `totum-update-health-down` (when `/health` was first seen down, the same format, present only while it is down). git
-  ignores all three; deleting the second restarts the 6-hour clock, deleting the third the 30-minute grace.
+- Four files in the clone's `.git` folder belong to this ADR: `totum-deploy.lock` (the deploy lock, decision 6),
+  `totum-update-last-ok` (the updater's last successful check, one line of seconds since 1970, decision 1),
+  `totum-update-health-down` (when `/health` was first seen down, the same format, followed by ` answered` after one
+  answer, present until it has answered on two runs in a row) and `totum-update-busy-since` (when the Pi was first seen
+  busy with a release waiting, present until another successful check). git ignores all four; deleting the second
+  restarts the 6-hour clock, the third the 30-minute grace, the fourth the 48-hour busy limit.
 - `git pull` runs in the Pi's clone on every deploy (as it did by hand), so the clone must stay clean and on `main`; the
   clone check (decision 6) now refuses to deploy otherwise, and the unit shows `failed` until a person tidies the clone.
 - **Open, inherited from ADR 235:** the pull takes the tip of `main`, not the commit the release was built from. The image is

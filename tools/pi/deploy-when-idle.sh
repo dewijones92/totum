@@ -21,9 +21,13 @@ set -f
 #
 # After docker compose it polls /health every TOTUM_HEALTHY_POLL_SECONDS (10) for up to TOTUM_HEALTHY_MINUTES (5)
 # until the container reports the release it was built on; a /targets answer without a list of targets is unreadable.
+# When it gives up there with /health unreadable, it writes the time to update-to-latest.sh's health-down record
+# (.git/totum-update-health-down, TOTUM_HEALTH_DOWN_STATE) unless one is there, so the updater's grace starts at the
+# failed deploy rather than at its next run.
 #
 # Exit 0 deployed and answering on the release (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad
-# argument, 3 still busy at the limit, 4 the clone is not on main, has changes or is ahead of origin/main, 5 the Pi
+# argument or a numeric setting (TOTUM_QUIET_MINUTES, TOTUM_POLL_SECONDS, TOTUM_MAX_WAIT_MINUTES,
+# TOTUM_HEALTHY_MINUTES, TOTUM_HEALTHY_POLL_SECONDS) that is not a whole number, 3 still busy at the limit, 4 the clone is not on main, has changes or is ahead of origin/main, 5 the Pi
 # is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or the container's logs
 # could not be read, 8 docker compose failed, 9 git could not fetch or pull, 11 deployed but not healthy (rebuilt,
 # but /health did not report the release in time), 75 another deploy holds the lock.
@@ -45,6 +49,7 @@ healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
 not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
+down_file=$(health_down_file)
 only_if_pi_older=${TOTUM_ONLY_IF_PI_OLDER:-0}
 curl_cmd=${TOTUM_CURL:-curl}
 docker_cmd=${TOTUM_DOCKER:-docker}
@@ -57,6 +62,12 @@ held_exit=75
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
 
 one_line() { printf '%s' "$1" | tr '\n' ' ' | cut -c1-"$2"; }
+
+need_whole_number TOTUM_QUIET_MINUTES "$quiet_minutes"
+need_whole_number TOTUM_POLL_SECONDS "$poll_seconds" 1
+need_whole_number TOTUM_MAX_WAIT_MINUTES "$max_wait_minutes"
+need_whole_number TOTUM_HEALTHY_MINUTES "$healthy_minutes"
+need_whole_number TOTUM_HEALTHY_POLL_SECONDS "$healthy_poll_seconds" 1
 
 check_only=0
 version=
@@ -169,7 +180,7 @@ pi_still_older() {
     esac
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min only-if-pi-older=$only_if_pi_older lock=$lock_file"
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older lock=$lock_file health-down=$down_file"
 
 if [ "$check_only" = 0 ]; then
     if [ ! -e "$lock_file" ]; then
@@ -246,9 +257,11 @@ healthy_waited=0
 while :; do
     seen=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-)
     if [ $? -eq 0 ]; then
+        seen_read=1
         running=$(printf '%s' "$seen" | release_json version)
         seen_said="reports '$(one_line "$running" 40)'"
     else
+        seen_read=0
         running=
         seen_said="cannot be read ($(one_line "$seen" 120))"
     fi
@@ -258,6 +271,15 @@ while :; do
     fi
     if [ $((healthy_waited + healthy_poll_seconds)) -gt $((healthy_minutes * 60)) ]; then
         say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; this does not pass by itself, look at: docker logs $container"
+        if [ "$seen_read" = 0 ] && [ -e "$down_file" ]; then
+            say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then"
+        elif [ "$seen_read" = 0 ]; then
+            if (write_record "$down_file") 9>&-; then
+                say "recorded $health_url as first seen down now in $down_file, so update-to-latest.sh's grace counts from this failed deploy"
+            else
+                say "so $health_url being down is not recorded; update-to-latest.sh's grace will count from its next run"
+            fi
+        fi
         exit 11
     fi
     say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${healthy_poll_seconds}s"
