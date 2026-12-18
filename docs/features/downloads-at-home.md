@@ -164,8 +164,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   updates the Pi by hand once nothing plays and nothing was served for 10 minutes. Since 18 Dec 2026
   ([ADR 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)) the Pi does that itself: the
   `totum-update` timer runs `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release (never a
-  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Not yet installed or run on
-  the Pi. A route the Pi did not know is held in
+  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Every deploy, by hand or
+  from the timer, holds one lock, deploys only from a clean clone on `main`, and the timer's checks the Pi is still older
+  just before it builds. Not yet installed or run on the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run
