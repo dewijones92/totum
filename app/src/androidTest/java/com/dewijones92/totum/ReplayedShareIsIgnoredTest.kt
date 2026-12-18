@@ -7,6 +7,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +23,9 @@ import org.junit.Test
  * given the wrong input. Asserted from the activity's own `share` lines.
  *
  * The links carry an id of a video's shape, so a share that plays starts a resolve and reaches the
- * device's real queue through `playNow`, seconds later; `@After` waits for each one's done line.
+ * device's real queue through `playNow`, seconds later. On CI that resolve is live and can back off
+ * for minutes, so `@After` gives each one a few seconds, then cancels what is left through
+ * `SharesInFlight` and checks every one said its done line.
  */
 class ReplayedShareIsIgnoredTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -40,25 +43,31 @@ class ReplayedShareIsIgnoredTest {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
             }
         }
-        awaitEveryPlayedShareToFinish()
+        finishEveryPlayedShare()
     }
 
-    private fun awaitEveryPlayedShareToFinish() {
-        val deadline = System.currentTimeMillis() + SHARE_WORK_MS
-        while (shareTrail().let { it.count(::done) < it.count(::played) }) {
-            if (System.currentTimeMillis() > deadline) {
-                val trail = shareTrail()
-                val queueTrail = Breadcrumbs.snapshot().filter { it.tag == "queue" }.map { it.message }
-                throw AssertionError(
-                    "${trail.count(::done)} of ${trail.count(::played)} played share(s) said " +
-                        "'${MainActivity.SHARE_DONE}' within ${SHARE_WORK_MS}ms, so their queue work may still " +
-                        "change the queue after the test. Share trail: $trail. " +
-                        "Queue trail: ${queueTrail.takeLast(QUEUE_LINES_SHOWN)}",
-                )
-            }
-            Thread.sleep(POLL_MS)
+    private fun finishEveryPlayedShare() {
+        val deadline = System.currentTimeMillis() + SHARE_SETTLE_MS
+        while (unfinishedShares() && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
+        val cancelled = runBlocking {
+            SharesInFlight.cancelAndJoinAll(
+                "the test ended and a live resolve can back off for minutes on CI",
+                joinWithinMs = SHARE_JOIN_MS,
+            )
+        }
+        if (unfinishedShares() || SharesInFlight.count > 0) {
+            val trail = shareTrail()
+            val queueTrail = Breadcrumbs.snapshot().filter { it.tag == "queue" }.map { it.message }
+            throw AssertionError(
+                "${trail.count(::done)} of ${trail.count(::played)} played share(s) said " +
+                    "'${MainActivity.SHARE_DONE}' after ${SHARE_SETTLE_MS}ms and $cancelled cancelled, with " +
+                    "${SharesInFlight.count} still in flight, so their queue work may still change the queue " +
+                    "after the test. Share trail: $trail. Queue trail: ${queueTrail.takeLast(QUEUE_LINES_SHOWN)}",
+            )
         }
     }
+
+    private fun unfinishedShares() = shareTrail().let { it.count(::done) < it.count(::played) }
 
     @Test
     fun aShareReopenedFromRecentsIsNotPlayedAgain() {
@@ -125,7 +134,8 @@ class ReplayedShareIsIgnoredTest {
         const val FIRST = "https://www.youtube.com/watch?v=noVideo0001"
         const val SECOND = "https://www.youtube.com/watch?v=noVideo0002"
         const val TIMEOUT_MS = 10_000L
-        const val SHARE_WORK_MS = 150_000L
+        const val SHARE_SETTLE_MS = 10_000L
+        const val SHARE_JOIN_MS = 60_000L
         const val QUEUE_LINES_SHOWN = 20
         const val POLL_MS = 50L
     }

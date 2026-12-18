@@ -60,8 +60,10 @@ they read didn't exist yet: the old in-process mark did cover a same-process rec
   rebuilt activity now reads the share as a replay, so the link would have been lost. The trade-off:
   a slow resolve (up to about a minute offline) can now start playing after the activity is gone.
   Since 2026-12-17 the end of that work is logged: `shared link done -> <url>: handed to the queue,
-  played=<true|false> after <N>ms` (or `stopped before it reached the queue` when the resolve threw or
-  was cancelled), so a report says whether, and how long after, a share reached the queue.
+  played=<true|false> after <N>ms` (`handed to the queue, still starting` while `playNow` plays it,
+  `cancelled (<why>), <how far it got>` when it is cancelled, as the share test does at its end through
+  `SharesInFlight`, or `stopped before it reached the queue` when the resolve threw), so a report says
+  whether, and how long after, a share reached the queue.
 - **A link with no video id is turned away before the resolve.** That meant `youTubeVideoId` had to
   read `v` as a query parameter wherever it sits (`watch?feature=shared&v=…`), or those links would
   have been thrown away.
