@@ -3,6 +3,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -10,26 +11,26 @@ SCRIPT = Path(__file__).with_name("update-to-latest.sh")
 DEPLOY = Path(__file__).with_name("deploy-when-idle.sh")
 UNITS = Path(__file__).resolve().parents[2] / "server" / "systemd"
 IDLE = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":false,"starting":false}]}'
+PLAYING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":true,"starting":false}]}'
 HELD = 75
+STALE = 10
+HOUR = 3600
 
 
 def health(version):
     return '{"ok":true,"version":"%s","youTubeBackOffs":[]}' % version
 
 
-def latest(tag, prerelease=False, draft=False):
-    return '{"tag_name":"%s","prerelease":%s,"draft":%s,"name":"%s"}' % (
-        tag,
-        "true" if prerelease else "false",
-        "true" if draft else "false",
-        tag,
-    )
+def latest(tag, prerelease=False, draft=False, leave_out=()):
+    fields = {"tag_name": '"%s"' % tag, "prerelease": str(prerelease).lower(), "draft": str(draft).lower()}
+    return "{" + ",".join('"%s":%s' % (k, v) for k, v in fields.items() if k not in leave_out) + "}"
 
 
 class Rig:
     def __init__(self):
         self.dir = Path(tempfile.mkdtemp(prefix="update-latest-"))
         self.calls = self.dir / "calls.txt"
+        self.state = self.dir / "last-ok"
         self.answers = self.dir / "answers"
         self.answers.mkdir()
         (self.dir / "clone").mkdir()
@@ -41,7 +42,12 @@ class Rig:
         )
         self.fake("docker", f'echo "docker $@" >> "{self.calls}"\n[ "$1" = logs ] && exit 0\n'
                             f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\nexit 0\n')
-        self.fake("git", f'echo "git $@" >> "{self.calls}"\n[ "$1" = symbolic-ref ] && echo main\nexit 0\n')
+        self.fake(
+            "git",
+            f'echo "git $@" >> "{self.calls}"\n'
+            'case "$1" in symbolic-ref) echo main ;; rev-list) echo 0 ;; esac\n'
+            "exit 0\n",
+        )
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
         self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nexit 0\n')
 
@@ -59,21 +65,41 @@ class Rig:
             "  *releases/latest*) kind=latest ;;\n"
             '  *) echo "unexpected url: $*" >&2; exit 9 ;;\n'
             "esac\n"
+            'case "$*" in *http_code*) w=1 ;; *) w= ;; esac\n'
             f'n=$(cat "{self.dir}/curl-$kind.n" 2>/dev/null || echo 0)\n'
             f'echo $((n + 1)) > "{self.dir}/curl-$kind.n"\n'
             f'f="{self.answers}/$kind.$n"\n'
-            '[ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/$kind.* 2>/dev/null | sort | tail -n 1)\n'
-            'if [ -z "$f" ]; then echo "curl: (7) Failed to connect" >&2; exit 7; fi\n'
-            'if [ "$(cat "$f")" = "HTTP403" ]; then\n'
-            '  echo "curl: (22) The requested URL returned error: 403" >&2; exit 22\n'
+            '[ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/$kind.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
+            'if [ "$kind" = health ] && [ -n "${FAKE_HEALTH_SWITCH_AT:-}" ]; then\n'
+            f'  polls=$(cat "{self.dir}/curl-targets.n" 2>/dev/null || echo 0)\n'
+            f'  if [ "$polls" -ge "$FAKE_HEALTH_SWITCH_AT" ]; then f="{self.answers}/health.after"; '
+            f'else f="{self.answers}/health.before"; fi\n'
             "fi\n"
-            'cat "$f"\n'
-            "exit 0\n"
+            'if [ -z "$f" ]; then first="EXIT 7"; else first=$(head -n 1 "$f"); fi\n'
+            'case "$first" in\n'
+            '  "EXIT "*)\n'
+            '    echo "curl: (${first#EXIT }) failed" >&2\n'
+            '    [ -n "$w" ] && printf "\\n000"\n'
+            '    exit "${first#EXIT }" ;;\n'
+            '  "STATUS "*) status=${first#STATUS }; body=$(sed 1d "$f") ;;\n'
+            '  *) status=200; body=$(cat "$f") ;;\n'
+            "esac\n"
+            'if [ -n "$w" ]; then printf "%s\\n%s" "$body" "$status"; exit 0; fi\n'
+            'case "$status" in\n'
+            '  2??) printf "%s" "$body"; exit 0 ;;\n'
+            '  *) echo "curl: (22) The requested URL returned error: $status" >&2; exit 22 ;;\n'
+            "esac\n"
         )
 
     def answer(self, kind, *texts):
         for index, text in enumerate(texts):
             (self.answers / f"{kind}.{index}").write_text(text)
+
+    def last_ok(self, seconds_ago):
+        self.state.write_text("%d\n" % (time.time() - seconds_ago))
+
+    def recorded_age(self):
+        return time.time() - int(self.state.read_text().strip())
 
     def run(self, real_deploy=False, **extra):
         env = {
@@ -86,6 +112,7 @@ class Rig:
             "TOTUM_SLEEP": str(self.dir / "sleep"),
             "TOTUM_DEPLOY_DIR": str(self.dir / "clone"),
             "TOTUM_DEPLOY_LOCK": str(self.dir / "deploy.lock"),
+            "TOTUM_UPDATE_STATE": str(self.state),
             **extra,
         }
         done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True)
@@ -100,9 +127,13 @@ class UpdateToLatestTest(unittest.TestCase):
     def deploys(self, calls):
         return [c for c in calls if c.startswith("deploy ")]
 
+    def pi_on(self, pi, tag="v0.1.1130", **latest_fields):
+        self.rig = Rig()
+        self.rig.answer("health", health(pi))
+        self.rig.answer("latest", latest(tag, **latest_fields))
+
     def test_a_newer_latest_is_handed_to_deploy_when_idle_asking_it_to_check_the_pi_again(self):
-        self.rig.answer("health", health("0.1.1076"))
-        self.rig.answer("latest", latest("v0.1.1130"))
+        self.pi_on("0.1.1076")
 
         done, calls = self.rig.run()
 
@@ -111,64 +142,56 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("the Pi runs '0.1.1076'; GitHub's Latest is 'v0.1.1130'", done.stdout)
         self.assertIn("Latest 0.1.1130 is newer than the Pi's 0.1.1076", done.stdout)
         self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60, "a deploy is a successful check")
 
     def test_the_same_release_deploys_nothing_and_says_up_to_date(self):
-        self.rig.answer("health", health("0.1.1130"))
-        self.rig.answer("latest", latest("v0.1.1130"))
+        self.pi_on("0.1.1130")
 
         done, calls = self.rig.run()
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual([], self.deploys(calls))
         self.assertIn("up to date: the Pi already runs Latest 0.1.1130", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
 
     def test_a_pi_ahead_of_latest_deploys_nothing(self):
         for pi in ("0.1.1131", "0.2.1", "1.0.0"):
             with self.subTest(pi=pi):
-                self.rig = Rig()
-                self.rig.answer("health", health(pi))
-                self.rig.answer("latest", latest("v0.1.1130"))
+                self.pi_on(pi)
 
                 done, calls = self.rig.run()
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 self.assertEqual([], self.deploys(calls))
                 self.assertIn(f"the Pi is ahead: it runs {pi}, newer than Latest 0.1.1130", done.stdout)
+                self.assertLess(self.rig.recorded_age(), 60)
 
     def test_releases_are_compared_as_numbers_not_as_text(self):
-        self.rig.answer("health", health("0.1.999"))
-        self.rig.answer("latest", latest("v0.1.1130"))
-
+        self.pi_on("0.1.999")
         done, calls = self.rig.run()
-
         self.assertEqual(["deploy 0.1.1130 only-if-pi-older=1"], self.deploys(calls))
 
-        self.rig = Rig()
-        self.rig.answer("health", health("0.1.1130"))
-        self.rig.answer("latest", latest("v0.1.999"))
-
+        self.pi_on("0.1.1130", tag="v0.1.999")
         done, calls = self.rig.run()
-
         self.assertEqual([], self.deploys(calls))
         self.assertIn("the Pi is ahead", done.stdout)
 
     def test_a_newer_minor_wins_over_a_bigger_last_number(self):
-        self.rig.answer("health", health("0.1.1130"))
-        self.rig.answer("latest", latest("v0.2.1"))
+        self.pi_on("0.1.1130", tag="v0.2.1")
 
         done, calls = self.rig.run()
 
         self.assertEqual(["deploy 0.2.1 only-if-pi-older=1"], self.deploys(calls))
 
-    def test_a_latest_marked_prerelease_or_draft_is_refused(self):
-        for answer, said in (
-            (latest("v0.1.1135", prerelease=True), "prerelease=true draft=false"),
-            (latest("v0.1.1135", draft=True), "prerelease=false draft=true"),
+    def test_latest_must_say_prerelease_false_and_draft_false(self):
+        for fields, said in (
+            ({"prerelease": True}, "prerelease=true draft=false"),
+            ({"draft": True}, "prerelease=false draft=true"),
+            ({"leave_out": ("prerelease",)}, "prerelease=unsaid draft=false"),
+            ({"leave_out": ("draft",)}, "prerelease=false draft=unsaid"),
         ):
             with self.subTest(said=said):
-                self.rig = Rig()
-                self.rig.answer("health", health("0.1.1076"))
-                self.rig.answer("latest", answer)
+                self.pi_on("0.1.1076", tag="v0.1.1135", **fields)
 
                 done, calls = self.rig.run()
 
@@ -176,13 +199,22 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual([], self.deploys(calls))
                 self.assertIn(f"says {said}; the Pi follows stable releases only", done.stdout)
 
-    def test_github_down_or_refusing_is_a_passing_fault(self):
-        for answer, said in ((None, "Failed to connect"), ("HTTP403", "returned error: 403")):
+    def test_a_network_fault_reaching_github_passes(self):
+        for answer, said in (
+            ("EXIT 6", "curl exit 6, could not resolve the host"),
+            ("EXIT 7", "curl exit 7, could not connect"),
+            ("EXIT 28", "curl exit 28, timed out"),
+            ("EXIT 35", "curl exit 35"),
+            ("EXIT 52", "curl exit 52"),
+            ("EXIT 56", "curl exit 56"),
+            ("STATUS 429\n{}", "HTTP 429"),
+            ("STATUS 503\n<html>unicorn</html>", "HTTP 503"),
+        ):
             with self.subTest(said=said):
                 self.rig = Rig()
+                self.rig.last_ok(HOUR)
                 self.rig.answer("health", health("0.1.1076"))
-                if answer:
-                    self.rig.answer("latest", answer)
+                self.rig.answer("latest", answer)
 
                 done, calls = self.rig.run()
 
@@ -190,9 +222,35 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual([], self.deploys(calls))
                 self.assertIn("cannot read GitHub's Latest release", done.stdout)
                 self.assertIn(said, done.stdout)
-                self.assertIn("the next run tries again", done.stdout)
+                self.assertIn("the last successful check was 60 min ago", done.stdout)
 
-    def test_garbage_from_github_deploys_nothing_and_says_why(self):
+    def test_any_other_fault_reaching_github_needs_a_person(self):
+        for answer, said in (
+            ("STATUS 403\n{}", "HTTP 403"),
+            ("STATUS 404\n{\"message\":\"Not Found\"}", "HTTP 404"),
+            ("EXIT 60", "curl exit 60"),
+        ):
+            with self.subTest(said=said):
+                self.rig = Rig()
+                self.rig.last_ok(60)
+                self.rig.answer("health", health("0.1.1076"))
+                self.rig.answer("latest", answer)
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], self.deploys(calls))
+                self.assertIn(said, done.stdout)
+                self.assertIn("this does not pass by itself", done.stdout)
+
+    def test_no_curl_at_all_needs_a_person(self):
+        done, calls = self.rig.run(TOTUM_CURL=str(self.rig.dir / "no-such-curl"))
+
+        self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+        self.assertIn("curl exit 127", done.stdout)
+
+    def test_garbage_from_github_passes_and_says_why(self):
+        self.rig.last_ok(60)
         self.rig.answer("health", health("0.1.1076"))
         self.rig.answer("latest", "<html>rate limited</html>")
 
@@ -203,45 +261,47 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertIn("was not readable JSON (<html>rate limited</html>)", done.stdout)
 
     def test_a_tag_that_is_not_a_release_number_needs_a_person(self):
-        for tag in ("", "v0.1.01131", "v0.1.1234567890", "v0.1"):
+        for tag in ("", "v0.1.01131", "v0.1.1234567890", "v0.1", "v0.1.1130\\n0.1.01131"):
             with self.subTest(tag=tag):
-                self.rig = Rig()
-                self.rig.answer("health", health("0.1.1076"))
-                self.rig.answer("latest", latest(tag) if tag else '{"message":"Not Found"}')
+                self.pi_on("0.1.1076", tag=tag)
 
                 done, calls = self.rig.run()
 
                 self.assertEqual(4, done.returncode, done.stdout + done.stderr)
                 self.assertEqual([], self.deploys(calls))
-                self.assertIn(f"GitHub's Latest tag '{tag}' is not v and a release number", done.stdout)
+                self.assertIn("is not v and a release number", done.stdout)
 
-    def test_health_down_is_a_passing_fault(self):
-        self.rig.answer("latest", latest("v0.1.1130"))
+    def test_health_unreachable_passes_without_asking_github(self):
+        for answer in ("EXIT 7", "STATUS 502\nbad gateway"):
+            with self.subTest(answer=answer):
+                self.rig = Rig()
+                self.rig.last_ok(60)
+                self.rig.answer("health", answer)
+                self.rig.answer("latest", latest("v0.1.1130"))
 
-        done, calls = self.rig.run()
+                done, calls = self.rig.run()
 
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual([], self.deploys(calls))
-        self.assertIn("cannot read http://127.0.0.1:8772/health", done.stdout)
-        self.assertIn("the Pi's release is not known", done.stdout)
-        self.assertFalse(any("releases/latest" in c for c in calls))
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], self.deploys(calls))
+                self.assertIn("cannot read http://127.0.0.1:8772/health", done.stdout)
+                self.assertIn("the Pi's release is not known", done.stdout)
+                self.assertFalse(any("releases/latest" in c for c in calls))
 
-    def test_health_answering_something_not_json_needs_a_person(self):
-        self.rig.answer("health", "<html>nginx</html>")
-        self.rig.answer("latest", latest("v0.1.1130"))
+    def test_health_answering_from_something_else_needs_a_person(self):
+        for answer, said in (("STATUS 404\nnot found", "HTTP 404"), ("<html>nginx</html>", "not readable JSON")):
+            with self.subTest(said=said):
+                self.rig = Rig()
+                self.rig.answer("health", answer)
+                self.rig.answer("latest", latest("v0.1.1130"))
 
-        done, calls = self.rig.run()
+                done, calls = self.rig.run()
 
-        self.assertEqual(4, done.returncode, done.stdout + done.stderr)
-        self.assertEqual([], self.deploys(calls))
-        self.assertIn("was not readable JSON (<html>nginx</html>)", done.stdout)
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], self.deploys(calls))
+                self.assertIn(said, done.stdout)
 
     def test_a_debug_versionless_or_odd_pi_release_needs_a_person(self):
-        for answer, shown in (
-            (health("0.1.0-dev"), "'0.1.0-dev'"),
-            ('{"ok":true}', "''"),
-            (health("0.1.01076"), "'0.1.01076'"),
-        ):
+        for answer in (health("0.1.0-dev"), '{"ok":true}', health("0.1.01076"), health("0.1.1076\\n0.1.01076")):
             with self.subTest(answer=answer):
                 self.rig = Rig()
                 self.rig.answer("latest", latest("v0.1.1130"))
@@ -251,30 +311,74 @@ class UpdateToLatestTest(unittest.TestCase):
 
                 self.assertEqual(4, done.returncode, done.stdout + done.stderr)
                 self.assertEqual([], self.deploys(calls))
-                self.assertIn(f"the Pi's release {shown} is not a release number", done.stdout)
+                self.assertIn("is not a release number", done.stdout)
 
     def test_what_deploy_when_idle_answers_is_said_and_mapped(self):
         for code, exit_code, said in (
             ("3", 0, "gave up because the Pi stayed busy"),
             ("5", 0, "found the Pi no longer older than 0.1.1130"),
-            ("6", 0, "could not read the Pi's release just before the build"),
+            ("6", 0, "could not read the Pi's release before the pull"),
+            ("9", 0, "could not fetch or pull from GitHub"),
             (str(HELD), 0, "another deploy holds the deploy lock"),
             ("4", 4, "deploy-when-idle exited 4"),
+            ("7", 7, "deploy-when-idle exited 7"),
+            ("8", 8, "deploy-when-idle exited 8"),
             ("1", 1, "deploy-when-idle exited 1"),
         ):
             with self.subTest(code=code):
-                self.rig = Rig()
-                self.rig.answer("health", health("0.1.1076"))
-                self.rig.answer("latest", latest("v0.1.1130"))
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
 
                 done, calls = self.rig.run(FAKE_DEPLOY_EXIT=code)
 
                 self.assertEqual(exit_code, done.returncode, done.stdout + done.stderr)
                 self.assertIn(said, done.stdout)
 
+    def test_passing_faults_for_six_hours_fail_the_unit(self):
+        for setup in ("github", "health", "busy", "lock"):
+            with self.subTest(setup=setup):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(6 * HOUR + 60)
+                extra = {}
+                if setup == "github":
+                    self.rig.answer("latest", "EXIT 7")
+                elif setup == "health":
+                    self.rig.answer("health", "EXIT 7")
+                else:
+                    extra["FAKE_DEPLOY_EXIT"] = "3" if setup == "busy" else str(HELD)
+
+                done, calls = self.rig.run(**extra)
+
+                self.assertEqual(STALE, done.returncode, done.stdout + done.stderr)
+                self.assertIn("no successful check for 6 h 1 min (limit 6 h", done.stdout)
+
+    def test_a_successful_check_after_long_faults_resets_the_clock(self):
+        self.pi_on("0.1.1130")
+        self.rig.last_ok(30 * HOUR)
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_with_no_record_a_passing_fault_starts_the_clock(self):
+        self.rig.answer("health", "EXIT 7")
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("no record of a successful check", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_the_record_lives_in_the_clones_git_folder_by_default(self):
+        done, calls = self.rig.run(TOTUM_UPDATE_STATE="", TOTUM_CURL=str(self.rig.dir / "no-such-curl"))
+
+        repo = os.path.normpath(os.path.abspath(SCRIPT.parent.parent.parent))
+        self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"state={repo}/.git/totum-update-last-ok", done.stdout)
+
     def test_github_is_asked_for_latest_only_with_no_credentials(self):
-        self.rig.answer("health", health("0.1.1130"))
-        self.rig.answer("latest", latest("v0.1.1130"))
+        self.pi_on("0.1.1130")
 
         done, calls = self.rig.run()
 
@@ -293,17 +397,21 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.rig.answer("targets", IDLE)
 
     def test_a_pi_deployed_by_hand_while_the_update_waited_is_not_taken_back(self):
-        self.rig.answer("health", health("0.1.1076"), health("0.1.1135"))
+        self.rig.answer("targets", PLAYING, PLAYING, IDLE)
+        (self.rig.answers / "health.before").write_text(health("0.1.1076"))
+        (self.rig.answers / "health.after").write_text(health("0.1.1135"))
 
-        done, calls = self.rig.run(real_deploy=True)
+        done, calls = self.rig.run(real_deploy=True, FAKE_HEALTH_SWITCH_AT="3")
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(2, calls.count("sleep 60"))
         self.assertIn("the Pi now runs 0.1.1135, newer than 0.1.1130", done.stdout)
         self.assertIn("found the Pi no longer older than 0.1.1130", done.stdout)
         self.assertFalse(any(c.startswith("TOTUM_VERSION=") for c in calls))
+        self.assertFalse(any(c.startswith("git pull") for c in calls))
 
     def test_a_pi_still_older_at_the_build_is_updated(self):
-        self.rig.answer("health", health("0.1.1076"), health("0.1.1076"))
+        self.rig.answer("health", health("0.1.1076"))
 
         done, calls = self.rig.run(real_deploy=True)
 
@@ -314,6 +422,7 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
 
     def test_a_deploy_by_hand_holding_the_lock_makes_the_update_wait_for_the_next_run(self):
         self.rig.answer("health", health("0.1.1076"))
+        self.rig.last_ok(60)
 
         done, calls = self.rig.run(real_deploy=True, FAKE_FLOCK_EXIT=str(HELD))
 

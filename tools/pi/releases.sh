@@ -1,5 +1,6 @@
 # Sourced by update-to-latest.sh and deploy-when-idle.sh (ADR 250): the one place that reads a release number from
-# JSON, says whether a string is a release number, and compares two of them.
+# JSON, says whether a string is a release number, compares two of them, and names the clone's .git folder, where
+# the deploy lock and the updater's last-good-check record live.
 
 release_json() {
     ${python_cmd:-python3} -c '
@@ -10,6 +11,9 @@ print(("true" if v else "false") if isinstance(v, bool) else (v if isinstance(v,
 }
 
 is_release() {
+    case $1 in
+        '' | *[!0-9.]*) return 1 ;;
+    esac
     printf '%s' "$1" | grep -Eq '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
 }
 
@@ -30,4 +34,8 @@ release_order() {
         fi
     done
     echo same
+}
+
+clone_git_dir() {
+    printf '%s/.git' "$(cd "$here/../.." && pwd)"
 }

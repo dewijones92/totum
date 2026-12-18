@@ -88,21 +88,25 @@ cd server/totum-audio && sudo docker compose up -d --build --force-recreate   # 
 `server/systemd/totum-update.timer` runs `totum-update.service` every 15 minutes (plus up to 4 minutes at random; a run missed
 while the Pi was off happens at boot). The service runs `tools/pi/update-to-latest.sh` as `pi`: it reads the Pi's release from
 `127.0.0.1:8772/health` (`version`) and the repo's newest **Latest** release from GitHub's public API (`releases/latest`,
-`tag_name`; never a prerelease or a draft, no token), and when Latest is newer it runs `deploy-when-idle.sh <that release>`
-with `TOTUM_ONLY_IF_PI_OLDER=1`. That script:
+`tag_name`; only when it says `prerelease` false and `draft` false; no token), and when Latest is newer it runs
+`deploy-when-idle.sh <that release>` with `TOTUM_ONLY_IF_PI_OLDER=1`. That script:
 
-- takes a `flock` on `/tmp/totum-deploy.lock` (`TOTUM_DEPLOY_LOCK`) before anything else and holds it until it ends. **Every
-  deploy through it holds the lock, the timer's and one by hand alike**, so two never overlap: the second says "another deploy
-  holds …" and deploys nothing (the timer's run then exits 0 and tries again in 15 minutes). `--check` takes no lock. A plain
-  `docker compose up` typed by hand does not take it either;
-- deploys only from a clone on `main` with no changes to tracked files (`git symbolic-ref --short HEAD`,
-  `git status --porcelain --untracked-files=no`), checked before it waits and again before the pull; otherwise it logs both and
-  stops;
+- takes a `flock` on `/home/pi/code/totum/.git/totum-deploy.lock` (`TOTUM_DEPLOY_LOCK` overrides it) before anything else
+  and holds it until it ends. **Every deploy through it holds the lock, the timer's and one by hand alike, run with `sudo` or
+  without**, so two never overlap: the second says "another deploy holds …" and deploys nothing (the timer's run then tries
+  again in 15 minutes). The file is opened read-only, so it still works when root created it. `--check` takes no lock. A
+  plain `docker compose up` typed by hand does not take it either;
+- deploys only from a clone on `main` with no changes to tracked files and nothing that `origin/main` lacks
+  (`git symbolic-ref --short HEAD`, `git status --porcelain --untracked-files=no`, then `git fetch origin main` and
+  `git rev-list --count origin/main..HEAD`), checked before it waits and again before the pull; otherwise it logs all three
+  and stops (exit 4);
 - waits until no target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes
   (`docker logs`; the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not
-  counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway;
-- runs `git pull` and, on the timer's route only, reads `/health` again just before `docker compose up -d --build`: if the Pi is
-  no longer older than the release (a newer one was deployed by hand while it waited), it deploys nothing and says so.
+  counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
+  cannot read the targets or the logs at all, that is not "busy": it stops at once (exit 7);
+- on the timer's route only, reads `/health` again after the wait and before the pull: if the Pi is no longer older than the
+  release (a newer one was deployed by hand while it waited), it deploys nothing, leaves the clone as it was and says so;
+- runs `git pull` (exit 9 if it fails) and `docker compose up -d --build` (exit 8 if it fails, whatever compose said).
 
 Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once:
 
@@ -114,11 +118,15 @@ journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
 
-The unit fails (exit 4, or the deploy's own code) only for what needs a person: a release that is not a release number, `/health`
-answering something that is not JSON, GitHub calling Latest a prerelease or a draft, a clone off `main` or with changes, or a pull
-or build that failed. GitHub unreachable or rate-limited, `/health` unreachable (a rebuild, a boot), the Pi staying busy and
-another deploy holding the lock are logged and exit 0. To let a deploy by hand win over one the timer started that is still
-waiting, `sudo systemctl stop totum-update.service` first.
+The unit fails at once (exit 4, or the deploy's 4, 7, 8 or 1) for what needs a person: a release that is not a release
+number, `/health` answering something that is not JSON or a 404, GitHub answering a 403 or 404, no `curl`, Latest not saying
+prerelease false and draft false, a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
+(sudo wanting a password, say), or a failed build. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
+5xx; `/health` unreachable during a rebuild or a boot; a failed fetch or pull; the Pi staying busy; another deploy holding the
+lock) exits 0, **unless the last successful check (up to date, the Pi ahead, or deployed) is 6 hours old or more**: then it
+exits 10 and the unit shows `failed`. The time of that check is one line in `/home/pi/code/totum/.git/totum-update-last-ok`.
+To let a deploy by hand win over one the timer started that is still waiting, `sudo systemctl stop totum-update.service`
+first.
 
 The unit gives docker as `sudo --preserve-env=TOTUM_VERSION docker`: `/var/lib/totum-fetch/fetch.env` is root-only, so a plain
 `docker compose` as `pi` fails with `open /var/lib/totum-fetch/fetch.env: permission denied`, and a plain `sudo docker` drops
@@ -136,8 +144,8 @@ A Pi deployed by hand ahead of Latest is left alone ("the Pi is ahead") until La
 and the phone shows a banner when its release and the Pi's are 10 or more apart (one apart until 2026-12-12,
 [ADR 240](../docs/adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
 section 8; this line said "more than one" until 2026-12-18). The tests are `python3 tools/pi/deploy_when_idle_test.py` and
-`python3 tools/pi/update_to_latest_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep` and deploy; nothing on the machine is
-changed). The pull takes the tip of `main`, not the commit the release was built from, so the compose file and the image's
+`python3 tools/pi/update_to_latest_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep`, `python3` and deploy, plus a few
+runs with the real `flock`; nothing on the machine is changed). The pull takes the tip of `main`, not the commit the release was built from, so the compose file and the image's
 helpers can be newer than the release they are built with (inherited from ADR 235; open in ADR 250).
 
 Each compose file pins its project `name:`, so the project (and `totum-audio`'s image) keeps its name whichever

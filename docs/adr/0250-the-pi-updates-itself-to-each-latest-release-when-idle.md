@@ -16,10 +16,12 @@ updated: 2026-12-18
   back end and its units live in this repo)
 - Source: Dewi, 2026-12-18 (relayed by the orchestrator), choosing a pull-based timer after a push from CI and blue/green had
   been discussed and rejected: *"1 ok then"*. The script's shape, the exit codes, the 15-minute interval with a random delay of
-  up to 4 minutes, the 4-hour start timeout and the lock path are Claude's call. Decision 6, the 60-minute wait in the unit,
-  the exit-0 treatment of passing faults and the prerelease and leading-zero refusals come from the Sonnet review of PR #69
-  (relayed by the orchestrator the same day); how each is built (the lock in the deploy script, not the updater; exit codes
-  4, 5, 6 and 75; the shared `releases.sh`) is Claude's call.
+  up to 4 minutes, the 4-hour start timeout and the lock path are Claude's call. Decisions 6 and 7, the 60-minute wait in the
+  unit, the treatment of passing faults, the 6-hour limit, the network-only list of passing curl failures and the
+  prerelease, draft and release-number refusals come from the Sonnet review of PR #69 and its re-review (relayed by the
+  orchestrator the same day); how each is built (the lock in the deploy script, not the updater, opened read-only in
+  `.git`; exit codes 4 to 10 and 75; the shared `releases.sh`; the record in `.git`; busy counting as a passing fault) is
+  Claude's call.
 
 ## Context
 
@@ -54,25 +56,36 @@ Options weighed with Dewi:
    - reads the Pi's release from `GET 127.0.0.1:8772/health` (`version`; the loopback listener of ADR 158, no token);
    - reads the newest **Latest** release from `https://api.github.com/repos/dewijones92/totum/releases/latest` (`tag_name`,
      `v` stripped): the stable channel of ADR 202, with no credentials and the User-Agent `totum-pi-updater` (GitHub allows 60
-     unauthenticated requests an hour from one address; the timer makes 4). An answer saying `"prerelease": true` or
-     `"draft": true` is refused by name, although `releases/latest` should never return one;
-   - takes a release number to be three parts, each `0` or 1 to 9 digits with no leading zero (`0|[1-9][0-9]{0,8}`), so
-     `0.1.01131` or a ten-digit part is "not a release number" rather than compared as something it may not mean;
+     unauthenticated requests an hour from one address; the timer makes 4). The answer must say `"prerelease": false` and
+     `"draft": false`; anything else, a missing field included, is refused by name, although `releases/latest` should never
+     return one;
+   - takes a release number to be three parts, each `0` or 1 to 9 digits with no leading zero (`0|[1-9][0-9]{0,8}`), and
+     nothing else (no newline, no second line), so `0.1.01131`, a ten-digit part or `0.1.1130` followed by another line is
+     "not a release number" rather than compared as something it may not mean;
    - compares the two part by part as numbers (so 0.1.1130 is newer than 0.1.999, and 0.2.1 newer than 0.1.1130), and when
      Latest is newer runs `deploy-when-idle.sh <latest>` with `TOTUM_ONLY_IF_PI_OLDER=1` (decision 6);
    - otherwise says why nothing happened, with both values: up to date, the Pi ahead (a release deployed by hand from a
      prerelease), or why a value could not be read;
-   - exits **0** for every outcome that is normal or passes by itself: deployed, up to date, the Pi ahead, another deploy
-     holding the lock (75 from the deploy), the Pi staying busy (3), the Pi no longer older at the build (5), and the
-     transient faults (GitHub unreachable, rate-limited or answering something not JSON; `/health` unreachable, as during a
-     rebuild or at boot; the Pi's release unreadable just before the build, 6). It exits **4** for what needs a person: a
-     release that is not a release number (the Pi's or GitHub's), `/health` answering something that is not JSON, GitHub
-     calling Latest a prerelease or a draft, and, passed on from the deploy, a clone off `main` or with changes. **Any other
-     exit** of `deploy-when-idle.sh` (a failed pull or build) is passed on. So `systemctl --failed` shows a real fault, never
-     a long film or a GitHub outage;
+   - sorts every outcome into three kinds (decision 7 has the reasons):
+     - **a successful check**: up to date, the Pi ahead, deployed, or the Pi found no longer older before the pull (the
+       deploy's 5). It writes the time to `.git/totum-update-last-ok` in the Pi's clone
+       (`/home/pi/code/totum/.git/totum-update-last-ok`, `TOTUM_UPDATE_STATE`) and exits **0**;
+     - **a passing fault**: curl could not resolve, connect or finish (curl exit 6, 7, 28, 35, 52 or 56), an HTTP 429 or 5xx
+       (from GitHub or `/health`), GitHub answering a 200 that is not JSON, and from the deploy the Pi staying busy (3), the
+       Pi's release unreadable before the pull (6), a failed `git fetch` or `git pull` (9) and another deploy holding the
+       lock (75). It exits **0** while the last successful check is less than 6 hours old (`TOTUM_STALE_HOURS`), and **10**
+       after that, so a fault that only looks passing (a container left down by a failed build, a network that never comes
+       back, a target stuck "starting") fails the unit within about 6 hours. With no record yet, the first passing fault
+       starts the clock;
+     - **needs a person**: any other curl failure (127, no curl; an HTTP 403 or 404; a certificate error), `/health`
+       answering something that is not JSON, a release that is not a release number (the Pi's or GitHub's), Latest not
+       saying prerelease false and draft false: exit **4**. From the deploy, a clone not ready (4), the targets or logs
+       unreadable (7), docker compose failing (8) or a step failing (1) are passed on.
+
+     So `systemctl --failed` shows a real fault, and a GitHub outage or a long film shows only once it has lasted 6 hours;
    - takes every command from the environment (`TOTUM_CURL`, `TOTUM_PYTHON`, `TOTUM_DEPLOY`), as `deploy-when-idle.sh` does,
-     so it is tested with fakes. The release-number rules (read from JSON, is it a release number, which is newer) live once,
-     in `tools/pi/releases.sh`, which both scripts source.
+     so it is tested with fakes. The release-number rules (read from JSON, is it a release number, which is newer) and the
+     clone's `.git` path live once, in `tools/pi/releases.sh`, which both scripts source.
 2. **`server/systemd/totum-update.service`** (oneshot, `User=pi`, `WorkingDirectory=/home/pi/code/totum`, `ExecStart` from the
    Pi's clone as `totum-tv-arp.service` does) with `Environment="TOTUM_DOCKER=sudo --preserve-env=TOTUM_VERSION docker"`,
    `Environment=TOTUM_MAX_WAIT_MINUTES=60` (the timer tries again 15 minutes later anyway, so a longer wait buys nothing; by
@@ -91,23 +104,43 @@ Options weighed with Dewi:
    prerelease without waiting for the timer. The script itself still holds no timer or cron (its test still asserts that); the
    timer lives in the unit.
 6. **One lock, one clone check and one late re-check, all in `deploy-when-idle.sh`**, so the timer's route and the hand route
-   both get them (added after the Sonnet review of PR #69, the same day):
-   - **The lock.** A deploy (never `--check`) takes `flock -n -E 75` on `/tmp/totum-deploy.lock` (`TOTUM_DEPLOY_LOCK`) on fd 9
-     before it checks anything and holds it until it exits, through the wait, the pull and the build. A second deploy, by hand
-     or from the timer, says "another deploy holds …", deploys nothing and exits 75 (the updater turns that into 0). A broken
-     `flock` exits 1 and is never mistaken for a held lock. The updater takes no lock of its own: an earlier draft did, which
-     left the hand route unlocked and would have deadlocked had the deploy also locked. Every child (`curl`, `docker`, `git`,
-     `python3`, `sleep`) runs with `9>&-`, so a process it leaves behind (a detached `git gc`, say) cannot keep the lock
-     after the deploy ends. **It does not cover** a `docker compose up` typed by hand without the script, `updatepi.sh`, or a
-     second clone with a different `TOTUM_DEPLOY_LOCK`.
-   - **The clone check.** Before the wait and again just before the pull, `git symbolic-ref --short HEAD` must say `main` and
-     `git status --porcelain --untracked-files=no` must be empty. Otherwise it logs both values, deploys nothing and exits 4.
-     Untracked files (a local `.env`, say) do not count.
+   both get them (added after the Sonnet review of PR #69, the same day, and tightened after its re-review):
+   - **The lock.** A deploy (never `--check`) takes `flock -n -E 75` on `.git/totum-deploy.lock` in the Pi's clone
+     (`/home/pi/code/totum/.git/totum-deploy.lock`, found from the script's own path; `TOTUM_DEPLOY_LOCK` overrides it) on
+     fd 9 before it checks anything and holds it until it exits, through the wait, the re-check, the pull and the build. A
+     second deploy, by hand or from the timer, says "another deploy holds …", deploys nothing and exits 75 (the updater counts
+     that as a passing fault). A broken `flock` exits 1 and is never mistaken for a held lock. The file is created if missing
+     and then opened **read-only** (`exec 9<`): `flock` does not need write access, so a lock file left by a run under
+     `sudo` (owned by root) still locks the `pi` runs and never wedges them. It is not in `/tmp`: there,
+     `fs.protected_regular` refuses an open that may create (as `>>` does) of a file another user owns, and the tmp cleaner
+     can delete a file that has not changed for days, even while it is held. The updater takes no lock of its own: an earlier draft did, which left the
+     hand route unlocked and would have deadlocked had the deploy also locked. The children that can outlive a moment
+     (`curl`, `docker`, `git`, `python3`, `sleep`) run with `9>&-`, so a process left behind (a detached `git gc`, say) cannot
+     keep the lock after the deploy ends; the tests check each of those five. The text tools in a pipeline (`grep`, `tr`,
+     `cut`, `date` …) inherit it for the instant they run. **It does not cover** a `docker compose up` typed by hand without
+     the script, `updatepi.sh`, or a second clone (each clone has its own lock).
+   - **The clone check.** Before the wait and again just before the pull, `git symbolic-ref --short HEAD` must say `main`,
+     `git status --porcelain --untracked-files=no` must be empty, and after `git fetch origin main`,
+     `git rev-list --count origin/main..HEAD` must be 0, so a commit made on the Pi and never pushed is never built as a
+     release. Otherwise it logs all three values, deploys nothing and exits 4. Untracked files (a local `.env`, say) do not
+     count. A failed fetch exits 9.
    - **The re-check.** With `TOTUM_ONLY_IF_PI_OLDER=1` (the updater sets it; a plain hand deploy does not), it reads
-     `/health` again after the pull, just before `docker compose up`: if the Pi now runs the same release or a newer one (one
-     deployed by hand while this one waited), it deploys nothing and exits 5; if `/health` cannot be read or its `version` is
-     not a release number, it deploys nothing and exits 6. This closes the case the review found: the timer sees 1076 < 1130
-     and waits, a prerelease 1135 is deployed by hand meanwhile, and the timer would have built 1130 over it.
+     `/health` again after the wait and before the clone check, the pull and the build: if the Pi now runs the same release
+     or a newer one (one deployed by hand while this one waited), it deploys nothing, leaves the clone unpulled and exits 5;
+     if `/health` cannot be read or its `version` is not a release number, it deploys nothing and exits 6. This closes the
+     case the review found: the timer sees 1076 < 1130 and waits, a prerelease 1135 is deployed by hand meanwhile, and the
+     timer would have built 1130 over it.
+7. **Faults say what they are** (after the re-review of PR #69, which reproduced three faults that exited 0 for ever):
+   - the targets or the container's logs unreadable (`docker logs` failing because `sudo` wants a password, say) is its own
+     exit, **7**, at once: it is not "busy", which waited the whole hour and then read as a passing 3;
+   - docker compose failing exits **8**, whatever compose itself exited, so its codes cannot be mistaken for 3, 4, 5, 6 or 75;
+   - `git fetch` or `git pull` failing exits **9**. After the clone check the pull can only fail for the network (the clone
+     is on `main`, clean and not ahead), so the updater counts 9 as a passing fault, under the same 6-hour rule as a GitHub
+     outage;
+   - the updater's 6-hour rule (decision 1) catches what still looks passing but lasts: `/health` unreachable after a build
+     that left the container down fails the unit within 6 hours of the last successful check, rather than clearing the
+     failed state for ever. The Pi staying busy counts as a passing fault, not a success, so a target stuck "starting" shows
+     too; a film or a long evening of music shorter than 6 hours does not.
 
 ## What it does not do
 
@@ -123,7 +156,11 @@ Options weighed with Dewi:
 - The Pi is at most about 20 minutes plus the time to quiet behind each Latest release, so a phone and its Pi stay within a
   release or two of each other on the stable channel, and the drift banner should not appear on the Pixel 7.
 - A deploy needs `pi` to run `sudo` without a password prompt, as Raspberry Pi OS gives `pi` by default. **Not checked on the
-  Pi**: if `sudo` asks, the journal says `docker compose exited 1` with sudo's message above it.
+  Pi**: if `sudo` asks, `docker logs` fails first and the journal says "cannot read the logs of totum-fetch (sudo: …)" with
+  exit 7.
+- Two files in the clone's `.git` folder belong to this ADR: `totum-deploy.lock` (the deploy lock, decision 6) and
+  `totum-update-last-ok` (the updater's last successful check, one line of seconds since 1970, decision 1). git ignores
+  both; deleting the second restarts the 6-hour clock.
 - `git pull` runs in the Pi's clone on every deploy (as it did by hand), so the clone must stay clean and on `main`; the
   clone check (decision 6) now refuses to deploy otherwise, and the unit shows `failed` until a person tidies the clone.
 - **Open, inherited from ADR 235:** the pull takes the tip of `main`, not the commit the release was built from. The image is
