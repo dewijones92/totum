@@ -164,7 +164,15 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   updates the Pi by hand once nothing plays and nothing was served for 10 minutes. Since 18 Dec 2026
   ([ADR 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)) the Pi does that itself: the
   `totum-update` timer runs `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release (never a
-  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Every deploy, by hand or
+  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. CI also starts that check
+  the moment it promotes a release, over an SSH key that can only run `tools/pi/kick-update.sh` (the timer stays as the
+  backstop; once the key is set up, `journalctl -t totum-kick` says what each kick did). A hold is the timer disabled
+  (`sudo systemctl disable --now totum-update.timer`; a run already going stops at its next check, and stopping the
+  service by hand is only for one still waiting for quiet, never one deploying): the kick, the updater (once its
+  clock check passes and again before the hand-off) and the timer's route through the deploy (before the pull and
+  again before `docker compose up -d`) each ask `systemctl is-enabled` and go no further unless it answers `enabled`,
+  so only a replacement already past its last check finishes, and the log says so; an answer that cannot be read
+  deploys nothing and counts as a passing fault. A deploy by hand is never held. Every deploy, by hand or
   from the timer, holds one lock, deploys only from a clean clone on `main` with nothing unpushed, and the timer's checks
   the Pi is still older after the wait and before it pulls. A fault that only looks passing fails the unit after 6 hours
   without a successful check (a busy Pi counts as one, but busy on every run for 48 hours with no deploy fails it), a build
@@ -181,9 +189,11 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   sudo systemctl daemon-reload" with the units named when systemd says so for any unit in `server/systemd` (the script
   never runs it). The deploy builds first, checks for quiet again and only then replaces the container; a request in the
   seconds between that check and the replacement can still be cut (closing it needs an admission guard in the server).
-  `server/README.md` has the hold (disable the timer) and the recovery when `totum-fetch` is down (the guard then refuses
-  with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them all. Not yet installed or run on
-  the Pi. A route the Pi did not know is held in
+  `server/README.md` has the hold (disable the timer, stop a run in progress) and the recovery when `totum-fetch` is
+  down (the guard then refuses with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them
+  all. This doc said "not yet installed or run on the Pi" until 18 Dec 2026, which was stale by then: the orchestrator
+  reported the timer deploying 0.1.1182 by itself that afternoon (the build in `docker compose build`, `/health` back
+  in 13 s). The hold checks above are not yet on the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run
