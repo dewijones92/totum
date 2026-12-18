@@ -40,7 +40,7 @@ Checks, cheapest first:
     workflow, whatever it is called, that can reach the Pi's kick key (it names `environment: totum-pi`, has an
     environment that is an expression, mentions `TOTUM_PI_KICK_SSH_KEY` in any case, uses `toJSON(secrets)` or a bare
     `${{ secrets }}`, passes `secrets: inherit`, calls a workflow with `uses:`, or mentions `totum-pi` as a word, in
-    any case, so `totum-pixel` is not a mention)
+    any case, so `totum-pixel` and `xtotum-pi` are not mentions)
     must run after promote, and it and any other job after promote that names an environment must also and in
     `vars.TOTUM_PI_KICK_ENABLED == 'true'` (and `needs.<promote>.outputs.version != ''` when it needs promote
     directly), set `permissions: {}` and run in `environment: totum-pi`. This is a tripwire, not the control (the

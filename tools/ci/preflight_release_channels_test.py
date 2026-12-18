@@ -376,8 +376,8 @@ class ReleaseChannelsTest(unittest.TestCase):
                     problems,
                 )
 
-    def test_a_longer_name_that_starts_with_totum_pi_is_not_a_mention(self):
-        for word in ("totum-pixel", "TOTUM-PIP", "totum-pi2", "totum-pi_x"):
+    def test_a_longer_word_that_contains_totum_pi_is_not_a_mention(self):
+        for word in ("totum-pixel", "TOTUM-PIP", "totum-pi2", "totum-pi_x", "xtotum-pi", "_totum-pi", "Xtotum-pi_"):
             with self.subTest(word=word):
                 def change(jobs):
                     jobs["grab"] = {"runs-on": "ubuntu-24.04", "steps": [{"run": f"echo {word}"}]}

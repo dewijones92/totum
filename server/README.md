@@ -233,8 +233,11 @@ first.
 its `kick-pi` job runs `ssh pi@<the Pi> kick 0.1.N` with a key whose only power is `tools/pi/kick-update.sh`: that script
 accepts exactly `kick <release>`, starts `totum-update.service` without waiting (`sudo -n systemctl start --no-block`), and
 refuses anything else. It starts nothing while the timer is not enabled (a hold, above), or when `systemctl is-enabled`
-fails or takes longer than 10 s (`timeout -k 5`), so a hold fails safe; `sudo` is never run then. The unit then decides as it does on the timer, which stays as the backstop: a kick that fails shows as
-a warning on the run, never a failure. What it did: `journalctl -t totum-kick`. Set it up once:
+fails or takes longer than 10 s (`timeout -k 5`), so a hold fails safe; `sudo` is never run then. Its
+`systemctl is-active` question (was a run already going?) has the same limit; if that one fails it says so and starts
+the unit anyway, since `start` does nothing to a unit already running. The unit then decides as it does on the timer,
+which stays as the backstop: a kick that fails shows as a warning on the run, never a failure. What it did:
+`journalctl -t totum-kick`. Set it up once:
 
 ```bash
 # On the laptop: a new key, used for nothing else (one key per forced command)
@@ -265,9 +268,9 @@ with the enable variable, `permissions: {}` and `environment: totum-pi`), so a m
 follows nothing: it does not evaluate an environment given by an expression, expand a matrix, work out a secret name
 computed in an expression, open a called workflow, or read any workflow file but `ci.yml`. What it can see but not
 follow counts as reaching the key: an `environment` containing `${{`, a job with `uses:`, a bare `${{ secrets }}`, and any
-job that mentions `totum-pi` as a word, in any case (`totum-pixel` is not a mention). A computed secret name in a job
-with none of those, a matrix feeding anything but the environment, and other workflow files are not seen at all, so never
-weaken the branch policy on the strength of preflight passing.
+job that mentions `totum-pi` as a word, in any case (`totum-pixel`, `xtotum-pi` and `_totum-pi` are not mentions). A
+computed secret name in a job with none of those, a matrix feeding anything but the environment, and other workflow
+files are not seen at all, so never weaken the branch policy on the strength of preflight passing.
 
 The job also needs `PI_KNOWN_HOSTS` and `PI_HOST`, the same values Aerarium's deploy uses. Those are secrets of the
 `aerarium-production` environment, not of the repository (checked on 18 Dec 2026), so a job in `totum-pi` cannot see them:

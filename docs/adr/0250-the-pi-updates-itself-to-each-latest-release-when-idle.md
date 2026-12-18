@@ -415,7 +415,10 @@ call.
   enabled (…); refusing, as a hold must fail safe" and exits 4 too. Either way `sudo` is never run. The job's
   `::warning::` for exit 4 says the Pi refused because the timer is not enabled or could not be read. "Any other answer"
   includes `static`, `indirect`, `alias` and `enabled-runtime`: the timer installed as `server/README.md` says answers
-  `enabled`, so none of those is the normal state.
+  `enabled`, so none of those is the normal state. Since a later round the same day (the orchestrator's item) the
+  `systemctl is-active` question that follows, which only decides whether the log says a run was already going, goes
+  through `ask_systemd` as well; when it fails or times out the script says so and starts the unit anyway, since `start`
+  does nothing to a unit already running.
 - **It decides nothing.** The kick only starts the same unit the timer starts; `update-to-latest.sh` still reads Latest from
   GitHub itself, and the deploy lock, the clone check and the idle guard decide whether and when anything is deployed. The
   version CI sends is logged, never trusted, so a kick with an old or a made-up number at worst starts one check early.
@@ -464,7 +467,8 @@ call.
   `${{` (short or long form, so a matrix or a variable feeding the environment is caught there), a job with `uses:` (a
   called workflow; such a job cannot name an environment, so after promote it always fails the rules), a bare
   `${{ secrets }}` (any spacing or case), and any job whose text mentions `totum-pi` in any case (as a word since the
-  tenth round, so `totum-pixel` and `totum-pip` are not mentions, while `totum-pi-kick` is). What it still does not
+  tenth round, so `totum-pixel` and `totum-pip` are not mentions, nor since the eleventh `xtotum-pi` and `_totum-pi`,
+  while `totum-pi-kick` is). What it still does not
   see: a computed secret name in a job with none of those, a matrix that feeds anything but the environment, and other
   workflow files. Those are left to the branch policy. A job after promote that names some other environment is held to
   the kick rules as before; a test now pins that (the orchestrator's item).

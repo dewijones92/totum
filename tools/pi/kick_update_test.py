@@ -31,7 +31,10 @@ class Rig:
             '  printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
             '  exit "${FAKE_TIMER_EXIT:-0}"\n'
             "fi\n"
-            f'case "$1" in is-active) echo "{state}"; [ "{state}" = active ] && exit 0; exit 3 ;; esac\n'
+            'if [ "$1" = is-active ]; then\n'
+            '  [ -n "${FAKE_ACTIVE_SLEEP:-}" ] && exec sleep "$FAKE_ACTIVE_SLEEP"\n'
+            f'  echo "{state}"; [ "{state}" = active ] && exit 0; exit 3\n'
+            "fi\n"
             f'[ -n "{start_says}" ] && echo "{start_says}" >&2\n'
             f"exit {start_exit}\n",
         )
@@ -300,16 +303,26 @@ class KickUpdateTest(unittest.TestCase):
         self.assertTrue(probe.startswith("stdout regular"), probe)
         self.assertIn("stdin character special file", probe)
 
-    def test_the_timer_is_asked_under_timeout_with_its_own_limits(self):
+    def test_the_timer_and_the_unit_are_asked_under_timeout_with_their_own_limits(self):
         for extra, expected in (
-            ({}, "timeout -k 5 10 {systemctl} is-enabled totum-update.timer"),
+            (
+                {},
+                [
+                    "timeout -k 5 10 {systemctl} is-enabled totum-update.timer",
+                    "timeout -k 5 10 {systemctl} is-active totum-update.service",
+                ],
+            ),
             (
                 {
                     "TOTUM_KICK_TIMER": "other.timer",
+                    "TOTUM_KICK_UNIT": "other.service",
                     "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "3",
                     "TOTUM_KILL_AFTER_SECONDS": "2",
                 },
-                "timeout -k 2 3 {systemctl} is-enabled other.timer",
+                [
+                    "timeout -k 2 3 {systemctl} is-enabled other.timer",
+                    "timeout -k 2 3 {systemctl} is-active other.service",
+                ],
             ),
         ):
             with self.subTest(extra=extra):
@@ -320,9 +333,31 @@ class KickUpdateTest(unittest.TestCase):
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 self.assertEqual(
-                    [expected.format(systemctl=rig.dir / "systemctl")], [c for c in calls if c.startswith("timeout ")]
+                    [line.format(systemctl=rig.dir / "systemctl") for line in expected],
+                    [c for c in calls if c.startswith("timeout ")],
                 )
                 self.assertEqual(1, len(rig.starts(calls)))
+
+    def test_a_unit_state_that_cannot_be_read_is_said_and_the_unit_is_started_anyway(self):
+        for label, state, extra, said in (
+            ("a hang", "inactive", {"FAKE_ACTIVE_SLEEP": "30"}, "(timed out after 1 s, stdout '')"),
+            ("no answer", "", {}, "exit 3, stdout '')"),
+        ):
+            with self.subTest(label):
+                rig = Rig(self, state=state)
+                started = time.monotonic()
+
+                done, calls, journal = rig.run(
+                    "kick 0.1.1130", TOTUM_SYSTEMD_TIMEOUT_SECONDS="1", TOTUM_KILL_AFTER_SECONDS="1", **extra
+                )
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertLess(time.monotonic() - started, 5)
+                self.assertIn("could not read whether totum-update.service is already running (", done.stdout)
+                self.assertIn(said, done.stdout)
+                self.assertIn("starting it anyway, as start does nothing to a unit that is already running", journal)
+                self.assertEqual(1, len(rig.starts(calls)))
+                self.assertIn("started totum-update.service for 0.1.1130 without waiting (it was unknown)", done.stdout)
 
     def test_without_mktemp_the_answer_goes_in_a_new_file_in_the_scratch_folder_or_nothing_is_asked(self):
         rig = Rig(self)

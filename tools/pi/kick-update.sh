@@ -22,6 +22,8 @@ set -f
 # TOTUM_SYSTEMD_TIMEOUT_SECONDS, each at least 1), with its answer in a temporary file (TOTUM_MKTEMP, else a new
 # file in the clone's .git folder, TOTUM_SCRATCH_DIR). Only the answer "enabled" starts the unit; disabled, masked
 # or any other answer, and a query that fails, times out or cannot be asked, start nothing, so a hold fails safe.
+# It then asks `systemctl is-active` about the unit the same way, only to say whether a run was already going; if that
+# fails or times out it says so and starts the unit anyway, since start does nothing to a unit already running.
 #
 # Exit 0: the unit was started, or was already running (start is then a no-op and the running check carries on).
 # Exit 2: the request was refused, or a numeric setting is not a whole number or below 1; nothing was started.
@@ -91,8 +93,15 @@ if [ "$timer_state" != enabled ]; then
 fi
 say "$timer is enabled, so updates are not held"
 
-before=$($systemctl_cmd is-active "$unit" 2>/dev/null)
-[ -n "$before" ] || before=unknown
+ask_systemd state $systemctl_cmd is-active "$unit"
+before=$(one_line "$ask_out" 60)
+case $ask_exit in
+    124 | 125 | 126 | 127 | 137) before= ;;
+esac
+if [ -z "$before" ]; then
+    say "could not read whether $unit is already running ($ask_said, stdout '$(one_line "$ask_out" 60)'); starting it anyway, as start does nothing to a unit that is already running"
+    before=unknown
+fi
 
 started=$($sudo_cmd $systemctl_cmd start --no-block "$unit" 2>&1)
 code=$?
