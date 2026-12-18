@@ -171,8 +171,11 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   that never reports its release on `/health` within 5 minutes fails it at once, and `/health` unreachable fails it about 30
   to 60 minutes after the container dies, given the 15-minute timer and its random delay (cleared only by answers on two
   runs in a row: that catches a container down on alternate runs, but one up for two runs in a row between falls is not
-  caught by this and would need the container's own restart count, which every run logs, without failing on it). Nothing
-  is judged until `timedatectl` says the clock is synced, and time powered off does not count towards any limit. `systemctl --failed` shows only the latest run; the
+  caught by this and would need the container's own restart count, which every run that reads `/health` logs, under a
+  20-second timeout and without failing on it). Nothing is judged until `timedatectl` says the clock is synced, but a
+  clock unsynced for 6 hours of uptime exits 15 rather than hide everything. Time powered off does not count towards
+  any limit, so a Pi that reboots more often than every 6 hours never exits 10, nor one rebooting every 30 minutes 12:
+  the stated trade-off. `systemctl --failed` shows only the latest run; the
   journal keeps them all. Not yet installed or run on the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,

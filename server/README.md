@@ -149,18 +149,26 @@ its random delay (sooner when it died in a failed deploy, which starts the grace
 `/health` answers on **two runs in a row**: the first answer marks it "answered" (and that run records no successful check),
 and if `/health` is down again on the next run the grace still counts from the first time. That catches a container down on
 alternate runs; one that is up for two runs in a row between falls (up, up, down) is not caught by this, and would need the
-container's own restart count. So every run logs `totum-fetch restart-count=N` (`docker inspect -f '{{.RestartCount}}'`,
-read-only, never failing the run): a count that climbs between runs in the journal is that case. **The Pi busy counts as a good check, within a limit**: busy on every run, with no
+container's own restart count. So every run that reads `/health` then logs `totum-fetch restart-count=N` (`docker inspect -f
+'{{.RestartCount}}'`, read-only, through `timeout 20` so a wedged dockerd cannot hold the run, never failing it; a hang says
+"restart count unreadable (timed out …)"): a count that climbs between runs in the journal is that case. **The Pi busy counts as a good check, within a limit**: busy on every run, with no
 deploy, for 48 hours (`TOTUM_BUSY_LIMIT_HOURS`; the first busy time is in `.git/totum-update-busy-since`, cleared by any other
 good check) exits 14, because something that long is more likely the serving pattern matching lines it should not than real
 use. A record that is not digits, dated in the future or too large is said and reset to now; a record that cannot be written,
 or does not hold what was written when read back, exits 13.
 **Clock and boots:** the Pi boots with `fake-hwclock`, and `time-sync.target` does not wait for NTP there
 (`systemd-time-wait-sync` is disabled), so each run first asks `timedatectl show -p NTPSynchronized --value` and, on anything
-but `yes`, says "the clock is not synced yet", judges and records nothing and exits 0 (if `timedatectl` cannot answer, it says
-so and carries on). A record older than this boot (from `/proc/uptime`) is aged from the boot, so time powered off never counts:
-the first 6 hours after a boot cannot fail with 10, and the 30-minute grace and the 48-hour busy limit start at the boot at
-the earliest.
+but `yes`, says "the clock is not synced yet", judges nothing and exits 0 (if `timedatectl` cannot answer, it says so and
+carries on). So that a clock that never syncs cannot hide everything for ever, the first unsynced run records the **uptime**
+(not the clock, which is what cannot be trusted) in `totum-update-unsynced-since`, in `/run/user/<uid>` (or
+`$XDG_RUNTIME_DIR`), which a boot empties, or beside the other records when there is no such folder (an uptime larger than
+the current one then marks it as from an earlier boot); unsynced for **6 hours of uptime** (`TOTUM_UNSYNCED_LIMIT_HOURS`) the
+run exits 15, "the clock has not synced for N h …, nothing can be judged", and a synced run clears the record. A record older
+than this boot (from `/proc/uptime`) is aged from the boot, so time powered off never counts: the first 6 hours after a boot
+cannot fail with 10, and the 30-minute grace and the 48-hour busy limit start at the boot at the earliest. **The trade-off,
+stated plainly:** a Pi that reboots more often than every 6 hours never reaches exit 10, and one that reboots more often than
+every 30 minutes never reaches exit 12; the boot itself is in the journal (`journalctl --list-boots`), and the log line
+"booted N min ago" on every run shows it.
 To let a deploy by hand win over one the timer started that is still waiting, `sudo systemctl stop totum-update.service`
 first.
 

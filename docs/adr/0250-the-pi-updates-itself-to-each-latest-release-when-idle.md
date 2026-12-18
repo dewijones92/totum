@@ -33,7 +33,10 @@ updated: 2026-12-18
   poll intervals, and the record helpers moving into `releases.sh`) is Claude's call. The sixth round (the orchestrator,
   after checking the Pi itself) asked for the NTP check, record ages limited to this boot, the restart count logged
   every run, and the alternate-runs limit said plainly; the messages, `TOTUM_UPTIME_FILE`, `TOTUM_TIMEDATECTL` and
-  `TOTUM_CONTAINER` in the updater, and carrying on when the uptime cannot be read are Claude's call.
+  `TOTUM_CONTAINER` in the updater, and carrying on when the uptime cannot be read are Claude's call. The seventh round
+  (the orchestrator) asked for exit 15 after 6 hours unsynced counted in uptime, stdout-only `timedatectl`, the restart
+  count after `/health` under `timeout 20`, and the reboot trade-off said plainly; the record's name, `-k 5`, the
+  earlier-boot rule's wording and passing when the uptime cannot be read are Claude's call.
 
 ## Context
 
@@ -106,16 +109,33 @@ Options weighed with Dewi:
        falls (up, up, down) clears the record each time and is not caught; that would need the container's own restart
        count. As a cheap backstop (sixth round), every run logs `docker inspect -f '{{.RestartCount}}' totum-fetch`
        through the same docker command the deploy uses (read-only, `TOTUM_CONTAINER`), so a report shows the count
-       climbing; it never fails the run;
+       climbing; it never fails the run. Since the seventh round it runs after `/health` is read, through `timeout -k 5
+       20` (`TOTUM_TIMEOUT`, `TOTUM_DOCKER_TIMEOUT_SECONDS`), so a wedged dockerd can neither block the health judgement
+       nor hold the run; a timeout logs "restart count unreadable (timed out after 20 s …)" and the run carries on. A run
+       that stops before `/health` (an unsynced clock) does not log it;
      - **a clock not yet synced judges nothing** (sixth round): every run first asks `timedatectl show -p
        NTPSynchronized --value` (`TOTUM_TIMEDATECTL`); on anything but `yes` it says "the clock is not synced yet",
-       writes no record, judges no age and exits 0. When `timedatectl` is missing or fails, it says it could not check
-       and carries on as before. The Pi boots with `fake-hwclock` (every reboot logs 1 Jan until NTP answers), so
-       without this a run just after boot could date records wrongly;
+       judges no age, writes none of the other records and exits 0. When `timedatectl` is missing or fails, it says it
+       could not check and carries on as before. Only its stdout is the answer; anything on stderr is logged on its own
+       line (seventh round: merged, a warning on stderr read as "not synced"). The Pi boots with `fake-hwclock` (every
+       reboot logs 1 Jan until NTP answers), so without this a run just after boot could date records wrongly;
+     - **a clock that never syncs fails** (seventh round): otherwise it would hide every other fault for ever. The first
+       unsynced run records the **uptime** in seconds, not the clock, in `totum-update-unsynced-since`
+       (`TOTUM_UNSYNCED_STATE`; by default in `$XDG_RUNTIME_DIR` or `/run/user/<uid>`, a tmpfs a boot empties, else
+       beside the last-ok record, where an uptime larger than the current one marks it as from an earlier boot and it
+       starts again). Unsynced for 6 hours of uptime (`TOTUM_UNSYNCED_LIMIT_HOURS`, at or past the limit) exits **15**,
+       "the clock has not synced for N h, nothing can be judged"; before that it exits 0, and a synced run clears the
+       record. With no readable uptime the spell cannot be counted, so it says so and exits 0. The fallback's
+       earlier-boot test is only a heuristic: a record from an earlier boot with a smaller uptime than now is kept, and
+       then counts from that uptime in this boot, which is at most the time to this boot's first run early;
      - **time powered off does not count** (sixth round): the boot time is read from `/proc/uptime`
        (`TOTUM_UPTIME_FILE`) and `now`, and a last-ok, busy or down record older than this boot is aged from the boot
        instead, and said. So the first 6 hours after a boot cannot exit 10, and the 30-minute grace and the 48-hour busy
-       limit also start no earlier than the boot. An unreadable uptime is said and ages are then not limited;
+       limit also start no earlier than the boot. An unreadable uptime is said and ages are then not limited. **This is
+       the stated trade-off**: a Pi that reboots more often than every 6 hours never reaches exit 10, and one that
+       reboots more often than every 30 minutes never reaches exit 12. Reboots that often are visible on their own
+       (`journalctl --list-boots`, and "booted N min ago" on every run), and counting time powered off would fail a Pi
+       for being switched off, which is not a fault of the updater's;
      - **busy has a limit of its own**: busy still counts as a successful check, but the first busy time goes into
        `.git/totum-update-busy-since` (`TOTUM_BUSY_STATE`), any other successful check clears it, and busy on every run for
        48 hours (`TOTUM_BUSY_LIMIT_HOURS`) exits **14**. The serving pattern is over-inclusive by design (ADR 235), so a log

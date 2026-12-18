@@ -18,6 +18,7 @@ STALE = 10
 DOWN = 12
 UNWRITABLE = 13
 BUSY_TOO_LONG = 14
+UNSYNCED = 15
 HOUR = 3600
 
 
@@ -46,18 +47,21 @@ class Rig:
             f'echo "deploy $@ only-if-pi-older=${{TOTUM_ONLY_IF_PI_OLDER:-unset}}" >> "{self.calls}"\n'
             "exit ${FAKE_DEPLOY_EXIT:-0}\n",
         )
+        self.unsynced = self.dir / "unsynced"
         self.uptime = self.dir / "uptime"
         self.uptime.write_text("864000.25 3000000.10\n")
         self.fake(
             "timedatectl",
             f'echo "timedatectl $@" >> "{self.calls}"\n'
             'echo "${FAKE_NTP-yes}"\n'
+            '[ -n "${FAKE_NTP_STDERR:-}" ] && echo "$FAKE_NTP_STDERR" >&2\n'
             "exit ${FAKE_NTP_EXIT:-0}\n",
         )
         self.fake(
             "docker",
             f'echo "docker $@" >> "{self.calls}"\n[ "$1" = logs ] && exit 0\n'
             'if [ "$1" = inspect ]; then\n'
+            '  [ -n "${FAKE_INSPECT_SLEEP:-}" ] && exec sleep "$FAKE_INSPECT_SLEEP"\n'
             '  if [ -n "${FAKE_INSPECT_EXIT:-}" ]; then echo "Error: No such object: $4" >&2; exit "$FAKE_INSPECT_EXIT"; fi\n'
             '  echo "${FAKE_RESTARTS:-0}"; exit 0\n'
             "fi\n"
@@ -136,7 +140,7 @@ class Rig:
     def up_for(self, seconds):
         self.uptime.write_text("%d.42 %d.10\n" % (seconds, seconds * 3))
 
-    def run(self, real_deploy=False, **extra):
+    def run(self, real_deploy=False, limit=60, **extra):
         env = {
             **{k: v for k, v in os.environ.items() if not k.startswith("TOTUM_")},
             "TOTUM_CURL": str(self.dir / "curl"),
@@ -150,10 +154,11 @@ class Rig:
             "TOTUM_UPDATE_STATE": str(self.state),
             "TOTUM_TIMEDATECTL": str(self.dir / "timedatectl"),
             "TOTUM_UPTIME_FILE": str(self.uptime),
+            "TOTUM_UNSYNCED_STATE": str(self.unsynced),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
-        done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=limit)
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return done, calls
 
@@ -654,7 +659,13 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertLess(abs(self.rig.recorded_age()), 60)
 
     def test_a_numeric_setting_that_is_not_a_whole_number_stops_before_anything(self):
-        for name in ("TOTUM_STALE_HOURS", "TOTUM_HEALTH_GRACE_MINUTES", "TOTUM_BUSY_LIMIT_HOURS"):
+        for name in (
+            "TOTUM_STALE_HOURS",
+            "TOTUM_HEALTH_GRACE_MINUTES",
+            "TOTUM_BUSY_LIMIT_HOURS",
+            "TOTUM_UNSYNCED_LIMIT_HOURS",
+            "TOTUM_DOCKER_TIMEOUT_SECONDS",
+        ):
             for value in ("ten", "07", "-1", "1.5", "1234567890"):
                 with self.subTest(name=name, value=value):
                     self.pi_on("0.1.1076")
@@ -771,10 +782,13 @@ class UpdateToLatestTest(unittest.TestCase):
         for extra, said in (
             ({"FAKE_RESTARTS": "3"}, "totum-fetch restart-count=3"),
             ({"FAKE_INSPECT_EXIT": "1"}, "could not read totum-fetch's restart count (Error: No such object"),
-            ({"FAKE_RESTARTS": "7", "FAKE_NTP": "no"}, "totum-fetch restart-count=7"),
+            ({"FAKE_RESTARTS": "7", "health": "EXIT 7"}, "totum-fetch restart-count=7"),
         ):
             with self.subTest(extra=extra):
                 self.pi_on("0.1.1130")
+                extra = dict(extra)
+                if "health" in extra:
+                    self.rig.answer("health", extra.pop("health"))
 
                 done, calls = self.rig.run(**extra)
 
@@ -782,6 +796,121 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertIn(said, done.stdout)
                 self.assertIn("docker inspect -f {{.RestartCount}} totum-fetch", calls)
                 self.assertFalse(any(c.startswith("TOTUM_VERSION=") for c in calls), "inspect builds nothing")
+                health_read = next(i for i, c in enumerate(calls) if "8772/health" in c)
+                self.assertLess(health_read, calls.index("docker inspect -f {{.RestartCount}} totum-fetch"))
+
+    def test_a_docker_inspect_that_hangs_times_out_and_the_health_judgement_goes_on(self):
+        self.pi_on("0.1.1130")
+        started = time.monotonic()
+
+        done, calls = self.rig.run(limit=20, FAKE_INSPECT_SLEEP="30", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertIn("totum-fetch restart count unreadable (timed out after 1 s", done.stdout)
+        self.assertIn("up to date", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
+
+    def test_a_clock_that_never_syncs_fails_after_six_hours_of_uptime_and_a_sync_clears_it(self):
+        self.pi_on("0.1.1130")
+        self.rig.unsynced.write_text("60\n")
+        self.rig.up_for(5 * HOUR)
+
+        done, calls = self.rig.run(FAKE_NTP="no")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unsynced for 299 min of uptime, of the 6 h allowed", done.stdout)
+        self.assertFalse(any(c.startswith("curl ") for c in calls), calls)
+
+        self.rig.up_for(7 * HOUR)
+        done, calls = self.rig.run(FAKE_NTP="no")
+
+        self.assertEqual(UNSYNCED, done.returncode, done.stdout + done.stderr)
+        self.assertIn("the clock has not synced for 6 h 59 min (NTPSynchronized=no", done.stdout)
+        self.assertIn("nothing can be judged", done.stdout)
+        self.assertFalse(any(c.startswith("curl ") for c in calls), calls)
+        self.assertEqual("60", self.rig.unsynced.read_text().strip())
+
+        self.rig.up_for(7 * HOUR + 60)
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"cleared {self.rig.unsynced}: the clock is synced", done.stdout)
+        self.assertFalse(self.rig.unsynced.exists())
+        self.assertIn("up to date", done.stdout)
+
+    def test_the_unsynced_limit_can_be_set(self):
+        self.pi_on("0.1.1130")
+        self.rig.unsynced.write_text("0\n")
+        self.rig.up_for(HOUR)
+
+        done, calls = self.rig.run(FAKE_NTP="no", TOTUM_UNSYNCED_LIMIT_HOURS="1")
+
+        self.assertEqual(UNSYNCED, done.returncode, done.stdout + done.stderr)
+        self.assertIn("limit 1 h", done.stdout)
+
+    def test_the_first_unsynced_run_records_the_uptime_and_counts_from_it(self):
+        self.pi_on("0.1.1130")
+        self.rig.up_for(7 * HOUR)
+
+        done, calls = self.rig.run(FAKE_NTP="no")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn(
+            f"first seen unsynced now, at {7 * HOUR} s of uptime: recorded in {self.rig.unsynced}", done.stdout
+        )
+        self.assertEqual(str(7 * HOUR), self.rig.unsynced.read_text().strip())
+
+    def test_an_unsynced_record_from_an_earlier_boot_or_unreadable_starts_again(self):
+        for content, said in (
+            (f"{7 * HOUR}\n", "so it is from an earlier boot; starting again from now"),
+            ("soon\n", "which is not seconds of uptime; starting again from now"),
+            ("", "which is not seconds of uptime; starting again from now"),
+        ):
+            with self.subTest(content=content):
+                self.pi_on("0.1.1130")
+                self.rig.unsynced.write_text(content)
+                self.rig.up_for(300)
+
+                done, calls = self.rig.run(FAKE_NTP="no")
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertEqual("300", self.rig.unsynced.read_text().strip())
+
+    def test_an_unsynced_clock_with_no_readable_uptime_cannot_be_counted_and_passes(self):
+        self.pi_on("0.1.1130")
+        self.rig.uptime.write_text("soon")
+
+        done, calls = self.rig.run(FAKE_NTP="no")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("how long it has been unsynced cannot be counted", done.stdout)
+        self.assertFalse(self.rig.unsynced.exists())
+
+    def test_timedatectl_stderr_is_logged_on_its_own_and_not_read_as_the_answer(self):
+        self.pi_on("0.1.1130")
+
+        done, calls = self.rig.run(FAKE_NTP_STDERR="Warning: some notice")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("wrote to stderr: Warning: some notice", done.stdout)
+        self.assertIn("up to date", done.stdout)
+        self.assertNotIn("not synced", done.stdout)
+
+    def test_the_unsynced_record_lives_in_the_runtime_folder_or_beside_the_last_ok_record(self):
+        run_dir = self.rig.dir / "run"
+        run_dir.mkdir()
+        for runtime, expected in (
+            (str(run_dir), run_dir / "totum-update-unsynced-since"),
+            (str(self.rig.dir / "no-such-run"), self.rig.dir / "totum-update-unsynced-since"),
+        ):
+            with self.subTest(runtime=runtime):
+                done, calls = self.rig.run(
+                    TOTUM_UNSYNCED_STATE=None, XDG_RUNTIME_DIR=runtime, TOTUM_CURL=str(self.rig.dir / "no-such-curl")
+                )
+
+                self.assertIn(f"unsynced-since={expected} unsynced-limit=6h", done.stdout)
 
     def test_a_record_in_the_future_is_reset_to_now_and_said(self):
         self.pi_on("0.1.1076")

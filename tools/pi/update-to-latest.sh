@@ -27,17 +27,25 @@ set -f
 # not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
 # be written, or does not hold what was written when read back, fails the run.
 #
-# Every run first logs totum-fetch's docker restart count (docker inspect, read-only; TOTUM_CONTAINER), then asks
-# `timedatectl show -p NTPSynchronized --value` (TOTUM_TIMEDATECTL): on anything but yes it judges and records nothing
-# and exits 0, and when timedatectl is missing or fails it says so and carries on. A record older than this boot
-# (from /proc/uptime, TOTUM_UPTIME_FILE) is aged from the boot, so time powered off never counts towards a limit.
+# Every run first asks `timedatectl show -p NTPSynchronized --value` (TOTUM_TIMEDATECTL; stdout is the answer, any
+# stderr is logged on its own). On anything but yes it judges nothing and exits 0, recording the uptime (not the
+# clock) when it was first seen unsynced in totum-update-unsynced-since (TOTUM_UNSYNCED_STATE; by default in
+# $XDG_RUNTIME_DIR or /run/user/<uid>, which a boot empties, else beside the last-ok record, where an uptime larger
+# than the current one marks it as from an earlier boot); unsynced for 6 hours of uptime (TOTUM_UNSYNCED_LIMIT_HOURS)
+# exits 15. A synced run clears that record; a timedatectl that is missing or fails is said and the run carries on.
+# A record older than this boot (from /proc/uptime, TOTUM_UPTIME_FILE) is aged from the boot, so time powered off
+# never counts towards a limit: a Pi that reboots more often than every 6 hours never exits 10, and one that reboots
+# more often than every 30 minutes never exits 12 (the stated trade-off, ADR 250). After reading /health, every run
+# that gets that far logs totum-fetch's docker restart count (docker inspect, read-only; TOTUM_CONTAINER) through
+# `timeout` (TOTUM_TIMEOUT, TOTUM_DOCKER_TIMEOUT_SECONDS, 20 by default), so a wedged dockerd costs at most that.
 #
-# Exit 0: a successful check, or a passing fault within 6 hours of the last one. Passing faults: curl could not
+# Exit 0: a successful check, a passing fault within 6 hours of the last one, or the clock not synced yet for less
+# than its limit. Passing faults: curl could not
 # resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub answering something not
 # JSON, /health unreachable within its grace, and from deploy-when-idle.sh the Pi's release unreadable before the
 # pull (6), a failed fetch or pull (9) and another deploy holding the lock (75).
-# Exit 2: a numeric setting (TOTUM_STALE_HOURS, TOTUM_HEALTH_GRACE_MINUTES, TOTUM_BUSY_LIMIT_HOURS) that is not a
-# whole number.
+# Exit 2: a numeric setting (TOTUM_STALE_HOURS, TOTUM_HEALTH_GRACE_MINUTES, TOTUM_BUSY_LIMIT_HOURS,
+# TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS) that is not a whole number.
 # Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...), /health not JSON, a release
 # that is not a release number, Latest not saying prerelease false and draft false.
 # Exit 10: passing faults for more than 6 hours with no successful check.
@@ -45,6 +53,7 @@ set -f
 # Exit 12: /health unreachable for longer than its grace.
 # Exit 13: a record could not be written or cleared.
 # Exit 14: busy on every run for longer than its limit, with no deploy.
+# Exit 15: the clock has not synced for longer than its limit (counted in uptime), so nothing can be judged.
 # Any other exit is deploy-when-idle.sh's own, passed on (4 the clone, 7 cannot read the targets or the logs,
 # 8 docker compose failed, 1 a step failed).
 
@@ -66,8 +75,19 @@ curl_cmd=${TOTUM_CURL:-curl}
 python_cmd=${TOTUM_PYTHON:-python3}
 docker_cmd=${TOTUM_DOCKER:-docker}
 container=${TOTUM_CONTAINER:-totum-fetch}
+timeout_cmd=${TOTUM_TIMEOUT:-timeout}
+docker_timeout=${TOTUM_DOCKER_TIMEOUT_SECONDS:-20}
 timedatectl_cmd=${TOTUM_TIMEDATECTL:-timedatectl}
 uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
+unsynced_hours=${TOTUM_UNSYNCED_LIMIT_HOURS:-6}
+runtime_dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+if [ -n "${TOTUM_UNSYNCED_STATE:-}" ]; then
+    unsynced_file=$TOTUM_UNSYNCED_STATE
+elif [ -d "$runtime_dir" ] && [ -w "$runtime_dir" ]; then
+    unsynced_file=$runtime_dir/totum-update-unsynced-since
+else
+    unsynced_file=$(dirname "$state_file")/totum-update-unsynced-since
+fi
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
 just_recovered=0
 
@@ -78,6 +98,8 @@ one_line() { printf '%s' "$1" | tr '\n' ' ' | cut -c1-"$2"; }
 need_whole_number TOTUM_STALE_HOURS "$stale_hours"
 need_whole_number TOTUM_HEALTH_GRACE_MINUTES "$grace_minutes"
 need_whole_number TOTUM_BUSY_LIMIT_HOURS "$busy_hours"
+need_whole_number TOTUM_UNSYNCED_LIMIT_HOURS "$unsynced_hours"
+need_whole_number TOTUM_DOCKER_TIMEOUT_SECONDS "$docker_timeout" 1
 
 http_get() {
     got_url=$1
@@ -243,22 +265,7 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h"
-
-restarts=$($docker_cmd inspect -f '{{.RestartCount}}' "$container" 2>&1)
-if [ $? -eq 0 ]; then
-    say "$container restart-count=$(one_line "$restarts" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
-else
-    say "could not read $container's restart count ($(one_line "$restarts" 120)); carrying on"
-fi
-
-synced=$($timedatectl_cmd show -p NTPSynchronized --value 2>&1)
-if [ $? -ne 0 ]; then
-    say "could not check whether the clock is synced ($timedatectl_cmd: $(one_line "$synced" 120)); carrying on as if it were"
-elif [ "$synced" != yes ]; then
-    say "the clock is not synced yet (NTPSynchronized=$(one_line "$synced" 40)); nothing judged or recorded"
-    exit 0
-fi
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s"
 
 boot_at=
 uptime_line=$(cat "$uptime_file" 2>/dev/null)
@@ -273,8 +280,71 @@ case $uptime_seconds in
         ;;
 esac
 
+clock_unsynced() {
+    if [ -z "$boot_at" ]; then
+        say "the clock is not synced yet (NTPSynchronized=$1); nothing judged or recorded, and with no readable time since boot how long it has been unsynced cannot be counted"
+        exit 0
+    fi
+    since=
+    if [ -e "$unsynced_file" ]; then
+        since_line=$(cat "$unsynced_file" 2>/dev/null)
+        since=$since_line
+        case $since in
+            '' | *[!0-9]* | 0?* | ??????????*)
+                say "$unsynced_file holds '$(one_line "$since_line" 30)', which is not seconds of uptime; starting again from now"
+                since=
+                ;;
+        esac
+        if [ -n "$since" ] && [ "$since" -gt "$uptime_seconds" ]; then
+            say "$unsynced_file says first seen unsynced at $since s of uptime, more than now ($uptime_seconds s), so it is from an earlier boot; starting again from now"
+            since=
+        fi
+    fi
+    if [ -z "$since" ]; then
+        write_record "$unsynced_file" "$uptime_seconds"
+        since=$uptime_seconds
+        say "first seen unsynced now, at $uptime_seconds s of uptime: recorded in $unsynced_file"
+    fi
+    unsynced_minutes=$(((uptime_seconds - since) / 60))
+    if [ "$unsynced_minutes" -ge $((unsynced_hours * 60)) ]; then
+        say "the clock has not synced for $((unsynced_minutes / 60)) h $((unsynced_minutes % 60)) min (NTPSynchronized=$1, first seen unsynced at $since s of uptime in $unsynced_file, limit ${unsynced_hours} h), nothing can be judged; look at timedatectl timesync-status and the network"
+        exit 15
+    fi
+    say "the clock is not synced yet (NTPSynchronized=$1); nothing judged or recorded (unsynced for $unsynced_minutes min of uptime, of the $unsynced_hours h allowed)"
+    exit 0
+}
+
+ntp_err_file=${TMPDIR:-/tmp}/totum-update-ntp.$$
+synced=$($timedatectl_cmd show -p NTPSynchronized --value 2>"$ntp_err_file")
+ntp_exit=$?
+ntp_err=$(cat "$ntp_err_file" 2>/dev/null)
+rm -f "$ntp_err_file" 2>/dev/null
+if [ -n "$ntp_err" ]; then
+    say "$timedatectl_cmd wrote to stderr: $(one_line "$ntp_err" 200)"
+fi
+if [ "$ntp_exit" -ne 0 ]; then
+    say "could not check whether the clock is synced ($timedatectl_cmd exit $ntp_exit, stdout '$(one_line "$synced" 60)'); carrying on as if it were"
+elif [ "$synced" = yes ]; then
+    clear_record "$unsynced_file" "a stale record would count a later unsynced spell from too early" "the clock is synced"
+else
+    clock_unsynced "$(one_line "$synced" 40)"
+fi
+
 http_get "$health_url" 10
 health=$got_body
+
+restarts=$($timeout_cmd -k 5 "$docker_timeout" $docker_cmd inspect -f '{{.RestartCount}}' "$container" 2>&1)
+case $? in
+    0)
+        say "$container restart-count=$(one_line "$restarts" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
+        ;;
+    124 | 137)
+        say "$container restart count unreadable (timed out after $docker_timeout s; dockerd may be wedged); carrying on"
+        ;;
+    *)
+        say "could not read $container's restart count ($(one_line "$restarts" 120)); carrying on"
+        ;;
+esac
 case $got_kind in
     ok)
         health_answered
