@@ -346,9 +346,10 @@ Options weighed with Dewi:
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold, **before** the roll
   back, in this order: `sudo systemctl disable --now totum-update.timer`; `journalctl -u totum-update -n 5 --no-pager`;
-  `sudo systemctl stop totum-update.service` only if those lines show a run waiting for quiet, never once it says
-  "deploying"; wait for a replacement in progress to finish (`systemctl is-active totum-update.service` no longer
-  `active`); then roll back. `sudo systemctl enable --now` with the timer's full path resumes. A run already going
+  `sudo systemctl stop totum-update.service` only if the journal, re-read just before the stop, shows a run waiting for
+  quiet, never once it says "deploying"; wait for a replacement in progress to finish (the unit is `Type=oneshot`, so
+  `systemctl is-active totum-update.service` says `activating` while a run is going: wait until it says `inactive` or
+  `failed`); then roll back. `sudo systemctl enable --now` with the timer's full path resumes. A run already going
   stops at its next hold check only once the hold-aware scripts are on the Pi, which they reach with the timer's own
   pull of the release that contains them; before that, a run already going finishes regardless.
   Stopping `totum-fetch` does not stop the timer. Until the hold amendment below, the docs called the first command
@@ -536,8 +537,9 @@ themselves, and for the docs to give the real procedure.
   test now checks for those verbs rather than for the word `systemctl`.
 - **What remains.** A deploy already past its last check, in the seconds between it and `docker compose up -d`,
   finishes; the check's own line says so. A run that is past the hand-off and waiting for quiet is caught at the pull.
-  So `disable --now` is the whole procedure; `sudo systemctl stop totum-update.service` (the lock is released when the
-  run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
+  So `disable --now` is what holds, but it is not the whole procedure: before a roll back by hand, the journal is read
+  and any replacement in progress is waited out (`server/README.md` gives the steps). `sudo systemctl stop
+  totum-update.service` (the lock is released when the run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
   it waiting (the orchestrator's correction): the unit sets no `KillMode`, so a stop once it says "deploying …" can
   kill `docker compose up -d` mid-recreate and leave `totum-fetch` down. CodeRabbit's last review of #72 (after its
   merge; the orchestrator relayed it) corrected the order in the docs: the hold comes first, before any roll back by

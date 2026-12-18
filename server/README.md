@@ -150,19 +150,25 @@ hold, so the timer does not put Latest straight back, and roll back only once no
 ```bash
 sudo systemctl disable --now totum-update.timer      # 1. hold: the timer starts no new run
 journalctl -u totum-update -n 5 --no-pager           # 2. is a run still going, and where?
-sudo systemctl stop totum-update.service             # 3. ONLY for a run waiting for quiet (below), never one deploying
-systemctl is-active totum-update.service             # 4. a run deploying: wait until this no longer says "active"
-                                                     # 5. then roll back, or deploy by hand
+# 3. not pasted: stopping the service is a separate decision, below
+systemctl is-active totum-update.service             # 4. repeat until it says "inactive" or "failed"
+# 5. then roll back, or deploy by hand
 ```
 
 Step 1 is enough to stop a run already going, once the hold-aware scripts are on the Pi (below): it asks again before
-its pull and again before `docker compose up -d`, so it stops at the next of those. Stop the service by hand (step 3;
-the deploy lock is released when it dies) **only** if the lines from step 2 show it waiting for quiet ("busy: …",
+its pull and again before `docker compose up -d`, so it stops at the next of those.
+
+Step 3, stopping the service by hand (`sudo systemctl stop totum-update.service`; the deploy lock is released when it
+dies), only ends a wait for quiet sooner. Run it **only** if the journal shows the run waiting for quiet ("busy: …",
 "waiting 60s, then checking again"), and **never** once it has said "deploying 0.1.N: git pull, docker compose build,
 …": the unit sets no `KillMode`, so a stop then can kill `docker compose up -d` in the middle of recreating the
-container and leave `totum-fetch` down. A run that is deploying either stops at its check before `up -d` or, already
-past it, replaces the container ("totum-fetch is replaced by 0.1.N; waiting up to …") and then waits for `/health`: let
-it end (step 4) before rolling back, or the roll back and that replacement race.
+container and leave `totum-fetch` down. Re-read the journal (step 2) immediately before the stop: a run that was
+waiting can start deploying between the two.
+
+Step 4: the unit is `Type=oneshot`, so `is-active` says `activating` while a run is going and `inactive` (or `failed`)
+once it has ended; `activating` means wait. A run that is deploying either stops at its check before `up -d` or,
+already past it, replaces the container ("totum-fetch is replaced by 0.1.N; waiting up to …") and then waits for
+`/health`: let it end before rolling back, or the roll back and that replacement race.
 
 **The automatic hold checks apply only once the hold-aware scripts are on the Pi.** The scripts run from the Pi's clone,
 so they arrive with the timer's own pull of the first release that contains them (a deploy pulls `main` into that
