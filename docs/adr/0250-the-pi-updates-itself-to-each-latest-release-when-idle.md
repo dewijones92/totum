@@ -94,7 +94,9 @@ The same night's deploy by hand found two more faults:
 Options weighed with Dewi:
 
 - **CI pushes the release to the Pi.** GitHub cannot reach the Pi. Opening SSH to it, or running a self-hosted runner for a
-  public repo (any fork's pull request could run code on it), was rejected.
+  public repo (any fork's pull request could run code on it), was rejected. (Corrected the same day: GitHub can reach the
+  Pi, as Aerarium's deploy job already does over a forced-command SSH key. CI now only *kicks* the pull-based check; see
+  the amendment at the end.)
 - **Blue/green** (a second `totum-fetch` started beside the first, traffic switched over). Rejected: the Pi has not got the
   RAM for two, and two copies would fight over the Bluetooth speakers and the TVs.
 - **The Pi pulls** (chosen): a timer on the Pi asks GitHub whether there is a newer Latest release, and deploys it through the
@@ -295,7 +297,7 @@ Options weighed with Dewi:
      case the review found: the timer sees 1076 < 1130 and waits, a prerelease 1135 is deployed by hand meanwhile, and the
      timer would have built 1130 over it.
 7. **Faults say what they are** (after the re-review of PR #69, which reproduced three faults that exited 0 for ever):
-   - the targets or the container's logs unreadable (`docker logs` failing because `sudo` wants a password, say) is its own
+   - the targets or the container's logs unreadable (`docker logs` failing, say) is its own
      exit, **7**, at once: it is not "busy", which waited the whole hour and then read as a passing 3. Since the tenth
      round that includes a `grep` that cannot apply the served or not-served pattern (exit 2, a bad
      `TOTUM_SERVED_PATTERN` say): each `grep` runs on its own with its status checked, where a pipeline used to hide it
@@ -343,13 +345,21 @@ Options weighed with Dewi:
   `server/README.md` says, and `updatepi.sh` still updates their images weekly.
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
-  disable --now totum-update.timer`, and `sudo systemctl enable --now` with the timer's full path to resume. Stopping
-  `totum-fetch` does not stop the timer.
+  disable --now totum-update.timer` (a run already going then stops at its next hold check; `sudo systemctl stop
+  totum-update.service` only while its journal shows it waiting for quiet, never once it is deploying), and `sudo
+  systemctl enable --now` with the timer's full path to resume.
+  Stopping `totum-fetch` does not stop the timer. Until the hold amendment below, the docs called the first command
+  "the whole hold"; that was wrong (CodeRabbit on PR #72): the kick checked the timer, then asked `is-active` for up to
+  its timeout, then started the unit, so a `disable --now` in that window still started an update, and a run already
+  going carried on, since `disable --now` stops only the timer. `TOTUM_PI_KICK_ENABLED` only switches CI's kick off;
+  a hold does not need it.
 - **No recovery of its own when `totum-fetch` is down.** The idle guard reads `/targets` first, so a container that is down
   stops every deploy at exit 7, and a down `/health` fails the updater with 12 after its grace. `server/README.md` gives
   the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
   `build` then `up -d` without the quiet check between them, so it is only for a container that is down (`/health`
   refused, or `docker ps` not listing `totum-fetch`), never one that is up and may be playing.
+- **No push of the release itself.** Since the amendment below, CI kicks the check; it still sends nothing but a release
+  number, and the Pi still fetches, judges and deploys on its own.
 - **No push to the phone.** The phone's drift banner (ADR 235, ADR 240) is unchanged; it should simply stop showing.
 
 ## Consequences
@@ -358,9 +368,8 @@ Options weighed with Dewi:
   how far behind the Pi can fall: a Pi that stays busy, a pull or build that fails, or a fault that needs a person keeps it
   on its release until a run gets through. When runs do get through, a phone and its Pi stay within a release or two of
   each other on the stable channel, and the drift banner should not appear on the Pixel 7.
-- A deploy needs `pi` to run `sudo` without a password prompt, as Raspberry Pi OS gives `pi` by default. **Not checked on the
-  Pi**: if `sudo` asks, `docker logs` fails first and the journal says "cannot read the logs of totum-fetch (sudo: …)" with
-  exit 7.
+- A deploy runs docker through `TOTUM_DOCKER`, as the unit sets it. If that docker cannot be run, `docker logs` fails
+  first and the journal says "cannot read the logs of totum-fetch (…)" with docker's own words, and exit 7.
 - Four files in the clone's `.git` folder belong to this ADR: `totum-deploy.lock` (the deploy lock, decision 6),
   `totum-update-last-ok` (the updater's last successful check, one line of seconds since 1970, decision 1),
   `totum-update-health-down` (when `/health` was first seen down, the same format, followed by ` answered` after one
@@ -378,3 +387,173 @@ Options weighed with Dewi:
 - What it decided is in `journalctl -u totum-update` (one line per decision, with both releases). Nothing here was run on the
   Pi; the scripts are tested with fakes (`tools/pi/update_to_latest_test.py`, `tools/pi/deploy_when_idle_test.py`, in CI and in
   preflight).
+
+## Amendment, 18 Dec 2026: CI kicks the update as soon as a release is promoted
+
+Source: Dewi, 2026-12-18 (relayed by the orchestrator), asked whether CI should start the Pi's check the moment a release
+becomes Latest rather than wait for the timer: *"if that is better then yes"*. Keeping the timer as the backstop, the
+forced-command pattern copied from Aerarium's deploy, a new key and the `totum-pi` environment came in the orchestrator's
+brief; the script's exit codes, the separate job, its warnings and the preflight rule are Claude's call. The ninth
+round (the orchestrator) asked for preflight to be called a tripwire with the routes it does not follow named, and for
+the four shapes named in "Preflight is a tripwire" below to count as reaching the key; the reasons it gives and the order it checks them in are Claude's
+call.
+
+- **What happens.** After `ci.yml`'s `promote` job has made `v0.1.N` Latest and read it back, a `kick-pi` job ("Kick the
+  Pi's update") runs `ssh pi@<PI_HOST> kick 0.1.N` with its own key. On the Pi that key's `authorized_keys` line is
+  `restrict,command="/home/pi/code/totum/tools/pi/kick-update.sh"`, so sshd runs only that script, with the request in
+  `SSH_ORIGINAL_COMMAND`. The script accepts exactly `kick <version>` (three numbers, `releases.sh`'s `is_release`), logs
+  the request on one line to stdout and the journal (`logger -t totum-kick`), refuses anything else with exit 2 and starts
+  nothing, and otherwise runs `sudo -n systemctl start --no-block totum-update.service` and returns at once (`-n`, so it
+  is never interactive; exit 3 with sudo's or systemctl's own words if it fails). If the unit is already running,
+  `start` is a no-op and the script says so: that run may have read Latest before the promotion, and then the timer's
+  next run deploys it.
+- **It obeys a hold** (eleventh round, the orchestrator's call, after Claude found that the kick started the service with
+  the timer disabled). Before `sudo`, the script asks `systemctl is-enabled totum-update.timer` through `releases.sh`'s
+  `ask_systemd`, the updater's own helper, moved there so both use one copy: under `timeout -k 5 10`, with stdin
+  `/dev/null` and its answer in a temporary file (`TOTUM_TIMEOUT`, `TOTUM_SYSTEMD_TIMEOUT_SECONDS`,
+  `TOTUM_KILL_AFTER_SECONDS`, `TOTUM_MKTEMP`, else `TOTUM_SCRATCH_DIR`, the clone's `.git` folder by default; Claude's
+  call). Only an answer of exactly `enabled` (exit 0) goes on. `disabled`, `masked` or any other answer logs "the
+  update timer is <state>, so updates are held; nothing started" and exits 4; a query that fails, times out, answers
+  nothing, answers `enabled` with a failing exit or cannot be asked logs "could not read whether totum-update.timer is
+  enabled (…); refusing, as a hold must fail safe" and exits 4 too. Either way `sudo` is never run. The job's
+  `::warning::` for exit 4 says the Pi refused because the timer is not enabled or could not be read. "Any other answer"
+  includes `static`, `indirect`, `alias` and `enabled-runtime`: the timer installed as `server/README.md` says answers
+  `enabled`, so none of those is the normal state. Since a later round the same day (the orchestrator's item) the
+  `systemctl is-active` question that follows, which only decides whether the log says a run was already going, goes
+  through `ask_systemd` as well; when it fails or times out the script says so and starts the unit anyway, since `start`
+  does nothing to a unit already running.
+- **It decides nothing.** The kick only starts the same unit the timer starts; `update-to-latest.sh` still reads Latest from
+  GitHub itself, and the deploy lock, the clone check and the idle guard decide whether and when anything is deployed. The
+  version CI sends is logged, never trusted, so a kick with an old or a made-up number at worst starts one check early.
+- **The 15-minute timer stays as the backstop.** A kick that does not arrive (CI cannot reach the Pi, the key is missing,
+  the job is switched off) costs at most one timer interval. So a failed kick never fails the release or the run: the job
+  turns every outcome into a `::warning::` with the reason (refused, held, could not start, ssh exit 255, the secrets missing)
+  and exits 0, and it is `continue-on-error` as well.
+- **Where it runs, and who can reach it.** `kick-pi` needs `promote` and runs only when `promote` succeeded and set the
+  version (the read-back step writes it only when Latest is the new tag), on a push to `main`, with the repository
+  variable `TOTUM_PI_KICK_ENABLED` set to `true`, in the environment `totum-pi`, whose branch policy is `main` only. It has
+  no token permissions (`permissions: {}`). Its secrets are `TOTUM_PI_KICK_SSH_KEY` (a new key: one key per forced
+  command, so Aerarium's `PI_DEPLOY_SSH_KEY` can never start this and this key can never deploy Aerarium) and
+  `PI_KNOWN_HOSTS` and `PI_HOST`, the values Aerarium's deploy uses (they are secrets of the `aerarium-production`
+  environment, not of the repository, so they are set in `totum-pi` too); ssh runs with `IdentitiesOnly`, `BatchMode`, `StrictHostKeyChecking=yes` and a
+  20-second `ConnectTimeout`, and the key and host are never printed (`PI_HOST` is a secret, so GitHub masks it). Preflight
+  check 11 now knows a job that needs the promote job runs after it (so it cannot gate the promotion and is not counted
+  among the jobs promote must wait for) and fails unless such a job is limited to a push to `main`, so no `pull_request`
+  run can reach the environment or its secrets. Since a later round the same day (the orchestrator's item; the rules
+  below are Claude's reading of it), the condition is read as parts joined by `&&`, not searched for words: any `||`, or a
+  group that spans an `&&`, fails, and `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a
+  part (for `promote` too). For `kick-pi` itself, `vars.TOTUM_PI_KICK_ENABLED == 'true'` and
+  `needs.promote.outputs.version != ''` must be parts as well, and it must have `permissions: {}` and
+  `environment: totum-pi` (the long form `{name: totum-pi}` counts). A substring check had let
+  `startsWith(github.ref, 'refs/heads/main')` or a trailing `|| github.event_name == 'pull_request'` pass. In the seventh
+  round (the orchestrator's item) these rules follow the role, not the name: "after promote" now includes a job that
+  needs it through another job (which promote therefore need not wait for), and any such job that names an environment
+  or mentions `TOTUM_PI_KICK_SSH_KEY`, whatever it is called, must meet the push-to-`main` parts, the enable variable,
+  `permissions: {}` and `environment: totum-pi`; the promoted-version part is required only of a job that needs
+  `promote` directly, since only that job can read `needs.promote` (Claude's call). Keyed on the name, a second job or a
+  renamed one would have reached the key unchecked. In the eighth round (the orchestrator's item, after a reviewer's
+  probes) preflight scans every job in `ci.yml`, not only those after promote: a job that names
+  `environment: totum-pi` (in any case, short or long form), mentions `TOTUM_PI_KICK_SSH_KEY` in any case, uses
+  `toJSON(secrets)` or passes `secrets: inherit` fails unless it runs after promote, and is held to the same kick rules
+  wherever it runs (`promote` itself included). A job that only names some other environment is held to them only
+  after promote, as before. Other workflow files are not scanned.
+- **What actually guards the key** (same round). The job's `if:` does not stop a branch pushed to this repo from editing
+  `ci.yml`; the `totum-pi` environment's branch policy (`main` only, set with the two `gh api` calls in `server/README.md`)
+  does, because GitHub will not start a job in that environment for any other branch. On the Pi the key's only limit
+  is its forced command, the only thing the key can run; its `authorized_keys` line must keep `restrict,command=`.
+- **Preflight is a tripwire, not the control** (ninth round, the orchestrator's item). The control is that branch
+  policy. Preflight check 11 catches the plain ways a job in `ci.yml` could reach the key, so a mistake on `main` fails
+  before it is pushed; it reads the workflow as text and follows nothing. It does not evaluate an environment given by
+  an expression, expand a matrix, work out a secret name computed in an expression (`secrets[format(…)]`), open a
+  called workflow, or read any workflow file but `ci.yml`. Since this round the shapes it can see but not follow count
+  as reaching the key, so each must run after promote and meet the kick rules: an `environment` whose value contains
+  `${{` (short or long form, so a matrix or a variable feeding the environment is caught there), a job with `uses:` (a
+  called workflow; such a job cannot name an environment, so after promote it always fails the rules), a bare
+  `${{ secrets }}` (any spacing or case), and any job whose text mentions `totum-pi` in any case (as a word since the
+  tenth round, so `totum-pixel` and `totum-pip` are not mentions, nor since the eleventh `xtotum-pi` and `_totum-pi`,
+  while `totum-pi-kick` is). What it still does not
+  see: a computed secret name in a job with none of those, a matrix that feeds anything but the environment, and other
+  workflow files. Those are left to the branch policy. A job after promote that names some other environment is held to
+  the kick rules as before; a test now pins that (the orchestrator's item).
+- **Why the forced command lives in the Totum clone, not in dot-files as Aerarium's `deploy.sh` does.** Aerarium's script
+  deploys images and must not change when a commit lands, so it sits in dot-files, which only Dewi pushes to. This one
+  only starts `totum-update.service`, whose `ExecStart` is already `/home/pi/code/totum/tools/pi/update-to-latest.sh` from
+  the same clone, and which already `git pull`s `main` and builds it on every deploy. Anyone who can land a commit on
+  `main` already controls what the Pi deploys and runs, so keeping the kick beside the scripts it starts gives them nothing
+  new, and it keeps the script, its tests and the unit in one place. The script changes on the Pi only when a deploy pulls
+  `main`, so a change to it takes effect one deploy later.
+- **Setting it up is the orchestrator's step** (the key, the secret, the environment and the variable, and the
+  `authorized_keys` line on the Pi); `server/README.md` gives the commands. Until then the job is skipped and the timer
+  carries on alone.
+- Tests: `tools/pi/kick_update_test.py` (fake `sudo`, `systemctl` and `logger`; a valid kick, a running unit, 15 refused
+  requests, no command, a request split over lines, sudo failing or missing, the journal refusing a line, and the
+  defaults: with no overrides and fakes on `PATH`, `sudo` gets `-n systemctl start --no-block totum-update.service` and
+  `logger` takes the lines) and `tools/ci/preflight_release_channels_test.py` (+5: jobs after promote, and the real
+  `kick-pi` job's wiring; +9 later the same day: each required part, a part that only contains the words, any `||`, a
+  group spanning an `&&`, `permissions`, the environment and its long form, and `promote` with an `||`; +5 in the
+  seventh round: a renamed kick job held to each rule, a job after promote held to them by its environment or by the
+  key, a second such job after the kick, and a job two steps after promote neither counted for promote nor let off the
+  push-to-`main` parts; +4 in the eighth: the reviewer's probes A and B and three more ways in, each on a job not after
+  promote, probes C to E after promote, `promote` itself naming `totum-pi`, and a job with some other environment left
+  alone; +3 in the ninth: the reviewer's shapes that preflight cannot follow, each caught with its reason on a job not
+  after promote, three of them held to the kick rules after promote, and a job after promote with some other
+  environment held to them). The ssh
+  step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.
+
+## Amendment, 18 Dec 2026: every part of an update obeys the hold
+
+CodeRabbit's review of PR #72 (on `tools/pi/kick-update.sh`, relayed by the orchestrator, who confirmed it) showed the
+hold above was not whole. The kick asked `is-enabled`, then `is-active` (up to its timeout), then started the unit, so a
+`disable --now` in that window still started an update; and a run already going carried on, because `disable --now`
+stops only the timer. The orchestrator asked for the updater and the timer's route through the deploy to check the hold
+themselves, and for the docs to give the real procedure.
+
+- **One question, in one place.** `releases.sh` gains `timer_hold <timer>`, which asks `systemctl is-enabled` through
+  `ask_systemd` and sorts the answer into `enabled` (exactly `enabled` with exit 0), `held` (any other answer) or
+  `unknown` (no answer, `enabled` with a failing exit, a timeout, exit 125 to 127, nothing asked), and `update_timer`,
+  the timer's name (`TOTUM_UPDATE_TIMER`, else `totum-update.timer`; Claude's call). The kick's own check now goes
+  through it, with the same messages and exit 4, and `TOTUM_KICK_TIMER` still overrides the name for the kick alone.
+- **The updater checks twice** (the orchestrator's item). Once the clock check has passed and before it asks `/health`,
+  docker or GitHub, and again just before it hands a release to `deploy-when-idle.sh`. After the clock check rather than
+  first of all (Claude's call), so that a refusal's record age is judged on a synced clock; an unsynced clock already
+  stops the run before anything is deployed. Held: "the update timer is <state>, so updates are held; nothing
+  deployed", exit 0, no successful check recorded and no other record touched (the orchestrator's call: a hold is a
+  choice, not a fault, so the unit never fails however long it lasts). Unreadable (Claude's call, as the orchestrator
+  asked): refused with "could not read whether totum-update.timer is enabled (…); refusing, as a hold must fail safe:
+  nothing was deployed", classed as a passing fault, so exit 0 while the last successful check is under 6 hours old
+  and exit 10 after. Nothing is deployed while the answer is unknown, which is what failing safe requires; failing the
+  unit at once (exit 4, "needs a person") would page on a systemd that answers late once, and exiting 0 for ever would
+  hide a systemd that never answers. Exit 10 is how every other fault that might pass is classed.
+- **The timer's route through the deploy checks twice more** (the orchestrator's item). With `TOTUM_ONLY_IF_PI_OLDER=1`
+  only, `deploy-when-idle.sh` asks just before the pull and just before `docker compose up -d`, with fd 9 (the lock)
+  closed for the question. Held is exit 16 and unreadable exit 17 (Claude's numbers, unused by either script); the
+  updater maps 16 to the held exit 0 and 17 to a passing fault. Held before `up -d`, the release is built but not
+  started and the container runs what it ran; the next run after the hold is lifted builds it again from docker's
+  cache. A deploy by hand never asks and is never held, and the script still starts, stops and enables nothing: its
+  test now checks for those verbs rather than for the word `systemctl`.
+- **What remains.** A deploy already past its last check, in the seconds between it and `docker compose up -d`,
+  finishes; the check's own line says so. A run that is past the hand-off and waiting for quiet is caught at the pull.
+  So `disable --now` is the whole procedure; `sudo systemctl stop totum-update.service` (the lock is released when the
+  run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
+  it waiting (the orchestrator's correction): the unit sets no `KillMode`, so a stop once it says "deploying …" can
+  kill `docker compose up -d` mid-recreate and leave `totum-fetch` down.
+- Tests, each red against the code before this amendment by reading (none was run by the builder) except the deploy by
+  hand ignoring a disabled timer and the kick's own `TOTUM_KICK_TIMER` winning, which pass on the old code too and
+  guard what must not change: in `update_to_latest_test.py`, an enabled timer asked before
+  the first curl and again after the last one, before the hand-off; `disabled`, `masked`, `static` and `linked` each
+  holding with no curl, docker or deploy and the record untouched; a 30-hour hold not failing the unit; no answer,
+  `enabled` failing, a hang, no `systemctl` and `disabled` printed before a hang (so the exit-code rule, not the
+  empty-answer one, decides; a later round, the orchestrator's item) refused, exit 0 at 1 hour and 10 at 7 (the kick's
+  test has that case too, and `disabled` before `timeout` itself fails with 125); a timer switched off between the
+  two checks caught before the hand-off; no temporary file for the second check; deploy exits 16 and 17 mapped (17 also
+  failing after 6 hours); and through the real deploy, a hold set while it waits stopping it before the pull and one
+  set during the build stopping it before `up -d`. In `deploy_when_idle_test.py`, the two checks' order on the timer's
+  route, a hold before the pull and before `up -d` (exit 16), five unreadable answers (exit 17), a deploy by hand
+  ignoring a disabled timer, the new settings, and `systemctl` among the children that must not inherit the lock. In
+  `kick_update_test.py`, `TOTUM_UPDATE_TIMER` naming the timer unless `TOTUM_KICK_TIMER` does. Tests that counted
+  `systemctl`, `timeout` or `mktemp` calls now count the hold's as well, and the two tests of a run with no temporary
+  file at all, or none for `timedatectl`'s stderr, now let the hold be asked or expect it refused.
+- **Consequence.** A held run records nothing, so after a hold of more than 6 hours the last successful check is that
+  old: if the first run after the hold is lifted meets a passing fault, it exits 10 at once rather than after 6 more
+  hours (the next successful check clears it), and a busy record from before the hold can likewise have passed its
+  48-hour limit, so each busy run exits 14 until a run finds the Pi idle. `server/README.md`'s resume step says so.
