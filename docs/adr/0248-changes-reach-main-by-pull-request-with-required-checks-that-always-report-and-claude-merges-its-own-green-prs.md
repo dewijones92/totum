@@ -150,7 +150,11 @@ schema):
     PR". A review of an older commit does not count, so every push needs a new review;
   - **success for Renovate's PRs**, which ADR 41 automerges on green checks and CodeRabbit skips, only when the author
     is `renovate[bot]` **and** every commit on the PR (`pulls/<n>/commits`, paged) is authored by `renovate[bot]`: a
-    commit by anyone else pushed onto a Renovate branch needs a review like any other change;
+    commit by anyone else pushed onto a Renovate branch needs a review like any other change. GitHub lists at most
+    250 commits there, so the number read must also equal the PR's own `commits` total (from the PR the gate already
+    reads); when they differ, or the PR gives no total, the unread commits cannot be checked and there is no
+    exemption (round 4 of #70's review, from CodeRabbit's findings relayed by the orchestrator, as are the plain
+    dispatch number and the case rule below; treating a missing total as a difference is Claude's call);
   - **success when every file the PR changes is filtered out** by a `!` entry of `reviews.path_filters` (the Gradle
     wrapper, the bundled ffmpeg binaries, `pnpm-lock.yaml`, the CPD baseline): CodeRabbit then says "No files to
     review" and posts no review and no "Review completed", so without this such a PR would fail for ever (a peer
@@ -168,7 +172,9 @@ schema):
   It runs on `pull_request` (opened, synchronize, reopened, ready_for_review), on `pull_request_review` (submitted),
   on `check_run` (created and completed; only CodeRabbit's, filtered in the job's `if:` and again in the script, so a
   CodeRabbit check starting or finishing re-judges the PR with nobody re-running anything), and by `workflow_dispatch`
-  with a PR number. Every
+  with a PR number. That number must be written plainly (digits only, no sign, space or leading zero:
+  `number == str(int(number))`), or the job logs why and exits 2 before reading or posting anything, because the
+  concurrency group is built from the raw text and `ai-review-007` would not queue behind `ai-review-7`. Every
   decision is logged with its inputs (`dewidebug ai-review: …`: the head, the author, CodeRabbit's reviews and the
   commits they were on, its check runs with status, conclusion and title).
 - **Why a commit status and not the job's own check:** CodeRabbit's own check run, `CodeRabbit`, concludes `skipped`
@@ -182,7 +188,9 @@ schema):
   know who posts it; the check also requires the posting job to be granted `statuses: write` (top-level or job-level
   `permissions`, the job's own block replacing the workflow's) and to have no `if:` that could skip a `pull_request`
   run (none, or one opening `github.event_name != '<another event>' ||`, as the gate's does). The job succeeds
-  whatever the status says; it fails only when an API call fails.
+  whatever the status says; it fails only when an API call fails, or with exit 2 on a setting or a dispatch number it
+  cannot use. Preflight compares the event named in that opening without regard to case, as GitHub compares strings,
+  so `github.event_name != 'PULL_REQUEST' ||` is caught.
 - **Under 10 stars CodeRabbit does not review by itself.** This repo has 1, so CodeRabbit's PR comment says auto
   reviews are off and its check concludes `skipped`. Someone has to ask: **the orchestrator comments
   `@coderabbitai review` on every PR it opens and after every push to one**, or Dewi ticks "Trigger review" in

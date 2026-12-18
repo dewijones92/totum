@@ -49,14 +49,17 @@ print(json.dumps(routes[path]))
 '''
 
 
-def pr(author="dewijones92", head=HEAD, head_repo=REPO, state="open", number=7):
-    return {
+def pr(author="dewijones92", head=HEAD, head_repo=REPO, state="open", number=7, commits=None):
+    pull = {
         "number": number,
         "state": state,
         "user": {"login": author},
         "head": {"sha": head, "repo": {"full_name": head_repo} if head_repo else None},
         "base": {"sha": BASE},
     }
+    if commits is not None:
+        pull["commits"] = commits
+    return pull
 
 
 def config_at(ref, *exclusions):
@@ -181,18 +184,31 @@ class GateRulesTest(unittest.TestCase):
     def test_renovate_is_exempt_when_it_wrote_every_commit(self):
         renovate = {f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]"), commit("renovate[bot]")]}
 
-        post, out = self.judged(pull=pr(author="renovate[bot]"), extra_routes=renovate)
+        post, out = self.judged(pull=pr(author="renovate[bot]", commits=2), extra_routes=renovate)
 
         self.assertEqual("success", post["state"])
         self.assertIn("Renovate", post["description"])
         self.assertIn("author=renovate[bot] and all 2 commit(s) by renovate[bot]", out)
+
+    def test_a_renovate_pr_with_more_commits_than_were_read_needs_a_review(self):
+        renovate = {f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]"), commit("renovate[bot]")]}
+        for total in (251, 3, None):
+            with self.subTest(total=total):
+                post, out = self.judged(pull=pr(author="renovate[bot]", commits=total), extra_routes=renovate)
+
+                self.assertEqual("failure", post["state"])
+                self.assertIn(
+                    f"author=renovate[bot] but 2 commit(s) were read and the PR says it has {total!r} "
+                    "(GitHub lists at most 250), so the unread ones cannot be checked: review needed",
+                    out,
+                )
 
     def test_a_renovate_pr_carrying_someone_elses_commit_needs_a_review(self):
         for logins in (["renovate[bot]", "dewijones92"], ["renovate[bot]", None], []):
             with self.subTest(logins=logins):
                 commits = {f"repos/{REPO}/pulls/7/commits": [commit(login) for login in logins]}
 
-                post, out = self.judged(pull=pr(author="renovate[bot]"), extra_routes=commits)
+                post, out = self.judged(pull=pr(author="renovate[bot]", commits=len(logins)), extra_routes=commits)
 
                 self.assertEqual("failure", post["state"])
                 self.assertIn("comment @coderabbitai review", post["description"])
@@ -484,6 +500,16 @@ class GateEventsTest(unittest.TestCase):
         done, calls = Gate(self).run("workflow_dispatch", {"inputs": {"pr": "7"}}, PR_NUMBER="7")
 
         self.assertEqual(["failure"], [p["state"] for p in Gate.posted(calls)])
+
+    def test_a_dispatch_number_not_written_plainly_stops_before_anything_is_read_or_posted(self):
+        for number in ("007", "+7", " 7", "7 ", "-7", "7.0", "seven", "７", "²"):
+            with self.subTest(number=number):
+                done, calls = Gate(self).run("workflow_dispatch", {"inputs": {"pr": number}}, PR_NUMBER=number)
+
+                self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([], calls)
+                self.assertIn(f"workflow_dispatch PR number {number!r} is not written plainly", done.stdout)
+                self.assertIn(f"ai-review-{number} would not queue behind the PR's own runs", done.stdout)
 
     def test_a_dispatch_without_a_number_does_nothing_and_says_so(self):
         done, calls = Gate(self).run("workflow_dispatch", {"inputs": {}}, PR_NUMBER="")

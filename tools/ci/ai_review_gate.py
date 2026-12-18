@@ -48,10 +48,19 @@ MAX_PAGES = 10
 MAX_DESCRIPTION = 140
 PENDING_MINUTES_ENV = "AI_REVIEW_PENDING_MINUTES"
 PENDING_MINUTES = 30
+MAX_LISTED_COMMITS = 250
 
 
 class ApiFailed(Exception):
     pass
+
+
+class BadInput(Exception):
+    pass
+
+
+def canonical_number(number: str) -> bool:
+    return number.isascii() and number.isdigit() and number == str(int(number))
 
 
 def log(message: str) -> None:
@@ -190,6 +199,12 @@ def renovate_only(pr: dict, commits: list) -> tuple[bool, str]:
         return False, "author=renovate[bot] but the PR lists no commits, so it is not exempt"
     if others:
         return False, f"author=renovate[bot] but its {len(commits)} commit(s) include ones by {others}: review needed"
+    total = pr.get("commits")
+    if total != len(commits):
+        return False, (
+            f"author=renovate[bot] but {len(commits)} commit(s) were read and the PR says it has {total!r} "
+            f"(GitHub lists at most {MAX_LISTED_COMMITS}), so the unread ones cannot be checked: review needed"
+        )
     return True, f"author=renovate[bot] and all {len(commits)} commit(s) by renovate[bot]"
 
 
@@ -255,10 +270,16 @@ def pr_numbers(event_name: str, event: dict, repo: str) -> list[int]:
     if event_name in ("pull_request", "pull_request_target", "pull_request_review"):
         return [event["pull_request"]["number"]]
     if event_name == "workflow_dispatch":
-        number = os.environ.get("PR_NUMBER", "").strip()
-        if not number.isdigit():
+        number = os.environ.get("PR_NUMBER", "")
+        if not number:
             log(f"workflow_dispatch without a PR number (PR_NUMBER={number!r}); nothing to do")
             return []
+        if not canonical_number(number):
+            raise BadInput(
+                f"workflow_dispatch PR number {number!r} is not written plainly (digits only, no sign, space or "
+                f"leading zero): its concurrency group ai-review-{number} would not queue behind the PR's own runs, "
+                "so nothing was judged or posted; dispatch again with the bare number"
+            )
         return [int(number)]
     if event_name == "check_run":
         run = event.get("check_run") or {}
@@ -349,6 +370,9 @@ def main() -> int:
     try:
         for number in pr_numbers(event_name, event, repo):
             judge(repo, number, context, target_url, pending_minutes)
+    except BadInput as error:
+        log(str(error))
+        return 2
     except ApiFailed as error:
         log(f"an API call failed, so the status may be missing or stale: {error}")
         return 1

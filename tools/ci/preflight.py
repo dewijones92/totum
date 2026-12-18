@@ -55,7 +55,7 @@ Checks, cheapest first:
     on every pull request the same way, and no job may carry the same name, or its own green check would satisfy the
     rule whatever the status says. Each of its jobs must be granted `statuses: write` (top-level or job-level
     `permissions`) and have no `if:` that could skip a pull_request run: none, or one that opens
-    `github.event_name != '<another event>' ||`.
+    `github.event_name != '<another event>' ||`, the event compared without regard to case as GitHub compares strings.
 """
 import fnmatch
 import importlib.util
@@ -948,7 +948,7 @@ def can_skip_a_pull_request(condition) -> bool:
     if text.startswith("${{") and text.endswith("}}"):
         text = text[3:-2].strip()
     opening = STATUS_JOB_IF.match(text)
-    return not (opening and opening.group(1) != "pull_request")
+    return not (opening and opening.group(1).lower() != "pull_request")
 
 
 def poster_job_problems(where: str, workflow: dict) -> list[str]:

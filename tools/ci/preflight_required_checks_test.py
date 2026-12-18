@@ -176,6 +176,24 @@ class RequiredChecksTest(unittest.TestCase):
                         workflow["jobs"]["gate"]["if"] = condition
                 self.assertEqual([], poster_problems(change))
 
+    def test_the_skipped_event_is_compared_without_regard_to_case_as_github_does(self):
+        for condition in (
+            "github.event_name != 'PULL_REQUEST' || github.actor == 'x'",
+            "${{ github.event_name != 'Pull_Request' || false }}",
+        ):
+            with self.subTest(condition=condition):
+                def change(workflow, condition=condition):
+                    workflow["jobs"]["gate"]["if"] = condition
+                problems = poster_problems(change)
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("could skip a pull_request run and leave the status unposted", problems[0])
+
+        def real(workflow):
+            workflow["jobs"]["gate"]["if"] = (
+                "github.event_name != 'check_run' || github.event.check_run.app.slug == 'coderabbitai'"
+            )
+        self.assertEqual([], poster_problems(real))
+
     def test_every_job_of_a_status_poster_is_held_to_it(self):
         def change(workflow):
             workflow["jobs"]["second"] = {"if": "github.event_name == 'push'", "permissions": {}}
