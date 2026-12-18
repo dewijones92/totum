@@ -254,6 +254,16 @@ refuses to start a job in `totum-pi` for any other branch, so its secrets never 
 limit is its forced command: that `authorized_keys` line must never lose `restrict,command=`, or the key logs in as `pi`
 with everything `pi` can do.
 
+**Preflight is a tripwire, not the control.** The control is that branch policy. Check 11 of `tools/ci/preflight.py`
+catches the plain ways a job in `ci.yml` could reach the key (it must then run after `promote`, only on a push to `main`,
+with the enable variable, `permissions: {}` and `environment: totum-pi`), so a mistake fails before it is pushed. It
+follows nothing: it does not evaluate an environment given by an expression, expand a matrix, work out a secret name
+computed in an expression, open a called workflow, or read any workflow file but `ci.yml`. What it can see but not
+follow counts as reaching the key: an `environment` containing `${{`, a job with `uses:`, a bare `${{ secrets }}`, and any
+job that mentions `totum-pi` in any case. A computed secret name in a job with none of those, a matrix feeding anything
+but the environment, and other workflow files are not seen at all, so never weaken the branch policy on the strength of
+preflight passing.
+
 The job also needs `PI_KNOWN_HOSTS` and `PI_HOST`, the same values Aerarium's deploy uses. Those are secrets of the
 `aerarium-production` environment, not of the repository (checked on 18 Dec 2026), so a job in `totum-pi` cannot see them:
 set both in `totum-pi` as well (`gh secret set PI_HOST --env totum-pi`, `gh secret set PI_KNOWN_HOSTS --env totum-pi <

@@ -37,11 +37,14 @@ Checks, cheapest first:
     it and is not counted; it is held to a push to main too, so no pull_request run reaches its environment or
     secrets. Both conditions are read as parts joined by `&&` (any `||`, or a group spanning an `&&`, fails), and
     `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a part. Every job in the
-    workflow, whatever it is called, that can reach the Pi's kick key (it names `environment: totum-pi`, mentions
-    `TOTUM_PI_KICK_SSH_KEY` in any case, uses `toJSON(secrets)` or passes `secrets: inherit`) must run after promote,
-    and it and any other job after promote that names an environment must also and in
+    workflow, whatever it is called, that can reach the Pi's kick key (it names `environment: totum-pi`, has an
+    environment that is an expression, mentions `TOTUM_PI_KICK_SSH_KEY` in any case, uses `toJSON(secrets)` or a bare
+    `${{ secrets }}`, passes `secrets: inherit`, calls a workflow with `uses:`, or mentions `totum-pi` in any case)
+    must run after promote, and it and any other job after promote that names an environment must also and in
     `vars.TOTUM_PI_KICK_ENABLED == 'true'` (and `needs.<promote>.outputs.version != ''` when it needs promote
-    directly), set `permissions: {}` and run in `environment: totum-pi`.
+    directly), set `permissions: {}` and run in `environment: totum-pi`. This is a tripwire, not the control (the
+    `totum-pi` environment's main-only branch policy is): it follows no expression, matrix, computed secret name,
+    called workflow or other workflow file.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -524,6 +527,8 @@ def jobs_after(jobs: dict, root: str) -> set[str]:
 
 KICK_SECRET_MENTION = re.compile(re.escape(KICK_SECRET), re.IGNORECASE)
 ALL_SECRETS_MENTION = re.compile(r"tojson\s*\(\s*secrets\s*\)", re.IGNORECASE)
+BARE_SECRETS = re.compile(r"\$\{\{\s*secrets\s*\}\}", re.IGNORECASE)
+KICK_ENVIRONMENT_MENTION = re.compile(re.escape(KICK_ENVIRONMENT), re.IGNORECASE)
 
 
 def environment_name(job: dict) -> object:
@@ -535,12 +540,20 @@ def pi_reach(job: dict) -> str | None:
     job = job or {}
     if str(environment_name(job) or "").strip().lower() == KICK_ENVIRONMENT:
         return f"it names environment: {KICK_ENVIRONMENT}"
+    if "${{" in str(job.get("environment", "")):
+        return "its environment is an expression, which preflight does not evaluate"
     if KICK_SECRET_MENTION.search(str(job)):
         return f"it mentions {KICK_SECRET}"
     if ALL_SECRETS_MENTION.search(str(job)):
         return "it uses toJSON(secrets)"
+    if BARE_SECRETS.search(str(job)):
+        return "it uses ${{ secrets }}"
     if str(job.get("secrets", "")).strip().lower() == "inherit":
         return "it passes secrets: inherit"
+    if "uses" in job:
+        return "it calls a workflow (uses:), which preflight does not open"
+    if KICK_ENVIRONMENT_MENTION.search(str(job)):
+        return f"it mentions {KICK_ENVIRONMENT}"
     return None
 
 

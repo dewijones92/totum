@@ -345,6 +345,58 @@ class ReleaseChannelsTest(unittest.TestCase):
                 )
                 self.assertTrue(any("grab must set permissions: {}" in p for p in problems), problems)
 
+    def test_a_job_preflight_cannot_follow_counts_as_reaching_the_kick_key(self):
+        base = {"runs-on": "ubuntu-24.04", "steps": [{"run": "echo hi"}]}
+        expression = "its environment is an expression, which preflight does not evaluate"
+        for probe, job, said in (
+            ("expr-env", {**base, "environment": "${{ 'totum-pi' }}"}, expression),
+            ("expr-env-format", {**base, "environment": "${{ format('totum-{0}', 'pi') }}"}, expression),
+            (
+                "matrix-env",
+                {**base, "environment": "${{ matrix.t }}", "strategy": {"matrix": {"t": ["totum-pi"]}}},
+                expression,
+            ),
+            ("vars-env", {**base, "environment": "${{ vars.E }}"}, expression),
+            ("vars-env, long form", {**base, "environment": {"name": "${{ vars.E }}"}}, expression),
+            ("reusable", {"uses": "./.github/workflows/x.yml"}, "it calls a workflow (uses:)"),
+            ("secrets-bare", {**base, "env": {"k": "${{ secrets }}"}}, "it uses ${{ secrets }}"),
+            ("secrets-bare, tight and upper case", {**base, "env": {"k": "${{SECRETS}}"}}, "it uses ${{ secrets }}"),
+            ("totum-pi in a step", {"steps": [{"run": "echo deploy through TOTUM-PI"}]}, "it mentions totum-pi"),
+            ("plain-env", {**base, "environment": "totum-pi"}, "it names environment: totum-pi"),
+        ):
+            with self.subTest(probe=probe):
+                def change(jobs):
+                    jobs["grab"] = job
+                    jobs["promote"]["needs"] = list(jobs["promote"]["needs"]) + ["grab"]
+                problems = mutated(change)
+                self.assertTrue(
+                    any(f"grab can reach the Pi's kick key ({said}" in p and "does not run after the promote job" in p
+                        for p in problems),
+                    problems,
+                )
+
+    def test_a_job_after_promote_that_preflight_cannot_follow_is_held_to_the_kick_rules(self):
+        for probe, job in (
+            ("reusable", {"uses": "./.github/workflows/x.yml"}),
+            ("secrets-bare", {"steps": [{"run": "echo", "env": {"K": "${{ secrets }}"}}]}),
+            ("totum-pi in a step", {"steps": [{"run": "echo deploy through totum-pi"}]}),
+        ):
+            with self.subTest(probe=probe):
+                def change(jobs):
+                    jobs["grab"] = {"needs": "promote", "if": KICK_IF, **job}
+                problems = mutated(change)
+                self.assertTrue(any("grab must set permissions: {}" in p for p in problems), problems)
+                self.assertTrue(any("grab must run in environment: totum-pi" in p for p in problems), problems)
+                self.assertFalse(any("does not run after the promote job" in p for p in problems), problems)
+
+    def test_a_job_after_promote_with_some_other_environment_is_held_to_the_kick_rules(self):
+        def change(jobs):
+            jobs["stage"] = {"needs": "promote", "if": KICK_IF, "environment": "staging", "steps": [{"run": "echo"}]}
+        problems = mutated(change)
+        self.assertTrue(any("stage's if: must and in" in p and "TOTUM_PI_KICK_ENABLED" in p for p in problems))
+        self.assertTrue(any("stage must set permissions: {}" in p for p in problems), problems)
+        self.assertTrue(any("stage must run in environment: totum-pi" in p for p in problems), problems)
+
     def test_a_job_after_promote_that_can_reach_every_secret_is_held_to_the_kick_rules(self):
         push_to_main = "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
         for probe, job in (

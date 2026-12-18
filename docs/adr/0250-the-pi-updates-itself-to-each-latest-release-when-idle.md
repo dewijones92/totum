@@ -388,7 +388,10 @@ Options weighed with Dewi:
 Source: Dewi, 2026-12-18 (relayed by the orchestrator), asked whether CI should start the Pi's check the moment a release
 becomes Latest rather than wait for the timer: *"if that is better then yes"*. Keeping the timer as the backstop, the
 forced-command pattern copied from Aerarium's deploy, a new key and the `totum-pi` environment came in the orchestrator's
-brief; the script's exit codes, the separate job, its warnings and the preflight rule are Claude's call.
+brief; the script's exit codes, the separate job, its warnings and the preflight rule are Claude's call. The ninth
+round (the orchestrator) asked for preflight to be called a tripwire with the routes it does not follow named, and for
+the four shapes named in "Preflight is a tripwire" below to count as reaching the key; the reasons it gives and the order it checks them in are Claude's
+call.
 
 - **What happens.** After `ci.yml`'s `promote` job has made `v0.1.N` Latest and read it back, a `kick-pi` job ("Kick the
   Pi's update") runs `ssh pi@<PI_HOST> kick 0.1.N` with its own key. On the Pi that key's `authorized_keys` line is
@@ -438,6 +441,18 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   `ci.yml`; the `totum-pi` environment's branch policy (`main` only, set with the two `gh api` calls in `server/README.md`)
   does, because GitHub will not start a job in that environment for any other branch. On the Pi the key's only limit
   is its forced command: a key without `restrict,command=` would log in as `pi` with everything `pi` can do.
+- **Preflight is a tripwire, not the control** (ninth round, the orchestrator's item). The control is that branch
+  policy. Preflight check 11 catches the plain ways a job in `ci.yml` could reach the key, so a mistake on `main` fails
+  before it is pushed; it reads the workflow as text and follows nothing. It does not evaluate an environment given by
+  an expression, expand a matrix, work out a secret name computed in an expression (`secrets[format(…)]`), open a
+  called workflow, or read any workflow file but `ci.yml`. Since this round the shapes it can see but not follow count
+  as reaching the key, so each must run after promote and meet the kick rules: an `environment` whose value contains
+  `${{` (short or long form, so a matrix or a variable feeding the environment is caught there), a job with `uses:` (a
+  called workflow; such a job cannot name an environment, so after promote it always fails the rules), a bare
+  `${{ secrets }}` (any spacing or case), and any job whose text mentions `totum-pi` in any case. What it still does not
+  see: a computed secret name in a job with none of those, a matrix that feeds anything but the environment, and other
+  workflow files. Those are left to the branch policy. A job after promote that names some other environment is held to
+  the kick rules as before; a test now pins that (the orchestrator's item).
 - **Why the forced command lives in the Totum clone, not in dot-files as Aerarium's `deploy.sh` does.** Aerarium's script
   deploys images and must not change when a commit lands, so it sits in dot-files, which only Dewi pushes to. This one
   only starts `totum-update.service`, whose `ExecStart` is already `/home/pi/code/totum/tools/pi/update-to-latest.sh` from
@@ -458,5 +473,7 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   key, a second such job after the kick, and a job two steps after promote neither counted for promote nor let off the
   push-to-`main` parts; +4 in the eighth: the reviewer's probes A and B and three more ways in, each on a job not after
   promote, probes C to E after promote, `promote` itself naming `totum-pi`, and a job with some other environment left
-  alone). The ssh
+  alone; +3 in the ninth: the reviewer's shapes that preflight cannot follow, each caught with its reason on a job not
+  after promote, three of them held to the kick rules after promote, and a job after promote with some other
+  environment held to them). The ssh
   step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.
