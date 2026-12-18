@@ -166,9 +166,11 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself 5
   seconds after it appears** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
   a Pi 31 releases behind sat across every tab for days): the Pi version line, the disk line and the other warnings are
-  yellow; a banner holding any `BROKEN` problem is red and stays while it lasts. Hidden is keyed on the whole message, so a
-  changed line (the release gap going from 31 to 32, "Only N GB free" dropping a gigabyte) shows it again for 5 s, and so
-  does a new launch. The `[banner] home-problems-banner` log lines and `banner.home-problems-banner` in the report's `vitals`
+  yellow; a banner holding any `BROKEN` problem is red and stays while it lasts. Hidden is keyed on which problems it shows
+  (each `HomeProblem.key` and its severity), not their words: a number moving inside a line (the release gap going from 31
+  to 32, "Only N GB free" dropping a gigabyte) updates the text and keeps a hidden banner hidden, while a new problem key, a
+  severity change or a new launch shows it again for 5 s. The `[banner] home-problems-banner` log lines and
+  `banner.home-problems-banner` in the report's `vitals`
   say whether it was shown or hidden. Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone

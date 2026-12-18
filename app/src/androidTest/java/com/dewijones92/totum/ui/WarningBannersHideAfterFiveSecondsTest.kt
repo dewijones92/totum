@@ -1,9 +1,11 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -15,6 +17,7 @@ import com.dewijones92.totum.ui.common.HOME_PROBLEMS_BANNER_TAG
 import com.dewijones92.totum.ui.common.POLITE_BANNER_TAG
 import com.dewijones92.totum.ui.common.ShellBanners
 import com.dewijones92.totum.ui.common.StatusBanner
+import com.dewijones92.totum.ui.common.downloadRoomBannerContent
 import com.dewijones92.totum.ui.common.homeProblemsBannerContent
 import com.dewijones92.totum.ui.common.padsStatusBarTag
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +35,9 @@ class WarningBannersHideAfterFiveSecondsTest {
         HomeProblem("pi-version", HomeSeverity.WARNING, "⚠️ The Pi runs 0.1.1130, the phone 0.1.1161 ($apart apart)"),
     )
 
+    private fun diskWarning(gb: Int) =
+        listOf(HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only $gb GB free on the Pi"))
+
     private fun piBroken() = listOf(HomeProblem("pi", HomeSeverity.BROKEN, "❌ The Pi is not answering"))
 
     private fun showHomeBanner() {
@@ -41,6 +47,17 @@ class WarningBannersHideAfterFiveSecondsTest {
             }
         }
         composeTestRule.mainClock.autoAdvance = false
+    }
+
+    private fun showRoomBanner(): MutableState<DownloadRoom?> {
+        val room = mutableStateOf<DownloadRoom?>(DownloadRoom(freeBytes = (1.4 * GB).toLong()))
+        composeTestRule.setContent {
+            TotumTheme {
+                StatusBanner(downloadRoomBannerContent(room.value), DOWNLOAD_ROOM_BANNER_TAG, padStatusBar = false)
+            }
+        }
+        composeTestRule.mainClock.autoAdvance = false
+        return room
     }
 
     private fun now(next: List<HomeProblem>) = composeTestRule.runOnUiThread { problems.value = next }
@@ -81,7 +98,7 @@ class WarningBannersHideAfterFiveSecondsTest {
     }
 
     @Test
-    fun aChangedMessageComesBackForFiveSecondsMore() {
+    fun aNewProblemComesBackForFiveSecondsMore() {
         problems.value = piWarning(apart = 31)
         showHomeBanner()
         pass(1_000)
@@ -89,11 +106,51 @@ class WarningBannersHideAfterFiveSecondsTest {
         pass(5_000)
         homeBanner().assertDoesNotExist()
 
-        now(piWarning(apart = 32))
+        now(piWarning(apart = 31) + diskWarning(gb = 9))
         pass(1_000)
         homeBanner().assertIsDisplayed()
         pass(5_000)
         homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aNumberChangingInTheSameProblemKeepsItHidden() {
+        problems.value = piWarning(apart = 31)
+        showHomeBanner()
+        pass(6_000)
+        homeBanner().assertDoesNotExist()
+
+        now(piWarning(apart = 32))
+        pass(1_000)
+
+        homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun theRoomBannerStaysHiddenWhenItsFreeSpaceChangesAfterItHid() {
+        val room = showRoomBanner()
+        pass(6_000)
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertDoesNotExist()
+
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.3 * GB).toLong()) }
+        pass(1_000)
+
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theRoomBannerShowsNewFreeSpaceWhileUpAndStillHidesFiveSecondsAfterItAppeared() {
+        val room = showRoomBanner()
+        pass(2_000)
+
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.3 * GB).toLong()) }
+        pass(1_000)
+        composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.3 GB free, needs 2 GB").assertIsDisplayed()
+        pass(1_500)
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
+
+        pass(1_500)
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -174,5 +231,28 @@ class WarningBannersHideAfterFiveSecondsTest {
         composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
         composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
         composeTestRule.onNodeWithTag(padsStatusBarTag(DOWNLOAD_ROOM_BANNER_TAG), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aRewordedHiddenBannerLeavesTheStatusBarPaddingWithTheNextBanner() {
+        val room = MutableStateFlow<DownloadRoom?>(null)
+        val container = slowedDownContainer(room)
+        composeTestRule.setContent { TotumTheme { ShellBanners(container, TopLevelDestination.Videos) } }
+        composeTestRule.mainClock.autoAdvance = false
+        pass(3_000)
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.4 * GB).toLong()) }
+        pass(2_500)
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+
+        container.polite.gate.tooManyRequests("another call", 60 * 60_000L)
+        pass(1_000)
+
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(padsStatusBarTag(DOWNLOAD_ROOM_BANNER_TAG), useUnmergedTree = true).assertExists()
+    }
+
+    private companion object {
+        const val GB = 1024.0 * 1024 * 1024
     }
 }

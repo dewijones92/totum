@@ -31,11 +31,12 @@ fun StatusBanner(
     modifier: Modifier = Modifier,
     banners: BannerVisibility = rememberBannerVisibility(),
 ) {
-    LaunchedEffect(banners, tag, content) { banners.watch(tag, content) }
+    LaunchedEffect(banners, tag, content?.identity, content?.broken) { banners.watch(tag, content) }
+    LaunchedEffect(banners, tag, content) { content?.let { banners.reworded(tag, it) } }
     if (content == null) return
     val unseen = LocalAnimationsHidden.current
     AnimatedVisibility(
-        visible = !banners.isHidden(tag, content),
+        visible = banners.isUp(tag, content),
         enter = if (unseen) EnterTransition.None else expandVertically() + fadeIn(),
         exit = if (unseen) ExitTransition.None else shrinkVertically() + fadeOut(),
     ) {

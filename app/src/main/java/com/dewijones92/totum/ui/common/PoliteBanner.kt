@@ -38,26 +38,40 @@ fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerConten
     }
     val slow = slowDown?.takeIf { it.untilMs > now }
     val bot = botUntil?.takeIf { it > now }
-    val (title, detail) = when {
-        slow != null -> stringResource(R.string.polite_slow_down_title) to
-            stringResource(R.string.polite_slow_down_detail, clock(slow.untilMs), slow.reason)
-        bot != null && signedIn -> stringResource(R.string.polite_bot_title) to
-            stringResource(R.string.polite_bot_detail, clock(bot))
-        bot != null -> stringResource(R.string.polite_bot_signed_out_title) to
-            stringResource(R.string.polite_bot_signed_out_detail)
-        else -> return null
+    return when {
+        slow != null -> BannerContent(
+            POLITE_SLOW_DOWN,
+            stringResource(R.string.polite_slow_down_title),
+            listOf(stringResource(R.string.polite_slow_down_detail, clock(slow.untilMs), slow.reason)),
+        )
+        bot != null && signedIn -> BannerContent(
+            POLITE_BOT_SIGNED_IN,
+            stringResource(R.string.polite_bot_title),
+            listOf(stringResource(R.string.polite_bot_detail, clock(bot))),
+        )
+        bot != null -> BannerContent(
+            POLITE_BOT_SIGNED_OUT,
+            stringResource(R.string.polite_bot_signed_out_title),
+            listOf(stringResource(R.string.polite_bot_signed_out_detail)),
+        )
+        else -> null
     }
-    return BannerContent(title, listOf(detail))
 }
 
 @Composable
 fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
     if (paused == null) return null
     return BannerContent(
+        identity = DOWNLOAD_ROOM_PAUSED,
         title = stringResource(R.string.auto_downloads_paused_for_room, paused.freeText, paused.floorText),
         lines = listOf(stringResource(R.string.auto_downloads_paused_for_room_detail)),
     )
 }
+
+val POLITE_SLOW_DOWN = BannerIdentity("polite:slow-down")
+val POLITE_BOT_SIGNED_IN = BannerIdentity("polite:bot-signed-in")
+val POLITE_BOT_SIGNED_OUT = BannerIdentity("polite:bot-signed-out")
+val DOWNLOAD_ROOM_PAUSED = BannerIdentity("room:paused-for-space")
 
 const val DOWNLOAD_ROOM_BANNER_TAG = "download-room-banner"
 
