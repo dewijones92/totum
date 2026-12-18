@@ -742,6 +742,65 @@ class GateEventsTest(unittest.TestCase):
         self.assertEqual("failure", post["state"])
         self.assertIn("so the exemption is withdrawn", out)
 
+    def test_an_exemption_is_posted_over_when_a_peer_reaches_the_head_as_it_is_posted(self):
+        late_peer = {"__sequence__": [[on_head(7)], [on_head(7)], [on_head(7), on_head(9)]]}
+        cases = (
+            ("path filters", pr(), changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so")),
+            ("renovate", pr(author="renovate[bot]", commits=1), {}),
+        )
+        for name, pull, files in cases:
+            with self.subTest(exemption=name):
+                routes = {**files, f"repos/{REPO}/commits/{HEAD}/pulls": late_peer}
+
+                done, calls = Gate(self, pull=pull, extra_routes=routes).run()
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                verdicts = Gate.posted(calls)
+                self.assertEqual([f"repos/{REPO}/statuses/{HEAD}"] * 2, [p["path"] for p in verdicts])
+                self.assertEqual(["success", "failure"], [p["state"] for p in verdicts])
+                self.assertIn("open PR(s) [9] reached head aaaaaaa as its exemption was posted", done.stdout)
+
+    def test_a_pr_that_moves_to_a_new_head_on_its_last_attempt_leaves_that_head_pending(self):
+        heads = [HEAD, OLDER, "d" * 40, "e" * 40]
+        reads = [pr(head=heads[0])]
+        for head in heads[1:-1]:
+            reads += [pr(head=head), pr(head=head)]
+        reads.append(pr(head=heads[-1]))
+        routes = {
+            f"repos/{REPO}/pulls/7": {"__sequence__": reads},
+            **{f"repos/{REPO}/commits/{h}/check-runs": {"check_runs": []} for h in heads},
+        }
+
+        done, calls = Gate(self, extra_routes=routes).run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertIn(f"repos/{REPO}/statuses/{heads[-1]}", [p["path"] for p in Gate.judging(calls)])
+        self.assertIn("PR #7 kept moving for 3 attempts", done.stdout)
+
+    def test_a_pr_that_leaves_the_event_s_head_on_a_later_attempt_still_has_its_peers_judged(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}},
+        }
+        routes = {
+            f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), pr(head=OLDER)]},
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7, OLDER), on_head(12, HEAD)],
+            f"repos/{REPO}/pulls/12": pr(number=12),
+            f"repos/{REPO}/pulls/12/reviews": [review(HEAD)],
+        }
+
+        done, calls = Gate(self, reviews=[review(OLDER)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("PR #7: judging again, attempt 2 of 3", done.stdout)
+        self.assertIn("open PR(s) [12] on aaaaaaa are judged again", done.stdout)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual(
+            {f"repos/{REPO}/statuses/{OLDER}": "success", f"repos/{REPO}/statuses/{HEAD}": "success"}, verdicts
+        )
+
     def test_a_check_run_naming_the_pr_puts_pending_up_before_any_read(self):
         listed = {"number": 7, "head": {"sha": HEAD, "repo": {"url": f"https://api.github.com/repos/{REPO}"}}}
         event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
