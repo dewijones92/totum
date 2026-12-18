@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 
 SCRIPT = pathlib.Path(__file__).with_name("ai_review_gate.py")
 REPO = "owner/repo"
@@ -87,7 +88,21 @@ def commit(login):
     return {"sha": "d" * 40, "author": {"login": login} if login else None, "commit": {"message": "x"}}
 
 
-def check(status="completed", conclusion="success", title="Finished", summary=COMPLETED, app="coderabbitai", id=1):
+def minutes_ago(minutes):
+    when = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def check(
+    status="completed",
+    conclusion="success",
+    title="Finished",
+    summary=COMPLETED,
+    app="coderabbitai",
+    id=1,
+    started=1,
+    created=None,
+):
     return {
         "id": id,
         "name": "CodeRabbit",
@@ -95,6 +110,8 @@ def check(status="completed", conclusion="success", title="Finished", summary=CO
         "conclusion": conclusion,
         "app": {"slug": app},
         "output": {"title": title, "summary": summary},
+        "started_at": minutes_ago(started) if started is not None else None,
+        "created_at": minutes_ago(created) if created is not None else None,
     }
 
 
@@ -258,6 +275,49 @@ class GateRulesTest(unittest.TestCase):
         post, out = self.judged(runs=[check(status="in_progress", conclusion=None, title="Reviewing")])
         self.assertEqual("pending", post["state"])
         self.assertIn("CodeRabbit is reviewing aaaaaaa", post["description"])
+
+    def test_an_unfinished_check_is_pending_only_for_its_first_30_minutes(self):
+        cases = (
+            ("in_progress", 29, None, "pending"),
+            ("in_progress", 31, None, "failure"),
+            ("queued", None, 29, "pending"),
+            ("queued", None, 31, "failure"),
+            ("queued", None, None, "failure"),
+        )
+        for status, started, created, expected in cases:
+            with self.subTest(status=status, started=started, created=created):
+                run = check(status=status, conclusion=None, title="Reviewing", started=started, created=created)
+                limited = "Review rate limited"
+                rate_limited = check(conclusion="neutral", title=limited, summary=limited, id=2)
+
+                post, out = self.judged(runs=[run, rate_limited])
+
+                self.assertEqual(expected, post["state"])
+                if expected == "failure":
+                    self.assertIn("ignored 1 unfinished CodeRabbit run(s) going for more than 30 min", out)
+                    self.assertIn("comment @coderabbitai review", post["description"])
+                else:
+                    self.assertNotIn("ignored", out)
+
+    def test_how_long_an_unfinished_check_is_waited_for_can_be_set(self):
+        run = check(status="in_progress", conclusion=None, title="Reviewing", started=45)
+
+        done, calls = Gate(self, runs=[run]).run(AI_REVIEW_PENDING_MINUTES="60")
+        self.assertEqual(["pending"], [p["state"] for p in Gate.posted(calls)])
+        self.assertIn("pending-for-at-most=60min", done.stdout)
+
+        done, calls = Gate(self, runs=[run]).run()
+        self.assertEqual(["failure"], [p["state"] for p in Gate.posted(calls)])
+        self.assertIn("pending-for-at-most=30min", done.stdout)
+
+    def test_a_pending_limit_that_is_not_a_whole_number_stops_the_job(self):
+        for value in ("half an hour", "-5", "1.5"):
+            with self.subTest(value=value):
+                done, calls = Gate(self).run(AI_REVIEW_PENDING_MINUTES=value)
+
+                self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+                self.assertIn("AI_REVIEW_PENDING_MINUTES", done.stdout)
+                self.assertEqual([], calls)
 
     def test_a_finished_check_wins_over_one_still_running(self):
         post, _ = self.judged(runs=[check(status="queued", conclusion=None, id=2), check(title="Finished")])

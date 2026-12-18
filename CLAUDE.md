@@ -10,7 +10,7 @@
 > `aerarium/docs/adr/`, never the root `docs/adr/`. Neither app's CI builds, releases or blocks the other
 > ([Aerarium ADR 0001](aerarium/docs/adr/0001-a-second-app-in-the-totum-repo.md)).
 
-**Read this whole file before you work: about 410 lines, never `head` it.** It holds every rule. The detail that used to
+**Read this whole file before you work: about 450 lines, never `head` it.** It holds every rule. The detail that used to
 sit here (the Decisions table, recipes, incident histories) is in `docs/`, and "Read before you…" below says which doc is
 required reading for which job.
 

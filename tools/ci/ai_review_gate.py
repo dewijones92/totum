@@ -11,14 +11,18 @@ containing "Review completed" ("Result: Success - Review completed"). A skipped 
 one (`neutral`, "Review rate limited") does not count, whatever its text. A `coderabbitai[bot]` review whose commit is
 the head counts only when its body carries both of CodeRabbit's full-review markers (FULL_REVIEW_MARKERS), so a chat
 reply stamped with the head never passes. Renovate's PR is exempt only when renovate[bot] wrote every commit on it.
+An unfinished run (queued or in_progress) makes the status pending only while its started_at (created_at when it has
+not started) is at most 30 minutes old (AI_REVIEW_PENDING_MINUTES); an older one, or one of unknown age, is taken as
+abandoned, ignored and logged, so it cannot hold the status at pending for ever.
 
 A PR whose every changed file matches a `!` entry of `reviews.path_filters` in .coderabbit.yaml passes too, because
-CodeRabbit answers "No files to review" and posts nothing. The filters are read at the PR's BASE commit, so a PR cannot
-widen its own exclusions. Globs follow minimatch for `*` (within one directory), `**` (across them, and a leading `**/`
-also at the top level) and `?`; there are no braces, character classes, negation inside a pattern or dotfile rules,
-and a pattern matches the whole path, never a base name alone. CodeRabbit's own matcher was not read, so a pattern
-using those may be judged differently: keep the `!` entries to the plain forms. A PR listing 1000 files or more (the
-most this script reads) is never taken as filtered.
+CodeRabbit answers "No files to review" and posts nothing. The filters are read at the PR's BASE commit, so a PR that
+only edits the config cannot widen its own exclusions; a process guard, not a security boundary, since on pull_request
+the PR's own copy of this script runs. Globs follow minimatch for `*` (within one directory), `**` (across them, and
+a leading `**/` also at the top level) and `?`; there are no braces, character classes, negation inside a pattern or
+dotfile rules, and a pattern matches the whole path, never a base name alone. CodeRabbit's own matcher was not
+read, so a pattern using those may be judged differently: keep the `!` entries to the plain forms. A PR listing 1000
+files or more (the most this script reads) is never taken as filtered.
 
 Run the tests: python3 tools/ci/ai_review_gate_test.py
 """
@@ -28,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 import yaml
 
@@ -41,6 +46,8 @@ FULL_REVIEW_MARKERS = ("<!-- actionable-findings-layout:v1 -->", "## Review comm
 PAGE = 100
 MAX_PAGES = 10
 MAX_DESCRIPTION = 140
+PENDING_MINUTES_ENV = "AI_REVIEW_PENDING_MINUTES"
+PENDING_MINUTES = 30
 
 
 class ApiFailed(Exception):
@@ -145,6 +152,29 @@ def described(run: dict) -> str:
     return f"id={run.get('id')} status={run.get('status')} conclusion={run.get('conclusion')} title={title!r}"
 
 
+def minutes_unfinished(run: dict, now: datetime) -> float | None:
+    """How long an unfinished run has been going, from `started_at`, or `created_at` when it has not started."""
+    stamp = run.get("started_at") or run.get("created_at") or ""
+    try:
+        since = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if since.tzinfo is None:
+        return None
+    return (now - since).total_seconds() / 60
+
+
+def still_going(runs: list, now: datetime, pending_minutes: int) -> tuple[list, list]:
+    """Unfinished runs, split into those young enough to wait for and those abandoned (too old, or of unknown age)."""
+    live, abandoned = [], []
+    for run in runs:
+        if run.get("status") == "completed":
+            continue
+        age = minutes_unfinished(run, now)
+        (live if age is not None and age <= pending_minutes else abandoned).append(run)
+    return live, abandoned
+
+
 def by_coderabbit(reviews: list) -> list:
     return [r for r in reviews if (r.get("user") or {}).get("login") == CODERABBIT_LOGIN]
 
@@ -163,9 +193,17 @@ def renovate_only(pr: dict, commits: list) -> tuple[bool, str]:
     return True, f"author=renovate[bot] and all {len(commits)} commit(s) by renovate[bot]"
 
 
-def decide(pr: dict, reviews: list, runs: list, commits: list = ()) -> tuple[str, str, str]:
+def decide(
+    pr: dict,
+    reviews: list,
+    runs: list,
+    commits: list = (),
+    now: datetime | None = None,
+    pending_minutes: int = PENDING_MINUTES,
+) -> tuple[str, str, str]:
     """(state, description, reason) for the PR's current head."""
     head = pr["head"]["sha"]
+    now = now or datetime.now(timezone.utc)
     exempt, who = renovate_only(pr, list(commits))
     if exempt:
         return "success", "Renovate's PR: exempt, it merges on green checks (ADR 41)", who
@@ -189,7 +227,15 @@ def decide(pr: dict, reviews: list, runs: list, commits: list = ()) -> tuple[str
         )
     if on_head:
         who = f"{who}; {len(on_head)} CodeRabbit review(s) on the head lack its full-review markers (chat replies?)"
-    running = [r for r in runs if r.get("status") != "completed"]
+    running, abandoned = still_going(runs, now, pending_minutes)
+    if abandoned:
+        stamps = ", ".join(
+            f"{described(r)} started_at={r.get('started_at')} created_at={r.get('created_at')}" for r in abandoned
+        )
+        who = (
+            f"{who}; ignored {len(abandoned)} unfinished CodeRabbit run(s) going for more than {pending_minutes} min "
+            f"or of unknown age, taken as abandoned ({stamps})"
+        )
     if running:
         return (
             "pending",
@@ -235,7 +281,7 @@ def pr_numbers(event_name: str, event: dict, repo: str) -> list[int]:
     return []
 
 
-def judge(repo: str, number: int, context: str, target_url: str) -> None:
+def judge(repo: str, number: int, context: str, target_url: str, pending_minutes: int = PENDING_MINUTES) -> None:
     pr = gh_api(f"repos/{repo}/pulls/{number}")
     head = pr["head"]["sha"]
     head_repo = ((pr["head"].get("repo") or {}).get("full_name")) or "(deleted)"
@@ -248,7 +294,7 @@ def judge(repo: str, number: int, context: str, target_url: str) -> None:
     checks = checks or {}
     runs = [r for r in checks.get("check_runs") or [] if (r.get("app") or {}).get("slug") == CODERABBIT_APP]
     commits = gh_pages(f"repos/{repo}/pulls/{number}/commits") if author == RENOVATE_LOGIN else []
-    state, description, reason = decide(pr, reviews, runs, commits)
+    state, description, reason = decide(pr, reviews, runs, commits, pending_minutes=pending_minutes)
     if state == "failure":
         skipped, why = nothing_to_review(repo, pr)
         log(f"PR #{number} files against CodeRabbit's path filters: nothing-to-review={skipped} ({why})")
@@ -287,14 +333,22 @@ def main() -> int:
     if not (repo and context and event_name and event_path):
         log("needs GITHUB_REPOSITORY, COMMIT_STATUS_CONTEXT, GITHUB_EVENT_NAME and GITHUB_EVENT_PATH")
         return 2
+    pending_text = os.environ.get(PENDING_MINUTES_ENV, "").strip() or str(PENDING_MINUTES)
+    if not re.fullmatch(r"[0-9]{1,6}", pending_text):
+        log(f"{PENDING_MINUTES_ENV} is {pending_text!r}, not a whole number of minutes")
+        return 2
+    pending_minutes = int(pending_text)
     with open(event_path, encoding="utf-8") as handle:
         event = json.load(handle)
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     target_url = f"{server}/{repo}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
-    log(f"event={event_name} action={event.get('action')} repo={repo} context={context!r}")
+    log(
+        f"event={event_name} action={event.get('action')} repo={repo} context={context!r} "
+        f"pending-for-at-most={pending_minutes}min"
+    )
     try:
         for number in pr_numbers(event_name, event, repo):
-            judge(repo, number, context, target_url)
+            judge(repo, number, context, target_url, pending_minutes)
     except ApiFailed as error:
         log(f"an API call failed, so the status may be missing or stale: {error}")
         return 1

@@ -142,7 +142,10 @@ schema):
     come wrapped in a COMMENTED review stamped with the new head; it lacks the markers and so never counts. The first
     version counted any review on the head; the Sonnet review of #70 flagged it as unverified, so it now fails safe;
   - **pending** while a CodeRabbit check run on the head is still going (`check_run` `created` as well as `completed`
-    triggers the gate, so a run that has just started shows as pending, not failure);
+    triggers the gate, so a run that has just started shows as pending, not failure), but only for 30 minutes from its
+    `started_at` (`created_at` when it has not started; `AI_REVIEW_PENDING_MINUTES`). An older unfinished run, or one
+    with no readable time, is taken as abandoned, ignored and logged, so it cannot hold the status at pending for ever
+    (round 3 of #70's review; the 30 minutes are Claude's call);
   - **failure** otherwise, with the description "CodeRabbit has not reviewed <sha>: comment @coderabbitai review on the
     PR". A review of an older commit does not count, so every push needs a new review;
   - **success for Renovate's PRs**, which ADR 41 automerges on green checks and CodeRabbit skips, only when the author
@@ -152,7 +155,10 @@ schema):
     wrapper, the bundled ffmpeg binaries, `pnpm-lock.yaml`, the CPD baseline): CodeRabbit then says "No files to
     review" and posts no review and no "Review completed", so without this such a PR would fail for ever (a peer
     repo hit it). The filters are read from `.coderabbit.yaml` at the PR's **base** commit through the contents API,
-    so a PR cannot widen its own exclusions; no file there means nothing is filtered, and a PR listing no files is
+    so a PR that only edits `.coderabbit.yaml` cannot widen its own exclusions. That is a process guard for a repo with
+    one owner, not a security boundary: on `pull_request` the PR's own copy of the gate script and the workflow run,
+    so a PR can change what reads the config ("A PR can change the gate's script", below). No file there means nothing is filtered, and a PR
+    listing no files is
     not taken as filtered, nor is one listing 1000 files or more (the most the script reads). The globs are matched as
     minimatch does for `*` (within a directory), `**` (across them, a leading `**/` also at the top level) and `?`;
     braces, character classes, negation inside a pattern and dotfile rules are not supported, and a pattern matches
@@ -198,7 +204,10 @@ schema):
   cannot pass until Dewi relaxes the ruleset (the escape hatch above). Acceptable for a personal repo with no outside
   contributors.
 - **A PR can change the gate's script** (the job runs the checked-out PR's copy on `pull_request`). Accepted: only
-  Dewi and Claude push branches here, and a change to it is reviewed like any other.
+  Dewi and Claude push branches here, and a change to it is reviewed like any other. So none of the gate's rules,
+  the base-commit config read included, is a security boundary; together they are a process guard for a one-owner repo.
+- **Recovery:** if the status is stuck, or a gate run failed on an API error, re-run the failed "Set the AI review
+  status" job (`gh run rerun <id> --failed`), or comment `@coderabbitai review` on the PR again.
 - `chill` profile, British English, no poem or sequence diagrams; drafts reviewed too, because PRs here open as drafts.
 - Renovate's PRs are skipped by author (`auto_review.ignore_usernames: ["renovate[bot]"]`), which replaced the first
   draft's title keywords (`chore(deps)`, `fix(deps)`) after CodeRabbit's own finding on #70.
