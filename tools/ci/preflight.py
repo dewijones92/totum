@@ -34,7 +34,11 @@ Checks, cheapest first:
     anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main. A job that
     needs the promote job (the Pi kick, ADR 250) runs after it, so it cannot gate it and is not counted; it is held
-    to a push to main too, so no pull_request run reaches its environment or secrets.
+    to a push to main too, so no pull_request run reaches its environment or secrets. Both conditions are read as
+    parts joined by `&&` (any `||`, or a group spanning an `&&`, fails), and `github.event_name == 'push'` and
+    `github.ref == 'refs/heads/main'` must each be a part. `kick-pi` must also and in
+    `vars.TOTUM_PI_KICK_ENABLED == 'true'` and `needs.<promote>.outputs.version != ''`, set `permissions: {}`
+    and run in `environment: totum-pi`.
 12. `AppContainer` reads metered only through the `NetworkHealth` seam (ADR 227). Four consumers had kept
     `networkStatus::isMetered`, which is the same answer today and a second path tomorrow.
 13. `tools/emulator/small-screen-itest.sh` runs on the signed-in emulator, so it never installs, uninstalls,
@@ -495,11 +499,61 @@ def check_instrumented_test_names_dex() -> int:
 RELEASE_CREATE = re.compile(r"gh release create")
 RELEASE_EDIT = re.compile(r"gh release edit|make_latest")
 PROMOTE_SCRIPT = "promote-release.py"
+PUSH_TO_MAIN = ("github.event_name == 'push'", "github.ref == 'refs/heads/main'")
+KICK_JOB = "kick-pi"
+KICK_ENABLED = "vars.TOTUM_PI_KICK_ENABLED == 'true'"
+KICK_ENVIRONMENT = "totum-pi"
 
 
 def job_needs(job: dict) -> set[str]:
     needs = (job or {}).get("needs") or []
     return {needs} if isinstance(needs, str) else set(needs)
+
+
+def and_terms(condition: object) -> list[str] | None:
+    text = str(condition or "").strip()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2]
+    if "||" in text or "${{" in text or "}}" in text:
+        return None
+    terms = [" ".join(term.split()) for term in text.split("&&")]
+    if any(term.count("(") != term.count(")") for term in terms):
+        return None
+    return terms
+
+
+def push_to_main_problems(job_name: str, condition: object, message: str) -> list[str]:
+    terms = and_terms(condition)
+    if terms is None:
+        return [
+            f"{job_name}'s if: must be parts joined only by && (no ||, nothing grouped across an &&), so each "
+            f"required part holds on its own; it is {str(condition)!r}"
+        ]
+    if not all(term in terms for term in PUSH_TO_MAIN):
+        return [message]
+    return []
+
+
+def kick_job_problems(job_name: str, job: dict, promote_name: str) -> list[str]:
+    problems = []
+    terms = and_terms(job.get("if"))
+    required = {
+        KICK_ENABLED: "only once the Pi's side is set up and switched on",
+        f"needs.{promote_name}.outputs.version != ''": f"only when {promote_name} promoted a release",
+    }
+    for term, why in required.items():
+        if terms is not None and term not in terms:
+            problems.append(f"{job_name}'s if: must and in {term!r} as a part of its own, so it runs {why}")
+    if job.get("permissions") != {}:
+        problems.append(f"{job_name} must set permissions: {{}}, so its token can do nothing in the repo")
+    environment = job.get("environment")
+    if isinstance(environment, dict):
+        environment = environment.get("name")
+    if environment != KICK_ENVIRONMENT:
+        problems.append(
+            f"{job_name} must run in environment: {KICK_ENVIRONMENT}, whose branch policy keeps the Pi's key to main"
+        )
+    return problems
 
 
 def release_channel_problems(workflow: dict) -> list[str]:
@@ -531,11 +585,14 @@ def release_channel_problems(workflow: dict) -> list[str]:
             condition = str(jobs[name].get("if", ""))
             if "always()" in condition:
                 problems.append(f"{name} runs after {job_name} but uses always(); use !cancelled()")
-            if "github.event_name == 'push'" not in condition or "refs/heads/main" not in condition:
-                problems.append(
-                    f"{name} runs after {job_name} and must be limited to a push to main as it is, so no pull_request "
-                    "run reaches its environment or secrets"
-                )
+            problems += push_to_main_problems(
+                name,
+                condition,
+                f"{name} runs after {job_name} and must be limited to a push to main as it is, so no pull_request "
+                "run reaches its environment or secrets",
+            )
+            if name == KICK_JOB:
+                problems += kick_job_problems(name, jobs[name], job_name)
         if others - needs:
             problems.append(f"{job_name} must need every other job so a new job gates promotion; missing {sorted(others - needs)}")
         condition = str(job.get("if", ""))
@@ -543,8 +600,9 @@ def release_channel_problems(workflow: dict) -> list[str]:
             problems.append(f"{job_name} uses always(), which also runs it when the workflow is cancelled; use !cancelled()")
         if "!cancelled()" not in condition:
             problems.append(f"{job_name} must start with !cancelled() so a cancelled run never promotes")
-        if "github.event_name == 'push'" not in condition or "refs/heads/main" not in condition:
-            problems.append(f"{job_name} must be limited to a push to main, as the release is")
+        problems += push_to_main_problems(
+            job_name, condition, f"{job_name} must be limited to a push to main, as the release is"
+        )
     return problems
 
 

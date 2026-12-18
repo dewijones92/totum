@@ -416,7 +416,17 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   20-second `ConnectTimeout`, and the key and host are never printed (`PI_HOST` is a secret, so GitHub masks it). Preflight
   check 11 now knows a job that needs the promote job runs after it (so it cannot gate the promotion and is not counted
   among the jobs promote must wait for) and fails unless such a job is limited to a push to `main`, so no `pull_request`
-  run can reach the environment or its secrets.
+  run can reach the environment or its secrets. Since a later round the same day (the orchestrator's item; the rules
+  below are Claude's reading of it), the condition is read as parts joined by `&&`, not searched for words: any `||`, or a
+  group that spans an `&&`, fails, and `github.event_name == 'push'` and `github.ref == 'refs/heads/main'` must each be a
+  part (for `promote` too). For `kick-pi` itself, `vars.TOTUM_PI_KICK_ENABLED == 'true'` and
+  `needs.promote.outputs.version != ''` must be parts as well, and it must have `permissions: {}` and
+  `environment: totum-pi` (the long form `{name: totum-pi}` counts). A substring check had let
+  `startsWith(github.ref, 'refs/heads/main')` or a trailing `|| github.event_name == 'pull_request'` pass.
+- **What actually guards the key** (same round). The job's `if:` does not stop a branch pushed to this repo from editing
+  `ci.yml`; the `totum-pi` environment's branch policy (`main` only, set with the two `gh api` calls in `server/README.md`)
+  does, because GitHub will not start a job in that environment for any other branch. On the Pi the key's only limit
+  is its forced command: a key without `restrict,command=` would log in as `pi` with everything `pi` can do.
 - **Why the forced command lives in the Totum clone, not in dot-files as Aerarium's `deploy.sh` does.** Aerarium's script
   deploys images and must not change when a commit lands, so it sits in dot-files, which only Dewi pushes to. This one
   only starts `totum-update.service`, whose `ExecStart` is already `/home/pi/code/totum/tools/pi/update-to-latest.sh` from
@@ -428,6 +438,9 @@ brief; the script's exit codes, the separate job, its warnings and the preflight
   `authorized_keys` line on the Pi); `server/README.md` gives the commands. Until then the job is skipped and the timer
   carries on alone.
 - Tests: `tools/pi/kick_update_test.py` (fake `sudo`, `systemctl` and `logger`; a valid kick, a running unit, 15 refused
-  requests, no command, a request split over lines, sudo failing or missing, the journal refusing a line) and
-  `tools/ci/preflight_release_channels_test.py` (+5: jobs after promote, and the real `kick-pi` job's wiring). The ssh
+  requests, no command, a request split over lines, sudo failing or missing, the journal refusing a line, and the
+  defaults: with no overrides and fakes on `PATH`, `sudo` gets `-n systemctl start --no-block totum-update.service` and
+  `logger` takes the lines) and `tools/ci/preflight_release_channels_test.py` (+5: jobs after promote, and the real
+  `kick-pi` job's wiring; +9 later the same day: each required part, a part that only contains the words, any `||`, a
+  group spanning an `&&`, `permissions`, the environment and its long form, and `promote` with an `||`). The ssh
   step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.

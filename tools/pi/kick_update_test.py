@@ -38,6 +38,7 @@ class Rig:
             "TOTUM_LOGGER": str(self.dir / "logger"),
             **extra,
         }
+        env = {k: v for k, v in env.items() if v is not None}
         if request is not None:
             env["SSH_ORIGINAL_COMMAND"] = request
         done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True)
@@ -62,6 +63,26 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("started totum-update.service for 0.1.1130 without waiting (it was inactive)", done.stdout)
         self.assertIn("logger -t totum-kick -- started totum-update.service for 0.1.1130", journal)
         self.assertIn("request: 'kick 0.1.1130'", journal)
+
+    def test_with_no_overrides_it_runs_sudo_n_systemctl_and_logger_by_their_plain_names(self):
+        rig = Rig()
+
+        done, calls, journal = rig.run(
+            "kick 0.1.1130",
+            TOTUM_SUDO=None,
+            TOTUM_SYSTEMCTL=None,
+            TOTUM_LOGGER=None,
+            PATH=f"{rig.dir}{os.pathsep}{os.environ['PATH']}",
+        )
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["systemctl is-active totum-update.service"], [c for c in calls if "is-active" in c])
+        self.assertEqual(
+            ["sudo -n systemctl start --no-block totum-update.service"], [c for c in calls if c.startswith("sudo ")]
+        )
+        self.assertIn("systemctl start --no-block totum-update.service", calls)
+        self.assertIn("logger -t totum-kick -- request: 'kick 0.1.1130'", journal)
+        self.assertIn("logger -t totum-kick -- started totum-update.service for 0.1.1130", journal)
 
     def test_an_already_running_unit_is_started_again_as_a_no_op_and_says_so(self):
         rig = Rig(state="activating")

@@ -236,7 +236,10 @@ a warning on the run, never a failure. What it did: `journalctl -t totum-kick`. 
 ssh-keygen -t ed25519 -N '' -C totum-pi-kick -f ~/totum-pi-kick
 # On the Pi: append one line to ~pi/.ssh/authorized_keys (the public key from ~/totum-pi-kick.pub)
 restrict,command="/home/pi/code/totum/tools/pi/kick-update.sh" ssh-ed25519 AAAA... totum-pi-kick
-# On the laptop: the private key into the totum-pi environment (branch policy: main only), then switch it on
+# On the laptop: the totum-pi environment, whose secrets only a job running for main may read
+gh api -X PUT repos/dewijones92/totum/environments/totum-pi -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/dewijones92/totum/environments/totum-pi/deployment-branch-policies -f name=main -f type=branch
+# On the laptop: the private key into that environment, then switch it on
 gh secret set TOTUM_PI_KICK_SSH_KEY --env totum-pi < ~/totum-pi-kick
 gh variable set TOTUM_PI_KICK_ENABLED --body true
 # Test it from the laptop: one line back, "started totum-update.service for 0.1.N ..." (or why it refused)
@@ -244,6 +247,12 @@ ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> kick 0.1.N
 ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> uptime     # must say "refused", proving the key runs nothing else
 journalctl -t totum-kick -n 20 --no-pager                              # on the Pi
 ```
+
+**What guards what.** The `kick-pi` job's own `if:` (a push to `main`) does not stop a branch pushed to this repo from
+editing `ci.yml` to drop it; the environment's branch policy (the two `gh api` lines: `main` only) does, because GitHub then
+refuses to start a job in `totum-pi` for any other branch, so its secrets never reach one. On the Pi, the key's only
+limit is its forced command: that `authorized_keys` line must never lose `restrict,command=`, or the key logs in as `pi`
+with everything `pi` can do.
 
 The job also needs `PI_KNOWN_HOSTS` and `PI_HOST`, the same values Aerarium's deploy uses. Those are secrets of the
 `aerarium-production` environment, not of the repository (checked on 18 Dec 2026), so a job in `totum-pi` cannot see them:
