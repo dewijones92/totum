@@ -39,17 +39,17 @@ fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerConten
     val bot = botUntil?.takeIf { it > now }
     return when {
         slow != null -> BannerContent(
-            POLITE_SLOW_DOWN,
+            politeIdentity(PoliteProblem.SLOW_DOWN, slow.sinceMs),
             stringResource(R.string.polite_slow_down_title),
             listOf(stringResource(R.string.polite_slow_down_detail, clock(slow.untilMs), slow.reason)),
         )
         bot != null && signedIn -> BannerContent(
-            POLITE_BOT_SIGNED_IN,
+            politeIdentity(PoliteProblem.BOT_SIGNED_IN, bot),
             stringResource(R.string.polite_bot_title),
             listOf(stringResource(R.string.polite_bot_detail, clock(bot))),
         )
         bot != null -> BannerContent(
-            POLITE_BOT_SIGNED_OUT,
+            politeIdentity(PoliteProblem.BOT_SIGNED_OUT, bot),
             stringResource(R.string.polite_bot_signed_out_title),
             listOf(stringResource(R.string.polite_bot_signed_out_detail)),
         )
@@ -99,9 +99,14 @@ fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
     )
 }
 
-val POLITE_SLOW_DOWN = BannerIdentity(setOf("slow-down"))
-val POLITE_BOT_SIGNED_IN = BannerIdentity(setOf("bot-signed-in"))
-val POLITE_BOT_SIGNED_OUT = BannerIdentity(setOf("bot-signed-out"))
+enum class PoliteProblem(val key: String) {
+    SLOW_DOWN("slow-down"),
+    BOT_SIGNED_IN("bot-signed-in"),
+    BOT_SIGNED_OUT("bot-signed-out"),
+}
+
+fun politeIdentity(problem: PoliteProblem, generation: Long): BannerIdentity =
+    BannerIdentity(setOf("${problem.key}@$generation"))
 val DOWNLOAD_ROOM_PAUSED = BannerIdentity(setOf("paused-for-space"))
 
 const val DOWNLOAD_ROOM_BANNER_TAG = "download-room-banner"

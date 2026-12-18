@@ -126,7 +126,13 @@ class WarningBannersHideAfterFiveSecondsTest {
         return container
     }
 
-    private fun wall(): Long = WALL_START_MS + composeTestRule.mainClock.currentTime
+    private var sleptMs = 0L
+
+    private fun wall(): Long = WALL_START_MS + composeTestRule.mainClock.currentTime + sleptMs
+
+    private fun deepSleep(ms: Long) {
+        sleptMs += ms
+    }
 
     private fun timedContainer() = FakeAppContainer(
         polite = Politeness(PoliteGate(now = ::wall), BotBackOff(::wall), now = ::wall),
@@ -192,6 +198,36 @@ class WarningBannersHideAfterFiveSecondsTest {
 
         pass(botBackOffLeftMs(container) + 1_000)
         container.polite.botBackOff.refused("the test, again")
+        pass(1_000)
+
+        politeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aSlowDownThatEndsInDeepSleepAndIsRenewedBeforeItsWatcherWakesShowsAgain() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.gate.tooManyRequests("the test", 60_000L)
+        shownThenHiddenAfterOpening(open)
+
+        deepSleep(slowDownLeftMs(container) + 1_000)
+        container.polite.gate.tooManyRequests("the test, after the sleep", 60_000L)
+        pass(1_000)
+
+        politeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aBotBackOffThatEndsInDeepSleepAndComesBackBeforeItsWatcherWakesShowsAgain() {
+        val container = timedContainer()
+        val open = mutableStateOf(false)
+        openShellBannersWhen(container, open)
+        container.polite.botBackOff.refused("the test")
+        shownThenHiddenAfterOpening(open)
+
+        deepSleep(botBackOffLeftMs(container) + 1_000)
+        container.polite.botBackOff.refused("the test, after the sleep")
         pass(1_000)
 
         politeBanner().assertIsDisplayed()

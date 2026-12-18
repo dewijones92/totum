@@ -442,7 +442,11 @@ class BannerVisibilityTest {
 
     @Test
     fun `one banner hiding leaves the others up`() = runTest {
-        val polite = BannerContent(POLITE_SLOW_DOWN, "🐢 YouTube says slow down", listOf("until 12:00"))
+        val polite = BannerContent(
+            politeIdentity(PoliteProblem.SLOW_DOWN, 1L),
+            "🐢 YouTube says slow down",
+            listOf("until 12:00"),
+        )
         val room = BannerContent(DOWNLOAD_ROOM_PAUSED, "⚠️ Automatic downloads paused", listOf("They start again"))
         watching("polite", polite)
         pass(3_000)
@@ -458,14 +462,39 @@ class BannerVisibilityTest {
 
     @Test
     fun `a polite banner that changes kind shows again`() = runTest {
-        val slowDown = BannerContent(POLITE_SLOW_DOWN, "🐢 YouTube says slow down", listOf("until 12:00"))
-        val bot = BannerContent(POLITE_BOT_SIGNED_IN, "🤖 YouTube asked if this is a bot", listOf("until 12:30"))
+        val slowDown = BannerContent(
+            politeIdentity(PoliteProblem.SLOW_DOWN, 1L),
+            "🐢 YouTube says slow down",
+            listOf("until 12:00"),
+        )
+        val bot = BannerContent(
+            politeIdentity(PoliteProblem.BOT_SIGNED_IN, 1L),
+            "🤖 YouTube asked if this is a bot",
+            listOf("until 12:30"),
+        )
         watching("polite", slowDown)
         pass(WARNING_BANNER_VISIBLE_MS)
 
         watching("polite", bot)
 
         assertTrue(banners.isUp("polite", bot))
+    }
+
+    @Test
+    fun `a polite problem of a new generation shows again and the same generation stays hidden`() = runTest {
+        fun slowDown(generation: Long, until: String) = BannerContent(
+            politeIdentity(PoliteProblem.SLOW_DOWN, generation),
+            "🐢 YouTube says slow down",
+            listOf("until $until"),
+        )
+        watching("polite", slowDown(1L, "12:00"))
+        pass(WARNING_BANNER_VISIBLE_MS)
+
+        watching("polite", slowDown(1L, "12:05"))
+        assertTrue("renewed before its end: the same problem", banners.isHidden("polite", slowDown(1L, "12:05")))
+
+        watching("polite", slowDown(2L, "12:10"))
+        assertTrue("renewed after its end: a new problem", banners.isUp("polite", slowDown(2L, "12:10")))
     }
 
     @Test

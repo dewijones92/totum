@@ -51,7 +51,8 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
     "N releases apart") stays hidden if it had hidden, and if it is still up its text updates at once and it hides 5 s on
     screen after it first appeared, not 5 s after the new words;
   - a problem going away keeps a hidden banner hidden, and so does that problem coming back, as long as it was in the set
-    that hid; only a problem that was not in that set, a kind change of the YouTube banner, or turning red shows it again;
+    that hid; only a problem that was not in that set, a kind change of the YouTube banner, a YouTube problem renewed
+    after its end, or turning red shows it again;
   - a banner that goes away entirely and later comes back is shown again (its entry is forgotten when its content is
     `null`);
   - a warning that turns red shows and stays (a broken banner is never hidden); one that turns back to a warning shows
@@ -124,7 +125,7 @@ then, on a second review, **a problem going away must not bring a hidden banner 
 |---|---|---|
 | Home server (`homeProblemsBannerIdentity`) | the set of its `HomeProblem.key`s | a key that was not in the set that hid (a stalled download finishing, or a filing note clearing, keeps the Pi version line hidden) |
 | Downloads paused for room | `paused-for-space`, a constant | nothing: only the banner going away and coming back |
-| YouTube back-off | `slow-down`, `bot-signed-in` or `bot-signed-out` | a change of kind (a 429 slow-down, a "not a bot" back-off signed in or signed out) |
+| YouTube back-off | `slow-down@<since>`, `bot-signed-in@<until>` or `bot-signed-out@<until>`: the kind and its generation (below) | a change of kind (a 429 slow-down, a "not a bot" back-off signed in or signed out), or a new generation: one renewed after its end |
 
 A severity worsening shows it too: `HomeSeverity` has two values, so a worse severity is `BROKEN`, which makes the banner
 red, and a red banner is never hidden; that is why the identity carries the keys alone. The set that hid is kept until the
@@ -149,8 +150,27 @@ the slow-down or the back-off changes, sleeps until the earliest pending end, re
 nothing is pending. The 15 s is kept only as a cap on one sleep (`WALL_CLOCK_CHECK_MS`) while an end is pending,
 because the two clocks differ: the ends are wall-clock times, while `delay` runs on a clock that stops while the phone
 sleeps, so one long sleep could wake well after the end; the cap bounds that to 15 s of awake time. Nothing else needs
-the refresh: the banner's words show the end as a fixed `HH:mm` and change only when the value does. A renewal that
-lands in that bounded window after a deep sleep still stays hidden; not handled.
+the refresh: the banner's words show the end as a fixed `HH:mm` and change only when the value does.
+
+**A renewal after the end is a new problem even if nobody saw the end** (CodeRabbit, comment 4982759864; the
+generation is the orchestrator's suggested shape). The wake-up above cannot see an end that falls while the phone
+sleeps: if a renewal arrives before the delayed wake-up, the content never becomes `null` and the banner would stay
+hidden. So each problem carries a generation, set by the producer that already decides whether a renewal continues a
+problem, and the generation is part of the identity (`politeIdentity(kind, generation)`), so a new generation is not in
+the set that hid and the banner shows again:
+
+- **Slow-down:** `SlowDown.sinceMs`. `PoliteGate.tooManyRequests` already asks whether the slow-down it is renewing is
+  still running (its `untilMs` after now, on the gate's clock at the 429): if it is, the renewal keeps its `sinceMs`
+  (the same problem, the level not raised); if it had ended, the new one starts at now (a new problem, the level
+  raised). One rule, in the producer; the banner only reads the result.
+- **Bot back-off:** its `until`. `BotBackOff.refused` sets `until` only when no back-off is running (a bot check during
+  one is logged "not escalated" and leaves `until` as it was: it cannot be renewed before its end), so each `until` is
+  one back-off and serves as its generation.
+
+Both producers log the decision with the values compared: `renewed before expiry: same problem (the slow-down since T1
+was due to end at T2, after now T3)` / `renewed after expiry: new problem (the last slow-down ended at T2, at or before
+now T3)` / `a new problem: no slow-down before it` on the 429's warning line, and the same three for the bot back-off on
+its lines. `polite.slowDown` in the report's diagnostics carries `since` beside `until`.
 
 Each end is logged when it is noticed, with the reason and how late: `dewidebug banner polite-banner: the YouTube
 slow-down ended: its end time T passed (noticed at T2, N ms after; it was for HTTP 429 on <call>), so its problem ends
@@ -267,11 +287,17 @@ lines can still say whether a banner was showing or had hidden.
   gone and back; red and back; banners independent; a polite kind change returns; holding the top until the exit
   finishes; no content; a cancelled wait hides nothing; a restart counted apart from a first show; a stale timeout hides
   nothing; the log lines; the injected log-time formatter; rewordings counted).
-  Instrumented `WarningBannersHideAfterFiveSecondsTest` (21, a paused clock: a slow-down that ends and is renewed 1 s
+  `BannerVisibilityTest` also has a polite problem of a new generation showing again while the same generation stays
+  hidden (33 in all), and `:lib:common` `PoliteGateTest` a 429 before the slow-down ends keeping its `sinceMs` and one
+  after it ends, with no success between, starting a new one (`BotBackOffTest` already pins `until` unchanged during
+  a back-off and new after it).
+  Instrumented `WarningBannersHideAfterFiveSecondsTest` (23, a paused clock: a slow-down that ends and is renewed 1 s
   later, inside the old 15 s gap, shows again; one renewed before its end stays hidden past the old end; a bot back-off
   that ends and comes back 1 s later shows again; a bot check during a bot back-off keeps it hidden (`BotBackOff` does
-  not move `until` during a back-off, so this is the only renewal before its end there is); the four drive
-  `Politeness`, the gate and the back-off from the test's main clock; yellow gone after 5 s; red there after 30 s;
+  not move `until` during a back-off, so this is the only renewal before its end there is); a slow-down, and a bot
+  back-off, that end in a simulated deep sleep (the wall clock moved past the end without the main clock, so the
+  wake-up has not fired) and are renewed before the wake-up show again; the six drive `Politeness`, the gate and the
+  back-off from the test's main clock plus that sleep offset; yellow gone after 5 s; red there after 30 s;
   a new problem back; a number changing stays hidden; the room banner's free space changing after it hid stays hidden;
   its new free space shown while up and still gone 5 s after it appeared; the same message rebuilt as a new equal list,
   with a composition count proving it was rebuilt, stays hidden; a problem going away stays hidden; a banner appearing
@@ -282,9 +308,10 @@ lines can still say whether a banner was showing or had hidden.
   beside the YouTube one whose problem lasted staying hidden; the padding moving to the downloads banner; a reworded
   hidden YouTube banner leaving it there). `DownloadRoomBannerTest` follows the new signature. The orchestrator ran
   them green at `ace193cf9`: 32 JVM and 19 instrumented on the emulator (the 17 in this class and the 2 in
-  `DownloadRoomBannerTest`), before the four expiry tests were added; those were written to be red against the 15 s
-  sampling (the two that end and come back) and to pass on it (the two renewals before the end, which it never got
-  wrong), and are not yet run. Seen red against the code they change: 2 lifecycle tests, under a no-op lifecycle
+  `DownloadRoomBannerTest`), before the four expiry tests were added. The orchestrator ran those at `125dd70c2`: 23
+  instrumented green, and the two that end and come back red against the 15 s sampling (the two renewals before the
+  end pass on it, which never got them wrong). The two deep-sleep tests and the generation tests are written to be red
+  against `2f90fa544` (one identity per kind, so a renewal the wake-up did not see stays hidden) and are not yet run. Seen red against the code they change: 2 lifecycle tests, under a no-op lifecycle
   observer (at `081993adb`), and the picture-in-picture test, against `f53e37637`'s app code; the rest were not run
   against the old code. The lifecycle test proves the observer writes the background with no
   composition at all, which the `SideEffect`-only first cut could not do (it had nothing outside composition to call);
