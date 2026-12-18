@@ -140,9 +140,9 @@ The state is `remember`ed once in `AppShell`, **above** its picture-in-picture e
 
 - **Shown again:** a new process, or the activity recreated from scratch (the composition and its `remember` are gone).
   `MainActivity` handles orientation and size changes itself (`configChanges`), so a rotation is not a recreation.
-- **Not shown again:** bringing the app back from the background (the same composition, nothing was reset), and entering and
-  leaving picture-in-picture (the shell renders `FloatingVideo` alone for a while, but the state sits above that return and
-  survives it).
+- **Not shown again:** bringing the app back from the background (the same composition, nothing was reset), and, for a
+  banner that had hidden, entering and leaving picture-in-picture (the shell renders `FloatingVideo` alone for a while,
+  but the state sits above that return and survives it; one that had not hidden yet gets a fresh 5 s, below).
 
 **Picture-in-picture.** While the app is a floating window, `AppShell` returns early and `ShellBanners`, with each
 banner's effects, leaves composition. Two things follow (the second found by CodeRabbit on review of #73):
@@ -252,9 +252,10 @@ lines can still say whether a banner was showing or had hidden.
   `ShellBanners`; a hidden room warning whose problem ends and returns during picture-in-picture shown again on return,
   beside the YouTube one whose problem lasted staying hidden; the padding moving to the downloads banner; a reworded
   hidden YouTube banner leaving it there). `DownloadRoomBannerTest` follows the new signature. The orchestrator ran
-  earlier rounds green (at `081993adb`: 29 JVM, 2 of which a no-op lifecycle observer turned red, and 18
-  instrumented on the emulator); the rest were not seen red against the code they change, and the tests added after
-  that round were written without running them. The lifecycle test proves the observer writes the background with no
+  them green at `ace193cf9`: 32 JVM and 19 instrumented on the emulator (the 17 in this class and the 2 in
+  `DownloadRoomBannerTest`). Seen red against the code they change: 2 lifecycle tests, under a no-op lifecycle
+  observer (at `081993adb`), and the picture-in-picture test, against `f53e37637`'s app code; the rest were not run
+  against the old code. The lifecycle test proves the observer writes the background with no
   composition at all, which the `SideEffect`-only first cut could not do (it had nothing outside composition to call);
   it does not prove that the real window recomposer pauses on a phone, nor drive a real activity to `CREATED`. No
   instrumented test was added for it: whether the Compose test rule's recomposer pauses on stop as the window's does
