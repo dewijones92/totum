@@ -161,7 +161,29 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   more than one until 2026-12-12, which fired for any Pi not redeployed within the hour) **or a phone call got "no such route"
   from the Pi** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
   section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
-  updates the Pi by hand once nothing plays and nothing was served for 10 minutes. A route the Pi did not know is held in
+  updates the Pi by hand once nothing plays and nothing was served for 10 minutes. Since 18 Dec 2026
+  ([ADR 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md)) the Pi does that itself: the
+  `totum-update` timer runs `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release (never a
+  prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. Every deploy, by hand or
+  from the timer, holds one lock, deploys only from a clean clone on `main` with nothing unpushed, and the timer's checks
+  the Pi is still older after the wait and before it pulls. A fault that only looks passing fails the unit after 6 hours
+  without a successful check (a busy Pi counts as one, but busy on every run for 48 hours with no deploy fails it), a build
+  that never reports its release on `/health` within 5 minutes fails it at once, and `/health` unreachable fails it about 30
+  to 60 minutes after the container dies, given the 15-minute timer and its random delay (cleared only by answers on two
+  runs in a row: that catches a container down on alternate runs, but one up for two runs in a row between falls is not
+  caught by this and would need the container's own restart count, which every run that reads `/health` logs, under a
+  20-second timeout and without failing on it). Nothing is judged until `timedatectl` says the clock is synced, but a
+  clock unsynced for 6 hours of uptime exits 15 rather than hide everything. Time powered off does not count towards
+  any limit, so a Pi that reboots more often than every 6 hours never exits 10 or 15, nor one rebooting every 30
+  minutes 12: the stated trade-off. The unsynced count lives in the unit's own runtime folder, `/run/totum-update`, and
+  `timedatectl` is cut off after 10 seconds like a failed one. The units are linked from the clone, so a pull that
+  changes them needs `sudo systemctl daemon-reload`: after every deploy, the journal says "the unit files changed; run
+  sudo systemctl daemon-reload" with the units named when systemd says so for any unit in `server/systemd` (the script
+  never runs it). The deploy builds first, checks for quiet again and only then replaces the container; a request in the
+  seconds between that check and the replacement can still be cut (closing it needs an admission guard in the server).
+  `server/README.md` has the hold (disable the timer) and the recovery when `totum-fetch` is down (the guard then refuses
+  with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them all. Not yet installed or run on
+  the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself
   after 5 seconds on screen** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
@@ -173,7 +195,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   in that set, a problem turning `BROKEN` or a new launch shows it again. The `[banner] home-problems-banner` log lines and
   `banner.home-problems-banner` in the report's `vitals`
   say whether it was shown or hidden. Tests: `PiVersionCheckTest`,
-  `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
+  `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
   that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands
   in the other phone's **Library → New from my phones** (Play, Add to queue, Dismiss) within about five minutes. Code:

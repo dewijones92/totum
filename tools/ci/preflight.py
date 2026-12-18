@@ -28,8 +28,8 @@ Checks, cheapest first:
    worker; the race is rare locally and fatal in CI.
 10. No tracked text file holds a leftover merge-conflict marker (`<<<<<<< `, `=======` inside a conflict,
     `>>>>>>> `). One slipped into docs/adr/_index.md on 2026-11-27 and nothing in the Gradle gate reads
-    markdown. The Python suites of check 6 are discovered, including `server/**/*_test.py` and
-    `tools/handoff/**/test_*.py`, so a nested suite is not skipped.
+    markdown. The Python suites of check 6 are discovered, including `server/**/*_test.py`,
+    `tools/handoff/**/test_*.py` and `tools/pi/*_test.py`, so a nested suite is not skipped.
 11. Releases follow the two channels of ADR 202: every `gh release create` is `--prerelease --latest=false`,
     anything that changes Latest sets prerelease and make_latest explicitly and only on the promote decision,
     and the promote job needs every other job, never uses `always()`, and is limited to a push to main.
@@ -175,6 +175,7 @@ PYTHON_TEST_GLOBS = [
     "server/**/*_test.py",
     "tools/handoff/**/test_*.py",
     "tools/formats/*_test.py",
+    "tools/pi/*_test.py",
 ]
 
 

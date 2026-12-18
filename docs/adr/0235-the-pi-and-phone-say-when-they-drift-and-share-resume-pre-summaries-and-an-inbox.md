@@ -2,12 +2,12 @@
 title: The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # 235. The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
 
-- Status: Accepted
+- Status: Accepted; the by-hand-only deploy of section 1 superseded by [ADR 250](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) (2026-12-18)
 - Date: 2026-12-11
 - Extends: [ADR 90](0090-a-token-per-device-and-none-in-links.md) (every home-server call goes through `HomeServerAuth`),
   [ADR 113](0113-an-ai-service-on-the-pi-and-health-the-pi-judges.md) and
@@ -52,6 +52,14 @@ would be hard to take back it is named in the report's 🚧 section.
   runs the documented deploy (`git pull --ff-only`, then `TOTUM_VERSION=<release> docker compose up -d --build` in
   `server/totum-fetch`), checking once more after the pull because the build takes minutes. `--check` says whether the Pi is
   quiet now and changes nothing. Test: `tools/pi/deploy_when_idle_test.py` (fake `curl`, `docker`, `git`, `sleep`), run in CI.
+  **"Run by hand … no timer, no cron and no service" superseded 2026-12-18 by
+  [ADR 250](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md):** that by-hand default was the builder's call,
+  never Dewi's, and the Pi drifted 54 releases behind the phone. `server/systemd/totum-update.timer` now runs
+  `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release through this script and its idle
+  guard; the script itself still holds no timer or cron, and running it by hand still works. Two fixes came with it: on the Pi
+  the deploy needs `TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker"` (`fetch.env` is root-only, and plain `sudo` drops
+  `TOTUM_VERSION`), and the `[cast-target] configured N cast target(s)` line, which `totum serve` logs about twice an hour while
+  nothing plays, no longer counts as serving.
 
 ## 2. Jellyfin resume points go both ways, newest wins (this change)
 

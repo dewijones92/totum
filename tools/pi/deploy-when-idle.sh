@@ -4,25 +4,78 @@ set -f
 
 # Run by hand, on the Pi, when a release is ready (ADR 235). It waits until the Pi is quiet, then runs the
 # documented deploy. It never runs on a timer or from cron: it prints every decision and stops at the limit.
+# Since ADR 250 the totum-update timer calls it through update-to-latest.sh with each new Latest release; the
+# timer lives in server/systemd/, never here.
+#
+# On the Pi, fetch.env is root-only, so give docker through sudo and keep the release in its environment:
+#   TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh 0.1.912
 #
 #   tools/pi/deploy-when-idle.sh 0.1.912          wait for quiet, then deploy that release
 #   tools/pi/deploy-when-idle.sh --check          say whether the Pi is quiet now and change nothing
+#
+# A deploy holds a flock on the clone's .git/totum-deploy.lock (TOTUM_DEPLOY_LOCK) from before it checks anything
+# until it ends, so a run by hand and the timer's run never overlap; the second one says so and stops. The file is
+# opened read-only, so it locks whoever created it. It deploys only from a clone on main with no changes to
+# tracked files and nothing unpushed. TOTUM_ONLY_IF_PI_OLDER=1 (the timer's route sets it) reads the Pi's release
+# again after the wait and before the pull, and deploys nothing unless the Pi is still older.
+#
+# After the pull it runs docker compose build, checks for quiet once more (busy: exit 3 with nothing replaced), and
+# only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
+# last check and the replacement can still be cut (ADR 250). It then polls /health every TOTUM_HEALTHY_POLL_SECONDS
+# (10) until the container reports the release it was built on, within TOTUM_HEALTHY_MINUTES (5) counted on one
+# clock, seconds since boot from /proc/uptime (TOTUM_UPTIME_FILE; the wall clock when unreadable at the start of the
+# wait, chosen once so the two are never mixed; uptime unreadable later ends the wait), that covers the requests as
+# well as the sleeps: each request and each sleep is capped to the time left, and a reply that arrives after the
+# limit does not count. A /targets answer without a list of targets is unreadable, and so are the logs
+# when grep cannot apply a pattern (exit 2, a bad TOTUM_SERVED_PATTERN or TOTUM_NOT_SERVED_PATTERN). When it gives
+# up with /health unreadable, it writes the time to update-to-latest.sh's health-down record
+# (.git/totum-update-health-down, TOTUM_HEALTH_DOWN_STATE) unless one is there, so the updater's grace starts at the
+# failed deploy rather than at its next run; one that is there keeps its time and loses any "answered" mark.
+#
+# Exit 0 deployed and answering on the release (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad
+# argument or a numeric setting (TOTUM_QUIET_MINUTES, TOTUM_POLL_SECONDS, TOTUM_MAX_WAIT_MINUTES,
+# TOTUM_HEALTHY_MINUTES, TOTUM_HEALTHY_POLL_SECONDS) that is not a whole number, 3 still busy at the limit, or busy
+# again after the pull or the build (nothing replaced), 4 the clone is not on main, has changes or is ahead of
+# origin/main, 5 the Pi is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or
+# the container's logs could not be read, 8 docker compose build or up failed, 9 git could not fetch or pull, 11
+# deployed but not healthy (rebuilt, but /health did not report the release in time), 75 another deploy holds the lock.
 
 tag=deploy-when-idle
+here=$(cd "$(dirname "$0")" && pwd)
+
+. "$here/releases.sh"
+
 dir=${TOTUM_DEPLOY_DIR:-$HOME/code/totum/server/totum-fetch}
 targets_url=${TOTUM_TARGETS_URL:-http://127.0.0.1:8772/targets}
+health_url=${TOTUM_HEALTH_URL:-http://127.0.0.1:8772/health}
 container=${TOTUM_CONTAINER:-totum-fetch}
 quiet_minutes=${TOTUM_QUIET_MINUTES:-10}
 poll_seconds=${TOTUM_POLL_SECONDS:-60}
 max_wait_minutes=${TOTUM_MAX_WAIT_MINUTES:-180}
+healthy_minutes=${TOTUM_HEALTHY_MINUTES:-5}
+healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
+not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
+lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
+down_file=$(health_down_file)
+only_if_pi_older=${TOTUM_ONLY_IF_PI_OLDER:-0}
 curl_cmd=${TOTUM_CURL:-curl}
 docker_cmd=${TOTUM_DOCKER:-docker}
 git_cmd=${TOTUM_GIT:-git}
 python_cmd=${TOTUM_PYTHON:-python3}
 sleep_cmd=${TOTUM_SLEEP:-sleep}
+flock_cmd=${TOTUM_FLOCK:-flock}
+held_exit=75
 
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
+
+one_line() { printf '%s' "$1" | tr '\n' ' ' | cut -c1-"$2"; }
+
+need_whole_number TOTUM_QUIET_MINUTES "$quiet_minutes"
+need_whole_number TOTUM_POLL_SECONDS "$poll_seconds" 1
+need_whole_number TOTUM_MAX_WAIT_MINUTES "$max_wait_minutes"
+need_whole_number TOTUM_HEALTHY_MINUTES "$healthy_minutes"
+need_whole_number TOTUM_HEALTHY_POLL_SECONDS "$healthy_poll_seconds" 1
 
 check_only=0
 version=
@@ -34,48 +87,151 @@ for arg in "$@"; do
     esac
 done
 
-if [ "$check_only" = 0 ]; then
-    case "$version" in
-        [0-9]*.[0-9]*.[0-9]*) ;;
-        *) say "give the release to deploy, for example: deploy-when-idle.sh 0.1.912 (or --check)"; exit 2 ;;
-    esac
+if [ "$check_only" = 0 ] && ! is_release "$version"; then
+    say "give the release to deploy as three numbers, for example: deploy-when-idle.sh 0.1.912 (or --check); got '$(one_line "$version" 40)'"
+    exit 2
 fi
 
 busy_now=
+unreadable_now=
+not_served_now=0
 quiet_reason() {
     busy_now=
-    answer=$($curl_cmd -fsS --max-time 10 "$targets_url" 2>/dev/null)
+    unreadable_now=
+    not_served_now=0
+    answer=$($curl_cmd -fsS --max-time 10 "$targets_url" 2>&1 9>&-)
     if [ $? -ne 0 ] || [ -z "$answer" ]; then
-        busy_now="cannot read $targets_url, so it is not known whether anything is playing"
+        unreadable_now="cannot read $targets_url ($(one_line "$answer" 120)), so it is not known whether anything is playing"
         return
     fi
-    names=$(printf '%s' "$answer" | $python_cmd -c 'import json,sys; d=json.load(sys.stdin); print(", ".join(str(t.get("target",{}).get("label") or t.get("target",{}).get("id")) for t in d.get("targets",[]) if t.get("playing") or t.get("starting")))' 2>/dev/null)
+    names=$(printf '%s' "$answer" | $python_cmd -c '
+import json, sys
+d = json.load(sys.stdin)
+targets = d.get("targets") if isinstance(d, dict) else None
+if not isinstance(targets, list):
+    sys.exit(3)
+print(", ".join(str(t.get("target", {}).get("label") or t.get("target", {}).get("id")) for t in targets if t.get("playing") or t.get("starting")))
+' 2>/dev/null 9>&-)
     if [ $? -ne 0 ]; then
-        busy_now="the answer from $targets_url was not readable, so it is not known whether anything is playing"
+        unreadable_now="the answer from $targets_url was not readable JSON with a list of targets ($(one_line "$answer" 80)), so it is not known whether anything is playing"
         return
     fi
     if [ -n "$names" ]; then
         busy_now="playing or starting on: $names"
         return
     fi
-    logs=$($docker_cmd logs --since "${quiet_minutes}m" "$container" 2>&1)
+    logs=$($docker_cmd logs --since "${quiet_minutes}m" "$container" 2>&1 9>&-)
     if [ $? -ne 0 ]; then
-        busy_now="cannot read the logs of $container, so it is not known whether anything was served"
+        unreadable_now="cannot read the logs of $container ($(one_line "$logs" 160)), so it is not known whether anything was served"
         return
     fi
-    served=$(printf '%s\n' "$logs" | grep -Ec "$served_pattern")
-    if [ "$served" -gt 0 ]; then
-        last=$(printf '%s\n' "$logs" | grep -E "$served_pattern" | tail -n 1 | cut -c1-120)
+    not_served_now=$(printf '%s\n' "$logs" | grep -Ec "$not_served_pattern")
+    grep_exit=$?
+    if [ "$grep_exit" -le 1 ]; then
+        kept_lines=$(printf '%s\n' "$logs" | grep -Ev "$not_served_pattern")
+        grep_exit=$?
+    fi
+    if [ "$grep_exit" -gt 1 ]; then
+        unreadable_now="grep could not apply the not-served pattern '$(one_line "$not_served_pattern" 80)' (TOTUM_NOT_SERVED_PATTERN) to the logs of $container (grep exit $grep_exit), so it is not known whether anything was served"
+        return
+    fi
+    served_lines=$(printf '%s\n' "$kept_lines" | grep -E "$served_pattern")
+    grep_exit=$?
+    if [ "$grep_exit" -gt 1 ]; then
+        unreadable_now="grep could not apply the served pattern '$(one_line "$served_pattern" 80)' (TOTUM_SERVED_PATTERN) to the logs of $container (grep exit $grep_exit), so it is not known whether anything was served"
+        return
+    fi
+    if [ -n "$served_lines" ]; then
+        served=$(printf '%s\n' "$served_lines" | wc -l | tr -d ' ')
+        last=$(printf '%s\n' "$served_lines" | tail -n 1 | cut -c1-120)
         busy_now="$served log line(s) of serving in the last $quiet_minutes min, the last: $last"
     fi
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min"
+stop_if_unreadable() {
+    if [ -n "$unreadable_now" ]; then
+        say "$unreadable_now. This is not the same as busy: look at it (is totum-fetch up? does docker need a password?). Nothing was deployed."
+        exit 7
+    fi
+}
+
+clone_ready() {
+    branch=$($git_cmd symbolic-ref --short HEAD 2>/dev/null 9>&-)
+    changed=$($git_cmd status --porcelain --untracked-files=no 2>&1 9>&-)
+    status_exit=$?
+    ahead=unchecked
+    if [ "$branch" = main ] && [ "$status_exit" -eq 0 ] && [ -z "$changed" ]; then
+        fetched=$($git_cmd fetch -q origin main 2>&1 9>&-)
+        if [ $? -ne 0 ]; then
+            say "git fetch of origin main failed ($(one_line "$fetched" 160)); nothing was deployed. The timer treats this as passing, which suits a network blip; a fault that lasts (permissions, a full disk, auth, a rewritten origin/main) shows as a failed unit after 6 hours"
+            exit 9
+        fi
+        ahead=$($git_cmd rev-list --count origin/main..HEAD 2>&1 9>&-)
+        if [ $? -eq 0 ] && [ "$ahead" = 0 ]; then
+            say "the clone is on main with no changes to tracked files and nothing that origin/main lacks"
+            return
+        fi
+    fi
+    say "the clone at $dir is not ready to deploy from: branch='${branch:-none (detached or unreadable)}' changed-tracked-files='$(one_line "$changed" 160)' status-exit=$status_exit commits-ahead-of-origin/main='$(one_line "$ahead" 80)'; it must be on main with no changes to tracked files and nothing unpushed. Nothing was deployed."
+    exit 4
+}
+
+pi_still_older() {
+    health=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        say "cannot read $health_url before the pull ($(one_line "$health" 160)), so it is not known whether $version is still newer than the Pi; nothing was deployed"
+        exit 6
+    fi
+    if ! pi_now=$(printf '%s' "$health" | release_number_json version); then
+        say "the Pi's release before the pull is '$(one_line "$pi_now" 40)', not a release number, so it is not known whether $version is still newer; nothing was deployed"
+        exit 6
+    fi
+    case $(release_order "$version" "$pi_now") in
+        newer)
+            say "the Pi still runs $pi_now, older than $version; going on to the pull and the build"
+            ;;
+        same)
+            say "the Pi already runs $pi_now (deployed while this one waited?); nothing to deploy, the clone was not pulled"
+            exit 5
+            ;;
+        older)
+            say "the Pi now runs $pi_now, newer than $version (deployed while this one waited?); not going back, nothing was deployed and the clone was not pulled"
+            exit 5
+            ;;
+    esac
+}
+
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older lock=$lock_file health-down=$down_file"
+
+if [ "$check_only" = 0 ]; then
+    if [ ! -e "$lock_file" ]; then
+        (: >>"$lock_file") 2>/dev/null
+    fi
+    if [ ! -r "$lock_file" ]; then
+        say "cannot create or read the lock file $lock_file, so nothing was deployed"
+        exit 1
+    fi
+    exec 9<"$lock_file"
+    $flock_cmd -n -E "$held_exit" 9
+    locked=$?
+    if [ "$locked" -eq "$held_exit" ]; then
+        say "another deploy holds $lock_file (the timer's, or one by hand); nothing was deployed. If this one should win, stop the totum-update service (or the other run) first, then run this again"
+        exit "$held_exit"
+    fi
+    if [ "$locked" -ne 0 ]; then
+        say "$flock_cmd exited $locked, so it is not known whether another deploy is running; nothing was deployed"
+        exit 1
+    fi
+    cd "$dir" || { say "cannot enter $dir"; exit 1; }
+    clone_ready
+fi
+
 waited=0
 while :; do
     quiet_reason
+    stop_if_unreadable
     if [ -z "$busy_now" ]; then
-        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min"
+        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now '[cast-target] configured' line(s) not counted as serving)"
         break
     fi
     say "busy: $busy_now"
@@ -87,7 +243,7 @@ while :; do
         exit 3
     fi
     say "waiting ${poll_seconds}s, then checking again (waited $((waited / 60)) min so far)"
-    $sleep_cmd "$poll_seconds"
+    $sleep_cmd "$poll_seconds" 9>&-
     waited=$((waited + poll_seconds))
 done
 
@@ -95,18 +251,113 @@ if [ "$check_only" = 1 ]; then
     exit 0
 fi
 
-say "deploying $version: git pull, then docker compose up -d --build in $dir"
-cd "$dir" || { say "cannot enter $dir"; exit 1; }
-$git_cmd pull --ff-only -q origin main || { say "git pull failed; nothing was rebuilt"; exit 1; }
+if [ "$only_if_pi_older" = 1 ]; then
+    pi_still_older
+fi
+say "deploying $version: git pull, docker compose build, a last quiet check, then docker compose up -d in $dir"
+clone_ready
+pulled=$($git_cmd pull --ff-only -q origin main 2>&1 9>&-)
+if [ $? -ne 0 ]; then
+    say "git pull failed ($(one_line "$pulled" 160)); nothing was rebuilt. The timer treats this as passing, which suits a network blip; a fault that lasts (permissions, a full disk, auth, a rewritten origin/main) shows as a failed unit after 6 hours"
+    exit 9
+fi
 quiet_reason
+stop_if_unreadable
 if [ -n "$busy_now" ]; then
-    say "busy again after the pull ($busy_now); not rebuilding. Run it again when it suits."
+    say "busy again after the pull ($busy_now); not building. Run it again when it suits."
     exit 3
 fi
-TOTUM_VERSION="$version" $docker_cmd compose up -d --build
+TOTUM_VERSION="$version" $docker_cmd compose build 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
-    say "docker compose exited $status; the container may be down, check: docker logs $container"
-    exit "$status"
+    say "docker compose build exited $status (this script exits 8 for it); nothing was replaced, $container still runs what it ran, check the build's lines above"
+    exit 8
 fi
-say "done: $container is rebuilt on $version; look for 'listening on' in: docker logs $container"
+quiet_reason
+stop_if_unreadable
+if [ -n "$busy_now" ]; then
+    say "built but not replaced: busy again ($busy_now); $container still runs what it ran, and the next run builds $version again (from docker's cache) and checks again"
+    exit 3
+fi
+TOTUM_VERSION="$version" $docker_cmd compose up -d 9>&-
+status=$?
+if [ "$status" -ne 0 ]; then
+    say "docker compose up exited $status (this script exits 8 for it); the container may be down, check: docker logs $container"
+    exit 8
+fi
+uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
+healthy_limit=$((healthy_minutes * 60))
+if read_uptime "$uptime_file"; then
+    clock_source=uptime
+    healthy_started=$uptime_seconds
+    clock_said="seconds since boot from $uptime_file"
+else
+    clock_source=wall
+    healthy_started=$(date +%s)
+    clock_said="the wall clock, as $uptime_file is unreadable"
+fi
+clock_tick() {
+    if [ "$clock_source" = wall ]; then
+        clock_read=$(date +%s)
+    elif read_uptime "$uptime_file"; then
+        clock_read=$uptime_seconds
+    else
+        clock_read=$((healthy_started + healthy_limit))
+        say "$uptime_file could not be read during the wait, and the wall clock cannot stand in for it, so the time left is not known; counting the wait as over"
+    fi
+}
+say "$container is replaced by $version; waiting up to $healthy_limit s for $health_url to report it (timed by $clock_said, chosen once for the whole wait, requests and sleeps alike)"
+while :; do
+    clock_tick
+    healthy_left=$((healthy_limit - (clock_read - healthy_started)))
+    probe_max=10
+    if [ "$healthy_left" -lt "$probe_max" ]; then
+        probe_max=$healthy_left
+    fi
+    if [ "$probe_max" -lt 1 ]; then
+        probe_max=1
+    fi
+    seen=$($curl_cmd -fsS --max-time "$probe_max" "$health_url" 2>&1 9>&-)
+    if [ $? -eq 0 ]; then
+        seen_read=1
+        running=$(printf '%s' "$seen" | release_number_json version)
+        seen_said="reports '$(one_line "$running" 40)'"
+    else
+        seen_read=0
+        running=
+        seen_said="cannot be read ($(one_line "$seen" 120))"
+    fi
+    clock_tick
+    healthy_waited=$((clock_read - healthy_started))
+    if [ "$healthy_waited" -le "$healthy_limit" ] && [ -n "$running" ] && [ "$running" = "$version" ]; then
+        say "done: $container answers on $health_url with $version after ${healthy_waited}s"
+        exit 0
+    fi
+    if [ "$healthy_waited" -ge "$healthy_limit" ]; then
+        if [ -n "$running" ] && [ "$running" = "$version" ]; then
+            seen_said="reports $version, but only after the limit of $healthy_limit s"
+        fi
+        say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; this does not pass by itself, look at: docker logs $container"
+        if [ "$seen_read" = 0 ] && [ -e "$down_file" ]; then
+            (drop_answered_mark "$down_file") 9>&-
+            case $? in
+                0) say "removed the answered mark from $down_file and kept its first-seen-down time, so the updater's grace keeps counting from then and one answer before this deploy does not count towards clearing it" ;;
+                1) say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then" ;;
+                *) say "so the answered mark in $down_file could not be removed; the updater may clear it on its next answer" ;;
+            esac
+        elif [ "$seen_read" = 0 ]; then
+            if (write_record "$down_file") 9>&-; then
+                say "recorded $health_url as first seen down now in $down_file, so update-to-latest.sh's grace counts from this failed deploy"
+            else
+                say "so $health_url being down is not recorded; update-to-latest.sh's grace will count from its next run"
+            fi
+        fi
+        exit 11
+    fi
+    nap=$((healthy_limit - healthy_waited))
+    if [ "$nap" -gt "$healthy_poll_seconds" ]; then
+        nap=$healthy_poll_seconds
+    fi
+    say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${nap}s"
+    $sleep_cmd "$nap" 9>&-
+done
