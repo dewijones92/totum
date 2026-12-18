@@ -73,12 +73,15 @@ class BannerVisibility(
         Vitals.add("banner.rewordings")
         val now = formatTime(clock())
         val (reason, state) = when {
-            content.broken -> "same problem, new wording (rewording $count), stays up: broken" to
-                "up, reworded at $now, stays up while the problem lasts"
-            isHidden(tag, content) -> "kept hidden: same problem, new wording (rewording $count since it showed)" to
-                "hidden: reworded at $now, the same problem, stays hidden"
-            else -> "same problem, new wording while up (rewording $count): the text updates, its $SECONDS s go on" to
-                "shown, reworded at $now, hides $SECONDS s after it appeared"
+            content.broken ->
+                "same problem, new wording (rewording $count), stays up: broken" to
+                    "up, reworded at $now, stays up while the problem lasts"
+            isHidden(tag, content) ->
+                "kept hidden: same problem, new wording (rewording $count since it showed)" to
+                    "hidden: reworded at $now, the same problem, stays hidden"
+            else ->
+                "same problem, new wording while up (rewording $count): the text updates, its $SECONDS s go on" to
+                    "shown, reworded at $now, hides $SECONDS s after it appeared"
         }
         keepState(tag, content, state)
         if (count == 1 || count % REWORDED_LOG_EVERY == 0) say(tag, content, reason, state)
