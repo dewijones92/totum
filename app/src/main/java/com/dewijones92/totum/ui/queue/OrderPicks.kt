@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.queue
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -183,18 +184,22 @@ internal fun PutInOrderBar(picks: OrderPicks, onDone: () -> Unit, modifier: Modi
 
 @Composable
 internal fun BoxScope.OrderBadge(number: Int) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .align(Alignment.Center)
-            .size(ORDER_BADGE_SIZE)
-            .background(MaterialTheme.colorScheme.primary, CircleShape)
-            .testTag(orderBadgeTag(number)),
-    ) {
+    OrderNumberCircle(number, filled = true, Modifier.align(Alignment.Center).testTag(orderBadgeTag(number)))
+}
+
+@Composable
+internal fun OrderNumberCircle(number: Int, filled: Boolean, modifier: Modifier = Modifier) {
+    val colours = MaterialTheme.colorScheme
+    val circle = if (filled) {
+        Modifier.background(colours.primary, CircleShape)
+    } else {
+        Modifier.background(colours.surface, CircleShape).border(ORDER_RING, colours.primary, CircleShape)
+    }
+    Box(contentAlignment = Alignment.Center, modifier = modifier.size(ORDER_BADGE_SIZE).then(circle)) {
         Text(
             number.toString(),
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = if (filled) colours.onPrimary else colours.primary,
         )
     }
 }
@@ -209,3 +214,4 @@ const val PUT_IN_ORDER_CLEAR_TAG = "queue-put-in-order-clear"
 const val PUT_IN_ORDER_CANCEL_TAG = "queue-put-in-order-cancel"
 private const val SAVED_ACTIVE = "numbering"
 private val ORDER_BADGE_SIZE = 44.dp
+private val ORDER_RING = 2.dp

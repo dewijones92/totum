@@ -1,13 +1,15 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,9 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -90,16 +95,19 @@ private fun OrderNumberDialog(choices: IntRange, current: Int?, onDismiss: () ->
 private fun OrderNumberButton(number: Int, isCurrent: Boolean, onClick: () -> Unit) {
     val spoken = stringResource(R.string.queue_in_order_choose_number_spoken, number)
     val itsNumber = stringResource(R.string.queue_in_order_choose_current_state)
-    val modifier = Modifier
-        .testTag(orderNumberChoiceTag(number))
-        .semantics {
-            contentDescription = spoken
-            if (isCurrent) stateDescription = itsNumber
-        }
-    if (isCurrent) {
-        FilledTonalButton(onClick = onClick, modifier = modifier) { Text(number.toString()) }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier) { Text(number.toString()) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .testTag(orderNumberChoiceTag(number))
+            .semantics {
+                contentDescription = spoken
+                if (isCurrent) stateDescription = itsNumber
+            }
+            .size(ORDER_NUMBER_TOUCH)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        OrderNumberCircle(number, filled = isCurrent)
     }
 }
 
@@ -107,3 +115,4 @@ fun orderNumberChoiceTag(number: Int) = "queue-order-number-choice-$number"
 
 const val ORDER_NUMBER_CHOICE_TAG = "queue-order-number-choice"
 const val ORDER_NUMBER_CHOICE_CANCEL_TAG = "queue-order-number-choice-cancel"
+private val ORDER_NUMBER_TOUCH = 48.dp

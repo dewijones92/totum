@@ -76,7 +76,10 @@ to him; he chose A (*"A sounds good"*).
   row, with N numbered, gets 1 to N (its own number shown as the current one), an unnumbered row 1 to N+1. Picking k puts the
   row at k; a numbered row moving from j to k shifts the rows between, as a list move does. X1 Y2 Z3, long-press W, pick 2:
   X1 W2 Y3 Z4; then long-press Z (4), pick 1: Z1 X2 W3 Y4. A plain tap, the bar's count, the badges, Done, Clear, Cancel and
-  Undo are unchanged.
+  Undo are unchanged. The chooser's numbers are drawn as the rows' badge (one composable, `OrderNumberCircle`, which the
+  row's `OrderBadge` also uses): filled for the row's current number, outlined in the same colour for the others, each in a
+  48 dp tap target. The first build used plain Material buttons, which read as bare digits beside the rows' circles (seen on
+  the emulator, 18 Dec 2026).
 - **B (rejected): the row takes k and the row that had k loses its number.** Nothing already numbered should silently drop out:
   a row Dewi numbered on purpose would lose its place because another took it, and he would have to notice and number it again.
 - **One path, `OrderPicks.place(id, number)`**, with `OrderPicks.choices(id)` as the one rule for which numbers are offered;

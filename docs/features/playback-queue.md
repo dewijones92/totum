@@ -118,7 +118,9 @@ decisions", and none was put to Dewi.
   starts the mode with that row as 1. A bulk selection in progress is cleared when the mode starts; the drag grips are hidden
   while it is on. **Choose a number** (18 Dec 2026): while numbering, hold any row (TalkBack: its "Choose its number" action)
   and "🔢 Make this number…" offers a button for every number in use plus the next (a numbered row of N numbered gets 1 to N,
-  an unnumbered one 1 to N+1; its own number is shown as the current one). The row takes the number picked and the rows from
+  an unnumbered one 1 to N+1; its own number is shown as the current one). Each number is the rows' own orange badge
+  circle (`OrderNumberCircle`, the one the row's `OrderBadge` draws), filled for the row's current number and outlined for
+  the others, in a 48 dp tap target, wrapping onto more lines as the numbers grow. The row takes the number picked and the rows from
   there on move down one; a numbered row moved from one number to another shifts the ones it passes, as a list move does (X1 Y2
   Z3, hold W, pick 2: X1 W2 Y3 Z4; hold Z, pick 1: Z1 X2 W3 Y4). Cancel on the chooser changes nothing. Outside the mode a hold
   does what it did (a bulk selection on the phone's list, the row's menu on a device's list); while numbering it used to open
