@@ -788,7 +788,7 @@ class UpdateToLatestTest(unittest.TestCase):
     def test_every_run_logs_the_containers_restart_count_and_never_fails_on_it(self):
         for extra, said in (
             ({"FAKE_RESTARTS": "3"}, "totum-fetch restart-count=3"),
-            ({"FAKE_INSPECT_EXIT": "1"}, "could not read totum-fetch's restart count (Error: No such object"),
+            ({"FAKE_INSPECT_EXIT": "1"}, "could not read totum-fetch's restart count (exit 1: Error: No such object"),
             ({"FAKE_RESTARTS": "7", "health": "EXIT 7"}, "totum-fetch restart-count=7"),
         ):
             with self.subTest(extra=extra):
