@@ -174,6 +174,7 @@ private fun RemoteRow(
     val playable = entry.toQueueEntry()?.item ?: return
     val numbering = picks.active
     val itemId = entry.item.itemId
+    val numberChoice = picks.numberChoiceFor(itemId, "row #$index")
     Column {
         if (playing) NowPlayingLabel(rememberUpdatedState(progress), deckPlaying)
         MediaItemRow(
@@ -186,6 +187,8 @@ private fun RemoteRow(
             pillar = playable.pillar,
             modifier = Modifier.testTag("$REMOTE_ROW_TAG-$index"),
             thumbnailOverlay = picks.numberOf(itemId)?.let { n -> { OrderBadge(n) } },
+            onLongPress = numberChoice?.onLongPress,
+            onLongPressLabel = numberChoice?.label,
             onPutInOrderFromHere = { picks.begin(listOf(itemId), "the menu of row #$index") }
                 .takeUnless { numbering },
             onPlayingAfterThis = onPlayingAfterThis?.takeUnless { playing }?.let { place -> { place(playable.item) } },
