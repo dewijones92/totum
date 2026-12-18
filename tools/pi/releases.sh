@@ -22,7 +22,8 @@
 # A hold is the update timer switched off (ADR 250). update_timer prints its name (TOTUM_UPDATE_TIMER, else
 # totum-update.timer). timer_hold <timer> asks `$systemctl_cmd is-enabled <timer>` through ask_systemd and sets
 # hold_state: enabled (the answer is exactly "enabled" and the exit 0), held (any other answer: disabled, masked ...)
-# or unknown (no answer, a timeout, no systemctl, nothing asked, or "enabled" with a failing exit), and hold_answer
+# or unknown (no answer, nothing asked, "enabled" with a failing exit, or exit 124, 125, 126, 127 or 137 whatever
+# it printed first, since a partial answer cut off by timeout is no answer), and hold_answer
 # (the answer on one line). Only enabled goes on, so a hold fails safe; each caller says and exits its own way.
 
 release_json() {

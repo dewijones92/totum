@@ -297,7 +297,7 @@ Options weighed with Dewi:
      case the review found: the timer sees 1076 < 1130 and waits, a prerelease 1135 is deployed by hand meanwhile, and the
      timer would have built 1130 over it.
 7. **Faults say what they are** (after the re-review of PR #69, which reproduced three faults that exited 0 for ever):
-   - the targets or the container's logs unreadable (`docker logs` failing because `sudo` wants a password, say) is its own
+   - the targets or the container's logs unreadable (`docker logs` failing, say) is its own
      exit, **7**, at once: it is not "busy", which waited the whole hour and then read as a passing 3. Since the tenth
      round that includes a `grep` that cannot apply the served or not-served pattern (exit 2, a bad
      `TOTUM_SERVED_PATTERN` say): each `grep` runs on its own with its status checked, where a pipeline used to hide it
@@ -345,8 +345,9 @@ Options weighed with Dewi:
   `server/README.md` says, and `updatepi.sh` still updates their images weekly.
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
-  disable --now totum-update.timer`, then `sudo systemctl stop totum-update.service` to stop a run already going (the
-  deploy lock is released when it dies), and `sudo systemctl enable --now` with the timer's full path to resume.
+  disable --now totum-update.timer` (a run already going then stops at its next hold check; `sudo systemctl stop
+  totum-update.service` only while its journal shows it waiting for quiet, never once it is deploying), and `sudo
+  systemctl enable --now` with the timer's full path to resume.
   Stopping `totum-fetch` does not stop the timer. Until the hold amendment below, the docs called the first command
   "the whole hold"; that was wrong (CodeRabbit on PR #72): the kick checked the timer, then asked `is-active` for up to
   its timeout, then started the unit, so a `disable --now` in that window still started an update, and a run already
@@ -367,9 +368,8 @@ Options weighed with Dewi:
   how far behind the Pi can fall: a Pi that stays busy, a pull or build that fails, or a fault that needs a person keeps it
   on its release until a run gets through. When runs do get through, a phone and its Pi stay within a release or two of
   each other on the stable channel, and the drift banner should not appear on the Pixel 7.
-- A deploy needs `pi` to run `sudo` without a password prompt, as Raspberry Pi OS gives `pi` by default. **Not checked on the
-  Pi**: if `sudo` asks, `docker logs` fails first and the journal says "cannot read the logs of totum-fetch (sudo: …)" with
-  exit 7.
+- A deploy runs docker through `TOTUM_DOCKER`, as the unit sets it. If that docker cannot be run, `docker logs` fails
+  first and the journal says "cannot read the logs of totum-fetch (…)" with docker's own words, and exit 7.
 - Four files in the clone's `.git` folder belong to this ADR: `totum-deploy.lock` (the deploy lock, decision 6),
   `totum-update-last-ok` (the updater's last successful check, one line of seconds since 1970, decision 1),
   `totum-update-health-down` (when `/health` was first seen down, the same format, followed by ` answered` after one
@@ -403,8 +403,8 @@ call.
   `restrict,command="/home/pi/code/totum/tools/pi/kick-update.sh"`, so sshd runs only that script, with the request in
   `SSH_ORIGINAL_COMMAND`. The script accepts exactly `kick <version>` (three numbers, `releases.sh`'s `is_release`), logs
   the request on one line to stdout and the journal (`logger -t totum-kick`), refuses anything else with exit 2 and starts
-  nothing, and otherwise runs `sudo -n systemctl start --no-block totum-update.service` and returns at once (`-n` so sudo
-  can never wait for a password; exit 3 with sudo's or systemctl's own words if it fails). If the unit is already running,
+  nothing, and otherwise runs `sudo -n systemctl start --no-block totum-update.service` and returns at once (`-n`, so it
+  is never interactive; exit 3 with sudo's or systemctl's own words if it fails). If the unit is already running,
   `start` is a no-op and the script says so: that run may have read Latest before the promotion, and then the timer's
   next run deploys it.
 - **It obeys a hold** (eleventh round, the orchestrator's call, after Claude found that the kick started the service with
@@ -460,7 +460,7 @@ call.
 - **What actually guards the key** (same round). The job's `if:` does not stop a branch pushed to this repo from editing
   `ci.yml`; the `totum-pi` environment's branch policy (`main` only, set with the two `gh api` calls in `server/README.md`)
   does, because GitHub will not start a job in that environment for any other branch. On the Pi the key's only limit
-  is its forced command: a key without `restrict,command=` would log in as `pi` with everything `pi` can do.
+  is its forced command, the only thing the key can run; its `authorized_keys` line must keep `restrict,command=`.
 - **Preflight is a tripwire, not the control** (ninth round, the orchestrator's item). The control is that branch
   policy. Preflight check 11 catches the plain ways a job in `ci.yml` could reach the key, so a mistake on `main` fails
   before it is pushed; it reads the workflow as text and follows nothing. It does not evaluate an environment given by
@@ -533,13 +533,18 @@ themselves, and for the docs to give the real procedure.
   test now checks for those verbs rather than for the word `systemctl`.
 - **What remains.** A deploy already past its last check, in the seconds between it and `docker compose up -d`,
   finishes; the check's own line says so. A run that is past the hand-off and waiting for quiet is caught at the pull.
-  `sudo systemctl stop totum-update.service` ends a run at once; the lock is released when it dies.
+  So `disable --now` is the whole procedure; `sudo systemctl stop totum-update.service` (the lock is released when the
+  run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
+  it waiting (the orchestrator's correction): the unit sets no `KillMode`, so a stop once it says "deploying …" can
+  kill `docker compose up -d` mid-recreate and leave `totum-fetch` down.
 - Tests, each red against the code before this amendment by reading (none was run by the builder) except the deploy by
   hand ignoring a disabled timer and the kick's own `TOTUM_KICK_TIMER` winning, which pass on the old code too and
   guard what must not change: in `update_to_latest_test.py`, an enabled timer asked before
   the first curl and again after the last one, before the hand-off; `disabled`, `masked`, `static` and `linked` each
   holding with no curl, docker or deploy and the record untouched; a 30-hour hold not failing the unit; no answer,
-  `enabled` failing, a hang and no `systemctl` refused, exit 0 at 1 hour and 10 at 7; a timer switched off between the
+  `enabled` failing, a hang, no `systemctl` and `disabled` printed before a hang (so the exit-code rule, not the
+  empty-answer one, decides; a later round, the orchestrator's item) refused, exit 0 at 1 hour and 10 at 7 (the kick's
+  test has that case too, and `disabled` before `timeout` itself fails with 125); a timer switched off between the
   two checks caught before the hand-off; no temporary file for the second check; deploy exits 16 and 17 mapped (17 also
   failing after 6 hours); and through the real deploy, a hold set while it waits stopping it before the pull and one
   set during the build stopping it before `up -d`. In `deploy_when_idle_test.py`, the two checks' order on the timer's
@@ -550,5 +555,5 @@ themselves, and for the docs to give the real procedure.
   file at all, or none for `timedatectl`'s stderr, now let the hold be asked or expect it refused.
 - **Consequence.** A held run records nothing, so after a hold of more than 6 hours the last successful check is that
   old: if the first run after the hold is lifted meets a passing fault, it exits 10 at once rather than after 6 more
-  hours, and a busy record from before the hold can likewise reach its 48-hour limit on the first busy run. Lifting a
-  long hold is best followed by one look at `journalctl -u totum-update`.
+  hours (the next successful check clears it), and a busy record from before the hold can likewise have passed its
+  48-hour limit, so each busy run exits 14 until a run finds the Pi idle. `server/README.md`'s resume step says so.

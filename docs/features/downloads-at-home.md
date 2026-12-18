@@ -167,12 +167,12 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. CI also starts that check
   the moment it promotes a release, over an SSH key that can only run `tools/pi/kick-update.sh` (the timer stays as the
   backstop; once the key is set up, `journalctl -t totum-kick` says what each kick did). A hold is the timer disabled
-  (`sudo systemctl disable --now totum-update.timer`, then `sudo systemctl stop totum-update.service` for a run already
-  going): the kick, the updater (once its clock check passes and again before the hand-off) and the timer's route
-  through the deploy (before the pull and again before `docker compose up -d`) each ask `systemctl is-enabled` and go no
-  further unless it answers `enabled`, so only a replacement already past its last check finishes, and the log says so;
-  an answer that cannot be read deploys nothing and counts as a passing fault. A deploy by hand is never held. Every
-  deploy, by hand or
+  (`sudo systemctl disable --now totum-update.timer`; a run already going stops at its next check, and stopping the
+  service by hand is only for one still waiting for quiet, never one deploying): the kick, the updater (once its
+  clock check passes and again before the hand-off) and the timer's route through the deploy (before the pull and
+  again before `docker compose up -d`) each ask `systemctl is-enabled` and go no further unless it answers `enabled`,
+  so only a replacement already past its last check finishes, and the log says so; an answer that cannot be read
+  deploys nothing and counts as a passing fault. A deploy by hand is never held. Every deploy, by hand or
   from the timer, holds one lock, deploys only from a clean clone on `main` with nothing unpushed, and the timer's checks
   the Pi is still older after the wait and before it pulls. A fault that only looks passing fails the unit after 6 hours
   without a successful check (a busy Pi counts as one, but busy on every run for 48 hours with no deploy fails it), a build

@@ -29,6 +29,7 @@ class Rig:
             '  [ -n "${FAKE_TIMER_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_SLEEP"\n'
             '  if [ -n "${FAKE_TIMER_IGNORE_TERM:-}" ]; then trap "" TERM; exec sleep "$FAKE_TIMER_IGNORE_TERM"; fi\n'
             '  printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
+            '  [ -n "${FAKE_TIMER_THEN_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_THEN_SLEEP"\n'
             '  exit "${FAKE_TIMER_EXIT:-0}"\n'
             "fi\n"
             'if [ "$1" = is-active ]; then\n'
@@ -196,14 +197,16 @@ class KickUpdateTest(unittest.TestCase):
         self.assertNotIn("\nreboot", journal)
 
     def test_sudo_failing_exits_non_zero_with_its_reason(self):
-        rig = Rig(self, start_exit=1, start_says="sudo: a password is required")
+        rig = Rig(self, start_exit=1, start_says="Failed to start totum-update.service: Access denied")
 
         done, calls, journal = rig.run("kick 0.1.1130")
 
         self.assertEqual(NOT_STARTED, done.returncode)
         self.assertEqual(1, len(rig.starts(calls)))
         self.assertIn(
-            "could not start totum-update.service for 0.1.1130 (exit 1: sudo: a password is required)", done.stdout
+            "could not start totum-update.service for 0.1.1130 (exit 1: Failed to start totum-update.service: Access "
+            "denied)",
+            done.stdout,
         )
         self.assertIn("could not start", journal)
         self.assertNotIn("started totum-update.service", done.stdout)
@@ -264,6 +267,14 @@ class KickUpdateTest(unittest.TestCase):
                 "(timed out after 1 s, and killed 1 s later because it ignored TERM, stdout '')",
             ),
             "timeout itself failing": ({"FAKE_TIMEOUT_EXIT": "125"}, "exit 125, stdout 'enabled')"),
+            "a partial answer, then a hang": (
+                {"FAKE_TIMER": "disabled\\n", "FAKE_TIMER_THEN_SLEEP": "30"},
+                "(timed out after 1 s, stdout 'disabled')",
+            ),
+            "timeout failing after a partial answer": (
+                {"FAKE_TIMER": "disabled\\n", "FAKE_TIMER_EXIT": "1", "FAKE_TIMEOUT_EXIT": "125"},
+                "exit 125, stdout 'disabled')",
+            ),
         }
         for label, (extra, said) in cases.items():
             with self.subTest(label):

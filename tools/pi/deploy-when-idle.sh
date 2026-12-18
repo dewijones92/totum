@@ -167,7 +167,7 @@ print(", ".join(str(t.get("target", {}).get("label") or t.get("target", {}).get(
 
 stop_if_unreadable() {
     if [ -n "$unreadable_now" ]; then
-        say "$unreadable_now. This is not the same as busy: look at it (is totum-fetch up? does docker need a password?). Nothing was deployed."
+        say "$unreadable_now. This is not the same as busy: look at it (is totum-fetch up? can docker run as TOTUM_DOCKER gives it?). Nothing was deployed."
         exit 7
     fi
 }

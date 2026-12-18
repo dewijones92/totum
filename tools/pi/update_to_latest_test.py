@@ -119,6 +119,7 @@ class Rig:
             + "  fi\n"
             + '  [ -n "${FAKE_TIMER_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_SLEEP"\n'
             + '  printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
+            + '  [ -n "${FAKE_TIMER_THEN_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_THEN_SLEEP"\n'
             + '  exit "${FAKE_TIMER_EXIT:-0}"\n'
             + "fi\n"
             + '[ -n "${FAKE_SYSTEMCTL_SLEEP:-}" ] && exec sleep "$FAKE_SYSTEMCTL_SLEEP"\n'
@@ -325,6 +326,11 @@ class UpdateToLatestTest(unittest.TestCase):
                 "(timed out after 1 s, stdout",
             ),
             ("no systemctl", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, "no-such-systemctl exit 127, stdout ''"),
+            (
+                "a partial answer, then a hang",
+                {"FAKE_TIMER": "disabled\\n", "FAKE_TIMER_THEN_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1"},
+                "(timed out after 1 s, stdout 'disabled'",
+            ),
         ):
             for hours, code in ((1, 0), (7, STALE)):
                 with self.subTest(name=name, hours=hours):

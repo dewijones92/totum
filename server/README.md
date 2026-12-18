@@ -145,16 +145,26 @@ timer's first deploy, 0.1.1182 on 18 Dec 2026: the build ran in `docker compose 
 line, and `/health` answered 13 s later.)
 
 **To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back),
-switch the timer off, then stop a run that may already be going:
+switch the timer off:
 
 ```bash
 sudo systemctl disable --now totum-update.timer
-sudo systemctl stop totum-update.service      # a run in progress; the deploy lock is released when it dies
+journalctl -u totum-update -n 5 --no-pager      # is a run still going, and where?
 ```
 
+That is enough on its own: a run already going asks again before its pull and again before `docker compose up -d`
+(below), so it stops at the next of those. Stop the service by hand (`sudo systemctl stop totum-update.service`; the
+deploy lock is released when it dies) **only** if those last lines show it waiting for quiet ("busy: …", "waiting 60s,
+then checking again"), and **never** once it has said "deploying 0.1.N: git pull, docker compose build, …": the unit
+sets no `KillMode`, so a stop then can kill `docker compose up -d` in the middle of recreating the container and leave
+`totum-fetch` down.
+
 To resume, enable the timer again by its full path, since `disable` can remove the link as well:
-`sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping `totum-fetch`, or its
-container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
+`sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. A held run records nothing, so
+after a hold longer than 6 hours the first run after resuming exits 10 if it meets a passing fault, once: the next
+successful check clears it. With a busy record from before a hold longer than 48 hours, a busy run exits 14 until a
+run finds the Pi idle. Stopping `totum-fetch`, or its container, does not stop the timer: the next run finds `/health`
+down and, after its grace, fails.
 
 Every part of an update obeys the hold, by asking `systemctl is-enabled totum-update.timer` (only the answer `enabled`
 goes on; any other answer, or none in 10 s, goes no further). CI's kick (below) asks before it starts anything ("the
@@ -178,7 +188,7 @@ service, with the release to run (Latest's number, or the one it ran) as `TOTUM_
 to the deploy's two steps, `docker compose build` then `docker compose up -d`, without the quiet check between them:
 
 ```bash
-sudo systemctl stop totum-update.service                       # only if a run is in progress
+sudo systemctl stop totum-update.service                       # only if its journal shows a run waiting for quiet
 cd ~/code/totum && git pull --ff-only -q origin main
 cd server/totum-fetch && TOTUM_VERSION=0.1.N sudo --preserve-env=TOTUM_VERSION docker compose up -d --build
 curl -fsS http://127.0.0.1:8772/health                          # "version" should say 0.1.N
@@ -204,11 +214,11 @@ The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs
 something that is not JSON, or a `version` that is not a release number (none at all, or a debug build: exit 4, judged
 before GitHub is asked, and an "answered" mark on the down record is removed, keeping its time), GitHub's Latest tag
 not a release number, GitHub answering a 403 or 404, no `curl`, Latest not saying prerelease false and draft false (as
-JSON booleans), a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable (sudo wanting
-a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is not
-a whole number (2). It also fails at once (exit 13) when it cannot write its own records. A passing fault (curl could
-not resolve, connect or finish; an HTTP 429 or 5xx from GitHub; GitHub answering something that is not JSON; a failed
-fetch or pull; another deploy holding the lock; whether updates are held unreadable, above) exits 0,
+JSON booleans), a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable (docker
+failing to run, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is
+not a whole number (2). It also fails at once (exit 13) when it cannot write its own records. A passing fault (curl
+could not resolve, connect or finish; an HTTP 429 or 5xx from GitHub; GitHub answering something that is not JSON; a
+failed fetch or pull; another deploy holding the lock; whether updates are held unreadable, above) exits 0,
 **unless the last successful check (up to date, the Pi ahead, deployed, or the Pi busy, since it answered) is 6 hours old or
 more**: then it exits 10 and the unit shows `failed`. The time of that check is one line in
 `/home/pi/code/totum/.git/totum-update-last-ok`. A failed fetch or pull passes because that suits a network blip; a pull that
@@ -280,8 +290,8 @@ journalctl -t totum-kick -n 20 --no-pager                              # on the 
 **What guards what.** The `kick-pi` job's own `if:` (a push to `main`) does not stop a branch pushed to this repo from
 editing `ci.yml` to drop it; the environment's branch policy (the two `gh api` lines: `main` only) does, because GitHub then
 refuses to start a job in `totum-pi` for any other branch, so its secrets never reach one. On the Pi, the key's only
-limit is its forced command: that `authorized_keys` line must never lose `restrict,command=`, or the key logs in as `pi`
-with everything `pi` can do.
+limit is its forced command, which is the only thing the key can run: that `authorized_keys` line must never lose
+`restrict,command=`.
 
 **Preflight is a tripwire, not the control.** The control is that branch policy. Check 11 of `tools/ci/preflight.py`
 catches the plain ways a job in `ci.yml` could reach the key (it must then run after `promote`, only on a push to `main`,

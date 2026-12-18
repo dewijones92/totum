@@ -121,7 +121,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             + f'echo "docker $@" >> "{self.calls}"\n'
             + 'if [ "$1" = "logs" ]; then\n'
             + '  if [ -n "${FAKE_LOGS_EXIT:-}" ]; then\n'
-            + '    echo "sudo: a password is required" >&2; exit "$FAKE_LOGS_EXIT"\n'
+            + '    echo "permission denied while trying to connect to the docker API" >&2; exit "$FAKE_LOGS_EXIT"\n'
             + "  fi\n"
             + f'  n=$(cat "{self.dir}/docker.n" 2>/dev/null || echo 0)\n'
             + f'  echo $((n + 1)) > "{self.dir}/docker.n"\n'
@@ -347,7 +347,10 @@ class DeployWhenIdleTest(unittest.TestCase):
         done, calls = self.run_script("0.1.912", TOTUM_MAX_WAIT_MINUTES="60", FAKE_LOGS_EXIT="1")
 
         self.assertEqual(7, done.returncode, done.stdout + done.stderr)
-        self.assertIn("cannot read the logs of totum-fetch (sudo: a password is required)", done.stdout)
+        self.assertIn(
+            "cannot read the logs of totum-fetch (permission denied while trying to connect to the docker API)",
+            done.stdout,
+        )
         self.assertNotIn("sleep 60", calls)
         self.assertFalse(self.deployed(calls))
 
