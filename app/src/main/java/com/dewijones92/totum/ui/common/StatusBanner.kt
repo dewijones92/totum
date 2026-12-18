@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,10 +19,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun StatusBanner(
@@ -31,12 +41,19 @@ fun StatusBanner(
     modifier: Modifier = Modifier,
     banners: BannerVisibility = rememberBannerVisibility(),
 ) {
-    LaunchedEffect(banners, tag, content?.identity, content?.broken) { banners.watch(tag, content) }
+    val cover = rememberBannerCover()
+    LaunchedEffect(banners, tag, content?.identity, content?.broken) { banners.watch(tag, content, cover) }
     LaunchedEffect(banners, tag, content) { content?.let { banners.reworded(tag, it) } }
     if (content == null) return
     val unseen = LocalAnimationsHidden.current
+    val up = banners.isUp(tag, content)
+    val shown = remember { MutableTransitionState(up) }
+    shown.targetState = up
+    LaunchedEffect(banners, tag, shown) {
+        snapshotFlow { shown.isIdle && !shown.currentState }.collect { gone -> if (gone) banners.exitFinished(tag) }
+    }
     AnimatedVisibility(
-        visible = banners.isUp(tag, content),
+        visibleState = shown,
         enter = if (unseen) EnterTransition.None else expandVertically() + fadeIn(),
         exit = if (unseen) ExitTransition.None else shrinkVertically() + fadeOut(),
     ) {
@@ -70,4 +87,18 @@ fun StatusBanner(
             }
         }
     }
+}
+
+@Composable
+private fun rememberBannerCover(): StateFlow<BannerCover> {
+    val shellCovered = LocalAnimationsHidden.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val now = when {
+        shellCovered -> BannerCover.SHELL
+        !lifecycle.isAtLeast(Lifecycle.State.STARTED) -> BannerCover.BACKGROUND
+        else -> BannerCover.NONE
+    }
+    val cover = remember { MutableStateFlow(now) }
+    SideEffect { cover.value = now }
+    return cover
 }

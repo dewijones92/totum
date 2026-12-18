@@ -163,13 +163,14 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
   updates the Pi by hand once nothing plays and nothing was served for 10 minutes. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
-  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself 5
-  seconds after it appears** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
-  a Pi 31 releases behind sat across every tab for days): the Pi version line, the disk line and the other warnings are
-  yellow; a banner holding any `BROKEN` problem is red and stays while it lasts. Hidden is keyed on which problems it shows
-  (each `HomeProblem.key` and its severity), not their words: a number moving inside a line (the release gap going from 31
-  to 32, "Only N GB free" dropping a gigabyte) updates the text and keeps a hidden banner hidden, while a new problem key, a
-  severity change or a new launch shows it again for 5 s. The `[banner] home-problems-banner` log lines and
+  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself
+  after 5 seconds on screen** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
+  a Pi 31 releases behind sat across every tab for days; the 5 s pause while the player or a page covers the shell): the
+  Pi version line, the disk line and the other warnings are yellow; a banner holding any `BROKEN` problem is red and stays
+  while it lasts. What hid is the set of `HomeProblem.key`s it showed, not their words: a number moving inside a line (the
+  release gap going from 31 to 32, "Only N GB free" dropping a gigabyte) updates the text and keeps it hidden, and so does
+  a problem going away or coming back (a stalled download finishing keeps the Pi version line hidden); a key that was not
+  in that set, a problem turning `BROKEN` or a new launch shows it again. The `[banner] home-problems-banner` log lines and
   `banner.home-problems-banner` in the report's `vitals`
   say whether it was shown or hidden. Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.

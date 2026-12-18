@@ -1,19 +1,32 @@
 package com.dewijones92.totum.ui
 
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.DOWNLOAD_ROOM_BANNER_TAG
 import com.dewijones92.totum.ui.common.HOME_PROBLEMS_BANNER_TAG
+import com.dewijones92.totum.ui.common.LocalAnimationsHidden
+import com.dewijones92.totum.ui.common.PADS_STATUS_BAR_SUFFIX
 import com.dewijones92.totum.ui.common.POLITE_BANNER_TAG
 import com.dewijones92.totum.ui.common.ShellBanners
 import com.dewijones92.totum.ui.common.StatusBanner
@@ -21,15 +34,17 @@ import com.dewijones92.totum.ui.common.downloadRoomBannerContent
 import com.dewijones92.totum.ui.common.homeProblemsBannerContent
 import com.dewijones92.totum.ui.common.padsStatusBarTag
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class WarningBannersHideAfterFiveSecondsTest {
 
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val problems = mutableStateOf<List<HomeProblem>>(emptyList())
+    private val problems = mutableStateOf<List<HomeProblem>>(emptyList(), neverEqualPolicy())
+    private var homeCompositions = 0
 
     private fun piWarning(apart: Int) = listOf(
         HomeProblem("pi-version", HomeSeverity.WARNING, "⚠️ The Pi runs 0.1.1130, the phone 0.1.1161 ($apart apart)"),
@@ -38,16 +53,48 @@ class WarningBannersHideAfterFiveSecondsTest {
     private fun diskWarning(gb: Int) =
         listOf(HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only $gb GB free on the Pi"))
 
+    private fun stalledDownload() =
+        listOf(HomeProblem("stalled-download", HomeSeverity.WARNING, "⚠️ A download on the Pi is stuck"))
+
     private fun piBroken() = listOf(HomeProblem("pi", HomeSeverity.BROKEN, "❌ The Pi is not answering"))
 
     private fun showHomeBanner() {
         composeTestRule.setContent {
             TotumTheme {
-                StatusBanner(homeProblemsBannerContent(problems.value), HOME_PROBLEMS_BANNER_TAG, padStatusBar = false)
+                val now = problems.value
+                SideEffect { homeCompositions++ }
+                StatusBanner(homeProblemsBannerContent(now), HOME_PROBLEMS_BANNER_TAG, padStatusBar = false)
             }
         }
         composeTestRule.mainClock.autoAdvance = false
     }
+
+    private fun showShellBanners(
+        container: FakeAppContainer,
+        covered: MutableState<Boolean> = mutableStateOf(false),
+        banners: BannerVisibility? = null,
+    ) {
+        composeTestRule.setContent {
+            TotumTheme {
+                CompositionLocalProvider(LocalAnimationsHidden provides covered.value) {
+                    if (banners == null) {
+                        ShellBanners(container, TopLevelDestination.Videos)
+                    } else {
+                        ShellBanners(container, TopLevelDestination.Videos, banners)
+                    }
+                }
+            }
+        }
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    private fun padsTheStatusBar() = SemanticsMatcher("carries a $PADS_STATUS_BAR_SUFFIX tag") { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag)?.endsWith(PADS_STATUS_BAR_SUFFIX) == true
+    }
+
+    private fun politeBanner() = composeTestRule.onNodeWithTag(POLITE_BANNER_TAG)
+
+    private fun text(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun showRoomBanner(): MutableState<DownloadRoom?> {
         val room = mutableStateOf<DownloadRoom?>(DownloadRoom(freeBytes = (1.4 * GB).toLong()))
@@ -159,11 +206,78 @@ class WarningBannersHideAfterFiveSecondsTest {
         showHomeBanner()
         pass(6_000)
         homeBanner().assertDoesNotExist()
+        val compositionsBefore = homeCompositions
+
+        now(piWarning(apart = 31))
+        pass(1_000)
+
+        assertTrue(
+            "an equal but new list was composed again, so the banner really was rebuilt",
+            homeCompositions > compositionsBefore,
+        )
+        homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aProblemGoingAwayDoesNotBringAHiddenBannerBack() {
+        problems.value = piWarning(apart = 31) + stalledDownload()
+        showHomeBanner()
+        pass(6_000)
+        homeBanner().assertDoesNotExist()
 
         now(piWarning(apart = 31))
         pass(1_000)
 
         homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aYellowBannerThatAppearsUnderThePlayerIsGivenItsFiveSecondsWhenUncovered() {
+        val covered = mutableStateOf(true)
+        showShellBanners(slowedDownContainer(), covered)
+        pass(10_000)
+        politeBanner().assertExists()
+
+        composeTestRule.runOnUiThread { covered.value = false }
+        pass(4_000)
+        politeBanner().assertIsDisplayed()
+        pass(2_000)
+        politeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun coveringTheShellPausesTheFiveSecondsAndUncoveringResumesThem() {
+        val covered = mutableStateOf(false)
+        val banners = BannerVisibility(clock = { composeTestRule.mainClock.currentTime })
+        showShellBanners(slowedDownContainer(), covered, banners)
+        pass(2_000)
+
+        composeTestRule.runOnUiThread { covered.value = true }
+        pass(10_000)
+        politeBanner().assertExists()
+        composeTestRule.runOnUiThread { covered.value = false }
+        pass(2_000)
+        politeBanner().assertIsDisplayed()
+
+        pass(2_000)
+        politeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun partwayThroughAHidingBannersExitOnlyItPadsTheStatusBar() {
+        val room = MutableStateFlow<DownloadRoom?>(null)
+        showShellBanners(slowedDownContainer(room))
+        pass(3_000)
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.4 * GB).toLong()) }
+        pass(2_150)
+
+        composeTestRule.onAllNodes(padsTheStatusBar(), useUnmergedTree = true).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(padsStatusBarTag(POLITE_BANNER_TAG), useUnmergedTree = true).assertExists()
+
+        pass(1_500)
+        politeBanner().assertDoesNotExist()
+        composeTestRule.onAllNodes(padsTheStatusBar(), useUnmergedTree = true).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(padsStatusBarTag(DOWNLOAD_ROOM_BANNER_TAG), useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -196,18 +310,30 @@ class WarningBannersHideAfterFiveSecondsTest {
     }
 
     @Test
-    fun aTabSwitchDoesNotBringAHiddenWarningBack() {
+    fun aTabSwitchOrAPictureInPictureRoundTripInTheAppShellDoesNotBringAHiddenWarningBack() {
         val container = slowedDownContainer()
-        val selected = mutableStateOf(TopLevelDestination.Videos)
-        composeTestRule.setContent { TotumTheme { ShellBanners(container, selected.value) } }
+        composeTestRule.setContent { TotumTheme { AppShell(container, askForNotifications = {}) } }
         composeTestRule.mainClock.autoAdvance = false
-        pass(6_000)
-        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
-
-        composeTestRule.runOnUiThread { selected.value = TopLevelDestination.Library }
+        val podcastsTab = text(R.string.destination_podcasts)
         pass(1_000)
+        politeBanner().assertIsDisplayed()
+        pass(5_000)
+        politeBanner().assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithText(podcastsTab).performClick()
+        pass(1_000)
+        politeBanner().assertDoesNotExist()
+
+        val activity = composeTestRule.activity
+        val pip = { inPip: Boolean -> activity.onPictureInPictureModeChanged(inPip, activity.resources.configuration) }
+        composeTestRule.runOnUiThread { pip(true) }
+        pass(1_000)
+        composeTestRule.onNodeWithText(podcastsTab).assertDoesNotExist()
+        composeTestRule.runOnUiThread { pip(false) }
+        pass(1_000)
+        composeTestRule.onNodeWithText(podcastsTab).assertExists()
+
+        politeBanner().assertDoesNotExist()
     }
 
     @Test

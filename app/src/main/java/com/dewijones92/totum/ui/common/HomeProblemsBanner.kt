@@ -17,8 +17,7 @@ fun homeProblemsBannerContent(problems: List<HomeProblem>): BannerContent? {
     )
 }
 
-fun homeProblemsBannerIdentity(problems: List<HomeProblem>): BannerIdentity = BannerIdentity(
-    "home:" + problems.map { "${it.key}=${it.severity.name.lowercase()}" }.distinct().sorted().joinToString(","),
-)
+fun homeProblemsBannerIdentity(problems: List<HomeProblem>): BannerIdentity =
+    BannerIdentity(problems.map { it.key }.toSet())
 
 const val HOME_PROBLEMS_BANNER_TAG = "home-problems-banner"

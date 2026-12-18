@@ -57,13 +57,16 @@ sensitivity … prioritise collecting data"*):
   status, choices, whether the system taps grant is held or the taps were left on, its last result and the last start-up
   clean-up), plus `notForMe.count` and `downloads.pendingDeletes` (counts only).
 - **Banners (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md)):**
-  a yellow status banner hides itself 5 seconds after it appears, so a report cannot see it on screen. `[banner]` log lines
-  say each decision (`shown`, `hidden after 5 s`, `shown again: a different problem`, `kept hidden: same problem, new
-  wording`, `kept: broken`, `gone`) with the banner's tag, `identity=` (which problem it is), `broken=`, title and lines, and
-  the `vitals` block keeps `banner.<tag>` (`polite-banner`, `download-room-banner`, `home-problems-banner`: the latest state
-  in words, with the time) plus the counters `banner.warningsShown`, `banner.warningsHiddenAfterTimeout`,
-  `banner.brokenShown` and `banner.rewordings`, so a report whose log ring has rotated still says whether a warning was
-  shown and had hidden. A rewording is logged on the first and every 20th since the banner showed.
+  a yellow status banner hides itself after 5 seconds on screen, so a report cannot see it on screen. `[banner]` log lines
+  say each decision (`shown`, `first on screen`, `countdown paused`, `countdown resumes`, `hidden after 5 s on screen`,
+  `shown again: a new problem`, `kept hidden: no new problem`, `kept hidden: same problem, new wording`, `kept: broken`,
+  `gone`) with the banner's tag, `problems=` (which problems it shows), `broken=`, `covered=` (`no`, `player-or-page`,
+  `app-in-background`) on the shown, hidden, paused and resumed lines, title and lines, and the `vitals` block keeps
+  `banner.<tag>` (`polite-banner`, `download-room-banner`, `home-problems-banner`: the latest state in words, with the time,
+  "not yet seen" while it appeared covered) plus the counters `banner.warningsShown`, `banner.warningsRestarted`,
+  `banner.warningsHiddenAfterTimeout`, `banner.brokenShown` and `banner.rewordings`, so a report whose log ring has rotated
+  still says whether a warning was seen and had hidden. A rewording is logged on the first and every 20th since the banner
+  showed.
 - **The device:** model, Android version, ABIs, heap and system memory, free storage.
 - **Up to ~400KB of logcat** — where the Media3 / MediaCodec lines live, which is what
   actually diagnosed this project's playback bugs. An app can read only its OWN log, so an

@@ -18,8 +18,12 @@ updated: 2026-12-18
 - Source: diagnostics report `20261218T123216-73fc5b58`, finding #336. Dewi's phone report said the yellow "🏠 Home server"
   banner (the Pi and the phone on releases far apart) sat across the top of every tab, and asked for it to hide after a
   few seconds, the same size otherwise. Asked which banners and how long, he decided: **"Yellow ones, 5 s"**. The number
-  5, which banners, and that the look does not change are his; keying on which problem a banner shows rather than its
-  words is the orchestrator's call on review; every other shape below is the builder's call.
+  5, which banners, and that the look does not change are his. The orchestrator's calls on review: keying on which
+  problems a banner shows rather than its words, a problem going away never bringing a hidden banner back, counting the
+  5 s only while the banners are on screen, handing the status-bar padding over only once an exit has finished, counting
+  a restart apart from a first show, and removing `Politeness.bannerUp()`. Counting the app being in the background as
+  covered, beside the full player, the Shorts reel and a page over the shell, is the builder's call (the same unseen 5 s
+  in another form); so is every other shape below.
   The ADR number is 251 because 250 is held by an unmerged branch (`feat/pi-updates-itself`).
 
 ## Context
@@ -33,59 +37,80 @@ lasted, which for a Pi 31 releases behind is days.
 
 ## Decision
 
-**Every yellow (warning, not broken) `StatusBanner` hides itself 5 seconds after it appears. A red one stays up for as long
-as the problem lasts, as before. Size and look are unchanged.** One implementation, in the seam:
+**Every yellow (warning, not broken) `StatusBanner` hides itself after it has been on screen for 5 seconds. A red one stays
+up for as long as the problem lasts, as before. Size and look are unchanged.** One implementation, in the seam:
 
-- **`BannerVisibility`** (`ui/common/BannerVisibility.kt`) holds which problems have hidden, per banner tag, as snapshot
+- **`BannerVisibility`** (`ui/common/BannerVisibility.kt`) holds, per banner tag, the set of problems that hid, as snapshot
   state, so `ShellBanners` can read it. `BannerContent(identity, title, lines, broken)` is the message, and **hidden-ness is
-  keyed on its `identity`, which problem it is, not on its words** (see "What counts as the same banner" below), so:
-  - the same problem after a recomposition or a tab switch stays hidden (the state is one per shell, not per tab);
+  keyed on its `identity`, the set of problems it shows, not on its words** (see "What counts as the same banner" below),
+  so:
+  - the same problems after a recomposition or a tab switch stay hidden (the state is one per shell, not per tab);
   - the same problem in new words (a number ticking inside it: the free space in the downloads banner, "Only N GB free",
-    "N releases apart") stays hidden if it had hidden, and if it is still up its text updates at once and it hides 5 s after
-    it first appeared, not 5 s after the new words;
-  - a different problem (a new home problem key, a severity change, the YouTube banner changing kind) shows again for 5 s;
-  - a banner that goes away and later comes back is shown again (its entry is forgotten when its content is `null`);
-  - a warning that turns red shows and stays (`broken` is part of the comparison, and a broken banner is never hidden); one
-    that turns back to a warning is a different problem and shows again.
-- **One coroutine per shown problem, not a ticker.** `StatusBanner` runs two effects:
-  `LaunchedEffect(banners, tag, content?.identity, content?.broken) { banners.watch(tag, content) }`, which logs the
-  appearance, `delay(5_000)`s once, then hides; and `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it) }`,
-  which only records and logs new words for the same problem and starts no timer. A different problem restarts the first
-  effect (the old wait is cancelled); new words restart only the second. Nothing runs while a banner is hidden or red. (The
-  YouTube banner already had a 15 s loop that re-reads the clock to expire its own back-off, now in `politeBannerContent`;
-  that is unchanged.)
+    "N releases apart") stays hidden if it had hidden, and if it is still up its text updates at once and it hides 5 s on
+    screen after it first appeared, not 5 s after the new words;
+  - a problem going away keeps a hidden banner hidden, and so does that problem coming back, as long as it was in the set
+    that hid; only a problem that was not in that set, a kind change of the YouTube banner, or turning red shows it again;
+  - a banner that goes away entirely and later comes back is shown again (its entry is forgotten when its content is
+    `null`);
+  - a warning that turns red shows and stays (a broken banner is never hidden); one that turns back to a warning shows
+    again.
+- **The 5 s count only while the banners are on screen.** `StatusBanner` reads whether it is covered from the shell's one
+  "is the shell covered" state, `LocalAnimationsHidden` (ADR 61), which `AppShell` now sets when the full player, the
+  Shorts reel **or a page over the shell** (`ShellOverlays`: a channel, podcast or playlist opened from a row, an opaque
+  full-size surface over the scaffold) is open; before this change it left the page out, so the equaliser also stops
+  dancing under a page now. The app being in the background (its lifecycle below `STARTED`) counts as covered too. The
+  countdown pauses while covered and resumes with what was left; a banner that appears while covered is "not yet seen"
+  and its 5 s start when it is first on screen. A banner can still hide while covered when its 5 s end at the moment it is
+  covered.
+- **Two effects, no ticker.** `StatusBanner` runs `LaunchedEffect(banners, tag, content?.identity, content?.broken) {
+  banners.watch(tag, content, cover) }`, which logs the appearance, waits with `withTimeoutOrNull` for the time left or
+  for a cover (whichever comes first), then hides; and `LaunchedEffect(banners, tag, content) { banners.reworded(tag, it)
+  }`, which only records and logs new words for the same problems and starts no timer. `cover` is a `StateFlow` the
+  banner updates from a `SideEffect`, so covering pauses the countdown without restarting the effect. A different set of
+  problems restarts the first effect (the old wait is cancelled); new words restart only the second. Nothing runs while a
+  banner is hidden or red. (The YouTube banner already had a 15 s loop that re-reads the clock to expire its own back-off,
+  now in `politeBannerContent`; that is unchanged.)
 - **Log times come from the existing log-time formatter.** `BannerVisibility` takes `formatTime` in its constructor,
   defaulting to `Breadcrumbs.formatTime` (`:lib:common`, `HH:mm:ss.SSS`, the one the crash report and the Diagnostics screen
   print log lines with), so a test can pin it; there is no second formatter.
-- **The status-bar padding follows what is up.** `ShellBanners` now builds each banner's `BannerContent` once
+- **The status-bar padding follows what holds the top.** `ShellBanners` builds each banner's `BannerContent` once
   (`politeBannerContent`, `downloadRoomBannerContent`, `homeProblemsBannerContent`) and hands it to `StatusBanner` and to
-  `banners.isUp(tag, content)`; the three wrapper composables are gone, since each only named a tag. "Is the banner above me
-  up" is `isUp`, so when the first yellow banner hides, the next one
-  down, then `PlayOnRow`, then the screen, takes the status-bar padding. This also ends a small mismatch: the YouTube banner's
-  padding used `Politeness.bannerUp()`, read outside Compose state, while the banner itself read the clock every 15 s; both now
-  read the one content. (`bannerUp()` stays in `:core:video` for its own test; the app no longer calls it.)
+  `banners.holdsTheTop(tag, content)`; the three wrapper composables are gone, since each only named a tag. A banner holds
+  the top while it is up **and while its exit is still running**: `hideAfterTimeout` marks it leaving in the same write
+  that hides it, and `StatusBanner` calls `exitFinished` when its `MutableTransitionState` is idle and gone (read through
+  `snapshotFlow`, which changes twice per exit, not per frame). So when the first yellow banner hides, the next one down,
+  then `PlayOnRow`, then the screen, takes the status-bar padding only once the first has finished shrinking, and the
+  content below does not jump while two banners pad the status bar. The banner's own visibility reads `isUp`, the padding
+  reads `holdsTheTop`, and both rest on the one hidden state. This also ends a small mismatch: the YouTube banner's padding
+  used `Politeness.bannerUp()`, read outside Compose state, while the banner itself read the clock every 15 s; both now read
+  the one content, and `bannerUp()` is gone (its test now checks `Politeness.quiet`, which ready-ahead still uses).
 - **Motion** is the repo's usual banner/filter motion (`ListFilter`): `AnimatedVisibility` with `expandVertically() +
-  fadeIn()` and `shrinkVertically() + fadeOut()`. Over the full player or the Shorts reel (`LocalAnimationsHidden`, ADR 61)
-  it is `None`: nothing animates unseen, and the hide still happens. A banner that simply ends (its content becomes `null`)
-  leaves at once, as before.
+  fadeIn()` and `shrinkVertically() + fadeOut()`. **The enter animation plays only when a hidden banner shows again** (a new
+  problem): a banner's first appearance, and its return after the shell left the screen, start fully shown with no
+  animation, as before this change. While the shell is covered (`LocalAnimationsHidden`, ADR 61) both are `None`: nothing
+  animates unseen. A banner that simply ends (its content becomes `null`) leaves at once, as before.
 
 ### What counts as the same banner
 
 Keying on the exact words (the first cut of this change) brought a hidden banner back whenever a number inside it moved:
 the downloads banner's title carries the free space, which is re-read every minute; the Pi's disk problem says "Only N GB
 free"; the Pi version line says how many releases apart. Each would have shown the banner again for 5 s with nothing new to
-know. On review, before it shipped, the orchestrator settled it: **key on which problem it is, not its wording.** Each
-builder gives its content a `BannerIdentity`:
+know. On review, before it shipped, the orchestrator settled it: **key on which problems it shows, not its wording**, and
+then, on a second review, **a problem going away must not bring a hidden banner back**. Each builder gives its content a
+`BannerIdentity`, a set of problem names:
 
-| Banner | Identity | So a new 5 s comes from |
+| Banner | Identity | So a hidden banner shows again for |
 |---|---|---|
-| Home server (`homeProblemsBannerIdentity`) | `home:` + the sorted set of each problem's `HomeProblem.key=severity` | a problem key appearing or going, or a severity changing |
-| Downloads paused for room | `room:paused-for-space`, a constant | only the banner going away and coming back |
-| YouTube back-off | `polite:slow-down`, `polite:bot-signed-in` or `polite:bot-signed-out` | a change of kind (a 429 slow-down, a "not a bot" back-off signed in or signed out) |
+| Home server (`homeProblemsBannerIdentity`) | the set of its `HomeProblem.key`s | a key that was not in the set that hid (a stalled download finishing, or a filing note clearing, keeps the Pi version line hidden) |
+| Downloads paused for room | `paused-for-space`, a constant | nothing: only the banner going away and coming back |
+| YouTube back-off | `slow-down`, `bot-signed-in` or `bot-signed-out` | a change of kind (a 429 slow-down, a "not a bot" back-off signed in or signed out) |
+
+A severity worsening shows it too: `HomeSeverity` has two values, so a worse severity is `BROKEN`, which makes the banner
+red, and a red banner is never hidden; that is why the identity carries the keys alone. The set that hid is kept until the
+banner goes away entirely, so a problem that clears and comes back within that time stays hidden.
 
 The words still update live: while a banner is up its text changes at once, and while it is hidden the new words are kept
-for the next time it shows and for the log. `broken` is compared beside the identity (the home identity already carries the
-severities), so a red banner can never inherit a hidden state.
+for the next time it shows and for the log.
 
 ### What "reopened" means
 
@@ -105,16 +130,22 @@ the nag he is asking us to remove.
 
 ### What is logged (the rule: a report must tell that Dewi saw a warning even though it hid)
 
-`[banner]` lines, each with the banner's tag, its identity, `broken=`, the title and the lines (`dewidebug banner <tag>:
-<reason> [identity=<id> broken=<b>] "<title>" <lines>`), one per decision, never per frame:
+`[banner]` lines, each with the banner's tag, its problems, `broken=`, the title and the lines (`dewidebug banner <tag>:
+<reason> [problems=<a+b> broken=<b> covered=<c>] "<title>" <lines>`), one per decision, never per frame. `covered=` is on
+the shown, hidden, paused and resumed lines: `no`, `player-or-page` or `app-in-background`.
 
 | Reason | When |
 |---|---|
-| `shown: a warning, it hides after 5 s` | a yellow banner appears |
-| `shown again: a different problem (was <id> broken=<b>), ...` | a different problem replaces one that was up or hidden |
+| `shown: a warning, it hides after 5 s on screen` | a yellow banner appears |
+| `shown again: a new problem (was <a+b> broken=<b>), ...` | a problem not in the last set, or back from red |
+| `shown: a problem went away while it showed (was <a+b>), its 5 s on screen start again` | fewer problems while up |
 | `shown again: the banners left the screen before it hid, ...` | the shell came back before its 5 s ended |
-| `hidden after 5 s` | the timer ended (with the latest words) |
-| `kept hidden: the same problem already hid after 5 s` | the shell re-entered composition with a problem that had hidden |
+| `first on screen: its 5 s start now` | it appeared while covered and is now uncovered |
+| `countdown paused: covered, N ms of its 5 s left` | the shell was covered while it counted |
+| `countdown resumes: on screen again, N ms of its 5 s left` | uncovered after a pause |
+| `hidden after 5 s on screen` | the countdown ended (with the latest words) |
+| `kept hidden: the same problems already hid after 5 s` | the shell re-entered composition with problems that had hidden |
+| `kept hidden: no new problem (the set that hid was <a+b>)` | a problem went away, or came back, after it hid |
 | `kept hidden: same problem, new wording (rewording N since it showed)` | the words changed while it was hidden |
 | `same problem, new wording while up (rewording N): the text updates, its 5 s go on` | the words changed while it was up |
 | `same problem, new wording (rewording N), stays up: broken` | a red banner's words changed |
@@ -124,9 +155,12 @@ the nag he is asking us to remove.
 A rewording can come once a minute (the free space), so it is counted, not logged every time: the first rewording since
 the banner showed is logged, then every 20th, each line carrying its running number; every rewording also updates
 `banner.<tag>` and adds to `banner.rewordings`. The state block's `vitals` carries `banner.<tag>` (the latest state in words,
-with the time) and the counters `banner.warningsShown`, `banner.warningsHiddenAfterTimeout`, `banner.brokenShown` and
-`banner.rewordings`, through `Vitals` (the existing latest-value and counter registry, read by reports and the Diagnostics
-screen), so a report whose ring has rotated past the lines can still say whether a banner was showing or had hidden.
+with the time; "shown at T but covered: not yet seen" for a banner that appeared under the player and has not been on
+screen) and the counters `banner.warningsShown` (a first show or a new problem), `banner.warningsRestarted` (the shell came
+back before it hid, as after a picture-in-picture round trip; counted apart so one warning is not counted twice),
+`banner.warningsHiddenAfterTimeout`, `banner.brokenShown` and `banner.rewordings`, through `Vitals` (the existing
+latest-value and counter registry, read by reports and the Diagnostics screen), so a report whose ring has rotated past the
+lines can still say whether a banner was showing or had hidden.
 
 ### Out of scope
 
@@ -139,30 +173,36 @@ screen), so a report whose ring has rotated past the lines can still say whether
 - **A warning is gone before it is read.** Five seconds is short for a line as long as the Pi one. It is Dewi's number and one
   constant (`WARNING_BANNER_VISIBLE_MS`); the logs and `banner.*` vitals are how a report shows it was on screen.
 - **A worse number does not bring a warning back.** Free space falling from 1.4 GB to 0.4 GB, or the Pi falling further
-  behind, keeps a hidden banner hidden: only a new problem, a severity change or a new launch shows it again. A problem that
+  behind, keeps a hidden banner hidden: only a new problem, turning red or a new launch shows it again. A problem that
   gets bad enough is expected to turn `BROKEN` (red, never hidden); a warning whose number matters more as it grows would need
   its own threshold key, not done.
-- **Two banners pad the status bar for about a third of a second.** While a hiding banner's exit animation runs it still
-  has its padding, and the next one has already taken it. Not seen, reasoned from the code.
+- **A problem going away while a banner is still up gives it a fresh 5 s.** The first effect is keyed on the set of
+  problems, so a smaller set restarts it; it is logged as such. Keeping the time already spent would need the countdown to
+  outlive its effect; not done, since it only lengthens a banner that is already on screen.
+- **A covered banner waits for as long as it is covered.** A 429 during a long video shows its 5 s when the player is
+  closed, however long after. If the back-off has ended by then, the banner has gone and nothing shows.
 - **The shell below re-lays-out while a banner shrinks.** The banners are the `Scaffold` top bar, so its height, and the tab's
   content padding, change on each frame of the 5 s hide's exit. One short transition, not a loop, not measured.
 - A test that waits on a yellow banner for longer than 5 s now finds it gone: there was none.
-- Tests: `:app` `BannerVisibilityTest` (JVM, 19: the five seconds not a moment sooner, no content is not up, a broken
-  banner never hidden, the same problem stays hidden and starts no timer, a number changing inside it after it hid keeps
-  it hidden, the same problem watched again in new words stays hidden, a rewording while up keeps the first five
-  seconds, a new problem key returns, a rewording for a different problem changes nothing, the home identity (keys and
-  severities, not words or order), a banner that goes away and comes back, turning red and back, banners independent, a
-  polite banner changing kind returns, a cancelled wait hides nothing and the next starts again, a stale timeout hides
-  nothing, the log lines, the injected log-time formatter in the vitals, rewordings counted and logged on the first and
-  every 20th); instrumented
-  `WarningBannersHideAfterFiveSecondsTest` (12, a paused clock: yellow gone after 5 s, red still there after 30 s, a new
-  problem back, a number changing in the same problem stays hidden, the room banner's free space changing after it hid stays
-  hidden, the room banner's new free space shown while up and still gone 5 s after it appeared, the same message rebuilt
-  stays hidden, gone and back, yellow turned red, a tab switch, the status-bar padding moving from the YouTube banner to the
-  downloads banner, a reworded hidden YouTube banner leaving the padding with the downloads banner). `DownloadRoomBannerTest`
-  follows the new signature. Never run when written (no Gradle, no emulator): the orchestrator runs them. Against `5aca4fd85`
-  (the first cut, which did not compile: `Diag.formatTime` does not exist) the new ones do not compile either
-  (`BannerIdentity`, `reworded`, `homeProblemsBannerIdentity`), and their assertions describe what that cut got wrong: it
-  keyed on the words, so each "stays hidden" case would show the banner again and the "still gone 5 s after it appeared" case
-  would restart its 5 s at the rewording. Not covered: `PlayOnRow` taking the padding (it needs a Pi target, absent from the
-  fake container), the look of the animation, and the state surviving picture-in-picture.
+- Tests: `:app` `BannerVisibilityTest` (JVM, 26, virtual time with an injected clock: the five seconds not a moment
+  sooner; a broken banner never hidden; a warning appearing while covered is not yet seen and starts its 5 s when on
+  screen; covering pauses and uncovering resumes with what was left; the app in the background pauses too; the same
+  problems stay hidden and start no timer; a number changing inside a problem after it hid keeps it hidden; the same
+  problem watched again in new words stays hidden; a problem going away after it hid keeps it hidden, and so does its
+  coming back, while a key outside the set that hid shows it; a problem going away while up restarts the 5 s; a rewording
+  while up keeps the first 5 s; a new key returns; a rewording for a different problem changes nothing; the home identity
+  is its keys, red is the broken flag; gone and back; red and back; banners independent; a polite kind change returns;
+  holding the top until the exit finishes; no content; a cancelled wait hides nothing; a restart counted apart from a
+  first show; a stale timeout hides nothing; the log lines; the injected log-time formatter; rewordings counted).
+  Instrumented `WarningBannersHideAfterFiveSecondsTest` (16, a paused clock: yellow gone after 5 s; red there after 30 s;
+  a new problem back; a number changing stays hidden; the room banner's free space changing after it hid stays hidden;
+  its new free space shown while up and still gone 5 s after it appeared; the same message rebuilt as a new equal list,
+  with a composition count proving it was rebuilt, stays hidden; a problem going away stays hidden; a banner appearing
+  under the player gets its 5 s once uncovered; covering pauses and uncovering resumes; partway through an exit only the
+  exiting banner pads the status bar; gone and back; yellow turned red; `AppShell` itself, where a tab switch and a
+  picture-in-picture round trip leave a hidden warning hidden, which fails if the state lived in `StatusBanner` or
+  `ShellBanners`; the padding moving to the downloads banner; a reworded hidden YouTube banner leaving it there).
+  `DownloadRoomBannerTest` follows the new signature. The orchestrator ran the round before this one green (19 JVM, 14
+  instrumented on the emulator), but none was seen red against the code it changes: they were written without running
+  them, and no run against the old code was made. Not covered: `PlayOnRow` taking the padding (it needs a Pi target,
+  absent from the fake container) and the look of the animation.

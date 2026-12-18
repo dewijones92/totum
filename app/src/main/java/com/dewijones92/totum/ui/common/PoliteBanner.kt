@@ -68,10 +68,10 @@ fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
     )
 }
 
-val POLITE_SLOW_DOWN = BannerIdentity("polite:slow-down")
-val POLITE_BOT_SIGNED_IN = BannerIdentity("polite:bot-signed-in")
-val POLITE_BOT_SIGNED_OUT = BannerIdentity("polite:bot-signed-out")
-val DOWNLOAD_ROOM_PAUSED = BannerIdentity("room:paused-for-space")
+val POLITE_SLOW_DOWN = BannerIdentity(setOf("slow-down"))
+val POLITE_BOT_SIGNED_IN = BannerIdentity(setOf("bot-signed-in"))
+val POLITE_BOT_SIGNED_OUT = BannerIdentity(setOf("bot-signed-out"))
+val DOWNLOAD_ROOM_PAUSED = BannerIdentity(setOf("paused-for-space"))
 
 const val DOWNLOAD_ROOM_BANNER_TAG = "download-room-banner"
 
@@ -105,9 +105,9 @@ fun ShellBanners(
         val politeContent = politeBannerContent(container.polite, signedIn)
         val roomContent = downloadRoomBannerContent(pausedForRoom)
         val homeContent = homeProblemsBannerContent(homeProblems)
-        val politeIsUp = banners.isUp(POLITE_BANNER_TAG, politeContent)
-        val roomIsUp = banners.isUp(DOWNLOAD_ROOM_BANNER_TAG, roomContent)
-        val homeIsUp = banners.isUp(HOME_PROBLEMS_BANNER_TAG, homeContent)
+        val politeIsUp = banners.holdsTheTop(POLITE_BANNER_TAG, politeContent)
+        val roomIsUp = banners.holdsTheTop(DOWNLOAD_ROOM_BANNER_TAG, roomContent)
+        val homeIsUp = banners.holdsTheTop(HOME_PROBLEMS_BANNER_TAG, homeContent)
         StatusBanner(politeContent, POLITE_BANNER_TAG, padStatusBar = first && running.isEmpty(), banners = banners)
         StatusBanner(
             roomContent,

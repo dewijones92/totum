@@ -171,14 +171,15 @@ fun AppShell(
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
+                val shellCovered = showFullPlayer || shortsReel != null || shellSource != null
                 ShellScaffold(
                     container,
                     banners,
                     selected,
                     tabs,
-                    showFullPlayer || shortsReel != null,
+                    shellCovered,
                     openPlayer,
-                    snackbar.takeUnless { showFullPlayer || shortsReel != null || shellSource != null },
+                    snackbar.takeUnless { shellCovered },
                     { selected = it }
                 ) { shortsReel = it }
 
@@ -193,7 +194,7 @@ fun AppShell(
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
                 // so vertical swipes page between shorts without the app chrome in the way.
                 shortsReel?.let { ShortsReelScreen(container, it, onBack = { shortsReel = null }) }
-                if (showFullPlayer || shortsReel != null || shellSource != null) {
+                if (shellCovered) {
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
                 // Last in the Box so it draws over everything, including the full player and
@@ -212,13 +213,13 @@ private fun ShellScaffold(
     banners: BannerVisibility,
     selected: TopLevelDestination,
     tabs: TabNavigation,
-    coveredByPlayer: Boolean,
+    covered: Boolean,
     onExpand: () -> Unit,
     snackbar: SnackbarHostState?,
     onSelect: (TopLevelDestination) -> Unit,
     onOpenShorts: (ReelStart) -> Unit,
 ) {
-    CompositionLocalProvider(LocalAnimationsHidden provides coveredByPlayer) {
+    CompositionLocalProvider(LocalAnimationsHidden provides covered) {
         Scaffold(
             topBar = { ShellBanners(container, selected, banners) },
             snackbarHost = { snackbar?.let { SnackbarHost(it) } },

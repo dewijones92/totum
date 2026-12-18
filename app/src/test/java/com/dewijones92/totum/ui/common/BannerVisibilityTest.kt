@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +22,7 @@ class BannerVisibilityTest {
     private val said = mutableListOf<String>()
     private var nowMs = 0L
     private val banners = BannerVisibility(clock = { nowMs }, log = { said += it }, formatTime = { "at-$it-ms" })
+    private val cover = MutableStateFlow(BannerCover.NONE)
 
     private val title = "🏠 Home server"
     private fun piVersion(apart: Int) = HomeProblem(
@@ -29,6 +31,7 @@ class BannerVisibilityTest {
         "⚠️ The Pi runs 0.1.1130, the phone 0.1.${1130 + apart} ($apart apart)",
     )
     private fun disk(gb: Int) = HomeProblem("disk", HomeSeverity.WARNING, "⚠️ Only $gb GB free on the Pi")
+    private val stalled = HomeProblem("stalled-download", HomeSeverity.WARNING, "⚠️ A download on the Pi is stuck")
     private fun home(vararg problems: HomeProblem) = BannerContent(
         homeProblemsBannerIdentity(problems.toList()),
         title,
@@ -41,13 +44,20 @@ class BannerVisibilityTest {
     private val broken = home(HomeProblem("pi", HomeSeverity.BROKEN, "❌ The Pi is not answering"))
 
     private fun TestScope.watching(tag: String, content: BannerContent?): Job =
-        launch(start = CoroutineStart.UNDISPATCHED) { banners.watch(tag, content) }
+        launch(start = CoroutineStart.UNDISPATCHED) { banners.watch(tag, content, cover) }
 
     private fun TestScope.pass(ms: Long) {
         nowMs += ms
         advanceTimeBy(ms)
         runCurrent()
     }
+
+    private fun TestScope.covered(now: BannerCover) {
+        cover.value = now
+        runCurrent()
+    }
+
+    private fun counter(name: String): Long = Vitals.snapshot()[name]?.toLong() ?: 0L
 
     @Test
     fun `a warning is up for five seconds and then hidden, not a moment sooner`() = runTest {
@@ -73,6 +83,62 @@ class BannerVisibilityTest {
     }
 
     @Test
+    fun `a warning that appears while covered is not yet seen, and its five seconds start when it is on screen`() =
+        runTest {
+            covered(BannerCover.SHELL)
+            watching("cover-first", warning)
+
+            assertTrue(said.last().contains("shown: a warning"))
+            assertTrue(said.last().contains("covered=player-or-page"))
+            assertTrue(Vitals.snapshot().getValue("banner.cover-first").contains("not yet seen"))
+            pass(10 * WARNING_BANNER_VISIBLE_MS)
+            assertTrue("covered for 50 s: never seen, so still up", banners.isUp("cover-first", warning))
+
+            covered(BannerCover.NONE)
+            assertTrue(said.last().contains("first on screen: its 5 s start now"))
+            pass(WARNING_BANNER_VISIBLE_MS - 1)
+            assertTrue(banners.isUp("cover-first", warning))
+            pass(1)
+            assertTrue(banners.isHidden("cover-first", warning))
+            assertTrue(said.last().contains("hidden after 5 s on screen"))
+            assertTrue(said.last().contains("covered=no"))
+        }
+
+    @Test
+    fun `covering it pauses the countdown and uncovering resumes it with what was left`() = runTest {
+        watching("home", warning)
+        pass(2_000)
+
+        covered(BannerCover.SHELL)
+        assertTrue(said.last().contains("countdown paused: covered, 3000 ms of its 5 s left"))
+        assertTrue(said.last().contains("covered=player-or-page"))
+        pass(10 * WARNING_BANNER_VISIBLE_MS)
+        assertTrue("paused while covered", banners.isUp("home", warning))
+
+        covered(BannerCover.NONE)
+        assertTrue(said.last().contains("countdown resumes: on screen again, 3000 ms of its 5 s left"))
+        pass(2_999)
+        assertTrue(banners.isUp("home", warning))
+        pass(1)
+        assertTrue(banners.isHidden("home", warning))
+    }
+
+    @Test
+    fun `the app going to the background pauses the countdown too`() = runTest {
+        watching("home", warning)
+        pass(1_000)
+
+        covered(BannerCover.BACKGROUND)
+        pass(10 * WARNING_BANNER_VISIBLE_MS)
+
+        assertTrue(said.last().contains("covered=app-in-background"))
+        assertTrue(banners.isUp("home", warning))
+        covered(BannerCover.NONE)
+        pass(4_000)
+        assertTrue(banners.isHidden("home", warning))
+    }
+
+    @Test
     fun `the same message watched again after it hid stays hidden and starts no timer`() = runTest {
         watching("home", warning)
         pass(WARNING_BANNER_VISIBLE_MS)
@@ -95,7 +161,7 @@ class BannerVisibilityTest {
         assertFalse(banners.isUp("home", newerWarning))
         assertTrue(said.last().contains("kept hidden: same problem, new wording (rewording 1 since it showed)"))
         assertTrue("the line carries the new words", said.last().contains(newerWarning.lines.single()))
-        assertTrue(said.last().contains("[identity=home:pi-version=warning broken=false]"))
+        assertTrue(said.last().contains("[problems=pi-version broken=false]"))
     }
 
     @Test
@@ -107,7 +173,46 @@ class BannerVisibilityTest {
 
         assertTrue("it returned at once: no second wait", again.isCompleted)
         assertTrue(banners.isHidden("home", newerWarning))
-        assertTrue(said.last().contains("kept hidden: the same problem already hid"))
+        assertTrue(said.last().contains("kept hidden: the same problems already hid"))
+    }
+
+    @Test
+    fun `a problem going away after it hid keeps it hidden, and so does that problem coming back`() = runTest {
+        val withStalled = home(piVersion(31), stalled)
+        watching("home", withStalled)
+        pass(WARNING_BANNER_VISIBLE_MS)
+        assertTrue(banners.isHidden("home", withStalled))
+
+        val stalledFinished = watching("home", warning)
+
+        assertTrue("it returned at once: no second wait", stalledFinished.isCompleted)
+        assertTrue("the stalled download finished: the Pi line stays hidden", banners.isHidden("home", warning))
+        assertTrue(
+            said.last().contains("kept hidden: no new problem (the set that hid was pi-version+stalled-download)"),
+        )
+
+        watching("home", withStalled)
+        assertTrue("stalled again: it was in the set that hid", banners.isHidden("home", withStalled))
+
+        val alsoDisk = home(piVersion(31), disk(9))
+        watching("home", alsoDisk)
+        assertTrue("a disk problem was not in the set that hid: shown", banners.isUp("home", alsoDisk))
+    }
+
+    @Test
+    fun `a problem going away while it showed leaves it up and starts its five seconds again`() = runTest {
+        val withStalled = home(piVersion(31), stalled)
+        watching("home", withStalled)
+        pass(3_000)
+
+        watching("home", warning)
+
+        assertTrue(banners.isUp("home", warning))
+        assertTrue(said.last().contains("a problem went away while it showed (was pi-version+stalled-download)"))
+        pass(WARNING_BANNER_VISIBLE_MS - 1)
+        assertTrue(banners.isUp("home", warning))
+        pass(1)
+        assertTrue(banners.isHidden("home", warning))
     }
 
     @Test
@@ -142,8 +247,8 @@ class BannerVisibilityTest {
         assertEquals(4, said.size)
         assertTrue(said[0].contains("shown: a warning"))
         assertTrue(said[1].contains("hidden after 5 s"))
-        assertTrue(said[2].contains("shown again: a different problem (was home:pi-version=warning broken=false)"))
-        assertTrue(said[2].contains("[identity=home:disk=warning,pi-version=warning broken=false]"))
+        assertTrue(said[2].contains("shown again: a new problem (was pi-version broken=false)"))
+        assertTrue(said[2].contains("[problems=disk+pi-version broken=false covered=no]"))
         assertTrue(said[3].contains("hidden after 5 s"))
     }
 
@@ -160,7 +265,7 @@ class BannerVisibilityTest {
     }
 
     @Test
-    fun `a home banner's identity is its problem keys and severities, not their words or order`() {
+    fun `a home banner's identity is its problem keys, not their words or order, and red is its broken flag`() {
         assertEquals(
             homeProblemsBannerIdentity(listOf(piVersion(31))),
             homeProblemsBannerIdentity(listOf(piVersion(32))),
@@ -173,10 +278,8 @@ class BannerVisibilityTest {
             homeProblemsBannerIdentity(listOf(piVersion(31))),
             homeProblemsBannerIdentity(listOf(piVersion(31), disk(9))),
         )
-        assertNotEquals(
-            homeProblemsBannerIdentity(listOf(piVersion(31))),
-            homeProblemsBannerIdentity(listOf(piVersion(31).copy(severity = HomeSeverity.BROKEN))),
-        )
+        assertTrue(home(piVersion(31).copy(severity = HomeSeverity.BROKEN)).broken)
+        assertFalse(home(piVersion(31)).broken)
     }
 
     @Test
@@ -206,7 +309,7 @@ class BannerVisibilityTest {
         assertTrue("same words, now broken: up for as long as it is broken", banners.isUp("home", sameWordsNowBroken))
 
         watching("home", warning)
-        assertTrue("back to a warning: a different problem, shown again", banners.isUp("home", warning))
+        assertTrue("back to a warning: shown again", banners.isUp("home", warning))
         pass(WARNING_BANNER_VISIBLE_MS)
         assertTrue(banners.isHidden("home", warning))
     }
@@ -240,8 +343,20 @@ class BannerVisibilityTest {
     }
 
     @Test
+    fun `a hidden banner holds the top for the status-bar padding until its exit has finished`() = runTest {
+        watching("home", warning)
+        pass(WARNING_BANNER_VISIBLE_MS)
+
+        assertFalse(banners.isUp("home", warning))
+        assertTrue("its exit is still running", banners.holdsTheTop("home", warning))
+        banners.exitFinished("home")
+        assertFalse(banners.holdsTheTop("home", warning))
+    }
+
+    @Test
     fun `a banner with no content is not up`() {
         assertFalse(banners.isUp("home", null))
+        assertFalse(banners.holdsTheTop("home", null))
     }
 
     @Test
@@ -262,6 +377,20 @@ class BannerVisibilityTest {
         }
 
     @Test
+    fun `the shell coming back before it hid counts as restarted, not as a second warning shown`() = runTest {
+        val shownBefore = counter("banner.warningsShown")
+        val restartedBefore = counter("banner.warningsRestarted")
+        val first = watching("restart-count", warning)
+        pass(3_000)
+        first.cancel()
+
+        watching("restart-count", warning)
+
+        assertEquals(shownBefore + 1, counter("banner.warningsShown"))
+        assertEquals(restartedBefore + 1, counter("banner.warningsRestarted"))
+    }
+
+    @Test
     fun `a timeout for a problem that has since changed hides nothing`() = runTest {
         val alsoDisk = home(piVersion(31), disk(9))
         watching("home", warning)
@@ -274,14 +403,13 @@ class BannerVisibilityTest {
     }
 
     @Test
-    fun `every line names the banner, its identity, whether it is broken and why, and carries its words`() = runTest {
+    fun `every line names the banner, its problems, whether it is broken and why, and carries its words`() = runTest {
         watching("home", warning)
         pass(WARNING_BANNER_VISIBLE_MS)
 
         assertTrue(
             said.all {
-                it.startsWith("dewidebug banner home: ") &&
-                    it.contains("[identity=home:pi-version=warning broken=false]")
+                it.startsWith("dewidebug banner home: ") && it.contains("[problems=pi-version broken=false")
             },
         )
         assertTrue(said.first().contains("shown: a warning, it hides after 5 s"))
@@ -296,7 +424,7 @@ class BannerVisibilityTest {
         pass(WARNING_BANNER_VISIBLE_MS)
 
         val state = Vitals.snapshot().getValue("banner.clock-check")
-        assertTrue(state, state.startsWith("hidden at at-5000-ms after 5 s, still up"))
+        assertTrue(state, state.startsWith("hidden at at-5000-ms after 5 s on screen, still up"))
     }
 
     @Test

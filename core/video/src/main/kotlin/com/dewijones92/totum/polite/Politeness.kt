@@ -15,8 +15,6 @@ class Politeness(
     val quiet: Boolean
         get() = (gate.slowDown.value?.untilMs ?: 0) > System.currentTimeMillis()
 
-    fun bannerUp(now: Long = System.currentTimeMillis()): Boolean = quiet || (botBackOff.until.value ?: 0) > now
-
     fun gated(engine: YtDlpEngine): YtDlpEngine = PoliteYtDlpEngine(engine, gate, botBackOff)
 
     fun gated(client: OkHttpClient.Builder): OkHttpClient.Builder =

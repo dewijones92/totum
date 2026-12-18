@@ -2,7 +2,7 @@
 title: The UI does no work per playback tick
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-18
 ---
 
 # 61. The UI does no work per playback tick
@@ -49,8 +49,10 @@ and none with Library underneath. The 500 ms was the playback controller's posit
   `ConnectivityManager` default-network callback) instead of a read that only refreshed on a redraw.
 - **Video draws into a `SurfaceView`** (`SURFACE_TYPE_SURFACE_VIEW`) in the player, the floating window and the Shorts
   reel, so the compositor shows frames without the app redrawing.
-- **Nothing animates unseen.** The equaliser steps at 8 fps only while playing and not covered by the full player or
-  the Shorts reel (`LocalAnimationsHidden`), and waits for a frame each step, so it stops with the app in the
+- **Nothing animates unseen.** The equaliser steps at 8 fps only while playing and not covered by the full player,
+  the Shorts reel or (since 2026-12-18, [ADR 251](0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md),
+  which also counts a yellow banner's 5 s only while uncovered) a page over the shell such as a channel opened from a row
+  (`LocalAnimationsHidden`), and waits for a frame each step, so it stops with the app in the
   background. Over the full player and the Shorts reel the busy bar is a still line rather than an animation: it still
   says "working" from every screen, as Dewi asked, without a redraw per frame.
 - **Idle means idle.** The controller's position ticker suspends while nothing plays (`PlayingSignal`) and wakes on

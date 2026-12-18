@@ -6,14 +6,22 @@ import androidx.compose.runtime.remember
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 const val WARNING_BANNER_VISIBLE_MS = 5_000L
 
 const val PADS_STATUS_BAR_SUFFIX = "-pads-status-bar"
 
 @JvmInline
-value class BannerIdentity(val name: String)
+value class BannerIdentity(val problems: Set<String>) {
+    val name: String get() = problems.sorted().joinToString("+")
+
+    fun brings(over: BannerIdentity): Boolean = !over.problems.containsAll(problems)
+}
 
 data class BannerContent(
     val identity: BannerIdentity,
@@ -22,9 +30,16 @@ data class BannerContent(
     val broken: Boolean = false,
 )
 
+enum class BannerCover(val label: String) {
+    NONE("no"),
+    SHELL("player-or-page"),
+    BACKGROUND("app-in-background"),
+}
+
 enum class BannerAppearance(val hides: Boolean) {
     FIRST(true),
     CHANGED(true),
+    FEWER(true),
     RESTARTED(true),
     STILL_HIDDEN(false),
     BROKEN(false),
@@ -36,31 +51,44 @@ class BannerVisibility(
     private val formatTime: (Long) -> String = Breadcrumbs::formatTime,
 ) {
     private val hidden = mutableStateMapOf<String, BannerIdentity>()
+    private val leaving = mutableStateMapOf<String, Boolean>()
     private val lastSeen = HashMap<String, BannerContent>()
     private val rewordings = HashMap<String, Int>()
 
-    fun isHidden(tag: String, content: BannerContent): Boolean = !content.broken && hidden[tag] == content.identity
+    fun isHidden(tag: String, content: BannerContent): Boolean {
+        val hid = hidden[tag] ?: return false
+        return !content.broken && !content.identity.brings(hid)
+    }
 
     fun isUp(tag: String, content: BannerContent?): Boolean = content != null && !isHidden(tag, content)
 
-    fun appeared(tag: String, content: BannerContent): BannerAppearance {
+    fun holdsTheTop(tag: String, content: BannerContent?): Boolean =
+        isUp(tag, content) || (content != null && leaving[tag] == true)
+
+    fun exitFinished(tag: String) {
+        leaving.remove(tag)
+    }
+
+    fun appeared(tag: String, content: BannerContent, cover: BannerCover = BannerCover.NONE): BannerAppearance {
         val before = lastSeen.put(tag, content)
-        val sameProblem = before.isSameProblemAs(content)
         val appearance = when {
             content.broken -> BannerAppearance.BROKEN
-            sameProblem && hidden[tag] == content.identity -> BannerAppearance.STILL_HIDDEN
-            sameProblem -> BannerAppearance.RESTARTED
+            isHidden(tag, content) -> BannerAppearance.STILL_HIDDEN
             before == null -> BannerAppearance.FIRST
+            before.broken -> BannerAppearance.CHANGED
+            before.identity == content.identity -> BannerAppearance.RESTARTED
+            !content.identity.brings(before.identity) -> BannerAppearance.FEWER
             else -> BannerAppearance.CHANGED
         }
         if (appearance != BannerAppearance.STILL_HIDDEN) {
             hidden.remove(tag)
+            leaving.remove(tag)
             rewordings.remove(tag)
         }
-        say(tag, content, reasonFor(appearance, before), stateFor(appearance, formatTime(clock())))
-        if (appearance != BannerAppearance.STILL_HIDDEN) {
-            Vitals.add(if (content.broken) "banner.brokenShown" else "banner.warningsShown")
-        }
+        val time = formatTime(clock())
+        val reason = reasonFor(appearance, before, content.identity, hidden[tag])
+        say(tag, content, reason, stateFor(appearance, time, cover), cover)
+        countAppearance(appearance)
         return appearance
     }
 
@@ -81,77 +109,137 @@ class BannerVisibility(
                     "hidden: reworded at $now, the same problem, stays hidden"
             else ->
                 "same problem, new wording while up (rewording $count): the text updates, its $SECONDS s go on" to
-                    "shown, reworded at $now, hides $SECONDS s after it appeared"
+                    "shown, reworded at $now, hides after $SECONDS s on screen"
         }
         keepState(tag, content, state)
         if (count == 1 || count % REWORDED_LOG_EVERY == 0) say(tag, content, reason, state)
     }
 
-    fun hideAfterTimeout(tag: String, content: BannerContent) {
+    fun hideAfterTimeout(tag: String, content: BannerContent, cover: BannerCover = BannerCover.NONE) {
         val now = lastSeen[tag]?.takeIf { it.isSameProblemAs(content) } ?: return
         if (content.broken) return
         hidden[tag] = content.identity
-        say(tag, now, "hidden after $SECONDS s", "hidden at ${formatTime(clock())} after $SECONDS s, still up")
+        leaving[tag] = true
+        val time = formatTime(clock())
+        val state = "hidden at $time after $SECONDS s on screen, still up"
+        say(tag, now, "hidden after $SECONDS s on screen", state, cover)
         Vitals.add("banner.warningsHiddenAfterTimeout")
     }
 
     fun gone(tag: String) {
         val content = lastSeen.remove(tag) ?: return
         rewordings.remove(tag)
+        leaving.remove(tag)
         val wasHidden = hidden.remove(tag) != null
         val how = if (wasHidden) "its problem ended, after it had hidden" else "its problem ended while it showed"
         say(tag, content, "gone: $how", "not up, ended at ${formatTime(clock())} ($how)")
     }
 
-    suspend fun watch(tag: String, content: BannerContent?) {
+    suspend fun watch(tag: String, content: BannerContent?, cover: StateFlow<BannerCover> = NEVER_COVERED) {
         if (content == null) {
             gone(tag)
             return
         }
-        if (appeared(tag, content).hides) {
-            delay(WARNING_BANNER_VISIBLE_MS)
-            hideAfterTimeout(tag, content)
+        if (appeared(tag, content, cover.value).hides) {
+            countDownOnScreen(tag, content, cover)
+            hideAfterTimeout(tag, content, cover.value)
         }
     }
 
-    private fun say(tag: String, content: BannerContent, reason: String, state: String) {
-        log(
-            "dewidebug banner $tag: $reason [identity=${content.identity.name} broken=${content.broken}] " +
-                "\"${content.title}\" " + content.lines.joinToString(" | "),
-        )
-        keepState(tag, content, state)
+    private suspend fun countDownOnScreen(tag: String, content: BannerContent, cover: StateFlow<BannerCover>) {
+        var left = WARNING_BANNER_VISIBLE_MS
+        var seen = cover.value == BannerCover.NONE
+        while (left > 0) {
+            if (cover.value != BannerCover.NONE) {
+                cover.first { it == BannerCover.NONE }
+                val time = formatTime(clock())
+                val (reason, state) = if (seen) {
+                    "countdown resumes: on screen again, $left ms of its $SECONDS s left" to
+                        "shown, on screen again since $time, hides in $left ms"
+                } else {
+                    "first on screen: its $SECONDS s start now" to "shown, first on screen at $time, hides in $left ms"
+                }
+                say(tag, lastSeen[tag] ?: content, reason, state, BannerCover.NONE)
+                seen = true
+            }
+            val started = clock()
+            val coveredBy = withTimeoutOrNull(left) { cover.first { it != BannerCover.NONE } } ?: return
+            left -= (clock() - started).coerceAtLeast(0)
+            if (left > 0) {
+                val time = formatTime(clock())
+                say(
+                    tag,
+                    lastSeen[tag] ?: content,
+                    "countdown paused: covered, $left ms of its $SECONDS s left",
+                    "shown but covered since $time, $left ms of its $SECONDS s left",
+                    coveredBy,
+                )
+            }
+        }
+    }
+
+    private fun say(tag: String, content: BannerContent, reason: String, state: String, cover: BannerCover? = null) {
+        val facts = facts(content, cover)
+        log("dewidebug banner $tag: $reason $facts \"${content.title}\" " + content.lines.joinToString(" | "))
+        Vitals.set("banner.$tag", "$state $facts \"${content.title}\"")
     }
 
     private fun keepState(tag: String, content: BannerContent, state: String) {
-        Vitals.set(
-            "banner.$tag",
-            "$state [identity=${content.identity.name} broken=${content.broken}] \"${content.title}\"",
-        )
+        Vitals.set("banner.$tag", "$state ${facts(content, null)} \"${content.title}\"")
     }
 
-    private fun reasonFor(appearance: BannerAppearance, before: BannerContent?): String = when (appearance) {
-        BannerAppearance.FIRST -> "shown: a warning, it hides after $SECONDS s"
-        BannerAppearance.CHANGED ->
-            "shown again: a different problem (was ${before?.identity?.name} broken=${before?.broken}), " +
-                "a warning, it hides after $SECONDS s"
-        BannerAppearance.RESTARTED ->
-            "shown again: the banners left the screen before it hid, so its $SECONDS s start again"
-        BannerAppearance.STILL_HIDDEN -> "kept hidden: the same problem already hid after $SECONDS s"
-        BannerAppearance.BROKEN -> "kept: broken, it stays up as long as the problem lasts"
-    }
+    private fun reasonFor(
+        appearance: BannerAppearance,
+        before: BannerContent?,
+        now: BannerIdentity,
+        hid: BannerIdentity?,
+    ): String =
+        when (appearance) {
+            BannerAppearance.FIRST -> "shown: a warning, it hides after $SECONDS s on screen"
+            BannerAppearance.CHANGED ->
+                "shown again: a new problem (was ${before?.identity?.name} broken=${before?.broken}), " +
+                    "a warning, it hides after $SECONDS s on screen"
+            BannerAppearance.FEWER ->
+                "shown: a problem went away while it showed (was ${before?.identity?.name}), " +
+                    "its $SECONDS s on screen start again"
+            BannerAppearance.RESTARTED ->
+                "shown again: the banners left the screen before it hid, so its $SECONDS s start again"
+            BannerAppearance.STILL_HIDDEN ->
+                if (now == hid) {
+                    "kept hidden: the same problems already hid after $SECONDS s"
+                } else {
+                    "kept hidden: no new problem (the set that hid was ${hid?.name})"
+                }
+            BannerAppearance.BROKEN -> "kept: broken, it stays up as long as the problem lasts"
+        }
 
-    private fun stateFor(appearance: BannerAppearance, time: String): String = when (appearance) {
-        BannerAppearance.STILL_HIDDEN -> "hidden: the same problem was seen again at $time and stays hidden"
-        BannerAppearance.BROKEN -> "up since $time, stays up while the problem lasts"
-        else -> "shown at $time, hides after $SECONDS s"
+    private fun stateFor(appearance: BannerAppearance, time: String, cover: BannerCover): String = when {
+        appearance == BannerAppearance.STILL_HIDDEN -> "hidden: seen again at $time with no new problem, stays hidden"
+        appearance == BannerAppearance.BROKEN -> "up since $time, stays up while the problem lasts"
+        cover != BannerCover.NONE ->
+            "shown at $time but covered: not yet seen, its $SECONDS s start when it is on screen"
+        else -> "shown at $time, hides after $SECONDS s on screen"
     }
 
     private companion object {
         const val LOG_TAG = "banner"
         const val SECONDS = WARNING_BANNER_VISIBLE_MS / 1000
         const val REWORDED_LOG_EVERY = 20
+        val NEVER_COVERED: StateFlow<BannerCover> = MutableStateFlow(BannerCover.NONE).asStateFlow()
     }
 }
+
+private fun countAppearance(appearance: BannerAppearance) {
+    when (appearance) {
+        BannerAppearance.BROKEN -> Vitals.add("banner.brokenShown")
+        BannerAppearance.RESTARTED -> Vitals.add("banner.warningsRestarted")
+        BannerAppearance.FIRST, BannerAppearance.CHANGED -> Vitals.add("banner.warningsShown")
+        BannerAppearance.STILL_HIDDEN, BannerAppearance.FEWER -> Unit
+    }
+}
+
+private fun facts(content: BannerContent, cover: BannerCover?): String =
+    "[problems=${content.identity.name} broken=${content.broken}" + (cover?.let { " covered=${it.label}" } ?: "") + "]"
 
 private fun BannerContent?.isSameProblemAs(other: BannerContent): Boolean =
     this != null && identity == other.identity && broken == other.broken
