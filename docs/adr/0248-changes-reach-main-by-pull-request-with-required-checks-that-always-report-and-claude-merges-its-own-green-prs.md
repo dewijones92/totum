@@ -2,7 +2,7 @@
 title: Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # 248. Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
@@ -119,3 +119,21 @@ is `docs/todos/` and reports come from the phone's diagnostics, not GitHub issue
   `--dry-run`.
 - `CODEOWNERS` asks Dewi to review every PR; no review is required, so it is a notification, not a gate.
 - Two links to renamed ADRs (75 and 108) were broken when the link check was written, and are fixed in the same change.
+
+## Amendment, 18 Dec 2026: CodeRabbit reviews every PR
+
+Dewi asked for a free AI reviewer on PRs (*"is there free github or sumin ai pr gate thing we can add to the repo???"*)
+and, after the options were laid out, chose CodeRabbit (*"add code rabbit then please, use sensible conig etc"*). It is
+free for public repos. The configuration is `.coderabbit.yaml` (Claude's call, checked against CodeRabbit's published
+schema):
+
+- **Not a required check.** It reviews and comments; it never blocks by status (`fail_commit_status: false`). Its
+  inline comments are review threads, and the ruleset requires threads resolved, so a comment it leaves must be
+  answered or resolved before the PR merges: that is the gate, and it is the same one a person's comment gets.
+- `chill` profile, British English, no poem or sequence diagrams; drafts reviewed too, because PRs here open as drafts.
+- Renovate's `chore(deps)` and `fix(deps)` PRs are skipped (ADR 41 automerges them on green checks).
+- It reads `CLAUDE.md` and `AGENTS.md` (both apps) as its guidelines, with per-path notes for Kotlin, tests, ADRs,
+  docs, `server/` and workflows. It is told never to ask for code comments, which the repo forbids.
+- Its detekt, markdownlint and LanguageTool runs are off (CI runs detekt with the repo's own config; the other two
+  would comment on prose style); shellcheck, actionlint, gitleaks, ruff and yamllint are on.
+- Installing the CodeRabbit GitHub app on this repo is Dewi's step: the file does nothing until the app is installed.

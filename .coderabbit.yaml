@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-GB
+tone_instructions: "Be brief and concrete. Flag real bugs, regressions, missing tests, and docs or ADRs that no longer match the code. Skip style the linters and detekt already check. Never suggest adding code comments: the repo forbids new ones."
+early_access: false
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  fail_commit_status: false
+  auto_review:
+    enabled: true
+    drafts: true
+    ignore_title_keywords:
+      - "chore(deps)"
+      - "fix(deps)"
+  path_filters:
+    - "!gradle/wrapper/**"
+    - "!app/src/main/jniLibs/**"
+    - "!**/pnpm-lock.yaml"
+    - "!config/cpd/baseline.txt"
+  path_instructions:
+    - path: "**/*.kt"
+      instructions: >-
+        Read CLAUDE.md's Quality bar and the seams list first. Flag a second copy of logic that already exists
+        (one seam per capability, both pillars), a pillar-specific split, a decision a user would notice that is not
+        logged with its reason, a dewidebug line that fires per playback tick, TextOverflow.Ellipsis or an
+        unexplained maxLines, a state string without a leading emoji, and any YouTube call that bypasses the
+        Politeness gate. Do not ask for new code comments or for dewidebug lines to be removed.
+    - path: "**/*Test.kt"
+      instructions: >-
+        Check the test would fail if the behaviour broke: asserting on the real outcome, not on a stand-in that
+        always passes; no sleeps standing in for a condition; no live network unless the class is on the live list.
+    - path: "docs/adr/**"
+      instructions: >-
+        ADRs are CRUD'd, never deleted: a reversed decision keeps its text and is marked superseded by the new ADR.
+        Check the ADR matches the code in the same PR, and that docs/decisions.md and docs/adr/_index.md have rows.
+    - path: "docs/**"
+      instructions: >-
+        Living docs: flag a status, number or file name that the code in this PR contradicts, and a missing
+        updated: bump. Do not comment on prose style.
+    - path: "server/**"
+      instructions: >-
+        This runs on a home Raspberry Pi in a public repo. Flag anything secret or personal (tokens, hostnames,
+        addresses, names), a deploy that could interrupt playback, and anything that would fail without sudo.
+    - path: ".github/workflows/**"
+      instructions: >-
+        The three required checks are matched by job name; flag a renamed job. Main pushes cancel in-flight main
+        runs. Flag a secret reachable from a pull_request run from a fork.
+  tools:
+    detekt:
+      enabled: false
+    languagetool:
+      enabled: false
+    markdownlint:
+      enabled: false
+    shellcheck:
+      enabled: true
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    ruff:
+      enabled: true
+    yamllint:
+      enabled: true
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - "aerarium/CLAUDE.md"
+      - "aerarium/AGENTS.md"
+  learnings:
+    scope: local
