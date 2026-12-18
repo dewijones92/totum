@@ -103,10 +103,13 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
 - waits until no target is playing or starting (`127.0.0.1:8772/targets`) and nothing was served in the last 10 minutes
   (`docker logs`; the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not
   counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
-  cannot read the targets or the logs at all, that is not "busy": it stops at once (exit 7);
+  cannot read the targets or the logs at all (an HTTP error, or JSON with no list of `targets`), that is not "busy": it stops
+  at once (exit 7);
 - on the timer's route only, reads `/health` again after the wait and before the pull: if the Pi is no longer older than the
   release (a newer one was deployed by hand while it waited), it deploys nothing, leaves the clone as it was and says so;
-- runs `git pull` (exit 9 if it fails) and `docker compose up -d --build` (exit 8 if it fails, whatever compose said).
+- runs `git pull` (exit 9 if it fails) and `docker compose up -d --build` (exit 8 if it fails, whatever compose said);
+- then polls `/health` every 10 seconds for up to 5 minutes (`TOTUM_HEALTHY_POLL_SECONDS`, `TOTUM_HEALTHY_MINUTES`) until the
+  container reports the release it was built on; if it never does, it exits 11, "deployed but not healthy".
 
 Only `totum-fetch` is updated; the other services above are still deployed by hand. Install it once:
 
@@ -118,13 +121,20 @@ journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
 
-The unit fails at once (exit 4, or the deploy's 4, 7, 8 or 1) for what needs a person: a release that is not a release
+The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: a release that is not a release
 number, `/health` answering something that is not JSON or a 404, GitHub answering a 403 or 404, no `curl`, Latest not saying
 prerelease false and draft false, a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
-(sudo wanting a password, say), or a failed build. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
-5xx; `/health` unreachable during a rebuild or a boot; a failed fetch or pull; the Pi staying busy; another deploy holding the
-lock) exits 0, **unless the last successful check (up to date, the Pi ahead, or deployed) is 6 hours old or more**: then it
-exits 10 and the unit shows `failed`. The time of that check is one line in `/home/pi/code/totum/.git/totum-update-last-ok`.
+(sudo wanting a password, say), a failed build, or a build that never reported its release on `/health` (11). It also fails at
+once (exit 13) when it cannot write its own records. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
+5xx from GitHub; GitHub answering something that is not JSON; a failed fetch or pull; another deploy holding the lock) exits 0,
+**unless the last successful check (up to date, the Pi ahead, deployed, or the Pi busy, since it answered) is 6 hours old or
+more**: then it exits 10 and the unit shows `failed`. The time of that check is one line in
+`/home/pi/code/totum/.git/totum-update-last-ok`. A failed fetch or pull passes because that suits a network blip; a pull that
+keeps failing for another reason (permissions on the clone, a full disk, auth, a rewritten `origin/main`) shows only through
+that 6-hour rule, so read the pull's own words in the journal. **`/health` unreachable has a shorter grace**: it passes for 30
+minutes from when it was first seen down (`TOTUM_HEALTH_GRACE_MINUTES`; the time is in
+`/home/pi/code/totum/.git/totum-update-health-down`, cleared by any answer), then the run exits 12, so a `totum-fetch` left down
+shows within about half an hour. A record dated in the future, or not a time at all, is said and reset to now.
 To let a deploy by hand win over one the timer started that is still waiting, `sudo systemctl stop totum-update.service`
 first.
 

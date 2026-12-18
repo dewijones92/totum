@@ -19,10 +19,14 @@ set -f
 # tracked files and nothing unpushed. TOTUM_ONLY_IF_PI_OLDER=1 (the timer's route sets it) reads the Pi's release
 # again after the wait and before the pull, and deploys nothing unless the Pi is still older.
 #
-# Exit 0 deployed (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad argument, 3 still busy at the
-# limit, 4 the clone is not on main, has changes or is ahead of origin/main, 5 the Pi is no longer older, 6 the
-# Pi's release could not be read before the pull, 7 the targets or the container's logs could not be read,
-# 8 docker compose failed, 9 git could not fetch or pull, 75 another deploy holds the lock.
+# After docker compose it polls /health every TOTUM_HEALTHY_POLL_SECONDS (10) for up to TOTUM_HEALTHY_MINUTES (5)
+# until the container reports the release it was built on; a /targets answer without a list of targets is unreadable.
+#
+# Exit 0 deployed and answering on the release (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad
+# argument, 3 still busy at the limit, 4 the clone is not on main, has changes or is ahead of origin/main, 5 the Pi
+# is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or the container's logs
+# could not be read, 8 docker compose failed, 9 git could not fetch or pull, 11 deployed but not healthy (rebuilt,
+# but /health did not report the release in time), 75 another deploy holds the lock.
 
 tag=deploy-when-idle
 here=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +40,8 @@ container=${TOTUM_CONTAINER:-totum-fetch}
 quiet_minutes=${TOTUM_QUIET_MINUTES:-10}
 poll_seconds=${TOTUM_POLL_SECONDS:-60}
 max_wait_minutes=${TOTUM_MAX_WAIT_MINUTES:-180}
+healthy_minutes=${TOTUM_HEALTHY_MINUTES:-5}
+healthy_poll_seconds=${TOTUM_HEALTHY_POLL_SECONDS:-10}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
 not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
@@ -79,9 +85,16 @@ quiet_reason() {
         unreadable_now="cannot read $targets_url ($(one_line "$answer" 120)), so it is not known whether anything is playing"
         return
     fi
-    names=$(printf '%s' "$answer" | $python_cmd -c 'import json,sys; d=json.load(sys.stdin); print(", ".join(str(t.get("target",{}).get("label") or t.get("target",{}).get("id")) for t in d.get("targets",[]) if t.get("playing") or t.get("starting")))' 2>/dev/null 9>&-)
+    names=$(printf '%s' "$answer" | $python_cmd -c '
+import json, sys
+d = json.load(sys.stdin)
+targets = d.get("targets") if isinstance(d, dict) else None
+if not isinstance(targets, list):
+    sys.exit(3)
+print(", ".join(str(t.get("target", {}).get("label") or t.get("target", {}).get("id")) for t in targets if t.get("playing") or t.get("starting")))
+' 2>/dev/null 9>&-)
     if [ $? -ne 0 ]; then
-        unreadable_now="the answer from $targets_url was not readable ($(one_line "$answer" 80)), so it is not known whether anything is playing"
+        unreadable_now="the answer from $targets_url was not readable JSON with a list of targets ($(one_line "$answer" 80)), so it is not known whether anything is playing"
         return
     fi
     if [ -n "$names" ]; then
@@ -117,7 +130,7 @@ clone_ready() {
     if [ "$branch" = main ] && [ "$status_exit" -eq 0 ] && [ -z "$changed" ]; then
         fetched=$($git_cmd fetch -q origin main 2>&1 9>&-)
         if [ $? -ne 0 ]; then
-            say "git fetch of origin main failed ($(one_line "$fetched" 160)); nothing was deployed, a network fault passes"
+            say "git fetch of origin main failed ($(one_line "$fetched" 160)); nothing was deployed. The timer treats this as passing, which suits a network blip; a fault that lasts (permissions, a full disk, auth, a rewritten origin/main) shows as a failed unit after 6 hours"
             exit 9
         fi
         ahead=$($git_cmd rev-list --count origin/main..HEAD 2>&1 9>&-)
@@ -213,7 +226,7 @@ say "deploying $version: git pull, then docker compose up -d --build in $dir"
 clone_ready
 pulled=$($git_cmd pull --ff-only -q origin main 2>&1 9>&-)
 if [ $? -ne 0 ]; then
-    say "git pull failed ($(one_line "$pulled" 160)); nothing was rebuilt, a network fault passes"
+    say "git pull failed ($(one_line "$pulled" 160)); nothing was rebuilt. The timer treats this as passing, which suits a network blip; a fault that lasts (permissions, a full disk, auth, a rewritten origin/main) shows as a failed unit after 6 hours"
     exit 9
 fi
 quiet_reason
@@ -228,4 +241,26 @@ if [ "$status" -ne 0 ]; then
     say "docker compose exited $status (this script exits 8 for it); the container may be down, check: docker logs $container"
     exit 8
 fi
-say "done: $container is rebuilt on $version; look for 'listening on' in: docker logs $container"
+say "$container is rebuilt on $version; waiting up to $healthy_minutes min for $health_url to report it"
+healthy_waited=0
+while :; do
+    seen=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-)
+    if [ $? -eq 0 ]; then
+        running=$(printf '%s' "$seen" | release_json version)
+        seen_said="reports '$(one_line "$running" 40)'"
+    else
+        running=
+        seen_said="cannot be read ($(one_line "$seen" 120))"
+    fi
+    if [ -n "$running" ] && [ "$running" = "$version" ]; then
+        say "done: $container answers on $health_url with $version after ${healthy_waited}s"
+        exit 0
+    fi
+    if [ $((healthy_waited + healthy_poll_seconds)) -gt $((healthy_minutes * 60)) ]; then
+        say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; this does not pass by itself, look at: docker logs $container"
+        exit 11
+    fi
+    say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${healthy_poll_seconds}s"
+    $sleep_cmd "$healthy_poll_seconds" 9>&-
+    healthy_waited=$((healthy_waited + healthy_poll_seconds))
+done

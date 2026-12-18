@@ -57,18 +57,36 @@ class DeployWhenIdleTest(unittest.TestCase):
         return (
             self.fd_note("curl")
             + 'case "$*" in *health*) kind=health ;; *) kind=targets ;; esac\n'
-            + f'echo "curl $kind" >> "{self.calls}"\n'
+            + 'fail_on_http=\n'
+            + 'for a in "$@"; do case $a in -f*) fail_on_http=1 ;; esac; done\n'
+            + f'if [ "$kind" = health ] && [ -f "{self.dir}/composed" ]; then\n'
+            + f'  echo "curl health-built" >> "{self.calls}"\n'
+            + self.counter("curl-built")
+            + f'  f="{self.answers}/built.$n"\n'
+            + '  [ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/built.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
+            + "else\n"
+            + f'  echo "curl $kind" >> "{self.calls}"\n'
             + self.counter("curl-$kind")
-            + f'f="{self.answers}/$kind.$n"\n'
-            + '[ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/$kind.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
-            + 'if [ "$kind" = health ] && [ -n "${FAKE_HEALTH_SWITCH_AT:-}" ]; then\n'
-            + f'  polls=$(cat "{self.dir}/curl-targets.n" 2>/dev/null || echo 0)\n'
-            + f'  if [ "$polls" -ge "$FAKE_HEALTH_SWITCH_AT" ]; then f="{self.answers}/health.after"; '
+            + f'  f="{self.answers}/$kind.$n"\n'
+            + '  [ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/$kind.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
+            + '  if [ "$kind" = health ] && [ -n "${FAKE_HEALTH_SWITCH_AT:-}" ]; then\n'
+            + f'    polls=$(cat "{self.dir}/curl-targets.n" 2>/dev/null || echo 0)\n'
+            + f'    if [ "$polls" -ge "$FAKE_HEALTH_SWITCH_AT" ]; then f="{self.answers}/health.after"; '
             + f'else f="{self.answers}/health.before"; fi\n'
+            + "  fi\n"
             + "fi\n"
             + 'if [ -z "$f" ]; then echo "curl: (7) Failed to connect" >&2; exit 7; fi\n'
-            + 'cat "$f"\n'
-            + '[ "$(cat "$f")" = "FAIL" ] && exit 7\n'
+            + 'first=$(head -n 1 "$f")\n'
+            + 'case "$first" in\n'
+            + '  "STATUS "*) status=${first#STATUS }; body=$(sed 1d "$f") ;;\n'
+            + '  *) status=200; body=$(cat "$f") ;;\n'
+            + "esac\n"
+            + 'if [ "$body" = FAIL ]; then echo "curl: (7) Failed to connect" >&2; exit 7; fi\n'
+            + 'case "$status" in 2??) printf "%s" "$body"; exit 0 ;; esac\n'
+            + 'if [ -n "$fail_on_http" ]; then\n'
+            + '  echo "curl: (22) The requested URL returned error: $status" >&2; exit 22\n'
+            + "fi\n"
+            + 'printf "%s" "$body"\n'
             + "exit 0\n"
         )
 
@@ -88,6 +106,9 @@ class DeployWhenIdleTest(unittest.TestCase):
             + "  exit 0\n"
             + "fi\n"
             + f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
+            + f': > "{self.dir}/composed"\n'
+            + f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
+            + f'printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/built.0"\n'
             + "exit ${FAKE_COMPOSE_EXIT:-0}\n"
         )
 
@@ -132,7 +153,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
-        done = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True)
+        done = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return done, calls
 
@@ -155,6 +176,8 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("git pull --ff-only -q origin main", calls)
         self.assertIn("docker compose up -d --build", calls)
         self.assertNotIn("sleep 60", calls)
+        self.assertLess(calls.index("TOTUM_VERSION=0.1.912"), calls.index("curl health-built"))
+        self.assertIn("done: totum-fetch answers on http://127.0.0.1:8772/health with 0.1.912 after 0s", done.stdout)
 
     def test_waits_while_a_target_is_playing_then_deploys(self):
         self.sequence("targets", [PLAYING, STARTING, IDLE])
@@ -386,7 +409,8 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(self.deployed(calls))
-        for child in ("curl health", "curl targets", "sleep 60", "python", "docker compose up -d --build", PULL):
+        children = ("curl health", "curl targets", "curl health-built", "sleep 60", "python", PULL)
+        for child in (*children, "docker compose up -d --build"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
 
@@ -534,6 +558,113 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(2, calls.count("sleep 60"))
         self.assertIn("the Pi now runs 0.1.1135, newer than 0.1.1130", done.stdout)
         self.assertFalse(self.deployed(calls))
+
+    def test_busy_again_after_the_pull_pulls_but_does_not_rebuild(self):
+        self.sequence("targets", [IDLE, PLAYING])
+        self.sequence("logs", [""])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(3, done.returncode, done.stdout + done.stderr)
+        self.assertIn(PULL, calls)
+        self.assertIn("busy again after the pull (playing or starting on: LG TV); not rebuilding", done.stdout)
+        self.assertFalse(self.deployed(calls))
+
+    def test_targets_unreadable_after_the_pull_pulls_but_does_not_rebuild(self):
+        self.sequence("targets", [IDLE, "FAIL"])
+        self.sequence("logs", [""])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(7, done.returncode, done.stdout + done.stderr)
+        self.assertIn(PULL, calls)
+        self.assertIn("This is not the same as busy", done.stdout)
+        self.assertFalse(self.deployed(calls))
+
+    def test_targets_answering_an_http_error_with_a_json_body_is_unreadable_not_quiet(self):
+        self.sequence("targets", ['STATUS 500\n{"targets":[]}'])
+        self.sequence("logs", [""])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(7, done.returncode, done.stdout + done.stderr)
+        self.assertIn("The requested URL returned error: 500", done.stdout)
+        self.assertNotIn(PULL, calls)
+        self.assertFalse(self.deployed(calls))
+
+    def test_targets_answering_json_with_no_list_of_targets_is_unreadable_not_quiet(self):
+        for answer in ("{}", '{"ok":true}', '{"targets":null}', '{"targets":"none"}', "[]"):
+            with self.subTest(answer=answer):
+                self.setUp()
+                self.sequence("targets", [answer])
+                self.sequence("logs", [""])
+
+                done, calls = self.run_script("0.1.912")
+
+                self.assertEqual(7, done.returncode, done.stdout + done.stderr)
+                self.assertIn("was not readable JSON with a list of targets", done.stdout)
+                self.assertFalse(self.deployed(calls))
+
+    def test_an_empty_list_of_targets_is_quiet(self):
+        self.sequence("targets", ['{"targets":[]}'])
+        self.sequence("logs", [""])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertTrue(self.deployed(calls))
+
+    def test_the_pis_release_answered_with_an_http_error_is_unreadable_before_the_pull(self):
+        self.quiet()
+        self.sequence("health", ['STATUS 500\n' + health("0.1.1076")])
+
+        done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1")
+
+        self.assertEqual(6, done.returncode, done.stdout + done.stderr)
+        self.assertIn("The requested URL returned error: 500", done.stdout)
+        self.assertNotIn(PULL, calls)
+        self.assertFalse(self.deployed(calls))
+
+    def test_a_rebuilt_container_that_never_answers_is_deployed_but_not_healthy(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertTrue(self.deployed(calls))
+        self.assertEqual(7, calls.count("curl health-built"))
+        self.assertEqual(6, calls.count("sleep 10"))
+        self.assertIn("deployed but not healthy: totum-fetch was rebuilt on 0.1.912, but after 60s", done.stdout)
+        self.assertIn("cannot be read (curl: (7) Failed to connect)", done.stdout)
+
+    def test_a_rebuilt_container_reporting_another_release_is_deployed_but_not_healthy(self):
+        self.quiet()
+        self.sequence("built", [health("0.1.911")])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("reports '0.1.911'", done.stdout)
+
+    def test_a_rebuilt_container_answering_an_http_error_is_not_healthy_whatever_its_body_says(self):
+        self.quiet()
+        self.sequence("built", ["STATUS 500\n" + health("0.1.912")])
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("The requested URL returned error: 500", done.stdout)
+
+    def test_a_rebuilt_container_that_starts_slowly_is_waited_for(self):
+        self.quiet()
+        self.sequence("built", ["FAIL", "FAIL", health("0.1.912")])
+
+        done, calls = self.run_script("0.1.912")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(2, calls.count("sleep 10"))
+        self.assertIn("with 0.1.912 after 20s", done.stdout)
 
 
 if __name__ == "__main__":

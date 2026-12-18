@@ -13,17 +13,24 @@ set -f
 # On the Pi, fetch.env is root-only, so give docker through sudo and keep the release in its environment:
 #   TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/update-to-latest.sh
 #
-# A successful check (up to date, the Pi ahead, deployed, or the Pi no longer older at the pull) writes the time
-# to the clone's .git/totum-update-last-ok (TOTUM_UPDATE_STATE). A passing fault exits 0 only while that time is
-# less than 6 hours old (TOTUM_STALE_HOURS); after that it exits 10, so the unit shows failed.
+# A successful check (up to date, the Pi ahead, deployed, the Pi no longer older at the pull, or the Pi busy: it
+# answered and is in use) writes the time to the clone's .git/totum-update-last-ok (TOTUM_UPDATE_STATE). A passing
+# fault exits 0 only while that time is less than 6 hours old (TOTUM_STALE_HOURS); after that it exits 10, so the
+# unit shows failed. /health on the Pi unreachable passes only for 30 minutes (TOTUM_HEALTH_GRACE_MINUTES) from
+# when it was first seen down, kept in totum-update-health-down beside that record (TOTUM_HEALTH_DOWN_STATE) and
+# cleared by any answer from /health. A record dated in the future, too large or with a leading zero is reset to
+# now and said; a record that cannot be written fails the run.
 #
 # Exit 0: a successful check, or a passing fault within 6 hours of the last one. Passing faults: curl could not
 # resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub answering something not
-# JSON, and from deploy-when-idle.sh still busy (3), the Pi's release unreadable before the pull (6), a failed
-# fetch or pull (9) and another deploy holding the lock (75).
+# JSON, /health unreachable within its grace, and from deploy-when-idle.sh the Pi's release unreadable before the
+# pull (6), a failed fetch or pull (9) and another deploy holding the lock (75).
 # Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...), /health not JSON, a release
 # that is not a release number, Latest not saying prerelease false and draft false.
 # Exit 10: passing faults for more than 6 hours with no successful check.
+# Exit 11: deploy-when-idle.sh rebuilt the release but /health did not report it in time (deployed but not healthy).
+# Exit 12: /health unreachable for longer than its grace.
+# Exit 13: a record could not be written or cleared.
 # Any other exit is deploy-when-idle.sh's own, passed on (4 the clone, 7 cannot read the targets or the logs,
 # 8 docker compose failed, 1 a step failed).
 
@@ -37,6 +44,8 @@ latest_url=${TOTUM_LATEST_URL:-https://api.github.com/repos/dewijones92/totum/re
 user_agent=${TOTUM_USER_AGENT:-totum-pi-updater}
 state_file=${TOTUM_UPDATE_STATE:-$(clone_git_dir)/totum-update-last-ok}
 stale_hours=${TOTUM_STALE_HOURS:-6}
+down_file=${TOTUM_HEALTH_DOWN_STATE:-$(dirname "$state_file")/totum-update-health-down}
+grace_minutes=${TOTUM_HEALTH_GRACE_MINUTES:-30}
 curl_cmd=${TOTUM_CURL:-curl}
 python_cmd=${TOTUM_PYTHON:-python3}
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
@@ -77,31 +86,82 @@ http_get() {
     esac
 }
 
-write_state() {
-    if printf '%s\n' "$(date +%s)" >"$state_file.$$" 2>/dev/null && mv -f "$state_file.$$" "$state_file" 2>/dev/null; then
+write_record() {
+    if printf '%s\n' "$(date +%s)" >"$1.$$" 2>/dev/null && mv -f "$1.$$" "$1" 2>/dev/null; then
         return 0
     fi
-    say "could not write $state_file, so the time of this check is not recorded"
-    return 1
+    say "could not write $1; failing, because without that record a fault that lasts would pass for ever"
+    exit 13
+}
+
+record_age() {
+    rec_now=$(date +%s)
+    rec=$(cat "$1" 2>/dev/null)
+    rec_age=0
+    case $rec in
+        '' | *[!0-9]*)
+            rec_state=none
+            return
+            ;;
+    esac
+    case $rec in
+        0?* | ?????????????*)
+            say "$1 holds '$(one_line "$rec" 30)', which is not a time this script can read (a leading zero, or too large); resetting it to now"
+            write_record "$1"
+            rec_state=reset
+            return
+            ;;
+    esac
+    if [ "$rec" -gt "$rec_now" ]; then
+        say "$1 says $rec, $((rec - rec_now)) s in the future (a clock that jumped back?); it cannot be trusted, resetting it to now"
+        write_record "$1"
+        rec_state=reset
+        return
+    fi
+    rec_age=$((rec_now - rec))
+    rec_state=ok
 }
 
 checked_ok() {
-    write_state && say "recorded a successful check in $state_file"
+    write_record "$state_file"
+    say "recorded a successful check in $state_file"
     exit 0
+}
+
+health_answered() {
+    if [ -e "$down_file" ]; then
+        if ! rm -f "$down_file" 2>/dev/null; then
+            say "could not clear $down_file after $health_url answered; failing, because a stale record would cut the next outage's grace short"
+            exit 13
+        fi
+        say "$health_url answers again; cleared $down_file"
+    fi
+}
+
+health_down() {
+    say "$1"
+    record_age "$down_file"
+    if [ "$rec_state" = none ]; then
+        write_record "$down_file"
+        say "first seen down now: recorded in $down_file; this passes for up to $grace_minutes min from now"
+    fi
+    down_minutes=$((rec_age / 60))
+    if [ "$down_minutes" -ge "$grace_minutes" ]; then
+        say "$health_url has been unreachable for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is not answering, which does not pass by itself; look at: docker logs totum-fetch. Nothing was deployed."
+        exit 12
+    fi
+    passing_fault "$health_url unreachable for $down_minutes min of the $grace_minutes min allowed (totum-fetch starting or rebuilding?), so the Pi's release is not known; nothing was deployed"
 }
 
 passing_fault() {
     say "$1"
-    now=$(date +%s)
-    last=$(cat "$state_file" 2>/dev/null)
-    case $last in
-        '' | *[!0-9]*)
-            say "no record of a successful check in $state_file; starting the ${stale_hours}-hour clock now"
-            write_state
-            exit 0
-            ;;
-    esac
-    minutes=$(((now - last) / 60))
+    record_age "$state_file"
+    if [ "$rec_state" = none ]; then
+        say "no record of a successful check in $state_file; starting the ${stale_hours}-hour clock now"
+        write_record "$state_file"
+        exit 0
+    fi
+    minutes=$((rec_age / 60))
     if [ "$minutes" -ge $((stale_hours * 60)) ]; then
         say "no successful check for $((minutes / 60)) h $((minutes % 60)) min (limit $stale_hours h, record in $state_file), only passing faults; failing so the unit shows it"
         exit 10
@@ -110,13 +170,16 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h"
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min"
 
 http_get "$health_url" 10
 health=$got_body
 case $got_kind in
+    ok)
+        health_answered
+        ;;
     passing)
-        passing_fault "cannot read $health_url ($got_said), so the Pi's release is not known (totum-fetch starting or rebuilding?); nothing was deployed"
+        health_down "cannot read $health_url ($got_said)"
         ;;
     person)
         say "cannot read $health_url ($got_said, $(one_line "$health" 80)); this does not pass by itself, look at what answers on that port. Nothing was deployed."
@@ -187,16 +250,21 @@ case $status in
         checked_ok
         ;;
     3)
-        passing_fault "deploy-when-idle gave up because the Pi stayed busy; it is still on $pi_release, and the next run tries $latest again"
+        say "busy, counted as a good check: the Pi answered and is in use, so deploy-when-idle left it on $pi_release; the next run tries $latest again"
+        checked_ok
         ;;
     6)
         passing_fault "deploy-when-idle could not read the Pi's release before the pull; nothing was deployed"
         ;;
     9)
-        passing_fault "deploy-when-idle could not fetch or pull from GitHub; nothing was rebuilt"
+        passing_fault "deploy-when-idle could not fetch or pull (a network blip passes; a fault that lasts, such as permissions, a full disk, auth or a rewritten origin/main, fails the unit after ${stale_hours} h); nothing was rebuilt"
         ;;
     75)
         passing_fault "another deploy holds the deploy lock (one by hand, or an earlier run still waiting); leaving it to finish"
+        ;;
+    11)
+        say "deploy-when-idle rebuilt $latest but the container did not report it on $health_url in time (deployed but not healthy); this does not pass by itself, look at: docker logs totum-fetch"
+        exit 11
         ;;
     *)
         say "deploy-when-idle exited $status, so $latest may not be running; read its lines above"
