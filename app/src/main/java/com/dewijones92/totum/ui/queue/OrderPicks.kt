@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.queue
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import kotlin.math.abs
 
 @Stable
 class OrderPicks internal constructor(val queueName: String, private val state: MutableState<List<String>?>) {
@@ -61,6 +63,32 @@ class OrderPicks internal constructor(val queueName: String, private val state: 
             "numbered ${before.size + 1}"
         }
         Diag.log("queue", "dewidebug put in order on $queueName: $id $what [numbered=${state.value?.size}]")
+    }
+
+    fun choices(id: String): IntRange = 1..(if (numberOf(id) != null) ids.size else ids.size + 1)
+
+    fun place(id: String, number: Int) {
+        val said = "dewidebug put in order on $queueName: $id"
+        if (!active) {
+            Diag.log("queue", "$said asked for number $number while not numbering, ignored")
+            return
+        }
+        val before = ids
+        val from = numberOf(id)
+        val allowed = choices(id)
+        val to = number.coerceIn(allowed)
+        if (to != number) {
+            val range = "${allowed.first}..${allowed.last}"
+            Diag.log("queue", "$said asked for number $number, outside $range, so it takes $to")
+        }
+        if (from == to) {
+            Diag.log("queue", "$said is already number $to, nothing moved [numbered=${before.size}]")
+            return
+        }
+        state.value = (before - id).toMutableList().apply { add(to - 1, id) }
+        val moved = if (from == null) before.size - to + 1 else abs(from - to)
+        val had = from?.let { "number $it" } ?: "no number"
+        Diag.log("queue", "$said chose number $to (had $had), $moved other row(s) moved [numbered=${ids.size}]")
     }
 
     fun clear() {
@@ -156,18 +184,22 @@ internal fun PutInOrderBar(picks: OrderPicks, onDone: () -> Unit, modifier: Modi
 
 @Composable
 internal fun BoxScope.OrderBadge(number: Int) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .align(Alignment.Center)
-            .size(ORDER_BADGE_SIZE)
-            .background(MaterialTheme.colorScheme.primary, CircleShape)
-            .testTag(orderBadgeTag(number)),
-    ) {
+    OrderNumberCircle(number, filled = true, Modifier.align(Alignment.Center).testTag(orderBadgeTag(number)))
+}
+
+@Composable
+internal fun OrderNumberCircle(number: Int, filled: Boolean, modifier: Modifier = Modifier) {
+    val colours = MaterialTheme.colorScheme
+    val circle = if (filled) {
+        Modifier.background(colours.primary, CircleShape)
+    } else {
+        Modifier.background(colours.surface, CircleShape).border(ORDER_RING, colours.primary, CircleShape)
+    }
+    Box(contentAlignment = Alignment.Center, modifier = modifier.size(ORDER_BADGE_SIZE).then(circle)) {
         Text(
             number.toString(),
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = if (filled) colours.onPrimary else colours.primary,
         )
     }
 }
@@ -182,3 +214,4 @@ const val PUT_IN_ORDER_CLEAR_TAG = "queue-put-in-order-clear"
 const val PUT_IN_ORDER_CANCEL_TAG = "queue-put-in-order-cancel"
 private const val SAVED_ACTIVE = "numbering"
 private val ORDER_BADGE_SIZE = 44.dp
+private val ORDER_RING = 2.dp

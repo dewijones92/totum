@@ -119,12 +119,19 @@ data class BulkAction(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Modifier.selectableClicks(id: String, enabled: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier {
+fun Modifier.selectableClicks(
+    id: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    onLongClickLabel: String? = null,
+): Modifier {
     val selection = LocalRowSelection.current
     val selecting = selection?.active == true
     val heldElsewhere = LocalLongPressHeldElsewhere.current
     return combinedClickable(
         enabled = selection != null || enabled,
+        onLongClickLabel = onLongClickLabel.takeIf { selection == null },
         onClick = { if (selecting) selection?.toggle(id) else if (enabled) onClick() },
         onLongClick = if (selection != null) {
             {

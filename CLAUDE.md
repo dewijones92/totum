@@ -10,7 +10,7 @@
 > `aerarium/docs/adr/`, never the root `docs/adr/`. Neither app's CI builds, releases or blocks the other
 > ([Aerarium ADR 0001](aerarium/docs/adr/0001-a-second-app-in-the-totum-repo.md)).
 
-**Read this whole file before you work: about 410 lines, never `head` it.** It holds every rule. The detail that used to
+**Read this whole file before you work: about 450 lines, never `head` it.** It holds every rule. The detail that used to
 sit here (the Decisions table, recipes, incident histories) is in `docs/`, and "Read before you…" below says which doc is
 required reading for which job.
 
@@ -255,9 +255,10 @@ Totum only:
   a new Pi path to YouTube takes it as a parameter rather than building its own client or engine.
 - **Repo, signing, releases.** Remote `github.com/dewijones92/totum` (public); the laptop's clone and the Pi's are both
   `~/code/totum`; default branch `main`, which changes reach **only by pull request** (ADR 248: the ruleset in
-  `.github/rulesets/main.json`, required checks `Quality gates + build`, `pr-quality` and Aerarium's
-  `Gate (privacy, lint, types, unit, e2e)`, each skipped and so passing on a PR that does not touch its app; no approval
-  needed, no force push), and CI must stay green (CI runs: hard stop 3). Every push to
+  `.github/rulesets/main.json`, four required checks: `Quality gates + build`, `pr-quality` and Aerarium's
+  `Gate (privacy, lint, types, unit, e2e)`, each skipped and so passing on a PR that does not touch its app, and
+  `AI review`, the commit status saying CodeRabbit reviewed the head commit; no approval needed, no force push), and CI
+  must stay green (CI runs: hard stop 3). Every push to
   main publishes a signed APK to its **own** release, tagged `v0.1.<run number>` to match `versionName`, as a
   **prerelease** (canary: the Pixel 4a's Obtainium takes prereleases); the `promote` job makes it the repo's "Latest
   release" (stable: the Pixel 7's Obtainium, prereleases off) only when every job in its run, the emulator tests
@@ -341,11 +342,13 @@ and looking at a changed screen.
 
 **Every change goes by pull request** (ADR 248). A branch per feature (`fix/…`, `feat/…`, `chore/…`), a PR whose title
 is a Conventional Commit (it becomes the merge commit's subject and a release-notes line) and whose description fills
-the template; watch the PR's checks (`gh pr checks --watch`) and merge your own PR when the required checks are green,
-no approval needed: `gh pr merge --merge --delete-branch` by default, which keeps a builder's small commits for
-`git bisect`, or `--squash` when the commits are noise. Resolve every review thread first. Then watch main's CI on the
-merge and the release, as before, and keep merges ~20 min apart (hard stop 3). The emulator job is not required: a red
-one does not block the merge but still keeps that build off Latest (ADR 202).
+the template; comment `@coderabbitai review` on it once its head is final (under 10 stars CodeRabbit reviews only when
+asked, about one review an hour, so a finding, its fix and the re-review take two hours or more: that is the pace of a
+PR now), watch the PR's checks (`gh pr checks --watch`) and merge your own PR when the four required checks are green,
+`AI review` included, no approval needed: `gh pr merge --merge --delete-branch` by default, which keeps a builder's
+small commits for `git bisect`, or `--squash` when the commits are noise. Resolve every review thread first. Then watch
+main's CI on the merge and the release, as before, and keep merges ~20 min apart (hard stop 3). The emulator job is not
+required: a red one does not block the merge but still keeps that build off Latest (ADR 202).
 
 - **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches
   what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does

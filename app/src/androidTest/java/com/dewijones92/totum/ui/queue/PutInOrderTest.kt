@@ -1,13 +1,20 @@
 package com.dewijones92.totum.ui.queue
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
@@ -149,6 +156,73 @@ class PutInOrderTest {
         compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
     }
 
+    private fun holdAndPick(id: String, number: Int, list: String = QUEUE_LIST_TAG) {
+        scrollTo(id, list)
+        compose.onNodeWithText("Item $id").performTouchInput { longClick() }
+        compose.onNodeWithTag(ORDER_NUMBER_CHOICE_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(orderNumberChoiceTag(number)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun holdingARowGivesItAChosenNumberAndTheRestMoveDown() {
+        val container = phoneQueue()
+        show(container)
+        startNumbering()
+        tap("a")
+        tap("b")
+        tap("c")
+
+        holdAndPick("d", 2)
+
+        assertBadgeOn("a", 1)
+        assertBadgeOn("d", 2)
+        assertBadgeOn("b", 3)
+        assertBadgeOn("c", 4)
+        compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
+            .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 4, 4))
+
+        holdAndPick("c", 1)
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("now", "c", "a", "d", "b"), container.ids())
+    }
+
+    @Test
+    fun theNumberChooserOffersOneMoreForAnUnnumberedRowAndCancelChangesNothing() {
+        val container = phoneQueue()
+        show(container)
+        startNumbering()
+        tap("a")
+        tap("b")
+
+        scrollTo("c")
+        compose.onNodeWithText("Item c").performTouchInput { longClick() }
+        compose.onNodeWithTag(orderNumberChoiceTag(3)).assertIsDisplayed()
+        compose.onNodeWithTag(orderNumberChoiceTag(4)).assertDoesNotExist()
+        compose.onNodeWithTag(ORDER_NUMBER_CHOICE_CANCEL_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ORDER_NUMBER_CHOICE_TAG).assertDoesNotExist()
+        badge(3).assertDoesNotExist()
+        compose.onNodeWithTag(PUT_IN_ORDER_COUNT_TAG)
+            .assertTextEquals(context.resources.getQuantityString(R.plurals.queue_in_order_count, 2, 2))
+    }
+
+    @Test
+    fun outsideNumberingHoldingARowDoesNotOfferANumber() {
+        val container = phoneQueue()
+        show(container)
+
+        scrollTo("b")
+        compose.onNodeWithText("Item b").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ORDER_NUMBER_CHOICE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
+    }
+
     private class Pi(private val deck: TargetState) : TargetsApi {
         val controls = mutableListOf<TargetControl>()
         override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck)))
@@ -194,6 +268,40 @@ class PutInOrderTest {
         val sent = pi.controls.single()
         assertEquals(TargetAction.PLACE_IN_ORDER, sent.action)
         assertEquals(listOf("c", "a"), sent.itemIds)
+    }
+
+    @Test
+    fun onADeviceTheChooseItsNumberActionPlacesTheRowAndDoneSendsThatOrder() {
+        val deck = TargetState(
+            Target("lg", "LG S65Q", TargetKind.SPEAKER),
+            entries = listOf("now", "a", "b", "c").map(::entry),
+            at = 0,
+        )
+        val pi = Pi(deck)
+        val container = FakeAppContainer(targetsApi = pi)
+        compose.setContent { TotumTheme { QueueScreen(container) } }
+        compose.waitUntil(WAIT_MS) { container.targets.options.value.size > 1 }
+        compose.onNodeWithText("🔈 LG S65Q").performClick()
+        compose.waitForIdle()
+        startNumbering()
+        tap("a", REMOTE_LIST_TAG)
+        tap("b", REMOTE_LIST_TAG)
+
+        scrollTo("c", REMOTE_LIST_TAG)
+        val label = context.getString(R.string.queue_in_order_choose_action)
+        compose.onNodeWithText("Item c")
+            .assert(
+                SemanticsMatcher("long press is labelled \"$label\"") {
+                    it.config.getOrNull(SemanticsActions.OnLongClick)?.label == label
+                }
+            )
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithTag(orderNumberChoiceTag(1)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
+        compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
+
+        assertEquals(listOf("c", "a", "b"), pi.controls.single().itemIds)
     }
 
     private companion object {

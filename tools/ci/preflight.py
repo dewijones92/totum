@@ -50,7 +50,12 @@ Checks, cheapest first:
     link. Two links to renamed ADRs were broken when the check was written.
 18. Every required check in `.github/rulesets/main.json` is the name of a job that runs on every pull request: no
     `paths`/`paths-ignore` filter and no missing event type, because a check that never reports leaves a PR waiting
-    forever (ADR 248).
+    forever (ADR 248). A required check may instead be a commit status that a workflow posts, declared as that
+    workflow's top-level `env: COMMIT_STATUS_CONTEXT` (`AI review`, posted by `ai-review.yml`); that workflow must run
+    on every pull request the same way, and no job may carry the same name, or its own green check would satisfy the
+    rule whatever the status says. Each of its jobs must be granted `statuses: write` (top-level or job-level
+    `permissions`) and have no `if:` that could skip a pull_request run: none, or one that opens
+    `github.event_name != '<another event>' ||`, the event compared without regard to case as GitHub compares strings.
 """
 import fnmatch
 import importlib.util
@@ -848,6 +853,8 @@ RULESET = ROOT / ".github/rulesets/main.json"
 WORKFLOWS = ROOT / ".github/workflows"
 PATH_FILTERS = ("paths", "paths-ignore")
 DEFAULT_PR_TYPES = {"opened", "synchronize", "reopened"}
+STATUS_CONTEXT_KEY = "COMMIT_STATUS_CONTEXT"
+STATUS_JOB_IF = re.compile(r"github\.event_name\s*!=\s*'([A-Za-z_]+)'\s*\|\|")
 
 
 def required_contexts(ruleset: dict) -> list[str]:
@@ -870,6 +877,34 @@ def pull_request_trigger(workflow: dict) -> dict | None:
     return None
 
 
+def trigger_problems(where: str, workflow: dict) -> list[str]:
+    trigger = pull_request_trigger(workflow)
+    if trigger is None:
+        return [f"{where} does not run on pull_request, so no PR would ever get it"]
+    problems = []
+    filters = [key for key in PATH_FILTERS if key in trigger]
+    if filters:
+        problems.append(
+            f"{where} filters pull_request by {' and '.join(filters)}: a PR the filter leaves out never gets the "
+            "check and waits forever; skip the job's work with `if:` instead, which counts as passing (ADR 248)"
+        )
+    types = set(trigger.get("types") or DEFAULT_PR_TYPES)
+    if not DEFAULT_PR_TYPES <= types:
+        problems.append(
+            f"{where} runs on pull_request types {sorted(types)}, missing {sorted(DEFAULT_PR_TYPES - types)}: "
+            "a PR event without a run leaves the check missing on that commit"
+        )
+    return problems
+
+
+def status_posters(workflows: dict[str, dict], context: str) -> list[str]:
+    return [
+        file
+        for file, workflow in sorted(workflows.items())
+        if (workflow.get("env") or {}).get(STATUS_CONTEXT_KEY) == context
+    ]
+
+
 def required_check_problems(ruleset: dict, workflows: dict[str, dict]) -> list[str]:
     problems = []
     for context in required_contexts(ruleset):
@@ -879,28 +914,62 @@ def required_check_problems(ruleset: dict, workflows: dict[str, dict]) -> list[s
             for job_id, job in (workflow.get("jobs") or {}).items()
             if (job or {}).get("name", job_id) == context
         ]
-        if not owners:
+        posters = status_posters(workflows, context)
+        if not owners and not posters:
             problems.append(
-                f"required check {context!r} is the name of no job in .github/workflows, so every PR would wait for it forever"
+                f"required check {context!r} is the name of no job in .github/workflows, and no workflow posts it as a "
+                f"commit status (env {STATUS_CONTEXT_KEY}), so every PR would wait for it forever"
+            )
+        if owners and posters:
+            problems.append(
+                f"required check {context!r} is both a job's name ({', '.join(f'{f}, job {j}' for f, j in owners)}) and a "
+                f"commit status posted by {', '.join(posters)}: the job's own green check would satisfy the rule "
+                "whatever the status says; rename the job"
             )
         for file, job_id in owners:
-            trigger = pull_request_trigger(workflows[file])
-            where = f"required check {context!r} ({file}, job {job_id})"
-            if trigger is None:
-                problems.append(f"{where} does not run on pull_request, so no PR would ever get it")
-                continue
-            filters = [key for key in PATH_FILTERS if key in trigger]
-            if filters:
-                problems.append(
-                    f"{where} filters pull_request by {' and '.join(filters)}: a PR the filter leaves out never gets the "
-                    "check and waits forever; skip the job's work with `if:` instead, which counts as passing (ADR 248)"
-                )
-            types = set(trigger.get("types") or DEFAULT_PR_TYPES)
-            if not DEFAULT_PR_TYPES <= types:
-                problems.append(
-                    f"{where} runs on pull_request types {sorted(types)}, missing {sorted(DEFAULT_PR_TYPES - types)}: "
-                    "a PR event without a run leaves the check missing on that commit"
-                )
+            problems += trigger_problems(f"required check {context!r} ({file}, job {job_id})", workflows[file])
+        for file in posters:
+            where = f"required check {context!r} (a commit status posted by {file})"
+            problems += trigger_problems(where, workflows[file])
+            problems += poster_job_problems(where, workflows[file])
+    return problems
+
+
+def grants_statuses_write(permissions) -> bool:
+    if isinstance(permissions, str):
+        return permissions == "write-all"
+    return isinstance(permissions, dict) and permissions.get("statuses") == "write"
+
+
+def can_skip_a_pull_request(condition) -> bool:
+    """False only for no `if:`, or one that is true for every pull_request because it opens `event_name != 'X' ||`."""
+    if condition is None or condition is True:
+        return False
+    text = str(condition).strip()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2].strip()
+    opening = STATUS_JOB_IF.match(text)
+    return not (opening and opening.group(1).lower() != "pull_request")
+
+
+def poster_job_problems(where: str, workflow: dict) -> list[str]:
+    jobs = workflow.get("jobs") or {}
+    if not jobs:
+        return [f"{where} has no job to post it"]
+    problems = []
+    for job_id, job in jobs.items():
+        job = job or {}
+        permissions = job["permissions"] if "permissions" in job else workflow.get("permissions")
+        if not grants_statuses_write(permissions):
+            problems.append(
+                f"{where}: job {job_id} is not granted `statuses: write` (top-level or job-level `permissions`), so "
+                "its POST to /statuses is refused and every PR waits for the check forever"
+            )
+        if can_skip_a_pull_request(job.get("if")):
+            problems.append(
+                f"{where}: job {job_id} has `if: {job.get('if')}`, which could skip a pull_request run and leave the "
+                "status unposted; start it with `github.event_name != '<another event>' ||` or drop it"
+            )
     return problems
 
 
@@ -913,7 +982,7 @@ def check_required_checks_always_report() -> int:
     for problem in problems:
         fail(problem)
     if not problems:
-        print(f"  ok: every required check ({', '.join(required_contexts(ruleset))}) runs on every pull request")
+        print(f"  ok: every required check ({', '.join(required_contexts(ruleset))}) reports on every pull request")
     return len(problems)
 
 

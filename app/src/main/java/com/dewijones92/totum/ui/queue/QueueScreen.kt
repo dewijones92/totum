@@ -562,7 +562,7 @@ private fun QueueRowBody(
     val media = entry.item.item
     val picks = actions.orderPicks
     val numbering = picks.active
-    val number = picks.numberOf(media.id.value)
+    val numberChoice = picks.numberChoiceFor(media.id.value, "row #$index")
     Column {
         if (index == nowPlaying.index) {
             NowPlayingLabel(nowPlaying.progress, nowPlaying.isPlaying.value)
@@ -598,7 +598,9 @@ private fun QueueRowBody(
             downloadState = downloadState,
             pillar = entry.item.pillar,
             onPlay = { if (numbering) picks.toggle(media.id.value) else actions.onPlay(index) },
-            thumbnailOverlay = number?.let { n -> { OrderBadge(n) } },
+            thumbnailOverlay = picks.numberOf(media.id.value)?.let { n -> { OrderBadge(n) } },
+            onLongPress = numberChoice?.onLongPress,
+            onLongPressLabel = numberChoice?.label,
             onPutInOrderFromHere = {
                 actions.selection.clear("put in order started")
                 picks.begin(listOf(media.id.value), "the menu of row #$index")
