@@ -1,0 +1,178 @@
+package com.dewijones92.totum.ui
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.dewijones92.totum.data.home.HomeProblem
+import com.dewijones92.totum.data.home.HomeSeverity
+import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.navigation.TopLevelDestination
+import com.dewijones92.totum.queue.DownloadRoom
+import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.DOWNLOAD_ROOM_BANNER_TAG
+import com.dewijones92.totum.ui.common.HOME_PROBLEMS_BANNER_TAG
+import com.dewijones92.totum.ui.common.POLITE_BANNER_TAG
+import com.dewijones92.totum.ui.common.ShellBanners
+import com.dewijones92.totum.ui.common.StatusBanner
+import com.dewijones92.totum.ui.common.homeProblemsBannerContent
+import com.dewijones92.totum.ui.common.padsStatusBarTag
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+
+class WarningBannersHideAfterFiveSecondsTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val problems = mutableStateOf<List<HomeProblem>>(emptyList())
+
+    private fun piWarning(apart: Int) = listOf(
+        HomeProblem("pi-version", HomeSeverity.WARNING, "⚠️ The Pi runs 0.1.1130, the phone 0.1.1161 ($apart apart)"),
+    )
+
+    private fun piBroken() = listOf(HomeProblem("pi", HomeSeverity.BROKEN, "❌ The Pi is not answering"))
+
+    private fun showHomeBanner() {
+        composeTestRule.setContent {
+            TotumTheme {
+                StatusBanner(homeProblemsBannerContent(problems.value), HOME_PROBLEMS_BANNER_TAG, padStatusBar = false)
+            }
+        }
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    private fun now(next: List<HomeProblem>) = composeTestRule.runOnUiThread { problems.value = next }
+
+    private fun pass(ms: Long) = composeTestRule.mainClock.advanceTimeBy(ms)
+
+    private fun homeBanner() = composeTestRule.onNodeWithTag(HOME_PROBLEMS_BANNER_TAG)
+
+    private fun slowedDownContainer(room: MutableStateFlow<DownloadRoom?> = MutableStateFlow(null)): FakeAppContainer {
+        val container = FakeAppContainer(autoDownloadsPausedForRoom = room)
+        container.polite.gate.tooManyRequests("the test", 10 * 60_000L)
+        return container
+    }
+
+    @Test
+    fun aYellowBannerIsShownThenGoneAfterFiveSeconds() {
+        val container = slowedDownContainer()
+        composeTestRule.setContent { TotumTheme { ShellBanners(container, TopLevelDestination.Videos) } }
+        composeTestRule.mainClock.autoAdvance = false
+
+        pass(1_000)
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertIsDisplayed()
+        pass(3_000)
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertIsDisplayed()
+        pass(2_000)
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRedBannerIsStillThereAfterFiveSeconds() {
+        problems.value = piBroken()
+        showHomeBanner()
+
+        pass(1_000)
+        homeBanner().assertIsDisplayed()
+        pass(30_000)
+        homeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aChangedMessageComesBackForFiveSecondsMore() {
+        problems.value = piWarning(apart = 31)
+        showHomeBanner()
+        pass(1_000)
+        homeBanner().assertIsDisplayed()
+        pass(5_000)
+        homeBanner().assertDoesNotExist()
+
+        now(piWarning(apart = 32))
+        pass(1_000)
+        homeBanner().assertIsDisplayed()
+        pass(5_000)
+        homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun theSameMessageRebuiltStaysHidden() {
+        problems.value = piWarning(apart = 31)
+        showHomeBanner()
+        pass(6_000)
+        homeBanner().assertDoesNotExist()
+
+        now(piWarning(apart = 31))
+        pass(1_000)
+
+        homeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aBannerThatGoesAwayAndComesBackWithTheSameTextIsShownAgain() {
+        problems.value = piWarning(apart = 31)
+        showHomeBanner()
+        pass(6_000)
+        homeBanner().assertDoesNotExist()
+
+        now(emptyList())
+        pass(1_000)
+        now(piWarning(apart = 31))
+        pass(1_000)
+
+        homeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aWarningThatTurnsRedIsShownAndStays() {
+        problems.value = piWarning(apart = 31)
+        showHomeBanner()
+        pass(6_000)
+        homeBanner().assertDoesNotExist()
+
+        now(listOf(HomeProblem("pi-version", HomeSeverity.BROKEN, piWarning(apart = 31).single().text)))
+        pass(1_000)
+        homeBanner().assertIsDisplayed()
+        pass(30_000)
+        homeBanner().assertIsDisplayed()
+    }
+
+    @Test
+    fun aTabSwitchDoesNotBringAHiddenWarningBack() {
+        val container = slowedDownContainer()
+        val selected = mutableStateOf(TopLevelDestination.Videos)
+        composeTestRule.setContent { TotumTheme { ShellBanners(container, selected.value) } }
+        composeTestRule.mainClock.autoAdvance = false
+        pass(6_000)
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+
+        composeTestRule.runOnUiThread { selected.value = TopLevelDestination.Library }
+        pass(1_000)
+
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theStatusBarPaddingMovesDownToTheNextBannerWhenTheFirstHides() {
+        val room = MutableStateFlow<DownloadRoom?>(null)
+        val container = slowedDownContainer(room)
+        composeTestRule.setContent { TotumTheme { ShellBanners(container, TopLevelDestination.Videos) } }
+        composeTestRule.mainClock.autoAdvance = false
+        pass(3_000)
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = 1_400_000_000L) }
+        pass(1_000)
+
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(padsStatusBarTag(POLITE_BANNER_TAG), useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag(padsStatusBarTag(DOWNLOAD_ROOM_BANNER_TAG), useUnmergedTree = true)
+            .assertDoesNotExist()
+
+        pass(2_500)
+
+        composeTestRule.onNodeWithTag(POLITE_BANNER_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(padsStatusBarTag(DOWNLOAD_ROOM_BANNER_TAG), useUnmergedTree = true).assertExists()
+    }
+}

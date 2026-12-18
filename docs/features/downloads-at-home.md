@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-12
+updated: 2026-12-18
 ---
 
 # 🏠 Downloads at home
@@ -163,7 +163,13 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
   updates the Pi by hand once nothing plays and nothing was served for 10 minutes. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
-  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
+  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself 5
+  seconds after it appears** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
+  a Pi 31 releases behind sat across every tab for days): the Pi version line, the disk line and the other warnings are
+  yellow; a banner holding any `BROKEN` problem is red and stays while it lasts. Hidden is keyed on the whole message, so a
+  changed line (the release gap going from 31 to 32, "Only N GB free" dropping a gigabyte) shows it again for 5 s, and so
+  does a new launch. The `[banner] home-problems-banner` log lines and `banner.home-problems-banner` in the report's `vitals`
+  say whether it was shown or hidden. Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`. Not run on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone
   that has signed in to the same Pi; it rides this outbox (`QueuedPhoneSend`, shown as "Phone → 📲 name" while held) and lands

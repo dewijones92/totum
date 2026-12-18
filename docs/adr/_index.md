@@ -259,3 +259,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 247 | [A seek sent before a receiver can take it is held until it can, and a refused seek is not kept as the place](0247-a-seek-sent-before-a-receiver-can-take-it-is-held-until-it-can-and-a-refused-seek-is-not-kept-as-the-place.md) | Accepted |
 | 248 | [Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs](0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md) | Accepted |
 | 249 | [A tap while the video controls fade out shows them, and never reaches a control](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) | Accepted |
+| 251 | [A yellow banner hides itself after five seconds and a red one stays](0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md) | Accepted |

@@ -45,6 +45,7 @@ import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
 import com.dewijones92.totum.ui.common.HeaderScrollHost
@@ -57,6 +58,7 @@ import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBanners
 import com.dewijones92.totum.ui.common.SteadyPlayback
+import com.dewijones92.totum.ui.common.rememberBannerVisibility
 import com.dewijones92.totum.ui.common.rememberFacedFrom
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.library.LibraryScreen
@@ -112,6 +114,7 @@ fun AppShell(
     var shellSource by remember { mutableStateOf<MediaSource?>(null) }
     val tabs = rememberTabNavigation()
     val snackbar = remember { SnackbarHostState() }
+    val banners = rememberBannerVisibility()
     val offers = rememberSnackbarOffers(snackbar)
     val controller = container.playbackController
     val shell by rememberShellPlayback(controller)
@@ -170,6 +173,7 @@ fun AppShell(
             Box(modifier = modifier.fillMaxSize()) {
                 ShellScaffold(
                     container,
+                    banners,
                     selected,
                     tabs,
                     showFullPlayer || shortsReel != null,
@@ -205,6 +209,7 @@ fun AppShell(
 @Composable
 private fun ShellScaffold(
     container: AppContainer,
+    banners: BannerVisibility,
     selected: TopLevelDestination,
     tabs: TabNavigation,
     coveredByPlayer: Boolean,
@@ -215,7 +220,7 @@ private fun ShellScaffold(
 ) {
     CompositionLocalProvider(LocalAnimationsHidden provides coveredByPlayer) {
         Scaffold(
-            topBar = { ShellBanners(container, selected) },
+            topBar = { ShellBanners(container, selected, banners) },
             snackbarHost = { snackbar?.let { SnackbarHost(it) } },
             bottomBar = {
                 BottomBar(

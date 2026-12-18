@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Crash reporting
@@ -56,6 +56,13 @@ sensitivity … prioritise collecting data"*):
 - **Side-quest state (2026-11-06):** the `bedtime.*`, `workApps.*`, `dailyAlarms.*` and `recorder.*` blocks (the recorder's
   status, choices, whether the system taps grant is held or the taps were left on, its last result and the last start-up
   clean-up), plus `notForMe.count` and `downloads.pendingDeletes` (counts only).
+- **Banners (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md)):**
+  a yellow status banner hides itself 5 seconds after it appears, so a report cannot see it on screen. `[banner]` log lines
+  say each decision (`shown`, `hidden after 5 s`, `shown again: message changed`, `kept: broken`, `gone`) with the banner's tag,
+  `broken=`, title and lines, and the `vitals` block keeps `banner.<tag>` (`polite-banner`, `download-room-banner`,
+  `home-problems-banner`: the latest state in words, with the time) plus the counters `banner.warningsShown`,
+  `banner.warningsHiddenAfterTimeout` and `banner.brokenShown`, so a report whose log ring has rotated still says whether a
+  warning was shown and had hidden.
 - **The device:** model, Android version, ABIs, heap and system memory, free storage.
 - **Up to ~400KB of logcat** — where the Media3 / MediaCodec lines live, which is what
   actually diagnosed this project's playback bugs. An app can read only its OWN log, so an

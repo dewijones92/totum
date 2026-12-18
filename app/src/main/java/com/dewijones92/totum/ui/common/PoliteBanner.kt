@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
@@ -27,7 +26,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PoliteBanner(politeness: Politeness, signedIn: Boolean, padStatusBar: Boolean, modifier: Modifier = Modifier) {
+fun politeBannerContent(politeness: Politeness, signedIn: Boolean): BannerContent? {
     val slowDown by politeness.gate.slowDown.collectAsStateWithLifecycle()
     val botUntil by politeness.botBackOff.until.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -46,20 +45,17 @@ fun PoliteBanner(politeness: Politeness, signedIn: Boolean, padStatusBar: Boolea
             stringResource(R.string.polite_bot_detail, clock(bot))
         bot != null -> stringResource(R.string.polite_bot_signed_out_title) to
             stringResource(R.string.polite_bot_signed_out_detail)
-        else -> return
+        else -> return null
     }
-    StatusBanner(title, listOf(detail), POLITE_BANNER_TAG, padStatusBar, modifier = modifier)
+    return BannerContent(title, listOf(detail))
 }
 
 @Composable
-fun DownloadRoomBanner(paused: DownloadRoom?, padStatusBar: Boolean, modifier: Modifier = Modifier) {
-    if (paused == null) return
-    StatusBanner(
+fun downloadRoomBannerContent(paused: DownloadRoom?): BannerContent? {
+    if (paused == null) return null
+    return BannerContent(
         title = stringResource(R.string.auto_downloads_paused_for_room, paused.freeText, paused.floorText),
         lines = listOf(stringResource(R.string.auto_downloads_paused_for_room_detail)),
-        tag = DOWNLOAD_ROOM_BANNER_TAG,
-        padStatusBar = padStatusBar,
-        modifier = modifier,
     )
 }
 
@@ -72,7 +68,11 @@ const val POLITE_BANNER_TAG = "polite-banner"
 private const val REFRESH_MS = 15_000L
 
 @Composable
-fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
+fun ShellBanners(
+    container: AppContainer,
+    selected: TopLevelDestination,
+    banners: BannerVisibility = rememberBannerVisibility(),
+) {
     val update by container.appUpdate.status.collectAsStateWithLifecycle()
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val all by container.operations.running.collectAsStateWithLifecycle()
@@ -88,13 +88,23 @@ fun ShellBanners(container: AppContainer, selected: TopLevelDestination) {
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)
-        PoliteBanner(container.polite, signedIn, padStatusBar = first && running.isEmpty())
-        val politeIsUp = container.polite.bannerUp()
-        DownloadRoomBanner(pausedForRoom, padStatusBar = first && running.isEmpty() && !politeIsUp)
-        val aboveIsEmpty = running.isEmpty() && !politeIsUp && pausedForRoom == null
-        HomeProblemsBanner(homeProblems, padStatusBar = first && aboveIsEmpty)
+        val politeContent = politeBannerContent(container.polite, signedIn)
+        val roomContent = downloadRoomBannerContent(pausedForRoom)
+        val homeContent = homeProblemsBannerContent(homeProblems)
+        val politeIsUp = banners.isUp(POLITE_BANNER_TAG, politeContent)
+        val roomIsUp = banners.isUp(DOWNLOAD_ROOM_BANNER_TAG, roomContent)
+        val homeIsUp = banners.isUp(HOME_PROBLEMS_BANNER_TAG, homeContent)
+        StatusBanner(politeContent, POLITE_BANNER_TAG, padStatusBar = first && running.isEmpty(), banners = banners)
+        StatusBanner(
+            roomContent,
+            DOWNLOAD_ROOM_BANNER_TAG,
+            padStatusBar = first && running.isEmpty() && !politeIsUp,
+            banners = banners,
+        )
+        val aboveIsEmpty = running.isEmpty() && !politeIsUp && !roomIsUp
+        StatusBanner(homeContent, HOME_PROBLEMS_BANNER_TAG, padStatusBar = first && aboveIsEmpty, banners = banners)
         if (!selected.hasItsOwnDevicePicker) {
-            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && homeProblems.isEmpty())
+            PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && !homeIsUp)
         }
     }
 }
