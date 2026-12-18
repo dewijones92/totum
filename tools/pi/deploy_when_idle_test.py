@@ -127,6 +127,41 @@ class DeployWhenIdleTest(unittest.TestCase):
         done, calls = self.run_script("--check")
         self.assertEqual(1, done.returncode, done.stdout)
 
+    def test_the_configured_cast_targets_line_alone_counts_as_quiet(self):
+        self.sequence("targets", [IDLE])
+        self.sequence(
+            "logs",
+            [
+                "[cast-target] configured 3 cast target(s): LG TV=192.0.2.30 over Chromecast first, "
+                "Kodi=192.0.2.31 over DLNA first, Fire Stick=192.0.2.32 over Chromecast first\n"
+                "[cast-target] configured 3 cast target(s): LG TV=192.0.2.30 over Chromecast first "
+                "[unchanged: seen 29 more time(s) in the last 30 min]\n"
+                "[targets] POST /targets/queue answered\n"
+            ],
+        )
+
+        done, calls = self.run_script("--check")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("quiet: nothing is playing or starting", done.stdout)
+        self.assertIn("2 '[cast-target] configured' line(s) not counted as serving", done.stdout)
+
+    def test_a_real_cast_target_line_beside_the_configured_line_still_counts_as_busy(self):
+        self.sequence("targets", [IDLE])
+        self.sequence(
+            "logs",
+            [
+                "[cast-target] configured 3 cast target(s): LG TV=192.0.2.30 over Chromecast first\n"
+                "[cast-target] LG TV: wake packets sent=2 of 2 to 192.0.2.30:9, 255.255.255.255:9\n"
+            ],
+        )
+
+        done, calls = self.run_script("--check")
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("1 log line(s) of serving in the last 10 min", done.stdout)
+        self.assertIn("the last: [cast-target] LG TV: wake packets sent=2", done.stdout)
+
     def test_gives_up_without_deploying_when_it_stays_busy(self):
         self.sequence("targets", [PLAYING])
         self.sequence("logs", [""])

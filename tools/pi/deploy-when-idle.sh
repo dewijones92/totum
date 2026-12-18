@@ -4,6 +4,11 @@ set -f
 
 # Run by hand, on the Pi, when a release is ready (ADR 235). It waits until the Pi is quiet, then runs the
 # documented deploy. It never runs on a timer or from cron: it prints every decision and stops at the limit.
+# Since ADR 250 the totum-update timer calls it through update-to-latest.sh with each new Latest release; the
+# timer lives in server/systemd/, never here.
+#
+# On the Pi, fetch.env is root-only, so give docker through sudo and keep the release in its environment:
+#   TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh 0.1.912
 #
 #   tools/pi/deploy-when-idle.sh 0.1.912          wait for quiet, then deploy that release
 #   tools/pi/deploy-when-idle.sh --check          say whether the Pi is quiet now and change nothing
@@ -16,6 +21,7 @@ quiet_minutes=${TOTUM_QUIET_MINUTES:-10}
 poll_seconds=${TOTUM_POLL_SECONDS:-60}
 max_wait_minutes=${TOTUM_MAX_WAIT_MINUTES:-180}
 served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |cast\]|cast-out\]|cast-target\])'}
+not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
 curl_cmd=${TOTUM_CURL:-curl}
 docker_cmd=${TOTUM_DOCKER:-docker}
 git_cmd=${TOTUM_GIT:-git}
@@ -42,8 +48,10 @@ if [ "$check_only" = 0 ]; then
 fi
 
 busy_now=
+not_served_now=0
 quiet_reason() {
     busy_now=
+    not_served_now=0
     answer=$($curl_cmd -fsS --max-time 10 "$targets_url" 2>/dev/null)
     if [ $? -ne 0 ] || [ -z "$answer" ]; then
         busy_now="cannot read $targets_url, so it is not known whether anything is playing"
@@ -63,9 +71,11 @@ quiet_reason() {
         busy_now="cannot read the logs of $container, so it is not known whether anything was served"
         return
     fi
-    served=$(printf '%s\n' "$logs" | grep -Ec "$served_pattern")
-    if [ "$served" -gt 0 ]; then
-        last=$(printf '%s\n' "$logs" | grep -E "$served_pattern" | tail -n 1 | cut -c1-120)
+    not_served_now=$(printf '%s\n' "$logs" | grep -Ec "$not_served_pattern")
+    served_lines=$(printf '%s\n' "$logs" | grep -Ev "$not_served_pattern" | grep -E "$served_pattern")
+    if [ -n "$served_lines" ]; then
+        served=$(printf '%s\n' "$served_lines" | wc -l | tr -d ' ')
+        last=$(printf '%s\n' "$served_lines" | tail -n 1 | cut -c1-120)
         busy_now="$served log line(s) of serving in the last $quiet_minutes min, the last: $last"
     fi
 }
@@ -75,7 +85,7 @@ waited=0
 while :; do
     quiet_reason
     if [ -z "$busy_now" ]; then
-        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min"
+        say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now '[cast-target] configured' line(s) not counted as serving)"
         break
     fi
     say "busy: $busy_now"
