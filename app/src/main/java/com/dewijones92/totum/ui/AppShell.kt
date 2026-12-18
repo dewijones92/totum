@@ -57,6 +57,7 @@ import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBanners
+import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
 import com.dewijones92.totum.ui.common.rememberBannerVisibility
 import com.dewijones92.totum.ui.common.rememberFacedFrom
@@ -139,18 +140,7 @@ fun AppShell(
     OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, shortsReel == null, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    val castContext = LocalContext.current
-    val castResources = LocalResources.current
-    LaunchedEffect(Unit) {
-        CastTarget.silentStarts.collect { start ->
-            offers.offer(
-                castResources.getString(R.string.cast_start_silent, start.device),
-                castResources.getString(R.string.cast_start_retry),
-                "cast",
-                SnackbarDuration.Long,
-            ) { CastTarget.retry(castContext, start) }
-        }
-    }
+    OfferRetryForSilentCastStarts(offers)
     AnswerDownloadsRequests(consume = false) {
         Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
         selected = TopLevelDestination.Library
@@ -202,6 +192,22 @@ fun AppShell(
                 // from whatever screen the user is on.
                 TopLayers(container, still = showFullPlayer || shortsReel != null) { showFullPlayer = false }
             }
+        }
+    }
+}
+
+@Composable
+private fun OfferRetryForSilentCastStarts(offers: SnackbarOffers) {
+    val castContext = LocalContext.current
+    val castResources = LocalResources.current
+    LaunchedEffect(Unit) {
+        CastTarget.silentStarts.collect { start ->
+            offers.offer(
+                castResources.getString(R.string.cast_start_silent, start.device),
+                castResources.getString(R.string.cast_start_retry),
+                "cast",
+                SnackbarDuration.Long,
+            ) { CastTarget.retry(castContext, start) }
         }
     }
 }

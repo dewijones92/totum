@@ -89,7 +89,8 @@ class WarningBannersHideAfterFiveSecondsTest {
     }
 
     private fun padsTheStatusBar() = SemanticsMatcher("carries a $PADS_STATUS_BAR_SUFFIX tag") { node ->
-        node.config.getOrNull(SemanticsProperties.TestTag)?.endsWith(PADS_STATUS_BAR_SUFFIX) == true
+        SemanticsProperties.TestTag in node.config &&
+            node.config[SemanticsProperties.TestTag].endsWith(PADS_STATUS_BAR_SUFFIX)
     }
 
     private fun politeBanner() = composeTestRule.onNodeWithTag(POLITE_BANNER_TAG)
