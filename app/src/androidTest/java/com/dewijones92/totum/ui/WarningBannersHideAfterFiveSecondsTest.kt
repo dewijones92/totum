@@ -6,10 +6,13 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -315,24 +318,28 @@ class WarningBannersHideAfterFiveSecondsTest {
         val container = slowedDownContainer()
         composeTestRule.setContent { TotumTheme { AppShell(container, askForNotifications = {}) } }
         composeTestRule.mainClock.autoAdvance = false
-        val podcastsTab = text(R.string.destination_podcasts)
+        val podcastsTab = composeTestRule.onNode(
+            hasText(text(R.string.destination_podcasts)) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
+        )
         pass(1_000)
         politeBanner().assertIsDisplayed()
         pass(5_000)
         politeBanner().assertDoesNotExist()
 
-        composeTestRule.onNodeWithText(podcastsTab).performClick()
+        podcastsTab.performClick()
         pass(1_000)
+        podcastsTab.assertIsSelected()
         politeBanner().assertDoesNotExist()
 
         val activity = composeTestRule.activity
         val pip = { inPip: Boolean -> activity.onPictureInPictureModeChanged(inPip, activity.resources.configuration) }
         composeTestRule.runOnUiThread { pip(true) }
         pass(1_000)
-        composeTestRule.onNodeWithText(podcastsTab).assertDoesNotExist()
+        podcastsTab.assertDoesNotExist()
         composeTestRule.runOnUiThread { pip(false) }
         pass(1_000)
-        composeTestRule.onNodeWithText(podcastsTab).assertExists()
+        podcastsTab.assertIsSelected()
 
         politeBanner().assertDoesNotExist()
     }
