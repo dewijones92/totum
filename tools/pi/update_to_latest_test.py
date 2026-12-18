@@ -62,6 +62,10 @@ class Rig:
             f'echo "docker $@" >> "{self.calls}"\n[ "$1" = logs ] && exit 0\n'
             'if [ "$1" = inspect ]; then\n'
             '  [ -n "${FAKE_INSPECT_SLEEP:-}" ] && exec sleep "$FAKE_INSPECT_SLEEP"\n'
+            '  if [ -n "${FAKE_INSPECT_FORK:-}" ]; then setsid sleep "$FAKE_INSPECT_FORK" & wait; exit 0; fi\n'
+            '  if [ -n "${FAKE_INSPECT_IGNORE_TERM:-}" ]; then\n'
+            '    trap "" TERM; exec sleep "$FAKE_INSPECT_IGNORE_TERM"\n'
+            "  fi\n"
             '  if [ -n "${FAKE_INSPECT_EXIT:-}" ]; then echo "Error: No such object: $4" >&2; exit "$FAKE_INSPECT_EXIT"; fi\n'
             '  echo "${FAKE_RESTARTS:-0}"; exit 0\n'
             "fi\n"
@@ -705,11 +709,14 @@ class UpdateToLatestTest(unittest.TestCase):
                     extra = {"FAKE_NTP_EXIT": "1"}
                 else:
                     extra = {"TOTUM_TIMEDATECTL": str(self.rig.dir / "no-such-timedatectl")}
+                self.rig.unsynced.write_text("60\n")
 
                 done, calls = self.rig.run(**extra)
 
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 self.assertIn("could not check whether the clock is synced", done.stdout)
+                self.assertIn(f"the unsynced count in {self.rig.unsynced} is left as it was", done.stdout)
+                self.assertEqual("60", self.rig.unsynced.read_text().strip())
                 self.assertIn("up to date", done.stdout)
                 self.assertLess(self.rig.recorded_age(), 60)
 
@@ -912,6 +919,96 @@ class UpdateToLatestTest(unittest.TestCase):
 
                 self.assertIn(f"unsynced-since={expected} unsynced-limit=6h", done.stdout)
 
+    def test_with_no_runtime_dir_set_it_uses_run_user_uid_only_when_writable(self):
+        base = self.rig.dir / "run-user"
+        mine = base / str(os.getuid())
+        cases = [("writable", mine / "totum-update-unsynced-since"), ("missing", None)]
+        if os.getuid() != 0:
+            cases.append(("read-only", None))
+        for state, expected in cases:
+            with self.subTest(state=state):
+                if state == "writable":
+                    mine.mkdir(parents=True)
+                elif state == "read-only":
+                    mine.mkdir(parents=True, exist_ok=True)
+                    mine.chmod(0o555)
+                elif mine.exists():
+                    mine.chmod(0o755)
+                    mine.rmdir()
+
+                done, calls = self.rig.run(
+                    TOTUM_UNSYNCED_STATE=None,
+                    XDG_RUNTIME_DIR=None,
+                    TOTUM_RUNTIME_BASE=str(base),
+                    TOTUM_CURL=str(self.rig.dir / "no-such-curl"),
+                )
+
+                where = expected or self.rig.dir / "totum-update-unsynced-since"
+                self.assertIn(f"unsynced-since={where} unsynced-limit=6h", done.stdout)
+        if mine.exists():
+            mine.chmod(0o755)
+
+    def test_a_docker_that_leaves_a_child_holding_its_output_does_not_hold_the_run(self):
+        self.pi_on("0.1.1130")
+        started = time.monotonic()
+
+        done, calls = self.rig.run(limit=30, FAKE_INSPECT_FORK="15", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertIn("totum-fetch restart count unreadable (timed out after 1 s;", done.stdout)
+        self.assertIn("up to date", done.stdout)
+
+    def test_a_docker_that_ignores_term_is_killed_five_seconds_later(self):
+        self.pi_on("0.1.1130")
+        started = time.monotonic()
+
+        done, calls = self.rig.run(limit=20, FAKE_INSPECT_IGNORE_TERM="30", TOTUM_DOCKER_TIMEOUT_SECONDS="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertIn("timed out after 1 s, and killed 5 s later because it ignored TERM", done.stdout)
+        self.assertIn("up to date", done.stdout)
+
+    def test_temporary_files_come_from_mktemp_else_the_record_folder(self):
+        self.pi_on("0.1.1130")
+        self.rig.fake("mktemp-fails", f'echo "mktemp $@" >> "{self.rig.calls}"\nexit 1\n')
+
+        done, calls = self.rig.run(
+            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"), FAKE_NTP_STDERR="Warning: a notice", FAKE_RESTARTS="4"
+        )
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(2, calls.count("mktemp "), calls)
+        self.assertIn("wrote to stderr: Warning: a notice", done.stdout)
+        self.assertIn("totum-fetch restart-count=4", done.stdout)
+        self.assertEqual([], sorted(p.name for p in self.rig.dir.glob(".totum-update-*")))
+
+    def test_with_no_temporary_file_at_all_the_run_still_judges(self):
+        self.pi_on("0.1.1130")
+        self.rig.fake("mktemp-fails", "exit 1\n")
+
+        done, calls = self.rig.run(
+            TOTUM_MKTEMP=str(self.rig.dir / "mktemp-fails"),
+            TOTUM_UNSYNCED_STATE=str(self.rig.dir / "no-such-folder" / "unsynced"),
+            FAKE_NTP_STDERR="Warning: a notice",
+        )
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("could not make a temporary file for", done.stdout)
+        self.assertIn("its stderr is dropped", done.stdout)
+        self.assertIn("restart count not read", done.stdout)
+        self.assertIn("up to date", done.stdout)
+
+    def test_the_unsynced_limit_and_the_docker_timeout_must_be_at_least_one(self):
+        for name in ("TOTUM_UNSYNCED_LIMIT_HOURS", "TOTUM_DOCKER_TIMEOUT_SECONDS"):
+            with self.subTest(name=name):
+                done, calls = self.rig.run(**{name: "0"})
+
+                self.assertEqual(BAD_SETTING, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"{name} is 0, below its least useful value of 1", done.stdout)
+                self.assertEqual([], calls)
+
     def test_a_record_in_the_future_is_reset_to_now_and_said(self):
         self.pi_on("0.1.1076")
         self.rig.answer("latest", "EXIT 7")
@@ -1051,6 +1148,13 @@ class UpdateUnitsTest(unittest.TestCase):
 
         self.assertRegex(text, r"(?m)^After=.*\btime-sync\.target\b")
         self.assertRegex(text, r"(?m)^Wants=.*\btime-sync\.target\b")
+
+    def test_the_service_keeps_the_unsynced_record_in_its_own_runtime_directory(self):
+        text = self.unit("totum-update.service")
+
+        self.assertRegex(text, r"(?m)^RuntimeDirectory=totum-update$")
+        self.assertRegex(text, r"(?m)^RuntimeDirectoryPreserve=yes$")
+        self.assertRegex(text, r"(?m)^Environment=TOTUM_UNSYNCED_STATE=%t/totum-update/unsynced-since$")
 
     def test_the_service_outlives_its_own_longest_wait_for_quiet(self):
         text = self.unit("totum-update.service")
