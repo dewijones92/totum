@@ -290,9 +290,11 @@ class PutInOrderTest {
         scrollTo("c", REMOTE_LIST_TAG)
         val label = context.getString(R.string.queue_in_order_choose_action)
         compose.onNodeWithText("Item c")
-            .assert(SemanticsMatcher("long press is labelled \"$label\"") {
-                it.config.getOrNull(SemanticsActions.OnLongClick)?.label == label
-            })
+            .assert(
+                SemanticsMatcher("long press is labelled \"$label\"") {
+                    it.config.getOrNull(SemanticsActions.OnLongClick)?.label == label
+                }
+            )
             .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithTag(orderNumberChoiceTag(1)).performClick()
         compose.waitForIdle()

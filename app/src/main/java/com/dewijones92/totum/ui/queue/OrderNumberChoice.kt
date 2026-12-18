@@ -26,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 
-internal class NumberChoice(val onLongPress: () -> Unit, val label: String)
+internal class OrderNumberChoice(val onLongPress: () -> Unit, val label: String)
 
 @Composable
-internal fun OrderPicks.numberChoiceFor(id: String, row: String): NumberChoice? {
+internal fun OrderPicks.numberChoiceFor(id: String, row: String): OrderNumberChoice? {
     var asking by remember(id) { mutableStateOf(false) }
     val label = stringResource(R.string.queue_in_order_choose_action)
     LaunchedEffect(active) { if (!active) asking = false }
@@ -48,7 +48,7 @@ internal fun OrderPicks.numberChoiceFor(id: String, row: String): NumberChoice? 
             },
         )
     }
-    return NumberChoice(
+    return OrderNumberChoice(
         onLongPress = {
             Diag.log(
                 "queue",
