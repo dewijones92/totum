@@ -34,7 +34,7 @@ for rule in json.load(open(sys.argv[1]))["rules"]:
 }
 
 open_prs_missing_checks() {
-  local contexts prs waiting=0 number sha title runs context missing
+  local contexts prs waiting=0 number sha title runs statuses context missing
   contexts="$(required_contexts)"
   if ! prs="$(gh api --paginate "repos/$repo/pulls?state=open" --jq '.[] | [.number, .head.sha, .title] | @tsv')"; then
     echo "⚠️ could not list the open pull requests of $repo, so none was checked for missing required checks" >&2

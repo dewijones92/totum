@@ -71,11 +71,23 @@ def changed(*names):
 REAL_EXCLUSIONS = ("gradle/wrapper/**", "app/src/main/jniLibs/**", "**/pnpm-lock.yaml", "config/cpd/baseline.txt")
 
 
-def review(commit, login="coderabbitai[bot]", state="COMMENTED"):
-    return {"user": {"login": login}, "commit_id": commit, "state": state}
+FULL_REVIEW = (
+    "**Actionable comments posted: 1**\n\n<!-- actionable-findings-layout:v1 -->\n\n"
+    "<details>\n<summary>🧹 Nitpick comments (1)</summary>\n</details>\n\n## Review comments\n\n..."
+)
+REPLY = "@dewijones92 Thanks, that resolves it. ✅\n\n<!-- This is an auto-generated reply by CodeRabbit -->"
+COMPLETED = "Result: Success - Review completed"
 
 
-def check(status="completed", conclusion="success", title="Review completed", summary="", app="coderabbitai", id=1):
+def review(commit, login="coderabbitai[bot]", state="COMMENTED", body=FULL_REVIEW):
+    return {"user": {"login": login}, "commit_id": commit, "state": state, "body": body}
+
+
+def commit(login):
+    return {"sha": "d" * 40, "author": {"login": login} if login else None, "commit": {"message": "x"}}
+
+
+def check(status="completed", conclusion="success", title="Finished", summary=COMPLETED, app="coderabbitai", id=1):
     return {
         "id": id,
         "name": "CodeRabbit",
@@ -97,6 +109,7 @@ class Gate:
             f"repos/{REPO}/pulls/{pull['number']}": pull,
             f"repos/{REPO}/pulls/{pull['number']}/reviews": list(reviews),
             f"repos/{REPO}/commits/{pull['head']['sha']}/check-runs": {"check_runs": list(runs)},
+            f"repos/{REPO}/pulls/{pull['number']}/commits": [commit("renovate[bot]")],
             **config_at(BASE, *REAL_EXCLUSIONS),
             **changed("app/src/main/kotlin/Main.kt"),
         }
@@ -117,7 +130,9 @@ class Gate:
             "COMMIT_STATUS_CONTEXT": CONTEXT,
             **env,
         }
-        done = subprocess.run([sys.executable, str(SCRIPT)], env=environment, capture_output=True, text=True)
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT)], env=environment, capture_output=True, text=True, timeout=60
+        )
         calls_file = self.dir / "calls.jsonl"
         calls = [json.loads(line) for line in calls_file.read_text().splitlines()] if calls_file.exists() else []
         return done, calls
@@ -146,41 +161,90 @@ class GateRulesTest(unittest.TestCase):
         self.assertEqual(f"https://github.com/{REPO}/actions/runs/99", posts[0]["target_url"])
         return posts[0], done.stdout
 
-    def test_renovate_is_exempt(self):
-        post, out = self.judged(pull=pr(author="renovate[bot]"))
+    def test_renovate_is_exempt_when_it_wrote_every_commit(self):
+        renovate = {f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]"), commit("renovate[bot]")]}
+
+        post, out = self.judged(pull=pr(author="renovate[bot]"), extra_routes=renovate)
+
         self.assertEqual("success", post["state"])
         self.assertIn("Renovate", post["description"])
-        self.assertIn("author=renovate[bot]", out)
+        self.assertIn("author=renovate[bot] and all 2 commit(s) by renovate[bot]", out)
 
-    def test_a_coderabbit_review_on_the_head_passes(self):
+    def test_a_renovate_pr_carrying_someone_elses_commit_needs_a_review(self):
+        for logins in (["renovate[bot]", "dewijones92"], ["renovate[bot]", None], []):
+            with self.subTest(logins=logins):
+                commits = {f"repos/{REPO}/pulls/7/commits": [commit(login) for login in logins]}
+
+                post, out = self.judged(pull=pr(author="renovate[bot]"), extra_routes=commits)
+
+                self.assertEqual("failure", post["state"])
+                self.assertIn("comment @coderabbitai review", post["description"])
+                self.assertIn("author=renovate[bot] but", out)
+
+    def test_only_renovate_s_prs_have_their_commits_read(self):
+        done, calls = Gate(self, reviews=[review(HEAD)]).run()
+
+        self.assertFalse(any("pulls/7/commits" in a for c in calls for a in c), calls)
+
+    def test_a_full_coderabbit_review_on_the_head_passes(self):
         post, out = self.judged(reviews=[review(HEAD)])
         self.assertEqual("success", post["state"])
         self.assertIn("CodeRabbit reviewed aaaaaaa", post["description"])
+        self.assertIn("1 full CodeRabbit review(s) on the head", out)
+
+    def test_a_coderabbit_reply_stamped_with_the_head_does_not_count(self):
+        for body in (REPLY, "", None, "## Review comments only", "<!-- actionable-findings-layout:v1 --> only"):
+            with self.subTest(body=body):
+                post, out = self.judged(
+                    reviews=[review(HEAD, body=body)],
+                    runs=[check(conclusion="skipped", title="Review skipped", summary="Review skipped")],
+                )
+                self.assertEqual("failure", post["state"])
+                self.assertIn("1 CodeRabbit review(s) on the head lack its full-review markers", out)
 
     def test_a_review_on_an_older_commit_only_fails(self):
-        post, out = self.judged(reviews=[review(OLDER)], runs=[check(conclusion="skipped", title="Review skipped")])
+        skipped = check(conclusion="skipped", title="Review skipped", summary="Review skipped")
+        post, out = self.judged(reviews=[review(OLDER)], runs=[skipped])
         self.assertEqual("failure", post["state"])
         self.assertIn("comment @coderabbitai review", post["description"])
         self.assertIn("coderabbit-reviews=1 (on commits ['bbbbbbb'])", out)
 
     def test_a_review_on_the_head_by_someone_else_does_not_count(self):
-        post, _ = self.judged(reviews=[review(HEAD, login="dewijones92")])
-        self.assertEqual("failure", post["state"])
+        for login in ("dewijones92", "coderabbitai-x[bot]", "coderabbitai", "not-coderabbitai[bot]"):
+            with self.subTest(login=login):
+                post, out = self.judged(reviews=[review(HEAD, login=login)])
+                self.assertEqual("failure", post["state"])
+                self.assertIn("coderabbit-reviews=0", out)
 
     def test_a_successful_check_saying_review_completed_passes(self):
         post, _ = self.judged(runs=[check(title="CodeRabbit", summary="## Review completed\nNo actionable comments")])
         self.assertEqual("success", post["state"])
         self.assertIn("CodeRabbit finished reviewing aaaaaaa", post["description"])
 
-    def test_a_successful_check_titled_finished_passes(self):
-        post, _ = self.judged(runs=[check(title="Finished", summary="")])
+    def test_the_live_shape_of_a_good_run_passes(self):
+        post, out = self.judged(runs=[check(title="Finished", summary=COMPLETED)])
         self.assertEqual("success", post["state"])
         self.assertIn("(Finished)", post["description"])
+        self.assertIn("concluded success with 'Review completed'", out)
 
-    def test_a_skipped_check_fails(self):
-        post, out = self.judged(runs=[check(conclusion="skipped", title="Review skipped")])
+    def test_a_successful_check_titled_finished_without_review_completed_does_not_count(self):
+        for summary in ("", "Result: Success", "Finished"):
+            with self.subTest(summary=summary):
+                post, _ = self.judged(runs=[check(title="Finished", summary=summary)])
+                self.assertEqual("failure", post["state"])
+
+    def test_a_skipped_check_fails_even_when_it_says_review_completed(self):
+        post, out = self.judged(runs=[check(conclusion="skipped", title="Review skipped", summary=COMPLETED)])
         self.assertEqual("failure", post["state"])
         self.assertIn("conclusion=skipped", out)
+
+    def test_a_rate_limited_check_fails_even_when_it_says_review_completed(self):
+        for conclusion in ("neutral", "failure", "cancelled", "timed_out", "action_required", "stale"):
+            with self.subTest(conclusion=conclusion):
+                runs = [check(conclusion=conclusion, title="Review rate limited", summary=f"{COMPLETED} earlier")]
+                post, out = self.judged(runs=runs)
+                self.assertEqual("failure", post["state"])
+                self.assertIn(f"conclusion={conclusion}", out)
 
     def test_a_successful_check_that_says_nothing_of_a_review_does_not_count(self):
         post, _ = self.judged(runs=[check(title="Review skipped", summary="Auto reviews are disabled")])
@@ -263,6 +327,14 @@ class PathFiltersTest(unittest.TestCase):
         self.assertEqual("failure", post["state"])
         self.assertIn("no .coderabbit.yaml at base ccccccc", out)
 
+    def test_a_pr_listing_as_many_files_as_the_script_reads_is_never_taken_as_filtered(self):
+        page = changed(*(f"gradle/wrapper/part{i}.jar" for i in range(100)))
+
+        post, out = self.judged(extra_routes=page)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("1000 changed files, as many as this script reads, so the list may be partial", out)
+
     def test_a_pr_listing_no_files_is_not_taken_as_filtered(self):
         post, out = self.judged(extra_routes=changed())
 
@@ -318,6 +390,17 @@ class GateEventsTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(["success"], [p["state"] for p in Gate.posted(calls)])
 
+    def test_coderabbit_s_check_run_being_created_gives_a_real_pending(self):
+        event = {"action": "created", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
+                                                   "head_sha": HEAD, "pull_requests": [{"number": 7}],
+                                                   "status": "in_progress", "conclusion": None}}
+        running = check(status="in_progress", conclusion=None, title="Reviewing", summary="")
+
+        done, calls = Gate(self, runs=[running]).run("check_run", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["pending"], [p["state"] for p in Gate.posted(calls)])
+
     def test_coderabbit_s_check_run_naming_no_pr_finds_them_by_head_commit(self):
         event = {"action": "completed", "check_run": {"name": "CodeRabbit", "app": {"slug": "coderabbitai"},
                                                      "head_sha": HEAD, "pull_requests": []}}
@@ -355,6 +438,7 @@ class GateEventsTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual([], Gate.posted(calls))
         self.assertIn("comes from a fork (someone/fork)", done.stdout)
+        self.assertIn("cannot pass until Dewi relaxes the ruleset", done.stdout)
         self.assertIn("-> AI review=success", done.stdout)
 
     def test_a_closed_pr_gets_no_status(self):
@@ -400,6 +484,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn(f"COMMIT_STATUS_CONTEXT: {CONTEXT}", workflow)
         self.assertIn(CONTEXT, required)
         self.assertIn("statuses: write", workflow)
+        self.assertIn("types: [created, completed]", workflow)
         self.assertIn("github.event.check_run.app.slug == 'coderabbitai'", workflow)
         self.assertIn("python3 tools/ci/ai_review_gate.py", workflow)
 

@@ -53,7 +53,9 @@ Checks, cheapest first:
     forever (ADR 248). A required check may instead be a commit status that a workflow posts, declared as that
     workflow's top-level `env: COMMIT_STATUS_CONTEXT` (`AI review`, posted by `ai-review.yml`); that workflow must run
     on every pull request the same way, and no job may carry the same name, or its own green check would satisfy the
-    rule whatever the status says.
+    rule whatever the status says. Each of its jobs must be granted `statuses: write` (top-level or job-level
+    `permissions`) and have no `if:` that could skip a pull_request run: none, or one that opens
+    `github.event_name != '<another event>' ||`.
 """
 import fnmatch
 import importlib.util
@@ -851,6 +853,7 @@ WORKFLOWS = ROOT / ".github/workflows"
 PATH_FILTERS = ("paths", "paths-ignore")
 DEFAULT_PR_TYPES = {"opened", "synchronize", "reopened"}
 STATUS_CONTEXT_KEY = "COMMIT_STATUS_CONTEXT"
+STATUS_JOB_IF = re.compile(r"github\.event_name\s*!=\s*'([A-Za-z_]+)'\s*\|\|")
 
 
 def required_contexts(ruleset: dict) -> list[str]:
@@ -925,7 +928,47 @@ def required_check_problems(ruleset: dict, workflows: dict[str, dict]) -> list[s
         for file, job_id in owners:
             problems += trigger_problems(f"required check {context!r} ({file}, job {job_id})", workflows[file])
         for file in posters:
-            problems += trigger_problems(f"required check {context!r} (a commit status posted by {file})", workflows[file])
+            where = f"required check {context!r} (a commit status posted by {file})"
+            problems += trigger_problems(where, workflows[file])
+            problems += poster_job_problems(where, workflows[file])
+    return problems
+
+
+def grants_statuses_write(permissions) -> bool:
+    if isinstance(permissions, str):
+        return permissions == "write-all"
+    return isinstance(permissions, dict) and permissions.get("statuses") == "write"
+
+
+def can_skip_a_pull_request(condition) -> bool:
+    """False only for no `if:`, or one that is true for every pull_request because it opens `event_name != 'X' ||`."""
+    if condition is None or condition is True:
+        return False
+    text = str(condition).strip()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2].strip()
+    opening = STATUS_JOB_IF.match(text)
+    return not (opening and opening.group(1) != "pull_request")
+
+
+def poster_job_problems(where: str, workflow: dict) -> list[str]:
+    jobs = workflow.get("jobs") or {}
+    if not jobs:
+        return [f"{where} has no job to post it"]
+    problems = []
+    for job_id, job in jobs.items():
+        job = job or {}
+        permissions = job["permissions"] if "permissions" in job else workflow.get("permissions")
+        if not grants_statuses_write(permissions):
+            problems.append(
+                f"{where}: job {job_id} is not granted `statuses: write` (top-level or job-level `permissions`), so "
+                "its POST to /statuses is refused and every PR waits for the check forever"
+            )
+        if can_skip_a_pull_request(job.get("if")):
+            problems.append(
+                f"{where}: job {job_id} has `if: {job.get('if')}`, which could skip a pull_request run and leave the "
+                "status unposted; start it with `github.event_name != '<another event>' ||` or drop it"
+            )
     return problems
 
 

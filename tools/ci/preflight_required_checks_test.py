@@ -49,12 +49,24 @@ def with_status_poster():
     workflows["ai-review.yml"] = {
         True: {
             "pull_request": {"types": ["opened", "synchronize", "reopened", "ready_for_review"]},
-            "check_run": {"types": ["completed"]},
+            "check_run": {"types": ["created", "completed"]},
         },
+        "permissions": {"contents": "read", "statuses": "write"},
         "env": {"COMMIT_STATUS_CONTEXT": "AI review"},
-        "jobs": {"gate": {"name": "Set the AI review status"}},
+        "jobs": {
+            "gate": {
+                "name": "Set the AI review status",
+                "if": "github.event_name != 'check_run' || github.event.check_run.app.slug == 'coderabbitai'",
+            }
+        },
     }
     return workflows
+
+
+def poster_problems(change):
+    workflows = with_status_poster()
+    change(workflows["ai-review.yml"])
+    return preflight.required_check_problems(STATUS_RULESET, workflows)
 
 
 def problems_after(change):
@@ -102,6 +114,74 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(1, len(problems))
         self.assertIn("is both a job's name (ai-review.yml, job gate) and a commit status", problems[0])
         self.assertIn("rename the job", problems[0])
+
+    def test_a_status_poster_without_statuses_write_is_caught(self):
+        for permissions in (None, {"contents": "read"}, {"statuses": "read"}, "read-all", {}):
+            with self.subTest(permissions=permissions):
+                def change(workflow, permissions=permissions):
+                    if permissions is None:
+                        del workflow["permissions"]
+                    else:
+                        workflow["permissions"] = permissions
+                problems = poster_problems(change)
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("job gate is not granted `statuses: write`", problems[0])
+
+    def test_statuses_write_granted_on_the_job_is_accepted(self):
+        def change(workflow):
+            del workflow["permissions"]
+            workflow["jobs"]["gate"]["permissions"] = {"statuses": "write"}
+        self.assertEqual([], poster_problems(change))
+
+    def test_a_job_level_permissions_block_without_statuses_write_overrides_the_top_level_one(self):
+        def change(workflow):
+            workflow["jobs"]["gate"]["permissions"] = {"contents": "read"}
+        problems = poster_problems(change)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("is not granted `statuses: write`", problems[0])
+
+    def test_write_all_grants_statuses(self):
+        def change(workflow):
+            workflow["permissions"] = "write-all"
+        self.assertEqual([], poster_problems(change))
+
+    def test_a_status_poster_job_whose_if_could_skip_a_pull_request_is_caught(self):
+        conditions = (
+            "github.event_name == 'check_run'",
+            "github.event_name != 'pull_request' || github.actor == 'x'",
+            "github.event.pull_request.draft == false",
+            "${{ github.event_name == 'workflow_dispatch' }}",
+            False,
+        )
+        for condition in conditions:
+            with self.subTest(condition=condition):
+                def change(workflow, condition=condition):
+                    workflow["jobs"]["gate"]["if"] = condition
+                problems = poster_problems(change)
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("could skip a pull_request run and leave the status unposted", problems[0])
+
+    def test_a_status_poster_job_with_no_if_or_one_that_only_narrows_other_events_is_accepted(self):
+        conditions = (
+            None,
+            "${{ github.event_name != 'check_run' || github.event.check_run.app.slug == 'coderabbitai' }}",
+            "github.event_name!='check_run'||false",
+        )
+        for condition in conditions:
+            with self.subTest(condition=condition):
+                def change(workflow, condition=condition):
+                    if condition is None:
+                        del workflow["jobs"]["gate"]["if"]
+                    else:
+                        workflow["jobs"]["gate"]["if"] = condition
+                self.assertEqual([], poster_problems(change))
+
+    def test_every_job_of_a_status_poster_is_held_to_it(self):
+        def change(workflow):
+            workflow["jobs"]["second"] = {"if": "github.event_name == 'push'", "permissions": {}}
+        problems = poster_problems(change)
+        self.assertEqual(2, len(problems), problems)
+        self.assertTrue(all("job second" in p for p in problems))
 
     def test_a_paths_ignore_on_pull_request_is_caught(self):
         def change(workflows):

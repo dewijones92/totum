@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """Sets the `AI review` commit status on a pull request's head: has CodeRabbit reviewed this commit? (ADR 248)
 
-Run by .github/workflows/ai-review.yml on pull_request, pull_request_review, check_run and workflow_dispatch. It reads
-the event from GITHUB_EVENT_NAME and GITHUB_EVENT_PATH (PR_NUMBER for workflow_dispatch), asks the API through `gh`,
-and posts the status named by COMMIT_STATUS_CONTEXT. It exits 0 whatever the status says; 1 when an API call fails,
-2 when it is run without what it needs.
+Run by .github/workflows/ai-review.yml on pull_request, pull_request_review, check_run (created and completed) and
+workflow_dispatch. It reads the event from GITHUB_EVENT_NAME and GITHUB_EVENT_PATH (PR_NUMBER for workflow_dispatch),
+asks the API through `gh`, and posts the status named by COMMIT_STATUS_CONTEXT. It exits 0 whatever the status says;
+1 when an API call fails, 2 when it is run without what it needs.
+
+The primary signal is CodeRabbit's own check run on the head (app `coderabbitai`): conclusion `success` and a summary
+containing "Review completed" ("Result: Success - Review completed"). A skipped run ("Review skipped") or a rate-limited
+one (`neutral`, "Review rate limited") does not count, whatever its text. A `coderabbitai[bot]` review whose commit is
+the head counts only when its body carries both of CodeRabbit's full-review markers (FULL_REVIEW_MARKERS), so a chat
+reply stamped with the head never passes. Renovate's PR is exempt only when renovate[bot] wrote every commit on it.
 
 A PR whose every changed file matches a `!` entry of `reviews.path_filters` in .coderabbit.yaml passes too, because
 CodeRabbit answers "No files to review" and posts nothing. The filters are read at the PR's BASE commit, so a PR cannot
-widen its own exclusions. Globs follow minimatch: `*` stays within one directory, `**` crosses them, and a leading
-`**/` also matches at the top level.
+widen its own exclusions. Globs follow minimatch for `*` (within one directory), `**` (across them, and a leading `**/`
+also at the top level) and `?`; there are no braces, character classes, negation inside a pattern or dotfile rules,
+and a pattern matches the whole path, never a base name alone. CodeRabbit's own matcher was not read, so a pattern
+using those may be judged differently: keep the `!` entries to the plain forms. A PR listing 1000 files or more (the
+most this script reads) is never taken as filtered.
 
 Run the tests: python3 tools/ci/ai_review_gate_test.py
 """
@@ -27,7 +36,8 @@ CODERABBIT_LOGIN = "coderabbitai[bot]"
 CODERABBIT_APP = "coderabbitai"
 CODERABBIT_CHECK = "CodeRabbit"
 RENOVATE_LOGIN = "renovate[bot]"
-REVIEWED_WORDS = ("Review completed", "Finished")
+REVIEWED_SUMMARY = "Review completed"
+FULL_REVIEW_MARKERS = ("<!-- actionable-findings-layout:v1 -->", "## Review comments")
 PAGE = 100
 MAX_PAGES = 10
 MAX_DESCRIPTION = 140
@@ -121,9 +131,13 @@ def nothing_to_review(repo: str, pr: dict) -> tuple[bool, str]:
 
 
 def counted_as_reviewed(run: dict) -> bool:
-    output = run.get("output") or {}
-    said = f"{output.get('title') or ''} {output.get('summary') or ''}"
-    return run.get("conclusion") == "success" and any(word in said for word in REVIEWED_WORDS)
+    summary = (run.get("output") or {}).get("summary") or ""
+    return run.get("conclusion") == "success" and REVIEWED_SUMMARY in summary
+
+
+def full_review(review: dict) -> bool:
+    body = review.get("body") or ""
+    return all(marker in body for marker in FULL_REVIEW_MARKERS)
 
 
 def described(run: dict) -> str:
@@ -135,39 +149,59 @@ def by_coderabbit(reviews: list) -> list:
     return [r for r in reviews if (r.get("user") or {}).get("login") == CODERABBIT_LOGIN]
 
 
-def decide(pr: dict, reviews: list, runs: list) -> tuple[str, str, str]:
+def renovate_only(pr: dict, commits: list) -> tuple[bool, str]:
+    """True when Renovate opened the PR and wrote every commit on it, so nobody else's code rides on its exemption."""
+    author = (pr.get("user") or {}).get("login") or ""
+    if author != RENOVATE_LOGIN:
+        return False, f"author={author}"
+    logins = {(c.get("author") or {}).get("login") or "(no GitHub account)" for c in commits}
+    others = sorted(logins - {RENOVATE_LOGIN})
+    if not commits:
+        return False, "author=renovate[bot] but the PR lists no commits, so it is not exempt"
+    if others:
+        return False, f"author=renovate[bot] but its {len(commits)} commit(s) include ones by {others}: review needed"
+    return True, f"author=renovate[bot] and all {len(commits)} commit(s) by renovate[bot]"
+
+
+def decide(pr: dict, reviews: list, runs: list, commits: list = ()) -> tuple[str, str, str]:
     """(state, description, reason) for the PR's current head."""
     head = pr["head"]["sha"]
-    author = (pr.get("user") or {}).get("login") or ""
-    if author == RENOVATE_LOGIN:
-        return "success", "Renovate's PR: exempt, it merges on green checks (ADR 41)", f"author={author}"
-    on_head = [r for r in by_coderabbit(reviews) if r.get("commit_id") == head]
-    if on_head:
-        return (
-            "success",
-            f"CodeRabbit reviewed {short(head)}",
-            f"{len(on_head)} CodeRabbit review(s) on the head (states {sorted({r.get('state') for r in on_head})})",
-        )
+    exempt, who = renovate_only(pr, list(commits))
+    if exempt:
+        return "success", "Renovate's PR: exempt, it merges on green checks (ADR 41)", who
     finished = [r for r in runs if counted_as_reviewed(r)]
     if finished:
         title = ((finished[0].get("output") or {}).get("title") or "").replace("\n", " ")[:40]
         return (
             "success",
             f"CodeRabbit finished reviewing {short(head)} ({title})",
-            f"CodeRabbit check run on the head concluded success: {described(finished[0])}",
+            f"{who}; CodeRabbit check run on the head concluded success with '{REVIEWED_SUMMARY}': "
+            f"{described(finished[0])}",
         )
+    on_head = [r for r in by_coderabbit(reviews) if r.get("commit_id") == head]
+    full = [r for r in on_head if full_review(r)]
+    if full:
+        return (
+            "success",
+            f"CodeRabbit reviewed {short(head)}",
+            f"{who}; {len(full)} full CodeRabbit review(s) on the head, with its review markers "
+            f"(states {sorted({r.get('state') for r in full})})",
+        )
+    if on_head:
+        who = f"{who}; {len(on_head)} CodeRabbit review(s) on the head lack its full-review markers (chat replies?)"
     running = [r for r in runs if r.get("status") != "completed"]
     if running:
         return (
             "pending",
             f"CodeRabbit is reviewing {short(head)}",
-            f"CodeRabbit check run still going: {described(running[0])}",
+            f"{who}; CodeRabbit check run still going: {described(running[0])}",
         )
     seen = "; ".join(described(r) for r in runs) or "no CodeRabbit check run"
     return (
         "failure",
         f"CodeRabbit has not reviewed {short(head)}: comment @coderabbitai review on the PR",
-        f"no CodeRabbit review on the head and no finished CodeRabbit check ({seen})",
+        f"{who}; no full CodeRabbit review on the head and no CodeRabbit check that concluded success "
+        f"with '{REVIEWED_SUMMARY}' ({seen})",
     )
 
 
@@ -213,7 +247,8 @@ def judge(repo: str, number: int, context: str, target_url: str) -> None:
     checks = gh_api(f"repos/{repo}/commits/{head}/check-runs?check_name={CODERABBIT_CHECK}&per_page={PAGE}")
     checks = checks or {}
     runs = [r for r in checks.get("check_runs") or [] if (r.get("app") or {}).get("slug") == CODERABBIT_APP]
-    state, description, reason = decide(pr, reviews, runs)
+    commits = gh_pages(f"repos/{repo}/pulls/{number}/commits") if author == RENOVATE_LOGIN else []
+    state, description, reason = decide(pr, reviews, runs, commits)
     if state == "failure":
         skipped, why = nothing_to_review(repo, pr)
         log(f"PR #{number} files against CodeRabbit's path filters: nothing-to-review={skipped} ({why})")
@@ -230,7 +265,7 @@ def judge(repo: str, number: int, context: str, target_url: str) -> None:
     if head_repo != repo:
         log(
             f"PR #{number} comes from a fork ({head_repo}): this run's token cannot post statuses, so {context} "
-            f"is not set and the PR waits for it; a maintainer merges it by hand (ADR 248)"
+            f"is not set and the PR cannot pass until Dewi relaxes the ruleset (ADR 248)"
         )
         return
     gh_api(
