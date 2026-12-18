@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Features
@@ -68,7 +68,7 @@ alone until they need more.
 | Search history (recent queries in every search box: main, list filters, channel, transcript) | search | shipped | [search-history.md](search-history.md) |
 | Torrents: public-domain film & TV via the home server | torrent | shipped | [torrents.md](torrents.md) |
 | ✨ Ask: say what you want, Haiku picks, the app finds the copies, you confirm; or ask about your own queue, history, downloads and stats | search | built — live on the Pi; phone checks owed | [ask.md](ask.md) |
-| 🏠 Downloads at home: the Pi downloads anything, plays from home, copies to the phone on Wi-Fi | downloads | built — proven end to end 2026-10-31; 2026-11-13 fixes not run against the live TorrServer | [downloads-at-home.md](downloads-at-home.md) |
+| 🏠 Downloads at home: the Pi downloads anything, plays from home, copies to the phone on Wi-Fi; the Pi updates itself to each Latest release when idle (ADR 250) | downloads | built — proven end to end 2026-10-31; 2026-11-13 fixes not run against the live TorrServer; the self-updater (`totum-update` timer) is built and tested with fakes, not yet installed or run on the Pi | [downloads-at-home.md](downloads-at-home.md), [adr 250](../adr/0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) |
 | Audiobooks: free books (LibriVox, Internet Archive) and audiobook torrents, chapters in order with resume | search | shipped | [audiobooks.md](audiobooks.md) |
 | 📺 BBC programmes: follow a programme, see 🆕 episodes with when they leave iPlayer, tap to open in the iPlayer app (else the browser) | search | built 2026-11-20; iPlayer app route not seen on a device | [bbc-programmes.md](bbc-programmes.md) |
 | [Daily alarms](daily-alarms.md) — asked each weekday morning, rung full screen (pickup 17:30 first) | side-quest | built 2026-10-07, ships off | — |

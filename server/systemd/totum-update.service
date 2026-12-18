@@ -1,0 +1,17 @@
+[Unit]
+Description=Update totum-fetch to the newest Latest release once nothing plays
+Documentation=https://github.com/dewijones92/totum/tree/main/server
+After=network-online.target docker.service time-sync.target
+Wants=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=pi
+WorkingDirectory=/home/pi/code/totum
+Environment="TOTUM_DOCKER=sudo --preserve-env=TOTUM_VERSION docker"
+Environment=TOTUM_MAX_WAIT_MINUTES=60
+RuntimeDirectory=totum-update
+RuntimeDirectoryPreserve=yes
+Environment=TOTUM_UNSYNCED_STATE=%t/totum-update/unsynced-since
+ExecStart=/home/pi/code/totum/tools/pi/update-to-latest.sh
+TimeoutStartSec=4h

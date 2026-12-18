@@ -46,6 +46,7 @@ class PythonTestDiscoveryTest(unittest.TestCase):
             "tools/ci/a_test.py",
             "tools/formats/b_test.py",
             "tools/handoff/sub/test_c.py",
+            "tools/pi/d_test.py",
         ]
         self.assertEqual(sorted(wanted), self.discovered(*wanted))
 

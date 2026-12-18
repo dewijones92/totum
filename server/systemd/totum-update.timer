@@ -1,0 +1,12 @@
+[Unit]
+Description=Check every 15 minutes for a newer Latest release of totum-fetch
+Documentation=https://github.com/dewijones92/totum/tree/main/server
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=4min
+Persistent=true
+Unit=totum-update.service
+
+[Install]
+WantedBy=timers.target

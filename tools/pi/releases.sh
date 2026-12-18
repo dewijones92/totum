@@ -1,0 +1,134 @@
+# Sourced by update-to-latest.sh and deploy-when-idle.sh (ADR 250): the one place that reads a release number from
+# JSON, says whether a string is a release number, compares two of them, and names the clone's .git folder, where
+# the deploy lock and the updater's last-good-check record live. It also names the updater's records (last ok,
+# /health first seen down), writes a record and reads it back (exit 13 when it does not hold what was written), and
+# refuses a numeric setting that is not a whole number (exit 2). The scripts that source it define say and one_line.
+#
+# release_number_json <field> [<prefix>] prints the field and returns 0 only when it is a string that, after an
+# optional prefix such as GitHub's v, is digits and dots alone (python decides that on the decoded value, before $(...)
+# can strip a trailing newline or the shell drop a NUL) and is_release accepts; otherwise it returns 3 and prints its
+# JSON text (a NUL as \u0000, a newline as \n; nothing for a missing field), a form that is never a release. Not JSON
+# at all, or no python, returns 1. release_json <field>
+# prints a JSON boolean as true or false and anything else as its JSON text, so the string "false" is never false.
+# drop_answered_mark <down record> keeps the first-seen-down time and removes an "answered" mark (1: no mark).
+# read_uptime <file> sets uptime_seconds to the whole seconds since boot in a /proc/uptime-style file (1: unreadable).
+
+release_json() {
+    ${python_cmd:-python3} -c '
+import json, sys
+v = json.load(sys.stdin).get(sys.argv[1])
+print(("true" if v else "false") if isinstance(v, bool) else ("" if v is None else json.dumps(v)))
+' "$1" 2>/dev/null 9>&-
+}
+
+release_number_json() {
+    number_raw=$(
+        ${python_cmd:-python3} -c '
+import json, sys
+v = json.load(sys.stdin).get(sys.argv[1])
+p = sys.argv[2]
+n = v[len(p):] if isinstance(v, str) and p and v.startswith(p) else v
+if isinstance(n, str) and n and set(n) <= set("0123456789."):
+    sys.stdout.write(v)
+    sys.exit(0)
+sys.stdout.write("" if v is None else json.dumps(v))
+sys.exit(3)
+' "$1" "${2:-}" 2>/dev/null 9>&-
+    )
+    number_exit=$?
+    if [ "$number_exit" -eq 0 ] && is_release "${number_raw#"${2:-}"}"; then
+        printf '%s\n' "$number_raw"
+        return 0
+    fi
+    printf '%s\n' "$number_raw"
+    case $number_exit in
+        0 | 3) return 3 ;;
+    esac
+    return 1
+}
+
+is_release() {
+    case $1 in
+        '' | *[!0-9.]*) return 1 ;;
+    esac
+    printf '%s' "$1" | grep -Eq '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
+}
+
+release_order() {
+    old_ifs=$IFS
+    IFS=.
+    set -- $1 $2
+    IFS=$old_ifs
+    for pair in "$1 $4" "$2 $5" "$3 $6"; do
+        set -- $pair
+        if [ "$1" -gt "$2" ]; then
+            echo newer
+            return
+        fi
+        if [ "$1" -lt "$2" ]; then
+            echo older
+            return
+        fi
+    done
+    echo same
+}
+
+clone_git_dir() {
+    printf '%s/.git' "$(cd "$here/../.." && pwd)"
+}
+
+update_state_file() {
+    printf '%s' "${TOTUM_UPDATE_STATE:-$(clone_git_dir)/totum-update-last-ok}"
+}
+
+health_down_file() {
+    printf '%s' "${TOTUM_HEALTH_DOWN_STATE:-$(dirname "$(update_state_file)")/totum-update-health-down}"
+}
+
+write_record() {
+    record_value=${2:-$(date +%s)}
+    if [ ! -d "$1" ] && printf '%s\n' "$record_value" >"$1.$$" 2>/dev/null && mv -f "$1.$$" "$1" 2>/dev/null &&
+        [ "$(cat "$1" 2>/dev/null)" = "$record_value" ]; then
+        return 0
+    fi
+    rm -f "$1.$$" 2>/dev/null
+    say "could not write $1 (or it did not hold '$record_value' when read back); failing, because without that record a fault that lasts would pass for ever"
+    exit 13
+}
+
+drop_answered_mark() {
+    mark_line=$(cat "$1" 2>/dev/null)
+    mark_time=${mark_line%% *}
+    case $mark_line in
+        *' answered') ;;
+        *) return 1 ;;
+    esac
+    case $mark_time in
+        '' | *[!0-9]*) return 1 ;;
+    esac
+    write_record "$1" "$mark_time"
+}
+
+read_uptime() {
+    uptime_line=$(cat "$1" 2>/dev/null)
+    uptime_seconds=${uptime_line%%[. ]*}
+    case $uptime_seconds in
+        '' | *[!0-9]* | ??????????*)
+            uptime_seconds=
+            return 1
+            ;;
+    esac
+}
+
+need_whole_number() {
+    case $2 in
+        '' | *[!0-9]* | 0?* | ??????????*)
+            say "$1 is '$(one_line "$2" 40)', not a whole number (digits only, no leading zero, at most 9 digits); nothing was done"
+            exit 2
+            ;;
+    esac
+    if [ "$2" -lt "${3:-0}" ]; then
+        say "$1 is $2, below its least useful value of $3; nothing was done"
+        exit 2
+    fi
+}
