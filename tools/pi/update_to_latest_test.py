@@ -522,6 +522,46 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual(bool(note), "removed the answered mark from" in done.stdout, done.stdout)
                 self.assertFalse(any("releases/latest" in c for c in calls))
 
+    def test_a_health_answer_without_a_release_drops_the_answered_mark_keeps_the_time_and_asks_github_nothing(self):
+        for answer, said in (
+            ("<html>nginx</html>", "was not readable JSON (<html>nginx</html>)"),
+            ('{"ok":true,"version":', "was not readable JSON ("),
+            (health("0.1.912\\u0000"), "the Pi's release '\"0.1.912\\u0000\"' from"),
+            (health("dev"), "the Pi's release '\"dev\"' from"),
+            ('{"ok":true}', "the Pi's release '' from"),
+        ):
+            with self.subTest(answer=answer):
+                self.rig = Rig(self)
+                self.rig.answer("latest", "EXIT 7")
+                self.rig.last_ok(60)
+                self.rig.down_since(20 * 60, note="answered")
+                first_seen = self.rig.down.read_text().split()[0]
+                self.rig.answer("health", answer)
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(first_seen, self.rig.down.read_text().strip(), "the time is kept, the mark is not")
+                self.assertIn(said, done.stdout)
+                self.assertIn("removed the answered mark from", done.stdout)
+                self.assertIn("GitHub was not asked", done.stdout)
+                self.assertFalse(any("releases/latest" in c for c in calls))
+                self.assertEqual([], self.deploys(calls))
+
+                self.rig.answer("health", health("0.1.1130"))
+                self.rig.answer("latest", latest("v0.1.1130"))
+                first, _ = self.rig.run()
+
+                self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+                self.assertEqual(f"{first_seen} answered", self.rig.down.read_text().strip())
+                self.assertIn("answers again, after being first seen down", first.stdout)
+
+                second, _ = self.rig.run()
+
+                self.assertEqual(0, second.returncode, second.stdout + second.stderr)
+                self.assertIn("answered on two runs in a row", second.stdout)
+                self.assertFalse(self.rig.down.exists())
+
     def test_an_answered_mark_on_a_time_that_is_not_digits_is_left_alone(self):
         for record in ("abc answered", "12ab answered", " answered", "-5 answered"):
             with self.subTest(record=record):

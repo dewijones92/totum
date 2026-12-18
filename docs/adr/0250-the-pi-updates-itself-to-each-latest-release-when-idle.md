@@ -67,7 +67,11 @@ updated: 2026-12-18
   `server/README.md` wording below (the recovery equivalent to the deploy's two steps and only for a container that is
   down, the docker timeout's settings, a first-run check for `Building` lines). Ending the wait when `/proc/uptime` is lost
   part-way, rather than switching clocks, printing a refused value as its JSON text, and keeping the exact release rule in
-  `is_release` with python checking only the characters are Claude's call.
+  `is_release` with python checking only the characters are Claude's call. The twelfth round (CodeRabbit's review of
+  the eleventh, relayed by the orchestrator) asked for the Pi's release to be read and judged straight after a 200
+  from `/health`, before the down record changes: only a release number counts as an answer, and anything else drops
+  the `answered` mark, keeps the time and exits 4 with GitHub not asked. The later check of the Pi's release, which
+  that left unreachable, is removed.
 
 ## Context
 
@@ -146,7 +150,12 @@ Options weighed with Dewi:
        counting from the first time. Before this, a container that answered on every other run reset its grace each
        time and never failed. Since the tenth round the mark is also dropped, the time kept, when `/health` answers
        something that needs a person (a 404, a certificate error: exit 4) and when the deploy's health wait ends with
-       `/health` unreadable (11), so neither counts as the first of two answers. **This catches only that pattern**: a container that is up for two runs in a row between
+       `/health` unreadable (11), so neither counts as the first of two answers. Since the twelfth round (CodeRabbit,
+       relayed by the orchestrator) a 200 from `/health` counts as an answer only once its `version` has been read as a
+       release number: an answer that is not JSON, has no `version` or one that is not a release (a debug build, a NUL)
+       drops the mark the same way and exits 4 before GitHub is asked. Before, the record was cleared or marked first,
+       so such an answer counted towards clearing it, and a bad Pi release went on to ask GitHub, where a GitHub fault
+       could pass (0, or 10 after 6 hours) instead of exiting 4. **This catches only that pattern**: a container that is up for two runs in a row between
        falls (up, up, down) clears the record each time and is not caught; that would need the container's own restart
        count. As a cheap backstop (sixth round), every run logs `docker inspect -f '{{.RestartCount}}' totum-fetch`
        through the same docker command the deploy uses (read-only, `TOTUM_CONTAINER`), so a report shows the count
@@ -225,7 +234,8 @@ Options weighed with Dewi:
        build (8) or an unreadable guard (7) can follow a pull that changed the units. A run that hands nothing to the
        deploy (up to date, the Pi ahead) asks nothing. A unit systemd never loaded answers `no` (not checked on the Pi);
      - **needs a person**: any other curl failure (127, no curl; an HTTP 403 or 404; a certificate error), `/health`
-       answering something that is not JSON, a release that is not a release number (the Pi's or GitHub's), Latest not
+       answering something that is not JSON, a release that is not a release number (the Pi's, including no `version` at
+       all or a debug build, judged straight after `/health` and before GitHub is asked; or GitHub's), Latest not
        saying prerelease false and draft false as JSON booleans: exit **4**. From the deploy, deployed but not healthy (11), a clone not ready
        (4), the targets or logs unreadable (7), docker compose failing (8) or a step failing (1) are passed on.
 

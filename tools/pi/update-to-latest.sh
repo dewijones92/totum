@@ -19,9 +19,10 @@ set -f
 # unit shows failed. /health on the Pi unreachable passes only for 30 minutes (TOTUM_HEALTH_GRACE_MINUTES) from
 # when it was first seen down, kept in totum-update-health-down beside that record (TOTUM_HEALTH_DOWN_STATE; also
 # written by deploy-when-idle.sh when /health is unreadable after a build). The down record is cleared only when
-# /health answers on two runs in a row: the first answer marks it "answered" and records no successful check, and a
-# failure after that keeps the first time, so a container down on alternate runs still runs out of grace (one up for
-# two runs in a row between falls is not caught; the restart count below is the backstop). The Pi
+# /health answers with a release number on two runs in a row: the first answer marks it "answered" and records no
+# successful check, and a failure after that keeps the first time, so a container down on alternate runs still runs
+# out of grace (one up for two runs in a row between falls is not caught; the restart count below is the backstop).
+# The Pi
 # busy counts as a good check, but busy on every run for 48 hours (TOTUM_BUSY_LIMIT_HOURS) since it was first seen
 # busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check) needs a person. A record that is
 # not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
@@ -65,9 +66,11 @@ set -f
 # TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS, TOTUM_SYSTEMD_TIMEOUT_SECONDS, TOTUM_KILL_AFTER_SECONDS)
 # that is not a whole number, or 0 for the four that must be at least 1 (TOTUM_UNSYNCED_LIMIT_HOURS,
 # TOTUM_DOCKER_TIMEOUT_SECONDS, TOTUM_SYSTEMD_TIMEOUT_SECONDS, TOTUM_KILL_AFTER_SECONDS).
-# Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...; an "answered" mark on the
-# down record is removed, keeping its time), /health not JSON, a release that is not a release number (checked
-# before $(...) can strip a trailing newline), Latest not saying prerelease false and draft false as JSON booleans.
+# Exit 4: needs a person: any other curl failure (127 no curl, an HTTP 403 or 404 ...), /health answering something
+# that is not JSON or whose version is not a release number (no version, a debug build; both judged before GitHub
+# is asked and before /health counts as having answered: in all of these an "answered" mark on the down record is
+# removed, keeping its time), Latest's tag not a release number (checked before $(...) can strip a trailing newline
+# or drop a NUL), Latest not saying prerelease false and draft false as JSON booleans.
 # Exit 10: passing faults for more than 6 hours with no successful check.
 # Exit 11: deploy-when-idle.sh rebuilt the release but /health did not report it in time (deployed but not healthy).
 # Exit 12: /health unreachable for longer than its grace.
@@ -461,9 +464,6 @@ else
     say "could not make a temporary file for docker inspect's answer ($mktemp_cmd failed, and so did $(dirname "$unsynced_file")); $container's restart count not read"
 fi
 case $got_kind in
-    ok)
-        health_answered
-        ;;
     passing)
         health_down "cannot read $health_url ($got_said)"
         ;;
@@ -476,16 +476,25 @@ case $got_kind in
         ;;
 esac
 pi_release=$(printf '%s' "$health" | release_number_json version)
-if [ $? -eq 1 ]; then
-    say "the answer from $health_url was not readable JSON ($(one_line "$health" 80)); nothing was deployed, look at what answers on that port"
+pi_release_read=$?
+if [ "$pi_release_read" -ne 0 ]; then
+    if drop_answered_mark "$down_file"; then
+        say "removed the answered mark from $down_file and kept its first-seen-down time: $health_url answered without a release on this run, so it has not answered on two runs in a row"
+    fi
+    if [ "$pi_release_read" -eq 3 ]; then
+        say "the Pi's release '$(one_line "$pi_release" 40)' from $health_url is not a release number like 0.1.1130 (an older build with no version, or a debug build), so it cannot be compared; GitHub was not asked and nothing was deployed"
+    else
+        say "the answer from $health_url was not readable JSON ($(one_line "$health" 80)); GitHub was not asked and nothing was deployed, look at what answers on that port"
+    fi
     exit 4
 fi
+health_answered
 
 http_get "$latest_url" 20 -A "$user_agent" -H 'Accept: application/vnd.github+json'
 latest_json=$got_body
 case $got_kind in
     passing)
-        passing_fault "cannot read GitHub's Latest release at $latest_url ($got_said; unreachable or rate-limited?); the Pi stays on $(one_line "${pi_release:-an unknown release}" 40)"
+        passing_fault "cannot read GitHub's Latest release at $latest_url ($got_said; unreachable or rate-limited?); the Pi stays on $pi_release"
         ;;
     person)
         say "cannot read GitHub's Latest release at $latest_url ($got_said, $(one_line "$latest_json" 80)); this does not pass by itself. Nothing was deployed."
@@ -504,10 +513,6 @@ say "the Pi runs '$(one_line "$pi_release" 40)'; GitHub's Latest is '$(one_line 
 
 if [ "$prerelease" != false ] || [ "$draft" != false ]; then
     say "GitHub's Latest '$(one_line "$latest_tag" 40)' says prerelease=${prerelease:-unsaid} draft=${draft:-unsaid}; the Pi follows stable releases only (ADR 202) and takes one only when both say false, so nothing was deployed"
-    exit 4
-fi
-if ! is_release "$pi_release"; then
-    say "the Pi's release '$(one_line "$pi_release" 40)' is not a release number like 0.1.1130 (an older build with no version, or a debug build), so it cannot be compared; nothing was deployed"
     exit 4
 fi
 if ! is_release "$latest"; then

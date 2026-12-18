@@ -175,13 +175,15 @@ the units.
 `systemctl --failed` shows only the latest run: a run that passes clears it, so a fault that comes and goes can be gone from
 there by the time you look. The journal keeps every run.
 
-The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: a release that is not a release
-number, `/health` answering something that is not JSON or a 404, GitHub answering a 403 or 404, no `curl`, Latest not saying
-prerelease false and draft false (as JSON booleans), a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable
-(sudo wanting a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is
-not a whole number (2). It also fails at
-once (exit 13) when it cannot write its own records. A passing fault (curl could not resolve, connect or finish; an HTTP 429 or
-5xx from GitHub; GitHub answering something that is not JSON; a failed fetch or pull; another deploy holding the lock) exits 0,
+The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: `/health` answering a 404,
+something that is not JSON, or a `version` that is not a release number (none at all, or a debug build: exit 4, judged
+before GitHub is asked, and an "answered" mark on the down record is removed, keeping its time), GitHub's Latest tag
+not a release number, GitHub answering a 403 or 404, no `curl`, Latest not saying prerelease false and draft false (as
+JSON booleans), a clone off `main`, with changes or with unpushed commits, the targets or logs unreadable (sudo wanting
+a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is not
+a whole number (2). It also fails at once (exit 13) when it cannot write its own records. A passing fault (curl could
+not resolve, connect or finish; an HTTP 429 or 5xx from GitHub; GitHub answering something that is not JSON; a failed
+fetch or pull; another deploy holding the lock) exits 0,
 **unless the last successful check (up to date, the Pi ahead, deployed, or the Pi busy, since it answered) is 6 hours old or
 more**: then it exits 10 and the unit shows `failed`. The time of that check is one line in
 `/home/pi/code/totum/.git/totum-update-last-ok`. A failed fetch or pull passes because that suits a network blip; a pull that
@@ -191,7 +193,8 @@ minutes from when it was first seen down (`TOTUM_HEALTH_GRACE_MINUTES`; the time
 `/home/pi/code/totum/.git/totum-update-health-down`), then the run exits 12. Runs come every 15 minutes plus a random delay of
 up to 4, so a `totum-fetch` that dies shows as failed **about 30 to 60 minutes after it dies**, given the 15-minute timer and
 its random delay (sooner when it died in a failed deploy, which starts the grace itself). The record is cleared only when
-`/health` answers on **two runs in a row**: the first answer marks it "answered" (and that run records no successful check),
+`/health` answers with a release number on **two runs in a row**: the first answer marks it "answered" (and that run
+records no successful check),
 and if `/health` is down again on the next run the grace still counts from the first time. That catches a container down on
 alternate runs; one that is up for two runs in a row between falls (up, up, down) is not caught by this, and would need the
 container's own restart count. So every run that reads `/health` then logs `totum-fetch restart-count=N` (`docker inspect -f
