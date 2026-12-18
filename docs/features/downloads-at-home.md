@@ -167,8 +167,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. CI also starts that check
   the moment it promotes a release, over an SSH key that can only run `tools/pi/kick-update.sh` (the timer stays as the
   backstop; once the key is set up, `journalctl -t totum-kick` says what each kick did). A hold is the timer disabled
-  (`sudo systemctl disable --now totum-update.timer`; a run already going stops at its next check, and stopping the
-  service by hand is only for one still waiting for quiet, never one deploying): the kick, the updater (once its
+  (`sudo systemctl disable --now totum-update.timer`), set **before** any roll back by hand: then read the last journal
+  lines, stop the service by hand only for a run still waiting for quiet, never one deploying, wait for a replacement
+  in progress to finish, and only then roll back. A run already going stops at its next check: the kick, the updater (once its
   clock check passes and again before the hand-off) and the timer's route through the deploy (before the pull and
   again before `docker compose up -d`) each ask `systemctl is-enabled` and go no further unless it answers `enabled`,
   so only a replacement already past its last check finishes, and the log says so; an answer that cannot be read
@@ -189,11 +190,13 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   sudo systemctl daemon-reload" with the units named when systemd says so for any unit in `server/systemd` (the script
   never runs it). The deploy builds first, checks for quiet again and only then replaces the container; a request in the
   seconds between that check and the replacement can still be cut (closing it needs an admission guard in the server).
-  `server/README.md` has the hold (disable the timer, stop a run in progress) and the recovery when `totum-fetch` is
+  `server/README.md` has the hold (disable the timer, wait for quiet, stop only a run that is waiting for quiet, and
+  roll back only after a replacement in progress has finished) and the recovery when `totum-fetch` is
   down (the guard then refuses with exit 7). `systemctl --failed` shows only the latest run; the journal keeps them
   all. This doc said "not yet installed or run on the Pi" until 18 Dec 2026, which was stale by then: the orchestrator
   reported the timer deploying 0.1.1182 by itself that afternoon (the build in `docker compose build`, `/health` back
-  in 13 s). The hold checks above are not yet on the Pi. A route the Pi did not know is held in
+  in 13 s). The hold checks above are not yet on the Pi: they arrive with the timer's own pull of the release that
+  contains them, and until then a run already going finishes regardless. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself
   after 5 seconds on screen** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
