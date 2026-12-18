@@ -477,6 +477,7 @@ jobs:
             0) echo "dewidebug the Pi took the kick for ${VERSION}" ;;
             2) echo "::warning::the Pi refused 'kick ${VERSION}' (exit 2, its line above says why); its 15-minute timer deploys it instead" ;;
             3) echo "::warning::the Pi could not start totum-update for ${VERSION} (exit 3, its line above says why); its 15-minute timer deploys it instead" ;;
+            4) echo "::warning::the Pi refused 'kick ${VERSION}' because its update timer is not enabled, so updates are held there, or whether it is could not be read (exit 4, its line above says which); nothing was started" ;;
             255) echo "::warning::could not reach the Pi over ssh for ${VERSION} (exit 255: connection, host key or key refused); its 15-minute timer deploys it instead" ;;
             *) echo "::warning::kicking the Pi for ${VERSION} ended with exit ${code}; its 15-minute timer deploys it instead" ;;
           esac

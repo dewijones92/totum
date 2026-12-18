@@ -166,7 +166,8 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   `totum-update` timer runs `tools/pi/update-to-latest.sh` every 15 minutes, which deploys each new Latest release (never a
   prerelease) through the same idle guard; what it decided is in `journalctl -u totum-update`. CI also starts that check
   the moment it promotes a release, over an SSH key that can only run `tools/pi/kick-update.sh` (the timer stays as the
-  backstop; once the key is set up, `journalctl -t totum-kick` says what each kick did). Every deploy, by hand or
+  backstop; once the key is set up, `journalctl -t totum-kick` says what each kick did), unless the timer is disabled: then
+  the kick starts nothing, so disabling the timer holds every update. Every deploy, by hand or
   from the timer, holds one lock, deploys only from a clean clone on `main` with nothing unpushed, and the timer's checks
   the Pi is still older after the wait and before it pulls. A fault that only looks passing fails the unit after 6 hours
   without a successful check (a busy Pi counts as one, but busy on every run for 48 hours with no deploy fails it), a build

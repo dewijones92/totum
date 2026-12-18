@@ -346,8 +346,9 @@ Options weighed with Dewi:
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
   disable --now totum-update.timer`, and `sudo systemctl enable --now` with the timer's full path to resume. Stopping
-  `totum-fetch` does not stop the timer. Since the amendment below, CI's kick starts the service whatever the timer's
-  state, so the hold also sets `TOTUM_PI_KICK_ENABLED` to `false` until it ends.
+  `totum-fetch` does not stop the timer. That one command is the whole hold: since the eleventh round CI's kick (the
+  amendment below) obeys it, starting nothing unless `systemctl is-enabled totum-update.timer` answers `enabled`.
+  `TOTUM_PI_KICK_ENABLED` only switches CI's kick off; a hold no longer needs it.
 - **No recovery of its own when `totum-fetch` is down.** The idle guard reads `/targets` first, so a container that is down
   stops every deploy at exit 7, and a down `/health` fails the updater with 12 after its grace. `server/README.md` gives
   the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
@@ -403,12 +404,24 @@ call.
   can never wait for a password; exit 3 with sudo's or systemctl's own words if it fails). If the unit is already running,
   `start` is a no-op and the script says so: that run may have read Latest before the promotion, and then the timer's
   next run deploys it.
+- **It obeys a hold** (eleventh round, the orchestrator's call, after Claude found that the kick started the service with
+  the timer disabled). Before `sudo`, the script asks `systemctl is-enabled totum-update.timer` through `releases.sh`'s
+  `ask_systemd`, the updater's own helper, moved there so both use one copy: under `timeout -k 5 10`, with stdin
+  `/dev/null` and its answer in a temporary file (`TOTUM_TIMEOUT`, `TOTUM_SYSTEMD_TIMEOUT_SECONDS`,
+  `TOTUM_KILL_AFTER_SECONDS`, `TOTUM_MKTEMP`, else `TOTUM_SCRATCH_DIR`, the clone's `.git` folder by default; Claude's
+  call). Only an answer of exactly `enabled` (exit 0) goes on. `disabled`, `masked` or any other answer logs "the
+  update timer is <state>, so updates are held; nothing started" and exits 4; a query that fails, times out, answers
+  nothing, answers `enabled` with a failing exit or cannot be asked logs "could not read whether totum-update.timer is
+  enabled (…); refusing, as a hold must fail safe" and exits 4 too. Either way `sudo` is never run. The job's
+  `::warning::` for exit 4 says the Pi refused because the timer is not enabled or could not be read. "Any other answer"
+  includes `static`, `indirect`, `alias` and `enabled-runtime`: the timer installed as `server/README.md` says answers
+  `enabled`, so none of those is the normal state.
 - **It decides nothing.** The kick only starts the same unit the timer starts; `update-to-latest.sh` still reads Latest from
   GitHub itself, and the deploy lock, the clone check and the idle guard decide whether and when anything is deployed. The
   version CI sends is logged, never trusted, so a kick with an old or a made-up number at worst starts one check early.
 - **The 15-minute timer stays as the backstop.** A kick that does not arrive (CI cannot reach the Pi, the key is missing,
   the job is switched off) costs at most one timer interval. So a failed kick never fails the release or the run: the job
-  turns every outcome into a `::warning::` with the reason (refused, could not start, ssh exit 255, the secrets missing)
+  turns every outcome into a `::warning::` with the reason (refused, held, could not start, ssh exit 255, the secrets missing)
   and exits 0, and it is `continue-on-error` as well.
 - **Where it runs, and who can reach it.** `kick-pi` needs `promote` and runs only when `promote` succeeded and set the
   version (the read-back step writes it only when Latest is the new tag), on a push to `main`, with the repository

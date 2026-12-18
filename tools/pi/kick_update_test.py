@@ -3,12 +3,14 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("kick-update.sh")
 REFUSED = 2
 NOT_STARTED = 3
+HELD = 4
 
 
 class Rig:
@@ -17,9 +19,18 @@ class Rig:
         test.addCleanup(shutil.rmtree, self.dir, True)
         self.calls = self.dir / "calls.txt"
         self.journal = self.dir / "journal.txt"
+        self.probes = self.dir / "probes.txt"
         self.fake(
             "systemctl",
             f'echo "systemctl $*" >> "{self.calls}"\n'
+            'if [ "$1" = is-enabled ]; then\n'
+            f'  echo "stdout $(stat -L -c %F /proc/$$/fd/1) stdin $(stat -L -c %F /proc/$$/fd/0)" >> "{self.probes}"\n'
+            '  [ -n "${FAKE_TIMER_STDERR:-}" ] && echo "$FAKE_TIMER_STDERR" >&2\n'
+            '  [ -n "${FAKE_TIMER_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_SLEEP"\n'
+            '  if [ -n "${FAKE_TIMER_IGNORE_TERM:-}" ]; then trap "" TERM; exec sleep "$FAKE_TIMER_IGNORE_TERM"; fi\n'
+            '  printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
+            '  exit "${FAKE_TIMER_EXIT:-0}"\n'
+            "fi\n"
             f'case "$1" in is-active) echo "{state}"; [ "{state}" = active ] && exit 0; exit 3 ;; esac\n'
             f'[ -n "{start_says}" ] && echo "{start_says}" >&2\n'
             f"exit {start_exit}\n",
@@ -51,6 +62,12 @@ class Rig:
     def starts(self, calls):
         return [c for c in calls if c.startswith("systemctl start ")]
 
+    def sudos(self, calls):
+        return [c for c in calls if c.startswith("sudo ")]
+
+    def asked(self, calls):
+        return [c for c in calls if " is-enabled " in c]
+
 
 class KickUpdateTest(unittest.TestCase):
 
@@ -65,6 +82,16 @@ class KickUpdateTest(unittest.TestCase):
         self.assertIn("started totum-update.service for 0.1.1130 without waiting (it was inactive)", done.stdout)
         self.assertIn("logger -t totum-kick -- started totum-update.service for 0.1.1130", journal)
         self.assertIn("request: 'kick 0.1.1130'", journal)
+        self.assertEqual(
+            [
+                "systemctl is-enabled totum-update.timer",
+                "systemctl is-active totum-update.service",
+                f"sudo -n {rig.dir / 'systemctl'} start --no-block totum-update.service",
+                "systemctl start --no-block totum-update.service",
+            ],
+            calls,
+        )
+        self.assertIn("totum-update.timer is enabled, so updates are not held", journal)
 
     def test_with_no_overrides_it_runs_sudo_n_systemctl_and_logger_by_their_plain_names(self):
         rig = Rig(self)
@@ -83,6 +110,7 @@ class KickUpdateTest(unittest.TestCase):
             ["sudo -n systemctl start --no-block totum-update.service"], [c for c in calls if c.startswith("sudo ")]
         )
         self.assertIn("systemctl start --no-block totum-update.service", calls)
+        self.assertEqual(["systemctl is-enabled totum-update.timer"], rig.asked(calls))
         self.assertIn("logger -t totum-kick -- request: 'kick 0.1.1130'", journal)
         self.assertIn("logger -t totum-kick -- started totum-update.service for 0.1.1130", journal)
 
@@ -129,8 +157,7 @@ class KickUpdateTest(unittest.TestCase):
                 done, calls, journal = rig.run(request)
 
                 self.assertEqual(REFUSED, done.returncode, done.stdout + done.stderr)
-                self.assertEqual([], rig.starts(calls))
-                self.assertEqual([], [c for c in calls if c.startswith("sudo ")])
+                self.assertEqual([], calls)
                 self.assertIn("refused:", done.stdout)
                 self.assertIn("Nothing was started", journal)
 
@@ -182,6 +209,161 @@ class KickUpdateTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(1, len(rig.starts(calls)))
         self.assertIn("(the journal did not take that line)", done.stdout)
+
+    def test_a_timer_that_is_not_enabled_holds_the_update_and_sudo_is_never_called(self):
+        for answer, code, state in (
+            ("disabled\\n", "1", "disabled"),
+            ("masked\\n", "1", "masked"),
+            ("masked-runtime\\n", "1", "masked-runtime"),
+            ("linked\\n", "1", "linked"),
+            ("static\\n", "0", "static"),
+            ("indirect\\n", "0", "indirect"),
+            ("alias\\n", "0", "alias"),
+            ("enabled-runtime\\n", "0", "enabled-runtime"),
+            ("Enabled\\n", "0", "Enabled"),
+            ("enabled \\n", "0", "enabled "),
+            ("enabledx\\n", "0", "enabledx"),
+            ("enabled\\nenabled\\n", "0", "enabled enabled"),
+        ):
+            with self.subTest(answer=answer, code=code):
+                rig = Rig(self)
+
+                done, calls, journal = rig.run("kick 0.1.1130", FAKE_TIMER=answer, FAKE_TIMER_EXIT=code)
+
+                self.assertEqual(HELD, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(["systemctl is-enabled totum-update.timer"], calls)
+                self.assertEqual([], rig.sudos(calls))
+                self.assertIn(f"the update timer is {state}, so updates are held; nothing started", done.stdout)
+                self.assertIn(f"is-enabled totum-update.timer exit {code}, for 0.1.1130", journal)
+                self.assertNotIn("started totum-update.service", done.stdout)
+
+    def test_a_timer_query_that_fails_or_times_out_holds_the_update_and_sudo_is_never_called(self):
+        unread = "could not read whether totum-update.timer is enabled ("
+        cases = {
+            "no answer": ({"FAKE_TIMER": "", "FAKE_TIMER_EXIT": "1"}, "exit 1, stdout '')"),
+            "enabled but failing": ({"FAKE_TIMER_EXIT": "1"}, "exit 1, stdout 'enabled')"),
+            "a hang": ({"FAKE_TIMER_SLEEP": "30"}, "(timed out after 1 s, stdout '')"),
+            "a hang that ignores TERM": (
+                {"FAKE_TIMER_IGNORE_TERM": "30"},
+                "(timed out after 1 s, and killed 1 s later because it ignored TERM, stdout '')",
+            ),
+            "timeout itself failing": ({"FAKE_TIMEOUT_EXIT": "125"}, "exit 125, stdout 'enabled')"),
+        }
+        for label, (extra, said) in cases.items():
+            with self.subTest(label):
+                rig = Rig(self)
+                rig.fake(
+                    "timeout",
+                    'code=${FAKE_TIMEOUT_EXIT:-}\n'
+                    'if [ -n "$code" ]; then timeout "$@"; exit "$code"; fi\n'
+                    'exec timeout "$@"\n',
+                )
+                started = time.monotonic()
+
+                done, calls, journal = rig.run(
+                    "kick 0.1.1130",
+                    TOTUM_TIMEOUT=str(rig.dir / "timeout"),
+                    TOTUM_SYSTEMD_TIMEOUT_SECONDS="1",
+                    TOTUM_KILL_AFTER_SECONDS="1",
+                    **extra,
+                )
+
+                self.assertEqual(HELD, done.returncode, done.stdout + done.stderr)
+                self.assertLess(time.monotonic() - started, 5)
+                self.assertEqual(["systemctl is-enabled totum-update.timer"], calls)
+                self.assertEqual([], rig.sudos(calls))
+                self.assertIn(unread, done.stdout)
+                self.assertIn(said, done.stdout)
+                self.assertIn("refusing, as a hold must fail safe; nothing started for 0.1.1130", journal)
+
+    def test_a_missing_systemctl_holds_the_update_and_says_why(self):
+        rig = Rig(self)
+        missing = rig.dir / "no-such-systemctl"
+
+        done, calls, _ = rig.run("kick 0.1.1130", TOTUM_SYSTEMCTL=str(missing))
+
+        self.assertEqual(HELD, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], calls)
+        self.assertIn(f"could not read whether totum-update.timer is enabled ({missing} exit 127", done.stdout)
+
+    def test_the_timers_stderr_is_logged_and_its_answer_is_read_from_a_file_with_no_stdin(self):
+        rig = Rig(self)
+
+        done, _, journal = rig.run(
+            "kick 0.1.1130", FAKE_TIMER="disabled\\n", FAKE_TIMER_EXIT="1", FAKE_TIMER_STDERR="a notice\nsecond line"
+        )
+
+        self.assertEqual(HELD, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"{rig.dir / 'systemctl'} wrote to stderr: a notice second line", journal)
+        self.assertIn("the update timer is disabled, so updates are held", done.stdout)
+        probe = rig.probes.read_text()
+        self.assertTrue(probe.startswith("stdout regular"), probe)
+        self.assertIn("stdin character special file", probe)
+
+    def test_the_timer_is_asked_under_timeout_with_its_own_limits(self):
+        for extra, expected in (
+            ({}, "timeout -k 5 10 {systemctl} is-enabled totum-update.timer"),
+            (
+                {
+                    "TOTUM_KICK_TIMER": "other.timer",
+                    "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "3",
+                    "TOTUM_KILL_AFTER_SECONDS": "2",
+                },
+                "timeout -k 2 3 {systemctl} is-enabled other.timer",
+            ),
+        ):
+            with self.subTest(extra=extra):
+                rig = Rig(self)
+                rig.fake("timeout", f'echo "timeout $@" >> "{rig.calls}"\nexec timeout "$@"\n')
+
+                done, calls, _ = rig.run("kick 0.1.1130", TOTUM_TIMEOUT=str(rig.dir / "timeout"), **extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(
+                    [expected.format(systemctl=rig.dir / "systemctl")], [c for c in calls if c.startswith("timeout ")]
+                )
+                self.assertEqual(1, len(rig.starts(calls)))
+
+    def test_without_mktemp_the_answer_goes_in_a_new_file_in_the_scratch_folder_or_nothing_is_asked(self):
+        rig = Rig(self)
+        rig.fake("mktemp-fails", "exit 1\n")
+        scratch = rig.dir / "scratch"
+        scratch.mkdir()
+
+        done, calls, _ = rig.run(
+            "kick 0.1.1130", TOTUM_MKTEMP=str(rig.dir / "mktemp-fails"), TOTUM_SCRATCH_DIR=str(scratch)
+        )
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(1, len(rig.starts(calls)))
+        self.assertEqual([], list(scratch.iterdir()))
+
+        rig = Rig(self)
+        rig.fake("mktemp-fails", "exit 1\n")
+
+        done, calls, _ = rig.run(
+            "kick 0.1.1130", TOTUM_MKTEMP=str(rig.dir / "mktemp-fails"), TOTUM_SCRATCH_DIR=str(rig.dir / "no-such")
+        )
+
+        self.assertEqual(HELD, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], calls)
+        self.assertIn("not asked: could not make a temporary file for its answer", done.stdout)
+        self.assertIn("(not asked, as there was no temporary file for its answer, stdout '')", done.stdout)
+
+    def test_a_timeout_setting_that_is_not_a_whole_number_of_at_least_1_starts_nothing(self):
+        for name in ("TOTUM_SYSTEMD_TIMEOUT_SECONDS", "TOTUM_KILL_AFTER_SECONDS"):
+            for value, said in (
+                ("0", "is 0, below its least useful value of 1"),
+                ("5s", "is '5s', not a whole number"),
+            ):
+                with self.subTest(name=name, value=value):
+                    rig = Rig(self)
+
+                    done, calls, _ = rig.run("kick 0.1.1130", **{name: value})
+
+                    self.assertEqual(REFUSED, done.returncode, done.stdout + done.stderr)
+                    self.assertEqual([], calls)
+                    self.assertIn(f"{name} {said}", done.stdout)
 
 
 if __name__ == "__main__":

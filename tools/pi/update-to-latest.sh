@@ -116,6 +116,7 @@ elif [ -d "$runtime_dir" ] && [ -w "$runtime_dir" ]; then
 else
     unsynced_file=$(dirname "$state_file")/totum-update-unsynced-since
 fi
+scratch_dir=$(dirname "$unsynced_file")
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
 just_recovered=0
 
@@ -338,54 +339,6 @@ clock_unsynced() {
     fi
     say "the clock is not synced yet (NTPSynchronized=$1); nothing judged or recorded (unsynced for $unsynced_minutes min of uptime, of the $unsynced_hours h allowed)"
     exit 0
-}
-
-scratch_file() {
-    made=$($mktemp_cmd 2>/dev/null)
-    if [ $? -eq 0 ] && [ -n "$made" ] && [ -f "$made" ]; then
-        printf '%s\n' "$made"
-        return 0
-    fi
-    made=$(dirname "$unsynced_file")/.totum-update-$1.$$
-    if (umask 077 && set -C && : >"$made") 2>/dev/null; then
-        printf '%s\n' "$made"
-        return 0
-    fi
-    return 1
-}
-
-timed_out_said() {
-    case $1 in
-        124) printf 'timed out after %s s' "$2" ;;
-        137) printf 'timed out after %s s, and killed %s s later because it ignored TERM' "$2" "$kill_after" ;;
-        *) return 1 ;;
-    esac
-}
-
-ask_systemd() {
-    ask_what=$1
-    shift
-    ask_out=
-    ask_exit=1
-    ask_said="not asked, as there was no temporary file for its answer"
-    if ! ask_out_file=$(scratch_file "$ask_what"); then
-        say "$1 not asked: could not make a temporary file for its answer ($mktemp_cmd failed, and so did $(dirname "$unsynced_file"))"
-        return
-    fi
-    if ! ask_err_file=$(scratch_file "$ask_what-err"); then
-        rm -f "$ask_out_file" 2>/dev/null
-        say "$1 not asked: could not make a temporary file for its stderr ($mktemp_cmd failed, and so did $(dirname "$unsynced_file"))"
-        return
-    fi
-    $timeout_cmd -k "$kill_after" "$systemd_timeout" "$@" >"$ask_out_file" 2>"$ask_err_file" </dev/null
-    ask_exit=$?
-    ask_out=$(cat "$ask_out_file" 2>/dev/null)
-    ask_err=$(cat "$ask_err_file" 2>/dev/null)
-    rm -f "$ask_out_file" "$ask_err_file" 2>/dev/null
-    if [ -n "$ask_err" ]; then
-        say "$1 wrote to stderr: $(one_line "$ask_err" 200)"
-    fi
-    ask_said=$(timed_out_said "$ask_exit" "$systemd_timeout") || ask_said="$1 exit $ask_exit"
 }
 
 unit_files_check() {

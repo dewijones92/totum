@@ -16,9 +16,17 @@ set -f
 #
 # Every line goes to stdout (CI's log shows it) and to the journal (journalctl -t totum-kick).
 #
+# A hold is the timer switched off (sudo systemctl disable --now totum-update.timer), and the kick obeys it: before
+# starting anything it asks `systemctl is-enabled totum-update.timer` (TOTUM_KICK_TIMER, TOTUM_SYSTEMCTL) through
+# releases.sh's ask_systemd, under `timeout -k 5 10` (TOTUM_TIMEOUT, TOTUM_KILL_AFTER_SECONDS,
+# TOTUM_SYSTEMD_TIMEOUT_SECONDS, each at least 1), with its answer in a temporary file (TOTUM_MKTEMP, else a new
+# file in the clone's .git folder, TOTUM_SCRATCH_DIR). Only the answer "enabled" starts the unit; disabled, masked
+# or any other answer, and a query that fails, times out or cannot be asked, start nothing, so a hold fails safe.
+#
 # Exit 0: the unit was started, or was already running (start is then a no-op and the running check carries on).
-# Exit 2: the request was refused; nothing was started.
+# Exit 2: the request was refused, or a numeric setting is not a whole number or below 1; nothing was started.
 # Exit 3: sudo or systemctl could not start the unit; the reason is printed.
+# Exit 4: the timer is not enabled (updates are held), or whether it is could not be read; nothing was started.
 
 tag=totum-kick
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,9 +34,15 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/releases.sh"
 
 unit=${TOTUM_KICK_UNIT:-totum-update.service}
+timer=${TOTUM_KICK_TIMER:-totum-update.timer}
 sudo_cmd=${TOTUM_SUDO:-sudo -n}
 systemctl_cmd=${TOTUM_SYSTEMCTL:-systemctl}
 logger_cmd=${TOTUM_LOGGER:-logger}
+timeout_cmd=${TOTUM_TIMEOUT:-timeout}
+systemd_timeout=${TOTUM_SYSTEMD_TIMEOUT_SECONDS:-10}
+kill_after=${TOTUM_KILL_AFTER_SECONDS:-5}
+mktemp_cmd=${TOTUM_MKTEMP:-mktemp}
+scratch_dir=${TOTUM_SCRATCH_DIR:-$(clone_git_dir)}
 
 one_line() { printf '%s' "$1" | tr '\n\r\t' '   ' | cut -c1-"$2"; }
 
@@ -53,6 +67,29 @@ case $request in
 esac
 
 is_release "$version" || refuse "'$(one_line "$version" 60)' is not a release number"
+
+need_whole_number TOTUM_SYSTEMD_TIMEOUT_SECONDS "$systemd_timeout" 1
+need_whole_number TOTUM_KILL_AFTER_SECONDS "$kill_after" 1
+
+ask_systemd timer $systemctl_cmd is-enabled "$timer"
+timer_state=$(one_line "$ask_out" 60)
+timer_known=1
+case $ask_exit in
+    124 | 125 | 126 | 127 | 137) timer_known=0 ;;
+esac
+[ -n "$timer_state" ] || timer_known=0
+if [ "$timer_state" = enabled ] && [ "$ask_exit" -ne 0 ]; then
+    timer_known=0
+fi
+if [ "$timer_known" -eq 0 ]; then
+    say "could not read whether $timer is enabled ($ask_said, stdout '$timer_state'), so it is not known whether updates are held; refusing, as a hold must fail safe; nothing started for $version"
+    exit 4
+fi
+if [ "$timer_state" != enabled ]; then
+    say "the update timer is $timer_state, so updates are held; nothing started (is-enabled $timer exit $ask_exit, for $version)"
+    exit 4
+fi
+say "$timer is enabled, so updates are not held"
 
 before=$($systemctl_cmd is-active "$unit" 2>/dev/null)
 [ -n "$before" ] || before=unknown

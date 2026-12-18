@@ -146,8 +146,10 @@ as well, the check came before the build that mattered; report it rather than re
 the timer: `sudo systemctl disable --now totum-update.timer`. To resume, enable it again by its full path, since `disable`
 can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping
 `totum-fetch`, or its container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
-CI's kick (below) starts `totum-update.service` directly, timer or no timer, so a hold also turns the kick off, from the
-laptop: `gh variable set TOTUM_PI_KICK_ENABLED --body false` (`--body true` to resume).
+That one command is the whole hold: CI's kick (below) obeys it, since `kick-update.sh` asks `systemctl is-enabled
+totum-update.timer` first and, on any answer but `enabled` or on no answer, starts nothing ("the update timer is disabled,
+so updates are held; nothing started", exit 4, a warning on the run). `TOTUM_PI_KICK_ENABLED` only switches CI's kick off;
+a hold no longer needs it.
 
 **Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
 every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
@@ -230,7 +232,8 @@ first.
 **CI kicks it as soon as a release is promoted** (ADR 250, amendment of 18 Dec 2026). After `ci.yml` makes `v0.1.N` Latest,
 its `kick-pi` job runs `ssh pi@<the Pi> kick 0.1.N` with a key whose only power is `tools/pi/kick-update.sh`: that script
 accepts exactly `kick <release>`, starts `totum-update.service` without waiting (`sudo -n systemctl start --no-block`), and
-refuses anything else. The unit then decides as it does on the timer, which stays as the backstop: a kick that fails shows as
+refuses anything else. It starts nothing while the timer is not enabled (a hold, above), or when `systemctl is-enabled`
+fails or takes longer than 10 s (`timeout -k 5`), so a hold fails safe; `sudo` is never run then. The unit then decides as it does on the timer, which stays as the backstop: a kick that fails shows as
 a warning on the run, never a failure. What it did: `journalctl -t totum-kick`. Set it up once:
 
 ```bash
@@ -262,9 +265,9 @@ with the enable variable, `permissions: {}` and `environment: totum-pi`), so a m
 follows nothing: it does not evaluate an environment given by an expression, expand a matrix, work out a secret name
 computed in an expression, open a called workflow, or read any workflow file but `ci.yml`. What it can see but not
 follow counts as reaching the key: an `environment` containing `${{`, a job with `uses:`, a bare `${{ secrets }}`, and any
-job that mentions `totum-pi` as a word, in any case (`totum-pixel` is not a mention). A computed secret name in a job with none of those, a matrix feeding anything
-but the environment, and other workflow files are not seen at all, so never weaken the branch policy on the strength of
-preflight passing.
+job that mentions `totum-pi` as a word, in any case (`totum-pixel` is not a mention). A computed secret name in a job
+with none of those, a matrix feeding anything but the environment, and other workflow files are not seen at all, so never
+weaken the branch policy on the strength of preflight passing.
 
 The job also needs `PI_KNOWN_HOSTS` and `PI_HOST`, the same values Aerarium's deploy uses. Those are secrets of the
 `aerarium-production` environment, not of the repository (checked on 18 Dec 2026), so a job in `totum-pi` cannot see them:

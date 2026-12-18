@@ -1,8 +1,9 @@
-# Sourced by update-to-latest.sh and deploy-when-idle.sh (ADR 250): the one place that reads a release number from
-# JSON, says whether a string is a release number, compares two of them, and names the clone's .git folder, where
-# the deploy lock and the updater's last-good-check record live. It also names the updater's records (last ok,
-# /health first seen down), writes a record and reads it back (exit 13 when it does not hold what was written), and
-# refuses a numeric setting that is not a whole number (exit 2). The scripts that source it define say and one_line.
+# Sourced by update-to-latest.sh, deploy-when-idle.sh and kick-update.sh (ADR 250): the one place that reads a
+# release number from JSON, says whether a string is a release number, compares two of them, and names the clone's
+# .git folder, where the deploy lock and the updater's last-good-check record live. It also names the updater's
+# records (last ok, /health first seen down), writes a record and reads it back (exit 13 when it does not hold what
+# was written), and refuses a numeric setting that is not a whole number (exit 2). The scripts that source it define
+# say and one_line.
 #
 # release_number_json <field> [<prefix>] prints the field and returns 0 only when it is a string that, after an
 # optional prefix such as GitHub's v, is digits and dots alone (python decides that on the decoded value, before $(...)
@@ -12,6 +13,11 @@
 # prints a JSON boolean as true or false and anything else as its JSON text, so the string "false" is never false.
 # drop_answered_mark <down record> keeps the first-seen-down time and removes an "answered" mark (1: no mark).
 # read_uptime <file> sets uptime_seconds to the whole seconds since boot in a /proc/uptime-style file (1: unreadable).
+# ask_systemd <what> <command...> (update-to-latest.sh and kick-update.sh) runs the command under
+# `$timeout_cmd -k $kill_after $systemd_timeout` with /dev/null as stdin and its stdout and stderr each in a temporary
+# file (scratch_file: $mktemp_cmd, else a new file in $scratch_dir under umask 077), then sets ask_out (stdout),
+# ask_exit and ask_said (the exit, or how it timed out) and logs any stderr; with no temporary file it runs nothing,
+# says so and leaves ask_exit 1 and ask_out empty. The caller sets those five variables.
 
 release_json() {
     ${python_cmd:-python3} -c '
@@ -131,4 +137,52 @@ need_whole_number() {
         say "$1 is $2, below its least useful value of $3; nothing was done"
         exit 2
     fi
+}
+
+scratch_file() {
+    made=$($mktemp_cmd 2>/dev/null)
+    if [ $? -eq 0 ] && [ -n "$made" ] && [ -f "$made" ]; then
+        printf '%s\n' "$made"
+        return 0
+    fi
+    made=$scratch_dir/.totum-update-$1.$$
+    if (umask 077 && set -C && : >"$made") 2>/dev/null; then
+        printf '%s\n' "$made"
+        return 0
+    fi
+    return 1
+}
+
+timed_out_said() {
+    case $1 in
+        124) printf 'timed out after %s s' "$2" ;;
+        137) printf 'timed out after %s s, and killed %s s later because it ignored TERM' "$2" "$kill_after" ;;
+        *) return 1 ;;
+    esac
+}
+
+ask_systemd() {
+    ask_what=$1
+    shift
+    ask_out=
+    ask_exit=1
+    ask_said="not asked, as there was no temporary file for its answer"
+    if ! ask_out_file=$(scratch_file "$ask_what"); then
+        say "$1 not asked: could not make a temporary file for its answer ($mktemp_cmd failed, and so did $scratch_dir)"
+        return
+    fi
+    if ! ask_err_file=$(scratch_file "$ask_what-err"); then
+        rm -f "$ask_out_file" 2>/dev/null
+        say "$1 not asked: could not make a temporary file for its stderr ($mktemp_cmd failed, and so did $scratch_dir)"
+        return
+    fi
+    $timeout_cmd -k "$kill_after" "$systemd_timeout" "$@" >"$ask_out_file" 2>"$ask_err_file" </dev/null
+    ask_exit=$?
+    ask_out=$(cat "$ask_out_file" 2>/dev/null)
+    ask_err=$(cat "$ask_err_file" 2>/dev/null)
+    rm -f "$ask_out_file" "$ask_err_file" 2>/dev/null
+    if [ -n "$ask_err" ]; then
+        say "$1 wrote to stderr: $(one_line "$ask_err" 200)"
+    fi
+    ask_said=$(timed_out_said "$ask_exit" "$systemd_timeout") || ask_said="$1 exit $ask_exit"
 }
