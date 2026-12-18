@@ -17,8 +17,9 @@ the status is per commit and would speak for that PR's diff too, and an exemptio
 before the verdict is posted. Renovate's commits must end at the head. Reviews are read to the last page. Every run
 posts pending on the head before judging: before any read when the event names the head (pull_request,
 pull_request_review, or a CodeRabbit check_run listing the PR), otherwise just after reading the PR, so a run that
-fails after that leaves pending, never an earlier success. If the PR has left the head the event named, the open PRs
-still on that head are judged again. The PR is read again just before the verdict is posted; when its head or base
+fails after that leaves pending, never an earlier success; a current head the event did not name gets pending straight after the PR read.
+If the PR has left the head the event named, the open PRs still on that head are judged again, but never posted an
+exemption, which only their own runs post. The PR is read again just before the verdict is posted; when its head or base
 moved meanwhile it is judged again, up to JUDGE_ATTEMPTS times, and otherwise left pending.
 An unfinished run (queued or in_progress) makes the status pending only while its started_at (created_at when it has
 not started) is at most 30 minutes old (AI_REVIEW_PENDING_MINUTES); an older one, or one of unknown age, is taken as
@@ -389,6 +390,7 @@ def judge(
     target_url: str,
     pending_minutes: int = PENDING_MINUTES,
     hinted_head: str | None = None,
+    recovering: bool = False,
 ) -> tuple[bool, list[int]]:
     if hinted_head:
         post_judging(repo, hinted_head, context, target_url)
@@ -396,6 +398,8 @@ def judge(
     head = pr["head"]["sha"]
     head_repo = ((pr["head"].get("repo") or {}).get("full_name")) or "(deleted)"
     author = (pr.get("user") or {}).get("login") or ""
+    if pr.get("state") == "open" and head != hinted_head and head_repo == repo:
+        post_judging(repo, head, context, target_url)
     stranded = []
     if hinted_head and (head != hinted_head or pr.get("state") != "open"):
         stranded = others_on_head(repo, number, hinted_head)
@@ -406,8 +410,6 @@ def judge(
     if pr.get("state") != "open":
         log(f"PR #{number} is {pr.get('state')}; no status set")
         return True, stranded
-    if head != hinted_head and head_repo == repo:
-        post_judging(repo, head, context, target_url)
     base = pr["base"]["sha"]
     reviews = gh_pages(f"repos/{repo}/pulls/{number}/reviews", max_pages=None)
     checks = gh_api(f"repos/{repo}/commits/{head}/check-runs?check_name={CODERABBIT_CHECK}&per_page={PAGE}")
@@ -455,7 +457,14 @@ def judge(
             f"{short(head)} keeps its pending"
         )
         return False, stranded
-    if exempted:
+    if exempted and recovering:
+        state, description, reason = unexempted
+        description = description[:MAX_DESCRIPTION]
+        log(
+            f"PR #{number} is judged on another PR's run, so its exemption is not posted: {context}={state} "
+            f"instead ({reason}); its own runs post the exemption, or gh workflow run ai-review.yml -f pr={number}"
+        )
+    elif exempted:
         peers = others_on_head(repo, number, head)
         if peers:
             state, description, reason = unexempted
@@ -475,11 +484,12 @@ def judge_until_settled(
     target_url: str,
     pending_minutes: int,
     hinted_head: str | None = None,
+    recovering: bool = False,
 ) -> list[int]:
     stranded = []
     for attempt in range(1, JUDGE_ATTEMPTS + 1):
         hint = hinted_head if attempt == 1 else None
-        settled, found = judge(repo, number, context, target_url, pending_minutes, hint)
+        settled, found = judge(repo, number, context, target_url, pending_minutes, hint, recovering)
         stranded += [n for n in found if n not in stranded]
         if settled:
             return stranded
@@ -523,7 +533,7 @@ def main() -> int:
             for other in stranded:
                 if other not in judged:
                     judged.add(other)
-                    judge_until_settled(repo, other, context, target_url, pending_minutes)
+                    judge_until_settled(repo, other, context, target_url, pending_minutes, recovering=True)
     except BadInput as error:
         log(str(error))
         return 2

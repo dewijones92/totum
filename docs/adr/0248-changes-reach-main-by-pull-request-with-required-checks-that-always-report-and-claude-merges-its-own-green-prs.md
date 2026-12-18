@@ -252,9 +252,13 @@ holes that Totum's copy has too. They are fixed here the same way:
   the PR from this repo) it goes up before any read; for a dispatch, or a CodeRabbit check that names no PR, just after
   the PR is read, so a failure of that first read leaves the previous status. After pending is up, a run that fails
   part-way, or hits an API error, leaves pending rather than an earlier success. If posting pending itself fails, the
-  job fails and the previous status stays. A fork PR gets no pending, as it gets no verdict. If the PR has left the
-  head the event named, the open PRs still on that head are judged again, so a late event cannot strand them at
-  pending.
+  job fails and the previous status stays. A fork PR gets no pending, as it gets no verdict. When the PR has left the
+  head the event named, its current head gets pending straight after the PR is read, before anything else (CodeRabbit
+  on per-chordas #20: looking up peers first let a failed lookup leave an earlier success on the current head). The
+  open PRs still on the event's head are then judged again, so a late event cannot strand them at pending; that
+  judgement, made on another PR's run, never posts an exemption (only a review's success, pending or failure), because
+  a peer that retargets after its final read could otherwise get a stale exemption over its own run's failure. Its
+  own runs post the exemption, or a dispatch.
 - **Judged again when the PR moved.** The PR is read again just before the verdict is posted; when its head or base
   moved meanwhile, nothing is posted for what was read and the PR is judged again, up to three attempts in all. A
   base can move without any event this workflow hears, so this retry is what settles it. A PR still moving after three
@@ -277,7 +281,10 @@ Accepted residual risks (single-maintainer repo; the per-PR check run that would
   back within one run's reads could be judged on the in-between diff, but each retarget queues a run for the same PR
   behind this one, and the last judges the final state. When a CodeRabbit check names no PR, its run is grouped by
   commit rather than PR number, so it can overlap the PR's own run; the PR's next event, or a dispatch, re-judges it.
-- Tests: `tools/ci/ai_review_gate_test.py` grew from 40 to 62 (shared heads for both exemptions and the withdrawal,
-  commits not ending at the head, a non-Renovate bot, more than 1000 reviews, renames both ways, pending before any
+- Peer recovery is fail-closed, not complete: a peer left pending on the event's head stays pending if the PR moves
+  between its first and final reads, if a later read fails, or if a PR the same run already judged is made pending
+  again by another PR's stale event; `gh workflow run ai-review.yml -f pr=<n>` for that peer settles it.
+- Tests: `tools/ci/ai_review_gate_test.py` grew from 40 to 64 (shared heads for both exemptions and the withdrawal,
+  the current head pending before the peer lookup, no exemption posted on another PR's run, commits not ending at the head, a non-Renovate bot, more than 1000 reviews, renames both ways, pending before any
   read and none for a fork, a stale event re-judging the stranded PR, a PR that moves once and one that keeps moving,
   an edit judged against the new base, and an API error leaving pending where an exemption would have been green).

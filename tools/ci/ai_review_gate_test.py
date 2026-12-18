@@ -785,6 +785,45 @@ class GateEventsTest(unittest.TestCase):
             {f"repos/{REPO}/statuses/{HEAD}": "success", f"repos/{REPO}/statuses/{OLDER}": "success"}, verdicts
         )
 
+    def test_a_stale_event_puts_pending_on_the_current_head_before_it_looks_for_peers(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
+        }
+        routes = {f"repos/{REPO}/commits/{OLDER}/pulls": "fail"}
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], Gate.posted(calls))
+        self.assertEqual(
+            [f"repos/{REPO}/statuses/{OLDER}", f"repos/{REPO}/statuses/{HEAD}"],
+            [p["path"] for p in Gate.judging(calls)],
+        )
+
+    def test_a_peer_judged_on_another_prs_run_is_never_posted_an_exemption(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
+        }
+        routes = {
+            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
+            f"repos/{REPO}/pulls/12": pr(number=12, head=OLDER),
+            f"repos/{REPO}/pulls/12/reviews": [],
+            f"repos/{REPO}/pulls/12/files": [{"filename": "app/src/main/jniLibs/arm64-v8a/libffmpeg.so"}],
+            f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
+        }
+
+        done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual(
+            {f"repos/{REPO}/statuses/{HEAD}": "success", f"repos/{REPO}/statuses/{OLDER}": "failure"}, verdicts
+        )
+        self.assertIn("PR #12 is judged on another PR's run, so its exemption is not posted", done.stdout)
+        self.assertIn("gh workflow run ai-review.yml -f pr=12", done.stdout)
+
     def test_an_edit_judges_the_pr_against_its_current_base(self):
         event = {"action": "edited", "pull_request": {"number": 7}, "changes": {"base": {"ref": {"from": "feat/x"}}}}
 
