@@ -23,9 +23,10 @@ set -f
 # only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
 # last check and the replacement can still be cut (ADR 250). It then polls /health every TOTUM_HEALTHY_POLL_SECONDS
 # (10) until the container reports the release it was built on, within TOTUM_HEALTHY_MINUTES (5) counted on one
-# clock, seconds since boot from /proc/uptime (TOTUM_UPTIME_FILE; the wall clock when unreadable), that covers the
-# requests as well as the sleeps: each request and each sleep is capped to the time left, and a reply that arrives
-# after the limit does not count. A /targets answer without a list of targets is unreadable, and so are the logs
+# clock, seconds since boot from /proc/uptime (TOTUM_UPTIME_FILE; the wall clock when unreadable at the start of the
+# wait, chosen once so the two are never mixed; uptime unreadable later ends the wait), that covers the requests as
+# well as the sleeps: each request and each sleep is capped to the time left, and a reply that arrives after the
+# limit does not count. A /targets answer without a list of targets is unreadable, and so are the logs
 # when grep cannot apply a pattern (exit 2, a bad TOTUM_SERVED_PATTERN or TOTUM_NOT_SERVED_PATTERN). When it gives
 # up with /health unreadable, it writes the time to update-to-latest.sh's health-down record
 # (.git/totum-update-health-down, TOTUM_HEALTH_DOWN_STATE) unless one is there, so the updater's grace starts at the
@@ -285,23 +286,30 @@ if [ "$status" -ne 0 ]; then
     exit 8
 fi
 uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
+healthy_limit=$((healthy_minutes * 60))
 if read_uptime "$uptime_file"; then
+    clock_source=uptime
+    healthy_started=$uptime_seconds
     clock_said="seconds since boot from $uptime_file"
 else
+    clock_source=wall
+    healthy_started=$(date +%s)
     clock_said="the wall clock, as $uptime_file is unreadable"
 fi
-clock_now() {
-    if read_uptime "$uptime_file"; then
-        printf '%s\n' "$uptime_seconds"
+clock_tick() {
+    if [ "$clock_source" = wall ]; then
+        clock_read=$(date +%s)
+    elif read_uptime "$uptime_file"; then
+        clock_read=$uptime_seconds
     else
-        date +%s
+        clock_read=$((healthy_started + healthy_limit))
+        say "$uptime_file could not be read during the wait, and the wall clock cannot stand in for it, so the time left is not known; counting the wait as over"
     fi
 }
-healthy_limit=$((healthy_minutes * 60))
-healthy_started=$(clock_now)
-say "$container is replaced by $version; waiting up to $healthy_limit s for $health_url to report it (timed by $clock_said, requests and sleeps alike)"
+say "$container is replaced by $version; waiting up to $healthy_limit s for $health_url to report it (timed by $clock_said, chosen once for the whole wait, requests and sleeps alike)"
 while :; do
-    healthy_left=$((healthy_limit - ($(clock_now) - healthy_started)))
+    clock_tick
+    healthy_left=$((healthy_limit - (clock_read - healthy_started)))
     probe_max=10
     if [ "$healthy_left" -lt "$probe_max" ]; then
         probe_max=$healthy_left
@@ -319,7 +327,8 @@ while :; do
         running=
         seen_said="cannot be read ($(one_line "$seen" 120))"
     fi
-    healthy_waited=$(($(clock_now) - healthy_started))
+    clock_tick
+    healthy_waited=$((clock_read - healthy_started))
     if [ "$healthy_waited" -le "$healthy_limit" ] && [ -n "$running" ] && [ "$running" = "$version" ]; then
         say "done: $container answers on $health_url with $version after ${healthy_waited}s"
         exit 0

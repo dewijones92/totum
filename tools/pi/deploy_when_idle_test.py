@@ -1,4 +1,5 @@
 import fcntl
+import json
 import os
 import shutil
 import stat
@@ -18,6 +19,10 @@ PULL = "git pull --ff-only -q origin main"
 
 def health(version):
     return '{"ok":true,"version":"%s"}' % version
+
+
+def shown(version):
+    return json.dumps(json.loads('"%s"' % version))
 
 
 class DeployWhenIdleTest(unittest.TestCase):
@@ -124,7 +129,10 @@ class DeployWhenIdleTest(unittest.TestCase):
             + '  cat "$f"\n'
             + "  exit 0\n"
             + "fi\n"
-            + f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
+            + f'echo "TOTUM_VERSION=${{TOTUM_VERSION:-}}" >> "{self.calls}"\n'
+            + 'if [ -z "${TOTUM_VERSION:-}" ]; then\n'
+            + '  echo "required variable TOTUM_VERSION is missing a value" >&2; exit 1\n'
+            + "fi\n"
             + '[ "$2" = build ] && exit "${FAKE_BUILD_EXIT:-0}"\n'
             + f': > "{self.dir}/composed"\n'
             + f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
@@ -202,7 +210,25 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("docker logs --since 10m totum-fetch", calls[build:up])
         self.assertLess(up, calls.index("curl health-built"))
         self.assertEqual(["docker compose build", "docker compose up -d"], [c for c in calls if "compose" in c])
+        self.assertEqual("TOTUM_VERSION=0.1.912", calls[build + 1], "build is given the release")
+        self.assertEqual("TOTUM_VERSION=0.1.912", calls[up + 1], "up is given the release")
         self.assertIn("done: totum-fetch answers on http://127.0.0.1:8772/health with 0.1.912 after 0s", done.stdout)
+
+    def test_the_fake_compose_refuses_an_empty_release_on_build_and_up_as_the_compose_file_does(self):
+        for step in (["build"], ["up", "-d"]):
+            for value in ("", None):
+                with self.subTest(step=step, value=value):
+                    env = {k: v for k, v in os.environ.items() if k != "TOTUM_VERSION"}
+                    if value is not None:
+                        env["TOTUM_VERSION"] = value
+
+                    done = subprocess.run(
+                        [str(self.dir / "docker"), "compose", *step], env=env, capture_output=True, text=True
+                    )
+
+                    self.assertNotEqual(0, done.returncode)
+                    self.assertIn("TOTUM_VERSION is missing a value", done.stderr)
+                    self.assertFalse((self.dir / "composed").exists())
 
     def test_waits_while_a_target_is_playing_then_deploys(self):
         self.sequence("targets", [PLAYING, STARTING, IDLE])
@@ -838,6 +864,71 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual([10, 10, 10, 1], self.max_times_seen())
         self.assertIn("but after 60s", done.stdout)
 
+    def fake_wall_clock(self):
+        real_date = shutil.which("date")
+        tools = self.dir / "wall-clock"
+        tools.mkdir()
+        date = tools / "date"
+        date.write_text(
+            "#!/bin/sh\n"
+            f'if [ "$1" = +%s ]; then read up rest < "{self.clock}"; echo "${{up%%.*}}"; exit 0; fi\n'
+            f'exec "{real_date}" "$@"\n'
+        )
+        date.chmod(0o755)
+        return f"{tools}{os.pathsep}{os.environ['PATH']}"
+
+    def test_with_no_uptime_the_health_wait_is_timed_by_the_wall_clock(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+        missing = self.dir / "no-uptime-here"
+
+        done, calls = self.run_script(
+            "0.1.912",
+            TOTUM_HEALTHY_MINUTES="1",
+            TOTUM_HEALTHY_POLL_SECONDS="25",
+            TOTUM_UPTIME_FILE=str(missing),
+            PATH=self.fake_wall_clock(),
+        )
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"timed by the wall clock, as {missing} is unreadable", done.stdout)
+        self.assertEqual(["sleep 25", "sleep 25", "sleep 10"], [c for c in calls if c.startswith("sleep ")])
+        self.assertIn("but after 60s", done.stdout)
+
+    def test_uptime_that_appears_during_the_wait_is_not_mixed_with_the_wall_clock(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+        late = self.dir / "uptime-later"
+        self.fake(
+            "sleep",
+            f'echo "sleep $1" >> "{self.calls}"\n' + self.advance("$1") + f'echo "5.00 0" > "{late}"\nexit 0\n',
+        )
+
+        done, calls = self.run_script(
+            "0.1.912",
+            TOTUM_HEALTHY_MINUTES="1",
+            TOTUM_HEALTHY_POLL_SECONDS="25",
+            TOTUM_UPTIME_FILE=str(late),
+            PATH=self.fake_wall_clock(),
+        )
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["sleep 25", "sleep 25", "sleep 10"], [c for c in calls if c.startswith("sleep ")])
+        self.assertIn("but after 60s", done.stdout)
+
+    def test_uptime_lost_during_the_wait_ends_it_rather_than_switching_to_the_wall_clock(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+        self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nrm -f "{self.clock}"\nexit 0\n')
+
+        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", TOTUM_HEALTHY_POLL_SECONDS="25")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["sleep 25"], [c for c in calls if c.startswith("sleep ")])
+        self.assertIn(f"{self.clock} could not be read during the wait", done.stdout)
+        self.assertIn("counting the wait as over", done.stdout)
+        self.assertIn("but after 60s", done.stdout)
+
     def test_a_reply_that_arrives_after_the_limit_does_not_count(self):
         self.quiet()
 
@@ -848,25 +939,33 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertIn("reports 0.1.912, but only after the limit of 60 s", done.stdout)
         self.assertFalse(self.down.exists(), "a container that answers is not down")
 
-    def test_a_release_with_a_trailing_newline_is_not_a_release(self):
-        self.quiet()
-        self.sequence("built", ['{"ok":true,"version":"0.1.912\\n"}'])
+    def test_a_release_with_a_newline_a_return_or_a_nul_is_not_a_release(self):
+        for version in ("0.1.912\\n", "0.1.912\\r", "0.1.912\\u0000", "0.1.9\\u000012", "\\u00000.1.912"):
+            with self.subTest(version=version):
+                self.setUp()
+                self.quiet()
+                self.sequence("built", [health(version)])
 
-        done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="0")
+                done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="0")
 
-        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
-        self.assertIn("reports '0.1.912 '", done.stdout)
+                self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+                self.assertIn(f"reports '{shown(version)}'", done.stdout)
 
-    def test_a_pi_release_with_a_trailing_newline_is_unreadable_before_the_pull(self):
-        self.quiet()
-        self.sequence("health", ['{"ok":true,"version":"0.1.1076\\n"}'])
+    def test_a_pi_release_with_a_newline_a_return_or_a_nul_is_unreadable_before_the_pull(self):
+        for version in ("0.1.1076\\n", "0.1.1076\\r", "0.1.1076\\u0000", "0.1.10\\u000076", "\\u00000.1.1076"):
+            with self.subTest(version=version):
+                self.setUp()
+                self.quiet()
+                self.sequence("health", [health(version)])
 
-        done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1")
+                done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1")
 
-        self.assertEqual(6, done.returncode, done.stdout + done.stderr)
-        self.assertIn("the Pi's release before the pull is '0.1.1076 ', not a release number", done.stdout)
-        self.assertNotIn(PULL, calls)
-        self.assertFalse(self.deployed(calls))
+                self.assertEqual(6, done.returncode, done.stdout + done.stderr)
+                self.assertIn(
+                    f"the Pi's release before the pull is '{shown(version)}', not a release number", done.stdout
+                )
+                self.assertNotIn(PULL, calls)
+                self.assertFalse(self.deployed(calls))
 
 
 if __name__ == "__main__":

@@ -113,7 +113,8 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
   running. A request that starts in the seconds between that check and the replacement can still be cut (ADR 250);
 - then polls `/health` every 10 seconds for up to 5 minutes (`TOTUM_HEALTHY_POLL_SECONDS`, `TOTUM_HEALTHY_MINUTES`) until the
   container reports the release it was built on. The 5 minutes count the requests as well as the sleeps (seconds since boot,
-  from `/proc/uptime`), each capped to the time left, and an answer after the limit does not count. If it never does, it
+  from `/proc/uptime`, or the wall clock when that is unreadable as the wait starts; chosen once, and `/proc/uptime` lost
+  during the wait ends it), each capped to the time left, and an answer after the limit does not count. If it never does, it
   exits 11, "deployed but not healthy", and when `/health` could not be read at all it writes the time to
   `.git/totum-update-health-down` (unless a time is there already, which it keeps, dropping any `answered` mark), so the
   updater's 30-minute grace below counts from the failed deploy.
@@ -136,6 +137,11 @@ journalctl -u totum-update -n 40 --no-pager       # what it decided: "up to date
 systemctl --failed                                 # totum-update here means a person is needed (see below)
 ```
 
+**Once, after the timer's first deploy**, read that run (`journalctl -u totum-update --since today --no-pager`). The lines
+between the quiet check after the build and "totum-fetch is replaced by 0.1.N" are `docker compose up -d`'s, and must hold
+no `Building` line: the build is meant to happen in `docker compose build`, before that last quiet check. If `up -d` builds
+as well, the check came before the build that mattered; report it rather than relying on the guard.
+
 **To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back), stop
 the timer: `sudo systemctl disable --now totum-update.timer`. To resume, enable it again by its full path, since `disable`
 can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping
@@ -143,7 +149,8 @@ can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/se
 
 **Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
 every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
-service and is what the deploy itself runs, with the release to run (Latest's number, or the one it ran) as `TOTUM_VERSION`:
+service, with the release to run (Latest's number, or the one it ran) as `TOTUM_VERSION`. Its `up -d --build` is equivalent
+to the deploy's two steps, `docker compose build` then `docker compose up -d`, without the quiet check between them:
 
 ```bash
 sudo systemctl stop totum-update.service                       # only if a run is in progress
@@ -152,8 +159,10 @@ cd server/totum-fetch && TOTUM_VERSION=0.1.N sudo --preserve-env=TOTUM_VERSION d
 curl -fsS http://127.0.0.1:8772/health                          # "version" should say 0.1.N
 ```
 
-Use it whenever the guard refuses because the targets or the logs are unreadable and you have looked at why: it skips the
-quiet check, the lock and the clone check.
+Use it only when the container is down: `curl -fsS http://127.0.0.1:8772/health` is refused (curl exit 7, "Failed to
+connect"), or `sudo docker ps --filter name=totum-fetch` does not list `totum-fetch`. Never on a container that is up: it
+skips the quiet check, the lock and the clone check, so `up -d --build` would recreate it and cut whatever is playing. When
+the container is up and the guard still refuses (the targets or the logs unreadable), find out why instead.
 
 The units are linked from the clone, so **a pull that changes a file in `server/systemd` needs `sudo systemctl
 daemon-reload` on the Pi afterwards**, or systemd keeps running the old unit. That goes for a pull by hand and for the
@@ -186,8 +195,10 @@ its random delay (sooner when it died in a failed deploy, which starts the grace
 and if `/health` is down again on the next run the grace still counts from the first time. That catches a container down on
 alternate runs; one that is up for two runs in a row between falls (up, up, down) is not caught by this, and would need the
 container's own restart count. So every run that reads `/health` then logs `totum-fetch restart-count=N` (`docker inspect -f
-'{{.RestartCount}}'`, read-only, through `timeout -k 5 20` into a temporary file, so neither a wedged dockerd nor a docker
-left behind by `sudo` can hold the run, never failing it; a hang says "restart count unreadable (timed out …)"): a count that climbs between runs in the journal is that case. **The Pi busy counts as a good check, within a limit**: busy on every run, with no
+'{{.RestartCount}}'`, read-only, through `timeout -k 5 20` into a temporary file: 20 s is `TOTUM_DOCKER_TIMEOUT_SECONDS`
+and the 5 s kill-after grace `TOTUM_KILL_AFTER_SECONDS`, both those defaults; so neither a wedged dockerd nor a docker left
+behind by `sudo` can hold the run, never failing it; a hang says "restart count unreadable (timed out …)"): a count that
+climbs between runs in the journal is that case. **The Pi busy counts as a good check, within a limit**: busy on every run, with no
 deploy, for 48 hours (`TOTUM_BUSY_LIMIT_HOURS`; the first busy time is in `.git/totum-update-busy-since`, cleared by any other
 good check) exits 14, because something that long is more likely the serving pattern matching lines it should not than real
 use. A record that is not digits, dated in the future or too large is said and reset to now; a record that cannot be written,

@@ -4,10 +4,11 @@
 # /health first seen down), writes a record and reads it back (exit 13 when it does not hold what was written), and
 # refuses a numeric setting that is not a whole number (exit 2). The scripts that source it define say and one_line.
 #
-# release_number_json <field> [<prefix>] runs is_release on the decoded field itself, with any trailing newline still
-# there (after removing an optional prefix such as GitHub's v), and prints it with status 0 only when it is exactly a
-# release number; otherwise it returns 3 and prints it with newlines turned to spaces, a form that is never one, so
-# $(...) cannot strip a trailing newline into a valid release. Not JSON at all returns 1. release_json <field>
+# release_number_json <field> [<prefix>] prints the field and returns 0 only when it is a string that, after an
+# optional prefix such as GitHub's v, is digits and dots alone (python decides that on the decoded value, before $(...)
+# can strip a trailing newline or the shell drop a NUL) and is_release accepts; otherwise it returns 3 and prints its
+# JSON text (a NUL as \u0000, a newline as \n; nothing for a missing field), a form that is never a release. Not JSON
+# at all, or no python, returns 1. release_json <field>
 # prints a JSON boolean as true or false and anything else as its JSON text, so the string "false" is never false.
 # drop_answered_mark <down record> keeps the first-seen-down time and removes an "answered" mark (1: no mark).
 # read_uptime <file> sets uptime_seconds to the whole seconds since boot in a /proc/uptime-style file (1: unreadable).
@@ -25,20 +26,25 @@ release_number_json() {
         ${python_cmd:-python3} -c '
 import json, sys
 v = json.load(sys.stdin).get(sys.argv[1])
-sys.stdout.write(v if isinstance(v, str) else "" if v is None else json.dumps(v))
-' "$1" 2>/dev/null 9>&-
-        number_exit=$?
-        printf '.'
-        exit "$number_exit"
-    ) || return 1
-    number_raw=${number_raw%.}
-    if is_release "${number_raw#"${2:-}"}"; then
+p = sys.argv[2]
+n = v[len(p):] if isinstance(v, str) and p and v.startswith(p) else v
+if isinstance(n, str) and n and set(n) <= set("0123456789."):
+    sys.stdout.write(v)
+    sys.exit(0)
+sys.stdout.write("" if v is None else json.dumps(v))
+sys.exit(3)
+' "$1" "${2:-}" 2>/dev/null 9>&-
+    )
+    number_exit=$?
+    if [ "$number_exit" -eq 0 ] && is_release "${number_raw#"${2:-}"}"; then
         printf '%s\n' "$number_raw"
         return 0
     fi
-    printf '%s' "$number_raw" | tr '\n' ' '
-    echo
-    return 3
+    printf '%s\n' "$number_raw"
+    case $number_exit in
+        0 | 3) return 3 ;;
+    esac
+    return 1
 }
 
 is_release() {

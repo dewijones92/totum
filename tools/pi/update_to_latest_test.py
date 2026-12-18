@@ -382,6 +382,11 @@ class UpdateToLatestTest(unittest.TestCase):
             "v0.1.1130\\n0.1.01131",
             "v0.1.1130\\n",
             "v0.1.1130\\n\\n",
+            "v0.1.1130\\r",
+            "v0.1.1130\\u0000",
+            "v0.1.11\\u000030",
+            "\\u0000v0.1.1130",
+            "v\\u00000.1.1130",
         ):
             with self.subTest(tag=tag):
                 self.pi_on("0.1.1076", tag=tag)
@@ -517,6 +522,20 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual(bool(note), "removed the answered mark from" in done.stdout, done.stdout)
                 self.assertFalse(any("releases/latest" in c for c in calls))
 
+    def test_an_answered_mark_on_a_time_that_is_not_digits_is_left_alone(self):
+        for record in ("abc answered", "12ab answered", " answered", "-5 answered"):
+            with self.subTest(record=record):
+                self.pi_on("0.1.1130")
+                self.rig.last_ok(60)
+                self.rig.down.write_text(record + "\n")
+                self.rig.answer("health", "STATUS 404\nnot found")
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(record, self.rig.down.read_text().rstrip("\n"))
+                self.assertNotIn("removed the answered mark from", done.stdout)
+
     @unittest.skipIf(os.geteuid() == 0, "root can write a read-only folder")
     def test_a_down_record_that_cannot_be_marked_or_cleared_fails_the_run(self):
         for note, said in (("", "could not write"), ("answered", "could not clear")):
@@ -571,6 +590,10 @@ class UpdateToLatestTest(unittest.TestCase):
             health("0.1.01076"),
             health("0.1.1076\\n0.1.01076"),
             health("0.1.1076\\n"),
+            health("0.1.1076\\r"),
+            health("0.1.1076\\u0000"),
+            health("0.1.10\\u000076"),
+            health("\\u00000.1.1076"),
             '{"ok":true,"version":1076}',
         ):
             with self.subTest(answer=answer):
@@ -743,6 +766,23 @@ class UpdateToLatestTest(unittest.TestCase):
 
         self.assertEqual(UNWRITABLE, done.returncode, done.stdout + done.stderr)
         self.assertIn(f"could not write {folder} (or it did not hold", done.stdout)
+        self.assertEqual([], list(folder.iterdir()), "nothing was moved into the folder")
+        self.assertEqual([], list(folder.parent.glob(folder.name + ".*")), "no temporary file is left beside it")
+
+    def test_a_record_that_cannot_be_moved_into_place_fails_the_run_and_leaves_no_temporary_file(self):
+        self.pi_on("0.1.1130")
+        tools = self.rig.dir / "mv-fails"
+        tools.mkdir()
+        mv = tools / "mv"
+        mv.write_text(f'#!/bin/sh\necho "mv $@" >> "{self.rig.calls}"\nexit 1\n')
+        mv.chmod(0o755)
+
+        done, calls = self.rig.run(PATH=f"{tools}{os.pathsep}{os.environ['PATH']}")
+
+        self.assertEqual(UNWRITABLE, done.returncode, done.stdout + done.stderr)
+        self.assertTrue(any(c.startswith("mv -f ") for c in calls), "the fake mv was used")
+        self.assertIn(f"could not write {self.rig.state} (or it did not hold", done.stdout)
+        self.assertEqual([], list(self.rig.state.parent.glob(self.rig.state.name + ".*")))
 
     def test_a_record_that_is_not_digits_is_reset_with_a_clear_message(self):
         for record in ("abc", "12ab", "", "1700000000 something", "-5"):

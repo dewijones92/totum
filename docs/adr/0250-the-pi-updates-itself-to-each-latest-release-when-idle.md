@@ -58,7 +58,16 @@ updated: 2026-12-18
   doc corrections below. Zero for `TOTUM_STALE_HOURS` failing the first passing fault at once (rather than a minimum of
   1), asking after every deploy whatever it returned, keeping the quiet check between the pull and the build as well as
   the new one after it, the clock (`/proc/uptime` through `TOTUM_UPTIME_FILE`, the wall clock when unreadable),
-  `TOTUM_UNIT_DIR`, the unit kinds counted and the messages are Claude's call.
+  `TOTUM_UNIT_DIR`, the unit kinds counted and the messages are Claude's call. The eleventh round (a Sonnet review of
+  the tenth, relayed by the orchestrator) asked for: python itself refusing a release field that is not digits and dots
+  (dash drops a NUL inside `$(…)`, so `"0.1.912\u0000"`, `"0.1.9\u000012"` and `"\u00000.1.912"` all came back as
+  `0.1.912`), the NUL and `\r` cases in both suites; the fake `docker` refusing an empty `TOTUM_VERSION` on `build` and
+  `up` as the compose file's `${TOTUM_VERSION:?}` does; the health wait's clock chosen once, with the wall-clock fallback
+  tested; tests for `write_record`'s folder and temporary-file guards and `drop_answered_mark`'s non-numeric time; and the
+  `server/README.md` wording below (the recovery equivalent to the deploy's two steps and only for a container that is
+  down, the docker timeout's settings, a first-run check for `Building` lines). Ending the wait when `/proc/uptime` is lost
+  part-way, rather than switching clocks, printing a refused value as its JSON text, and keeping the exact release rule in
+  `is_release` with python checking only the characters are Claude's call.
 
 ## Context
 
@@ -100,8 +109,12 @@ Options weighed with Dewi:
      nothing else (no newline, no second line), so `0.1.01131`, a ten-digit part or `0.1.1130` followed by another line is
      "not a release number" rather than compared as something it may not mean. Since the tenth round the decoded field
      (`version`, or `tag_name` after its `v`) is checked by `release_number_json` in `releases.sh` before it is printed:
-     a command substitution strips trailing newlines, so `"0.1.1130\n"` used to come back as a valid `0.1.1130`. A value
-     that fails is printed with its newlines turned to spaces, a form that is never a release number;
+     a command substitution strips trailing newlines, so `"0.1.1130\n"` used to come back as a valid `0.1.1130`. Since the
+     eleventh round python itself refuses a value that is not a string of digits and dots (after the optional `v`),
+     because dash also drops NUL bytes inside `$(…)`: `"0.1.912\u0000"`, `"0.1.9\u000012"` and `"\u00000.1.912"` had all
+     come back as `0.1.912`. `is_release` still holds the exact rule. A value that fails is printed as its JSON text
+     (`"0.1.912\u0000"`, `"0.1.1130\n"`, quotes included; nothing for a missing field), a form that is never a release
+     number;
    - compares the two part by part as numbers (so 0.1.1130 is newer than 0.1.999, and 0.2.1 newer than 0.1.1130), and when
      Latest is newer runs `deploy-when-idle.sh <latest>` with `TOTUM_ONLY_IF_PI_OLDER=1` (decision 6);
    - otherwise says why nothing happened, with both values: up to date, the Pi ahead (a release deployed by hand from a
@@ -292,7 +305,9 @@ Options weighed with Dewi:
      and otherwise exits **11**, "deployed but not healthy", with the last answer it saw; the updater passes 11 on as
      needing a person. Before this, a deploy that exited 0 never checked that the new container answered (third review of
      PR #69). Since the tenth round the 5 minutes are one deadline on one clock (seconds since boot from `/proc/uptime`,
-     `TOTUM_UPTIME_FILE`; the wall clock when it is unreadable) that covers the requests as well as the sleeps, which
+     `TOTUM_UPTIME_FILE`; the wall clock when it is unreadable as the wait starts, chosen once since the eleventh round so
+     the two are never mixed, and `/proc/uptime` lost part-way ends the wait as over) that covers the requests as well as
+     the sleeps, which
      used to be all it counted (seven 10-second requests could add 70 s): the first request goes at once, each request's
      `--max-time` and each sleep is capped to the time left, and a reply that arrives after the deadline does not count;
    - a `/targets` answer that is JSON without a list under `targets` is unreadable (7), not quiet, and every read of
@@ -322,7 +337,9 @@ Options weighed with Dewi:
   `totum-fetch` does not stop the timer.
 - **No recovery of its own when `totum-fetch` is down.** The idle guard reads `/targets` first, so a container that is down
   stops every deploy at exit 7, and a down `/health` fails the updater with 12 after its grace. `server/README.md` gives
-  the manual override that needs nothing from the service: the same build and `up` the deploy runs, typed by hand.
+  the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
+  `build` then `up -d` without the quiet check between them, so it is only for a container that is down (`/health`
+  refused, or `docker ps` not listing `totum-fetch`), never one that is up and may be playing.
 - **No push to the phone.** The phone's drift banner (ADR 235, ADR 240) is unchanged; it should simply stop showing.
 
 ## Consequences
