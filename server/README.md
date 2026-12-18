@@ -140,16 +140,37 @@ systemctl --failed                                 # totum-update here means a p
 **Once, after the timer's first deploy**, read that run (`journalctl -u totum-update --since today --no-pager`). The lines
 between the quiet check after the build and "totum-fetch is replaced by 0.1.N" are `docker compose up -d`'s, and must hold
 no `Building` line: the build is meant to happen in `docker compose build`, before that last quiet check. If `up -d` builds
-as well, the check came before the build that mattered; report it rather than relying on the guard.
+as well, the check came before the build that mattered; report it rather than relying on the guard. (Reported for the
+timer's first deploy, 0.1.1182 on 18 Dec 2026: the build ran in `docker compose build`, `up -d` showed no `Building`
+line, and `/health` answered 13 s later.)
 
-**To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back), stop
-the timer: `sudo systemctl disable --now totum-update.timer`. To resume, enable it again by its full path, since `disable`
-can remove the link as well: `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping
-`totum-fetch`, or its container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
-That one command is the whole hold: CI's kick (below) obeys it, since `kick-update.sh` asks `systemctl is-enabled
-totum-update.timer` first and, on any answer but `enabled` or on no answer, starts nothing ("the update timer is disabled,
-so updates are held; nothing started", exit 4, a warning on the run). `TOTUM_PI_KICK_ENABLED` only switches CI's kick off;
-a hold no longer needs it.
+**To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back),
+switch the timer off, then stop a run that may already be going:
+
+```bash
+sudo systemctl disable --now totum-update.timer
+sudo systemctl stop totum-update.service      # a run in progress; the deploy lock is released when it dies
+```
+
+To resume, enable the timer again by its full path, since `disable` can remove the link as well:
+`sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. Stopping `totum-fetch`, or its
+container, does not stop the timer: the next run finds `/health` down and, after its grace, fails.
+
+Every part of an update obeys the hold, by asking `systemctl is-enabled totum-update.timer` (only the answer `enabled`
+goes on; any other answer, or none in 10 s, goes no further). CI's kick (below) asks before it starts anything ("the
+update timer is disabled, so updates are held; nothing started", exit 4, a warning on the run).
+`update-to-latest.sh` asks once the clock check has passed, before it asks the Pi or GitHub, and again just before it
+hands a release to `deploy-when-idle.sh`; held, it says "the update timer is disabled, so updates are held; nothing
+deployed" and exits 0, recording no successful check (a hold is chosen, not a fault, so the unit does not fail however
+long it lasts). On the timer's route, `deploy-when-idle.sh` asks again just before the pull and just before
+`docker compose up -d` (exit 16, mapped to the same exit 0). A hold set while a run sits between the kick's check and
+its start, or waits for quiet, is caught by one of these. What remains is a deploy already past its last check, in
+the seconds between it and `docker compose up -d`: that replacement finishes, and the log says so ("…the last check,
+just before docker compose up -d; a hold set after it does not stop this replacement"). If the answer cannot be read
+(no answer, `enabled` with a failing exit, a timeout, no `systemctl`), nothing is deployed: the updater counts it as a
+passing fault (exit 0, then exit 10 after 6 hours without a successful check) and `deploy-when-idle.sh` exits 17,
+which the updater counts the same way. A deploy by hand never asks and is never held. `TOTUM_PI_KICK_ENABLED` only
+switches CI's kick off; a hold does not need it.
 
 **Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
 every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
@@ -187,7 +208,7 @@ JSON booleans), a clone off `main`, with changes or with unpushed commits, the t
 a password, say), a failed build, a build that never reported its release on `/health` (11), or a setting that is not
 a whole number (2). It also fails at once (exit 13) when it cannot write its own records. A passing fault (curl could
 not resolve, connect or finish; an HTTP 429 or 5xx from GitHub; GitHub answering something that is not JSON; a failed
-fetch or pull; another deploy holding the lock) exits 0,
+fetch or pull; another deploy holding the lock; whether updates are held unreadable, above) exits 0,
 **unless the last successful check (up to date, the Pi ahead, deployed, or the Pi busy, since it answered) is 6 hours old or
 more**: then it exits 10 and the unit shows `failed`. The time of that check is one line in
 `/home/pi/code/totum/.git/totum-update-last-ok`. A failed fetch or pull passes because that suits a network blip; a pull that

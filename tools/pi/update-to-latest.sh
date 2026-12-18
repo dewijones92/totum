@@ -8,6 +8,16 @@ set -f
 # deploy-when-idle.sh with TOTUM_ONLY_IF_PI_OLDER=1, which takes the deploy lock, waits until nothing plays and
 # reads the Pi's release again before the pull. It prints every decision with its inputs.
 #
+# It obeys a hold, the update timer switched off (sudo systemctl disable --now totum-update.timer, ADR 250), whoever
+# started it (the timer, CI's kick, a person): once the clock check below has passed (so a refusal's record age is
+# judged on a synced clock) and before the Pi, docker or GitHub is asked, and again just before the hand-off, it
+# asks `systemctl is-enabled totum-update.timer` (TOTUM_UPDATE_TIMER, TOTUM_SYSTEMCTL) through releases.sh's
+# timer_hold, under the same timeout as timedatectl (below). Only "enabled" goes on. Any other answer
+# (disabled, masked ...) is a hold: it says so, deploys nothing, records nothing and exits 0, since a hold is chosen,
+# not a fault. An answer it cannot read (a timeout, no systemctl, no temporary file) is refused and counted as a
+# passing fault (exit 0, then 10 once there has been no successful check for 6 hours): nothing is deployed while it
+# is unknown, and a systemd that stays unreadable shows as a failed unit rather than failing every run at once.
+#
 #   tools/pi/update-to-latest.sh
 #
 # On the Pi, fetch.env is root-only, so give docker through sudo and keep the release in its environment:
@@ -56,12 +66,13 @@ set -f
 # systemctl daemon-reload" with the units named. It never runs that itself, and a query that fails, times out or
 # answers a different number of values is said and the run carries on.
 #
-# Exit 0: a successful check, a passing fault within 6 hours of the last one, or the clock not synced yet for less
-# than its limit. TOTUM_STALE_HOURS=0 fails the first passing fault at once (exit 10), as a grace or busy limit of 0
-# does. Passing faults: curl could not
-# resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub answering something not
-# JSON, /health unreachable within its grace, and from deploy-when-idle.sh the Pi's release unreadable before the
-# pull (6), a failed fetch or pull (9) and another deploy holding the lock (75).
+# Exit 0: a successful check, a passing fault within 6 hours of the last one, the clock not synced yet for less
+# than its limit, or updates held (here, or found by deploy-when-idle.sh, its exit 16; nothing recorded).
+# TOTUM_STALE_HOURS=0 fails the first passing fault at once (exit 10), as a grace or busy limit of 0 does.
+# Passing faults: curl could not resolve, connect or finish (exit 6, 7, 28, 35, 52, 56), an HTTP 429 or 5xx, GitHub
+# answering something not JSON, /health unreachable within its grace, whether updates are held unreadable, and from
+# deploy-when-idle.sh the Pi's release unreadable before the pull (6), a failed fetch or pull (9), whether updates
+# are held unreadable (17) and another deploy holding the lock (75).
 # Exit 2: a numeric setting (TOTUM_STALE_HOURS, TOTUM_HEALTH_GRACE_MINUTES, TOTUM_BUSY_LIMIT_HOURS,
 # TOTUM_UNSYNCED_LIMIT_HOURS, TOTUM_DOCKER_TIMEOUT_SECONDS, TOTUM_SYSTEMD_TIMEOUT_SECONDS, TOTUM_KILL_AFTER_SECONDS)
 # that is not a whole number, or 0 for the four that must be at least 1 (TOTUM_UNSYNCED_LIMIT_HOURS,
@@ -118,6 +129,7 @@ else
 fi
 scratch_dir=$(dirname "$unsynced_file")
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
+timer=$(update_timer)
 just_recovered=0
 
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
@@ -297,7 +309,7 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s systemd-timeout=${systemd_timeout}s kill-after=${kill_after}s units=$unit_dir"
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s systemd-timeout=${systemd_timeout}s kill-after=${kill_after}s units=$unit_dir hold-timer=$timer"
 
 boot_at=
 if read_uptime "$uptime_file"; then
@@ -306,6 +318,22 @@ if read_uptime "$uptime_file"; then
 else
     say "could not read the time since boot from $uptime_file ('$(one_line "$uptime_line" 40)'); record ages are not limited to this boot"
 fi
+
+hold_check() {
+    timer_hold "$timer"
+    case $hold_state in
+        enabled)
+            say "$timer is enabled, so updates are not held ($1)"
+            ;;
+        held)
+            say "the update timer is $hold_answer, so updates are held; nothing deployed (is-enabled $timer exit $ask_exit, $1). A hold is not a fault: the unit does not fail and no successful check is recorded"
+            exit 0
+            ;;
+        *)
+            passing_fault "could not read whether $timer is enabled ($ask_said, stdout '$hold_answer', $1), so it is not known whether updates are held; refusing, as a hold must fail safe: nothing was deployed. This passes like a network fault, so a systemd that stays unreadable fails the unit once there has been no successful check for ${stale_hours} h"
+            ;;
+    esac
+}
 
 clock_unsynced() {
     if [ -z "$boot_at" ]; then
@@ -393,6 +421,8 @@ elif [ "$synced" = yes ]; then
 else
     clock_unsynced "$(one_line "$synced" 40)"
 fi
+
+hold_check "at the start, before the Pi, docker or GitHub is asked"
 
 http_get "$health_url" 10
 health=$got_body
@@ -484,7 +514,8 @@ case $(release_order "$latest" "$pi_release") in
         ;;
 esac
 
-say "Latest $latest is newer than the Pi's $pi_release; handing it to $deploy_cmd, which waits until nothing plays and checks the Pi again before the pull"
+hold_check "just before handing $latest to $deploy_cmd"
+say "Latest $latest is newer than the Pi's $pi_release; handing it to $deploy_cmd, which waits until nothing plays and checks the Pi and the hold again before the pull"
 TOTUM_ONLY_IF_PI_OLDER=1 $deploy_cmd "$latest"
 status=$?
 unit_files_check
@@ -496,6 +527,13 @@ case $status in
     5)
         say "deploy-when-idle found the Pi no longer older than $latest before the pull; nothing was deployed"
         checked_ok
+        ;;
+    16)
+        say "deploy-when-idle found updates held (the update timer switched off while it waited); $latest was not deployed and the Pi stays on $pi_release. A hold is not a fault: the unit does not fail and no successful check is recorded"
+        exit 0
+        ;;
+    17)
+        passing_fault "deploy-when-idle could not read whether updates are held, so it refused; $latest was not deployed and the Pi stays on $pi_release"
         ;;
     3)
         record_age "$busy_file"

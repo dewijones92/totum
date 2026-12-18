@@ -17,7 +17,13 @@ set -f
 # until it ends, so a run by hand and the timer's run never overlap; the second one says so and stops. The file is
 # opened read-only, so it locks whoever created it. It deploys only from a clone on main with no changes to
 # tracked files and nothing unpushed. TOTUM_ONLY_IF_PI_OLDER=1 (the timer's route sets it) reads the Pi's release
-# again after the wait and before the pull, and deploys nothing unless the Pi is still older.
+# again after the wait and before the pull, and deploys nothing unless the Pi is still older. On that route alone it
+# also obeys a hold (the update timer switched off, ADR 250): just before the pull, and again just before docker
+# compose up -d, it asks `systemctl is-enabled totum-update.timer` (TOTUM_UPDATE_TIMER, TOTUM_SYSTEMCTL) through
+# releases.sh's timer_hold, under `timeout -k 5 10` (TOTUM_TIMEOUT, TOTUM_KILL_AFTER_SECONDS,
+# TOTUM_SYSTEMD_TIMEOUT_SECONDS, each at least 1) with its answer in a temporary file (TOTUM_MKTEMP, else the clone's
+# .git folder, TOTUM_SCRATCH_DIR). Only "enabled" goes on. A deploy by hand never asks and is never held. A hold set
+# after the last check, in the seconds before up -d, does not stop that replacement, and the log says so.
 #
 # After the pull it runs docker compose build, checks for quiet once more (busy: exit 3 with nothing replaced), and
 # only then docker compose up -d, which replaces the container. A request that starts in the seconds between that
@@ -38,7 +44,9 @@ set -f
 # again after the pull or the build (nothing replaced), 4 the clone is not on main, has changes or is ahead of
 # origin/main, 5 the Pi is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or
 # the container's logs could not be read, 8 docker compose build or up failed, 9 git could not fetch or pull, 11
-# deployed but not healthy (rebuilt, but /health did not report the release in time), 75 another deploy holds the lock.
+# deployed but not healthy (rebuilt, but /health did not report the release in time), 16 updates are held (the
+# timer's route only; nothing replaced), 17 whether they are held could not be read (the timer's route only; nothing
+# replaced), 75 another deploy holds the lock. A bad TOTUM_SYSTEMD_TIMEOUT_SECONDS or TOTUM_KILL_AFTER_SECONDS is 2.
 
 tag=deploy-when-idle
 here=$(cd "$(dirname "$0")" && pwd)
@@ -65,6 +73,13 @@ git_cmd=${TOTUM_GIT:-git}
 python_cmd=${TOTUM_PYTHON:-python3}
 sleep_cmd=${TOTUM_SLEEP:-sleep}
 flock_cmd=${TOTUM_FLOCK:-flock}
+systemctl_cmd=${TOTUM_SYSTEMCTL:-systemctl}
+timeout_cmd=${TOTUM_TIMEOUT:-timeout}
+systemd_timeout=${TOTUM_SYSTEMD_TIMEOUT_SECONDS:-10}
+kill_after=${TOTUM_KILL_AFTER_SECONDS:-5}
+mktemp_cmd=${TOTUM_MKTEMP:-mktemp}
+scratch_dir=${TOTUM_SCRATCH_DIR:-$(clone_git_dir)}
+timer=$(update_timer)
 held_exit=75
 
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
@@ -76,6 +91,8 @@ need_whole_number TOTUM_POLL_SECONDS "$poll_seconds" 1
 need_whole_number TOTUM_MAX_WAIT_MINUTES "$max_wait_minutes"
 need_whole_number TOTUM_HEALTHY_MINUTES "$healthy_minutes"
 need_whole_number TOTUM_HEALTHY_POLL_SECONDS "$healthy_poll_seconds" 1
+need_whole_number TOTUM_SYSTEMD_TIMEOUT_SECONDS "$systemd_timeout" 1
+need_whole_number TOTUM_KILL_AFTER_SECONDS "$kill_after" 1
 
 check_only=0
 version=
@@ -201,7 +218,27 @@ pi_still_older() {
     esac
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older lock=$lock_file health-down=$down_file"
+hold_check() {
+    if [ "$only_if_pi_older" != 1 ]; then
+        return
+    fi
+    timer_hold "$timer" 9>&-
+    case $hold_state in
+        enabled)
+            say "$timer is enabled, so updates are not held ($1)"
+            ;;
+        held)
+            say "the update timer is $hold_answer, so updates are held; nothing deployed (is-enabled $timer exit $ask_exit, $1). $2"
+            exit 16
+            ;;
+        *)
+            say "could not read whether $timer is enabled ($ask_said, stdout '$hold_answer', $1), so it is not known whether updates are held; refusing, as a hold must fail safe. $2"
+            exit 17
+            ;;
+    esac
+}
+
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older lock=$lock_file health-down=$down_file hold-timer=$timer (asked on the timer's route only)"
 
 if [ "$check_only" = 0 ]; then
     if [ ! -e "$lock_file" ]; then
@@ -254,6 +291,7 @@ fi
 if [ "$only_if_pi_older" = 1 ]; then
     pi_still_older
 fi
+hold_check "before the pull" "The clone was not pulled and nothing was built."
 say "deploying $version: git pull, docker compose build, a last quiet check, then docker compose up -d in $dir"
 clone_ready
 pulled=$($git_cmd pull --ff-only -q origin main 2>&1 9>&-)
@@ -279,6 +317,8 @@ if [ -n "$busy_now" ]; then
     say "built but not replaced: busy again ($busy_now); $container still runs what it ran, and the next run builds $version again (from docker's cache) and checks again"
     exit 3
 fi
+hold_check "the last check, just before docker compose up -d; a hold set after it does not stop this replacement" \
+    "$version was built but not started; $container still runs what it ran."
 TOTUM_VERSION="$version" $docker_cmd compose up -d 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then

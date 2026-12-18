@@ -13,11 +13,17 @@
 # prints a JSON boolean as true or false and anything else as its JSON text, so the string "false" is never false.
 # drop_answered_mark <down record> keeps the first-seen-down time and removes an "answered" mark (1: no mark).
 # read_uptime <file> sets uptime_seconds to the whole seconds since boot in a /proc/uptime-style file (1: unreadable).
-# ask_systemd <what> <command...> (update-to-latest.sh and kick-update.sh) runs the command under
+# ask_systemd <what> <command...> (update-to-latest.sh, deploy-when-idle.sh and kick-update.sh) runs the command under
 # `$timeout_cmd -k $kill_after $systemd_timeout` with /dev/null as stdin and its stdout and stderr each in a temporary
 # file (scratch_file: $mktemp_cmd, else a new file in $scratch_dir under umask 077), then sets ask_out (stdout),
 # ask_exit and ask_said (the exit, or how it timed out) and logs any stderr; with no temporary file it runs nothing,
 # says so and leaves ask_exit 1 and ask_out empty. The caller sets those five variables.
+#
+# A hold is the update timer switched off (ADR 250). update_timer prints its name (TOTUM_UPDATE_TIMER, else
+# totum-update.timer). timer_hold <timer> asks `$systemctl_cmd is-enabled <timer>` through ask_systemd and sets
+# hold_state: enabled (the answer is exactly "enabled" and the exit 0), held (any other answer: disabled, masked ...)
+# or unknown (no answer, a timeout, no systemctl, nothing asked, or "enabled" with a failing exit), and hold_answer
+# (the answer on one line). Only enabled goes on, so a hold fails safe; each caller says and exits its own way.
 
 release_json() {
     ${python_cmd:-python3} -c '
@@ -185,4 +191,25 @@ ask_systemd() {
         say "$1 wrote to stderr: $(one_line "$ask_err" 200)"
     fi
     ask_said=$(timed_out_said "$ask_exit" "$systemd_timeout") || ask_said="$1 exit $ask_exit"
+}
+
+update_timer() {
+    printf '%s' "${TOTUM_UPDATE_TIMER:-totum-update.timer}"
+}
+
+timer_hold() {
+    ask_systemd timer $systemctl_cmd is-enabled "$1"
+    hold_answer=$(one_line "$ask_out" 60)
+    hold_state=held
+    case $ask_exit in
+        124 | 125 | 126 | 127 | 137) hold_state=unknown ;;
+    esac
+    [ -n "$hold_answer" ] || hold_state=unknown
+    if [ "$hold_answer" = enabled ]; then
+        if [ "$ask_exit" -eq 0 ]; then
+            hold_state=enabled
+        else
+            hold_state=unknown
+        fi
+    fi
 }

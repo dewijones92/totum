@@ -135,6 +135,19 @@ class KickUpdateTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn(f"sudo -n {rig.dir / 'systemctl'} start --no-block other.service", calls)
 
+    def test_the_timer_asked_is_the_one_the_updater_asks_unless_the_kick_names_its_own(self):
+        for extra, timer in (
+            ({"TOTUM_UPDATE_TIMER": "other.timer"}, "other.timer"),
+            ({"TOTUM_UPDATE_TIMER": "other.timer", "TOTUM_KICK_TIMER": "kick.timer"}, "kick.timer"),
+        ):
+            with self.subTest(extra=extra):
+                rig = Rig(self)
+
+                done, calls, _ = rig.run("kick 0.1.1130", **extra)
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertEqual([f"systemctl is-enabled {timer}"], rig.asked(calls))
+
     def test_anything_but_kick_and_a_release_number_is_refused_and_starts_nothing(self):
         requests = {
             "no command": "",

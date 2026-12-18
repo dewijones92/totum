@@ -345,10 +345,13 @@ Options weighed with Dewi:
   `server/README.md` says, and `updatepi.sh` still updates their images weekly.
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
-  disable --now totum-update.timer`, and `sudo systemctl enable --now` with the timer's full path to resume. Stopping
-  `totum-fetch` does not stop the timer. That one command is the whole hold: since the eleventh round CI's kick (the
-  amendment below) obeys it, starting nothing unless `systemctl is-enabled totum-update.timer` answers `enabled`.
-  `TOTUM_PI_KICK_ENABLED` only switches CI's kick off; a hold no longer needs it.
+  disable --now totum-update.timer`, then `sudo systemctl stop totum-update.service` to stop a run already going (the
+  deploy lock is released when it dies), and `sudo systemctl enable --now` with the timer's full path to resume.
+  Stopping `totum-fetch` does not stop the timer. Until the hold amendment below, the docs called the first command
+  "the whole hold"; that was wrong (CodeRabbit on PR #72): the kick checked the timer, then asked `is-active` for up to
+  its timeout, then started the unit, so a `disable --now` in that window still started an update, and a run already
+  going carried on, since `disable --now` stops only the timer. `TOTUM_PI_KICK_ENABLED` only switches CI's kick off;
+  a hold does not need it.
 - **No recovery of its own when `totum-fetch` is down.** The idle guard reads `/targets` first, so a container that is down
   stops every deploy at exit 7, and a down `/health` fails the updater with 12 after its grace. `server/README.md` gives
   the manual override that needs nothing from the service: `docker compose up -d --build`, equivalent to the deploy's
@@ -496,3 +499,56 @@ call.
   after promote, three of them held to the kick rules after promote, and a job after promote with some other
   environment held to them). The ssh
   step itself is not run by any test; its shell is checked by preflight's `sh -n` like every `run:` block.
+
+## Amendment, 18 Dec 2026: every part of an update obeys the hold
+
+CodeRabbit's review of PR #72 (on `tools/pi/kick-update.sh`, relayed by the orchestrator, who confirmed it) showed the
+hold above was not whole. The kick asked `is-enabled`, then `is-active` (up to its timeout), then started the unit, so a
+`disable --now` in that window still started an update; and a run already going carried on, because `disable --now`
+stops only the timer. The orchestrator asked for the updater and the timer's route through the deploy to check the hold
+themselves, and for the docs to give the real procedure.
+
+- **One question, in one place.** `releases.sh` gains `timer_hold <timer>`, which asks `systemctl is-enabled` through
+  `ask_systemd` and sorts the answer into `enabled` (exactly `enabled` with exit 0), `held` (any other answer) or
+  `unknown` (no answer, `enabled` with a failing exit, a timeout, exit 125 to 127, nothing asked), and `update_timer`,
+  the timer's name (`TOTUM_UPDATE_TIMER`, else `totum-update.timer`; Claude's call). The kick's own check now goes
+  through it, with the same messages and exit 4, and `TOTUM_KICK_TIMER` still overrides the name for the kick alone.
+- **The updater checks twice** (the orchestrator's item). Once the clock check has passed and before it asks `/health`,
+  docker or GitHub, and again just before it hands a release to `deploy-when-idle.sh`. After the clock check rather than
+  first of all (Claude's call), so that a refusal's record age is judged on a synced clock; an unsynced clock already
+  stops the run before anything is deployed. Held: "the update timer is <state>, so updates are held; nothing
+  deployed", exit 0, no successful check recorded and no other record touched (the orchestrator's call: a hold is a
+  choice, not a fault, so the unit never fails however long it lasts). Unreadable (Claude's call, as the orchestrator
+  asked): refused with "could not read whether totum-update.timer is enabled (…); refusing, as a hold must fail safe:
+  nothing was deployed", classed as a passing fault, so exit 0 while the last successful check is under 6 hours old
+  and exit 10 after. Nothing is deployed while the answer is unknown, which is what failing safe requires; failing the
+  unit at once (exit 4, "needs a person") would page on a systemd that answers late once, and exiting 0 for ever would
+  hide a systemd that never answers. Exit 10 is how every other fault that might pass is classed.
+- **The timer's route through the deploy checks twice more** (the orchestrator's item). With `TOTUM_ONLY_IF_PI_OLDER=1`
+  only, `deploy-when-idle.sh` asks just before the pull and just before `docker compose up -d`, with fd 9 (the lock)
+  closed for the question. Held is exit 16 and unreadable exit 17 (Claude's numbers, unused by either script); the
+  updater maps 16 to the held exit 0 and 17 to a passing fault. Held before `up -d`, the release is built but not
+  started and the container runs what it ran; the next run after the hold is lifted builds it again from docker's
+  cache. A deploy by hand never asks and is never held, and the script still starts, stops and enables nothing: its
+  test now checks for those verbs rather than for the word `systemctl`.
+- **What remains.** A deploy already past its last check, in the seconds between it and `docker compose up -d`,
+  finishes; the check's own line says so. A run that is past the hand-off and waiting for quiet is caught at the pull.
+  `sudo systemctl stop totum-update.service` ends a run at once; the lock is released when it dies.
+- Tests, each red against the code before this amendment by reading (none was run by the builder) except the deploy by
+  hand ignoring a disabled timer and the kick's own `TOTUM_KICK_TIMER` winning, which pass on the old code too and
+  guard what must not change: in `update_to_latest_test.py`, an enabled timer asked before
+  the first curl and again after the last one, before the hand-off; `disabled`, `masked`, `static` and `linked` each
+  holding with no curl, docker or deploy and the record untouched; a 30-hour hold not failing the unit; no answer,
+  `enabled` failing, a hang and no `systemctl` refused, exit 0 at 1 hour and 10 at 7; a timer switched off between the
+  two checks caught before the hand-off; no temporary file for the second check; deploy exits 16 and 17 mapped (17 also
+  failing after 6 hours); and through the real deploy, a hold set while it waits stopping it before the pull and one
+  set during the build stopping it before `up -d`. In `deploy_when_idle_test.py`, the two checks' order on the timer's
+  route, a hold before the pull and before `up -d` (exit 16), five unreadable answers (exit 17), a deploy by hand
+  ignoring a disabled timer, the new settings, and `systemctl` among the children that must not inherit the lock. In
+  `kick_update_test.py`, `TOTUM_UPDATE_TIMER` naming the timer unless `TOTUM_KICK_TIMER` does. Tests that counted
+  `systemctl`, `timeout` or `mktemp` calls now count the hold's as well, and the two tests of a run with no temporary
+  file at all, or none for `timedatectl`'s stderr, now let the hold be asked or expect it refused.
+- **Consequence.** A held run records nothing, so after a hold of more than 6 hours the last successful check is that
+  old: if the first run after the hold is lifted meets a passing fault, it exits 10 at once rather than after 6 more
+  hours, and a busy record from before the hold can likewise reach its 48-hour limit on the first busy run. Lifting a
+  long hold is best followed by one look at `journalctl -u totum-update`.

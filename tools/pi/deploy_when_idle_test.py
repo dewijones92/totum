@@ -46,6 +46,7 @@ class DeployWhenIdleTest(unittest.TestCase):
         )
         self.fake("python", self.fd_note("python") + f'echo "python" >> "{self.calls}"\nexec python3 "$@"\n')
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
+        self.fake("systemctl", self.systemctl_body())
         (self.dir / "deploy").mkdir()
 
     def fake(self, name, body):
@@ -140,6 +141,19 @@ class DeployWhenIdleTest(unittest.TestCase):
             + "exit ${FAKE_UP_EXIT:-0}\n"
         )
 
+    def systemctl_body(self):
+        return (
+            self.fd_note("systemctl")
+            + f'echo "systemctl $@" >> "{self.calls}"\n'
+            + self.counter("is-enabled")
+            + 'if [ -n "${FAKE_TIMER_LATER:-}" ] && [ "$n" -ge "${FAKE_TIMER_FROM:-1}" ]; then\n'
+            + '  printf "%b" "$FAKE_TIMER_LATER"; exit "${FAKE_TIMER_LATER_EXIT:-1}"\n'
+            + "fi\n"
+            + '[ -n "${FAKE_TIMER_SLEEP:-}" ] && exec sleep "$FAKE_TIMER_SLEEP"\n'
+            + 'printf "%b" "${FAKE_TIMER-enabled\\n}"\n'
+            + 'exit "${FAKE_TIMER_EXIT:-0}"\n'
+        )
+
     def git_body(self):
         return (
             self.fd_note("git")
@@ -175,6 +189,7 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_SLEEP": str(self.dir / "sleep"),
             "TOTUM_PYTHON": str(self.dir / "python"),
             "TOTUM_FLOCK": str(self.dir / "flock"),
+            "TOTUM_SYSTEMCTL": str(self.dir / "systemctl"),
             "TOTUM_DEPLOY_LOCK": str(self.lock),
             "TOTUM_UPDATE_STATE": str(self.dir / "last-ok"),
             "TOTUM_POLL_SECONDS": "60",
@@ -374,10 +389,12 @@ class DeployWhenIdleTest(unittest.TestCase):
                     self.assertIn(f"docker compose {step} exited {compose} (this script exits 8 for it)", done.stdout)
                     self.assertEqual(step == "up", "docker compose up -d" in calls, "a failed build replaces nothing")
 
-    def test_the_script_holds_no_timer_or_cron(self):
+    def test_the_script_holds_no_timer_or_cron_and_only_asks_systemd_whether_updates_are_held(self):
         text = SCRIPT.read_text()
-        for word in ("crontab", "systemctl", "at -f", "nohup", "&\n"):
+        for word in ("crontab", "at -f", "nohup", "&\n", "systemd-run", "$systemctl_cmd"):
             self.assertNotIn(word, text)
+        self.assertNotRegex(text, r"systemctl\S*\s+(start|stop|enable|disable|restart|reload|daemon-reload|mask)\b")
+        self.assertIn('timer_hold "$timer"', text)
 
     def test_the_lock_lives_in_the_clones_git_folder_by_default(self):
         self.quiet()
@@ -410,6 +427,8 @@ class DeployWhenIdleTest(unittest.TestCase):
             ("TOTUM_POLL_SECONDS", "0", "below its least useful value of 1"),
             ("TOTUM_QUIET_MINUTES", "010", "not a whole number"),
             ("TOTUM_MAX_WAIT_MINUTES", "1h", "not a whole number"),
+            ("TOTUM_SYSTEMD_TIMEOUT_SECONDS", "0", "below its least useful value of 1"),
+            ("TOTUM_KILL_AFTER_SECONDS", "5s", "not a whole number"),
         )
         for name, value, said in settings:
             with self.subTest(name=name, value=value):
@@ -498,7 +517,16 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(self.deployed(calls))
-        children = ("curl health", "curl targets", "curl health-built", "sleep 60", "sleep 10", "python", PULL)
+        children = (
+            "curl health",
+            "curl targets",
+            "curl health-built",
+            "sleep 60",
+            "sleep 10",
+            "python",
+            PULL,
+            "systemctl is-enabled totum-update.timer",
+        )
         for child in (*children, "docker compose build", "docker compose up -d"):
             self.assertIn(child, calls, "each kind of child ran, so the check below covers it")
         self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
@@ -647,6 +675,103 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(2, calls.count("sleep 60"))
         self.assertIn("the Pi now runs 0.1.1135, newer than 0.1.1130", done.stdout)
         self.assertFalse(self.deployed(calls))
+
+    def test_on_the_timers_route_an_enabled_timer_is_asked_before_the_pull_and_again_before_compose_up(self):
+        self.quiet()
+        self.sequence("health", [health("0.1.1076")])
+
+        done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        asked = [i for i, c in enumerate(calls) if c == "systemctl is-enabled totum-update.timer"]
+        self.assertEqual(2, len(asked), calls)
+        self.assertLess(calls.index("curl health"), asked[0], "the hold is asked after the Pi's release")
+        self.assertLess(asked[0], calls.index(PULL))
+        self.assertLess(calls.index("docker compose build"), asked[1])
+        self.assertLess(asked[1], calls.index("docker compose up -d"))
+        self.assertIn("totum-update.timer is enabled, so updates are not held (before the pull)", done.stdout)
+        self.assertIn(
+            "totum-update.timer is enabled, so updates are not held (the last check, just before docker compose up "
+            "-d; a hold set after it does not stop this replacement)",
+            done.stdout,
+        )
+
+    def test_on_the_timers_route_a_hold_stops_it_before_the_pull(self):
+        for answer in ("disabled\\n", "masked\\n"):
+            with self.subTest(answer=answer):
+                self.setUp()
+                self.quiet()
+                self.sequence("health", [health("0.1.1076")])
+
+                done, calls = self.run_script(
+                    "0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1", FAKE_TIMER=answer, FAKE_TIMER_EXIT="1"
+                )
+
+                self.assertEqual(16, done.returncode, done.stdout + done.stderr)
+                self.assertIn(
+                    f"the update timer is {answer[:-2]}, so updates are held; nothing deployed (is-enabled "
+                    "totum-update.timer exit 1, before the pull). The clone was not pulled and nothing was built.",
+                    done.stdout,
+                )
+                self.assertNotIn(PULL, calls)
+                self.assertNotIn("docker compose build", calls)
+                self.assertFalse(self.deployed(calls))
+
+    def test_on_the_timers_route_a_hold_set_during_the_build_stops_it_before_compose_up(self):
+        self.quiet()
+        self.sequence("health", [health("0.1.1076")])
+
+        done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1", FAKE_TIMER_LATER="disabled\\n")
+
+        self.assertEqual(16, done.returncode, done.stdout + done.stderr)
+        self.assertIn(PULL, calls)
+        self.assertIn("docker compose build", calls)
+        self.assertNotIn("docker compose up -d", calls)
+        self.assertIn(
+            "the update timer is disabled, so updates are held; nothing deployed (is-enabled totum-update.timer "
+            "exit 1, the last check, just before docker compose up -d;",
+            done.stdout,
+        )
+        self.assertIn("0.1.1130 was built but not started; totum-fetch still runs what it ran.", done.stdout)
+        self.assertFalse(self.down.exists(), "nothing was replaced, so no health grace starts")
+
+    def test_on_the_timers_route_a_hold_that_cannot_be_read_is_refused(self):
+        unread = "so it is not known whether updates are held; refusing, as a hold must fail safe."
+        for name, extra, step in (
+            ("no answer", {"FAKE_TIMER": "", "FAKE_TIMER_EXIT": "1"}, "pull"),
+            ("enabled but failing", {"FAKE_TIMER_EXIT": "1"}, "pull"),
+            (
+                "a hang",
+                {"FAKE_TIMER_SLEEP": "30", "TOTUM_SYSTEMD_TIMEOUT_SECONDS": "1", "TOTUM_KILL_AFTER_SECONDS": "1"},
+                "pull",
+            ),
+            ("no systemctl", {"TOTUM_SYSTEMCTL": "{dir}/no-such-systemctl"}, "pull"),
+            ("failing at the last check", {"FAKE_TIMER_LATER": "enabled\\n", "FAKE_TIMER_LATER_EXIT": "1"}, "up"),
+        ):
+            with self.subTest(name=name):
+                self.setUp()
+                self.quiet()
+                self.sequence("health", [health("0.1.1076")])
+                extra = {k: v.replace("{dir}", str(self.dir)) for k, v in extra.items()}
+
+                done, calls = self.run_script("0.1.1130", TOTUM_ONLY_IF_PI_OLDER="1", **extra)
+
+                self.assertEqual(17, done.returncode, done.stdout + done.stderr)
+                self.assertIn("could not read whether totum-update.timer is enabled (", done.stdout)
+                self.assertIn(unread, done.stdout)
+                self.assertEqual(step == "up", PULL in calls)
+                self.assertEqual(step == "up", "docker compose build" in calls)
+                self.assertNotIn("docker compose up -d", calls)
+
+    def test_a_deploy_by_hand_never_asks_about_the_hold_and_is_never_held(self):
+        self.quiet()
+
+        done, calls = self.run_script("0.1.912", FAKE_TIMER="disabled\\n", FAKE_TIMER_EXIT="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertFalse(any(c.startswith("systemctl ") for c in calls), calls)
+        self.assertIn("docker compose up -d", calls)
+        self.assertNotIn("updates are held", done.stdout)
 
     def test_busy_again_after_the_pull_pulls_but_does_not_rebuild(self):
         self.sequence("targets", [IDLE, PLAYING])
