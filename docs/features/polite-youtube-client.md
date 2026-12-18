@@ -30,8 +30,8 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
   stays hidden over tab switches, returns from the
   background and a changed end time or reason; a change of kind, slow-down to bot check or signed in to signed out, or a
   new app launch, shows it again); the back-off itself is unchanged and
-  the `polite.*` keys below say whether it is still in force. `polite-banner` in the report's `vitals` and the `[banner]`
-  log lines say whether the banner was shown or had hidden. Its words come from `politeBannerContent`
+  the `polite.*` keys below say whether it is still in force. `banner.polite-banner` in the report's `vitals` and the
+  `[banner]` log lines say whether the banner was shown or had hidden. Its words come from `politeBannerContent`
   (`ui/common/PoliteBanner.kt`) and it is drawn by the one `StatusBanner`, called from `ShellBanners`.
 - **Diagnostics**: `polite.slowDown`, `polite.botBackOff`, and `polite.lastHour.<host>` (calls, 429s and
   other 4xx in the last hour, every host). Vitals `polite.calls`, `polite.waitedMs`,

@@ -216,6 +216,55 @@ class BannerVisibilityTest {
     }
 
     @Test
+    fun `a rewording before it was first on screen keeps it not yet seen, with its cover`() = runTest {
+        covered(BannerCover.SHELL)
+        watching("cover-reword", warning)
+
+        banners.reworded("cover-reword", newerWarning)
+
+        val state = Vitals.snapshot().getValue("banner.cover-reword")
+        assertTrue(state, state.startsWith("shown but covered: not yet seen, reworded at"))
+        assertTrue(state, state.contains("covered=player-or-page"))
+        assertTrue(said.last().contains("same problem, new wording while covered (rewording 1): not yet seen"))
+        assertTrue(said.last().contains("covered=player-or-page"))
+        pass(10 * WARNING_BANNER_VISIBLE_MS)
+        assertTrue(banners.isUp("cover-reword", newerWarning))
+        covered(BannerCover.NONE)
+        assertTrue(said.last().contains("first on screen: its 5 s start now"))
+        pass(WARNING_BANNER_VISIBLE_MS)
+        assertTrue(banners.isHidden("cover-reword", newerWarning))
+    }
+
+    @Test
+    fun `a rewording while its countdown is paused keeps the pause, with its cover`() = runTest {
+        watching("pause-reword", warning)
+        pass(2_000)
+        covered(BannerCover.BACKGROUND)
+
+        banners.reworded("pause-reword", newerWarning)
+
+        val state = Vitals.snapshot().getValue("banner.pause-reword")
+        assertTrue(state, state.startsWith("shown but covered, reworded at"))
+        assertTrue(state, state.contains("covered=app-in-background"))
+        covered(BannerCover.NONE)
+        assertTrue(said.last().contains("countdown resumes: on screen again, 3000 ms of its 5 s left"))
+    }
+
+    @Test
+    fun `a problem that ends during picture-in-picture is gone, so its return shows again`() = runTest {
+        watching("pip-end", warning)
+        pass(WARNING_BANNER_VISIBLE_MS)
+        assertTrue(banners.isHidden("pip-end", warning))
+
+        banners.gone("pip-end", inPictureInPicture = true)
+
+        assertTrue(said.last().contains("gone: its problem ended during picture-in-picture, after it had hidden"))
+        watching("pip-end", warning)
+        assertTrue(banners.isUp("pip-end", warning))
+        assertTrue(said.last().contains("shown: a warning"))
+    }
+
+    @Test
     fun `the same message watched again after it hid stays hidden and starts no timer`() = runTest {
         watching("home", warning)
         pass(WARNING_BANNER_VISIBLE_MS)

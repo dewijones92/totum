@@ -58,6 +58,7 @@ class BannerVisibility(
     private val leaving = mutableStateMapOf<String, Boolean>()
     private val lastSeen = HashMap<String, BannerContent>()
     private val rewordings = HashMap<String, Int>()
+    private val counting = HashMap<String, Counting>()
 
     fun isHidden(tag: String, content: BannerContent): Boolean {
         val hid = hidden[tag] ?: return false
@@ -89,6 +90,11 @@ class BannerVisibility(
             leaving.remove(tag)
             rewordings.remove(tag)
         }
+        if (appearance.hides) {
+            counting[tag] = Counting(cover, seen = cover == BannerCover.NONE)
+        } else {
+            counting.remove(tag)
+        }
         val time = formatTime(wallClock())
         val reason = reasonFor(appearance, before, content.identity, hidden[tag])
         say(tag, content, reason, stateFor(appearance, time, cover), cover)
@@ -104,6 +110,7 @@ class BannerVisibility(
         rewordings[tag] = count
         Vitals.add("banner.rewordings")
         val now = formatTime(wallClock())
+        val counted = counting[tag]
         val (reason, state) = when {
             content.broken ->
                 "same problem, new wording (rewording $count), stays up: broken" to
@@ -111,12 +118,18 @@ class BannerVisibility(
             isHidden(tag, content) ->
                 "kept hidden: same problem, new wording (rewording $count since it showed)" to
                     "hidden: reworded at $now, the same problem, stays hidden"
+            counted != null && !counted.seen ->
+                "same problem, new wording while covered (rewording $count): not yet seen, its $SECONDS s wait" to
+                    "shown but covered: not yet seen, reworded at $now, its $SECONDS s start when it is on screen"
+            counted != null && counted.cover != BannerCover.NONE ->
+                "same problem, new wording while covered (rewording $count): its countdown stays paused" to
+                    "shown but covered, reworded at $now, its countdown waits until it is on screen"
             else ->
                 "same problem, new wording while up (rewording $count): the text updates, its $SECONDS s go on" to
                     "shown, reworded at $now, hides after $SECONDS s on screen"
         }
-        keepState(tag, content, state)
-        if (count == 1 || count % REWORDED_LOG_EVERY == 0) say(tag, content, reason, state)
+        keepState(tag, content, state, counted?.cover)
+        if (count == 1 || count % REWORDED_LOG_EVERY == 0) say(tag, content, reason, state, counted?.cover)
     }
 
     fun hideAfterTimeout(tag: String, content: BannerContent, cover: BannerCover = BannerCover.NONE) {
@@ -124,18 +137,25 @@ class BannerVisibility(
         if (content.broken) return
         hidden[tag] = content.identity
         leaving[tag] = true
+        counting.remove(tag)
         val time = formatTime(wallClock())
         val state = "hidden at $time after $SECONDS s on screen, still up"
         say(tag, now, "hidden after $SECONDS s on screen", state, cover)
         Vitals.add("banner.warningsHiddenAfterTimeout")
     }
 
-    fun gone(tag: String) {
+    fun gone(tag: String, inPictureInPicture: Boolean = false) {
         val content = lastSeen.remove(tag) ?: return
         rewordings.remove(tag)
         leaving.remove(tag)
+        counting.remove(tag)
         val wasHidden = hidden.remove(tag) != null
-        val how = if (wasHidden) "its problem ended, after it had hidden" else "its problem ended while it showed"
+        val how = when {
+            inPictureInPicture && wasHidden -> "its problem ended during picture-in-picture, after it had hidden"
+            inPictureInPicture -> "its problem ended during picture-in-picture, before it had hidden"
+            wasHidden -> "its problem ended, after it had hidden"
+            else -> "its problem ended while it showed"
+        }
         say(tag, content, "gone: $how", "not up, ended at ${formatTime(wallClock())} ($how)")
     }
 
@@ -152,11 +172,12 @@ class BannerVisibility(
 
     private suspend fun countDownOnScreen(tag: String, content: BannerContent, cover: StateFlow<BannerCover>) {
         var left = WARNING_BANNER_VISIBLE_MS
-        var seen = cover.value == BannerCover.NONE
         while (left > 0) {
             if (cover.value != BannerCover.NONE) {
                 cover.first { it == BannerCover.NONE }
                 val time = formatTime(wallClock())
+                val seen = counting[tag]?.seen == true
+                counting[tag] = Counting(BannerCover.NONE, seen = true)
                 val (reason, state) = if (seen) {
                     "countdown resumes: on screen again, $left ms of its $SECONDS s left" to
                         "shown, on screen again since $time, hides in $left ms"
@@ -164,12 +185,12 @@ class BannerVisibility(
                     "first on screen: its $SECONDS s start now" to "shown, first on screen at $time, hides in $left ms"
                 }
                 say(tag, lastSeen[tag] ?: content, reason, state, BannerCover.NONE)
-                seen = true
             }
             val started = elapsedClock()
             val coveredBy = withTimeoutOrNull(left) { cover.first { it != BannerCover.NONE } } ?: return
             left -= (elapsedClock() - started).coerceAtLeast(0)
             if (left > 0) {
+                counting[tag] = Counting(coveredBy, seen = true)
                 val time = formatTime(wallClock())
                 say(
                     tag,
@@ -183,13 +204,13 @@ class BannerVisibility(
     }
 
     private fun say(tag: String, content: BannerContent, reason: String, state: String, cover: BannerCover? = null) {
-        val facts = facts(content, cover)
-        log("dewidebug banner $tag: $reason $facts \"${content.title}\" " + content.lines.joinToString(" | "))
-        Vitals.set("banner.$tag", "$state $facts \"${content.title}\"")
+        val words = "\"${content.title}\" " + content.lines.joinToString(" | ")
+        log("dewidebug banner $tag: $reason ${facts(content, cover)} $words")
+        keepState(tag, content, state, cover)
     }
 
-    private fun keepState(tag: String, content: BannerContent, state: String) {
-        Vitals.set("banner.$tag", "$state ${facts(content, null)} \"${content.title}\"")
+    private fun keepState(tag: String, content: BannerContent, state: String, cover: BannerCover?) {
+        Vitals.set("banner.$tag", "$state ${facts(content, cover)} \"${content.title}\"")
     }
 
     private fun reasonFor(
@@ -241,6 +262,8 @@ private fun countAppearance(appearance: BannerAppearance) {
         BannerAppearance.STILL_HIDDEN, BannerAppearance.FEWER -> Unit
     }
 }
+
+private class Counting(val cover: BannerCover, val seen: Boolean)
 
 private fun facts(content: BannerContent, cover: BannerCover?): String =
     "[problems=${content.identity.name} broken=${content.broken}" + (cover?.let { " covered=${it.label}" } ?: "") + "]"

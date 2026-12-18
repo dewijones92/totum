@@ -144,6 +144,21 @@ The state is `remember`ed once in `AppShell`, **above** its picture-in-picture e
   leaving picture-in-picture (the shell renders `FloatingVideo` alone for a while, but the state sits above that return and
   survives it).
 
+**Picture-in-picture.** While the app is a floating window, `AppShell` returns early and `ShellBanners`, with each
+banner's effects, leaves composition. Two things follow (the second found by CodeRabbit on review of #73):
+
+- **The countdown does not run.** It is not paused and resumed as under a cover: it is cancelled with `ShellBanners`,
+  so a banner never hides while the floating window is up. On return the banner's effect starts again: one that had
+  hidden stays hidden, and one that had not gets a fresh 5 s, logged as `shown again: the banners left the screen
+  before it hid` and counted in `banner.warningsRestarted`.
+- **A problem that ends during it is still recorded.** The picture-in-picture branch of `AppShell` composes
+  `ShellBannerEndsInPictureInPicture` beside `FloatingVideo`. It builds the three contents through the same
+  `shellBannerContents` that `ShellBanners` uses (the one source; the two are never composed at once, so the problem
+  set is never computed twice), and calls `gone(tag, inPictureInPicture = true)` when one becomes `null`. So a hidden
+  warning whose problem ends and comes back during picture-in-picture shows again on return, as it would on screen,
+  while one whose problem lasted throughout stays hidden. It records ends only: a problem appearing during
+  picture-in-picture is first watched when the shell is back.
+
 **Why this and not once per install, or per process:** Dewi asked for it to come back "when the app is reopened", which is a
 fresh start of the screen, and a warning he has not looked at for a day is worth five seconds again. Not on every return from
 the background: a phone that is picked up and put down all day would show the same five seconds of yellow each time, which is
@@ -168,10 +183,12 @@ the shown, hidden, paused and resumed lines: `no`, `player-or-page` or `app-in-b
 | `kept hidden: the same problems already hid after 5 s` | the shell re-entered composition with problems that had hidden |
 | `kept hidden: no new problem (the set that hid was <a+b>)` | a problem went away, or came back, after it hid |
 | `kept hidden: same problem, new wording (rewording N since it showed)` | the words changed while it was hidden |
+| `same problem, new wording while covered (rewording N): not yet seen, its 5 s wait` | the words changed before it was first on screen; the state keeps "not yet seen" and `covered=` |
+| `same problem, new wording while covered (rewording N): its countdown stays paused` | the words changed while its countdown was paused; the state keeps the pause and `covered=` |
 | `same problem, new wording while up (rewording N): the text updates, its 5 s go on` | the words changed while it was up |
 | `same problem, new wording (rewording N), stays up: broken` | a red banner's words changed |
 | `kept: broken, it stays up as long as the problem lasts` | a red banner appears |
-| `gone: its problem ended ...` | the content went `null`, saying whether it had already hidden |
+| `gone: its problem ended ...` | the content went `null`, saying whether it had already hidden and whether it was during picture-in-picture |
 
 A rewording can come once a minute (the free space), so it is counted, not logged every time: the first rewording since
 the banner showed is logged, then every 20th, each line carrying its running number; every rewording also updates
@@ -210,29 +227,34 @@ lines can still say whether a banner was showing or had hidden.
   upper one is hidden, then a new problem in the upper one) and one jump, not a loop; left as a known consequence, not
   fixed.
 - A test that waits on a yellow banner for longer than 5 s now finds it gone: there was none.
-- Tests: `:app` `BannerVisibilityTest` (JVM, 29, virtual time with injected clocks: the five seconds not a moment
+- Tests: `:app` `BannerVisibilityTest` (JVM, 32, virtual time with injected clocks: the five seconds not a moment
   sooner; a broken banner never hidden; a warning appearing while covered is not yet seen and starts its 5 s when on
   screen; covering pauses and uncovering resumes with what was left; the app in the background pauses too; the app's
   lifecycle stopping writes `BACKGROUND` through `followLifecycle` with nothing composed, pausing the countdown until it
   starts again; a player over the shell outranks the background, and a removed observer writes nothing; the wall clock
-  jumping an hour forward does not eat into the 5 s; the same problems stay hidden and start no timer; a number
+  jumping an hour forward does not eat into the 5 s; a rewording before it was first on screen keeps "not yet seen"
+  and its cover, and one while its countdown is paused keeps the pause and its cover; a problem ending during
+  picture-in-picture is gone, so its return shows again; the same problems stay hidden and start no timer; a number
   changing inside a problem after it hid keeps it hidden; the same problem watched again in new words stays hidden; a
-  problem going away after it hid keeps it hidden, and so does its coming back, while a key outside the set that hid shows it; a problem going away while up restarts the 5 s; a rewording
-  while up keeps the first 5 s; a new key returns; a rewording for a different problem changes nothing; the home identity
-  is its keys, red is the broken flag; gone and back; red and back; banners independent; a polite kind change returns;
-  holding the top until the exit finishes; no content; a cancelled wait hides nothing; a restart counted apart from a
-  first show; a stale timeout hides nothing; the log lines; the injected log-time formatter; rewordings counted).
-  Instrumented `WarningBannersHideAfterFiveSecondsTest` (16, a paused clock: yellow gone after 5 s; red there after 30 s;
+  problem going away after it hid keeps it hidden, and so does its coming back, while a key outside the set that hid
+  shows it; a problem going away while up restarts the 5 s; a rewording while up keeps the first 5 s; a new key
+  returns; a rewording for a different problem changes nothing; the home identity is its keys, red is the broken flag;
+  gone and back; red and back; banners independent; a polite kind change returns; holding the top until the exit
+  finishes; no content; a cancelled wait hides nothing; a restart counted apart from a first show; a stale timeout hides
+  nothing; the log lines; the injected log-time formatter; rewordings counted).
+  Instrumented `WarningBannersHideAfterFiveSecondsTest` (17, a paused clock: yellow gone after 5 s; red there after 30 s;
   a new problem back; a number changing stays hidden; the room banner's free space changing after it hid stays hidden;
   its new free space shown while up and still gone 5 s after it appeared; the same message rebuilt as a new equal list,
   with a composition count proving it was rebuilt, stays hidden; a problem going away stays hidden; a banner appearing
   under the player gets its 5 s once uncovered; covering pauses and uncovering resumes; partway through an exit only the
   exiting banner pads the status bar; gone and back; yellow turned red; `AppShell` itself, where a tab switch and a
   picture-in-picture round trip leave a hidden warning hidden, which fails if the state lived in `StatusBanner` or
-  `ShellBanners`; the padding moving to the downloads banner; a reworded hidden YouTube banner leaving it there).
-  `DownloadRoomBannerTest` follows the new signature. The orchestrator ran the round before this one green (19 JVM, 14
-  instrumented on the emulator), but none was seen red against the code it changes: they were written without running
-  them, and no run against the old code was made. The lifecycle test proves the observer writes the background with no
+  `ShellBanners`; a hidden room warning whose problem ends and returns during picture-in-picture shown again on return,
+  beside the YouTube one whose problem lasted staying hidden; the padding moving to the downloads banner; a reworded
+  hidden YouTube banner leaving it there). `DownloadRoomBannerTest` follows the new signature. The orchestrator ran
+  earlier rounds green (at `081993adb`: 29 JVM, 2 of which a no-op lifecycle observer turned red, and 18
+  instrumented on the emulator); the rest were not seen red against the code they change, and the tests added after
+  that round were written without running them. The lifecycle test proves the observer writes the background with no
   composition at all, which the `SideEffect`-only first cut could not do (it had nothing outside composition to call);
   it does not prove that the real window recomposer pauses on a phone, nor drive a real activity to `CREATED`. No
   instrumented test was added for it: whether the Compose test rule's recomposer pauses on stop as the window's does

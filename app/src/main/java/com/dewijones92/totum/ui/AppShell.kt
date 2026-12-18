@@ -56,6 +56,7 @@ import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
+import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
 import com.dewijones92.totum.ui.common.ShellBanners
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
@@ -132,7 +133,7 @@ fun AppShell(
     // A floating window is centimetres across: the nav bar, mini player and scrolling
     // description would leave no room for the picture, so it renders alone.
     if (inPip) {
-        FloatingVideo(shell?.hasVideo == true, controller.player, modifier)
+        PictureInPicture(container, banners, shell?.hasVideo == true, modifier)
         return
     }
 
@@ -194,6 +195,17 @@ fun AppShell(
             }
         }
     }
+}
+
+@Composable
+private fun PictureInPicture(
+    container: AppContainer,
+    banners: BannerVisibility,
+    hasVideo: Boolean,
+    modifier: Modifier,
+) {
+    ShellBannerEndsInPictureInPicture(container, banners)
+    FloatingVideo(hasVideo, container.playbackController.player, modifier)
 }
 
 @Composable

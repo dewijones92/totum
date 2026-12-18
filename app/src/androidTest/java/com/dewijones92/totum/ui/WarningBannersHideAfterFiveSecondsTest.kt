@@ -332,16 +332,45 @@ class WarningBannersHideAfterFiveSecondsTest {
         podcastsTab.assertIsSelected()
         politeBanner().assertDoesNotExist()
 
-        val activity = composeTestRule.activity
-        val pip = { inPip: Boolean -> activity.onPictureInPictureModeChanged(inPip, activity.resources.configuration) }
-        composeTestRule.runOnUiThread { pip(true) }
+        pictureInPicture(true)
         pass(1_000)
         podcastsTab.assertDoesNotExist()
-        composeTestRule.runOnUiThread { pip(false) }
+        pictureInPicture(false)
         pass(1_000)
         podcastsTab.assertIsSelected()
 
         politeBanner().assertDoesNotExist()
+    }
+
+    @Test
+    fun aHiddenWarningWhoseProblemEndsAndReturnsDuringPictureInPictureShowsAgainOnReturn() {
+        val room = MutableStateFlow<DownloadRoom?>(DownloadRoom(freeBytes = (1.4 * GB).toLong()))
+        val container = slowedDownContainer(room)
+        composeTestRule.setContent { TotumTheme { AppShell(container, askForNotifications = {}) } }
+        composeTestRule.mainClock.autoAdvance = false
+        val roomBanner = composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG)
+        pass(1_000)
+        roomBanner.assertIsDisplayed()
+        pass(5_000)
+        roomBanner.assertDoesNotExist()
+        politeBanner().assertDoesNotExist()
+
+        pictureInPicture(true)
+        pass(1_000)
+        composeTestRule.runOnUiThread { room.value = null }
+        pass(1_000)
+        composeTestRule.runOnUiThread { room.value = DownloadRoom(freeBytes = (1.2 * GB).toLong()) }
+        pass(1_000)
+        pictureInPicture(false)
+        pass(1_000)
+
+        roomBanner.assertIsDisplayed()
+        politeBanner().assertDoesNotExist()
+    }
+
+    private fun pictureInPicture(on: Boolean) {
+        val activity = composeTestRule.activity
+        composeTestRule.runOnUiThread { activity.onPictureInPictureModeChanged(on, activity.resources.configuration) }
     }
 
     @Test

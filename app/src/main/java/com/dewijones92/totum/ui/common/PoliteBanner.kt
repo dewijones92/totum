@@ -81,6 +81,34 @@ private fun clock(epochMs: Long): String =
 const val POLITE_BANNER_TAG = "polite-banner"
 private const val REFRESH_MS = 15_000L
 
+class ShellBannerContents(val polite: BannerContent?, val room: BannerContent?, val home: BannerContent?)
+
+@Composable
+fun shellBannerContents(container: AppContainer, signedIn: Boolean): ShellBannerContents {
+    val homeProblems by container.homeDownloads.problems.collectAsStateWithLifecycle()
+    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
+    return ShellBannerContents(
+        polite = politeBannerContent(container.polite, signedIn),
+        room = downloadRoomBannerContent(pausedForRoom),
+        home = homeProblemsBannerContent(homeProblems),
+    )
+}
+
+@Composable
+fun ShellBannerEndsInPictureInPicture(container: AppContainer, banners: BannerVisibility) {
+    val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
+    val now = shellBannerContents(container, signedIn)
+    RecordEndInPictureInPicture(banners, POLITE_BANNER_TAG, now.polite)
+    RecordEndInPictureInPicture(banners, DOWNLOAD_ROOM_BANNER_TAG, now.room)
+    RecordEndInPictureInPicture(banners, HOME_PROBLEMS_BANNER_TAG, now.home)
+}
+
+@Composable
+private fun RecordEndInPictureInPicture(banners: BannerVisibility, tag: String, content: BannerContent?) {
+    val ended = content == null
+    LaunchedEffect(banners, tag, ended) { if (ended) banners.gone(tag, inPictureInPicture = true) }
+}
+
 @Composable
 fun ShellBanners(
     container: AppContainer,
@@ -91,8 +119,7 @@ fun ShellBanners(
     val signedIn by container.accountSubscriptions.signedIn.collectAsStateWithLifecycle()
     val all by container.operations.running.collectAsStateWithLifecycle()
     val running = rememberLongRunning(all)
-    val homeProblems by container.homeDownloads.problems.collectAsStateWithLifecycle()
-    val pausedForRoom by container.autoDownloadsPausedForRoom.collectAsStateWithLifecycle()
+    val contents = shellBannerContents(container, signedIn)
     val ways = remember(container) { refusalWaysOf(container) }
     RefusedTapToasts(container.playbackQueue, signedIn, ways)
     QueueNoticeToasts(container.playbackQueue)
@@ -102,9 +129,9 @@ fun ShellBanners(
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
         OperationsStrip(running, padStatusBar = first, onCancel = container.operations::cancel)
-        val politeContent = politeBannerContent(container.polite, signedIn)
-        val roomContent = downloadRoomBannerContent(pausedForRoom)
-        val homeContent = homeProblemsBannerContent(homeProblems)
+        val politeContent = contents.polite
+        val roomContent = contents.room
+        val homeContent = contents.home
         val politeIsUp = banners.holdsTheTop(POLITE_BANNER_TAG, politeContent)
         val roomIsUp = banners.holdsTheTop(DOWNLOAD_ROOM_BANNER_TAG, roomContent)
         val homeIsUp = banners.holdsTheTop(HOME_PROBLEMS_BANNER_TAG, homeContent)
