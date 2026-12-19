@@ -36,6 +36,7 @@ import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.mayAskForNotifications
 import com.dewijones92.totum.ui.common.rememberTickingNow
 import com.dewijones92.totum.ui.report.QuickReportHost
+import com.dewijones92.totum.ui.search.SearchRequests
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -101,6 +102,7 @@ class MainActivity : FragmentActivity() {
         if (!restored) handleOpenPlayer(intent, via = "onCreate")
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
+        if (!restored) SearchRequests.handle(intent, via = "onCreate")
         if (!restored) TreatRequests.handle(intent, this, container.treat, via = "onCreate")
         handleShareIntent(intent, via = "onCreate", restored = restored)
     }
@@ -115,6 +117,7 @@ class MainActivity : FragmentActivity() {
         handleOpenPlayer(intent, via = "onNewIntent")
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
+        SearchRequests.handle(intent, via = "onNewIntent")
         TreatRequests.handle(intent, this, container.treat, via = "onNewIntent")
         handleShareIntent(intent, via = "onNewIntent", restored = false)
     }
@@ -157,6 +160,24 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
+    /**
+     * A `totum://search?q=…` link: an external search request, not something to play.
+     * Checked with the other not-a-link handlers because the share path below would
+     * otherwise read the URL as a video link and report it unplayable.
+     */
+    private fun handleSearchIntent(intent: Intent, via: String, restored: Boolean): Boolean {
+        val query = SearchRequests.deepLinkQuery(intent) ?: return false
+        val arrival = intent.arrival(restored)
+        if (arrival != ShareArrival.FRESH) {
+            Diag.log("search", "ignored a replayed search link [${arrival.why}; via=$via]")
+            return true
+        }
+        SearchRequests.request(query, via = "deep link via $via")
+        // Consumed, so a process restart cannot run the same search again.
+        setIntent(Intent())
+        return true
+    }
+
     private fun handlePinIntent(intent: Intent, via: String, restored: Boolean): Boolean {
         val key = HomeScreenShortcuts.keyFrom(intent.data) ?: return false
         val arrival = intent.arrival(restored)
@@ -190,7 +211,8 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
-        handleAuthIntent(intent) || handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
+        handleAuthIntent(intent) || handleSearchIntent(intent, via, restored) ||
+            handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handledAsNotALink(intent, via, restored)) return

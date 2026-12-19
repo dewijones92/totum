@@ -27,6 +27,7 @@ import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.music.MusicPageScreen
 import com.dewijones92.totum.ui.search.SearchScreen
+import com.dewijones92.totum.ui.search.SearchRequests
 
 @Stable
 internal class TabNavigation(searching: Boolean = false, asking: Boolean = false) {
@@ -37,9 +38,23 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     val pages = mutableStateListOf<MusicPage>()
     var onSearchOpened: () -> Unit = {}
 
+    /** A query an external search request (deep link / ACTION_SEARCH) asked to run, until the search screen has taken it. */
+    var pendingSearchQuery by mutableStateOf<String?>(null)
+        private set
+
     fun openSearch(over: TopLevelDestination) {
         Diag.log("nav", "search opened over $over (music pages open=${pages.size})")
         pages.clear()
+        showSearch = true
+        onSearchOpened()
+    }
+
+    /** Search opened by an external request, carrying the query it asked for. */
+    fun openSearch(query: String) {
+        Diag.log("nav", "search opened by an external request (music pages open=${pages.size})")
+        pages.clear()
+        showAsk = false
+        pendingSearchQuery = query
         showSearch = true
         onSearchOpened()
     }
@@ -59,6 +74,7 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     fun closeSearch() {
         Diag.log("nav", "search closed")
         showSearch = false
+        pendingSearchQuery = null
     }
 
     fun open(page: MusicPage) {
@@ -89,6 +105,7 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
         }
         showSearch = false
         showAsk = false
+        pendingSearchQuery = null
         pages.clear()
     }
 
@@ -112,6 +129,13 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             AskRequests.consumed()
         }
     }
+    val searchRequested by SearchRequests.requested.collectAsState()
+    LaunchedEffect(searchRequested) {
+        searchRequested?.let { query ->
+            tabs.openSearch(query)
+            SearchRequests.consumed()
+        }
+    }
     BackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeAsk() }
     if (tabs.showAsk) {
         Surface(Modifier.fillMaxSize()) {
@@ -121,7 +145,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
     BackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
     if (tabs.showSearch) {
         Surface(Modifier.fillMaxSize()) {
-            HeaderScrollHost("search") { SearchScreen(container, onBack = tabs::closeSearch) }
+            HeaderScrollHost("search") { SearchScreen(container, onBack = tabs::closeSearch, initialQuery = tabs.pendingSearchQuery) }
         }
     }
     BackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() }

@@ -89,6 +89,7 @@ fun SearchScreen(
     onBack: (() -> Unit)? = null,
     title: String = stringResource(R.string.destination_search),
     idle: (@Composable () -> Unit)? = null,
+    initialQuery: String? = null,
 ) {
     val viewModel: SearchViewModel = viewModel(
         key = "search-${scope.name}",
@@ -106,6 +107,13 @@ fun SearchScreen(
     }
     var browsingSeries by rememberSaveable { mutableStateOf<String?>(null) }
     val progressOf = rememberTorrentProgress(viewModel)
+    // A search asked for from outside the app (the totum://search deep link or an
+    // ACTION_SEARCH intent) lands here: run it exactly as if it had been typed and
+    // submitted, so the results — and the history entry — are the in-app ones.
+    LaunchedEffect(initialQuery) {
+        val query = initialQuery?.trim().orEmpty()
+        if (query.isNotEmpty() && query != viewModel.lastQuery) viewModel.search(query)
+    }
     ListThenDetail(
         browsingSeries,
         listKey = "search results over a series",
