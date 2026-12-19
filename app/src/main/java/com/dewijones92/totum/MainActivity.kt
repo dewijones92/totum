@@ -26,6 +26,7 @@ import com.dewijones92.totum.kidlock.KidLockWindow
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.recorder.TapCircles
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
@@ -178,6 +179,28 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
+    /**
+     * A `totum://subscriptions` link (or the EXPORT_SUBSCRIPTIONS action): build the
+     * subscription list as JSON and offer it through the share sheet. Like the search
+     * link it is not something to play, so it is consumed here rather than falling
+     * through to the share pipeline.
+     */
+    private fun handleSubscriptionsIntent(intent: Intent, via: String, restored: Boolean): Boolean {
+        if (!SubscriptionsExport.isRequest(intent)) return false
+        val arrival = intent.arrival(restored)
+        if (arrival != ShareArrival.FRESH) {
+            Diag.log("subs", "ignored a replayed subscriptions export request [${arrival.why}; via=$via]")
+            return true
+        }
+        Diag.log("subs", "subscriptions export requested via $via")
+        container.applicationScope.launch {
+            SubscriptionsExport.share(this@MainActivity, SubscriptionsExport.buildJson(container))
+        }
+        // Consumed, so a process restart cannot offer the same export again.
+        setIntent(Intent())
+        return true
+    }
+
     private fun handlePinIntent(intent: Intent, via: String, restored: Boolean): Boolean {
         val key = HomeScreenShortcuts.keyFrom(intent.data) ?: return false
         val arrival = intent.arrival(restored)
@@ -212,6 +235,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
         handleAuthIntent(intent) || handleSearchIntent(intent, via, restored) ||
+            handleSubscriptionsIntent(intent, via, restored) ||
             handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
