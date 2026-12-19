@@ -49,7 +49,7 @@ importers:
         version: link:../../packages/shared
       '@hono/node-server':
         specifier: ^2.1.3
-        version: 2.1.12(hono@4.13.19)
+        version: 2.1.13(hono@4.13.19)
       hono:
         specifier: ^4.13.13
         version: 4.13.19
@@ -466,8 +466,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@hono/node-server@2.1.12':
-    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -2015,7 +2015,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@hono/node-server@2.1.12(hono@4.13.19)':
+  '@hono/node-server@2.1.13(hono@4.13.19)':
     dependencies:
       hono: 4.13.19
 
