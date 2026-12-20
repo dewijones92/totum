@@ -122,37 +122,40 @@ object SubscriptionsExport {
         account: AccountSubscriptions,
         waitMs: Long = CHANNEL_LOAD_WAIT_MS,
     ): List<MediaSource.VideoChannel> {
+        // Every refusal is gathered into [refusal] and thrown once at the end: the
+        // export still fails with the first reason that applies, in the order the
+        // checks run, and the function's throw count stays where detekt allows.
+        var refusal: String? = null
         val load = account.refresh()
         if (load == null) {
             Diag.log("subs", "export: the channel list is fresh — no load to wait for")
         } else {
             when (val outcome = withTimeoutOrNull(waitMs) { load.await() }) {
-                null -> throw ExportException(
-                    "the channel list did not finish loading inside ${waitMs}ms — " +
-                        "the export was not made; try again in a moment",
-                )
-                is SubscriptionsResult.Failure -> throw ExportException(
-                    "the channel list could not be loaded (${outcome.detail}) — the export was not made",
-                )
+                null -> refusal = "the channel list did not finish loading inside ${waitMs}ms — " +
+                    "the export was not made; try again in a moment"
+                is SubscriptionsResult.Failure -> refusal =
+                    "the channel list could not be loaded (${outcome.detail}) — the export was not made"
                 SubscriptionsResult.SignedOut ->
                     Diag.log("subs", "export: the channel load found no live session — no channels to export")
                 is SubscriptionsResult.Success ->
                     Diag.log("subs", "export: the channel load the export asked for has finished")
             }
         }
-        val session = account.currentSessionStamp()
-        when {
-            session == null && account.channels.value.isNotEmpty() -> throw ExportException(
-                "the account signed out while the export was being prepared — the export was not made; try again",
-            )
-            session != null && !account.loaded.value -> throw ExportException(
-                "the channel list has not loaded — the export was not made; try again in a moment",
-            )
-            session != null && account.channelsSession != session -> throw ExportException(
-                "the signed-in account changed while the export was being prepared — " +
-                    "the export was not made; try again",
-            )
+        if (refusal == null) {
+            val session = account.currentSessionStamp()
+            refusal = when {
+                session == null && account.channels.value.isNotEmpty() ->
+                    "the account signed out while the export was being prepared — " +
+                        "the export was not made; try again"
+                session != null && !account.loaded.value ->
+                    "the channel list has not loaded — the export was not made; try again in a moment"
+                session != null && account.channelsSession != session ->
+                    "the signed-in account changed while the export was being prepared — " +
+                        "the export was not made; try again"
+                else -> null
+            }
         }
+        if (refusal != null) throw ExportException(refusal)
         return account.channels.value
     }
 

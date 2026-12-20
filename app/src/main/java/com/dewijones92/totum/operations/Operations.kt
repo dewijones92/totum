@@ -192,5 +192,5 @@ suspend fun <T> Operations?.showing(
 }
 
 suspend fun Operations?.showingEach(key: String, label: String, block: suspend () -> Unit) = coroutineScope {
-    launch { showing(key, label, block) }.join()
+    launch { showing(key, label, block = block) }.join()
 }
