@@ -213,7 +213,11 @@ class YouTubeAccountTest {
         gate.complete(Unit)
 
         assertEquals(AccessTokenResult.SignedOut, pending.await())
-        assertEquals("the dead grant was the old session's; the successor's sign-in survives it", SUCCESSOR, store.load())
+        assertEquals(
+            "the dead grant was the old session's; the successor's sign-in survives it",
+            SUCCESSOR,
+            store.load(),
+        )
         assertEquals("and the successor is not announced as signed out", 0, signedOutTimes)
     }
 
@@ -221,6 +225,10 @@ class YouTubeAccountTest {
         const val NOW = 1_000_000L
         val FRESH = OAuthTokens(AccessToken("at"), RefreshToken("rt"), expiresAtEpochSeconds = NOW + 3_600)
         val STALE = OAuthTokens(AccessToken("old"), RefreshToken("rt"), expiresAtEpochSeconds = NOW - 1)
-        val SUCCESSOR = OAuthTokens(AccessToken("successor"), RefreshToken("rt-successor"), expiresAtEpochSeconds = NOW + 3_600)
+        val SUCCESSOR = OAuthTokens(
+            AccessToken("successor"),
+            RefreshToken("rt-successor"),
+            expiresAtEpochSeconds = NOW + 3_600,
+        )
     }
 }
