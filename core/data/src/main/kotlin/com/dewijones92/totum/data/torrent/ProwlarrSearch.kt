@@ -179,7 +179,7 @@ internal class ProwlarrSearch(
         } catch (e: IOException) {
             // The Pi is only reachable at home or over wg-home, so this is the ordinary case of
             // being elsewhere rather than a fault. Said plainly so the UI can say it plainly.
-            Diag.warn("torrent", "search for \"$query\" ($label) could not reach the home server", e)
+            Diag.warn("torrent", "search (${query.length} characters) ($label) could not reach the home server", e)
             TorrentSearchResult.Failure(e.message ?: "could not reach the home server")
         }
     }
@@ -220,7 +220,10 @@ internal class ProwlarrSearch(
         if (response.code == HTTP_BAD_REQUEST) {
             val text = response.body.string()
             if (PAUSED.containsMatchIn(text)) return paused(label, text)
-            Diag.warn("torrent", "search for \"$query\" ($label) failed: HTTP 400 — ${text.take(LOGGED_BODY)}")
+            Diag.warn(
+                "torrent",
+                "search (${query.length} characters) ($label) failed: HTTP 400 — ${text.take(LOGGED_BODY)}",
+            )
             return TorrentSearchResult.Failure("the home server answered HTTP 400")
         }
         if (!response.isSuccessful) {
@@ -233,7 +236,7 @@ internal class ProwlarrSearch(
                 HTTP_GATEWAY_TIMEOUT -> "the search took too long — try a narrower one"
                 else -> "the home server answered HTTP ${response.code}"
             }
-            Diag.warn("torrent", "search for \"$query\" ($label) failed: HTTP ${response.code} — $detail")
+            Diag.warn("torrent", "search (${query.length} characters) ($label) failed: HTTP ${response.code} — $detail")
             return TorrentSearchResult.Failure(detail, slow = response.code == HTTP_GATEWAY_TIMEOUT)
         }
         val body = response.body.string()
@@ -244,7 +247,7 @@ internal class ProwlarrSearch(
             // login page" look identical from the outside and have nothing in common.
             Diag.warn(
                 "torrent",
-                "search for \"$query\" ($label) got HTTP 200 but not a search response " +
+                "search (${query.length} characters) ($label) got HTTP 200 but not a search response " +
                     "(${response.header("Content-Type")}, ${body.length} chars) — misrouted?",
             )
             return TorrentSearchResult.Failure("the home server returned an unreadable reply")

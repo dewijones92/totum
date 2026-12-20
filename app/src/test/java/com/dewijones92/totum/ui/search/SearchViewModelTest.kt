@@ -482,6 +482,46 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a submitted query with line breaks is recorded in history as one single-line entry`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.search("in our\ntime")
+        advanceUntilIdle()
+
+        assertEquals(listOf("in our time"), viewModel.uiState.value.history)
+    }
+
+    @Test
+    fun `submitting the same query again runs the backends again`() = runTest(dispatcher) {
+        var podcastCalls = 0
+        val viewModel = viewModel(
+            podcastSearch = SearchSource { _, _, _ ->
+                podcastCalls++
+                SearchOutcome.Success(Page.last(listOf(podcastHit)))
+            },
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.search("time")
+        advanceUntilIdle()
+        val afterFirstSubmit = podcastCalls
+        assertTrue(afterFirstSubmit > 0)
+
+        // A repeat submit (an external request for the same words, or a retry)
+        // is a new submission, not a retype: the backends run again.
+        viewModel.search("time")
+        advanceUntilIdle()
+        assertTrue(podcastCalls > afterFirstSubmit)
+
+        // Typing the text that is already there changes nothing.
+        val afterSecondSubmit = podcastCalls
+        viewModel.onQueryChange("time")
+        advanceUntilIdle()
+        assertEquals(afterSecondSubmit, podcastCalls)
+    }
+
+    @Test
     fun `clearing an empty history offers nothing to undo`() = runTest(dispatcher) {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }

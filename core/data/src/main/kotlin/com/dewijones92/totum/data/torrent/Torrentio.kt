@@ -31,8 +31,9 @@ public class Torrentio(
         val results = each.filterNotNull().flatten()
         Diag.log(
             "torrent",
-            "torrentio \"$query\" -> ${results.size} stream(s) in ${started.elapsedNow().inWholeMilliseconds}ms " +
-                "[title=\"${asked.title}\" year=${asked.year ?: "-"} episode=${asked.season}:${asked.episode}]",
+            "torrentio search (${query.length} characters) -> ${results.size} stream(s) " +
+                "in ${started.elapsedNow().inWholeMilliseconds}ms " +
+                "[year=${asked.year ?: "-"} episode=${asked.season}:${asked.episode}]",
         )
         return TorrentSearchResult.Success(results)
     }
@@ -41,10 +42,10 @@ public class Torrentio(
         try {
             findAndList(kind, asked)
         } catch (e: IOException) {
-            Diag.warn("torrent", "torrentio $kind \"${asked.title}\" could not be reached", e)
+            Diag.warn("torrent", "torrentio $kind (${asked.title.length}-character title) could not be reached", e)
             null
         } catch (e: IllegalArgumentException) {
-            Diag.warn("torrent", "torrentio $kind \"${asked.title}\" answered something unreadable", e)
+            Diag.warn("torrent", "torrentio $kind (${asked.title.length}-character title) answered unreadable", e)
             null
         }
 

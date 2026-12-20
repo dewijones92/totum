@@ -56,6 +56,7 @@ import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBanners
+import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
 import com.dewijones92.totum.ui.common.rememberFacedFrom
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
@@ -133,24 +134,28 @@ fun AppShell(
     }
 
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, shortsReel == null, openPlayer)
+    // The callback, not the gate, checks search: gating on it would reopen
+    // the player when search closes (the gate flipping back on reads as a
+    // fresh request), while checking inside only suppresses the opening an
+    // external search would otherwise cause by clearing the reel.
+    OpenVideoOnLandscape(
+        shell?.hasVideo == true,
+        shell?.itemId?.value,
+        shortsReel == null,
+        onOpen = { if (!tabs.showSearch) openPlayer() },
+    )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    val castContext = LocalContext.current
-    val castResources = LocalResources.current
-    LaunchedEffect(Unit) {
-        CastTarget.silentStarts.collect { start ->
-            offers.offer(
-                castResources.getString(R.string.cast_start_silent, start.device),
-                castResources.getString(R.string.cast_start_retry),
-                "cast",
-                SnackbarDuration.Long,
-            ) { CastTarget.retry(castContext, start) }
-        }
-    }
+    AnswerCastStarts(offers)
     AnswerDownloadsRequests(consume = false) {
         Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
         selected = TopLevelDestination.Library
+        showFullPlayer = false
+        shortsReel = null
+        shellSource = null
+    }
+    ClearShellForExternalSearch(tabs) {
+        Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
         showFullPlayer = false
         shortsReel = null
         shellSource = null
@@ -202,6 +207,44 @@ fun AppShell(
 }
 
 @Suppress("LongParameterList")
+/** Offers a retry when a cast start could not make a sound (see CastTarget). */
+@Composable
+private fun AnswerCastStarts(offers: SnackbarOffers) {
+    val castContext = LocalContext.current
+    val castResources = LocalResources.current
+    LaunchedEffect(Unit) {
+        CastTarget.silentStarts.collect { start ->
+            offers.offer(
+                castResources.getString(R.string.cast_start_silent, start.device),
+                castResources.getString(R.string.cast_start_retry),
+                "cast",
+                SnackbarDuration.Long,
+            ) { CastTarget.retry(castContext, start) }
+        }
+    }
+}
+
+/**
+ * Runs [onExternalSearch] while an external search request is waiting to be
+ * applied: the search opens in the tabs' overlay, which the shell's own
+ * overlays (a channel page, the full player, the shorts reel) are drawn
+ * above — left in place they would hide the search that was asked for, so
+ * the shell clears them.
+ *
+ * Keyed on the shell's pending request rather than the transient request
+ * flow: the flow is consumed back to null by the tabs' overlay, possibly
+ * before a lifecycle-aware collector here ever sees it (an activity resume
+ * is exactly that shape), while the pending request stays put until the
+ * search screen has applied it — so this cannot miss one.
+ */
+@Composable
+private fun ClearShellForExternalSearch(tabs: TabNavigation, onExternalSearch: () -> Unit) {
+    val pending = tabs.pendingSearchRequest
+    LaunchedEffect(pending) {
+        if (pending != null) onExternalSearch()
+    }
+}
+
 @Composable
 private fun ShellScaffold(
     container: AppContainer,
