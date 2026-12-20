@@ -9,7 +9,10 @@ import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.importexport.SubscriptionsJsonExporter
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "What am I subscribed to?", asked from outside the app: the `totum://subscriptions`
@@ -60,9 +63,23 @@ object SubscriptionsExport {
 
     suspend fun buildJson(container: AppContainer): String {
         val podcasts = container.podcastRepository.observeSubscriptions().first()
-        val channels = container.accountSubscriptions.channels.first()
+        val channels = awaitChannels(container.accountSubscriptions)
         Diag.log("subs", "subscriptions export built: podcasts=${podcasts.size} channels=${channels.size}")
         return SubscriptionsJsonExporter().export(podcasts, channels)
+    }
+
+    /**
+     * The account's channels are read live from YouTube in the background (see
+     * [AccountSubscriptions]), so an export taken before the first load lands
+     * would silently miss every channel. Make sure a load is running and give
+     * it a bounded chance to finish, then take whatever the list holds: signed
+     * out, no load ever completes and the channels are simply empty — which is
+     * the truth, arrived at by waiting rather than by racing.
+     */
+    internal suspend fun awaitChannels(account: AccountSubscriptions): List<MediaSource.VideoChannel> {
+        account.refresh()
+        withTimeoutOrNull(CHANNEL_LOAD_WAIT_MS) { account.loaded.first { it } }
+        return account.channels.value
     }
 
     fun share(activity: Activity, json: String) {
@@ -80,3 +97,11 @@ object SubscriptionsExport {
         }
     }
 }
+
+/**
+ * How long an export waits for the account's channel list before going with
+ * what it has. A cold fetch of a large subscription list is the slow case this
+ * covers (a ~1,600-channel list has been seen taking ~20s); once loaded, the
+ * wait returns at once.
+ */
+private const val CHANNEL_LOAD_WAIT_MS = 30_000L

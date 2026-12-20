@@ -30,7 +30,11 @@ title. A podcast entry carries its title, feed URL (its identity), website
 URL and when it was subscribed; a YouTube channel entry carries its title,
 its stable `UC…` channel id when the channel URL has one, and the channel
 URL. Podcasts come from the local store; channels from the signed-in
-account.
+account. The account's channels load live in the background, so building
+the document first makes sure a load is running and waits — bounded at
+30s — for it to land (`SubscriptionsExport.awaitChannels`); an export
+taken earlier would silently miss every channel. Signed out, no load
+ever completes and the channels are simply empty.
 
 The OPML export is for other podcast apps; this one is for tools that want
 to query the list, so entries carry stable identities rather than display
@@ -52,7 +56,9 @@ never titles or URLs.
 ## Tests
 
 `SubscriptionsJsonTest` (a podcast entry's fields, a channel entry with its
-UC id, ordering by type then title, the empty document).
+UC id, ordering by type then title, the empty document) and
+`SubscriptionsExportTest` (the export waits for a delayed account load;
+signed out it goes ahead with no channels).
 
 Not covered: the intents end to end on a device — owed: open
 `totum://subscriptions` from a browser and fire the export action from
