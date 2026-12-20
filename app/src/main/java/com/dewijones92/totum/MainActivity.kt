@@ -26,6 +26,7 @@ import com.dewijones92.totum.kidlock.KidLockWindow
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.recorder.TapCircles
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
@@ -197,6 +198,16 @@ class MainActivity : FragmentActivity() {
             SearchRequests.handleDeepLink(intent, via, arrival = { intent.arrival(restored) }) {
                 setIntent(Intent())
             } ||
+            SubscriptionsExport.handle(
+                intent,
+                via,
+                arrival = { intent.arrival(restored) },
+                offer = {
+                    container.applicationScope.launch {
+                        SubscriptionsExport.share(this@MainActivity, SubscriptionsExport.buildJson(container))
+                    }
+                },
+            ) { setIntent(Intent()) } ||
             handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
