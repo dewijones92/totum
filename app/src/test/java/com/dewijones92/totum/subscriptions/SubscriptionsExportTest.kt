@@ -157,7 +157,10 @@ class SubscriptionsExportTest {
         val handled = SubscriptionsExport.handle(
             isExportRequest = false,
             via = "test",
-            arrival = { arrivals++; ShareArrival.FRESH },
+            arrival = {
+                arrivals++
+                ShareArrival.FRESH
+            },
             offer = { fail("an unrelated intent must not offer an export") },
             onConsumed = { fail("an unrelated intent must not consume anything") },
         )
