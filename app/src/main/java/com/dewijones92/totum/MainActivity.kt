@@ -160,24 +160,6 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
-    /**
-     * A `totum://search?q=…` link: an external search request, not something to play.
-     * Checked with the other not-a-link handlers because the share path below would
-     * otherwise read the URL as a video link and report it unplayable.
-     */
-    private fun handleSearchIntent(intent: Intent, via: String, restored: Boolean): Boolean {
-        val query = SearchRequests.deepLinkQuery(intent) ?: return false
-        val arrival = intent.arrival(restored)
-        if (arrival != ShareArrival.FRESH) {
-            Diag.log("search", "ignored a replayed search link [${arrival.why}; via=$via]")
-            return true
-        }
-        SearchRequests.request(query, via = "deep link via $via")
-        // Consumed, so a process restart cannot run the same search again.
-        setIntent(Intent())
-        return true
-    }
-
     private fun handlePinIntent(intent: Intent, via: String, restored: Boolean): Boolean {
         val key = HomeScreenShortcuts.keyFrom(intent.data) ?: return false
         val arrival = intent.arrival(restored)
@@ -211,7 +193,10 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
-        handleAuthIntent(intent) || handleSearchIntent(intent, via, restored) ||
+        handleAuthIntent(intent) ||
+            SearchRequests.handleDeepLink(intent, via, arrival = { intent.arrival(restored) }) {
+                setIntent(Intent())
+            } ||
             handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {

@@ -459,7 +459,10 @@ class SearchViewModel(
     private val music: Boolean get() = scope == SearchScope.MUSIC
 
     private fun startingSections(query: SearchQuery): Results.Loaded {
-        Diag.log("search", "\"${query.value}\" scope=$scope")
+        // The query's length, never its text: a query is what the user asked for,
+        // and the diagnostics trail is shareable (SearchRequests promises the
+        // same for queries that arrive from outside the app).
+        Diag.log("search", "search (${query.value.length} chars) scope=$scope")
         fun <T> only(wanted: Boolean): SearchSection<T> = if (wanted) SearchSection.Searching else SearchSection.Absent
         return Results.Loaded(
             podcasts = only(everything),
@@ -827,7 +830,7 @@ private class SearchRun(
             val took = System.currentTimeMillis() - startedAt
             // Per section and with its own timing, because "search was slow" could never say WHICH
             // source was slow — the one question that mattered, and the reason this exists at all.
-            Diag.log("search", "\"${query.value}\" $name after ${took}ms -> ${result.describe()}")
+            Diag.log("search", "search (${query.value.length} chars) $name after ${took}ms -> ${result.describe()}")
             state.update { into(it, result) }
         }
         var answered = false

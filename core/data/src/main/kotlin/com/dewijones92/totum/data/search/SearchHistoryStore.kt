@@ -27,6 +27,16 @@ public interface SearchHistoryStore {
 
 public data class HistorySlot(val index: Int, val query: String)
 
+private val WHITESPACE_RUN = Regex("\\s+")
+
+/**
+ * A query as a single line. The search field is single-line, so typed queries
+ * already look like this; a query arriving from outside the app (a deep link, an
+ * assistant's intent) can carry line breaks, and the stores keep one query per
+ * line — so every way in agrees on this shape before a query is recorded.
+ */
+public fun String.toSingleLineQuery(): String = replace(WHITESPACE_RUN, " ").trim()
+
 public fun List<String>.withRestored(slot: HistorySlot, limit: Int): List<String> =
     filterNot { it.equals(slot.query, ignoreCase = true) }.let { rest ->
         (rest.take(slot.index) + slot.query + rest.drop(slot.index)).take(limit)

@@ -2,10 +2,19 @@ package com.dewijones92.totum.ui.search
 
 import android.app.SearchManager
 import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.search.toSingleLineQuery
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A search asked for from outside the app: the `totum://search?q=…` deep link, or an
@@ -18,13 +27,43 @@ import kotlinx.coroutines.flow.asStateFlow
  * the diagnostics log is shareable; that a search arrived, and how, is logged.
  */
 object SearchRequests {
-    private val pending = MutableStateFlow<String?>(null)
-    val requested: StateFlow<String?> = pending.asStateFlow()
+
+    /**
+     * One external search, identified by [id] rather than by its text: asking for
+     * the same words twice is two requests, and the second must run like the
+     * first — deduping on the text would swallow it, and would also swallow a
+     * first request whose text the user had already typed but not submitted.
+     */
+    data class Request(val id: Long, val query: String)
+
+    private val nextId = AtomicLong()
+    private val pending = MutableStateFlow<Request?>(null)
+    val requested: StateFlow<Request?> = pending.asStateFlow()
 
     /** The query a `totum://search?q=…` link carries, or null when the intent is not one. */
     fun deepLinkQuery(intent: Intent): String? {
         val data = intent.data?.takeIf { it.scheme == "totum" && it.host == "search" } ?: return null
-        return data.getQueryParameter("q")?.trim()?.takeIf { it.isNotEmpty() }
+        return data.getQueryParameter("q")?.toSingleLineQuery()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Answers a `totum://search?q=…` link. It is not something to play, so
+     * MainActivity offers it here from its not-a-link chain, before the share
+     * pipeline can read the URL as a video link; [arrival] is that activity's
+     * replay verdict, and a replayed link is consumed without searching again.
+     * Returns true when the intent was a search link, replayed or not.
+     */
+    fun handleDeepLink(intent: Intent, via: String, arrival: () -> ShareArrival, onConsumed: () -> Unit): Boolean {
+        val query = deepLinkQuery(intent) ?: return false
+        val verdict = arrival()
+        if (verdict != ShareArrival.FRESH) {
+            Diag.log("search", "ignored a replayed search link [${verdict.why}; via=$via]")
+            return true
+        }
+        request(query, via = "deep link via $via")
+        // Consumed, so a process restart cannot run the same search again.
+        onConsumed()
+        return true
     }
 
     /**
@@ -34,7 +73,7 @@ object SearchRequests {
      */
     fun handle(intent: Intent, via: String) {
         if (intent.action != Intent.ACTION_SEARCH) return
-        val query = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() }
+        val query = intent.getStringExtra(SearchManager.QUERY)?.toSingleLineQuery()?.takeIf { it.isNotEmpty() }
         if (query == null) {
             Diag.warn("search", "ACTION_SEARCH arrived with no query via $via; ignored")
             return
@@ -45,11 +84,39 @@ object SearchRequests {
     }
 
     fun request(query: String, via: String) {
-        Diag.log("search", "external search requested via $via (${query.length} chars)")
-        pending.value = query
+        val singleLine = query.toSingleLineQuery()
+        Diag.log("search", "external search requested via $via (${singleLine.length} chars)")
+        pending.value = Request(id = nextId.incrementAndGet(), query = singleLine)
     }
 
     fun consumed() {
         pending.value = null
+    }
+}
+
+/**
+ * Runs a [SearchRequests.Request] on the search screen: exactly as if its query
+ * had been typed and submitted, so the results — and the history entry — are
+ * the in-app ones.
+ *
+ * Keyed on the request's own id rather than its text, so asking again for the
+ * same words runs the search again (and a first request is not swallowed just
+ * because its text was already typed but never submitted). [onNewSearch] runs
+ * first, leaving any channel or series page the previous search had opened.
+ * The applied id is saveable, so a recreation does not submit a request twice.
+ */
+@Composable
+internal fun ApplyExternalSearchRequest(
+    request: SearchRequests.Request?,
+    viewModel: SearchViewModel,
+    onNewSearch: () -> Unit,
+) {
+    var appliedRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(request) {
+        val current = request ?: return@LaunchedEffect
+        if (current.id == appliedRequestId) return@LaunchedEffect
+        appliedRequestId = current.id
+        onNewSearch()
+        viewModel.search(current.query)
     }
 }

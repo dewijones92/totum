@@ -31,6 +31,15 @@ class SearchHistoryStoreTest {
     }
 
     @Test
+    fun `a query with line breaks is recorded as one single-line entry`() = runTest {
+        val store = InMemorySearchHistoryStore()
+        store.record("in our\ntime")
+        store.record("next")
+
+        assertEquals(listOf("next", "in our time"), store.list())
+    }
+
+    @Test
     fun `blank queries are ignored`() = runTest {
         val store = InMemorySearchHistoryStore()
         store.record("   ")

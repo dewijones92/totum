@@ -482,6 +482,17 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `a submitted query with line breaks is recorded in history as one single-line entry`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        viewModel.search("in our\ntime")
+        advanceUntilIdle()
+
+        assertEquals(listOf("in our time"), viewModel.uiState.value.history)
+    }
+
+    @Test
     fun `clearing an empty history offers nothing to undo`() = runTest(dispatcher) {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
