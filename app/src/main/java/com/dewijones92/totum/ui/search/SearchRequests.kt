@@ -4,10 +4,6 @@ import android.app.SearchManager
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.search.toSingleLineQuery
@@ -53,7 +49,12 @@ object SearchRequests {
      * replay verdict, and a replayed link is consumed without searching again.
      * Returns true when the intent was a search link, replayed or not.
      */
-    fun handleDeepLink(intent: Intent, via: String, arrival: () -> ShareArrival, onConsumed: () -> Unit): Boolean {
+    internal fun handleDeepLink(
+        intent: Intent,
+        via: String,
+        arrival: () -> ShareArrival,
+        onConsumed: () -> Unit,
+    ): Boolean {
         val query = deepLinkQuery(intent) ?: return false
         val verdict = arrival()
         if (verdict != ShareArrival.FRESH) {
@@ -70,9 +71,19 @@ object SearchRequests {
      * Answers an ACTION_SEARCH intent, taking the query from [SearchManager.QUERY].
      * The deep link is deliberately not handled here: it arrives as a VIEW intent and
      * goes through MainActivity's share pipeline, whose replay rules it must follow.
+     *
+     * [arrival] is MainActivity's replay verdict, checked as for the deep link:
+     * reopening a task from Recents can redeliver the original intent to a fresh
+     * process, where clearing the action (below) no longer protects the search —
+     * a replayed arrival is ignored rather than searching again.
      */
-    fun handle(intent: Intent, via: String) {
+    internal fun handle(intent: Intent, via: String, arrival: () -> ShareArrival) {
         if (intent.action != Intent.ACTION_SEARCH) return
+        val verdict = arrival()
+        if (verdict != ShareArrival.FRESH) {
+            Diag.log("search", "ignored a replayed ACTION_SEARCH [${verdict.why}; via=$via]")
+            return
+        }
         val query = intent.getStringExtra(SearchManager.QUERY)?.toSingleLineQuery()?.takeIf { it.isNotEmpty() }
         if (query == null) {
             Diag.warn("search", "ACTION_SEARCH arrived with no query via $via; ignored")
@@ -103,20 +114,23 @@ object SearchRequests {
  * same words runs the search again (and a first request is not swallowed just
  * because its text was already typed but never submitted). [onNewSearch] runs
  * first, leaving any channel or series page the previous search had opened.
- * The applied id is saveable, so a recreation does not submit a request twice.
+ * The applied id is the caller's saveable state, so a recreation does not
+ * submit a request twice; [onApplied] reports each application, which is also
+ * what lets the shell stop holding the request.
  */
 @Composable
 internal fun ApplyExternalSearchRequest(
     request: SearchRequests.Request?,
     viewModel: SearchViewModel,
+    appliedRequestId: Long?,
+    onApplied: (Long) -> Unit,
     onNewSearch: () -> Unit,
 ) {
-    var appliedRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(request) {
         val current = request ?: return@LaunchedEffect
         if (current.id == appliedRequestId) return@LaunchedEffect
-        appliedRequestId = current.id
         onNewSearch()
         viewModel.search(current.query)
+        onApplied(current.id)
     }
 }

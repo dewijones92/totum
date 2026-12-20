@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,6 +91,7 @@ fun SearchScreen(
     title: String = stringResource(R.string.destination_search),
     idle: (@Composable () -> Unit)? = null,
     initialRequest: SearchRequests.Request? = null,
+    onRequestApplied: (Long) -> Unit = {},
 ) {
     val viewModel: SearchViewModel = viewModel(
         key = "search-${scope.name}",
@@ -106,44 +108,58 @@ fun SearchScreen(
     }
     var browsingSeries by rememberSaveable { mutableStateOf<String?>(null) }
     val progressOf = rememberTorrentProgress(viewModel)
-    ApplyExternalSearchRequest(initialRequest, viewModel) {
+    var appliedRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
+    ApplyExternalSearchRequest(
+        request = initialRequest,
+        viewModel = viewModel,
+        appliedRequestId = appliedRequestId,
+        onApplied = { id ->
+            appliedRequestId = id
+            onRequestApplied(id)
+        },
+    ) {
         browsingChannel = null
         browsingSeries = null
     }
-    ListThenDetail(
-        browsingSeries,
-        listKey = "search results over a series",
-        onBack = { browsingSeries = null },
-        list = {
-            ChannelSearchResults(
-                container = container,
-                viewModel = viewModel,
-                state = state,
-                browsingChannel = browsingChannel,
-                onChannelBack = { browsingChannel = null },
-                onChannelChosen = { browsingChannel = it },
-                onOpenSeries = { series ->
-                    Diag.log("search", "dewidebug yours: open series \"${series.title}\" (${series.id})")
-                    browsingSeries = series.id
-                },
-                onRemoveHistory = forgetHistory,
-                onClearHistory = clearHistory,
-                actions = actions,
-                progressOf = progressOf,
-                header = SearchHeader(
-                    title,
-                    onBack,
-                    viewModel.lastQuery,
-                    hint = stringResource(
-                        if (scope == SearchScope.MUSIC) R.string.music_search_hint else R.string.search_hint
+    // Keyed on the applied request: the content below initialises its visible
+    // query from the view model once, so a new external request recreates it
+    // and the field shows the query that was actually searched for.
+    key(appliedRequestId) {
+        ListThenDetail(
+            browsingSeries,
+            listKey = "search results over a series",
+            onBack = { browsingSeries = null },
+            list = {
+                ChannelSearchResults(
+                    container = container,
+                    viewModel = viewModel,
+                    state = state,
+                    browsingChannel = browsingChannel,
+                    onChannelBack = { browsingChannel = null },
+                    onChannelChosen = { browsingChannel = it },
+                    onOpenSeries = { series ->
+                        Diag.log("search", "dewidebug yours: open series \"${series.title}\" (${series.id})")
+                        browsingSeries = series.id
+                    },
+                    onRemoveHistory = forgetHistory,
+                    onClearHistory = clearHistory,
+                    actions = actions,
+                    progressOf = progressOf,
+                    header = SearchHeader(
+                        title,
+                        onBack,
+                        viewModel.lastQuery,
+                        hint = stringResource(
+                            if (scope == SearchScope.MUSIC) R.string.music_search_hint else R.string.search_hint
+                        ),
                     ),
-                ),
-                idle = idle,
-                modifier = modifier,
-            )
-        },
-    ) { seriesId ->
-        JellyfinScreen(container, onBack = { browsingSeries = null }, modifier = modifier, openAt = seriesId)
+                    idle = idle,
+                    modifier = modifier,
+                )
+            },
+        ) { seriesId ->
+            JellyfinScreen(container, onBack = { browsingSeries = null }, modifier = modifier, openAt = seriesId)
+        }
     }
 }
 

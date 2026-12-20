@@ -102,7 +102,7 @@ class MainActivity : FragmentActivity() {
         if (!restored) handleOpenPlayer(intent, via = "onCreate")
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
-        if (!restored) SearchRequests.handle(intent, via = "onCreate")
+        if (!restored) SearchRequests.handle(intent, via = "onCreate", arrival = { intent.arrival(restored) })
         if (!restored) TreatRequests.handle(intent, this, container.treat, via = "onCreate")
         handleShareIntent(intent, via = "onCreate", restored = restored)
     }
@@ -117,7 +117,7 @@ class MainActivity : FragmentActivity() {
         handleOpenPlayer(intent, via = "onNewIntent")
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
-        SearchRequests.handle(intent, via = "onNewIntent")
+        SearchRequests.handle(intent, via = "onNewIntent", arrival = { intent.arrival(restored = false) })
         TreatRequests.handle(intent, this, container.treat, via = "onNewIntent")
         handleShareIntent(intent, via = "onNewIntent", restored = false)
     }

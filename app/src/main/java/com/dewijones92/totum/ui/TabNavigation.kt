@@ -67,7 +67,13 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
         Diag.log("nav", "ask opened from $from (search=$showSearch, music pages open=${pages.size})")
         pages.clear()
         showSearch = false
+        pendingSearchRequest = null
         showAsk = true
+    }
+
+    /** The search screen has run the pending request, so the shell stops holding it. */
+    fun searchRequestApplied() {
+        pendingSearchRequest = null
     }
 
     fun closeAsk() {
@@ -114,9 +120,28 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     }
 
     companion object {
-        val Saver: Saver<TabNavigation, List<Boolean>> = Saver(
-            save = { listOf(it.showSearch, it.showAsk) },
-            restore = { TabNavigation(searching = it[0], asking = it.getOrElse(1) { false }) },
+        /*
+         * The pending external request is saved too (id and query): without it,
+         * a recreation in the gap between the request opening search and the
+         * search screen running it would restore an open search with no request
+         * to run. Once the screen applies the request it clears the shell's
+         * copy (see searchRequestApplied), so a saved request is always one
+         * that has not run yet.
+         */
+        val Saver: Saver<TabNavigation, List<Any?>> = Saver(
+            save = { listOf(it.showSearch, it.showAsk, it.pendingSearchRequest?.id, it.pendingSearchRequest?.query) },
+            restore = { saved ->
+                val parts = saved.iterator()
+                fun next(): Any? = if (parts.hasNext()) parts.next() else null
+                TabNavigation(
+                    searching = next() as Boolean,
+                    asking = next() as? Boolean ?: false,
+                ).also { nav ->
+                    val id = next() as? Long
+                    val query = next() as? String
+                    if (id != null && query != null) nav.pendingSearchRequest = SearchRequests.Request(id, query)
+                }
+            },
         )
     }
 }
@@ -154,6 +179,7 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
                     container,
                     onBack = tabs::closeSearch,
                     initialRequest = tabs.pendingSearchRequest,
+                    onRequestApplied = { tabs.searchRequestApplied() },
                 )
             }
         }
