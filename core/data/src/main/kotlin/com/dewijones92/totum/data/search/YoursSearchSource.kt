@@ -57,7 +57,10 @@ public class YoursSearchSource(
     private suspend fun phoneMatches(query: SearchQuery, parsed: FuzzyQuery): List<PlayableItem> {
         val all = onPhone()
         val matching = all.filter { FuzzyMatch.matches(parsed, FuzzyMatch.text(it.item.searchableText)) }
-        Diag.log("search", "dewidebug yours \"${query.value}\": ${matching.size} of ${all.size} download(s) match")
+        Diag.log(
+            "search",
+            "dewidebug yours (${query.value.length} chars): ${matching.size} of ${all.size} download(s) match",
+        )
         return matching.map { it.playable }
     }
 
@@ -75,7 +78,7 @@ public class YoursSearchSource(
             held == null -> "home's downloads not read: no answer in ${networkTimeoutMs}ms"
             else -> "home's downloads not read: the Pi did not answer"
         }
-        Diag.log("search", "dewidebug yours \"${query.value}\": $outcome")
+        Diag.log("search", "dewidebug yours (${query.value.length} characters): $outcome")
         return {
             matches?.let { home = it }
             waiting = waiting - HOME

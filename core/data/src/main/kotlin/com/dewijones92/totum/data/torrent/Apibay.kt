@@ -26,7 +26,7 @@ public class Apibay(
         val body = try {
             get("$base/q.php?q=$encoded$inCategory")
         } catch (e: IOException) {
-            Diag.warn("torrent", "apibay \"$query\" could not be reached", e)
+            Diag.warn("torrent", "apibay search (${query.length} characters) could not be reached", e)
             return TorrentSearchResult.Failure("The Pirate Bay's API could not be reached")
         } ?: return TorrentSearchResult.Failure("The Pirate Bay's API did not answer")
         val rows = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray
@@ -35,7 +35,7 @@ public class Apibay(
         val standings = results.groupingBy { it.uploader }.eachCount().entries.joinToString { "${it.key}=${it.value}" }
         Diag.log(
             "torrent",
-            "apibay \"$query\"$inCategory -> ${results.size} result(s) " +
+            "apibay search (${query.length} characters)$inCategory -> ${results.size} result(s) " +
                 "in ${started.elapsedNow().inWholeMilliseconds}ms " +
                 "[uploaders: ${standings.ifEmpty { "none" }}]",
         )

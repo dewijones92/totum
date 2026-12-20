@@ -96,7 +96,7 @@ public class HttpHomeTorrentServer(
         // missing token and a wrong one with the same bare 401. Report 0.1.308 said only
         // "search failed: HTTP 401", which named the symptom and hid the entire cause.
         if (token().isBlank()) {
-            Diag.log("torrent", "not searching for \"$query\": not signed in to the home server")
+            Diag.log("torrent", "not searching (${query.length} characters): not signed in to the home server")
             return@withContext TorrentSearchResult.Failure("sign in to the home server first")
         }
         prowlarr.updates(query, category, alsoAsk(category)).last()
@@ -125,7 +125,7 @@ public class HttpHomeTorrentServer(
     override fun searchUpdates(query: String, category: TorrentCategory): Flow<TorrentSearchResult> =
         if (token().isBlank()) {
             flow {
-                Diag.log("torrent", "not searching for \"$query\": not signed in to the home server")
+                Diag.log("torrent", "not searching (${query.length} characters): not signed in to the home server")
                 emit(TorrentSearchResult.Failure("sign in to the home server first"))
             }
         } else {

@@ -22,6 +22,9 @@ import java.util.concurrent.atomic.AtomicLong
  * The query itself is never logged. It is whatever the user asked to look up, and
  * the diagnostics log is shareable; that a search arrived, and how, is logged.
  */
+/** How far the starting time is shifted to make room for a process's own request ids below it. */
+private const val ID_TIME_SHIFT = 10
+
 object SearchRequests {
 
     /**
@@ -32,7 +35,15 @@ object SearchRequests {
      */
     data class Request(val id: Long, val query: String)
 
-    private val nextId = AtomicLong()
+    /*
+     * Ids start from the current time rather than from zero: the id of the
+     * request the search screen last applied is saved across process death,
+     * so a fresh process handing out small ids again could repeat one and
+     * have a genuinely new request swallowed as already-applied. Shifting
+     * the time leaves room for a process's own increments before they reach
+     * the next millisecond's starting point.
+     */
+    private val nextId = AtomicLong(System.currentTimeMillis() shl ID_TIME_SHIFT)
     private val pending = MutableStateFlow<Request?>(null)
     val requested: StateFlow<Request?> = pending.asStateFlow()
 

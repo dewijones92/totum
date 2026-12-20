@@ -31,12 +31,18 @@ goes through MainActivity's share pipeline and its replay rules;
   (`String.toSingleLineQuery`, `:core:data`) before it is kept, searched or
   recorded: history is stored newline-separated, so a multi-line query must
   never reach it raw. The history stores enforce the same rule on `record`.
-- **Identity, not text.** A request is applied once, by its id. Asking again
+- **Identity, not text.** A request is applied once, by its id — an id drawn
+  from the current time, so a fresh process never reissues one an earlier
+  process used (the applied id is saved across process death). Asking again
   for the same words is a new request and runs the search again — the view
   model counts explicit submissions, so a repeat submit re-runs the backends
   (a retry of a failed search works) while retyping the same text does not.
   Applying a request also leaves any channel or series page the previous
-  search had opened, and puts the new query in the search field.
+  search had opened, and puts the new query in the search field. The mailbox
+  and the shell each hold one request at a time: a newer request supersedes
+  an older one that has not been applied yet, and a request whose process
+  dies after it was applied but before the debounced search ran is not
+  recovered — ask again, or type the search, to retry.
 - **No replays.** Both routes check MainActivity's arrival verdict: reopening
   the task from Recents with the original intent does not search again.
   `ACTION_SEARCH` is also consumed (its action cleared), like `AskRequests`.
@@ -44,12 +50,18 @@ goes through MainActivity's share pipeline and its replay rules;
   and the shell's saved state carries it (id and query), so a recreation in
   between cannot lose it — nor run it twice.
 - **Nothing raw is logged.** The request, the arrival and the counts are
-  logged; the query text itself never is. The search pipeline logs a
-  submitted query's length, not its text.
+  logged; the query text itself never is. The whole search pipeline — the
+  view model, the section sources (Yours, BBC, the Internet Archive) and
+  the torrent fan-out (the home server, Prowlarr, Apibay, the yt-dlp
+  fallback) — logs a submitted query's length, not its text.
 - **Scope and account.** The search runs in the Everything scope under the
-  signed-in account, exactly like typing it — there is deliberately no way
-  for the caller to pick a scope or account, and no results callback; the
-  person sees the results in the app.
+  signed-in account, exactly like typing it — including the torrent
+  sections asking the home server's indexers, when one is configured.
+  There is deliberately no way for the caller to pick a scope or account,
+  and no results callback; the person sees the results in the app.
+- **Not a search, not intercepted.** A `totum://search` link with no usable
+  `q` is not a search request: it falls through to the ordinary link
+  handling, as it did before this feature.
 
 ## Files
 

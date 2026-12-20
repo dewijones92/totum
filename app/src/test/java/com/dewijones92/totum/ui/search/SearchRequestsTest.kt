@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.search
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchRequestsTest {
@@ -28,6 +29,11 @@ class SearchRequestsTest {
 
         assertEquals(first?.query, second?.query)
         assertNotEquals(first?.id, second?.id)
+        // Ids only ever rise within a process, and start from the current time
+        // rather than from one: the applied id is saved across process death,
+        // so a fresh process must never hand out an id an earlier one used.
+        assertTrue(second!!.id > first!!.id)
+        assertTrue(first.id > 1_000_000L)
         SearchRequests.consumed()
     }
 

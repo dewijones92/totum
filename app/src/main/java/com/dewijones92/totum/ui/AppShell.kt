@@ -56,6 +56,7 @@ import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.ShellBanners
+import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
 import com.dewijones92.totum.ui.common.rememberFacedFrom
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
@@ -78,6 +79,7 @@ import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.rememberDockShown
+import com.dewijones92.totum.ui.search.SearchRequests
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
 import com.dewijones92.totum.ui.videos.VideosScreen
@@ -136,21 +138,16 @@ fun AppShell(
     OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, shortsReel == null, openPlayer)
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    val castContext = LocalContext.current
-    val castResources = LocalResources.current
-    LaunchedEffect(Unit) {
-        CastTarget.silentStarts.collect { start ->
-            offers.offer(
-                castResources.getString(R.string.cast_start_silent, start.device),
-                castResources.getString(R.string.cast_start_retry),
-                "cast",
-                SnackbarDuration.Long,
-            ) { CastTarget.retry(castContext, start) }
-        }
-    }
+    AnswerCastStarts(offers)
     AnswerDownloadsRequests(consume = false) {
         Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
         selected = TopLevelDestination.Library
+        showFullPlayer = false
+        shortsReel = null
+        shellSource = null
+    }
+    ClearShellForExternalSearch {
+        Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
         showFullPlayer = false
         shortsReel = null
         shellSource = null
@@ -202,6 +199,37 @@ fun AppShell(
 }
 
 @Suppress("LongParameterList")
+/** Offers a retry when a cast start could not make a sound (see CastTarget). */
+@Composable
+private fun AnswerCastStarts(offers: SnackbarOffers) {
+    val castContext = LocalContext.current
+    val castResources = LocalResources.current
+    LaunchedEffect(Unit) {
+        CastTarget.silentStarts.collect { start ->
+            offers.offer(
+                castResources.getString(R.string.cast_start_silent, start.device),
+                castResources.getString(R.string.cast_start_retry),
+                "cast",
+                SnackbarDuration.Long,
+            ) { CastTarget.retry(castContext, start) }
+        }
+    }
+}
+
+/**
+ * Runs [onExternalSearch] when an external search request arrives: the search
+ * opens in the tabs' overlay, which the shell's own overlays (a channel page,
+ * the full player, the shorts reel) are drawn above — left in place they
+ * would hide the search that was asked for, so the shell clears them.
+ */
+@Composable
+private fun ClearShellForExternalSearch(onExternalSearch: () -> Unit) {
+    val externalSearch by SearchRequests.requested.collectAsStateWithLifecycle()
+    LaunchedEffect(externalSearch) {
+        if (externalSearch != null) onExternalSearch()
+    }
+}
+
 @Composable
 private fun ShellScaffold(
     container: AppContainer,
