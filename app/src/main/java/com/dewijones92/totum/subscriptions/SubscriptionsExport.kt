@@ -156,7 +156,7 @@ object SubscriptionsExport {
      * the one now holding the account. Signed out with an empty list is none of
      * these — that list is the truth about a signed-out account.
      */
-    private fun staleListRefusal(account: AccountSubscriptions): ExportException? {
+    private suspend fun staleListRefusal(account: AccountSubscriptions): ExportException? {
         val session = account.currentSessionStamp()
         return when {
             session == null && account.channels.value.isNotEmpty() -> ExportException(
