@@ -83,8 +83,10 @@ not); `SearchHistoryStoreTest` (the stores single-line what they record);
 `TabNavigationTest` (a pending request survives save/restore; an applied one
 does not come back; opening Ask drops it).
 
-Not covered: the intents themselves end to end on a device — owed: open
-`totum://search?q=…` from a browser and fire `ACTION_SEARCH` from another
-app, check the search runs once, and again for the same words; and an
-external search arriving while a shell channel page is open and the
-activity resumes, checking the search is what shows.
+Covered on the emulator by `ExternalSearchTakesTheStageTest`: an external
+search arriving over the landscape full player takes the stage, and
+closing it does not reopen the player. Not covered: the intents themselves
+end to end on a device — owed: open `totum://search?q=…` from a browser
+and fire `ACTION_SEARCH` from another app, check the search runs once, and
+again for the same words; and the same hand-off with a shell channel page
+open rather than the player.

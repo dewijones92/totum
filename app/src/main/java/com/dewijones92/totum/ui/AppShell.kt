@@ -134,13 +134,15 @@ fun AppShell(
     }
 
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    // Not while search is up: an external search clearing the reel would flip
-    // this on and reopen the player over the search that was asked for.
+    // The callback, not the gate, checks search: gating on it would reopen
+    // the player when search closes (the gate flipping back on reads as a
+    // fresh request), while checking inside only suppresses the opening an
+    // external search would otherwise cause by clearing the reel.
     OpenVideoOnLandscape(
         shell?.hasVideo == true,
         shell?.itemId?.value,
-        shortsReel == null && !tabs.showSearch,
-        openPlayer,
+        shortsReel == null,
+        onOpen = { if (!tabs.showSearch) openPlayer() },
     )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
