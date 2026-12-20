@@ -88,7 +88,7 @@ class SubscriptionsExportTest {
 
     @Test
     fun `a re-export waits for the refresh it started, not the list already there`() = runTest {
-        var nowMs = 1_000_000L
+        var nowMs = CLOCK_START_MS
         val gate = CompletableDeferred<Unit>()
         val account = accountSubscriptions(
             signedIn = true,
@@ -101,7 +101,7 @@ class SubscriptionsExportTest {
 
         // Past the freshness window, so the export's refresh really does refetch — and the
         // list it already holds must not be handed over while that refetch is still running.
-        nowMs += 61_000
+        nowMs += PAST_FRESHNESS_MS
         val pending = async { SubscriptionsExport.awaitChannels(account) }
         runCurrent()
         assertTrue("the export must wait for the refresh it started", pending.isActive)
@@ -186,6 +186,12 @@ class SubscriptionsExportTest {
     }
 
     private companion object {
+        /** The fake clock's starting reading: arbitrary, but well past AccountSubscriptions' "never loaded" 0. */
+        const val CLOCK_START_MS = 1_000_000L
+
+        /** Just beyond the 60s freshness window, so the export's refresh really does refetch. */
+        const val PAST_FRESHNESS_MS = 61_000L
+
         val TOKENS = OAuthTokens(AccessToken("at"), RefreshToken("rt"), expiresAtEpochSeconds = 3_600)
 
         val CHANNEL = SubscribedChannel(
