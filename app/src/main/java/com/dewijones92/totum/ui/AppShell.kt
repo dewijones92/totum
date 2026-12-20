@@ -134,7 +134,14 @@ fun AppShell(
     }
 
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, shortsReel == null, openPlayer)
+    // Not while search is up: an external search clearing the reel would flip
+    // this on and reopen the player over the search that was asked for.
+    OpenVideoOnLandscape(
+        shell?.hasVideo == true,
+        shell?.itemId?.value,
+        shortsReel == null && !tabs.showSearch,
+        openPlayer,
+    )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
@@ -230,8 +237,9 @@ private fun AnswerCastStarts(offers: SnackbarOffers) {
  */
 @Composable
 private fun ClearShellForExternalSearch(tabs: TabNavigation, onExternalSearch: () -> Unit) {
-    LaunchedEffect(tabs.pendingSearchRequest) {
-        if (tabs.pendingSearchRequest != null) onExternalSearch()
+    val pending = tabs.pendingSearchRequest
+    LaunchedEffect(pending) {
+        if (pending != null) onExternalSearch()
     }
 }
 

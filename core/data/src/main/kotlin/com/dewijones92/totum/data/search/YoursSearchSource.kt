@@ -95,7 +95,7 @@ public class YoursSearchSource(
         val note = noteFor(answer, listing)
         Diag.log(
             "search",
-            "dewidebug yours \"${query.value}\": jellyfin ${describe(answer, listing, found.size)}" +
+            "dewidebug yours (${query.value.length} chars): jellyfin ${describe(answer, listing, found.size)}" +
                 if (listing?.search != null) ", ${folders.size} series" else "",
         )
         return {
@@ -158,7 +158,7 @@ public class YoursSearchSource(
             val notes = if (parts.notes.isEmpty()) "" else "; notes: ${parts.notes}"
             Diag.log(
                 "search",
-                "dewidebug yours \"${query.value}\" done after ${took}ms: phone=${parts.phone.size} " +
+                "dewidebug yours (${query.value.length} chars) done after ${took}ms: phone=${parts.phone.size} " +
                     "home=${parts.home.size} jellyfin=${parts.jellyfin.size} series=${parts.series.size} " +
                     "-> $rows row(s)$shown$notes",
             )

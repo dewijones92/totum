@@ -247,7 +247,7 @@ internal class ProwlarrSearch(
             // login page" look identical from the outside and have nothing in common.
             Diag.warn(
                 "torrent",
-                "search for \"$query\" ($label) got HTTP 200 but not a search response " +
+                "search (${query.length} characters) ($label) got HTTP 200 but not a search response " +
                     "(${response.header("Content-Type")}, ${body.length} chars) — misrouted?",
             )
             return TorrentSearchResult.Failure("the home server returned an unreadable reply")
