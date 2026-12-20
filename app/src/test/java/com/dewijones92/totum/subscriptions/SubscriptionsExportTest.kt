@@ -1,6 +1,11 @@
 package com.dewijones92.totum.subscriptions
 
 import com.dewijones92.totum.ShareArrival
+import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.innertube.actions.ActionResult
+import com.dewijones92.totum.innertube.actions.VideoRating
+import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -112,6 +117,126 @@ class SubscriptionsExportTest {
         assertEquals(listOf(OTHER_CHANNEL.title), pending.await().map { it.title })
     }
 
+    /** A subscriptions fetch that fails, the way a network or a revoked grant does. */
+    private class FailingYouTubeSubscriptions(private val detail: String) : YouTubeSubscriptions {
+        override suspend fun list(): SubscriptionsResult = SubscriptionsResult.Failure(detail)
+    }
+
+    @Test
+    fun `a failed channel load fails the export instead of exporting without the channels`() = runTest {
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = FailingYouTubeSubscriptions("boom"),
+        )
+
+        try {
+            SubscriptionsExport.awaitChannels(account)
+            fail("a failed load must fail the export, not complete it around a missing list")
+        } catch (expected: SubscriptionsExport.ExportException) {
+            assertTrue(expected.message.orEmpty().contains("boom"))
+        }
+    }
+
+    @Test
+    fun `a channel load that never lands fails the export when the wait runs out`() = runTest {
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = DelayedYouTubeSubscriptions(CompletableDeferred(), listOf(CHANNEL)),
+        )
+
+        val pending = async { runCatching { SubscriptionsExport.awaitChannels(account, waitMs = 100) } }
+        advanceUntilIdle()
+
+        val failure = pending.await().exceptionOrNull()
+        assertTrue("expected an ExportException, got $failure", failure is SubscriptionsExport.ExportException)
+    }
+
+    @Test
+    fun `an account switch during the load keeps the old account's channels out of the export`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val store = InMemoryTokenStore(TOKENS)
+        val account = YouTubeAccount(FakeYouTubeAuth(), store, nowEpochSeconds = { 0 })
+        val subscriptions = AccountSubscriptions(
+            DelayedYouTubeSubscriptions(gate, listOf(CHANNEL)),
+            FakeYouTubeActions(),
+            account,
+            CoroutineScope(StandardTestDispatcher(testScheduler)),
+            { CLOCK_START_MS },
+        )
+
+        val pending = async { runCatching { SubscriptionsExport.awaitChannels(subscriptions) } }
+        runCurrent()
+        store.save(TOKENS.copy(refreshToken = RefreshToken("someone-else")))
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val failure = pending.await().exceptionOrNull()
+        assertTrue("expected an ExportException, got $failure", failure is SubscriptionsExport.ExportException)
+        assertEquals(
+            "the old account's channels were not published for the new one",
+            emptyList<String>(),
+            subscriptions.channels.value.map { it.title },
+        )
+    }
+
+    /** A subscribe write that only settles once the test opens the gate. */
+    private class GatedYouTubeActions(
+        private val gate: CompletableDeferred<ActionResult>,
+    ) : YouTubeActions {
+        override suspend fun setSubscribed(channelId: String, subscribed: Boolean): ActionResult = gate.await()
+
+        override suspend fun rating(videoId: String): VideoRating? = null
+
+        override suspend fun setPlaylistSaved(playlistId: String, saved: Boolean): ActionResult = ActionResult.Success
+
+        override suspend fun setRating(videoId: String, rating: VideoRating): ActionResult = ActionResult.Success
+
+        override suspend fun setSavedToWatchLater(videoId: String, saved: Boolean): ActionResult = ActionResult.Success
+
+        override suspend fun postComment(videoId: String, text: String): ActionResult = ActionResult.Success
+    }
+
+    @Test
+    fun `a failed subscribe does not clobber a list a refresh published while the write was in flight`() = runTest {
+        var nowMs = CLOCK_START_MS
+        val writeGate = CompletableDeferred<ActionResult>()
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = SequencedYouTubeSubscriptions(listOf(CHANNEL), openGate, listOf(CHANNEL, THIRD_CHANNEL)),
+            actions = GatedYouTubeActions(writeGate),
+            now = { nowMs },
+        )
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        runCurrent()
+        assertEquals(
+            listOf(CHANNEL.title, OTHER_CHANNEL.title),
+            account.channels.value.map { it.title },
+        )
+
+        // Past the freshness window, so this refresh really does refetch — and what it
+        // publishes while the write is still in flight is YouTube's current truth.
+        nowMs += PAST_FRESHNESS_MS
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(
+            listOf(CHANNEL.title, THIRD_CHANNEL.title),
+            account.channels.value.map { it.title },
+        )
+
+        writeGate.complete(ActionResult.Failure("write failed"))
+        assertFalse(write.await())
+        assertEquals(
+            "the revert undoes the failed edit only; the refreshed list survives it",
+            listOf(CHANNEL.title, THIRD_CHANNEL.title),
+            account.channels.value.map { it.title },
+        )
+    }
+
     @Test
     fun `a fresh export request is offered once and consumed once`() {
         var offers = 0
@@ -169,9 +294,18 @@ class SubscriptionsExportTest {
         assertEquals("the arrival verdict is only asked of export requests", 0, arrivals)
     }
 
+    /** The [MediaSource.VideoChannel] a [SubscribedChannel] lands in the account list as. */
+    private fun SubscribedChannel.asSource() = MediaSource.VideoChannel(
+        id = SourceId(channelUrl.value),
+        title = title,
+        channelUrl = channelUrl,
+        artworkUrl = avatarUrl,
+    )
+
     private fun TestScope.accountSubscriptions(
         signedIn: Boolean,
         subscriptions: YouTubeSubscriptions,
+        actions: YouTubeActions = FakeYouTubeActions(),
         now: () -> Long = System::currentTimeMillis,
     ): AccountSubscriptions {
         val account = YouTubeAccount(
@@ -181,7 +315,7 @@ class SubscriptionsExportTest {
         )
         return AccountSubscriptions(
             subscriptions,
-            FakeYouTubeActions(),
+            actions,
             account,
             CoroutineScope(StandardTestDispatcher(testScheduler)),
             now,
@@ -208,6 +342,13 @@ class SubscriptionsExportTest {
             channelId = "UCbbbbbbbbbbbbbbbbbbbbbb",
             title = "Another Channel",
             channelUrl = requireNotNull(SubscribedChannel.channelUrlFor("UCbbbbbbbbbbbbbbbbbbbbbb")),
+            avatarUrl = null,
+        )
+
+        val THIRD_CHANNEL = SubscribedChannel(
+            channelId = "UCcccccccccccccccccccccc",
+            title = "Third Channel",
+            channelUrl = requireNotNull(SubscribedChannel.channelUrlFor("UCcccccccccccccccccccccc")),
             avatarUrl = null,
         )
     }

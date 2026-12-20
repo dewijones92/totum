@@ -25,6 +25,7 @@ enum class OperationKind(val toastsResult: Boolean = true) {
     PREPARE_TORRENT,
     DOWNLOAD_BATCH,
     TASK(toastsResult = false),
+    SUBSCRIPTIONS_EXPORT,
     ASK,
     HOME_DOWNLOAD,
     HOME_UPLOAD,
@@ -168,9 +169,14 @@ suspend fun Operations?.tracking(
 ): OperationEnd = this?.track(key, kind, subject) { block(it) } ?: block(null)
 
 @Suppress("TooGenericExceptionCaught")
-suspend fun <T> Operations?.showing(key: String, label: String, block: suspend () -> T): T {
+suspend fun <T> Operations?.showing(
+    key: String,
+    label: String,
+    kind: OperationKind = OperationKind.TASK,
+    block: suspend () -> T,
+): T {
     var answer: Result<T>? = null
-    tracking(key, OperationKind.TASK, label) {
+    tracking(key, kind, label) {
         try {
             answer = Result.success(block())
             OperationEnd.Done(1)

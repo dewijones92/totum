@@ -10,6 +10,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.importexport.SubscriptionsJsonExporter
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
+import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.flow.first
@@ -81,9 +83,13 @@ object SubscriptionsExport {
      * hold this for up to [CHANNEL_LOAD_WAIT_MS] on a cold, large account, and an
      * async operation the user started shows itself in the progress strip — what
      * it is, and Cancel — rather than leaving a silent gap before the share sheet.
+     * It runs as [OperationKind.SUBSCRIPTIONS_EXPORT], whose end the result toast
+     * reports (unlike a plain TASK): a build that fails must not be silent, and
+     * neither must one the user cancels from the strip — the share sheet simply
+     * never appearing is not a result.
      */
     suspend fun buildJson(container: AppContainer): String =
-        container.operations.showing(OPERATION_KEY, OPERATION_SUBJECT) {
+        container.operations.showing(OPERATION_KEY, OPERATION_SUBJECT, OperationKind.SUBSCRIPTIONS_EXPORT) {
             val podcasts = container.podcastRepository.observeSubscriptions().first()
             val channels = awaitChannels(container.accountSubscriptions)
             Diag.log("subs", "subscriptions export built: podcasts=${podcasts.size} channels=${channels.size}")
@@ -95,33 +101,63 @@ object SubscriptionsExport {
      * [AccountSubscriptions]), so an export taken before a load lands would
      * silently miss channels. Ask for a load and give THAT load — the one
      * [AccountSubscriptions.refresh] started or joined — a bounded chance to
-     * finish, then take whatever the list holds. Waiting on the load itself,
-     * rather than on the "loaded once" flag, matters twice over: a first load
-     * that fails settles the wait instead of burning the whole bound, and a
-     * refresh running over an already-loaded list is waited out instead of the
-     * export quietly handing over the previous list. Signed out, the load
-     * settles at once on an empty list — which is the truth, arrived at by
+     * finish. Waiting on the load itself, rather than on the "loaded once" flag,
+     * matters twice over: a first load that fails settles the wait instead of
+     * burning the whole bound, and a refresh running over an already-loaded list
+     * is waited out instead of the export quietly handing over the previous list.
+     *
+     * What comes back must be a list the export can stand over, because the
+     * document leaves the device with whoever the user shares it with. So a load
+     * that FAILED, or one still running when the bound runs out, fails the whole
+     * export ([ExportException]) rather than completing it around a missing or
+     * half-arrived list — the user hears why, and a retry once the list has
+     * landed succeeds. The same goes for a list that turns out to belong to a
+     * different sign-in session than the one now holding the account, or one
+     * that has never landed at all. Signed out is none of those: the load
+     * settles at once on an empty list, which is the truth, arrived at by
      * waiting rather than by racing. Cancelling the wait (from the progress
      * strip) leaves the load itself running; it is the account's, not ours.
      */
-    internal suspend fun awaitChannels(account: AccountSubscriptions): List<MediaSource.VideoChannel> {
+    internal suspend fun awaitChannels(
+        account: AccountSubscriptions,
+        waitMs: Long = CHANNEL_LOAD_WAIT_MS,
+    ): List<MediaSource.VideoChannel> {
         val load = account.refresh()
         if (load == null) {
             Diag.log("subs", "export: the channel list is fresh — no load to wait for")
         } else {
-            val finished = withTimeoutOrNull(CHANNEL_LOAD_WAIT_MS) { load.join() } != null
-            Diag.log(
-                "subs",
-                if (finished) {
-                    "export: the channel load the export asked for has finished"
-                } else {
-                    "export: the channel load did not finish inside ${CHANNEL_LOAD_WAIT_MS}ms — " +
-                        "going with what the list holds"
-                },
+            when (val outcome = withTimeoutOrNull(waitMs) { load.await() }) {
+                null -> throw ExportException(
+                    "the channel list did not finish loading inside ${waitMs}ms — " +
+                        "the export was not made; try again in a moment",
+                )
+                is SubscriptionsResult.Failure -> throw ExportException(
+                    "the channel list could not be loaded (${outcome.detail}) — the export was not made",
+                )
+                SubscriptionsResult.SignedOut ->
+                    Diag.log("subs", "export: the channel load found no live session — no channels to export")
+                is SubscriptionsResult.Success ->
+                    Diag.log("subs", "export: the channel load the export asked for has finished")
+            }
+        }
+        val session = account.currentSessionStamp()
+        when {
+            session == null && account.channels.value.isNotEmpty() -> throw ExportException(
+                "the account signed out while the export was being prepared — the export was not made; try again",
+            )
+            session != null && !account.loaded.value -> throw ExportException(
+                "the channel list has not loaded — the export was not made; try again in a moment",
+            )
+            session != null && account.channelsSession != session -> throw ExportException(
+                "the signed-in account changed while the export was being prepared — " +
+                    "the export was not made; try again",
             )
         }
         return account.channels.value
     }
+
+    /** The export was refused rather than built; the message is the user-facing reason. */
+    internal class ExportException(message: String) : Exception(message)
 
     fun share(activity: Activity, json: String) {
         val send = Intent(Intent.ACTION_SEND)
@@ -140,10 +176,10 @@ object SubscriptionsExport {
 }
 
 /**
- * How long an export waits for the account's channel list before going with
- * what it has. A cold fetch of a large subscription list is the slow case this
- * covers (a ~1,600-channel list has been seen taking ~20s); once loaded, the
- * wait returns at once.
+ * How long an export waits for the account's channel list before failing
+ * rather than exporting without it. A cold fetch of a large subscription list
+ * is the slow case this covers (a ~1,600-channel list has been seen taking
+ * ~20s); once loaded, the wait returns at once.
  */
 private const val CHANNEL_LOAD_WAIT_MS = 30_000L
 

@@ -37,8 +37,37 @@ load that request started or joined to land
 silently miss channels, and one taken during a refresh over an
 already-loaded list would quietly hand over the previous list. Signed
 out, the load settles at once and the channels are simply empty.
+
+The wait's outcome is part of the contract, because the document leaves
+the device with whoever it is shared with: a load that fails, one still
+running when the bound runs out, a list that has never landed, or one
+that belongs to a different sign-in session than the account now holding
+the slot **fails the export** with the reason, rather than completing it
+around a missing or doubtful list — a retry once the list has landed
+succeeds. The list is bound to its session at the source, too:
+`AccountSubscriptions` only publishes a load for the session that asked
+for it (a load that finishes after an account change is dropped, and the
+list carries its session's stamp for the export to compare), and
+`YouTubeAccount.accessToken` only persists a refresh outcome while the
+slot still holds the session it was fetched for, so a late answer can
+neither resurrect a replaced account nor clear its successor.
+
 Building the document is tracked through the Operations seam, so the
-wait shows in the progress strip with Cancel while it runs.
+wait shows in the progress strip with Cancel while it runs. It runs as
+its own operation kind (`SUBSCRIPTIONS_EXPORT`), whose end the result
+toast reports — a failed or cancelled build is never silent, which a
+plain TASK (no result toast) would have left it. There is no
+notification path in the Operations seam — ADR 0082 records "a result
+toast only shows while the app is open; the log always has it" as the
+seam's accepted consequence — and the build is bounded (the 30s wait
+plus a short in-memory build), so none was invented for this one
+operation; a user who backgrounds the app mid-build gets the share
+sheet when they return, or the failure toast.
+
+An external request is also refused while kid mode is on: the share
+chooser must not be put over a handset kid mode is confining to video.
+MainActivity checks the lock before starting the build and again before
+offering the chooser, since the lock can engage during the wait.
 
 The OPML export is for other podcast apps; this one is for tools that want
 to query the list, so entries carry stable identities rather than display
@@ -63,9 +92,16 @@ never titles or URLs.
 UC id, ordering by type then title, the empty document) and
 `SubscriptionsExportTest` (the export waits for a delayed account load;
 signed out it goes ahead with no channels; a re-export waits for the
-refresh it started rather than handing over the previous list; the intake
+refresh it started rather than handing over the previous list; a failed
+load, and one that never lands, fail the export rather than completing
+it; an account switch during the load keeps the old account's channels
+out of the export; a failed subscribe write does not clobber a list a
+refresh published while the write was in flight; the intake
 verdicts — a fresh request is offered once and consumed once, a replayed
 one is taken but never offered, an unrelated intent is left alone).
+`YouTubeAccountTest` covers the session stamp and the refresh slot
+guard: an outcome that lands after the session changed is neither
+persisted nor cleared over its successor.
 
 Not covered: the intents end to end on a device — owed: open
 `totum://subscriptions` from a browser and fire the export action from

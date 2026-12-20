@@ -11,7 +11,8 @@ import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.YouTubeSubscriptions
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,8 +46,22 @@ class AccountSubscriptions(
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
-    private var loading: Job? = null
+    /**
+     * The [YouTubeAccount.sessionStamp] of the session the current channel list
+     * belongs to; null while the list is empty or has never landed. A list and
+     * the account that produced it can drift apart across a sign-out/sign-in
+     * (a load started under one account can finish after another has taken
+     * over), so a consumer handing the list to someone else — the subscriptions
+     * export — compares this against the account's current stamp first.
+     */
+    var channelsSession: String? = null
+        private set
+
+    private var loading: Deferred<SubscriptionsResult>? = null
     private var loadedAtMs = 0L
+
+    /** The stamp of the session currently holding the account slot; see [channelsSession]. */
+    suspend fun currentSessionStamp(): String? = account.sessionStamp()
 
     /**
      * Reloads the live subscription list (on launch, on sign-in/out). Never blocks.
@@ -62,11 +77,14 @@ class AccountSubscriptions(
      *
      * Returns the load a caller can wait on: the one already running, or the one just started.
      * Null when the list is fresh enough that no load was started — there is nothing to wait for.
-     * A caller that needs the list a refresh asked for (the subscriptions export) joins this job,
+     * A caller that needs the list a refresh asked for (the subscriptions export) joins this load,
      * because [loaded] alone cannot say it: a list loaded earlier stays "loaded" while a refresh
-     * over it is still running, so waiting on the flag would hand over the previous list.
+     * over it is still running, so waiting on the flag would hand over the previous list. The load
+     * is a [Deferred] so that caller can also hear HOW the load ended — a load that failed is not
+     * the same answer as a list that landed, and silently exporting around a failure is how an
+     * export comes to be missing every channel while reporting success.
      */
-    fun refresh(force: Boolean = false): Job? {
+    fun refresh(force: Boolean = false): Deferred<SubscriptionsResult>? {
         val running = loading
         if (running?.isActive == true) {
             Diag.log("subs", "refresh already running — joining it instead of fetching again")
@@ -77,7 +95,7 @@ class AccountSubscriptions(
             Diag.log("subs", "list is ${age}ms old, inside the ${FRESH_FOR_MS}ms window — not refetching")
             return null
         }
-        val started = scope.launch { reload() }
+        val started = scope.async { reload() }
         loading = started
         return started
     }
@@ -104,37 +122,55 @@ class AccountSubscriptions(
         }
     }
 
-    private suspend fun reload() {
+    private suspend fun reload(): SubscriptionsResult {
         val signed = account.isSignedIn()
         _signedIn.value = signed
         if (!signed) {
             signedOut()
-            return
+            return SubscriptionsResult.SignedOut
         }
-        when (val result = subscriptions.list()) {
+        val sessionAtStart = account.sessionStamp()
+        return when (val result = subscriptions.list()) {
             is SubscriptionsResult.Success -> {
-                _channels.value = result.channels.map { it.toSource() }
-                _loaded.value = true
-                Diag.log(
-                    "subs",
-                    "account channels=${result.channels.size} " +
-                        "withAvatar=${result.channels.count { it.avatarUrl != null }}",
-                )
-                // Stamped only on success, so a transient failure does not buy silence for a
-                // minute — the next caller should be allowed to try again straight away.
-                loadedAtMs = now()
+                // The fetch can take seconds, and the account can change underneath it —
+                // a sign-out, or a different account signing in. Publishing then would put
+                // the previous account's channels forward as the current one's, and the
+                // subscriptions export would hand them to whoever the user shares with.
+                // A list is only published by the session that asked for it.
+                if (account.sessionStamp() == sessionAtStart) {
+                    _channels.value = result.channels.map { it.toSource() }
+                    _loaded.value = true
+                    channelsSession = sessionAtStart
+                    Diag.log(
+                        "subs",
+                        "account channels=${result.channels.size} " +
+                            "withAvatar=${result.channels.count { it.avatarUrl != null }}",
+                    )
+                    // Stamped only on success, so a transient failure does not buy silence for a
+                    // minute — the next caller should be allowed to try again straight away.
+                    loadedAtMs = now()
+                } else {
+                    Diag.log(
+                        "subs",
+                        "the account changed while the channel list was loading — " +
+                            "dropping the list that came back instead of publishing it",
+                    )
+                }
+                result
             }
             SubscriptionsResult.SignedOut -> {
                 _signedIn.value = false
                 signedOut()
+                result
             }
-            is SubscriptionsResult.Failure -> Unit // transient — keep what we have
+            is SubscriptionsResult.Failure -> result // transient — keep what we have
         }
     }
 
     private fun signedOut() {
         _channels.value = emptyList()
         _loaded.value = false
+        channelsSession = null
     }
 
     fun isSubscribed(id: SourceId): Boolean = _channels.value.any { it.id == id }
@@ -145,16 +181,33 @@ class AccountSubscriptions(
      * `/channel/<id>` can't be mirrored to the account, so it only updates the
      * in-memory list. Returns whether the write actually persisted to the account
      * (false on a revert or when there was no channel id to write).
+     *
+     * The revert undoes only this edit, against the list as it stands when the
+     * write settles — never a snapshot taken before it. A refresh can publish a
+     * newer list while the write is in flight; restoring the pre-edit snapshot
+     * would clobber that list while leaving its freshness stamp in place, so
+     * the restored (older) list would go on being treated as current. Against
+     * the current list the undo is exact either way: a refresh that landed
+     * meanwhile already carries YouTube's truth about this channel, and the
+     * guarded add/remove below leaves that truth alone.
      */
     suspend fun setSubscribed(source: MediaSource.VideoChannel, subscribed: Boolean): Boolean {
-        val before = _channels.value
         _channels.update { list ->
             val without = list.filterNot { it.id == source.id }
             if (subscribed) without + source else without
         }
         val channelId = source.channelId() ?: return false
         val ok = actions.setSubscribed(channelId, subscribed) is ActionResult.Success
-        if (!ok) _channels.value = before // revert on failure
+        if (!ok) {
+            _channels.update { list ->
+                val without = list.filterNot { it.id == source.id }
+                when {
+                    subscribed -> without
+                    list.any { it.id == source.id } -> list
+                    else -> without + source
+                }
+            }
+        }
         return ok
     }
 
