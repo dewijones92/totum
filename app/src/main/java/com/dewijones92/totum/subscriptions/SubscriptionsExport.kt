@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
 import com.dewijones92.totum.R
+import com.dewijones92.totum.ShareArrival
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.importexport.SubscriptionsJsonExporter
 import com.dewijones92.totum.di.AppContainer
@@ -27,6 +28,35 @@ object SubscriptionsExport {
     fun isRequest(intent: Intent): Boolean =
         intent.action == ACTION_EXPORT_SUBSCRIPTIONS ||
             (intent.data?.scheme == "totum" && intent.data?.host == "subscriptions")
+
+    /**
+     * Answers an export request from MainActivity's not-a-link chain: like the
+     * search link it is not something to play, so it is consumed there rather
+     * than falling through to the share pipeline. [arrival] is the activity's
+     * replay verdict; a replayed request is consumed without exporting again.
+     * [offer] builds the JSON and offers it through the share sheet — the
+     * activity's part, since building needs its scope and sharing its window.
+     * Returns true when the intent was an export request, replayed or not.
+     */
+    internal fun handle(
+        intent: Intent,
+        via: String,
+        arrival: () -> ShareArrival,
+        offer: () -> Unit,
+        onConsumed: () -> Unit,
+    ): Boolean {
+        if (!isRequest(intent)) return false
+        val verdict = arrival()
+        if (verdict != ShareArrival.FRESH) {
+            Diag.log("subs", "ignored a replayed subscriptions export request [${verdict.why}; via=$via]")
+            return true
+        }
+        Diag.log("subs", "subscriptions export requested via $via")
+        offer()
+        // Consumed, so a process restart cannot offer the same export again.
+        onConsumed()
+        return true
+    }
 
     suspend fun buildJson(container: AppContainer): String {
         val podcasts = container.podcastRepository.observeSubscriptions().first()

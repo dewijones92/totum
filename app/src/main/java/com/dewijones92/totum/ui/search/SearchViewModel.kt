@@ -231,24 +231,34 @@ class SearchViewModel(
 
     private data class PlayAttempt(val resolving: String? = null, val failed: Boolean = false)
 
-    /** The current query text; every keystroke and explicit submit sets it. */
-    private val typed = MutableStateFlow("")
+    /**
+     * The current query text, with the number of times it has been explicitly
+     * submitted alongside it. Typing replaces the text and keeps the count; a
+     * submit keeps or replaces the text and raises the count — so the stream
+     * below can tell "the same text, submitted again" (run it again, e.g. an
+     * external request repeating a query, or a retry of a failed search) from
+     * "the same text, still being typed" (leave the running search alone).
+     */
+    private data class QueryText(val text: String, val submissions: Int)
 
-    val lastQuery: String get() = typed.value
+    private val typed = MutableStateFlow(QueryText("", 0))
+
+    val lastQuery: String get() = typed.value.text
 
     /**
      * The one search stream driving search-as-you-type: typing is debounced,
-     * [distinctUntilChanged] avoids re-running an unchanged query, and
-     * [transformLatest] cancels any in-flight search when the query changes.
+     * [distinctUntilChanged] avoids re-running an unchanged, unsubmitted query,
+     * and [transformLatest] cancels any in-flight search when the query changes.
      * Below [MIN_QUERY_LENGTH] the results reset to Idle rather than hammering
      * the backends on a single keystroke.
      */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private val searched: Flow<Results> = typed
         .debounce(DEBOUNCE_MILLIS)
-        .map { it.trim() }
+        .map { QueryText(it.text.trim(), it.submissions) }
         .distinctUntilChanged()
-        .transformLatest { raw ->
+        .transformLatest { input ->
+            val raw = input.text
             if (raw.length < MIN_QUERY_LENGTH) {
                 activeQuery = null
                 loaded = null
@@ -300,12 +310,12 @@ class SearchViewModel(
 
     /** Called on every keystroke; the debounce lives in the results flow. */
     fun onQueryChange(rawQuery: String) {
-        typed.value = rawQuery
+        typed.value = QueryText(rawQuery, typed.value.submissions)
     }
 
     /** Explicit submit (search button / IME action / history tap); records to history. */
     fun search(rawQuery: String) {
-        typed.value = rawQuery
+        typed.value = QueryText(rawQuery, typed.value.submissions + 1)
         val trimmed = rawQuery.trim()
         if (trimmed.length >= MIN_QUERY_LENGTH) {
             viewModelScope.launch { history.record(trimmed) }
@@ -459,7 +469,10 @@ class SearchViewModel(
     private val music: Boolean get() = scope == SearchScope.MUSIC
 
     private fun startingSections(query: SearchQuery): Results.Loaded {
-        Diag.log("search", "\"${query.value}\" scope=$scope")
+        // The query's length, never its text: a query is what the user asked for,
+        // and the diagnostics trail is shareable (SearchRequests promises the
+        // same for queries that arrive from outside the app).
+        Diag.log("search", "search (${query.value.length} chars) scope=$scope")
         fun <T> only(wanted: Boolean): SearchSection<T> = if (wanted) SearchSection.Searching else SearchSection.Absent
         return Results.Loaded(
             podcasts = only(everything),
@@ -827,7 +840,7 @@ private class SearchRun(
             val took = System.currentTimeMillis() - startedAt
             // Per section and with its own timing, because "search was slow" could never say WHICH
             // source was slow — the one question that mattered, and the reason this exists at all.
-            Diag.log("search", "\"${query.value}\" $name after ${took}ms -> ${result.describe()}")
+            Diag.log("search", "search (${query.value.length} chars) $name after ${took}ms -> ${result.describe()}")
             state.update { into(it, result) }
         }
         var answered = false

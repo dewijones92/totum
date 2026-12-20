@@ -723,6 +723,8 @@ REAL_APP_TEST_EXEMPT = {
         "opens MainActivity but plays on a fresh controller over an in-memory store",
     "app/src/androidTest/java/com/dewijones92/totum/ui/RotationOpensTheVideoFromTheShellTest.kt":
         "launches MainActivity and replaces its content with a FakeAppContainer",
+    "app/src/androidTest/java/com/dewijones92/totum/ui/ExternalSearchTakesTheStageTest.kt":
+        "launches MainActivity and replaces its content with a FakeAppContainer",
 }
 
 

@@ -83,7 +83,7 @@ private class OneSearch(
     private suspend fun answerOf(source: NamedSearch): TorrentSearchResult =
         runCatching { source.ask(query) }.getOrElse { e ->
             if (e is CancellationException) throw e
-            Diag.warn("torrent", "search \"$query\" (${source.name}) failed unexpectedly", e)
+            Diag.warn("torrent", "search (${query.length} characters) (${source.name}) failed unexpectedly", e)
             TorrentSearchResult.Failure(e.message ?: e.javaClass.simpleName)
         }
 
@@ -101,14 +101,14 @@ private class OneSearch(
         val found = answers.values.sumOf { (it.first as? TorrentSearchResult.Success)?.results?.size ?: 0 }
         val kept = (combined(known, answers) as? TorrentSearchResult.Success)?.results?.size ?: found
         val merged = if (found > kept) "; ${found - kept} found by two sources listed once" else ""
-        Diag.log("torrent", "search \"$query\" per indexer: $each$tail$merged")
+        Diag.log("torrent", "search (${query.length} characters) per indexer: $each$tail$merged")
     }
 
     private fun logTotal(result: TorrentSearchResult) {
         if (result !is TorrentSearchResult.Success) return
         Diag.log(
             "torrent",
-            "search \"$query\" -> ${result.results.size} result(s) in " +
+            "search (${query.length} characters) -> ${result.results.size} result(s) in " +
                 "${started.elapsedNow().inWholeMilliseconds}ms " +
                 "[top seeders=${result.results.maxOfOrNull { it.seeders } ?: "-"}]",
         )

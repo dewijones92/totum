@@ -103,7 +103,7 @@ class MainActivity : FragmentActivity() {
         if (!restored) handleOpenPlayer(intent, via = "onCreate")
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
-        if (!restored) SearchRequests.handle(intent, via = "onCreate")
+        if (!restored) SearchRequests.handle(intent, via = "onCreate", arrival = { intent.arrival(restored) })
         if (!restored) TreatRequests.handle(intent, this, container.treat, via = "onCreate")
         handleShareIntent(intent, via = "onCreate", restored = restored)
     }
@@ -118,7 +118,7 @@ class MainActivity : FragmentActivity() {
         handleOpenPlayer(intent, via = "onNewIntent")
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
-        SearchRequests.handle(intent, via = "onNewIntent")
+        SearchRequests.handle(intent, via = "onNewIntent", arrival = { intent.arrival(restored = false) })
         TreatRequests.handle(intent, this, container.treat, via = "onNewIntent")
         handleShareIntent(intent, via = "onNewIntent", restored = false)
     }
@@ -161,46 +161,6 @@ class MainActivity : FragmentActivity() {
         return true
     }
 
-    /**
-     * A `totum://search?q=…` link: an external search request, not something to play.
-     * Checked with the other not-a-link handlers because the share path below would
-     * otherwise read the URL as a video link and report it unplayable.
-     */
-    private fun handleSearchIntent(intent: Intent, via: String, restored: Boolean): Boolean {
-        val query = SearchRequests.deepLinkQuery(intent) ?: return false
-        val arrival = intent.arrival(restored)
-        if (arrival != ShareArrival.FRESH) {
-            Diag.log("search", "ignored a replayed search link [${arrival.why}; via=$via]")
-            return true
-        }
-        SearchRequests.request(query, via = "deep link via $via")
-        // Consumed, so a process restart cannot run the same search again.
-        setIntent(Intent())
-        return true
-    }
-
-    /**
-     * A `totum://subscriptions` link (or the EXPORT_SUBSCRIPTIONS action): build the
-     * subscription list as JSON and offer it through the share sheet. Like the search
-     * link it is not something to play, so it is consumed here rather than falling
-     * through to the share pipeline.
-     */
-    private fun handleSubscriptionsIntent(intent: Intent, via: String, restored: Boolean): Boolean {
-        if (!SubscriptionsExport.isRequest(intent)) return false
-        val arrival = intent.arrival(restored)
-        if (arrival != ShareArrival.FRESH) {
-            Diag.log("subs", "ignored a replayed subscriptions export request [${arrival.why}; via=$via]")
-            return true
-        }
-        Diag.log("subs", "subscriptions export requested via $via")
-        container.applicationScope.launch {
-            SubscriptionsExport.share(this@MainActivity, SubscriptionsExport.buildJson(container))
-        }
-        // Consumed, so a process restart cannot offer the same export again.
-        setIntent(Intent())
-        return true
-    }
-
     private fun handlePinIntent(intent: Intent, via: String, restored: Boolean): Boolean {
         val key = HomeScreenShortcuts.keyFrom(intent.data) ?: return false
         val arrival = intent.arrival(restored)
@@ -234,8 +194,20 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
-        handleAuthIntent(intent) || handleSearchIntent(intent, via, restored) ||
-            handleSubscriptionsIntent(intent, via, restored) ||
+        handleAuthIntent(intent) ||
+            SearchRequests.handleDeepLink(intent, via, arrival = { intent.arrival(restored) }) {
+                setIntent(Intent())
+            } ||
+            SubscriptionsExport.handle(
+                intent,
+                via,
+                arrival = { intent.arrival(restored) },
+                offer = {
+                    container.applicationScope.launch {
+                        SubscriptionsExport.share(this@MainActivity, SubscriptionsExport.buildJson(container))
+                    }
+                },
+            ) { setIntent(Intent()) } ||
             handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {

@@ -24,20 +24,20 @@ public class BbcSearchSource(private val fetcher: HttpTextFetcher) : SearchSourc
         val body = when (val fetched = fetcher.fetch(BbcProgrammes.searchUrl(query.value, limit))) {
             is FetchResult.Success -> fetched.body
             is FetchResult.Failure -> {
-                Diag.warn("bbc", "BBC iPlayer search for \"${query.value}\" failed: ${fetched.detail}")
+                Diag.warn("bbc", "BBC iPlayer search (${query.value.length} characters) failed: ${fetched.detail}")
                 return SearchOutcome.Failure(fetched.detail)
             }
         }
         val results = runCatching {
             ((json.parseToJsonElement(body) as JsonObject)["new_search"] as JsonObject)["results"] as JsonArray
         }.getOrElse {
-            Diag.warn("bbc", "BBC iPlayer search for \"${query.value}\" answered something unreadable: ${it.message}")
+            Diag.warn("bbc", "BBC iPlayer search (${query.value.length} characters) answered unreadable: ${it.message}")
             return SearchOutcome.Failure("BBC iPlayer answered something unreadable")
         }
         val programmes = results.mapNotNull { (it as? JsonObject)?.toProgramme() }.distinctBy { it.feedUrl }
         Diag.log(
             "bbc",
-            "BBC iPlayer \"${query.value}\" -> ${programmes.size} programme(s) of ${results.size} result(s); " +
+            "BBC iPlayer (${query.value.length} characters) -> ${programmes.size} programme(s) of ${results.size}; " +
                 "episodes and clips left out: ${results.size - programmes.size}",
         )
         return SearchOutcome.Success(Page.last(programmes))

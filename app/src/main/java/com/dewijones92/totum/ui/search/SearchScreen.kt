@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,14 +90,14 @@ fun SearchScreen(
     onBack: (() -> Unit)? = null,
     title: String = stringResource(R.string.destination_search),
     idle: (@Composable () -> Unit)? = null,
-    initialQuery: String? = null,
+    initialRequest: SearchRequests.Request? = null,
+    onRequestApplied: (Long) -> Unit = {},
 ) {
     val viewModel: SearchViewModel = viewModel(
         key = "search-${scope.name}",
         factory = SearchViewModel.factory(container, scope),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val resources = LocalResources.current
     val actions = rememberMediaItemActions(container)
     val forgetHistory = rememberForgetRecent(viewModel::removeHistory, viewModel::restoreHistory)
     val clearHistory = rememberClearRecent(viewModel::clearHistory, viewModel::restoreHistory)
@@ -107,72 +108,124 @@ fun SearchScreen(
     }
     var browsingSeries by rememberSaveable { mutableStateOf<String?>(null) }
     val progressOf = rememberTorrentProgress(viewModel)
-    // A search asked for from outside the app (the totum://search deep link or an
-    // ACTION_SEARCH intent) lands here: run it exactly as if it had been typed and
-    // submitted, so the results — and the history entry — are the in-app ones.
-    LaunchedEffect(initialQuery) {
-        val query = initialQuery?.trim().orEmpty()
-        if (query.isNotEmpty() && query != viewModel.lastQuery) viewModel.search(query)
-    }
-    ListThenDetail(
-        browsingSeries,
-        listKey = "search results over a series",
-        onBack = { browsingSeries = null },
-        list = {
-            ListThenDetail(browsingChannel, listKey = "search results", onBack = { browsingChannel = null }, list = {
-                TorrentMenuSheet(viewModel, container)
-                CompositionLocalProvider(
-                    LocalTorrentProgress provides progressOf,
-                    LocalTorrentExtras provides rememberTorrentExtras(viewModel),
-                    LocalTorrentMenu provides viewModel::openTorrentMenu,
-                ) {
-                    SearchContent(
-                        state = state,
-                        onSearch = viewModel::search,
-                        onQueryChange = viewModel::onQueryChange,
-                        onSubscribe = viewModel::subscribe,
-                        onPlayVideo = viewModel::playVideo,
-                        onPlaySong = viewModel::playSong,
-                        onPlayTorrent = viewModel::playTorrent,
-                        onDownloadTorrent = viewModel::downloadTorrent,
-                        onPlayYours = viewModel::playYours,
-                        onOpenSeries = { series ->
-                            Diag.log("search", "dewidebug yours: open series \"${series.title}\" (${series.id})")
-                            browsingSeries = series.id
-                        },
-                        onPlayBook = { book ->
-                            viewModel.playBook(
-                                book,
-                                resources.getString(R.string.book_opening_strip, book.title)
-                            )
-                        },
-                        onRemoveHistory = forgetHistory,
-                        onClearHistory = clearHistory,
-                        actions = actions,
-                        more = SearchMore(videos = viewModel::loadMoreVideos, music = viewModel::moreMusic),
-                        onGoToChannel = { item ->
-                            actions.goToSource(item) { source ->
-                                (source as? MediaSource.VideoChannel)?.let { browsingChannel = it }
-                            }
-                        },
-                        modifier = modifier,
-                        header = SearchHeader(
-                            title,
-                            onBack,
-                            viewModel.lastQuery,
-                            hint = stringResource(
-                                if (scope == SearchScope.MUSIC) R.string.music_search_hint else R.string.search_hint
-                            ),
-                        ),
-                        idle = idle,
-                    )
-                }
-            }) { channel ->
-                ChannelFromSearch(container, channel, onBack = { browsingChannel = null }, modifier)
-            }
+    var appliedRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
+    ApplyExternalSearchRequest(
+        request = initialRequest,
+        viewModel = viewModel,
+        appliedRequestId = appliedRequestId,
+        onApplied = { id ->
+            appliedRequestId = id
+            onRequestApplied(id)
         },
-    ) { seriesId ->
-        JellyfinScreen(container, onBack = { browsingSeries = null }, modifier = modifier, openAt = seriesId)
+    ) {
+        browsingChannel = null
+        browsingSeries = null
+    }
+    // Keyed on the applied request: the content below initialises its visible
+    // query from the view model once, so a new external request recreates it
+    // and the field shows the query that was actually searched for.
+    key(appliedRequestId) {
+        ListThenDetail(
+            browsingSeries,
+            listKey = "search results over a series",
+            onBack = { browsingSeries = null },
+            list = {
+                ChannelSearchResults(
+                    container = container,
+                    viewModel = viewModel,
+                    state = state,
+                    browsingChannel = browsingChannel,
+                    onChannelBack = { browsingChannel = null },
+                    onChannelChosen = { browsingChannel = it },
+                    onOpenSeries = { series ->
+                        Diag.log("search", "dewidebug yours: open series \"${series.title}\" (${series.id})")
+                        browsingSeries = series.id
+                    },
+                    onRemoveHistory = forgetHistory,
+                    onClearHistory = clearHistory,
+                    actions = actions,
+                    progressOf = progressOf,
+                    header = SearchHeader(
+                        title,
+                        onBack,
+                        viewModel.lastQuery,
+                        hint = stringResource(
+                            if (scope == SearchScope.MUSIC) R.string.music_search_hint else R.string.search_hint
+                        ),
+                    ),
+                    idle = idle,
+                    modifier = modifier,
+                )
+            },
+        ) { seriesId ->
+            JellyfinScreen(container, onBack = { browsingSeries = null }, modifier = modifier, openAt = seriesId)
+        }
+    }
+}
+
+/**
+ * The results list, with a channel page over it: "go to channel" needs
+ * somewhere to land, so the channel page is hosted here exactly as the Videos
+ * tab hosts it. Split out of [SearchScreen] to keep that composable readable.
+ */
+@Composable
+private fun ChannelSearchResults(
+    container: AppContainer,
+    viewModel: SearchViewModel,
+    state: UiState,
+    browsingChannel: MediaSource.VideoChannel?,
+    onChannelBack: () -> Unit,
+    onChannelChosen: (MediaSource.VideoChannel) -> Unit,
+    onOpenSeries: (SearchHit.YoursSeries) -> Unit,
+    onRemoveHistory: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    actions: MediaItemActions,
+    progressOf: (SearchHit.Torrent) -> List<String>,
+    header: SearchHeader,
+    idle: (@Composable () -> Unit)?,
+    modifier: Modifier,
+) {
+    val resources = LocalResources.current
+    ListThenDetail(browsingChannel, listKey = "search results", onBack = onChannelBack, list = {
+        TorrentMenuSheet(viewModel, container)
+        CompositionLocalProvider(
+            LocalTorrentProgress provides progressOf,
+            LocalTorrentExtras provides rememberTorrentExtras(viewModel),
+            LocalTorrentMenu provides viewModel::openTorrentMenu,
+        ) {
+            SearchContent(
+                state = state,
+                onSearch = viewModel::search,
+                onQueryChange = viewModel::onQueryChange,
+                onSubscribe = viewModel::subscribe,
+                onPlayVideo = viewModel::playVideo,
+                onPlaySong = viewModel::playSong,
+                onPlayTorrent = viewModel::playTorrent,
+                onDownloadTorrent = viewModel::downloadTorrent,
+                onPlayYours = viewModel::playYours,
+                onOpenSeries = onOpenSeries,
+                onPlayBook = { book ->
+                    viewModel.playBook(
+                        book,
+                        resources.getString(R.string.book_opening_strip, book.title)
+                    )
+                },
+                onRemoveHistory = onRemoveHistory,
+                onClearHistory = onClearHistory,
+                actions = actions,
+                more = SearchMore(videos = viewModel::loadMoreVideos, music = viewModel::moreMusic),
+                onGoToChannel = { item ->
+                    actions.goToSource(item) { source ->
+                        (source as? MediaSource.VideoChannel)?.let(onChannelChosen)
+                    }
+                },
+                modifier = modifier,
+                header = header,
+                idle = idle,
+            )
+        }
+    }) { channel ->
+        ChannelFromSearch(container, channel, onBack = onChannelBack, modifier)
     }
 }
 
