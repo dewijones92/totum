@@ -10,6 +10,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.importexport.SubscriptionsJsonExporter
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -47,8 +48,22 @@ object SubscriptionsExport {
         arrival: () -> ShareArrival,
         offer: () -> Unit,
         onConsumed: () -> Unit,
+    ): Boolean = handle(isRequest(intent), via, arrival, offer, onConsumed)
+
+    /**
+     * The verdict half of [handle], split from the intent so the tests can drive it:
+     * an [Intent] cannot be built in a JVM unit test, but whether a request is fresh,
+     * replayed or not an export at all decides everything this feature does at intake,
+     * and that decision is plain Kotlin.
+     */
+    internal fun handle(
+        isExportRequest: Boolean,
+        via: String,
+        arrival: () -> ShareArrival,
+        offer: () -> Unit,
+        onConsumed: () -> Unit,
     ): Boolean {
-        if (!isRequest(intent)) return false
+        if (!isExportRequest) return false
         val verdict = arrival()
         if (verdict != ShareArrival.FRESH) {
             Diag.log("subs", "ignored a replayed subscriptions export request [${verdict.why}; via=$via]")
@@ -61,24 +76,50 @@ object SubscriptionsExport {
         return true
     }
 
-    suspend fun buildJson(container: AppContainer): String {
-        val podcasts = container.podcastRepository.observeSubscriptions().first()
-        val channels = awaitChannels(container.accountSubscriptions)
-        Diag.log("subs", "subscriptions export built: podcasts=${podcasts.size} channels=${channels.size}")
-        return SubscriptionsJsonExporter().export(podcasts, channels)
-    }
+    /**
+     * Builds the document through the Operations seam: the channel wait below can
+     * hold this for up to [CHANNEL_LOAD_WAIT_MS] on a cold, large account, and an
+     * async operation the user started shows itself in the progress strip — what
+     * it is, and Cancel — rather than leaving a silent gap before the share sheet.
+     */
+    suspend fun buildJson(container: AppContainer): String =
+        container.operations.showing(OPERATION_KEY, OPERATION_SUBJECT) {
+            val podcasts = container.podcastRepository.observeSubscriptions().first()
+            val channels = awaitChannels(container.accountSubscriptions)
+            Diag.log("subs", "subscriptions export built: podcasts=${podcasts.size} channels=${channels.size}")
+            SubscriptionsJsonExporter().export(podcasts, channels)
+        }
 
     /**
      * The account's channels are read live from YouTube in the background (see
-     * [AccountSubscriptions]), so an export taken before the first load lands
-     * would silently miss every channel. Make sure a load is running and give
-     * it a bounded chance to finish, then take whatever the list holds: signed
-     * out, no load ever completes and the channels are simply empty — which is
-     * the truth, arrived at by waiting rather than by racing.
+     * [AccountSubscriptions]), so an export taken before a load lands would
+     * silently miss channels. Ask for a load and give THAT load — the one
+     * [AccountSubscriptions.refresh] started or joined — a bounded chance to
+     * finish, then take whatever the list holds. Waiting on the load itself,
+     * rather than on the "loaded once" flag, matters twice over: a first load
+     * that fails settles the wait instead of burning the whole bound, and a
+     * refresh running over an already-loaded list is waited out instead of the
+     * export quietly handing over the previous list. Signed out, the load
+     * settles at once on an empty list — which is the truth, arrived at by
+     * waiting rather than by racing. Cancelling the wait (from the progress
+     * strip) leaves the load itself running; it is the account's, not ours.
      */
     internal suspend fun awaitChannels(account: AccountSubscriptions): List<MediaSource.VideoChannel> {
-        account.refresh()
-        withTimeoutOrNull(CHANNEL_LOAD_WAIT_MS) { account.loaded.first { it } }
+        val load = account.refresh()
+        if (load == null) {
+            Diag.log("subs", "export: the channel list is fresh — no load to wait for")
+        } else {
+            val finished = withTimeoutOrNull(CHANNEL_LOAD_WAIT_MS) { load.join() } != null
+            Diag.log(
+                "subs",
+                if (finished) {
+                    "export: the channel load the export asked for has finished"
+                } else {
+                    "export: the channel load did not finish inside ${CHANNEL_LOAD_WAIT_MS}ms — " +
+                        "going with what the list holds"
+                },
+            )
+        }
         return account.channels.value
     }
 
@@ -105,3 +146,7 @@ object SubscriptionsExport {
  * wait returns at once.
  */
 private const val CHANNEL_LOAD_WAIT_MS = 30_000L
+
+/** The export's identity in the progress strip while its document is built. */
+private const val OPERATION_KEY = "subscriptions-export"
+private const val OPERATION_SUBJECT = "📤 Preparing the subscriptions export"

@@ -59,18 +59,27 @@ class AccountSubscriptions(
      *
      * [force] is for sign-in and sign-out, where the answer has genuinely changed and the age of
      * the last one is beside the point.
+     *
+     * Returns the load a caller can wait on: the one already running, or the one just started.
+     * Null when the list is fresh enough that no load was started — there is nothing to wait for.
+     * A caller that needs the list a refresh asked for (the subscriptions export) joins this job,
+     * because [loaded] alone cannot say it: a list loaded earlier stays "loaded" while a refresh
+     * over it is still running, so waiting on the flag would hand over the previous list.
      */
-    fun refresh(force: Boolean = false) {
-        if (loading?.isActive == true) {
+    fun refresh(force: Boolean = false): Job? {
+        val running = loading
+        if (running?.isActive == true) {
             Diag.log("subs", "refresh already running — joining it instead of fetching again")
-            return
+            return running
         }
         val age = now() - loadedAtMs
         if (!force && loadedAtMs != 0L && age < FRESH_FOR_MS) {
             Diag.log("subs", "list is ${age}ms old, inside the ${FRESH_FOR_MS}ms window — not refetching")
-            return
+            return null
         }
-        loading = scope.launch { reload() }
+        val started = scope.launch { reload() }
+        loading = started
+        return started
     }
 
     /**
