@@ -29,12 +29,24 @@ class SearchRequestsTest {
 
         assertEquals(first?.query, second?.query)
         assertNotEquals(first?.id, second?.id)
-        // Ids only ever rise within a process, and start from the current time
-        // rather than from one: the applied id is saved across process death,
-        // so a fresh process must never hand out an id an earlier one used.
+        // Ids only ever rise within a process.
         assertTrue(second!!.id > first!!.id)
-        assertTrue(first.id > 1_000_000L)
         SearchRequests.consumed()
+    }
+
+    @Test
+    fun `ids handed out by another process do not collide with this one's`() {
+        // The restoration case in miniature: the applied id is saved across
+        // process death, so the ids a dead process used must not be handed
+        // out again by its replacement. Each process draws its own salt;
+        // two processes with different salts share no ids at all.
+        val earlierProcess = RequestIds(salt = 111)
+        val thisProcess = RequestIds(salt = 222)
+
+        val earlierIds = (1..3).map { earlierProcess.next() }
+        val thisIds = (1..3).map { thisProcess.next() }
+
+        assertTrue(earlierIds.intersect(thisIds).isEmpty())
     }
 
     @Test

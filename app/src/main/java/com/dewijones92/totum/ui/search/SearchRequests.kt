@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.random.Random
 
 /**
  * A search asked for from outside the app: the `totum://search?q=…` deep link, or an
@@ -22,8 +23,26 @@ import java.util.concurrent.atomic.AtomicLong
  * The query itself is never logged. It is whatever the user asked to look up, and
  * the diagnostics log is shareable; that a search arrived, and how, is logged.
  */
-/** How far the starting time is shifted to make room for a process's own request ids below it. */
-private const val ID_TIME_SHIFT = 10
+/**
+ * Hands out the ids of one process's requests: a random per-process salt over
+ * a rising sequence. The salt is what makes an id collision-resistant across
+ * processes — the id of the request the search screen last applied is saved
+ * across process death, so a fresh process handing out plain sequence numbers
+ * (or numbers seeded from a clock that can move backwards) could repeat one
+ * and have a genuinely new request swallowed as already-applied. Two
+ * processes collide only if they draw the same 32-bit salt.
+ */
+internal class RequestIds(salt: Int = Random.nextInt()) {
+    private val base = (salt.toLong() and SALT_MASK) shl SEQUENCE_BITS
+    private val sequence = AtomicLong()
+
+    fun next(): Long = base or sequence.incrementAndGet()
+
+    private companion object {
+        const val SALT_MASK = 0xFFFF_FFFFL
+        const val SEQUENCE_BITS = 32
+    }
+}
 
 object SearchRequests {
 
@@ -35,15 +54,7 @@ object SearchRequests {
      */
     data class Request(val id: Long, val query: String)
 
-    /*
-     * Ids start from the current time rather than from zero: the id of the
-     * request the search screen last applied is saved across process death,
-     * so a fresh process handing out small ids again could repeat one and
-     * have a genuinely new request swallowed as already-applied. Shifting
-     * the time leaves room for a process's own increments before they reach
-     * the next millisecond's starting point.
-     */
-    private val nextId = AtomicLong(System.currentTimeMillis() shl ID_TIME_SHIFT)
+    private val ids = RequestIds()
     private val pending = MutableStateFlow<Request?>(null)
     val requested: StateFlow<Request?> = pending.asStateFlow()
 
@@ -108,7 +119,7 @@ object SearchRequests {
     fun request(query: String, via: String) {
         val singleLine = query.toSingleLineQuery()
         Diag.log("search", "external search requested via $via (${singleLine.length} chars)")
-        pending.value = Request(id = nextId.incrementAndGet(), query = singleLine)
+        pending.value = Request(id = ids.next(), query = singleLine)
     }
 
     fun consumed() {

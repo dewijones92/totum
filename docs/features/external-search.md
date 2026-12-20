@@ -31,9 +31,11 @@ goes through MainActivity's share pipeline and its replay rules;
   (`String.toSingleLineQuery`, `:core:data`) before it is kept, searched or
   recorded: history is stored newline-separated, so a multi-line query must
   never reach it raw. The history stores enforce the same rule on `record`.
-- **Identity, not text.** A request is applied once, by its id — an id drawn
-  from the current time, so a fresh process never reissues one an earlier
-  process used (the applied id is saved across process death). Asking again
+- **Identity, not text.** A request is applied once, by its id — a random
+  per-process salt over a rising sequence (`RequestIds`), so a fresh process
+  does not reissue an id an earlier process used (the applied id is saved
+  across process death; two processes collide only on drawing the same
+  32-bit salt). Asking again
   for the same words is a new request and runs the search again — the view
   model counts explicit submissions, so a repeat submit re-runs the backends
   (a retry of a failed search works) while retyping the same text does not.
@@ -83,4 +85,6 @@ does not come back; opening Ask drops it).
 
 Not covered: the intents themselves end to end on a device — owed: open
 `totum://search?q=…` from a browser and fire `ACTION_SEARCH` from another
-app, check the search runs once, and again for the same words.
+app, check the search runs once, and again for the same words; and an
+external search arriving while a shell channel page is open and the
+activity resumes, checking the search is what shows.

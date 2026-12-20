@@ -79,7 +79,6 @@ import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.rememberDockShown
-import com.dewijones92.totum.ui.search.SearchRequests
 import com.dewijones92.totum.ui.settings.DriveBackupPrompt
 import com.dewijones92.totum.ui.shorts.ShortsReelScreen
 import com.dewijones92.totum.ui.videos.VideosScreen
@@ -146,7 +145,7 @@ fun AppShell(
         shortsReel = null
         shellSource = null
     }
-    ClearShellForExternalSearch {
+    ClearShellForExternalSearch(tabs) {
         Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
         showFullPlayer = false
         shortsReel = null
@@ -217,16 +216,22 @@ private fun AnswerCastStarts(offers: SnackbarOffers) {
 }
 
 /**
- * Runs [onExternalSearch] when an external search request arrives: the search
- * opens in the tabs' overlay, which the shell's own overlays (a channel page,
- * the full player, the shorts reel) are drawn above — left in place they
- * would hide the search that was asked for, so the shell clears them.
+ * Runs [onExternalSearch] while an external search request is waiting to be
+ * applied: the search opens in the tabs' overlay, which the shell's own
+ * overlays (a channel page, the full player, the shorts reel) are drawn
+ * above — left in place they would hide the search that was asked for, so
+ * the shell clears them.
+ *
+ * Keyed on the shell's pending request rather than the transient request
+ * flow: the flow is consumed back to null by the tabs' overlay, possibly
+ * before a lifecycle-aware collector here ever sees it (an activity resume
+ * is exactly that shape), while the pending request stays put until the
+ * search screen has applied it — so this cannot miss one.
  */
 @Composable
-private fun ClearShellForExternalSearch(onExternalSearch: () -> Unit) {
-    val externalSearch by SearchRequests.requested.collectAsStateWithLifecycle()
-    LaunchedEffect(externalSearch) {
-        if (externalSearch != null) onExternalSearch()
+private fun ClearShellForExternalSearch(tabs: TabNavigation, onExternalSearch: () -> Unit) {
+    LaunchedEffect(tabs.pendingSearchRequest) {
+        if (tabs.pendingSearchRequest != null) onExternalSearch()
     }
 }
 
