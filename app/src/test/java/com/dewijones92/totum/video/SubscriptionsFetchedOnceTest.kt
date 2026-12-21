@@ -16,8 +16,8 @@ import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.YouTubeSubscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
