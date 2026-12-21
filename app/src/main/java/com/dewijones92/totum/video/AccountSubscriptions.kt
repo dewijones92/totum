@@ -148,7 +148,7 @@ class AccountSubscriptions(
             }
             Diag.log("subs", "signedIn changed to $signed")
             _signedIn.value = signed
-            if (signed) reload() else signedOut()
+            if (signed) refresh(force = true) else signedOut()
         }
     }
 
@@ -210,7 +210,23 @@ class AccountSubscriptions(
                 }
                 result
             }
-            is SubscriptionsResult.Failure -> result // transient — keep what we have
+            is SubscriptionsResult.Failure -> {
+                // Transient for the session that asked — keep what we have, and the
+                // next caller may try again straight away. But a load that failed
+                // for a session since replaced has still spent the one load the
+                // sign-in asked for, and nothing else will fetch the current
+                // session's list, so it queues its replacement like the other
+                // answers do.
+                if (account.sessionStamp() != sessionAtStart) {
+                    Diag.log(
+                        "subs",
+                        "the failed load belonged to a replaced session — " +
+                            "loading for the current one instead",
+                    )
+                    reloadForCurrentSession()
+                }
+                result
+            }
         }
     }
 
@@ -296,6 +312,14 @@ class AccountSubscriptions(
         when {
             ok -> reconcile(source, subscribed, sessionAtEdit, publicationsAtEdit, superseded)
             !superseded && listPublications == publicationsAtEdit -> revert(source, prior)
+            else -> Diag.log(
+                "subs",
+                if (superseded) {
+                    "a failed edit was not reverted: a newer edit superseded it"
+                } else {
+                    "a failed edit was not reverted: a load published while the write was in flight"
+                },
+            )
         }
         return ok
     }
@@ -317,8 +341,15 @@ class AccountSubscriptions(
         publicationsAtEdit: Int,
         superseded: Boolean,
     ) {
-        if (superseded || listPublications == publicationsAtEdit) return
-        if (sessionAtEdit == null || account.sessionStamp() != sessionAtEdit) return
+        if (superseded) {
+            Diag.log("subs", "a successful edit was not reapplied: a newer edit superseded it")
+            return
+        }
+        if (listPublications == publicationsAtEdit) return
+        if (sessionAtEdit == null || account.sessionStamp() != sessionAtEdit) {
+            Diag.log("subs", "a successful edit was not reapplied: the account changed while it was in flight")
+            return
+        }
         _channels.update { list ->
             val present = list.any { it.id == source.id }
             when {
@@ -327,6 +358,7 @@ class AccountSubscriptions(
                 else -> list.filterNot { it.id == source.id }
             }
         }
+        Diag.log("subs", "reapplied a successful edit over the list a load published while it was in flight")
     }
 
     /** Restores [prior]'s membership after a failed write; see [setSubscribed]. */

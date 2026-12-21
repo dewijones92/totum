@@ -178,7 +178,7 @@ object SubscriptionsExport {
                 "the signed-in account changed while the export was being prepared — " +
                     "the export was not made; try again",
             )
-            account.channels.value.isNotEmpty() && !account.channelsComplete -> ExportException(
+            session != null && !account.channelsComplete -> ExportException(
                 "the channel list only partly loaded — the export was not made; try again in a moment",
             )
             else -> null

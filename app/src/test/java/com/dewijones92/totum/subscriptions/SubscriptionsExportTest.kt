@@ -187,6 +187,27 @@ class SubscriptionsExportTest {
     }
 
     @Test
+    fun `emptying a partial list by unsubscribing from it does not make it the whole list`() = runTest {
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = PartialYouTubeSubscriptions(listOf(CHANNEL)),
+        )
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        account.setSubscribed(CHANNEL.asSource(), subscribed = false)
+        assertEquals(emptyList<String>(), account.channels.value.map { it.title })
+
+        try {
+            SubscriptionsExport.awaitChannels(account)
+            fail("a list emptied out of a partial load must fail the export, not export as the whole list")
+        } catch (expected: SubscriptionsExport.ExportException) {
+            assertTrue(expected.message.orEmpty().contains("partly"))
+        }
+    }
+
+    @Test
     fun `a failed channel load fails the export instead of exporting without the channels`() = runTest {
         val account = accountSubscriptions(
             signedIn = true,

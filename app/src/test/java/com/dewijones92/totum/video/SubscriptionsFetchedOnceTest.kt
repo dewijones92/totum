@@ -14,12 +14,15 @@ import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
 import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.YouTubeSubscriptions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -280,6 +283,71 @@ class SubscriptionsFetchedOnceTest {
         assertEquals(2, calls)
         assertEquals(listOf("Other"), subs.channels.value.map { it.title })
         assertEquals(account.sessionStamp(), subs.channelsSession)
+    }
+
+    /**
+     * The third obsolete answer: a load that FAILS for a session since replaced has
+     * still spent the one load the sign-in asked for. Without a successor, the new
+     * account's list is never fetched — the old list stays within its freshness
+     * window, so even a caller that refreshes is told there is nothing to wait for.
+     */
+    @Test
+    fun `a failed load for a replaced session still loads for the current one`() = runTest(dispatcher) {
+        var calls = 0
+        val swapping = object : YouTubeSubscriptions {
+            override suspend fun list(): SubscriptionsResult {
+                calls++
+                return if (calls == 1) {
+                    tokens.save(
+                        OAuthTokens(AccessToken("at2"), RefreshToken("someone-else"), Long.MAX_VALUE),
+                    )
+                    SubscriptionsResult.Failure("no network")
+                } else {
+                    SubscriptionsResult.Success(listOf(channel("UCother", "Other")))
+                }
+            }
+        }
+        val subs = AccountSubscriptions(swapping, FakeYouTubeActions(), account, CoroutineScope(dispatcher)) { clock }
+
+        subs.refresh()
+        advanceUntilIdle()
+
+        assertEquals("the spent load is replaced by one for the session now holding the account", 2, calls)
+        assertEquals(listOf("Other"), subs.channels.value.map { it.title })
+        assertEquals(account.sessionStamp(), subs.channelsSession)
+    }
+
+    /**
+     * The load a sign-in starts through [AccountSubscriptions.recheckSignedIn] must be
+     * the load [AccountSubscriptions.refresh] joins: started directly, it is invisible
+     * to the coalescing, so a caller asking mid-flight starts a second fetch over the
+     * same account (or, inside the freshness window, is told there is nothing to wait
+     * for while the list has not in fact landed).
+     */
+    @Test
+    fun `a sign-in reload is the load a refresh joins, not a second fetch`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        val gated = object : YouTubeSubscriptions {
+            override suspend fun list(): SubscriptionsResult {
+                calls++
+                gate.await()
+                return SubscriptionsResult.Success(listOf(channel("UCother", "Other")))
+            }
+        }
+        tokens.clear()
+        val subs = AccountSubscriptions(gated, FakeYouTubeActions(), account, CoroutineScope(dispatcher)) { clock }
+        tokens.save(OAuthTokens(AccessToken("at"), RefreshToken("rt"), Long.MAX_VALUE))
+
+        subs.recheckSignedIn()
+        runCurrent()
+        val joined = subs.refresh()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, calls)
+        assertTrue("the refresh joined the sign-in load rather than finding nothing to wait for", joined != null)
+        assertEquals(listOf("Other"), subs.channels.value.map { it.title })
     }
 
     /**

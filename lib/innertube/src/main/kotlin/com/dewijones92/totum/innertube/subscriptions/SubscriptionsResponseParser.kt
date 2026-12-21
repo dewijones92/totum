@@ -82,12 +82,10 @@ internal object SubscriptionsResponseParser {
         // Last entry is the highest resolution.
         val raw = thumbnails.lastOrNull()?.let { (it as? JsonObject)?.stringAt("url") } ?: return null
         return HttpUrl.parse(raw) ?: HttpUrl.parse("https:$raw").also {
-            if (it == null) Diag.warn("subs", "unparseable channel avatar url \"${raw.take(RAW_URL_LOGGED)}\"")
+            if (it == null) Diag.warn("subs", "unparseable channel avatar url (${raw.length} chars)")
         }
     }
 
     private fun JsonObject.stringAt(key: String): String? =
         this[key]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
 }
-
-private const val RAW_URL_LOGGED = 120
