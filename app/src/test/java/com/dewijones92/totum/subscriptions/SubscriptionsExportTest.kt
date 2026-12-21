@@ -265,6 +265,67 @@ class SubscriptionsExportTest {
         )
     }
 
+    @Test
+    fun `the export waits for an unconfirmed subscription write and hands over its outcome`() = runTest {
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val writeGate = CompletableDeferred<ActionResult>()
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = DelayedYouTubeSubscriptions(openGate, listOf(CHANNEL)),
+            actions = GatedYouTubeActions(writeGate),
+        )
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        runCurrent()
+
+        val pending = async { runCatching { SubscriptionsExport.awaitChannels(account) } }
+        runCurrent()
+        assertTrue(
+            "the export must not settle while a subscription write is unanswered",
+            pending.isActive,
+        )
+
+        writeGate.complete(ActionResult.Success)
+        assertTrue(write.await())
+        val exported = pending.await().getOrThrow()
+        assertEquals(
+            listOf(CHANNEL.title, OTHER_CHANNEL.title),
+            exported.map { it.title },
+        )
+    }
+
+    @Test
+    fun `a subscription write that is never answered fails the export when the wait runs out`() = runTest {
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val writeGate = CompletableDeferred<ActionResult>()
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = DelayedYouTubeSubscriptions(openGate, listOf(CHANNEL)),
+            actions = GatedYouTubeActions(writeGate),
+        )
+        account.refresh()
+        advanceUntilIdle()
+
+        val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        runCurrent()
+
+        val pending = async { runCatching { SubscriptionsExport.awaitChannels(account, waitMs = 100) } }
+        advanceUntilIdle()
+
+        val failure = pending.await().exceptionOrNull()
+        assertTrue("expected an ExportException, got $failure", failure is SubscriptionsExport.ExportException)
+        assertTrue(
+            "the refusal names the unconfirmed change, got: ${failure?.message}",
+            failure?.message.orEmpty().contains("still being confirmed"),
+        )
+
+        writeGate.complete(ActionResult.Failure("test over"))
+        assertFalse(write.await())
+    }
+
     /** A subscribe write that only settles once the test opens the gate. */
     private class GatedYouTubeActions(
         private val gate: CompletableDeferred<ActionResult>,

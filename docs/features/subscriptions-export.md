@@ -35,7 +35,12 @@ the document first asks for a load and waits — bounded at 30s — for the
 load that request started or joined to land
 (`SubscriptionsExport.awaitChannels`); an export taken earlier would
 silently miss channels, and one taken during a refresh over an
-already-loaded list would quietly hand over the previous list. Signed
+already-loaded list would quietly hand over the previous list. The
+same wait covers a subscription write still in flight: the list holds
+its membership optimistically from the moment the user toggles, and an
+export taken before YouTube answers would hand over a change that may
+yet be refused — so the export waits, on the same 30s bound, for the
+writes to settle, and a write that is never answered fails it. Signed
 out, the load settles at once and the channels are simply empty.
 
 The wait's outcome is part of the contract, because the document leaves
@@ -108,15 +113,20 @@ refresh it started rather than handing over the previous list; a failed
 load, and one that never lands, fail the export rather than completing
 it; a partial load, and a partial list already sitting there, fail it
 too; an account switch during the load keeps the old account's channels
-out of the export; a failed subscribe write does not clobber a list a
-refresh published while the write was in flight; the intake
-verdicts — a fresh request is offered once and consumed once, a replayed
-one is taken but never offered, an unrelated intent is left alone).
+out of the export; the export waits for a subscription write still in
+flight rather than handing over its unconfirmed membership, and fails
+if the write is never answered; a failed subscribe write does not
+clobber a list a refresh published while the write was in flight; the
+intake verdicts — a fresh request is offered once and consumed once, a
+replayed one is taken but never offered, an unrelated intent is left
+alone).
 `SubscriptionsFetchedOnceTest` covers the spent-load replacements and
-the write revert: a signed-out answer or a landed list belonging to a
-replaced session is discarded and the current session's list is fetched
-instead, and a failed subscribe/unsubscribe restores the channel's prior
-membership rather than the opposite of the request.
+the write resolution: a signed-out answer or a landed list belonging to
+a replaced session is discarded and the current session's list is
+fetched instead, and a channel's overlapping edits resolve as one
+batch — the newest successful write is the truth, a subscribe and an
+unsubscribe that both fail leave the channel as it was before them, and
+a failed edit does not undo an earlier one that succeeded.
 `YouTubeAccountTest` covers the session stamp and the refresh slot
 guard: an outcome that lands after the session changed is neither
 persisted nor cleared over its successor.

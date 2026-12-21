@@ -16,6 +16,7 @@ import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.YouTubeSubscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -383,6 +384,112 @@ class SubscriptionsFetchedOnceTest {
 
         assertEquals(false, subs.setSubscribed(subs.channels.value.single(), subscribed = true))
         assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+    }
+
+    /**
+     * Two overlapping edits of one channel whose writes BOTH fail: the unsubscribe
+     * recorded the subscribe's optimistic entry as its own prior state, so reverting
+     * each write in turn would restore that entry and leave the channel subscribed
+     * even though neither write succeeded. The batch resolution must leave the
+     * channel as it was before either edit: absent.
+     */
+    @Test
+    fun `when a subscribe and an unsubscribe of one channel both fail the channel stays unsubscribed`() =
+        runTest(dispatcher) {
+            val actions = SequencedYouTubeActions(2)
+            val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+            subs.refresh()
+            advanceUntilIdle()
+
+            val other = MediaSource.VideoChannel(
+                id = SourceId("https://www.youtube.com/channel/UCother"),
+                title = "Other",
+                channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCother"),
+                artworkUrl = null,
+            )
+            val subscribe = async { subs.setSubscribed(other, subscribed = true) }
+            runCurrent()
+            actions.awaitWriteStarted(0)
+            val unsubscribe = async { subs.setSubscribed(other, subscribed = false) }
+            runCurrent()
+            actions.awaitWriteStarted(1)
+
+            actions.completeWrite(1, ActionResult.Failure("no network"))
+            assertEquals(false, unsubscribe.await())
+            actions.completeWrite(0, ActionResult.Failure("no network"))
+            assertEquals(false, subscribe.await())
+
+            assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+        }
+
+    /**
+     * The other half of the batch rule: the newest SUCCESSFUL write is the truth,
+     * so a newer edit that fails must not undo an older edit that succeeded — the
+     * channel stays subscribed.
+     */
+    @Test
+    fun `a failed unsubscribe does not undo a subscribe that already succeeded`() = runTest(dispatcher) {
+        val actions = SequencedYouTubeActions(2)
+        val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+        subs.refresh()
+        advanceUntilIdle()
+
+        val other = MediaSource.VideoChannel(
+            id = SourceId("https://www.youtube.com/channel/UCother"),
+            title = "Other",
+            channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCother"),
+            artworkUrl = null,
+        )
+        val subscribe = async { subs.setSubscribed(other, subscribed = true) }
+        runCurrent()
+        actions.awaitWriteStarted(0)
+        val unsubscribe = async { subs.setSubscribed(other, subscribed = false) }
+        runCurrent()
+        actions.awaitWriteStarted(1)
+
+        actions.completeWrite(0, ActionResult.Success)
+        assertEquals(true, subscribe.await())
+        actions.completeWrite(1, ActionResult.Failure("no network"))
+        assertEquals(false, unsubscribe.await())
+
+        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+    }
+
+    /**
+     * Hands out one gate per write, in call order, so a test can hold several
+     * writes in flight at once and settle them in any order it chooses.
+     */
+    private class SequencedYouTubeActions(count: Int) : com.dewijones92.totum.innertube.actions.YouTubeActions {
+        private val gates = List(count) { CompletableDeferred<ActionResult>() }
+        private val started = List(count) { CompletableDeferred<Unit>() }
+        private var calls = 0
+
+        suspend fun awaitWriteStarted(index: Int) = started[index].await()
+
+        fun completeWrite(index: Int, result: ActionResult) {
+            gates[index].complete(result)
+        }
+
+        override suspend fun setSubscribed(channelId: String, subscribed: Boolean): ActionResult {
+            val index = calls++
+            started[index].complete(Unit)
+            return gates[index].await()
+        }
+
+        override suspend fun rating(videoId: String) = null
+
+        override suspend fun setRating(
+            videoId: String,
+            rating: com.dewijones92.totum.innertube.actions.VideoRating,
+        ): ActionResult = ActionResult.Success
+
+        override suspend fun setSavedToWatchLater(videoId: String, saved: Boolean): ActionResult =
+            ActionResult.Success
+
+        override suspend fun setPlaylistSaved(playlistId: String, saved: Boolean): ActionResult =
+            ActionResult.Success
+
+        override suspend fun postComment(videoId: String, text: String): ActionResult = ActionResult.Success
     }
 
     private fun channel(id: String, title: String) = SubscribedChannel(

@@ -119,6 +119,9 @@ object SubscriptionsExport {
      * settles at once on an empty list, which is the truth, arrived at by
      * waiting rather than by racing. Cancelling the wait (from the progress
      * strip) leaves the load itself running; it is the account's, not ours.
+     * The same wait covers a subscription write still in flight: the list
+     * holds its membership optimistically, and an export taken before YouTube
+     * answers would hand over a change that may yet be refused.
      */
     internal suspend fun awaitChannels(
         account: AccountSubscriptions,
@@ -150,6 +153,25 @@ object SubscriptionsExport {
                             "the channel list only partly loaded — the export was not made; try again in a moment",
                         )
                     }
+            }
+        }
+        if (refusal == null) {
+            // The list carries a subscription write's membership optimistically
+            // from the moment the user toggles, before YouTube has answered.
+            // Handing the list over while a write is unanswered would present
+            // an unconfirmed change as the account's inventory — and if the
+            // write then fails, the document already handed over is wrong in a
+            // way no later correction can reach. So the export waits for the
+            // writes to settle, on the same bound as the load: better no
+            // export than one built on a change YouTube may be about to refuse.
+            val writesSettled = withTimeoutOrNull(waitMs) {
+                account.writesInFlight.first { it == 0 }
+            }
+            if (writesSettled == null) {
+                refusal = ExportException(
+                    "a subscription change is still being confirmed — the export was not made; " +
+                        "try again in a moment",
+                )
             }
         }
         if (refusal == null) refusal = staleListRefusal(account)
