@@ -214,23 +214,7 @@ class AccountSubscriptions(
                 // subscriptions export would hand them to whoever the user shares with.
                 // A list is only published by the session that asked for it.
                 if (account.sessionStamp() == sessionAtStart) {
-                    _channels.value = withCompletedEdits(
-                        result.channels.map { it.toSource() },
-                        completionsAtStart,
-                        sessionAtStart,
-                    )
-                    listPublications++
-                    _loaded.value = true
-                    channelsSession = sessionAtStart
-                    channelsComplete = result.complete
-                    Diag.log(
-                        "subs",
-                        "account channels=${result.channels.size} " +
-                            "withAvatar=${result.channels.count { it.avatarUrl != null }}",
-                    )
-                    // Stamped only on success, so a transient failure does not buy silence for a
-                    // minute — the next caller should be allowed to try again straight away.
-                    loadedAtMs = now()
+                    publishLoad(result, sessionAtStart, completionsAtStart)
                 } else {
                     Diag.log(
                         "subs",
@@ -302,6 +286,36 @@ class AccountSubscriptions(
         _loaded.value = false
         channelsSession = null
         channelsComplete = false
+    }
+
+    /**
+     * Publishes a load's list for the session that asked for it: the fetched
+     * channels with the writes that completed while it fetched laid over them
+     * (see [withCompletedEdits]), stamped with the session and the fetch's
+     * completeness for the consumers that check them before handing the list on.
+     */
+    private fun publishLoad(
+        result: SubscriptionsResult.Success,
+        sessionAtStart: String?,
+        completionsAtStart: Long,
+    ) {
+        _channels.value = withCompletedEdits(
+            result.channels.map { it.toSource() },
+            completionsAtStart,
+            sessionAtStart,
+        )
+        listPublications++
+        _loaded.value = true
+        channelsSession = sessionAtStart
+        channelsComplete = result.complete
+        Diag.log(
+            "subs",
+            "account channels=${result.channels.size} " +
+                "withAvatar=${result.channels.count { it.avatarUrl != null }}",
+        )
+        // Stamped only on success, so a transient failure does not buy silence for a
+        // minute — the next caller should be allowed to try again straight away.
+        loadedAtMs = now()
     }
 
     /**
