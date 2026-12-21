@@ -240,7 +240,12 @@ class SubscriptionsFetchedOnceTest {
                     }
                 }
             }
-            val subs = AccountSubscriptions(swapping, FakeYouTubeActions(), account, CoroutineScope(dispatcher)) { clock }
+            val subs = AccountSubscriptions(
+                swapping,
+                FakeYouTubeActions(),
+                account,
+                CoroutineScope(dispatcher),
+            ) { clock }
 
             subs.refresh()
             advanceUntilIdle()
