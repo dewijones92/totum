@@ -31,7 +31,8 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   (not a chat reply) is on the head (Renovate's PRs pass when Renovate wrote every commit, and a PR whose every file
   is path-filtered passes, but neither exemption while another open PR shares the head commit). Each gate run first
   posts pending ("Judging whether CodeRabbit has reviewed <sha>"), so a run that fails part-way leaves pending, never
-  an earlier success. Under 10 stars CodeRabbit
+  an earlier success; the one exception, a failure after an exemption's success is posted, fails the job with an
+  `::error::` saying the success is still up. Under 10 stars CodeRabbit
   reviews only when asked, so **comment `@coderabbitai review` on the PR after opening it and after every push** (or
   tick "Trigger review" in its comment); the status turns green on its own when CodeRabbit's check finishes, and its
   threads must be resolved like anyone's.

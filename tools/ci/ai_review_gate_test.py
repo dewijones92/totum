@@ -40,8 +40,17 @@ routes = json.loads((here / "routes.json").read_text())
 asked = path
 if path not in routes:
     path = path.split("?")[0]
+def in_sequence(key, answer):
+    counts_file = here / "counts.json"
+    counts = json.loads(counts_file.read_text()) if counts_file.exists() else {}
+    counts[key] = counts.get(key, 0) + 1
+    counts_file.write_text(json.dumps(counts))
+    return answer["__sequence__"][min(counts[key], len(answer["__sequence__"])) - 1]
 if method == "POST":
-    if routes.get("POST " + path) == "fail":
+    rule = routes.get("POST " + path)
+    if isinstance(rule, dict) and "__sequence__" in rule:
+        rule = in_sequence("POST " + path, rule)
+    if rule == "fail":
         sys.stderr.write("HTTP 403: Resource not accessible by integration\\n")
         sys.exit(1)
     print("{}")
@@ -55,11 +64,10 @@ if isinstance(answer, dict) and "__pages__" in answer:
     page = int(query.get("page", "1"))
     answer = answer["__pages__"][page - 1] if page <= len(answer["__pages__"]) else []
 elif isinstance(answer, dict) and "__sequence__" in answer:
-    counts_file = here / "counts.json"
-    counts = json.loads(counts_file.read_text()) if counts_file.exists() else {}
-    counts[path] = counts.get(path, 0) + 1
-    counts_file.write_text(json.dumps(counts))
-    answer = answer["__sequence__"][min(counts[path], len(answer["__sequence__"])) - 1]
+    answer = in_sequence(path, answer)
+if answer == "fail":
+    sys.stderr.write("HTTP 502: Bad Gateway (" + path + ")\\n")
+    sys.exit(1)
 print(json.dumps(answer))
 '''
 
@@ -150,6 +158,7 @@ class Gate:
             f"repos/{REPO}/commits/{pull['head']['sha']}/check-runs": {"check_runs": list(runs)},
             f"repos/{REPO}/pulls/{pull['number']}/commits": [commit("renovate[bot]")],
             f"repos/{REPO}/commits/{pull['head']['sha']}/pulls": [on_head(pull["number"], pull["head"]["sha"])],
+            f"repos/{REPO}/pulls": [on_head(pull["number"], pull["head"]["sha"])],
             **config_at(BASE, *REAL_EXCLUSIONS),
             **changed("app/src/main/kotlin/Main.kt"),
         }
@@ -250,7 +259,7 @@ class GateRulesTest(unittest.TestCase):
     def test_a_renovate_pr_sharing_its_head_with_another_open_pr_needs_a_review(self):
         routes = {
             f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
-            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(12)],
+            f"repos/{REPO}/pulls": [on_head(7), on_head(12)],
         }
 
         post, out = self.judged(pull=pr(author="renovate[bot]", commits=1), extra_routes=routes)
@@ -262,7 +271,7 @@ class GateRulesTest(unittest.TestCase):
     def test_a_renovate_pr_sharing_its_head_still_passes_with_a_real_review(self):
         routes = {
             f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
-            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(12)],
+            f"repos/{REPO}/pulls": [on_head(7), on_head(12)],
         }
 
         post, _ = self.judged(
@@ -509,7 +518,7 @@ class PathFiltersTest(unittest.TestCase):
     def test_a_filtered_out_pr_sharing_its_head_with_another_open_pr_needs_a_review(self):
         routes = {
             **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
-            f"repos/{REPO}/commits/{HEAD}/pulls": [
+            f"repos/{REPO}/pulls": [
                 on_head(7),
                 on_head(9),
                 on_head(3, state="closed"),
@@ -526,7 +535,7 @@ class PathFiltersTest(unittest.TestCase):
     def test_a_filtered_out_pr_sharing_its_head_only_with_closed_or_other_head_prs_passes(self):
         routes = {
             **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
-            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7), on_head(3, state="closed"), on_head(5, OLDER)],
+            f"repos/{REPO}/pulls": [on_head(7), on_head(3, state="closed"), on_head(5, OLDER)],
         }
 
         post, _ = self.judged(extra_routes=routes)
@@ -685,7 +694,7 @@ class GateEventsTest(unittest.TestCase):
         files = changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so")
         older = {
             f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
-            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, OLDER)],
+            f"repos/{REPO}/pulls": [on_head(7, OLDER)],
         }
         moved_base = pr()
         moved_base["base"] = {"sha": "e" * 40}
@@ -722,7 +731,7 @@ class GateEventsTest(unittest.TestCase):
     def test_an_exemption_is_withdrawn_when_a_peer_reaches_the_head_while_it_is_judged(self):
         routes = {
             **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
-            f"repos/{REPO}/commits/{HEAD}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
+            f"repos/{REPO}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
         }
 
         post, out = self.judged(extra_routes=routes)
@@ -734,7 +743,7 @@ class GateEventsTest(unittest.TestCase):
     def test_a_renovate_exemption_is_withdrawn_when_a_peer_reaches_the_head(self):
         routes = {
             f"repos/{REPO}/pulls/7/commits": [commit("renovate[bot]")],
-            f"repos/{REPO}/commits/{HEAD}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
+            f"repos/{REPO}/pulls": {"__sequence__": [[on_head(7)], [on_head(7), on_head(9)]]},
         }
 
         post, out = self.judged(pull=pr(author="renovate[bot]", commits=1), extra_routes=routes)
@@ -750,7 +759,7 @@ class GateEventsTest(unittest.TestCase):
         )
         for name, pull, files in cases:
             with self.subTest(exemption=name):
-                routes = {**files, f"repos/{REPO}/commits/{HEAD}/pulls": late_peer}
+                routes = {**files, f"repos/{REPO}/pulls": late_peer}
 
                 done, calls = Gate(self, pull=pull, extra_routes=routes).run()
 
@@ -759,6 +768,83 @@ class GateEventsTest(unittest.TestCase):
                 self.assertEqual([f"repos/{REPO}/statuses/{HEAD}"] * 2, [p["path"] for p in verdicts])
                 self.assertEqual(["success", "failure"], [p["state"] for p in verdicts])
                 self.assertIn("open PR(s) [9] reached head aaaaaaa as its exemption was posted", done.stdout)
+
+    def test_an_exemption_left_up_by_a_failed_withdrawal_fails_the_job_and_says_so(self):
+        cases = (
+            (
+                "the withdrawal",
+                {"__sequence__": [[on_head(7)], [on_head(7)], [on_head(7), on_head(9)]]},
+                {"__sequence__": ["ok", "ok", "fail"]},
+                "withdrawing it for open PR(s) [9] failed",
+            ),
+            (
+                "the lookup after posting",
+                {"__sequence__": [[on_head(7)], [on_head(7)], "fail"]},
+                "ok",
+                "listing the open PRs on that head afterwards failed",
+            ),
+        )
+        for name, peers, posts, said in cases:
+            with self.subTest(failed=name):
+                routes = {
+                    **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+                    f"repos/{REPO}/pulls": peers,
+                    f"POST repos/{REPO}/statuses/{HEAD}": posts,
+                }
+
+                done, calls = Gate(self, extra_routes=routes).run()
+
+                self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+                self.assertIn("PR #7's exemption put AI review=success on aaaaaaa, and " + said, done.stdout)
+                self.assertIn("::error::PR #7's exemption put AI review=success", done.stdout)
+                self.assertNotIn("the status is left pending", done.stdout)
+
+    def test_an_open_peer_on_a_head_already_on_the_default_branch_still_counts(self):
+        routes = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(3, state="closed")],
+            f"repos/{REPO}/pulls": [on_head(7), on_head(12)],
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("open PR(s) [12] share this head commit", out)
+
+    def test_a_peer_listed_after_a_thousand_other_open_prs_still_counts(self):
+        others = [[on_head(100 + 100 * page + i, OLDER) for i in range(100)] for page in range(10)]
+        routes = {
+            **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
+            f"repos/{REPO}/pulls": {"__pages__": others + [[on_head(7), on_head(12)]]},
+        }
+
+        post, out = self.judged(extra_routes=routes)
+
+        self.assertEqual("failure", post["state"])
+        self.assertIn("open PR(s) [12] share this head commit", out)
+
+    def test_peers_on_the_event_s_head_are_judged_when_only_the_last_reread_sees_the_pr_leave(self):
+        event = {
+            "action": "synchronize",
+            "pull_request": {"number": 7, "state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}},
+        }
+        moved_base = pr()
+        moved_base["base"] = {"sha": "e" * 40}
+        routes = {
+            f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), moved_base, pr(), moved_base, pr(), pr(head=OLDER)]},
+            f"repos/{REPO}/pulls": [on_head(7, OLDER), on_head(12, HEAD)],
+            f"repos/{REPO}/pulls/12": pr(number=12),
+            f"repos/{REPO}/pulls/12/reviews": [review(HEAD)],
+        }
+
+        done, calls = Gate(self, extra_routes=routes).run("pull_request", event)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("PR #7 left aaaaaaa by its final read (head bbbbbbb, open)", done.stdout)
+        self.assertIn("open PR(s) [12] on aaaaaaa are judged again", done.stdout)
+        verdicts = {p["path"]: p["state"] for p in Gate.posted(calls)}
+        self.assertEqual({f"repos/{REPO}/statuses/{HEAD}": "success"}, verdicts)
+        self.assertIn(f"repos/{REPO}/statuses/{OLDER}", [p["path"] for p in Gate.judging(calls)])
 
     def test_a_pr_that_moves_to_a_new_head_on_its_last_attempt_leaves_that_head_pending(self):
         heads = [HEAD, OLDER, "d" * 40, "e" * 40]
@@ -786,7 +872,7 @@ class GateEventsTest(unittest.TestCase):
         routes = {
             f"repos/{REPO}/pulls/7": {"__sequence__": [pr(), pr(head=OLDER)]},
             f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
-            f"repos/{REPO}/commits/{HEAD}/pulls": [on_head(7, OLDER), on_head(12, HEAD)],
+            f"repos/{REPO}/pulls": [on_head(7, OLDER), on_head(12, HEAD)],
             f"repos/{REPO}/pulls/12": pr(number=12),
             f"repos/{REPO}/pulls/12/reviews": [review(HEAD)],
         }
@@ -828,7 +914,7 @@ class GateEventsTest(unittest.TestCase):
             "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
         }
         routes = {
-            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
+            f"repos/{REPO}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
             f"repos/{REPO}/pulls/12": pr(number=12, head=OLDER),
             f"repos/{REPO}/pulls/12/reviews": [review(OLDER)],
             f"repos/{REPO}/commits/{OLDER}/check-runs": {"check_runs": []},
@@ -849,7 +935,7 @@ class GateEventsTest(unittest.TestCase):
             "action": "synchronize",
             "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
         }
-        routes = {f"repos/{REPO}/commits/{OLDER}/pulls": "fail"}
+        routes = {f"repos/{REPO}/pulls": "fail"}
 
         done, calls = Gate(self, reviews=[review(HEAD)], extra_routes=routes).run("pull_request", event)
 
@@ -866,7 +952,7 @@ class GateEventsTest(unittest.TestCase):
             "pull_request": {"number": 7, "state": "open", "head": {"sha": OLDER, "repo": {"full_name": REPO}}},
         }
         routes = {
-            f"repos/{REPO}/commits/{OLDER}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
+            f"repos/{REPO}/pulls": [on_head(7, HEAD), on_head(12, OLDER)],
             f"repos/{REPO}/pulls/12": pr(number=12, head=OLDER),
             f"repos/{REPO}/pulls/12/reviews": [],
             f"repos/{REPO}/pulls/12/files": [{"filename": "app/src/main/jniLibs/arm64-v8a/libffmpeg.so"}],
@@ -908,7 +994,7 @@ class GateEventsTest(unittest.TestCase):
     def test_an_api_error_mid_run_leaves_pending_where_an_exemption_was_green(self):
         shared_later = {
             **changed("app/src/main/jniLibs/arm64-v8a/libffmpeg.so"),
-            f"repos/{REPO}/commits/{HEAD}/pulls": "fail",
+            f"repos/{REPO}/pulls": "fail",
         }
         event = {
             "action": "opened",

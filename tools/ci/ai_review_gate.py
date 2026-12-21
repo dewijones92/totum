@@ -5,7 +5,8 @@ Run by .github/workflows/ai-review.yml on pull_request (edited too, so a retarge
 pull_request_review, check_run (created and completed) and workflow_dispatch. It reads the event from
 GITHUB_EVENT_NAME and GITHUB_EVENT_PATH (PR_NUMBER for workflow_dispatch), asks the API through `gh`, and posts
 the status named by COMMIT_STATUS_CONTEXT. It exits 0 whatever the status says; 1 when an API call fails, 2 when it is
-run without what it needs.
+run without what it needs. A failure after an exemption's success is posted, while checking for or withdrawing it from
+a PR that shares the head, leaves that success up, so it is logged as such and as an `::error::`, never as pending.
 
 The primary signal is CodeRabbit's own check run on the head (app `coderabbitai`): conclusion `success` and a summary
 containing "Review completed" ("Result: Success - Review completed"). A skipped run ("Review skipped") or a rate-limited
@@ -14,12 +15,14 @@ the head counts only when its body carries both of CodeRabbit's full-review mark
 reply stamped with the head never passes. Renovate's PR is exempt only when renovate[bot] wrote every commit on it.
 Neither exemption (Renovate, or path filters below) is granted while another open PR has the same head commit, since
 the status is per commit and would speak for that PR's diff too, and an exemption is withdrawn if such a PR appears
-before the verdict is posted, or posted over if one appears as it is posted. Renovate's commits must end at the head.
-Reviews are read to the last page. Every run posts pending on the head before judging: before any read when the event
-names the head (pull_request, pull_request_review, or a CodeRabbit check_run listing the PR), otherwise just after
-reading the PR, so a run that fails after that leaves pending, never an earlier success; a current head the event did
-not name gets pending straight after the PR read. If the PR has left the head the event named, on any attempt, the open
-PRs still on that head are judged again, but never posted an exemption, which only their own runs post. The PR is read
+before the verdict is posted, or posted over if one appears as it is posted. The PRs on a head are found by listing
+every open PR, to the last page, and matching the head SHA: commits/<sha>/pulls leaves open PRs out once the commit is
+on the default branch. Renovate's commits must end at the head. Reviews are read to the last page. Every run posts
+pending on the head before judging: before any read when the event names the head (pull_request, pull_request_review,
+or a CodeRabbit check_run listing the PR), otherwise just after reading the PR, so a run that fails after that leaves
+pending, never an earlier success; a current head the event did not name gets pending straight after the PR read. If
+the PR has left the head the event named, on any attempt and also when only the final reread sees it go, the open PRs
+still on that head are judged again, but never posted an exemption, which only their own runs post. The PR is read
 again just before the verdict is posted; when its head or base moved meanwhile it is judged again, up to JUDGE_ATTEMPTS
 times, the head it moved to is marked pending, and a PR still moving after that is left pending.
 An unfinished run (queued or in_progress) makes the status pending only while its started_at (created_at when it has
@@ -70,6 +73,10 @@ class ApiFailed(Exception):
 
 
 class BadInput(Exception):
+    pass
+
+
+class ExemptionNotWithdrawn(Exception):
     pass
 
 
@@ -237,7 +244,7 @@ def renovate_only(pr: dict, commits: list) -> tuple[bool, str]:
 
 
 def others_on_head(repo: str, number: int, head: str) -> list[int]:
-    found = gh_pages(f"repos/{repo}/commits/{head}/pulls")
+    found = gh_pages(f"repos/{repo}/pulls?state=open", max_pages=None)
     return sorted(
         p["number"]
         for p in found
@@ -460,6 +467,13 @@ def judge(
         head_repo_now = ((again["head"].get("repo") or {}).get("full_name")) or "(deleted)"
         if again.get("state") == "open" and head_now != head and head_repo_now == repo:
             post_judging(repo, head_now, context, target_url)
+        if hinted_head and head == hinted_head and (head_now != hinted_head or again.get("state") != "open"):
+            stranded = others_on_head(repo, number, hinted_head)
+            log(
+                f"PR #{number} left {short(hinted_head)} by its final read (head {short(head_now)}, "
+                f"{again.get('state')}), which this run marked pending; open PR(s) {stranded} on "
+                f"{short(hinted_head)} are judged again"
+            )
         return False, stranded
     if exempted and recovering:
         state, description, reason = unexempted
@@ -479,14 +493,23 @@ def judge(
             )
     post_status(repo, head, state, context, description, target_url)
     if exempted and not recovering and state == "success":
-        late = others_on_head(repo, number, head)
-        if late:
-            state, description, reason = unexempted
-            log(
-                f"PR #{number}: open PR(s) {late} reached head {short(head)} as its exemption was posted, so "
-                f"{context}={state} is posted over it ({reason})"
-            )
-            post_status(repo, head, state, context, description, target_url)
+        late = None
+        try:
+            late = others_on_head(repo, number, head)
+            if late:
+                state, description, reason = unexempted
+                log(
+                    f"PR #{number}: open PR(s) {late} reached head {short(head)} as its exemption was posted, so "
+                    f"{context}={state} is posted over it ({reason})"
+                )
+                post_status(repo, head, state, context, description, target_url)
+        except ApiFailed as error:
+            step = f"withdrawing it for open PR(s) {late}" if late else "listing the open PRs on that head afterwards"
+            raise ExemptionNotWithdrawn(
+                f"PR #{number}'s exemption put {context}=success on {short(head)}, and {step} failed, so a PR "
+                f"sharing that head may show success without a review; re-judge each such PR with "
+                f"gh workflow run ai-review.yml -f pr=<n> ({error})"
+            ) from error
     return True, stranded
 
 
@@ -549,6 +572,10 @@ def main() -> int:
     except BadInput as error:
         log(str(error))
         return 2
+    except ExemptionNotWithdrawn as error:
+        log(str(error))
+        print(f"::error::{error}", flush=True)
+        return 1
     except ApiFailed as error:
         log(f"an API call failed, so the status is left pending (or missing, if posting pending failed): {error}")
         return 1
