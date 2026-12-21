@@ -91,6 +91,26 @@ class SubscriptionsExportTest {
         }
     }
 
+    /**
+     * The mirror image of [SequencedYouTubeSubscriptions]: the FIRST fetch waits on
+     * the gate and answers with the list of the account that asked for it; every later
+     * fetch answers at once with a different list — the one belonging to the account
+     * that has since taken over the slot.
+     */
+    private class AccountSwitchSubscriptions(
+        private val gate: CompletableDeferred<Unit>,
+        private val first: List<SubscribedChannel>,
+        private val later: List<SubscribedChannel>,
+    ) : YouTubeSubscriptions {
+        private var calls = 0
+
+        override suspend fun list(): SubscriptionsResult {
+            calls++
+            if (calls == 1) gate.await()
+            return SubscriptionsResult.Success(if (calls == 1) first else later)
+        }
+    }
+
     @Test
     fun `a re-export waits for the refresh it started, not the list already there`() = runTest {
         var nowMs = CLOCK_START_MS
@@ -201,7 +221,7 @@ class SubscriptionsExportTest {
         val store = InMemoryTokenStore(TOKENS)
         val account = YouTubeAccount(FakeYouTubeAuth(), store, nowEpochSeconds = { 0 })
         val subscriptions = AccountSubscriptions(
-            DelayedYouTubeSubscriptions(gate, listOf(CHANNEL)),
+            AccountSwitchSubscriptions(gate, listOf(CHANNEL), listOf(OTHER_CHANNEL)),
             FakeYouTubeActions(),
             account,
             CoroutineScope(StandardTestDispatcher(testScheduler)),
@@ -217,8 +237,9 @@ class SubscriptionsExportTest {
         val failure = pending.await().exceptionOrNull()
         assertTrue("expected an ExportException, got $failure", failure is SubscriptionsExport.ExportException)
         assertEquals(
-            "the old account's channels were not published for the new one",
-            emptyList<String>(),
+            "the old account's channels were not published for the new one — " +
+                "the list that stands is the new account's own",
+            listOf(OTHER_CHANNEL.title),
             subscriptions.channels.value.map { it.title },
         )
     }
