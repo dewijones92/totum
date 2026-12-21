@@ -79,6 +79,17 @@ class AccountSubscriptions(
      */
     private var listPublications = 0
 
+    /**
+     * Ownership of the per-channel edits: every [setSubscribed] call takes the
+     * next number for its channel and leaves it here. A write can settle long
+     * after it started — its response waited on the network while the user
+     * toggled the same channel again — and only the newest edit for a channel
+     * may touch the list when it settles; an older one finishing late must not
+     * undo the outcome the newer edit already reached.
+     */
+    private var editSequence = 0L
+    private val newestEditByChannel = mutableMapOf<SourceId, Long>()
+
     /** The stamp of the session currently holding the account slot; see [channelsSession]. */
     suspend fun currentSessionStamp(): String? = account.sessionStamp()
 
@@ -265,38 +276,69 @@ class AccountSubscriptions(
      * edit's membership is re-applied over that list: the write is the truth
      * the list must show, and every other entry — and this channel's own newer
      * copy, where membership already matches — is left exactly as published.
+     * The re-application is bounded twice over (see [reconcile]): only within
+     * the session the write belongs to, and only while it is still the
+     * channel's newest edit.
      */
     suspend fun setSubscribed(source: MediaSource.VideoChannel, subscribed: Boolean): Boolean {
         val prior = _channels.value.firstOrNull { it.id == source.id }
         val publicationsAtEdit = listPublications
+        val sessionAtEdit = account.sessionStamp()
+        val edit = ++editSequence
+        newestEditByChannel[source.id] = edit
         _channels.update { list ->
             val without = list.filterNot { it.id == source.id }
             if (subscribed) without + source else without
         }
         val channelId = source.channelId() ?: return false
         val ok = actions.setSubscribed(channelId, subscribed) is ActionResult.Success
-        if (ok) {
-            if (listPublications != publicationsAtEdit) {
-                _channels.update { list ->
-                    val present = list.any { it.id == source.id }
-                    when {
-                        present == subscribed -> list
-                        subscribed -> list + source
-                        else -> list.filterNot { it.id == source.id }
-                    }
-                }
-            }
-        } else if (listPublications == publicationsAtEdit) {
-            _channels.update { list ->
-                val present = list.any { it.id == source.id }
-                when {
-                    present == (prior != null) -> list
-                    prior != null -> list.filterNot { it.id == source.id } + prior
-                    else -> list.filterNot { it.id == source.id }
-                }
-            }
+        val superseded = newestEditByChannel[source.id] != edit
+        when {
+            ok -> reconcile(source, subscribed, sessionAtEdit, publicationsAtEdit, superseded)
+            !superseded && listPublications == publicationsAtEdit -> revert(source, prior)
         }
         return ok
+    }
+
+    /**
+     * Puts a successful write's membership back over a list a load published while
+     * the write was in flight — that list was fetched before the write landed, so
+     * it carries the membership from before the edit. Two limits, both about whose
+     * truth the standing list is: only within the session the write belongs to (a
+     * list since published for a different account must never gain this session's
+     * channel, stamped as that account's own), and only while this write is still
+     * the channel's newest edit (a later toggle of the same channel has already
+     * settled the question, and its outcome is the one the list must show).
+     */
+    private suspend fun reconcile(
+        source: MediaSource.VideoChannel,
+        subscribed: Boolean,
+        sessionAtEdit: String?,
+        publicationsAtEdit: Int,
+        superseded: Boolean,
+    ) {
+        if (superseded || listPublications == publicationsAtEdit) return
+        if (sessionAtEdit == null || account.sessionStamp() != sessionAtEdit) return
+        _channels.update { list ->
+            val present = list.any { it.id == source.id }
+            when {
+                present == subscribed -> list
+                subscribed -> list + source
+                else -> list.filterNot { it.id == source.id }
+            }
+        }
+    }
+
+    /** Restores [prior]'s membership after a failed write; see [setSubscribed]. */
+    private fun revert(source: MediaSource.VideoChannel, prior: MediaSource.VideoChannel?) {
+        _channels.update { list ->
+            val present = list.any { it.id == source.id }
+            when {
+                present == (prior != null) -> list
+                prior != null -> list.filterNot { it.id == source.id } + prior
+                else -> list.filterNot { it.id == source.id }
+            }
+        }
     }
 
     private fun SubscribedChannel.toSource() = MediaSource.VideoChannel(

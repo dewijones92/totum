@@ -261,6 +261,26 @@ class SubscriptionsExportTest {
         override suspend fun postComment(videoId: String, text: String): ActionResult = ActionResult.Success
     }
 
+    /** Subscribe writes answered one by one: each call waits on the next gate in the script. */
+    private class ScriptedYouTubeActions(
+        private val gates: List<CompletableDeferred<ActionResult>>,
+    ) : YouTubeActions {
+        private var calls = 0
+
+        override suspend fun setSubscribed(channelId: String, subscribed: Boolean): ActionResult =
+            gates[calls++].await()
+
+        override suspend fun rating(videoId: String): VideoRating? = null
+
+        override suspend fun setPlaylistSaved(playlistId: String, saved: Boolean): ActionResult = ActionResult.Success
+
+        override suspend fun setRating(videoId: String, rating: VideoRating): ActionResult = ActionResult.Success
+
+        override suspend fun setSavedToWatchLater(videoId: String, saved: Boolean): ActionResult = ActionResult.Success
+
+        override suspend fun postComment(videoId: String, text: String): ActionResult = ActionResult.Success
+    }
+
     @Test
     fun `a failed subscribe does not clobber a list a refresh published while the write was in flight`() = runTest {
         var nowMs = CLOCK_START_MS
@@ -468,6 +488,91 @@ class SubscriptionsExportTest {
                 account.channels.value.map { it.title },
             )
         }
+
+    @Test
+    fun `a subscribe whose answer arrives after a later unsubscribe does not put the channel back`() = runTest {
+        var nowMs = CLOCK_START_MS
+        val firstGate = CompletableDeferred<ActionResult>()
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val answered = CompletableDeferred<ActionResult>().apply { complete(ActionResult.Success) }
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = SequencedYouTubeSubscriptions(listOf(CHANNEL), openGate, listOf(CHANNEL)),
+            actions = ScriptedYouTubeActions(listOf(firstGate, answered)),
+            now = { nowMs },
+        )
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        val first = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        runCurrent()
+        assertEquals(
+            listOf(CHANNEL.title, OTHER_CHANNEL.title),
+            account.channels.value.map { it.title },
+        )
+
+        // The user changes their mind while the first answer is still out: the
+        // unsubscribe is written and succeeds, superseding the subscribe.
+        val second = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = false) }
+        advanceUntilIdle()
+        assertTrue(second.await())
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        // A refresh confirms the settled state. Then the first answer arrives,
+        // late and successful — it must not replay its edit over the newer one.
+        nowMs += PAST_FRESHNESS_MS
+        account.refresh()
+        advanceUntilIdle()
+        firstGate.complete(ActionResult.Success)
+        assertTrue(first.await())
+        assertEquals(
+            "the later edit superseded this write, so its success changes nothing",
+            listOf(CHANNEL.title),
+            account.channels.value.map { it.title },
+        )
+    }
+
+    @Test
+    fun `a subscribe answered after the account changed does not land in the new account's list`() = runTest {
+        var nowMs = CLOCK_START_MS
+        val writeGate = CompletableDeferred<ActionResult>()
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val store = InMemoryTokenStore(TOKENS)
+        val account = YouTubeAccount(FakeYouTubeAuth(), store, nowEpochSeconds = { 0 })
+        val subscriptions = AccountSubscriptions(
+            SequencedYouTubeSubscriptions(listOf(CHANNEL), openGate, listOf(THIRD_CHANNEL)),
+            GatedYouTubeActions(writeGate),
+            account,
+            CoroutineScope(StandardTestDispatcher(testScheduler)),
+            { nowMs },
+        )
+        subscriptions.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), subscriptions.channels.value.map { it.title })
+
+        val write = async { subscriptions.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        runCurrent()
+        assertEquals(
+            listOf(CHANNEL.title, OTHER_CHANNEL.title),
+            subscriptions.channels.value.map { it.title },
+        )
+
+        // Another account takes the slot, and its own list is what now stands.
+        store.save(TOKENS.copy(refreshToken = RefreshToken("someone-else")))
+        nowMs += PAST_FRESHNESS_MS
+        subscriptions.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(THIRD_CHANNEL.title), subscriptions.channels.value.map { it.title })
+
+        writeGate.complete(ActionResult.Success)
+        assertTrue(write.await())
+        assertEquals(
+            "the write belonged to the previous account; the new account's list is not its to edit",
+            listOf(THIRD_CHANNEL.title),
+            subscriptions.channels.value.map { it.title },
+        )
+    }
 
     @Test
     fun `a fresh export request is offered once and consumed once`() {
