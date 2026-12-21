@@ -43,7 +43,7 @@ public class Cinemeta(
             ?: named.firstOrNull()
         Diag.log(
             "torrent",
-            "cinemeta $kind catalogue \"$title\": ${candidates.size} entr(ies), " +
+            "cinemeta $kind catalogue (${title.length}-character title): ${candidates.size} entr(ies), " +
                 (match?.let { "using \"${it.name}\" (${it.id})" } ?: "none named with every word of the search"),
         )
         return match
@@ -76,7 +76,7 @@ public class Cinemeta(
             if (response.isSuccessful) {
                 response.body.string()
             } else {
-                Diag.warn("torrent", "${url.substringAfter("//").substringBefore('?')} HTTP ${response.code}")
+                Diag.warn("torrent", "${url.substringAfter("//").substringBefore('/')} HTTP ${response.code}")
                 null
             }
         }

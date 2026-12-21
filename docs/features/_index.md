@@ -65,6 +65,7 @@ alone until they need more.
 | Videos hidden until asked (dopamine fast): a Show videos button, hidden again on leaving the tab; setting on by default | video | shipped | [ADR 19](../adr/0019-videos-hidden-until-asked.md) |
 | YouTube TV device-code OAuth | auth | shipped | — |
 | Unified search (iTunes + InnerTube search, yt-dlp fallback → `SearchHit`) | search | shipped | — |
+| 🔎 External search: another app or an assistant asks for a search (`totum://search?q=…` deep link or `ACTION_SEARCH`) and it runs as if typed and submitted | search | built 2026-12-20; device checks owed | [external-search.md](external-search.md) |
 | Search history (recent queries in every search box: main, list filters, channel, transcript) | search | shipped | [search-history.md](search-history.md) |
 | Torrents: public-domain film & TV via the home server | torrent | shipped | [torrents.md](torrents.md) |
 | ✨ Ask: say what you want, Haiku picks, the app finds the copies, you confirm; or ask about your own queue, history, downloads and stats | search | built — live on the Pi; phone checks owed | [ask.md](ask.md) |

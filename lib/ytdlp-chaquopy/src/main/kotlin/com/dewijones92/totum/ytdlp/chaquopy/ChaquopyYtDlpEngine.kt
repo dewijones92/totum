@@ -176,7 +176,7 @@ public class ChaquopyYtDlpEngine(
 
     override suspend fun searchVideos(query: String, maxResults: Int): VideoSearchResult =
         withContext(dispatcher) {
-            timed("search \"$query\"") { parseSearch(calls.call("search", query, maxResults)) }
+            timed("search (${query.length} characters)") { parseSearch(calls.call("search", query, maxResults)) }
         }
 
     override suspend fun fetchChannel(url: HttpUrl, maxVideos: Int): ChannelResult =
