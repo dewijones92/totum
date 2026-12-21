@@ -57,6 +57,16 @@ class AccountSubscriptions(
     var channelsSession: String? = null
         private set
 
+    /**
+     * Whether the current channel list is known to be the whole list. A fetch that
+     * read some pages and then failed still publishes what it read — the UI is
+     * better served by a short list than by none — but it publishes it as partial,
+     * and a consumer handing the list onward (the subscriptions export) refuses a
+     * partial list rather than presenting it as the account's subscriptions.
+     */
+    var channelsComplete: Boolean = false
+        private set
+
     private var loading: Deferred<SubscriptionsResult>? = null
     private var loadedAtMs = 0L
 
@@ -141,6 +151,7 @@ class AccountSubscriptions(
                     _channels.value = result.channels.map { it.toSource() }
                     _loaded.value = true
                     channelsSession = sessionAtStart
+                    channelsComplete = result.complete
                     Diag.log(
                         "subs",
                         "account channels=${result.channels.size} " +
@@ -155,15 +166,46 @@ class AccountSubscriptions(
                         "the account changed while the channel list was loading — " +
                             "dropping the list that came back instead of publishing it",
                     )
+                    reloadForCurrentSession()
                 }
                 result
             }
             SubscriptionsResult.SignedOut -> {
-                _signedIn.value = false
-                signedOut()
+                // This answer can belong to a session that has already been replaced:
+                // accessToken() answers SignedOut for a superseded session while the
+                // successor's credentials sit in the slot untouched. Clearing then
+                // would empty the new account's state and report it signed out, so
+                // only a SignedOut for the session this load started under is one.
+                if (account.sessionStamp() == sessionAtStart) {
+                    _signedIn.value = false
+                    signedOut()
+                } else {
+                    Diag.log(
+                        "subs",
+                        "the signed-out answer belonged to a replaced session — leaving the " +
+                            "current account's state alone and loading for it instead",
+                    )
+                    reloadForCurrentSession()
+                }
                 result
             }
             is SubscriptionsResult.Failure -> result // transient — keep what we have
+        }
+    }
+
+    /**
+     * A load that ended for a session no longer holding the account has spent the
+     * one load the sign-in asked for: [refresh] joins a running load rather than
+     * starting another, so nothing else will fetch the current session's list.
+     * Queue its replacement once this load has settled — calling [refresh] from
+     * inside it would only join it again. Forced, because the session has
+     * genuinely changed, which is what the force flag is for.
+     */
+    private fun reloadForCurrentSession() {
+        val spent = loading
+        scope.launch {
+            spent?.join()
+            refresh(force = true)
         }
     }
 
@@ -171,6 +213,7 @@ class AccountSubscriptions(
         _channels.value = emptyList()
         _loaded.value = false
         channelsSession = null
+        channelsComplete = false
     }
 
     fun isSubscribed(id: SourceId): Boolean = _channels.value.any { it.id == id }
@@ -182,16 +225,21 @@ class AccountSubscriptions(
      * in-memory list. Returns whether the write actually persisted to the account
      * (false on a revert or when there was no channel id to write).
      *
-     * The revert undoes only this edit, against the list as it stands when the
-     * write settles — never a snapshot taken before it. A refresh can publish a
-     * newer list while the write is in flight; restoring the pre-edit snapshot
+     * The revert restores THIS channel's membership to what it was immediately
+     * before the edit, applied to the list as it stands when the write settles —
+     * never a snapshot of the whole list taken before it. A refresh can publish
+     * a newer list while the write is in flight; restoring the pre-edit snapshot
      * would clobber that list while leaving its freshness stamp in place, so
-     * the restored (older) list would go on being treated as current. Against
-     * the current list the undo is exact either way: a refresh that landed
-     * meanwhile already carries YouTube's truth about this channel, and the
-     * guarded add/remove below leaves that truth alone.
+     * the restored (older) list would go on being treated as current. Restoring
+     * membership rather than "the opposite of the request" matters at the edges:
+     * a channel that was not in the list (an Unfollow confirmation left open
+     * while a refresh removed it) must not be resurrected by its failed write,
+     * and one that was already in it must not be deleted by a failed subscribe.
+     * Where membership already matches what it was, the entry as it stands —
+     * possibly a refresh's newer copy — is left exactly alone.
      */
     suspend fun setSubscribed(source: MediaSource.VideoChannel, subscribed: Boolean): Boolean {
+        val prior = _channels.value.firstOrNull { it.id == source.id }
         _channels.update { list ->
             val without = list.filterNot { it.id == source.id }
             if (subscribed) without + source else without
@@ -200,11 +248,11 @@ class AccountSubscriptions(
         val ok = actions.setSubscribed(channelId, subscribed) is ActionResult.Success
         if (!ok) {
             _channels.update { list ->
-                val without = list.filterNot { it.id == source.id }
+                val present = list.any { it.id == source.id }
                 when {
-                    subscribed -> without
-                    list.any { it.id == source.id } -> list
-                    else -> without + source
+                    present == (prior != null) -> list
+                    prior != null -> list.filterNot { it.id == source.id } + prior
+                    else -> list.filterNot { it.id == source.id }
                 }
             }
         }

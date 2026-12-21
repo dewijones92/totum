@@ -111,7 +111,9 @@ object SubscriptionsExport {
      * that FAILED, or one still running when the bound runs out, fails the whole
      * export ([ExportException]) rather than completing it around a missing or
      * half-arrived list — the user hears why, and a retry once the list has
-     * landed succeeds. The same goes for a list that turns out to belong to a
+     * landed succeeds. The same goes for a list that only PARTLY loaded (a fetch
+     * keeps the pages that worked when a later one fails, and serves them to
+     * the UI marked partial), a list that turns out to belong to a
      * different sign-in session than the one now holding the account, or one
      * that has never landed at all. Signed out is none of those: the load
      * settles at once on an empty list, which is the truth, arrived at by
@@ -141,7 +143,13 @@ object SubscriptionsExport {
                 SubscriptionsResult.SignedOut ->
                     Diag.log("subs", "export: the channel load found no live session — no channels to export")
                 is SubscriptionsResult.Success ->
-                    Diag.log("subs", "export: the channel load the export asked for has finished")
+                    if (outcome.complete) {
+                        Diag.log("subs", "export: the channel load the export asked for has finished")
+                    } else {
+                        refusal = ExportException(
+                            "the channel list only partly loaded — the export was not made; try again in a moment",
+                        )
+                    }
             }
         }
         if (refusal == null) refusal = staleListRefusal(account)
@@ -152,9 +160,10 @@ object SubscriptionsExport {
     /**
      * Why the list now sitting on [account] cannot go into an export, or null when
      * it can: the account signed out from under a list that is not empty, no load
-     * has landed at all, or the list belongs to a different sign-in session than
-     * the one now holding the account. Signed out with an empty list is none of
-     * these — that list is the truth about a signed-out account.
+     * has landed at all, the list belongs to a different sign-in session than
+     * the one now holding the account, or the list only partly loaded. Signed out
+     * with an empty list is none of these — that list is the truth about a
+     * signed-out account.
      */
     private suspend fun staleListRefusal(account: AccountSubscriptions): ExportException? {
         val session = account.currentSessionStamp()
@@ -168,6 +177,9 @@ object SubscriptionsExport {
             session != null && account.channelsSession != session -> ExportException(
                 "the signed-in account changed while the export was being prepared — " +
                     "the export was not made; try again",
+            )
+            account.channels.value.isNotEmpty() && !account.channelsComplete -> ExportException(
+                "the channel list only partly loaded — the export was not made; try again in a moment",
             )
             else -> null
         }

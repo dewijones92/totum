@@ -1,6 +1,9 @@
 package com.dewijones92.totum.video
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.innertube.actions.ActionResult
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -211,4 +214,108 @@ class SubscriptionsFetchedOnceTest {
 
         assertEquals(false, subs.loaded.value)
     }
+
+    /**
+     * A load can be answered "signed out" for a session that no longer holds the account:
+     * `YouTubeAccount.accessToken` answers exactly that when the session was replaced
+     * mid-refresh, while the successor's credentials sit in the slot untouched. Treating
+     * that answer as a sign-out would clear the NEW account's state and report it signed
+     * out — and because a sign-in during a load joins that load rather than starting one,
+     * nothing would ever fetch the new account's list.
+     */
+    @Test
+    fun `a signed-out answer for a replaced session loads for the new account instead of clearing it`() =
+        runTest(dispatcher) {
+            var calls = 0
+            val swapping = object : YouTubeSubscriptions {
+                override suspend fun list(): SubscriptionsResult {
+                    calls++
+                    return if (calls == 1) {
+                        tokens.save(
+                            OAuthTokens(AccessToken("at2"), RefreshToken("someone-else"), Long.MAX_VALUE),
+                        )
+                        SubscriptionsResult.SignedOut
+                    } else {
+                        SubscriptionsResult.Success(listOf(channel("UCother", "Other")))
+                    }
+                }
+            }
+            val subs = AccountSubscriptions(swapping, FakeYouTubeActions(), account, CoroutineScope(dispatcher)) { clock }
+
+            subs.refresh()
+            advanceUntilIdle()
+
+            assertEquals("the spent load is replaced by one for the session now holding the account", 2, calls)
+            assertEquals(true, subs.signedIn.value)
+            assertEquals(listOf("Other"), subs.channels.value.map { it.title })
+        }
+
+    /** The stale-Success twin: the list that lands belongs to an account that is gone. */
+    @Test
+    fun `a list landing for a replaced session is dropped and the current one is fetched`() = runTest(dispatcher) {
+        var calls = 0
+        val swapping = object : YouTubeSubscriptions {
+            override suspend fun list(): SubscriptionsResult {
+                calls++
+                return if (calls == 1) {
+                    tokens.save(
+                        OAuthTokens(AccessToken("at2"), RefreshToken("someone-else"), Long.MAX_VALUE),
+                    )
+                    SubscriptionsResult.Success(listOf(channel("UCfirst", "First")))
+                } else {
+                    SubscriptionsResult.Success(listOf(channel("UCother", "Other")))
+                }
+            }
+        }
+        val subs = AccountSubscriptions(swapping, FakeYouTubeActions(), account, CoroutineScope(dispatcher)) { clock }
+
+        subs.refresh()
+        advanceUntilIdle()
+
+        assertEquals(2, calls)
+        assertEquals(listOf("Other"), subs.channels.value.map { it.title })
+        assertEquals(account.sessionStamp(), subs.channelsSession)
+    }
+
+    /**
+     * An Unfollow confirmation can outlive the channel it names: a refresh removes the
+     * channel while the dialog is open, the user confirms, the write fails. The revert
+     * must not resurrect a channel this edit never removed.
+     */
+    @Test
+    fun `a failed unsubscribe does not resurrect a channel that was not in the list`() = runTest(dispatcher) {
+        val actions = FakeYouTubeActions(result = ActionResult.Failure("no network"))
+        val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+        subs.refresh()
+        advanceUntilIdle()
+
+        val ghost = MediaSource.VideoChannel(
+            id = SourceId("https://www.youtube.com/channel/UCghost"),
+            title = "Ghost",
+            channelUrl = HttpUrl.of("https://www.youtube.com/channel/UCghost"),
+            artworkUrl = null,
+        )
+
+        assertEquals(false, subs.setSubscribed(ghost, subscribed = false))
+        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+    }
+
+    /** The mirror image: a failed subscribe must not delete a channel that was already there. */
+    @Test
+    fun `a failed subscribe does not remove a channel that was already in the list`() = runTest(dispatcher) {
+        val actions = FakeYouTubeActions(result = ActionResult.Failure("no network"))
+        val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+        subs.refresh()
+        advanceUntilIdle()
+
+        assertEquals(false, subs.setSubscribed(subs.channels.value.single(), subscribed = true))
+        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+    }
+
+    private fun channel(id: String, title: String) = SubscribedChannel(
+        channelId = id,
+        title = title,
+        channelUrl = HttpUrl.of("https://www.youtube.com/channel/$id"),
+        avatarUrl = null,
+    )
 }

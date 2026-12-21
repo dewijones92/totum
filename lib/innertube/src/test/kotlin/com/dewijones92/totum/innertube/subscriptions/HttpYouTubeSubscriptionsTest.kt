@@ -78,6 +78,11 @@ class HttpYouTubeSubscriptionsTest {
             listOf("UCone", "UCtwo", "UCthree"),
             (result as SubscriptionsResult.Success).channels.map { it.channelId },
         )
+        assertEquals(
+            "a walk that reached the end of the grid is complete",
+            true,
+            (result as SubscriptionsResult.Success).complete,
+        )
         assertEquals(3, server.requestCount)
     }
 
@@ -92,13 +97,18 @@ class HttpYouTubeSubscriptionsTest {
     }
 
     @Test
-    fun `keeps the pages that worked when a later one fails`() = runBlocking {
+    fun `keeps the pages that worked when a later one fails, and says the list is partial`() = runBlocking {
         server.enqueue(page("UCone", "One", continuation = "page2"))
         server.enqueue(MockResponse.Builder().code(500).body("").build())
 
         val result = subscriptions().list()
 
         assertEquals("UCone", (result as SubscriptionsResult.Success).channels.single().channelId)
+        assertEquals(
+            "the kept pages are served, but the result must not claim to be the whole list",
+            false,
+            (result as SubscriptionsResult.Success).complete,
+        )
     }
 
     private fun page(channelId: String, title: String, continuation: String?): MockResponse {

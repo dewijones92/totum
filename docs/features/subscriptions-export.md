@@ -3,7 +3,7 @@ title: Subscriptions export
 kind: feature
 status: built 2026-12-20; device checks owed
 area: subscriptions
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Subscriptions export
@@ -40,14 +40,23 @@ out, the load settles at once and the channels are simply empty.
 
 The wait's outcome is part of the contract, because the document leaves
 the device with whoever it is shared with: a load that fails, one still
-running when the bound runs out, a list that has never landed, or one
-that belongs to a different sign-in session than the account now holding
-the slot **fails the export** with the reason, rather than completing it
-around a missing or doubtful list — a retry once the list has landed
-succeeds. The list is bound to its session at the source, too:
-`AccountSubscriptions` only publishes a load for the session that asked
-for it (a load that finishes after an account change is dropped, and the
-list carries its session's stamp for the export to compare), and
+running when the bound runs out, a list that has never landed, one that
+only partly loaded, or one that belongs to a different sign-in session
+than the account now holding the slot **fails the export** with the
+reason, rather than completing it around a missing or doubtful list — a
+retry once the list has landed succeeds. (A channel fetch that fails
+partway keeps the pages it read and serves them to the UI marked
+partial — `SubscriptionsResult.Success.complete` — because a short list
+beats none on screen; the export is the one consumer that may not
+present a short list as the whole, so `AccountSubscriptions` carries
+the mark with the list as `channelsComplete` and the export refuses on
+it, whether the partial list came from the load it joined or was
+already sitting there.) The list is bound to its session at the source,
+too: `AccountSubscriptions` only publishes a load for the session that
+asked for it (a load that finishes after an account change is dropped,
+the spent load is replaced by one for the session now holding the
+account, and the list carries its session's stamp for the export to
+compare), and
 `YouTubeAccount.accessToken` only persists a refresh outcome while the
 slot still holds the session it was fetched for, so a late answer can
 neither resurrect a replaced account nor clear its successor.
@@ -61,8 +70,11 @@ notification path in the Operations seam — ADR 0082 records "a result
 toast only shows while the app is open; the log always has it" as the
 seam's accepted consequence — and the build is bounded (the 30s wait
 plus a short in-memory build), so none was invented for this one
-operation; a user who backgrounds the app mid-build gets the share
-sheet when they return, or the failure toast.
+operation. A user who backgrounds the app mid-build and returns gets
+the share sheet if the build succeeded; if it failed while they were
+away, the failure toast is not waiting for them — `Operations.ended`
+has no replay, so a result that ended before a collector returned is
+not delivered on return, and only the log says the build failed.
 
 An external request is also refused while kid mode is on: the share
 chooser must not be put over a handset kid mode is confining to video.
@@ -94,11 +106,17 @@ UC id, ordering by type then title, the empty document) and
 signed out it goes ahead with no channels; a re-export waits for the
 refresh it started rather than handing over the previous list; a failed
 load, and one that never lands, fail the export rather than completing
-it; an account switch during the load keeps the old account's channels
+it; a partial load, and a partial list already sitting there, fail it
+too; an account switch during the load keeps the old account's channels
 out of the export; a failed subscribe write does not clobber a list a
 refresh published while the write was in flight; the intake
 verdicts — a fresh request is offered once and consumed once, a replayed
 one is taken but never offered, an unrelated intent is left alone).
+`SubscriptionsFetchedOnceTest` covers the spent-load replacements and
+the write revert: a signed-out answer or a landed list belonging to a
+replaced session is discarded and the current session's list is fetched
+instead, and a failed subscribe/unsubscribe restores the channel's prior
+membership rather than the opposite of the request.
 `YouTubeAccountTest` covers the session stamp and the refresh slot
 guard: an outcome that lands after the session changed is neither
 persisted nor cleared over its successor.

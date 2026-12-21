@@ -61,7 +61,9 @@ public class HttpYouTubeSubscriptions(
         if (pagesRead == MAX_PAGES) {
             Diag.warn("subs", "stopped at $MAX_PAGES pages holding ${channels.size} channels")
         }
-        return SubscriptionsResult.Success(channels.values.toList())
+        // Still holding a live continuation when the walk stopped means the grid had
+        // more to give: what was read is served, marked partial like a failed page's.
+        return SubscriptionsResult.Success(channels.values.toList(), complete = target == null)
     }
 
     private suspend fun fetchPage(target: BrowseTarget, token: AccessToken): PageOutcome =
@@ -84,13 +86,15 @@ public class HttpYouTubeSubscriptions(
      * A page that fails is no reason to throw away the pages that worked: a short list is wrong
      * in the same direction as no list at all, but far less so — and on a
      * [SubscriptionsResult.Failure] the caller keeps whatever it already had, which is staler.
+     * The kept pages are marked partial ([SubscriptionsResult.Success.complete]): the UI may
+     * show them, but nobody may present them as the whole list.
      */
     private fun Map<String, SubscribedChannel>.orFailure(detail: String, pagesRead: Int) =
         if (isEmpty()) {
             SubscriptionsResult.Failure(detail)
         } else {
             Diag.warn("subs", "keeping $size channels from $pagesRead page(s); next page failed: $detail")
-            SubscriptionsResult.Success(values.toList())
+            SubscriptionsResult.Success(values.toList(), complete = false)
         }
 
     private companion object {

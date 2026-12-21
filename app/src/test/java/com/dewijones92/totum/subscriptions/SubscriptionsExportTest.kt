@@ -122,6 +122,50 @@ class SubscriptionsExportTest {
         override suspend fun list(): SubscriptionsResult = SubscriptionsResult.Failure(detail)
     }
 
+    /**
+     * A fetch that read some pages and then failed: it kept the pages that worked and
+     * says so. The list serves the UI, but it is not the account's whole subscriptions.
+     */
+    private class PartialYouTubeSubscriptions(
+        private val channels: List<SubscribedChannel>,
+    ) : YouTubeSubscriptions {
+        override suspend fun list(): SubscriptionsResult =
+            SubscriptionsResult.Success(channels, complete = false)
+    }
+
+    @Test
+    fun `a partial channel load fails the export instead of exporting a short list as the whole`() = runTest {
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = PartialYouTubeSubscriptions(listOf(CHANNEL)),
+        )
+
+        try {
+            SubscriptionsExport.awaitChannels(account)
+            fail("a partial load must fail the export, not be handed over as the whole list")
+        } catch (expected: SubscriptionsExport.ExportException) {
+            assertTrue(expected.message.orEmpty().contains("partly"))
+        }
+    }
+
+    @Test
+    fun `an export over a list already there fails while that list is only partial`() = runTest {
+        val account = accountSubscriptions(
+            signedIn = true,
+            subscriptions = PartialYouTubeSubscriptions(listOf(CHANNEL)),
+        )
+        account.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+        try {
+            SubscriptionsExport.awaitChannels(account)
+            fail("a cached partial list must fail the export, not be handed over as the whole list")
+        } catch (expected: SubscriptionsExport.ExportException) {
+            assertTrue(expected.message.orEmpty().contains("partly"))
+        }
+    }
+
     @Test
     fun `a failed channel load fails the export instead of exporting without the channels`() = runTest {
         val account = accountSubscriptions(
