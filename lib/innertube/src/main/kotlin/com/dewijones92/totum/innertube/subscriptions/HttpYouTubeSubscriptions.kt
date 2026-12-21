@@ -36,6 +36,11 @@ public class HttpYouTubeSubscriptions(
         val channels = LinkedHashMap<String, SubscribedChannel>()
         var target: BrowseTarget? = BrowseTarget.Id(SUBSCRIPTIONS_BROWSE_ID)
         var pagesRead = 0
+        // Whether the grid itself said there was nothing beyond the last page read.
+        // Tracked apart from [target]: the walk also stops with a continuation still
+        // in hand — the page cap, or a page that only repeats what is already held —
+        // and neither of those is the end of the grid.
+        var reachedEnd = false
 
         while (target != null && pagesRead < MAX_PAGES) {
             val page = when (val outcome = fetchPage(target, token)) {
@@ -52,6 +57,7 @@ public class HttpYouTubeSubscriptions(
                     "${channels.size} total, " +
                     if (page.next == null) "no more pages" else "more to come",
             )
+            reachedEnd = page.next == null
             // A token that returns only what we already have is a token pointing at itself.
             // Following it would spend forty requests to learn nothing, on every launch.
             target = page.next?.value
@@ -61,9 +67,9 @@ public class HttpYouTubeSubscriptions(
         if (pagesRead == MAX_PAGES) {
             Diag.warn("subs", "stopped at $MAX_PAGES pages holding ${channels.size} channels")
         }
-        // Still holding a live continuation when the walk stopped means the grid had
-        // more to give: what was read is served, marked partial like a failed page's.
-        return SubscriptionsResult.Success(channels.values.toList(), complete = target == null)
+        // Stopping anywhere short of the grid's own end means it had more to give:
+        // what was read is served, marked partial like a failed page's.
+        return SubscriptionsResult.Success(channels.values.toList(), complete = reachedEnd)
     }
 
     private suspend fun fetchPage(target: BrowseTarget, token: AccessToken): PageOutcome =

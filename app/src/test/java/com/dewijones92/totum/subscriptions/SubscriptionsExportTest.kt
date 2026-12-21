@@ -303,6 +303,173 @@ class SubscriptionsExportTest {
     }
 
     @Test
+    fun `a failed unsubscribe does not resurrect a channel a refresh saw leave while the write was in flight`() =
+        runTest {
+            var nowMs = CLOCK_START_MS
+            val writeGate = CompletableDeferred<ActionResult>()
+            val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+            val account = accountSubscriptions(
+                signedIn = true,
+                subscriptions = SequencedYouTubeSubscriptions(listOf(CHANNEL), openGate, emptyList()),
+                actions = GatedYouTubeActions(writeGate),
+                now = { nowMs },
+            )
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            val write = async { account.setSubscribed(CHANNEL.asSource(), subscribed = false) }
+            runCurrent()
+            assertEquals(emptyList<String>(), account.channels.value.map { it.title })
+
+            // The write has in fact landed on YouTube's side, despite the failure it
+            // is about to report, and a refresh past the window says so: the channel
+            // is gone from the published list too, for the same reason.
+            nowMs += PAST_FRESHNESS_MS
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), account.channels.value.map { it.title })
+
+            writeGate.complete(ActionResult.Failure("write failed"))
+            assertFalse(write.await())
+            assertEquals(
+                "a load published after the edit, so the revert leaves the channel gone",
+                emptyList<String>(),
+                account.channels.value.map { it.title },
+            )
+        }
+
+    @Test
+    fun `a failed subscribe does not remove a channel a refresh saw join while the write was in flight`() =
+        runTest {
+            var nowMs = CLOCK_START_MS
+            val writeGate = CompletableDeferred<ActionResult>()
+            val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+            val account = accountSubscriptions(
+                signedIn = true,
+                subscriptions = SequencedYouTubeSubscriptions(
+                    listOf(CHANNEL),
+                    openGate,
+                    listOf(CHANNEL, OTHER_CHANNEL),
+                ),
+                actions = GatedYouTubeActions(writeGate),
+                now = { nowMs },
+            )
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+            runCurrent()
+            assertEquals(
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+
+            // Same shape, mirrored: the write landed on YouTube's side despite the
+            // failure it is about to report, and the refresh publishes the channel
+            // as a member in its own right.
+            nowMs += PAST_FRESHNESS_MS
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+
+            writeGate.complete(ActionResult.Failure("write failed"))
+            assertFalse(write.await())
+            assertEquals(
+                "a load published after the edit, so the revert leaves the channel in",
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+        }
+
+    @Test
+    fun `a successful subscribe is re-applied over a list a refresh published while the write was in flight`() =
+        runTest {
+            var nowMs = CLOCK_START_MS
+            val writeGate = CompletableDeferred<ActionResult>()
+            val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+            val account = accountSubscriptions(
+                signedIn = true,
+                subscriptions = SequencedYouTubeSubscriptions(listOf(CHANNEL), openGate, listOf(CHANNEL)),
+                actions = GatedYouTubeActions(writeGate),
+                now = { nowMs },
+            )
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+            runCurrent()
+            assertEquals(
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+
+            // The refresh fetched before the write landed, so the list it publishes
+            // still shows the membership from before the edit — and overwrites the
+            // optimistic edit with it.
+            nowMs += PAST_FRESHNESS_MS
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            writeGate.complete(ActionResult.Success)
+            assertTrue(write.await())
+            assertEquals(
+                "the write succeeded, so its membership is the truth the list must show",
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+        }
+
+    @Test
+    fun `a successful unsubscribe is re-applied over a list a refresh published while the write was in flight`() =
+        runTest {
+            var nowMs = CLOCK_START_MS
+            val writeGate = CompletableDeferred<ActionResult>()
+            val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+            val both = listOf(CHANNEL, OTHER_CHANNEL)
+            val account = accountSubscriptions(
+                signedIn = true,
+                subscriptions = SequencedYouTubeSubscriptions(both, openGate, both),
+                actions = GatedYouTubeActions(writeGate),
+                now = { nowMs },
+            )
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+
+            val write = async { account.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = false) }
+            runCurrent()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            // Mirrored: the refresh's list still holds the channel the edit is
+            // removing, and publishing it brings the channel back.
+            nowMs += PAST_FRESHNESS_MS
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(
+                listOf(CHANNEL.title, OTHER_CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+
+            writeGate.complete(ActionResult.Success)
+            assertTrue(write.await())
+            assertEquals(
+                "the write succeeded, so its membership is the truth the list must show",
+                listOf(CHANNEL.title),
+                account.channels.value.map { it.title },
+            )
+        }
+
+    @Test
     fun `a fresh export request is offered once and consumed once`() {
         var offers = 0
         var consumed = 0

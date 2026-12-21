@@ -70,6 +70,15 @@ class AccountSubscriptions(
     private var loading: Deferred<SubscriptionsResult>? = null
     private var loadedAtMs = 0L
 
+    /**
+     * Bumped every time the list is replaced wholesale — a load publishing, or a
+     * sign-out clearing it. [setSubscribed] notes the reading before its optimistic
+     * edit: if it has moved by the time a failed write comes to be reverted, the
+     * list now standing was published after the edit and is YouTube's truth as of
+     * that publication, so the revert leaves it exactly alone.
+     */
+    private var listPublications = 0
+
     /** The stamp of the session currently holding the account slot; see [channelsSession]. */
     suspend fun currentSessionStamp(): String? = account.sessionStamp()
 
@@ -149,6 +158,7 @@ class AccountSubscriptions(
                 // A list is only published by the session that asked for it.
                 if (account.sessionStamp() == sessionAtStart) {
                     _channels.value = result.channels.map { it.toSource() }
+                    listPublications++
                     _loaded.value = true
                     channelsSession = sessionAtStart
                     channelsComplete = result.complete
@@ -211,6 +221,7 @@ class AccountSubscriptions(
 
     private fun signedOut() {
         _channels.value = emptyList()
+        listPublications++
         _loaded.value = false
         channelsSession = null
         channelsComplete = false
@@ -237,16 +248,45 @@ class AccountSubscriptions(
      * and one that was already in it must not be deleted by a failed subscribe.
      * Where membership already matches what it was, the entry as it stands —
      * possibly a refresh's newer copy — is left exactly alone.
+     *
+     * The revert only runs at all when no load has published since the edit
+     * ([listPublications] unchanged). A refresh landing meanwhile is YouTube's
+     * truth as of that landing — it may even reflect this very write, applied
+     * on YouTube's side despite the failure answer — and restoring the pre-edit
+     * membership over it would put back a channel that truth says has left, or
+     * take out one it says has joined.
+     *
+     * A successful write has a mirror-image hazard: a load that published while
+     * the write was in flight fetched its list before the write landed, so it
+     * can have overwritten the optimistic edit with the membership from before
+     * it — and on success nothing would ever put the edit back, leaving the
+     * pre-edit membership standing under a fresh stamp for a recipient (the
+     * export) to hand on. So where a load has published since the edit, the
+     * edit's membership is re-applied over that list: the write is the truth
+     * the list must show, and every other entry — and this channel's own newer
+     * copy, where membership already matches — is left exactly as published.
      */
     suspend fun setSubscribed(source: MediaSource.VideoChannel, subscribed: Boolean): Boolean {
         val prior = _channels.value.firstOrNull { it.id == source.id }
+        val publicationsAtEdit = listPublications
         _channels.update { list ->
             val without = list.filterNot { it.id == source.id }
             if (subscribed) without + source else without
         }
         val channelId = source.channelId() ?: return false
         val ok = actions.setSubscribed(channelId, subscribed) is ActionResult.Success
-        if (!ok) {
+        if (ok) {
+            if (listPublications != publicationsAtEdit) {
+                _channels.update { list ->
+                    val present = list.any { it.id == source.id }
+                    when {
+                        present == subscribed -> list
+                        subscribed -> list + source
+                        else -> list.filterNot { it.id == source.id }
+                    }
+                }
+            }
+        } else if (listPublications == publicationsAtEdit) {
             _channels.update { list ->
                 val present = list.any { it.id == source.id }
                 when {
