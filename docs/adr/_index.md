@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Architecture decision records

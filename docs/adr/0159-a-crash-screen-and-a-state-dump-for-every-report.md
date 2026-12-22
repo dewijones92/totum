@@ -2,7 +2,7 @@
 title: A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
 kind: adr
 status: accepted
-updated: 2026-11-20
+updated: 2026-12-22
 ---
 
 # 159. A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report

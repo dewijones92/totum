@@ -65,7 +65,7 @@ Read the doc **in full** before the job. A builder brief names the rows that app
 | change any area | its ADRs (`docs/adr/_index.md`), its `docs/features/<name>.md`, and its rows in `docs/decisions.md` (search that file; do not read it whole) |
 | add a module, a seam or a dependency between modules | `docs/architecture.md` |
 | boot or use the emulator, run instrumented tests, sign it in | `docs/how-to/emulator.md` |
-| finish a batch that touched extraction, resolving, playback, the queue or downloads | `docs/how-to/soak.md` |
+| run a soak, or finish a batch that touched extraction, resolving, playback, the queue or downloads (it needs one) | `docs/how-to/soak.md` |
 | bump the Room schema or edit a migration | `docs/how-to/room-schema.md` |
 | refine, run or close a batch | `docs/how-to/batch-process.md` |
 | add a log line, a state block or a diagnostics field | `docs/how-to/logging.md` |
@@ -173,7 +173,7 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
 python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before every push
 ./gradlew detekt                 # run until clean before every push (it autocorrects, then still fails that run)
 ./gradlew :app:assembleDebug     # the gate does NOT rebuild app-debug.apk: run this before installing
-./gradlew detekt cpdCheck :cli:installDist lint compileDebugAndroidTestKotlin testDebugUnitTest test koverVerify   # full gate
+./gradlew detekt cpdCheck :cli:installDist lint testDebugUnitTest test koverVerify assembleDebugAndroidTest   # full gate
 ```
 
 - **Quick checks locally, the rest in CI.** Before a push: preflight, detekt, and the tests you wrote or changed. Then watch

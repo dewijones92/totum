@@ -10,12 +10,12 @@ The rule itself is in `CLAUDE.md` ("Build & test"), which every session loads an
 
 ```bash
 ./gradlew assembleDebug          # build debug APK
-./gradlew detekt cpdCheck lint test koverVerify assembleDebugAndroidTest   # the full gate, = CI's "Quality gates + build"
+./gradlew detekt cpdCheck :cli:installDist lint testDebugUnitTest test koverVerify assembleDebugAndroidTest   # the full gate
 ./gradlew connectedDebugAndroidTest  # instrumented tests (device/emulator needed): NEVER on the signed-in emulator, hard stop 1
 ./gradlew :core:sound:test -Ptotum.audioQualityTests   # skip-silence + boost on real speech (needs ffmpeg)
 ```
 
-- A builder brief names `detekt cpdCheck :cli:installDist lint compileDebugAndroidTestKotlin testDebugUnitTest test koverVerify`, not an `:app`-only shortcut: unprefixed tasks run in every module, as CI does.
+- A builder brief names that full gate, not an `:app`-only shortcut: unprefixed tasks run in every module, as CI does. CI's "Quality gates + build" runs the same checks, but builds `:cli:installDist` only on main, so a broken CLI build shows up before a merge only if you run it.
 - **Kept local because CI cannot do them:** the soak (real YouTube, signed in, home network) and looking at a changed screen.
 - **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does not survive `android-emulator-runner`, which runs **each line** of `script:` in its own shell). Run `tools/ci/install-hooks.sh` once per clone (`core.hooksPath -> .githooks`) so it runs on every `git push`; the hook is deliberately **only** the sub-second checks (`--no-verify` bypasses it).
 - The live YouTube instrumented phase runs **nightly and by hand** (`gh workflow run ci.yml --ref main`), not on push. A live e2e goes behind `tools/ci/live-test-via-home.sh`, which is allowed to skip.
