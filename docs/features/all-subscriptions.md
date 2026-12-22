@@ -60,27 +60,6 @@ The v23→v24 migration was verified by rolling a live DB back to v23 and relaun
 Diagnostics: `[subs] channel check: N due of M …`, `channel check done: Done(due, skippedFresh,
 withUpload, neverUploaded, failed, decodedChars, elapsedMs)` (`decodedChars` is the text parsed, not
 bytes on the wire), and up to three `channel check failed <id>: <why>` lines.
-
-**A restart, a wall of server errors and a death mid-run (2026-12-22, [ADR 253](../adr/0253-the-channel-check-remembers-failures-across-restarts-stops-at-a-wall-of-server-errors-and-saves-as-it-goes.md)).**
-On 22 Dec the process ended four times in eight minutes while the feeds answered 503, and each reopen asked the same 400
-channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times). Now:
-
-- A channel that failed within the 30-minute retry window stays skipped after a restart: the failures and the time of the last
-  wall are kept in `files/channel-check-failures.tsv` (`FileChannelCheckMemory`), read once per process (`remembered from
-  earlier runs (before any restart): …`).
-- **Ten answers in a row in 500-599** since the last success stop the run (`channel check stopping early: …`; the rest are
-  `notAsked`, `Done.stoppedEarly` says why), and an unforced run in the next 30 minutes asks nothing (`channel check not
-  started: the channel feeds answered 10 server errors in a row at …, so nothing is asked until …`). Pull to refresh still
-  asks, and still stops at a wall. The polite gate's 429 back-off is deliberately not used: it would hold playback and browse.
-- Rows and failures are saved every 5 s or 50 rows, not only every 50 successes, so a death loses about the last 5 s of work.
-- Every 30 s of a run: `channel check progress: N of M done in Ts (failed=, of them server errors=, server errors in a row now=,
-  saved so far=), memory: heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`; the done line carries the memory too.
-
-Whether the check had anything to do with the deaths is not known; ADR 252's exit record is what will say. Tests:
-`ChannelCheckSurvivesRestartsTest` (7, six seen red first), `FileChannelCheckMemoryTest` (2).
-
-The counts above are stale and were not re-measured: since ADR 51 and ADR 238 the check runs through the one polite gate on the
-background lane (4 in flight, half the slots for background work), not 6 at a time.
 - Each row: the source's artwork, its name, and `📅 <age> · <latest title>`, tinted by pillar. Tapping
   opens the source page through the shell (`LocalOpenSource`).
 - **The latest-upload line carries the live tag** (2026-11-06): `🔴 LIVE`, `⏺️ WAS LIVE` or `🔴 STARTS 20:30` before the
@@ -94,6 +73,34 @@ background lane (4 in flight, half the slots for background work), not 6 at a ti
 Diagnostics: `[subs] all subscriptions: shows=N channels=M cachedVideos=K withADatedUpload=D/T
 latestStoredAsLiveOrWasLive=L top=[…]`, logged on change only (`L` counts latest uploads whose saved kind says live; the
 registry's newer answer shows on screen and in the `[live]` lines).
+
+**A restart, a wall of server errors and a death mid-run (2026-12-22, [ADR 253](../adr/0253-the-channel-check-remembers-failures-across-restarts-stops-at-a-wall-of-server-errors-and-saves-as-it-goes.md)).**
+On 22 Dec the process ended four times in eight minutes while the feeds answered 503, and each reopen asked the same 400
+channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times). Now:
+
+- A channel that failed within the 30-minute retry window stays skipped after a restart: failures (kept 7 days, until the
+  channel answers) and the time of the last wall are in `files/channel-check-failures.tsv` (`FileChannelCheckMemory`), read and
+  written in `Dispatchers.IO`, once per process on read (`remembered from earlier runs (before any restart): …`). A failure or
+  wall stamped in the future (a clock that jumped back) counts as expired.
+- **Ten answers in a row in 500-599** since the last success stop the run (`channel check stopping early: …`; the rest are
+  `notAsked`, `Done.stoppedEarly` says why), and an unforced run in the next 30 minutes asks nothing (`channel check not
+  started: the channel feeds answered 10 server errors in a row at …, so nothing is asked until …`). Pull to refresh still
+  asks, and still stops at a wall. The polite gate's 429 back-off is deliberately not used: it would hold playback and browse.
+- A channel that failed before is asked **after** the rest, and its server errors do not count towards a wall, so a handful of
+  channels that always answer 503 cannot hold the healthy ones back run after run.
+- While a wall holds the check the page says so in place of the progress line: `⚠️ Channel check paused: YouTube's channel
+  feeds kept answering with server errors at <time>, so channels are checked again after <time>. Pull to refresh to try now.`
+  (`ChannelLatestUploads.held`; not yet looked at on a screen).
+- Rows and failures are saved every 5 s or 50 rows, not only every 50 successes, so a death loses about the last 5 s of work.
+- Every 30 s of a run: `channel check progress: N of M done in Ts (failed=, of them server errors=, server errors in a row now=,
+  saved so far=), memory: heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`; the done line carries the memory too, and how
+  many server errors came from channels that failed before.
+
+Whether the check had anything to do with the deaths is not known; ADR 252's exit record is what will say. Tests:
+`ChannelCheckSurvivesRestartsTest` (11, ten seen red first), `FileChannelCheckMemoryTest` (2).
+
+The counts in the section above are stale and were not re-measured: since ADR 51 and ADR 238 the check runs through the one
+polite gate on the background lane (4 in flight, half the slots for background work), not 6 at a time.
 
 ## The pillar tint
 

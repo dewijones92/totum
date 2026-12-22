@@ -13,8 +13,9 @@ updated: 2026-12-22
   section 3 (slices of 400), [ADR 238](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md)
   (the background lane), [ADR 51](0051-a-polite-youtube-client.md) (the polite gate, which is not changed)
 - Source: Dewi, 22 Dec 2026, on report `20261222T061227-8b0d508b` (*"those crashes this morning, can you sort them out?"*). The
-  orchestrator asked for the four behaviours; the numbers (10 in a row, 5 s, 30 s) and the file beside the table are the builder's
-  call, open to change.
+  orchestrator asked for the four behaviours; the numbers (10 in a row, 5 s, 30 s, 7 days) and the file beside the table are the
+  builder's call, open to change. The fixes after the Opus review of the branch (off the main thread, failed channels last and not
+  counted towards a wall, a future stamp expired, the hold shown on the page) were the orchestrator's asks, the same day.
 
 ## Context
 
@@ -44,11 +45,19 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
 - A new port, `ChannelCheckMemory` (`load`, `save` of `ChannelCheckNotes`: each failed channel's time and the time of the last wall
   of server errors), with `FileChannelCheckMemory` at `files/channel-check-failures.tsv` (`failed<TAB>id<TAB>epochMs`,
   `server-errors<TAB>epochMs`, written with `writeTextReplacing`). An unreadable file or line is skipped and logged, never fatal.
-- Beside the Room table, not in it: a failure time lives 30 minutes and has nothing to do with a channel's newest upload, and a new
-  column is a Room schema bump (the whole `:core:database` instrumented suite, and it blocks the baseline soak).
+- Beside the Room table, not in it: a failure time has nothing to do with a channel's newest upload, and a new column is a Room
+  schema bump (the whole `:core:database` instrumented suite, and it blocks the baseline soak).
+- A failure is kept until the channel answers, or for **7 days** (`KEEP_FAILURES`); it **skips** the channel only within the retry
+  window (30 min, unchanged). The longer memory is what section 2's "failed before" needs.
 - Read once per process, at the first `refresh`, logged as `remembered from earlier runs (before any restart): N channel(s) that
-  failed within PT30M (M older ones forgotten), last wall of server errors: …`. Failures older than the retry window (30 min,
-  unchanged) are dropped on read and on save.
+  failed within PT168H and have not answered since (K of them within PT30M, so skipped; M older or stamped in the future
+  forgotten), last wall of server errors: …`.
+- **Off the main thread.** The app scope is `Dispatchers.Main` and nothing on the check's way switched, so the review found the
+  file read and write and the memory line (an `ActivityManager` call) on the main thread. Every `ChannelCheckMemory` call and every
+  `memoryNow()` now runs in the check's `io` context (`Dispatchers.IO` by default; the port stays a plain blocking interface, as
+  `OkHttpTextFetcher` keeps its blocking call inside `withContext(Dispatchers.IO)`).
+- **A clock that jumped back.** A failure or wall stamped after now is treated as expired (`within(at, now, window)` is false
+  for a future `at`), so a channel or the whole check is never held for longer than its window by a wrong clock.
 
 ### 2. A wall of server errors stops the run and holds the next one
 
@@ -62,6 +71,15 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
   says `not run: the channel feeds answered a wall of server errors at …, so nothing is asked before …`.
 - A pull to refresh on All subscriptions (`force = true`) still asks, as it already ignored the failed-channel window, and still
   stops at a wall.
+- **Channels that always answer 5xx cannot make the wall permanent.** The review found that ten or more channels that never
+  answer are never stamped as checked, so they sorted first (`checkedAt ?: Instant.MIN`) into every slice, met the wall again and
+  starved every healthy channel for good. Now a channel that failed before (remembered, section 1) sorts **after** every other due
+  channel, and its server errors do not count towards a wall (nor reset it); the done line says how many there were. The first
+  wall cannot be told apart from an outage and still happens once.
+- **The hold shows itself** (CLAUDE.md, "every async operation shows itself"): `ChannelLatestUploads.held` is set while a wall
+  holds the check (by the run that met it, or a run it held) and cleared when a run starts; All subscriptions shows
+  `⚠️ Channel check paused: YouTube's channel feeds kept answering with server errors at <time>, so channels are checked again
+  after <time>. Pull to refresh to try now.` in place of the progress line. Not looked at on a screen (no emulator in this change).
 - **Why not the polite gate's back-off.** `PoliteGate.tooManyRequests` (30 s doubling to 10 min, a banner on every tab) holds every
   YouTube call, playback and browse included. On 22 Dec the feeds endpoint answered 503 while the rest of YouTube worked (the
   subscriptions browse at 06:08:21 returned 969 channels; playback started at 06:12:06), so a gate-wide hold would have stopped
@@ -85,8 +103,12 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 - A slice is still at most 400 channels. On a day like 22 Dec, a run asks about 10 feeds and stops, instead of 400, and the next 30
   minutes ask none; before, every reopen asked up to 400 again.
-- The memory file holds one line per channel that failed in the last 30 minutes: at most 400 lines a run (about 20 KB), written at
-  most every 5 s while a run goes. The queue is not read.
+- The memory file holds one line per channel that failed in the last 7 days and has not answered since. A forced pull to refresh
+  asks all 1,638, so on a bad day the file can reach about 1,640 lines (about 80 KB; the first version said at most 400, which
+  the review showed was wrong for a forced run), written in `Dispatchers.IO` at most every 5 s while a run goes. The queue is
+  not read.
+- With 12 channels that always answer 503 among 1,000 (the review's case), the runs at 0, +31, +62 and +93 minutes reach all
+  988 healthy ones; before the fix they reached none.
 - The table gets about 80 small writes in a 400-channel run instead of 8, each a Room upsert of about ten rows.
 
 ## Alternatives not taken
@@ -104,8 +126,10 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Tests
 
-`:core:data` `ChannelCheckSurvivesRestartsTest` (7; six seen red against the old code first: a restart retried the 30 failed
+`:core:data` `ChannelCheckSurvivesRestartsTest` (11; six seen red against the old code first: a restart retried the 30 failed
 channels; 400 of 400 asked through a wall of 503s; the run after a wall asked everything again; a forced run did not stop; 0 of 38
-checked channels saved before the death; no progress lines), `FileChannelCheckMemoryTest` (2), and the existing
+checked channels saved before the death; no progress lines. Four more seen red against the first version, after the review: the
+memory port and the memory line ran on the caller's thread; 0 of 988 healthy channels reached past 12 always-503 ones; a failure
+and a wall stamped in the future held the check; the page was not told of the hold), `FileChannelCheckMemoryTest` (2), and the existing
 `ChannelLatestUploadsTest`, `ChannelLatestUploadsSliceTest`, `ChannelLatestUploadsLaneTest` unchanged and green; `:app`
 `FreshenChannelsTest` (1 new: a held run is said in words).

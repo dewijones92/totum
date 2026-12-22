@@ -1730,8 +1730,32 @@ JVM only; nothing here was run on a phone or the emulator. The channel-check tes
 | A long run logs a counted progress line every 30 s, with memory | same | "0 progress lines" |
 | The failures file round-trips and skips a garbage or missing line | `:core:data` `FileChannelCheckMemoryTest` (2) | new code |
 | A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
-| Android's exit records: the first read handles every record in one report, later reads only newer ones (marker of time and pids), the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a Java crash not reported twice, swipe-away and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16) | new code; the low-memory rule is a policy change, not run red |
-| A trace excerpt: an ANR's text kept, a tombstone's readable strings, a cut said, the read limit said, no trace said | `:core:data` `ExitTracesTest` (5) | new code |
+| Android's exit records: the first read handles every record in one report, later reads only newer ones, the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a reported Java crash not reported twice, force stop and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16 of 21) | new code; the low-memory rule is a policy change, not run red |
+| The reported-crashes file keeps the newest, skips a garbage line, matches by pid within 60 s | `:core:data` `ProcessExitsTest` (1) | new code |
 
-Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`) and `CrashReporter.reportExits`, which need
-`ApplicationExitInfo` and a `Context`, and the `exit` report as the sink receives it.
+Until 22 Dec this table said "swipe-away … logged only" was tested; only force stop (reason 10) was. A swipe away from Recents is
+the same reason 10 (sub-reason `SUBREASON_REMOVE_TASK`, read in the API 37 source of `ApplicationExitInfo`), and now has its own
+test below.
+
+**After the Opus review of the branch (22 Dec 2026).** Red here means against the branch's first version, with only the new
+parameters stubbed (`io`, `held` as an always-null flow, `reportedCrashes`):
+
+| What | Test | Red against the first version |
+|---|---|---|
+| The failure memory and the memory line never run on the caller's (main) thread | `ChannelCheckSurvivesRestartsTest` | "file and memory work ran on the caller's (main) thread: [fake-main @coroutine#1]" (the first version of this test compared the whole thread name, which coroutine debug mode suffixes, and passed on the old code: fixed before it counted) |
+| 12 always-503 channels among 1,000 cannot starve the healthy ones: runs at 0, +31, +62, +93 min with `atMost = 400` reach all 988 | same | "healthy channels checked by the fourth run (of 988) expected:<988> but was:<0>" |
+| A failure or wall stamped in the future counts as expired | same | "held by a wall stamped two hours from now: HeldAfterServerErrors(…08:08:41Z…)" |
+| A held check tells the page why and when it lifts; a later run clears it | same | "the run that met the wall expected:<HeldAfterServerErrors(…)> but was:<null>" |
+| An end stamped earlier than one handled (a clock jump) is handled once | `ProcessExitsTest` | "the earlier-stamped end is new expected:<[402]> but was:<[]>" |
+| A Java crash our handler wrote no report for is reported | same | "Java crashes with no report from our handler … expected:<[501, 77]> but was:<[]>" |
+| A freezer end is reported only while noticeable | same | "a frozen cached process tidied away expected:<LOG_ONLY> but was:<REPORT>" |
+| A swipe away from Recents is logged only, and the reason's words say so | same | the words lacked "swiped it away from Recents" (the handling already passed) |
+| Nothing from a tombstone's memory leaves the phone (`X-Totum-Token: abcdef123456` in a memory dump) | `ExitTracesTest` | "the token from the memory dump is in the report: a binary trace of 274 bytes … X-Totum-Token: abcdef123456" |
+| A text trace goes through the report redactor | same | "the token in the ANR text is in the report: …X-Totum-Token: abcdef123456…" |
+
+`ExitTracesTest` also keeps: an ANR's text, a cut said (its input changed from 50 `x`s, which the redactor now takes for a
+token, to spaced text), the read limit said, no trace said.
+
+Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
+note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen, not
+looked at: no emulator in this change); and the `exit` report as the sink receives it.
