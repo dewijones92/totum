@@ -134,10 +134,9 @@ changing an area: they say why it is the way it is.
 
 General (both apps):
 
-- **Opus orchestrates; Sonnet builds; Haiku investigates** (Dewi, 2026-11-13: *"I don't want Opus to build
-  anything … Opus to be the orchestrator … Sonnet agents to build everything and then possibly Haikus to
-  investigate"*). The main session (Opus) refines, plans, briefs, merges, deploys, tests on the real devices and
-  reports; every code, test and doc change for a feature or a fix is made by a Sonnet `builder` agent in a worktree,
+- **Opus orchestrates; one Opus agent builds; Haiku investigates** (Dewi, 2026-12-22: *"one opus"*, replacing the
+  Sonnet builders of 2026-11-13). The main session (Opus) refines, plans, briefs, merges, deploys, tests on the real devices and
+  reports; every code, test and doc change for a feature or a fix is made by a single Opus `builder` agent in a worktree,
   and every broad read (scouts, sweeps, reuse searches) by a Haiku `scout`. The end-of-batch `reviewer` stays Opus.
   The orchestrator's own edits are limited to merge fixes (a renumbered ADR, a conflict, a row in `docs/decisions.md`),
   the task file and this file. Every builder brief names CLAUDE.md's full gate, not an `:app`-only shortcut: `detekt
