@@ -158,6 +158,10 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
   on the k-th 30-minute run of an outage (about a dozen on the first), capped by the 400 slice, not 400 per reopen.
 - The table fills a little at a time, so the All subscriptions page and Long ones see progress sooner.
 - `ChannelCheckSummary` has a third case; the freshen and the subscriptions page are its only callers.
+- Once, on the update: rows written by earlier builds carry the answer time, not the ask time, so if the update lands
+  within 30 minutes of a wall and a request in flight at that wall was answered, its row is newer than the wall and voids
+  it on the first start. The cost is one extra automatic run, which stops at the next wall. A wall-clock step backwards
+  inside a run can do the same, and fails the same safe way.
 
 ## Tests
 
