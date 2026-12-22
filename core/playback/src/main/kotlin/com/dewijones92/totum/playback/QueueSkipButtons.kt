@@ -46,6 +46,9 @@ internal class QueueSkipButtons(private val context: Context) {
         return true
     }
 
+    fun skip(session: MediaSession, direction: SkipDirection, source: String) =
+        tellTheApp(session, null, direction, source)
+
     @OptIn(UnstableApi::class)
     fun buttons(): List<CommandButton> = listOf(
         button(
@@ -68,7 +71,7 @@ internal class QueueSkipButtons(private val context: Context) {
     @OptIn(UnstableApi::class)
     private fun tellTheApp(
         session: MediaSession,
-        from: MediaSession.ControllerInfo,
+        from: MediaSession.ControllerInfo?,
         direction: SkipDirection,
         source: String,
     ) {
