@@ -1551,6 +1551,10 @@
         <item quantity="one">⚠️ %2$s: 1 shuffled in; some couldn\'t be read</item>
         <item quantity="other">⚠️ %2$s: %1$d shuffled in; some couldn\'t be read</item>
     </plurals>
+    <plurals name="ops_export_done">
+        <item quantity="one">✅ Subscriptions export ready to share</item>
+        <item quantity="other">✅ Subscriptions export ready to share</item>
+    </plurals>
     <string name="ops_nothing">📭 %1$s: nothing found to play</string>
     <string name="ops_nothing_because">📭 %1$s: nothing found to play (%2$s)</string>
     <string name="ops_failed">❌ %1$s: %2$s</string>
