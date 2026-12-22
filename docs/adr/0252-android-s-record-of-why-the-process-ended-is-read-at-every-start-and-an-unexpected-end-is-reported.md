@@ -16,7 +16,8 @@ updated: 2026-12-22
   (the kept ring)
 - Source: Dewi, 22 Dec 2026, on diagnostics report `20261222T061227-8b0d508b`: *"those crashes this morning, can you sort them
   out?"*. Reading Android's exit record was the orchestrator's brief; which ends count as unexpected, the marker, the report's
-  shape, the bounds and the 5 s delay are the builder's call, open to change.
+  shape, the bounds and the 5 s delay are the builder's call, open to change; reporting low memory only while noticeable is the
+  orchestrator's call, the same day.
 
 ## Context
 
@@ -66,15 +67,17 @@ reason. Never an enum or class name: R8 renames them.
 
 | Android's reason (code) | Handling |
 |---|---|
-| unknown (0), signalled (2), low memory (3), native crash (5), ANR (6), failed while starting (7), excessive resource use (9), a dependency died (12), the freezer (14), and any code this build does not know | **reported** |
-| other (13), while the process was perceptible or more important (importance 230 or lower: on screen, a foreground service, visible, playing sound) | **reported** |
-| other (13), while cached or in the background | logged only: Android tidied away a process nobody could notice |
+| unknown (0), signalled (2), native crash (5), ANR (6), failed while starting (7), excessive resource use (9), a dependency died (12), the freezer (14), and any code this build does not know | **reported** |
+| low memory (3) and other (13), while the process was perceptible or more important (importance 230 or lower: on screen, a foreground service, visible, playing sound) | **reported** |
+| low memory (3) and other (13), while in a background service, cached or lower | logged only: Android ended a process nobody could notice |
 | a Java crash (4) | logged as already reported: `CrashReporter`'s handler writes that report, so it is not sent twice |
 | the app ended itself (1), a permission changed (8), the person stopped it (10), the user was stopped (11), the package changed (15), the app was updated (16) | logged only |
 
-Low memory is reported whatever the importance, because it is the leading suspect for 22 Dec. Android also kills cached processes
-for memory in normal use, so this may report ends nobody noticed; if the reports show that, narrow low memory to "perceptible or
-more important" as for "other".
+Low memory and other are one rule (`ExitReasons.REPORTED_ONLY_WHEN_NOTICEABLE`, the same importance test): Android kills cached
+and background processes for memory in normal use, so reporting those would send ends nobody noticed. The orchestrator's call
+(22 Dec 2026, amending the builder's first version, which reported low memory at any importance). A low-memory end the person
+could notice is still reported, and every one, reported or not, has its `[exits]` line and its place in `exits.recent`, so a
+report can still show a run of background low-memory kills.
 
 ### One report per start, through the existing seam
 
@@ -106,7 +109,8 @@ more important" as for "other".
 
 - **One report per end.** The first read on a phone with a long history would send up to the whole record at once; one report per
   start carries the same detail.
-- **Treating "other" as unexpected whatever the importance.** Android uses it for routine tidying of cached processes.
+- **Treating "other" or low memory as unexpected whatever the importance.** Android uses both for routine tidying of cached and
+  background processes. (Low memory at any importance was the first version of this ADR, the same day.)
 - **`setProcessStateSummary`.** Android can store a few bytes the app chose with the record of how its process ended (for example
   "channel check 150 of 400"). It would tie an end to what the process was doing; not done here, listed under follow-ups.
 
@@ -120,8 +124,8 @@ more important" as for "other".
 
 ## Tests
 
-`:core:data` `ProcessExitsTest` (14: the first read handles everything in one report, a later read only what is newer, nothing new
+`:core:data` `ProcessExitsTest` (16: the first read handles everything in one report, a later read only what is newer, nothing new
 sends nothing, two ends in one millisecond, the Java crash, force stop and update are not reported, the exact unexpected set, "other"
-by importance, the line in words with no enum names, traces for the newest three only, a failed write keeps the marker, the state
+by importance, low memory reported while noticeable and only logged when in the background or cached, the line in words with no enum names, traces for the newest three only, a failed write keeps the marker, the state
 block's per-item detail, not reading says why, the first use, the marker file) and `ExitTracesTest` (5: text kept, a tombstone's
 strings, cut and said, the read limit said, no trace said).

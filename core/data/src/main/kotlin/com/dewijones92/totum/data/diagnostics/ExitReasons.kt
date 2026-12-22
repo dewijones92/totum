@@ -48,6 +48,8 @@ public object ExitReasons {
     )
 
     private const val OTHER = 13
+    private const val LOW_MEMORY = 3
+    private val REPORTED_ONLY_WHEN_NOTICEABLE = setOf(LOW_MEMORY, OTHER)
     private const val SIGNALED = 2
     private const val EXIT_SELF = 1
 
@@ -71,16 +73,19 @@ public object ExitReasons {
     public fun importanceWords(importance: Int): String = IMPORTANCE[importance] ?: "importance $importance"
 
     public fun handlingOf(exit: ProcessExit): ExitHandling = when {
-        exit.reason == OTHER && exit.importance > PERCEPTIBLE -> ExitHandling.LOG_ONLY
+        unnoticed(exit) -> ExitHandling.LOG_ONLY
         else -> REASONS[exit.reason]?.handling ?: ExitHandling.REPORT
     }
 
     public fun whyHandled(exit: ProcessExit): String = when {
-        exit.reason == OTHER && exit.importance > PERCEPTIBLE ->
-            "expected: Android tidied away a process the person could not notice " +
+        unnoticed(exit) ->
+            "expected: Android ended a process the person could not notice " +
                 "(${importanceWords(exit.importance)}), so it is logged and not reported"
         else -> handlingOf(exit).words
     }
+
+    private fun unnoticed(exit: ProcessExit): Boolean =
+        exit.reason in REPORTED_ONLY_WHEN_NOTICEABLE && exit.importance > PERCEPTIBLE
 
     public fun statusWords(exit: ProcessExit): String = when (exit.reason) {
         SIGNALED -> "signal ${exit.status}"

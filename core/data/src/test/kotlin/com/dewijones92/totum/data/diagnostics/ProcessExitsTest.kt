@@ -166,6 +166,38 @@ class ProcessExitsTest {
     }
 
     @Test
+    fun `a low-memory end is reported while the person could notice it`() {
+        listOf(100, 125, 200, 230).forEach {
+            assertEquals(
+                "importance $it",
+                ExitHandling.REPORT,
+                ExitReasons.handlingOf(exit(3, "2026-12-22T06:00:00Z", 1, importance = it)),
+            )
+        }
+        val read = handle(listOf(exit(3, "2026-12-22T06:08:18Z", 301, importance = 230)))
+        assertEquals(1, reports.size)
+        assertEquals(listOf(301), read.reported.map { it.pid })
+    }
+
+    @Test
+    fun `a low-memory end of a cached or background process is logged, not reported`() {
+        listOf(300, 400).forEach {
+            assertEquals(
+                "importance $it",
+                ExitHandling.LOG_ONLY,
+                ExitReasons.handlingOf(exit(3, "2026-12-22T06:00:00Z", 1, importance = it)),
+            )
+        }
+        val cached = exit(3, "2026-12-22T06:08:18Z", 302, importance = 400)
+        assertTrue(ExitReasons.whyHandled(cached).contains("cached in the background"))
+        val read = handle(listOf(cached))
+        assertEquals(0, reports.size)
+        assertEquals(listOf(302), read.fresh.map { it.pid })
+        assertTrue(read.reported.isEmpty())
+        assertTrue(Breadcrumbs.snapshot().any { "logged and not reported" in it.message })
+    }
+
+    @Test
     fun `each line says the reason, what Android said, the importance, memory and the decision in words`() {
         handle(listOf(exit(3, "2026-12-22T06:08:18Z", 102, importance = 125, description = "low memory: kill")))
 

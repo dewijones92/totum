@@ -1730,7 +1730,7 @@ JVM only; nothing here was run on a phone or the emulator. The channel-check tes
 | A long run logs a counted progress line every 30 s, with memory | same | "0 progress lines" |
 | The failures file round-trips and skips a garbage or missing line | `:core:data` `FileChannelCheckMemoryTest` (2) | new code |
 | A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
-| Android's exit records: the first read handles every record in one report, later reads only newer ones (marker of time and pids), the unexpected set, "other" by importance, a Java crash not reported twice, swipe-away and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (14) | new code |
+| Android's exit records: the first read handles every record in one report, later reads only newer ones (marker of time and pids), the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a Java crash not reported twice, swipe-away and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16) | new code; the low-memory rule is a policy change, not run red |
 | A trace excerpt: an ANR's text kept, a tombstone's readable strings, a cut said, the read limit said, no trace said | `:core:data` `ExitTracesTest` (5) | new code |
 
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`) and `CrashReporter.reportExits`, which need

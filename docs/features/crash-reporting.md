@@ -752,7 +752,9 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
   `CrashReporter.reportExits` → the one `writeReport` → `DiagnosticsStore` → the uploader's drain. `exception` is `process
   ended: <reason in words>`, `message` Android's description, `note` lists every end, and `exits` holds each end's fields and,
   for the newest three, `trace`: an ANR's text, or a native tombstone's readable strings, read to 256 KiB and cut to 20,000
-  characters, each cut said. A Java crash is logged as already reported (the handler sent it); the app ending itself, a
+  characters, each cut said. A low-memory or "other" end is reported only while the process was perceptible or more important
+  (on screen, a foreground service, visible, playing sound); one of a background or cached process is logged only. A Java
+  crash is logged as already reported (the handler sent it); the app ending itself, a
   permission change, a stop by the person, a package change and an update are logged only. No state dump follows an exit
   report: the state would be the new process's.
 - **State block:** `exits.lastRead` (when, how many held, new, first read, reported with the file name, already reported,
