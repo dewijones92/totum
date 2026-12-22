@@ -296,7 +296,11 @@ public class ScreenLink(
         val taken = commandsTaken.incrementAndGet()
         Diag.log(TAG, "dewidebug ${command.words}, asked by $who: handed to the ${host.word} (command #$taken here)")
         if (command !is ScreenCommand.SeekInVideo) {
-            FirstUses.note(FirstUses.Feature.SCREEN_PAGE_COMMAND, "${command.words} from $who", "handed to the ${host.word}")
+            FirstUses.note(
+                FirstUses.Feature.SCREEN_PAGE_COMMAND,
+                "${command.words} from $who",
+                "handed to the ${host.word}",
+            )
         }
         return json(Http.OK, ASKED)
     }
