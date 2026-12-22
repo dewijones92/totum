@@ -56,6 +56,7 @@ import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.PodcastSubscriptionItemsSource
 import com.dewijones92.totum.data.content.SeenItemsTracker
 import com.dewijones92.totum.data.diagnostics.FileExitMarker
+import com.dewijones92.totum.data.diagnostics.FileReportedCrashes
 import com.dewijones92.totum.data.diagnostics.ProcessExits
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
@@ -177,6 +178,7 @@ import com.dewijones92.totum.diagnostics.knownHomeHosts
 import com.dewijones92.totum.diagnostics.memoryNow
 import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.diagnostics.readProcessExits
+import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
 import com.dewijones92.totum.diagnostics.runningOnAnEmulator
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
@@ -1626,6 +1628,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             context,
             stateProviders = ::diagnosticState,
             onReportWritten = { kind -> diagnosticsUploader.reportWritten(kind) },
+            reportedCrashes = reportedCrashes,
         )
     }
 
@@ -1738,14 +1741,29 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         ).start()
     }
 
-    private val processExits by lazy { ProcessExits(FileExitMarker(File(context.filesDir, "process-exit-marker.txt"))) }
+    private val reportedCrashes by lazy { FileReportedCrashes(File(context.filesDir, "reported-crashes.txt")) }
+
+    private val processExits by lazy {
+        ProcessExits(
+            FileExitMarker(File(context.filesDir, "process-exit-marker.txt")),
+            reportedCrashes = reportedCrashes,
+            redact = { text ->
+                val settings = appPreferences.settings.value
+                reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
+                    .redact(text)
+            },
+        )
+    }
 
     private fun readWhyTheLastProcessEnded() {
         if (runningUnderInstrumentation()) return processExits.notRead("a test run is driving this process")
-        applicationScope.launch(Dispatchers.IO) {
-            delay(EXIT_READ_DELAY_MS)
-            runCatching { readProcessExits(context, processExits, crashReporter::reportExits) }
-                .onFailure { Diag.warn(ProcessExits.TAG, "dewidebug reading why earlier processes ended failed", it) }
+        applicationScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { readProcessExits(context, processExits, crashReporter::reportExits) }
+                    .onFailure {
+                        Diag.warn(ProcessExits.TAG, "dewidebug reading why earlier processes ended failed", it)
+                    }
+            }
         }
     }
 
@@ -2734,7 +2752,6 @@ private const val TORRENT_SEARCH_TIMEOUT_SECONDS = 180L
 private const val RECENT_LIMIT = 8
 private const val BBC_CACHE_MS = 15 * 60 * 1000L
 private const val BBC_CACHE_ENTRIES = 40
-private const val EXIT_READ_DELAY_MS = 5_000L
 
 private fun homeTorrentServerOf(prefs: AppPreferences, httpClient: OkHttpClient): HomeTorrentServer? {
     val settings = prefs.settings.value

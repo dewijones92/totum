@@ -23,7 +23,9 @@ class ProcessExitsTest {
     private val reports = mutableListOf<ExitReport>()
     private val tracesAsked = mutableListOf<Int>()
 
-    private fun exits() = ProcessExits(marker, nowMs = { now })
+    private val crashes = InMemoryReportedCrashes()
+
+    private fun exits() = ProcessExits(marker, nowMs = { now }, reportedCrashes = crashes)
 
     private fun exit(reason: Int, atIso: String, pid: Int, importance: Int = 100, description: String? = null) =
         ProcessExit(
@@ -77,7 +79,7 @@ class ProcessExitsTest {
         assertEquals(listOf(104, 103, 102, 101), report.exits.map { it.exit.pid })
         assertEquals("process ended: the app was not responding (an ANR)", report.headline)
         assertEquals("Input dispatching timed out", report.message)
-        assertEquals(ExitMarker(Instant.parse("2026-12-22T06:11:45Z").toEpochMilli(), setOf(104)), marker.load())
+        assertEquals(thisMorning.map { ExitKey(it.timestampMs, it.pid) }.toSet(), marker.load()?.handled)
     }
 
     @Test
@@ -114,11 +116,12 @@ class ProcessExitsTest {
         val read = handle(listOf(exit(3, same, 201), exit(3, same, 202)))
 
         assertEquals(listOf(202), read.fresh.map { it.pid })
-        assertEquals(setOf(201, 202), marker.load()?.pids)
+        assertEquals(setOf(201, 202), marker.load()?.handled?.map { it.pid }?.toSet())
     }
 
     @Test
     fun `a Java crash is logged as already reported and a person's force stop or an update are not reported`() {
+        crashes.note(1, Instant.parse("2026-12-22T05:59:59.800Z").toEpochMilli())
         val read = handle(
             listOf(
                 exit(4, "2026-12-22T06:00:00Z", 1),
@@ -134,7 +137,53 @@ class ProcessExitsTest {
         assertTrue(lines.any { "a Java crash" in it && "not reported a second time" in it })
         assertTrue(lines.any { "the person stopped it" in it && "logged and not reported" in it })
         assertTrue(lines.any { "the app was updated" in it })
-        assertEquals(4L, marker.load()?.pids?.single()?.toLong())
+        assertEquals(setOf(1, 2, 3, 4), marker.load()?.handled?.map { it.pid }?.toSet())
+    }
+
+    @Test
+    fun `a Java crash our own handler wrote no report for is reported`() {
+        crashes.note(77, Instant.parse("2026-12-22T05:00:00Z").toEpochMilli())
+
+        val read = handle(listOf(exit(4, "2026-12-22T06:00:00Z", 501), exit(4, "2026-12-22T06:05:00Z", 77)))
+
+        assertEquals(
+            "Java crashes with no report from our handler (pid 77's note is an hour older: another process)",
+            setOf(501, 77),
+            read.reported.map { it.pid }.toSet(),
+        )
+        val why = reports.single().exits.first { it.exit.pid == 501 }.why
+        assertTrue(why, "no report" in why)
+    }
+
+    @Test
+    fun `a swipe away from Recents is the person stopping it, so it is logged and not reported`() {
+        val swiped = exit(10, "2026-12-22T06:00:00Z", 601, importance = 100, description = "remove task")
+
+        assertEquals(ExitHandling.LOG_ONLY, ExitReasons.handlingOf(swiped))
+        assertTrue(ExitReasons.words(10), "swiped it away from Recents" in ExitReasons.words(10))
+        assertTrue(handle(listOf(swiped)).reported.isEmpty())
+    }
+
+    @Test
+    fun `a freezer end is reported only while the person could notice it`() {
+        assertEquals(ExitHandling.REPORT, ExitReasons.handlingOf(exit(14, "2026-12-22T06:00:00Z", 1, importance = 230)))
+        assertEquals(
+            "a frozen cached process tidied away",
+            ExitHandling.LOG_ONLY,
+            ExitReasons.handlingOf(exit(14, "2026-12-22T06:00:00Z", 1, importance = 400)),
+        )
+    }
+
+    @Test
+    fun `an end stamped earlier than one already handled, after the clock jumped back, is handled once`() {
+        handle(listOf(exit(6, "2026-12-22T06:10:00Z", 401)))
+        reports.clear()
+        val both = listOf(exit(6, "2026-12-22T06:10:00Z", 401), exit(6, "2026-12-22T05:50:00Z", 402))
+
+        val read = handle(both)
+
+        assertEquals("the earlier-stamped end is new", listOf(402), read.fresh.map { it.pid })
+        assertTrue("handled once only", handle(both).fresh.isEmpty())
     }
 
     @Test
@@ -271,15 +320,32 @@ class ProcessExitsTest {
     }
 
     @Test
+    fun `the crashes our handler reported survive a restart, the newest kept, a garbage line skipped`() {
+        val file = folder.root.resolve("reported-crashes")
+        val written = FileReportedCrashes(file, keep = 3)
+        (1..5).forEach { written.note(it, it * 1_000L) }
+        file.appendText("\nnot a line")
+
+        val read = FileReportedCrashes(file, keep = 3)
+
+        assertEquals(listOf(3, 4, 5), read.all().map { it.pid })
+        assertTrue(read.covers(exit(4, "1970-01-01T00:00:04.500Z", 4)))
+        assertFalse("too far from the note", read.covers(exit(4, "1970-01-01T01:00:00Z", 4)))
+        assertFalse("never noted", read.covers(exit(4, "1970-01-01T00:00:01Z", 1)))
+        assertTrue(FileReportedCrashes(folder.root.resolve("absent")).all().isEmpty())
+    }
+
+    @Test
     fun `the marker survives a restart in its file and an unreadable one reads as none`() {
         val file = folder.root.resolve("exit-marker")
-        FileExitMarker(file).save(ExitMarker(1_700, setOf(3, 1)))
+        val marker = ExitMarker(setOf(ExitKey(1_700, 3), ExitKey(1_700, 1), ExitKey(900, 8)))
+        FileExitMarker(file).save(marker)
 
-        assertEquals(ExitMarker(1_700, setOf(1, 3)), FileExitMarker(file).load())
-        assertEquals("1700;1,3", file.readText())
-        file.writeText("not;a;marker")
+        assertEquals(marker, FileExitMarker(file).load())
+        assertEquals("900\t8\n1700\t1\n1700\t3", file.readText())
+        file.writeText("not\ta\tmarker")
         assertNull(FileExitMarker(file).load())
-        assertNull(ExitMarker.parse("12;x"))
+        assertNull(ExitMarker.parse("12\tx"))
         assertNull(FileExitMarker(folder.root.resolve("absent")).load())
     }
 }

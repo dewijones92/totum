@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.diagnostics
 
+import com.dewijones92.totum.common.ReportRedactor
 import java.io.InputStream
 
 public data class ProcessExit(
@@ -38,7 +39,10 @@ public object ExitReasons {
         7 to Reason("it failed while starting up", ExitHandling.REPORT),
         8 to Reason("a permission was changed", ExitHandling.LOG_ONLY),
         9 to Reason("killed for using too much of a resource (excessive resource use)", ExitHandling.REPORT),
-        10 to Reason("the person stopped it (force stop, clear data or the like)", ExitHandling.LOG_ONLY),
+        10 to Reason(
+            "the person stopped it (swiped it away from Recents, force stop, clear data or the like)",
+            ExitHandling.LOG_ONLY,
+        ),
         11 to Reason("the person's user was stopped", ExitHandling.LOG_ONLY),
         12 to Reason("a process it depended on died", ExitHandling.REPORT),
         13 to Reason("killed by Android for another reason it gives no code for", ExitHandling.REPORT),
@@ -49,7 +53,9 @@ public object ExitReasons {
 
     private const val OTHER = 13
     private const val LOW_MEMORY = 3
-    private val REPORTED_ONLY_WHEN_NOTICEABLE = setOf(LOW_MEMORY, OTHER)
+    private const val FREEZER = 14
+    private const val JAVA_CRASH = 4
+    private val REPORTED_ONLY_WHEN_NOTICEABLE = setOf(LOW_MEMORY, OTHER, FREEZER)
     private const val SIGNALED = 2
     private const val EXIT_SELF = 1
 
@@ -72,16 +78,20 @@ public object ExitReasons {
 
     public fun importanceWords(importance: Int): String = IMPORTANCE[importance] ?: "importance $importance"
 
-    public fun handlingOf(exit: ProcessExit): ExitHandling = when {
+    public fun handlingOf(exit: ProcessExit, javaCrashReported: Boolean = true): ExitHandling = when {
         unnoticed(exit) -> ExitHandling.LOG_ONLY
+        exit.reason == JAVA_CRASH && !javaCrashReported -> ExitHandling.REPORT
         else -> REASONS[exit.reason]?.handling ?: ExitHandling.REPORT
     }
 
-    public fun whyHandled(exit: ProcessExit): String = when {
+    public fun whyHandled(exit: ProcessExit, javaCrashReported: Boolean = true): String = when {
         unnoticed(exit) ->
             "expected: Android ended a process the person could not notice " +
                 "(${importanceWords(exit.importance)}), so it is logged and not reported"
-        else -> handlingOf(exit).words
+        exit.reason == JAVA_CRASH && !javaCrashReported ->
+            "a Java crash our own crash handler wrote no report for (none noted for pid ${exit.pid} near that time), " +
+                "so it is sent as an exit report"
+        else -> handlingOf(exit, javaCrashReported).words
     }
 
     private fun unnoticed(exit: ProcessExit): Boolean =
@@ -99,7 +109,6 @@ public object ExitTraces {
     public const val MAX_CHARS: Int = 20_000
     private const val TEXT_SHARE_PERCENT = 95L
     private const val PERCENT = 100L
-    private const val MIN_RUN = 6
     private const val PRINTABLE_FIRST = 32
     private const val PRINTABLE_LAST = 126
     private const val HIGH_BYTE = 128
@@ -111,16 +120,23 @@ public object ExitTraces {
     public fun readBounded(stream: InputStream, limit: Int = MAX_BYTES): ByteArray =
         stream.use { it.readNBytes(limit + 1) }
 
-    public fun excerpt(bytes: ByteArray?, limit: Int = MAX_BYTES, maxChars: Int = MAX_CHARS): String {
+    private val REDACTOR = ReportRedactor()
+
+    public fun excerpt(
+        bytes: ByteArray?,
+        limit: Int = MAX_BYTES,
+        maxChars: Int = MAX_CHARS,
+        redact: (String) -> String = REDACTOR::redact,
+    ): String {
         if (bytes == null || bytes.isEmpty()) return "Android kept no trace for this end"
         val read = bytes.copyOf(minOf(bytes.size, limit))
         val longer = if (bytes.size > limit) " (the trace was longer; only its first $limit bytes were read)" else ""
-        val text = if (looksLikeText(read)) {
-            String(read, Charsets.UTF_8)
-        } else {
-            "a binary trace of ${read.size} bytes (a native crash's is a tombstone in protobuf form); " +
-                "its readable strings:\n" + readableRuns(read).joinToString("\n")
+        if (!looksLikeText(read)) {
+            return "a binary trace of ${read.size} bytes (a native crash's tombstone, in protobuf form): not " +
+                "included, because a tombstone carries raw memory and registers that could hold a secret; the " +
+                "reason, Android's description, the status and the importance above are what this report says"
         }
+        val text = redact(String(read, Charsets.UTF_8))
         val cut = if (text.length > maxChars) {
             text.take(maxChars) + "\n… cut at $maxChars of ${text.length} characters"
         } else {
@@ -135,20 +151,5 @@ public object ExitTraces {
             c == TAB || c == LINE_FEED || c == CARRIAGE_RETURN || c in PRINTABLE_FIRST..PRINTABLE_LAST || c >= HIGH_BYTE
         }
         return printable * PERCENT >= bytes.size * TEXT_SHARE_PERCENT
-    }
-
-    private fun readableRuns(bytes: ByteArray): List<String> {
-        val runs = mutableListOf<String>()
-        val run = StringBuilder()
-        fun close() {
-            if (run.length >= MIN_RUN) runs += run.toString()
-            run.setLength(0)
-        }
-        bytes.forEach { byte ->
-            val c = byte.toInt() and BYTE_MASK
-            if (c in PRINTABLE_FIRST..PRINTABLE_LAST) run.append(c.toChar()) else close()
-        }
-        close()
-        return runs
     }
 }

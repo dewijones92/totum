@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.Environment
+import android.os.Process
 import android.os.StatFs
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.common.Breadcrumbs
@@ -11,6 +12,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.diagnostics.ExitReasons
 import com.dewijones92.totum.data.diagnostics.ExitReport
+import com.dewijones92.totum.data.diagnostics.ReportedCrashes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -35,6 +37,7 @@ public class CrashReporter internal constructor(
     private val stateProviders: () -> Map<String, String> = { emptyMap() },
     private val records: CrashRecords = CrashRecords.of(context),
     private val onReportWritten: (kind: String) -> Unit = {},
+    private val reportedCrashes: ReportedCrashes? = null,
 ) {
     /**
      * Held so an OutOfMemoryError can be reported at all.
@@ -67,6 +70,10 @@ public class CrashReporter internal constructor(
                     Diag.warn("diagnostics", "could not write the crash report for $error", it)
                 }
             val reportName = written.getOrNull()?.name
+            if (reportName != null) {
+                runCatching { reportedCrashes?.note(Process.myPid(), System.currentTimeMillis()) }
+                    .onFailure { Diag.warn("diagnostics", "could not note that this crash was reported", it) }
+            }
             runCatching {
                 records.write(CrashRecords.recordOf(error, thread.name, reportName, System.currentTimeMillis()))
             }.onFailure { Diag.warn("diagnostics", "could not record the crash for the crash screen", it) }

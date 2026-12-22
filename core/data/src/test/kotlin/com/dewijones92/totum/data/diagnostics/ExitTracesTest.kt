@@ -17,23 +17,34 @@ class ExitTracesTest {
     }
 
     @Test
-    fun `a native tombstone is binary, so only its readable strings are kept`() {
+    fun `nothing from a native tombstone's memory leaves the phone, so a token in it cannot`() {
+        val memoryDump = "X-Totum-Token: abcdef123456"
         val tombstone = byteArrayOf(0x0a, 0x12) + "Abort message: 'scudo: out of memory'".toByteArray() +
-            byteArrayOf(0x00, 0x01, 0x7f, 0x22, 0x05) + "libc.so".toByteArray() + byteArrayOf(0x10, 0x00, 0x02) +
-            "ab".toByteArray() + ByteArray(200) { (it % 7).toByte() }
+            byteArrayOf(0x00, 0x01, 0x7f, 0x22, 0x05) + memoryDump.toByteArray() + byteArrayOf(0x10, 0x00, 0x02) +
+            ByteArray(200) { (it % 7).toByte() }
 
         val excerpt = ExitTraces.excerpt(tombstone)
 
-        assertTrue(excerpt, excerpt.startsWith("a binary trace of"))
-        assertTrue(excerpt, "Abort message: 'scudo: out of memory'" in excerpt && "\nlibc.so" in excerpt)
-        assertFalse("runs under six characters are noise", "\nab" in excerpt)
+        assertFalse("the token from the memory dump is in the report: $excerpt", "abcdef123456" in excerpt)
+        assertTrue(excerpt, excerpt.startsWith("a binary trace of ${tombstone.size} bytes"))
+        assertTrue(excerpt, "not included" in excerpt)
+    }
+
+    @Test
+    fun `a text trace goes through the report redactor before it is kept`() {
+        val anr = "\"main\" prio=5 tid=1 Blocked\n  header X-Totum-Token: abcdef123456\n  at com.example.Foo.bar\n"
+
+        val excerpt = ExitTraces.excerpt(anr.toByteArray())
+
+        assertFalse("the token in the ANR text is in the report: $excerpt", "abcdef123456" in excerpt)
+        assertTrue(excerpt, "at com.example.Foo.bar" in excerpt)
     }
 
     @Test
     fun `a long trace is cut and says by how much`() {
-        val excerpt = ExitTraces.excerpt("x".repeat(50).toByteArray(), maxChars = 20)
+        val excerpt = ExitTraces.excerpt("x ".repeat(25).toByteArray(), maxChars = 20)
 
-        assertEquals("x".repeat(20) + "\n… cut at 20 of 50 characters", excerpt)
+        assertEquals("x ".repeat(10) + "\n… cut at 20 of 50 characters", excerpt)
     }
 
     @Test

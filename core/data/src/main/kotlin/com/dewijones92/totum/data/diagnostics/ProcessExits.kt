@@ -2,21 +2,28 @@ package com.dewijones92.totum.data.diagnostics
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
+import com.dewijones92.totum.common.ReportRedactor
 import com.dewijones92.totum.common.writeTextReplacing
 import java.io.File
 import java.time.Duration
 import java.time.Instant
 
-public data class ExitMarker(val timestampMs: Long, val pids: Set<Int>) {
-    public fun encode(): String = "$timestampMs;${pids.sorted().joinToString(",")}"
+public data class ExitKey(val timestampMs: Long, val pid: Int)
+
+public data class ExitMarker(val handled: Set<ExitKey>) {
+    public fun encode(): String =
+        handled.sortedWith(compareBy({ it.timestampMs }, { it.pid })).joinToString("\n") {
+            "${it.timestampMs}\t${it.pid}"
+        }
 
     public companion object {
         public fun parse(text: String): ExitMarker? {
-            val parts = text.trim().split(';')
-            if (parts.size != 2) return null
-            val at = parts[0].toLongOrNull() ?: return null
-            val pids = parts[1].split(',').filter { it.isNotBlank() }.map { it.toIntOrNull() ?: return null }
-            return ExitMarker(at, pids.toSet())
+            val keys = text.lines().filter { it.isNotBlank() }.map { line ->
+                val parts = line.split('\t')
+                if (parts.size != 2) return null
+                ExitKey(parts[0].toLongOrNull() ?: return null, parts[1].toIntOrNull() ?: return null)
+            }
+            return ExitMarker(keys.toSet())
         }
     }
 }
@@ -58,9 +65,20 @@ public data class ExitRead(
 public class ProcessExits(
     private val marker: ExitMarkerMemory,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val reportedCrashes: ReportedCrashes = InMemoryReportedCrashes(),
+    private val redact: (String) -> String = ReportRedactor()::redact,
 ) {
     @Volatile
     private var seen: Map<String, String> = mapOf(KEY_LAST_READ to "not read yet in this process")
+
+    @Volatile
+    private var crashesNoted: List<ReportedCrash> = emptyList()
+
+    private fun javaCrashReported(exit: ProcessExit): Boolean = ReportedCrashes.covers(crashesNoted, exit)
+
+    private fun handlingOf(exit: ProcessExit): ExitHandling = ExitReasons.handlingOf(exit, javaCrashReported(exit))
+
+    private fun whyHandled(exit: ProcessExit): String = ExitReasons.whyHandled(exit, javaCrashReported(exit))
 
     public fun diagnostics(): Map<String, String> = seen
 
@@ -79,19 +97,24 @@ public class ProcessExits(
             Diag.warn(TAG, "dewidebug the last exit marker could not be read, so every record is handled again", it)
             null
         }
-        val fresh = newestFirst.filter { before == null || it.isAfter(before) }
-        val since = before?.let { "the last handled ended at ${instant(it.timestampMs)}" }
+        crashesNoted = runCatching { reportedCrashes.all() }.getOrElse {
+            Diag.warn(TAG, "dewidebug the crashes our handler reported could not be read; Java crashes are sent", it)
+            emptyList()
+        }
+        val fresh = newestFirst.filter { before == null || it.key() !in before.handled }
+        val since = before?.let { "${it.handled.size} handled before, matched by end time and pid" }
             ?: "no marker: the first read on this install, so every record is handled"
         Diag.log(
             TAG,
             "dewidebug Android holds ${held.size} record(s) of how this app's processes ended; " +
-                "${fresh.size} new since the last read ($since)",
+                "${fresh.size} new since the last read ($since); our crash handler noted ${crashesNoted.size} " +
+                "crash(es) it reported",
         )
         fresh.asReversed().forEach { Diag.log(TAG, line(it)) }
-        val toReport = fresh.filter { ExitReasons.handlingOf(it) == ExitHandling.REPORT }
+        val toReport = fresh.filter { handlingOf(it) == ExitHandling.REPORT }
         val reportName = if (toReport.isEmpty()) null else send(toReport, readTrace, report)
         val handled = toReport.isEmpty() || reportName != null
-        if (handled && fresh.isNotEmpty()) remember(before, fresh)
+        if (handled && fresh.isNotEmpty()) remember(held)
         if (!handled) {
             Diag.warn(
                 TAG,
@@ -119,16 +142,17 @@ public class ProcessExits(
     ): String? {
         val withTraces = toReport.mapIndexed { index, exit ->
             val trace = if (index < MAX_TRACES) {
-                runCatching { ExitTraces.excerpt(readTrace(exit)) }.getOrElse { "the trace could not be read: $it" }
+                runCatching { ExitTraces.excerpt(readTrace(exit), redact = redact) }
+                    .getOrElse { "the trace could not be read: $it" }
             } else {
                 "not included: one report carries the traces of the newest $MAX_TRACES ends only"
             }
-            ReportedExit(exit, ExitReasons.whyHandled(exit), trace)
+            ReportedExit(exit.copy(description = exit.description?.let(redact)), whyHandled(exit), trace)
         }
         val newest = toReport.first()
         val exitReport = ExitReport(
             headline = "process ended: ${ExitReasons.words(newest.reason)}",
-            message = newest.description.orEmpty(),
+            message = newest.description?.let(redact).orEmpty(),
             note = "Android's record of why this app's process ended, read when it next started: " +
                 "${toReport.size} unexpected end(s) since the last read. " +
                 toReport.joinToString("; ") { "${instant(it.timestampMs)} ${ExitReasons.words(it.reason)}" },
@@ -146,11 +170,8 @@ public class ProcessExits(
         return name
     }
 
-    private fun remember(before: ExitMarker?, fresh: List<ProcessExit>) {
-        val newestAt = fresh.maxOf { it.timestampMs }
-        val pids = fresh.filter { it.timestampMs == newestAt }.map { it.pid }.toSet() +
-            if (before?.timestampMs == newestAt) before.pids else emptySet()
-        runCatching { marker.save(ExitMarker(newestAt, pids)) }
+    private fun remember(held: List<ProcessExit>) {
+        runCatching { marker.save(ExitMarker(held.map { it.key() }.toSet())) }
             .onFailure {
                 Diag.warn(
                     TAG,
@@ -166,25 +187,24 @@ public class ProcessExits(
             "[pid ${exit.pid}, process ${exit.processName}] ended because: ${ExitReasons.words(exit.reason)}; " +
             "Android said: ${exit.description?.let { "\"$it\"" } ?: "nothing"}; ${ExitReasons.statusWords(exit)}; " +
             "it was ${ExitReasons.importanceWords(exit.importance)}; memory pss=${exit.pssKb / KB}MB " +
-            "rss=${exit.rssKb / KB}MB; ${ExitReasons.whyHandled(exit)}"
+            "rss=${exit.rssKb / KB}MB; ${whyHandled(exit)}"
 
     private fun diagnosticsOf(newestFirst: List<ProcessExit>, read: ExitRead): Map<String, String> = mapOf(
         KEY_LAST_READ to "at ${instant(nowMs())}: Android holds ${read.held} record(s), ${read.fresh.size} new since " +
             "the last read${if (read.firstRead) " (the first read on this install)" else ""}; " +
             "reported=${read.reported.size}${read.reportName?.let { " in report $it" }.orEmpty()}, " +
-            "alreadyReported=${read.fresh.count { ExitReasons.handlingOf(it) == ExitHandling.ALREADY_REPORTED }}, " +
-            "loggedOnly=${read.fresh.count { ExitReasons.handlingOf(it) == ExitHandling.LOG_ONLY }}",
+            "alreadyReported=${read.fresh.count { handlingOf(it) == ExitHandling.ALREADY_REPORTED }}, " +
+            "loggedOnly=${read.fresh.count { handlingOf(it) == ExitHandling.LOG_ONLY }}",
         KEY_RECENT to newestFirst.take(RECENT_KEPT).joinToString(" | ") { exit ->
             "${instant(exit.timestampMs)} ${ExitReasons.words(exit.reason)} " +
                 "[${ExitReasons.importanceWords(exit.importance)}, " +
                 "pss=${exit.pssKb / KB}MB rss=${exit.rssKb / KB}MB, " +
-                "${ExitReasons.statusWords(exit)}, pid ${exit.pid}] ${exit.description.orEmpty()} -> " +
-                ExitReasons.handlingOf(exit).short
+                "${ExitReasons.statusWords(exit)}, pid ${exit.pid}] ${exit.description?.let(redact).orEmpty()} -> " +
+                handlingOf(exit).short
         }.ifEmpty { "none: Android holds no record" },
     )
 
-    private fun ProcessExit.isAfter(marker: ExitMarker): Boolean =
-        timestampMs > marker.timestampMs || (timestampMs == marker.timestampMs && pid !in marker.pids)
+    private fun ProcessExit.key(): ExitKey = ExitKey(timestampMs, pid)
 
     private fun instant(ms: Long): String = Instant.ofEpochMilli(ms).toString()
 
