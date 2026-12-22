@@ -210,15 +210,23 @@ Logs: `[screen] Watch here pressed …`, `Watch here on screen …: moving what 
 **The queue and play controls on the page (2026-12-22, [ADR 254](../adr/0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md)):**
 a 📜 Queue panel beside the video lists the phone's queue a page at a time (40 rows, ⬆️ Earlier and ⬇️ Later for more,
 🎯 Now back to the current row, ✖️ to hide it; under the page below 760 px wide), with the current row marked ▶️, each
-row's shielded title, picture, length, the Queue tab's facts and ✅ Played or ⏯️ Part played. Tapping a row plays it as a
-tap on that row in the Queue tab does (`PlaybackQueue.jumpTo`), wherever things play. The bar under the video has
-⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this screen the bar stays shown and follows what the phone plays, and its seek
-bar seeks that. The phone still decides everything: the page sends commands (`/screen/do`) and reads rows
-(`/screen/queue`), and reads them again only when the queue's version in the once-a-second state reply changes. The Pi's
+row's shielded title, its picture and length chip by the Queue tab's own rules (a learned length, the show's picture for
+an episode with none, a shielded picture blurred, no length while live: `ui/common/RowLooks.kt` and `withArtworkFrom`,
+shared with the tab),
+the Queue tab's facts and ✅ Played or ⏯️ Part played. Tapping a row plays it as a tap on that row in the Queue tab does
+(`PlaybackQueue.jumpTo`, by the row's item, checked again when the jump runs), wherever things play. The bar under the
+video has ⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this screen the bar stays shown and follows what the phone plays, and
+its seek bar seeks that; with nothing loaded on the phone the bar still shows while the queue has rows, and ▶️ starts the
+queue's current item (`playCurrentOrNext`, as a TV connecting with nothing loaded does). The phone still decides
+everything: the page sends commands (`/screen/do`) and reads rows (`/screen/queue`), and reads them again only when the
+queue's version in the once-a-second state reply changes (a queue change, a played mark or a title made safe), keeping
+every row it has loaded and where the person scrolled; only its first hello and 🎯 Now jump to the current row. The Pi's
 own page shows neither the panel nor the keys (it has no queue yet). Removing, reordering and Play next from the page are
 [a todo](../todos/screen-page-queue-editing.md). Logs: `[screen] dewidebug <command>, asked by the PC screen page "…"
 (…) from …: handed to the phone` or `: refused, …`, `dewidebug <command> from the PC screen page (…) on the <player>
-[before: …]`, `dewidebug the PC screen page asks to play queue row #… (…), still at #… / moved to #…`, `dewidebug queue
+[before: …]`, `dewidebug the PC screen page asks to play queue row #… (…), still at #… / moved to #…`, `[queue]
+dewidebug jump to row #… (…): it moved to #… before the jump / it left the queue …`, `dewidebug play from the PC screen
+page (…) with nothing loaded on the phone: the queue is asked to start its current item`, `dewidebug queue
 rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
 `SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium
 (`tools/cast-bench/screen/queue-screen.sh`); not yet with a real phone.

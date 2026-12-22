@@ -39,7 +39,9 @@ on the page beyond the rows it is showing.
    playing on that page) and `row` (`row` and `item`, the row's position and its item id). The old `/screen/seek` is the
    same command with `here=1`, so an open page from before still seeks. Refusals say why in words with ⚠️ and change
    nothing: no action, an unknown action, no usable position, row or item. A command from a screen that never said
-   hello gets the same reply a real one does and does nothing (as the seek did); an older tab gets 409.
+   hello gets the same reply a real one does and does nothing (as the seek did); an older tab gets 409. A screen that
+   said goodbye is refused with 400 and "⚠️ say hello first", as its queue read already was (the first version acted on
+   its commands; the Opus review found the two disagreed).
 2. **Each command goes where the app's own control goes.**
    - A seek in the page's own video goes to `onSeek`, as before, on the phone and on the Pi.
    - The transport commands are `ScreenTransportCommand`s, handed to one callback, `ScreenLink.onCommand`. On the phone
@@ -49,19 +51,38 @@ on the page beyond the rows it is showing.
      player sets from `SeekSteps`; previous and next through `QueueSkipButtons.skip`, which tells the app as the
      notification's ⏮️/⏭️ do (`ACTION_QUEUE_SKIP_REQUEST`, followed by `queueSkips`); a seek to a position on the
      phone's player through `seekTo`.
+   - **▶️ with nothing loaded on the phone** (no item in the player, so `nowPlaying` is null) starts the queue's current
+     item: `ScreenQueue.startCurrent`, which on the phone is `PhoneScreenQueue` calling `playCurrentOrNext`, the call a
+     TV that connects with nothing loaded and ▶️ Watch here already make (the current entry, or the next after the
+     remembered place). The app's mini player has no such case to copy: the dock shows it only while the player has an
+     item, and then its ▶️ is `togglePlayPause`, which is what the page's ▶️ does in that case too. An empty queue is
+     refused with "⚠️ the queue on the phone is empty".
    - A row tap goes to `ScreenQueue.play`, which on the phone is `PhoneScreenQueue` calling `PlaybackQueue.jumpTo`,
      the call the Queue tab's own row tap makes, so it plays where everything else plays (on the phone, a TV or this
      screen). The page sends the item id with the position; if the row moved since the page read it, the item is found
      by its id; if it left the queue, the reply is 404 with "⚠️ that item is no longer in the queue" and the page reads
-     the queue again.
+     the queue again. `jumpTo` takes the item id (`expected`) and checks it again when the jump runs, after the queue
+     has loaded, so a queue that changes between the check and the jump still plays the item tapped, or nothing if it
+     left (logged either way). The Queue tab's row tap had the same window and now passes its row's id through the same
+     parameter.
 3. **The queue is read a page at a time.** `/screen/queue?id&key[&from][&count]` answers `ScreenQueuePage`: the
    version, the total, the current row, the first position and the rows (at most 100 a read, 40 by default; with no
-   `from`, starting five rows before the place). Each row carries its key, position, title and picture through
-   `ItemShield` (`ItemShields`, so a shielded result shows its neutral title and no picture), the facts the Queue tab
-   shows (`mediaItemFacts`), the length chip, whether it was played (from the container's play states) and whether it
-   is the current row. Only a screen that said hello may read it.
+   `from`, starting five rows before the place). Each row carries its key, position, its title through `ItemShield`
+   (`ItemShields`, so a shielded result shows its neutral title), the facts the Queue tab shows (`mediaItemFacts`),
+   the length chip, the picture, whether it was played (from the container's play states) and whether it is the
+   current row. Only a screen that said hello may read it.
+   **The length chip and the picture follow the Queue tab's rules, from one place.** The length rule moved into plain
+   functions the tab's composables and `PhoneScreenQueue` both call (`ui/common/RowLooks.kt`): the item's own length,
+   or the one the app learned for it (`LengthBackfill`), never for a shielded row and none while the item is live
+   (`withLearnedLength`, `lengthChipText`, `liveNowIn` over `liveTagOf`). The picture rule was already one plain
+   function, `:core:domain`'s `withArtworkFrom` (the item's own picture or, for an episode with none, its show's),
+   which the tab calls with `LocalSourceArtwork` and the page now calls with the same map (`sourceArtwork`); a
+   shielded row's picture is sent with `"blur":true` and blurred on the page as the app blurs it. The first version used the face's duration and its
+   `artworkUrl`, so learned lengths, the show's picture and the live rule were missing, and a shielded row had no
+   picture where the app shows a blurred one (the Opus review).
 4. **The page knows when to read again without being sent anything per tick.** `PhoneScreenQueue` bumps a counter on
-   each emission of the queue's state; every `/screen/state` reply (the page already reports once a second) carries it
+   each emission of the queue's state, when an item's played mark changes (✅ Played, part played or not: a progress
+   save within part played does not count) and when the spoiler shield's state changes (a title made safe); every `/screen/state` reply (the page already reports once a second) carries it
    as `queue`, and the page reads the rows again only when it changes. What the phone plays carries its position,
    length, speed and the time it was read, taken on the player's events as before, and the reply works the position
    out from the clock, so the page's seek bar moves with no work on the phone per playback tick.
@@ -73,8 +94,13 @@ on the page beyond the rows it is showing.
 6. **The page.** Beside the video (or the waiting panel) a 📜 Queue panel lists the rows with the current one marked
    ▶️ and scrolled into view, ⬆️ Earlier and ⬇️ Later to read more, 🎯 Now to go back to the current row, and ✖️ to
    hide it (remembered in the browser). The bar under the video gets ⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this
-   screen the bar stays shown and follows the phone. Titles wrap; every state line starts with an emoji; below 760 px
-   wide the panel sits under the page.
+   screen the bar stays shown and follows the phone, and with nothing loaded on the phone it still shows while the
+   queue has rows, saying "📭 Nothing loaded: ▶️ plays the queue" with the seek bar off (the controls were hidden then
+   in the first version). When the queue changes the page reads again every row it holds, in reads of at most 100,
+   so rows brought in with ⬇️ Later stay (the first version re-read at most 100 and dropped the rest); it reads around
+   the current row instead only when that row was in view and has left the rows held. Only the first hello and 🎯 Now
+   jump to the current row; a hello again after a blip keeps the list where the person left it. Titles wrap; every
+   state line starts with an emoji; below 760 px wide the panel sits under the page.
 7. **Logs.** Every command logs `dewidebug <what>, asked by the PC screen page "<name>" (<id>) from <address>` with
    its outcome (handed over, or refused and why); `PcScreens` logs the player's state before it acts and
    `PhoneScreenQueue` logs a row's position, its item and whether it had moved. Each queue read logs what was asked and
@@ -85,12 +111,12 @@ on the page beyond the rows it is showing.
 - Every new route needs the screen key, as every other call does, and works on the LAN address and under the relay
   session path (ADR 221).
 - The page sees at most 100 rows a read; at 6,869 rows a read slices the in-memory list and builds 40 rows' facts,
-  and paging costs nothing per row the page does not show. A queue change that the page is showing triggers one read
-  of the rows on screen (or around the current row, when that was in view) within a second.
-- Any change to the queue's state bumps the version, including ones the rows on screen do not show; the page then
-  reads the same rows again. Cheap at 40 rows, and simpler than diffing.
-- The controls act on whatever plays, wherever it plays. Pressing ⏯️ while nothing is loaded does what the
-  notification's would (nothing useful); a row tap is the way to start the queue from the page.
+  and paging costs nothing per row the page does not show. A queue change triggers one read of every row the page
+  holds, in reads of 100, within a second: 40 rows by default, more only after ⬇️ Later or ⬆️ Earlier.
+- Any change to the queue's state, a played mark or the shield bumps the version, including ones the rows on screen
+  do not show; the page then reads the same rows again. Cheap at 40 rows, and simpler than diffing.
+- The controls act on whatever plays, wherever it plays; ▶️ with nothing loaded starts the queue's current item on
+  the phone (or wherever playback is routed), not on this screen: ▶️ Watch here is still the way to play it here.
 - Not tested in a real phone and browser together: JVM tests cover the routes, the parsing, the mapping to the
   transport, the queue's rows and the tap's `jumpTo`; `tools/cast-bench/screen/queue-screen.sh` drives the real page in
   a headless Chromium against a stand-in phone with a 6,869-row queue. `PcScreens.control` (Android player glue) is
@@ -98,8 +124,26 @@ on the page beyond the rows it is showing.
 
 ## Tests
 
-`:core:cast` `ScreenLinkQueueAndControlsTest` (15: the key, every control, the old and new seek, refusals, strangers,
+`:core:cast` `ScreenLinkQueueAndControlsTest` (18: the key, every control, the old and new seek, refusals, strangers,
 an older tab, a row tap and its refusal, paging and the cap, the version, the Pi's refusals, the moving position, the
-first use, the transport mapping); `ScreenLinkTest`'s three seek tests unchanged and green; `:app` `PhoneScreenQueueTest`
-(8, a real `PlaybackQueue` of 6,869 rows: the page around the place, the tail, the shield, played states, a tap moves
-the cursor as the Queue tab's does, a moved row, a gone row, the version).
+first use, the transport mapping, ▶️ with nothing loaded and with an empty queue, a screen that said goodbye);
+`ScreenLinkTest`'s three seek tests unchanged and green; `:app` `PhoneScreenQueueTest` (13, a real `PlaybackQueue` of
+up to 6,869 rows: the page around the place, the tail, the shield and its blurred picture, a learned length, a show's
+picture and a live item as the Queue tab's rules give them, played states, the version on a played mark and a shield
+change but not a progress save, a tap ends as the Queue tab's row tap does on a second queue and player, a moved row,
+a row that moves between the tap and the jump (on the page and in the Queue tab), a gone row, ▶️ with nothing loaded
+and an empty queue, the version).
+
+**After the Opus review (22 Dec 2026).** Seen red against the branch before it: "a screen that said goodbye is
+refused a command" (`expected:<[400, 400]> but was:<[200, 200]>`); ▶️ with nothing loaded (`expected:<1> but was:<0>`
+asks of the queue; the empty queue `expected:<400> but was:<200>`); the `blur` field; "the learned length
+expected:<1:02:03> but was:<null>"; the shielded picture (`expected:<[false, true, false]> but was:<[false, false,
+false]>`); "✅ Played did not move the version from 2"; the row that moved between the tap and the jump, on the page and
+in the Queue tab (`expected:<ep:2[0]> but was:<ep:2[1]>`, both); ▶️ starting nothing (`List is empty`). The test that
+"plays as a tap in the Queue tab does" had built both queues on one fake player; it now uses two and compares the
+cursor, the place and what each player was asked to play (it passed before and after: it is a truer assertion, not a
+fix). The page rig (`tools/cast-bench/screen/queue-screen.sh`, LAN and relay) gained checks for rows past 100 kept and
+the list left where it was scrolled after a queue change, a hello again after a blip that does not jump, 🎯 Now, and
+the controls and ▶️ with nothing loaded: run against the page from before, all five of those fail on both shapes (100
+of 160 rows kept, the scroll moved, 40 rows and the scroll reset after the hello, no controls with nothing loaded);
+against this page all 37 checks pass on both.
