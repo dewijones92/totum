@@ -112,8 +112,12 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Scale (Dewi's phone: 1,638 subscribed channels, about 6,869 queue items)
 
-- A slice is still at most 400 channels. On a day like 22 Dec, a run asks about 10 feeds and stops, instead of 400, and the next 30
-  minutes ask none; before, every reopen asked up to 400 again.
+- A slice is still at most 400 channels. On a day like 22 Dec, the first run asks about a dozen feeds (the ten in a row, plus
+  those already in flight) and stops, instead of 400, and the next 30 minutes ask none; before, every reopen asked up to 400
+  again. **The count grows while an outage lasts** (the third review corrected the first version's "about 10 feeds" a run): the
+  channels that failed and have not answered since are the stalest, so each later run asks them again first, their server errors
+  no longer counting towards a wall, and then about a dozen more before the next wall. Run k of an outage asks roughly 12 × k
+  feeds, still capped by the 400 slice, one unforced run per 30 minutes, so it is never more than main asked.
 - The memory file holds one line per channel that failed in the last 7 days and has not answered since. A forced pull to refresh
   asks all 1,638, so on a bad day the file can reach about 1,640 lines (about 80 KB; the first version said at most 400, which
   the review showed was wrong for a forced run), written in `Dispatchers.IO` at most every 5 s while a run goes. The queue is
@@ -132,8 +136,8 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Consequences
 
-- A restart no longer retries channels that failed within 30 minutes, and a wall of server errors costs about ten requests per 30
-  minutes, not 400 per reopen.
+- A restart no longer retries channels that failed within 30 minutes, and a wall of server errors costs roughly 12 × k requests
+  on the k-th 30-minute run of an outage (about a dozen on the first), capped by the 400 slice, not 400 per reopen.
 - The table fills a little at a time, so the All subscriptions page and Long ones see progress sooner.
 - `ChannelCheckSummary` has a third case; the freshen and the subscriptions page are its only callers.
 
