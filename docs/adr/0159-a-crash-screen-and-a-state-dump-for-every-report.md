@@ -117,7 +117,7 @@ read its report was the state of exactly the problem still to be diagnosed.
 ## Amendment, 2026-11-20: a fresh dump on demand, before every big batch
 
 Dewi (Batch C, task F): he wants a fresh state dump easily before every big batch, because refining reads his real
-state as a lens (CLAUDE.md, "How a batch runs").
+state as a lens (`docs/how-to/batch-process.md`).
 
 - **A Quick Settings tile, "📦 Send my state"** (`SendStateTileService`), sends one dump to the Pi now. It adds no path:
   it calls the same `AppContainer.sendMyState` as Settings' "📤 Send my state to Claude", which runs

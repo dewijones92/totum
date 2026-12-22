@@ -1,0 +1,26 @@
+---
+title: The gate, the opt-in suites and suppressing a warning
+kind: reference
+updated: 2026-12-22
+---
+
+# Build and test
+
+The rule itself is in `CLAUDE.md` ("Build & test"), which every session loads and which wins if the two ever disagree. This file is the detail, moved from `CLAUDE.md` on 2026-12-22.
+
+```bash
+./gradlew assembleDebug          # build debug APK
+./gradlew detekt cpdCheck lint test koverVerify assembleDebugAndroidTest   # the full gate, = CI's "Quality gates + build"
+./gradlew connectedDebugAndroidTest  # instrumented tests (device/emulator needed): NEVER on the signed-in emulator, hard stop 1
+./gradlew :core:sound:test -Ptotum.audioQualityTests   # skip-silence + boost on real speech (needs ffmpeg)
+```
+
+- A builder brief names `detekt cpdCheck :cli:installDist lint compileDebugAndroidTestKotlin testDebugUnitTest test koverVerify`, not an `:app`-only shortcut: unprefixed tasks run in every module, as CI does.
+- **Kept local because CI cannot do them:** the soak (real YouTube, signed in, home network) and looking at a changed screen.
+- **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does not survive `android-emulator-runner`, which runs **each line** of `script:` in its own shell). Run `tools/ci/install-hooks.sh` once per clone (`core.hooksPath -> .githooks`) so it runs on every `git push`; the hook is deliberately **only** the sub-second checks (`--no-verify` bypasses it).
+- The live YouTube instrumented phase runs **nightly and by hand** (`gh workflow run ci.yml --ref main`), not on push. A live e2e goes behind `tools/ci/live-test-via-home.sh`, which is allowed to skip.
+- `-Ptotum.exsurgeTests` does not ADD Exsurge's tests, it RESTRICTS every module's test task to them: run it as its own command (with another module's `test` it reports "0 tests", which reads as a pass; `--tests '*ExsurgeControllerTest'` without the flag runs none and still succeeds).
+- The audio-quality suite is excluded from `test` and runs in CI only when a push touches the silence/boost code (`.github/workflows/audio-quality.yml`): run it yourself when you change that code, and name any new source file there so the workflow's `paths:` match (preflight fails otherwise).
+- **Suppressing a warning is Claude's call, case by case** (Dewi, 2026-10-21), for detekt, lint, the compiler or any other: when a rule fights the code's shape (a binary-format parser full of offsets, an adapter whose size is its interface, a `Player` wrapper that is all overrides, a wake lock held across calls by design), suppress it on that declaration and say why in the commit message; when it points at a real smell (a long method doing several things, a tangled condition), fix the code.
+- detekt autocorrects and still fails the run that found the issue, per module and fail-fast: rerun before editing (a build that touched N modules can need N reruns); only a rule it cannot autocorrect (`LongMethod`, `TooManyFunctions`, `MaxLineLength`) needs a hand.
+- Quick loops: `DEBUG_CAST` and `DEBUG_QUEUE_PLAY_ALL` broadcasts instead of screen taps; `tools/cast-bench/bench.sh`.
