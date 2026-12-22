@@ -14,6 +14,7 @@ public object FirstUses {
         DEVICE_COLOUR_FROM_NAME("a device painted from its name"),
         LONG_ONES_CHANNELS_FRESHENED("Long ones refreshed its channels"),
         DECODE_LIMITS_PURGED("old decode limits dropped once"),
+        SCREEN_PAGE_COMMAND("a play control or queue row pressed on the PC screen page"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

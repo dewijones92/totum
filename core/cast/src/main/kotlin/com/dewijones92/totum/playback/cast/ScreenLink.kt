@@ -1,6 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
 import java.net.URLDecoder
@@ -22,7 +23,16 @@ public data class ScreenReport(
     val volumePercent: Int? = null,
 )
 
-public data class NowPlaying(val title: String, val by: String?, val playing: Boolean, val onScreen: String?)
+public data class NowPlaying(
+    val title: String,
+    val by: String?,
+    val playing: Boolean,
+    val onScreen: String?,
+    val positionMs: Long? = null,
+    val durationMs: Long? = null,
+    val atMs: Long = 0L,
+    val speed: Float = 1f,
+)
 
 public data class Screen(
     val id: String,
@@ -46,6 +56,7 @@ public class ScreenLink(
     private val clock: () -> Long = System::currentTimeMillis,
     private val pollWaitMs: Long = POLL_WAIT_MS,
     private val host: ScreenHost = ScreenHost.PHONE,
+    private val queue: () -> ScreenQueue? = { null },
 ) {
     private val lock = ReentrantLock()
     private val arrived = lock.newCondition()
@@ -67,7 +78,12 @@ public class ScreenLink(
     public var onSeek: (String, Long) -> Unit = { _, _ -> }
 
     @Volatile
+    public var onCommand: ((String, ScreenTransportCommand) -> Unit)? = null
+
+    @Volatile
     public var nowPlaying: NowPlaying? = null
+
+    private val commandsTaken = AtomicLong()
 
     public fun present(): List<Screen> = screens.values.filter {
         clock() - it.seenAtMs < GONE_AFTER_MS
@@ -138,7 +154,9 @@ public class ScreenLink(
         "/screen/poll" -> poll(query)
         "/screen/state" -> state(query)
         "/screen/watch" -> watch(query, from)
-        "/screen/seek" -> seek(query, from)
+        "/screen/seek" -> command(query + ("action" to "seek") + ("here" to "1"), from)
+        "/screen/do" -> command(query, from)
+        "/screen/queue" -> queuePage(query, from)
         "/screen/bye" -> bye(query, from)
         else -> json(Http.NOT_FOUND, """{"error":"no such call"}""")
     }
@@ -158,9 +176,11 @@ public class ScreenLink(
         noteHello(before, screens.getValue(id), from)
         if (before == null || before.name != name) onScreensChanged(present())
         val after = lock.withLock { sent[id]?.lastOrNull()?.first ?: 0L }
+        val can = """{"queue":${queue() != null},"control":${onCommand != null}}"""
         return json(
             Http.OK,
-            """{"id":${quoted(id)},"after":$after,"host":${quoted(host.word)},"now":${nowJson(nowPlaying, id)}}""",
+            """{"id":${quoted(id)},"after":$after,"host":${quoted(host.word)},"can":$can,""" +
+                """"now":${nowJson(nowPlaying, id)}}""",
         )
     }
 
@@ -226,7 +246,8 @@ public class ScreenLink(
         )
         report.error?.let { Diag.warn(TAG, "screen $id reports an error: $it") }
         onReport(id, report)
-        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)}}""")
+        val version = queue()?.version()
+        return json(Http.OK, """{"now":${nowJson(nowPlaying, id)},"queue":${version ?: "null"}}""")
     }
 
     private fun watch(query: Map<String, String>, from: String): HttpReply {
@@ -246,22 +267,98 @@ public class ScreenLink(
         return json(Http.OK, """{"asked":true}""")
     }
 
-    private fun seek(query: Map<String, String>, from: String): HttpReply {
+    private fun command(query: Map<String, String>, from: String): HttpReply {
         val id = query["id"] ?: return json(Http.CLIENT_ERROR, """{"error":"no id"}""")
-        val positionMs = query["pos"]?.toLongOrNull()?.takeIf { it >= 0 }
-        if (positionMs == null) {
-            Diag.warn(TAG, "seek from $from for screen $id refused (pos=${query["pos"]})")
-            return json(Http.CLIENT_ERROR, """{"error":"no usable position"}""")
+        val command = when (val read = readScreenCommand(query)) {
+            is ScreenCommandRead.Refused -> {
+                Diag.warn(TAG, "a command from $from for screen $id refused: ${read.why} (action=${query["action"]})")
+                return json(Http.CLIENT_ERROR, refusalJson(read.why))
+            }
+            is ScreenCommandRead.Understood -> read.command
         }
-        if (screens[id] == null) {
-            Diag.warn(TAG, "seek from $from for screen $id, which has not said hello; ignored, answered as any other")
-            return json(Http.OK, """{"asked":true}""")
+        val screen = screens[id]
+        if (screen == null) {
+            Diag.warn(
+                TAG,
+                "${command.words}: from $from for screen $id, which has not said hello; ignored, answered as any other",
+            )
+            return json(Http.OK, ASKED)
         }
-        if (replacedBy(id, query)) return replaced(id, "seek")
+        if (replacedBy(id, query)) return replaced(id, "a command")
         touch(id)
-        Diag.log(TAG, "the seek bar on screen $id asks for ${positionMs}ms (from $from)")
-        onSeek(id, positionMs)
-        return json(Http.OK, """{"asked":true}""")
+        val who = "the PC screen page \"${screen.name}\" ($id) from $from"
+        val refusal = perform(id, command)
+        if (refusal != null) {
+            Diag.warn(TAG, "dewidebug ${command.words}, asked by $who: refused, $refusal")
+            val queueSaidNo = command is ScreenCommand.PlayRow && queue() != null
+            return json(if (queueSaidNo) Http.NOT_FOUND else Http.CLIENT_ERROR, refusalJson(refusal))
+        }
+        val taken = commandsTaken.incrementAndGet()
+        Diag.log(TAG, "dewidebug ${command.words}, asked by $who: handed to the ${host.word} (command #$taken here)")
+        if (command !is ScreenCommand.SeekInVideo) {
+            FirstUses.note(FirstUses.Feature.SCREEN_PAGE_COMMAND, "${command.words} from $who", "handed to the ${host.word}")
+        }
+        return json(Http.OK, ASKED)
+    }
+
+    private fun perform(id: String, command: ScreenCommand): String? = when (command) {
+        is ScreenCommand.SeekInVideo -> {
+            onSeek(id, command.positionMs)
+            null
+        }
+        is ScreenCommand.PlayRow -> queue()?.play(command.position, command.key) ?: noQueueIfMissing()
+        is ScreenTransportCommand -> transport(id, command)
+    }
+
+    private fun transport(id: String, command: ScreenTransportCommand): String? {
+        val run = onCommand ?: return "no play controls on the ${host.word} yet"
+        run(id, command)
+        return null
+    }
+
+    private fun noQueueIfMissing(): String? = NO_QUEUE.takeIf { queue() == null }
+
+    private fun refusalJson(why: String) = """{"error":${quoted("⚠️ " + why)}}"""
+
+    private fun nowJson(now: NowPlaying?, id: String): String {
+        if (now == null) return "null"
+        val moved = if (now.playing) ((clock() - now.atMs).coerceAtLeast(0) * now.speed).toLong() else 0L
+        val position = now.positionMs?.let { at -> (at + moved).let { p -> now.durationMs?.let(p::coerceAtMost) ?: p } }
+        return """{"title":${quoted(now.title)},"by":${now.by?.let(::quoted) ?: "null"},""" +
+            """"playing":${now.playing},"here":${now.onScreen == id},""" +
+            """"pos":${position ?: "null"},"dur":${now.durationMs ?: "null"}}"""
+    }
+
+    private fun queuePage(query: Map<String, String>, from: String): HttpReply {
+        val id = query["id"] ?: return json(Http.CLIENT_ERROR, """{"error":"no id"}""")
+        val start = query["from"]?.let { it.toIntOrNull()?.takeIf { at -> at >= 0 } ?: -1 }
+        val count = query["count"]?.toIntOrNull()?.coerceIn(1, MAX_QUEUE_ROWS) ?: QUEUE_ROWS
+        val source = queue()
+        val refusal = queueRefusal(start, id) ?: NO_QUEUE.takeIf { source == null }
+        if (refusal != null || source == null) {
+            Diag.warn(TAG, "dewidebug queue rows for screen $id from $from refused: $refusal (from=${query["from"]})")
+            return json(Http.CLIENT_ERROR, refusalJson(refusal ?: NO_QUEUE))
+        }
+        if (replacedBy(id, query)) return replaced(id, "queue")
+        touch(id)
+        val page = source.page(start, count)
+        Diag.log(
+            TAG,
+            "dewidebug queue rows for \"${screens[id]?.name}\" ($id) from $from: " +
+                "asked from=${start ?: "around the current"} count=$count; " +
+                "sent #${page.from}..#${page.from + page.rows.size - 1} of ${page.total} " +
+                "(current=${page.current ?: "none"}, version=${page.version})",
+        )
+        return json(Http.OK, queuePageJson(page))
+    }
+
+    private fun queueRefusal(start: Int?, id: String): String? {
+        val screen = screens[id]
+        return when {
+            start == -1 -> "no usable from"
+            screen == null || screen.byeAtMs != 0L -> "say hello first"
+            else -> null
+        }
     }
 
     private fun bye(query: Map<String, String>, from: String): HttpReply {
@@ -328,6 +425,10 @@ public class ScreenLink(
         const val MAX_SCREENS = 32
         const val RELAYED_LOG_EVERY = 500L
         const val HOST_MARKER = "data-host=\"phone\""
+        const val QUEUE_ROWS = 40
+        const val MAX_QUEUE_ROWS = 100
+        const val ASKED = """{"asked":true}"""
+        const val NO_QUEUE = "no queue to show on this host yet"
         val NO_CACHE = mapOf("Cache-Control" to "no-store")
     }
 }
@@ -335,12 +436,6 @@ public class ScreenLink(
 private val URL_QUERY = Regex("""(https?://[^"?\s]*)\?[^"\s]*""")
 
 private fun String.withoutQueries(): String = replace(URL_QUERY) { "${it.groupValues[1]}?…" }
-
-private fun nowJson(now: NowPlaying?, id: String): String {
-    if (now == null) return "null"
-    return """{"title":${quoted(now.title)},"by":${now.by?.let(::quoted) ?: "null"},""" +
-        """"playing":${now.playing},"here":${now.onScreen == id}}"""
-}
 
 public data class ScreenLoad(
     val load: Long,
