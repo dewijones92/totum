@@ -7,6 +7,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -102,6 +104,48 @@ class ChannelCheckSurvivesRestartsTest {
 
         val healthyChecked = store.checkedAt().keys - broken
         assertEquals("healthy channels checked by the fourth run (of 988)", 988, healthyChecked.size)
+    }
+
+    @Test
+    fun `a channel that failed once is still taken in its turn by an automatic slice`() = runTest {
+        val once = id(5)
+        store.put(channels.map { CheckedChannel(it, null, start.minus(Duration.ofHours(7))) })
+        store.put(listOf(CheckedChannel(once, null, start.minus(Duration.ofHours(8)))))
+        memory.save(ChannelCheckNotes(failedAt = mapOf(once to start.minus(Duration.ofMinutes(40)))))
+
+        uploads().refresh(channels, atMost = SLICE)
+
+        assertTrue("the stalest channel, which failed once 40 minutes ago, was not asked", once in asked)
+    }
+
+    @Test
+    fun `a pull to refresh that gets answers clears the wall, so the next check is not held`() = runTest {
+        val walled = uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) })
+        walled.refresh(channels, atMost = SLICE)
+        val pulled = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(1)), ZoneOffset.UTC))
+        pulled.refresh(channels.take(50), force = true)
+        assertNull("the page still says paused after a pull that got answers", pulled.held.value)
+        asked.clear()
+
+        val next = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(2)), ZoneOffset.UTC))
+            .refresh(channels, atMost = SLICE)
+
+        assertTrue("held again after a pull that got answers: $next", next is ChannelCheckSummary.Done)
+    }
+
+    @Test
+    fun `the paused line goes away by itself once the hold has lifted`() = runTest {
+        uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) }).refresh(channels, atMost = SLICE)
+        val restarted = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(2)), ZoneOffset.UTC))
+        restarted.refresh(channels, atMost = SLICE)
+        val shown = mutableListOf<ChannelCheckSummary.HeldAfterServerErrors?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { restarted.showHeld.collect { shown += it } }
+
+        advanceTimeBy(Duration.ofMinutes(27).toMillis())
+        assertTrue("shown while held: $shown", shown.lastOrNull() != null)
+        advanceTimeBy(Duration.ofMinutes(2).toMillis())
+
+        assertNull("still shown after it lifted at ${start.plus(Duration.ofMinutes(30))}: $shown", shown.lastOrNull())
     }
 
     @Test

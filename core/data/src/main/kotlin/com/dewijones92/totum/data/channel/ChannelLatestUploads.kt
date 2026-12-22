@@ -10,10 +10,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -77,6 +80,18 @@ public class ChannelLatestUploads(
     private val _held = MutableStateFlow<ChannelCheckSummary.HeldAfterServerErrors?>(null)
 
     public val held: StateFlow<ChannelCheckSummary.HeldAfterServerErrors?> = _held.asStateFlow()
+
+    public val showHeld: Flow<ChannelCheckSummary.HeldAfterServerErrors?> = channelFlow {
+        held.collectLatest { hold ->
+            val leftMs = hold?.let { Duration.between(clock.instant(), it.until).toMillis() } ?: 0L
+            if (hold != null && leftMs > 0) {
+                send(hold)
+                delay(leftMs)
+                Diag.log(TAG, "dewidebug channel check pause lifted at ${hold.until}: the paused line is hidden")
+            }
+            send(null)
+        }
+    }
 
     private val running = Mutex()
     private val failedAt = ConcurrentHashMap<String, Instant>()
@@ -181,16 +196,15 @@ public class ChannelLatestUploads(
             stale.filterNot { id -> failedAt[id]?.let { within(it, now, FAILED_RETRY) } == true }
         }
         val knownFailing = failedAt.keys.toSet()
-        val due = ready.sortedWith(compareBy<String> { it in knownFailing }.thenBy { checkedAt[it] ?: Instant.MIN })
-            .take(atMost)
+        val due = ready.sortedBy { checkedAt[it] ?: Instant.MIN }.take(atMost)
         Diag.log(
             TAG,
             "channel check: ${due.size} due of ${ids.size} (force=$force, fresh within $maxAge skipped, " +
                 "${stale.size - ready.size} failed within $FAILED_RETRY skipped, " +
                 "${ready.size - due.size} stale ones left for a later run by this run's limit of " +
                 "${atMost.takeIf { it < Int.MAX_VALUE } ?: "none"}, the stalest taken first, " +
-                "${due.count { it in knownFailing }} that failed before and have not answered since asked last, " +
-                "their server errors not counted towards a wall)",
+                "${due.count { it in knownFailing }} that failed before and have not answered since, asked in their " +
+                "turn with their server errors not counted towards a wall)",
         )
         val run = Run(due.size, now, clock.millis(), knownFailing)
         val known = store.observe().first().associate { it.channelId to it.latest }
@@ -221,6 +235,14 @@ public class ChannelLatestUploads(
                 run.pending += outcome.row
                 if (failedAt.remove(id) != null) run.failuresChanged = true
                 run.serverErrorsInARow = 0
+                serverErrorsAt?.takeIf { run.stoppedEarly == null }?.let { wall ->
+                    serverErrorsAt = null
+                    run.failuresChanged = true
+                    Diag.log(
+                        TAG,
+                        "dewidebug channel check: $id answered, so the wall of server errors at $wall is over"
+                    )
+                }
             }
             is Outcome.Failed -> {
                 run.failures += "$id: ${outcome.detail}"

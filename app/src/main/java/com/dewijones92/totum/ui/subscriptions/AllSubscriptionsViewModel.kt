@@ -85,7 +85,8 @@ class AllSubscriptionsViewModel(
 
     val checking: StateFlow<ChannelCheckProgress?> = channelUploads?.progress ?: MutableStateFlow(null)
 
-    val held: StateFlow<ChannelCheckSummary.HeldAfterServerErrors?> = channelUploads?.held ?: MutableStateFlow(null)
+    val held: StateFlow<ChannelCheckSummary.HeldAfterServerErrors?> = (channelUploads?.showHeld ?: flowOf(null))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     private val subscribedChannels = channels
 
