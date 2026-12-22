@@ -1,0 +1,187 @@
+package com.dewijones92.totum.data.channel
+
+import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.net.FetchResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+class ChannelCheckSurvivesRestartsTest {
+
+    private val realFeed = checkNotNull(javaClass.getResource("/youtube-channel-feed.xml")).readText()
+    private val start = Instant.parse("2026-12-22T06:08:41Z")
+    private val store = InMemoryChannelLatestStore()
+    private val memory = InMemoryChannelCheckMemory()
+    private val asked = mutableListOf<String>()
+
+    private fun id(n: Int) = "UC%04d".format(n)
+
+    private val channels = (0 until CHANNELS).map(::id)
+
+    private fun uploads(
+        clock: Clock = Clock.fixed(start, ZoneOffset.UTC),
+        concurrency: Int = 6,
+        answer: suspend (String) -> FetchResult = { FetchResult.Success(realFeed) },
+    ) = ChannelLatestUploads(
+        fetcher = { url: HttpUrl ->
+            val id = url.value.substringAfter("channel_id=")
+            synchronized(asked) { asked += id }
+            answer(id)
+        },
+        store = store,
+        clock = clock,
+        concurrency = concurrency,
+        maxAge = Duration.ofHours(6),
+        memory = memory,
+        memoryNow = { "heap 59MB of 256MB" },
+    )
+
+    @Test
+    fun `a restart does not retry channels that failed within the retry window`() = runTest {
+        val dead = (0 until 30).map(::id).toSet()
+        val firstRun = uploads(
+            answer = { id ->
+                if (id in dead) FetchResult.Failure("connection reset") else FetchResult.Success(realFeed)
+            },
+        )
+        firstRun.refresh(channels, atMost = SLICE)
+        asked.clear()
+
+        val restarted = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(2)), ZoneOffset.UTC))
+        val second = restarted.refresh(channels, atMost = SLICE) as ChannelCheckSummary.Done
+
+        assertTrue(
+            "a channel that failed two minutes ago, before the restart, is not asked again",
+            asked.none { it in dead }
+        )
+        assertEquals(30, second.skippedFailedRecently)
+    }
+
+    @Test
+    fun `a run of 5xx answers stops the run early instead of asking all 400`() = runTest {
+        val summary = uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) })
+            .refresh(channels, atMost = SLICE)
+
+        assertTrue("asked ${asked.size} of $SLICE while every answer was a 503", asked.size < SLICE / 10)
+        val done = summary as ChannelCheckSummary.Done
+        assertEquals(SLICE - asked.size, done.notAsked)
+        assertTrue(done.stoppedEarly.orEmpty(), done.stoppedEarly.orEmpty().contains("server errors"))
+    }
+
+    @Test
+    fun `after a wall of 5xx the next run, and the next after a restart, waits out the retry window`() = runTest {
+        uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) }).refresh(channels, atMost = SLICE)
+        asked.clear()
+
+        val restarted = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(2)), ZoneOffset.UTC))
+        val held = restarted.refresh(channels, atMost = SLICE)
+
+        assertEquals(emptyList<String>(), asked)
+        assertTrue(held.toString(), held is ChannelCheckSummary.HeldAfterServerErrors)
+
+        val later = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(31)), ZoneOffset.UTC))
+        val tried = later.refresh(channels, atMost = SLICE) as ChannelCheckSummary.Done
+        assertEquals(SLICE, tried.due)
+        assertEquals(SLICE, asked.size)
+    }
+
+    @Test
+    fun `a pull to refresh still asks during the wait, and still stops at a wall`() = runTest {
+        uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) }).refresh(channels, atMost = SLICE)
+        asked.clear()
+
+        val forced = uploads(answer = { FetchResult.Failure("HTTP 502", httpStatus = 502) })
+            .refresh(channels, force = true) as ChannelCheckSummary.Done
+
+        assertTrue(asked.isNotEmpty())
+        assertTrue(asked.size < SLICE / 10)
+        assertTrue(forced.stoppedEarly != null)
+    }
+
+    @Test
+    fun `server errors broken by a success do not stop the run`() = runTest {
+        var n = 0
+        val summary = uploads(
+            concurrency = 1,
+            answer = {
+                n++
+                if (n % 5 == 0) FetchResult.Success(realFeed) else FetchResult.Failure("HTTP 503", httpStatus = 503)
+            },
+        ).refresh(channels, atMost = SLICE) as ChannelCheckSummary.Done
+
+        assertEquals(SLICE, asked.size)
+        assertEquals(null, summary.stoppedEarly)
+        assertEquals(0, summary.notAsked)
+    }
+
+    @Test
+    fun `progress done before an interruption is kept`() = runTest {
+        val never = CompletableDeferred<FetchResult>()
+        val dying = CompletableDeferred<Unit>()
+        val failing = setOf(id(5), id(6))
+        val uploads = uploads(
+            clock = TickingClock(start, Duration.ofSeconds(1)),
+            concurrency = 1,
+            answer = { id ->
+                when {
+                    asked.size > DONE_BEFORE_DEATH -> {
+                        dying.complete(Unit)
+                        never.await()
+                    }
+                    id in failing -> FetchResult.Failure("connection reset")
+                    else -> FetchResult.Success(realFeed)
+                }
+            },
+        )
+
+        val run = launch { uploads.refresh(channels.take(SLICE), force = true) }
+        dying.await()
+        runCurrent()
+
+        val saved = store.checkedAt().keys
+        val failedSaved = memory.load().failedAt.keys
+        run.cancel()
+        assertTrue(
+            "only ${saved.size} of the ${DONE_BEFORE_DEATH - failing.size} checked channels were saved " +
+                "before the process died",
+            saved.size >= DONE_BEFORE_DEATH - failing.size - PROGRESS_LOST_AT_MOST,
+        )
+        assertEquals(failing, failedSaved)
+    }
+
+    @Test
+    fun `a long run says how far it has got and how memory looks, counted rather than per channel`() = runTest {
+        Breadcrumbs.clear()
+        uploads(clock = TickingClock(start, Duration.ofSeconds(1)), concurrency = 1).refresh(channels, atMost = SLICE)
+
+        val progress = Breadcrumbs.snapshot().filter { it.tag == "subs" && "channel check progress" in it.message }
+        assertTrue("${progress.size} progress lines", progress.size in 2..SLICE / 10)
+        val line = progress.first().message
+        assertTrue(line, line.contains(" of $SLICE ") && line.contains("heap 59MB of 256MB"))
+    }
+
+    private class TickingClock(private var now: Instant, private val step: Duration) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId?): Clock = this
+
+        override fun instant(): Instant = now.also { now = now.plus(step) }
+    }
+
+    private companion object {
+        const val CHANNELS = 1_638
+        const val SLICE = 400
+        const val DONE_BEFORE_DEATH = 40
+        const val PROGRESS_LOST_AT_MOST = 6
+    }
+}

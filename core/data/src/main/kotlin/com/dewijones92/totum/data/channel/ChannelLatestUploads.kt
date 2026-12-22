@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -52,7 +53,11 @@ public sealed interface ChannelCheckSummary {
         val decodedChars: Long,
         val elapsedMs: Long,
         val deferred: Int = 0,
+        val notAsked: Int = 0,
+        val stoppedEarly: String? = null,
     ) : ChannelCheckSummary
+
+    public data class HeldAfterServerErrors(val since: Instant, val until: Instant) : ChannelCheckSummary
 }
 
 public data class CheckAges(val neverChecked: Int, val oldest: Duration?)
@@ -64,9 +69,17 @@ public class ChannelLatestUploads(
     private val concurrency: Int = DEFAULT_CONCURRENCY,
     private val maxAge: Duration = DEFAULT_MAX_AGE,
     private val batchSize: Int = DEFAULT_BATCH,
+    private val memory: ChannelCheckMemory = InMemoryChannelCheckMemory(),
+    private val memoryNow: () -> String = ::jvmHeapNow,
 ) {
     private val running = Mutex()
-    private val failedAt = java.util.concurrent.ConcurrentHashMap<String, Instant>()
+    private val failedAt = ConcurrentHashMap<String, Instant>()
+
+    @Volatile
+    private var serverErrorsAt: Instant? = null
+
+    @Volatile
+    private var recalled = false
     private val _progress = MutableStateFlow<ChannelCheckProgress?>(null)
 
     public val progress: StateFlow<ChannelCheckProgress?> = _progress.asStateFlow()
@@ -92,79 +105,161 @@ public class ChannelLatestUploads(
         atMost: Int = Int.MAX_VALUE,
     ): ChannelCheckSummary {
         if (!running.tryLock()) {
-            Diag.log("subs", "channel check already running — not starting a second")
+            Diag.log(TAG, "channel check already running — not starting a second")
             return ChannelCheckSummary.AlreadyRunning
         }
         try {
-            return withContext(PoliteGate.background()) { check(channelIds.distinct(), force, atMost) }
+            return withContext(PoliteGate.background()) {
+                recall()
+                heldAfterServerErrors(force) ?: check(channelIds.distinct(), force, atMost)
+            }
         } finally {
             _progress.value = null
             running.unlock()
         }
     }
 
+    private fun recall() {
+        if (recalled) return
+        recalled = true
+        val notes = runCatching { memory.load() }.getOrElse {
+            Diag.warn(TAG, "dewidebug channel check: could not read what earlier runs remembered", it)
+            ChannelCheckNotes()
+        }
+        val now = clock.instant()
+        val recent = notes.failedAt.filterValues { Duration.between(it, now) < FAILED_RETRY }
+        failedAt.putAll(recent)
+        serverErrorsAt = notes.serverErrorsAt
+        Diag.log(
+            TAG,
+            "dewidebug channel check: remembered from earlier runs (before any restart): " +
+                "${recent.size} channel(s) that failed within $FAILED_RETRY " +
+                "(${notes.failedAt.size - recent.size} older ones forgotten), " +
+                "last wall of server errors: ${notes.serverErrorsAt ?: "none"}",
+        )
+    }
+
+    private fun heldAfterServerErrors(force: Boolean): ChannelCheckSummary.HeldAfterServerErrors? {
+        val since = serverErrorsAt ?: return null
+        val until = since.plus(FAILED_RETRY)
+        val now = clock.instant()
+        if (!now.isBefore(until)) return null
+        if (force) {
+            Diag.log(TAG, "channel check asked for by hand (force=true) during the wait after server errors at $since")
+            return null
+        }
+        Diag.log(
+            TAG,
+            "channel check not started: the channel feeds answered $SERVER_ERRORS_IN_A_ROW server errors in a row " +
+                "at $since, so nothing is asked until $until " +
+                "(${Duration.between(now, until).toMinutes()} min from now)",
+        )
+        return ChannelCheckSummary.HeldAfterServerErrors(since, until)
+    }
+
     private suspend fun check(ids: List<String>, force: Boolean, atMost: Int): ChannelCheckSummary.Done {
-        val started = clock.millis()
         val now = clock.instant()
         val checkedAt = if (force) emptyMap() else store.checkedAt()
         val stale = staleOf(ids, checkedAt, now)
         val ready = if (force) stale else stale.filterNot { failedRecently(it, now) }
         val due = if (atMost < ready.size) ready.sortedBy { checkedAt[it] ?: Instant.MIN }.take(atMost) else ready
-        val known = store.observe().first().associate { it.channelId to it.latest }
         Diag.log(
-            "subs",
+            TAG,
             "channel check: ${due.size} due of ${ids.size} (force=$force, fresh within $maxAge skipped, " +
                 "${stale.size - ready.size} failed within $FAILED_RETRY skipped, " +
                 "${ready.size - due.size} stale ones left for a later run by this run's limit of " +
                 "${atMost.takeIf { it < Int.MAX_VALUE } ?: "none"}, the stalest taken first)",
         )
-        val done = AtomicInteger()
-        val bytes = AtomicLong()
-        val failures = mutableListOf<String>()
-        val pending = mutableListOf<CheckedChannel>()
-        val lock = Mutex()
+        val run = Run(due.size, now, clock.millis())
+        val known = store.observe().first().associate { it.channelId to it.latest }
         _progress.value = ChannelCheckProgress(0, due.size)
         val gate = Semaphore(concurrency)
         val results = try {
             coroutineScope {
                 due.map { id ->
                     async {
-                        val outcome = gate.withPermit { fetch(id, bytes, known[id]) }
-                        lock.withLock {
-                            when (outcome) {
-                                is Outcome.Checked -> {
-                                    pending += outcome.row
-                                    failedAt.remove(id)
-                                }
-                                is Outcome.Failed -> {
-                                    failures += "$id: ${outcome.detail}"
-                                    failedAt[id] = now
-                                }
-                            }
-                            if (pending.size >= batchSize) flush(pending)
+                        val outcome = gate.withPermit {
+                            if (run.stoppedEarly != null) Outcome.NotAsked else fetch(id, run.bytes, known[id])
                         }
-                        _progress.value = ChannelCheckProgress(done.incrementAndGet(), due.size)
+                        run.lock.withLock { settle(run, id, outcome) }
+                        _progress.value = ChannelCheckProgress(run.done.incrementAndGet(), due.size)
                         outcome
                     }
                 }.awaitAll()
             }
         } finally {
-            withContext(NonCancellable) { lock.withLock { flush(pending) } }
+            withContext(NonCancellable) { run.lock.withLock { flush(run) } }
         }
+        return summarise(run, results, ids.size - stale.size, stale.size - ready.size, ready.size - due.size)
+    }
+
+    private suspend fun settle(run: Run, id: String, outcome: Outcome) {
+        when (outcome) {
+            is Outcome.Checked -> {
+                run.pending += outcome.row
+                if (failedAt.remove(id) != null) run.failuresChanged = true
+                run.serverErrorsInARow = 0
+            }
+            is Outcome.Failed -> {
+                run.failures += "$id: ${outcome.detail}"
+                failedAt[id] = run.startedAt
+                run.failuresChanged = true
+                if (outcome.httpStatus in SERVER_ERRORS) noteServerError(run, outcome)
+            }
+            Outcome.NotAsked -> run.notAsked++
+        }
+        val nowMs = clock.millis()
+        if (run.pending.size >= batchSize || run.saveNow || nowMs - run.flushedAtMs >= FLUSH_EVERY_MS) {
+            run.saveNow = false
+            flush(run)
+            run.flushedAtMs = nowMs
+        }
+        if (nowMs - run.progressAtMs >= PROGRESS_EVERY_MS) {
+            run.progressAtMs = nowMs
+            Diag.log(TAG, "${run.progressLine(nowMs)}, memory: ${memoryNow()}")
+        }
+    }
+
+    private fun noteServerError(run: Run, failed: Outcome.Failed) {
+        run.serverErrors++
+        run.serverErrorsInARow++
+        if (run.serverErrorsInARow < SERVER_ERRORS_IN_A_ROW || run.stoppedEarly != null) return
+        val at = clock.instant()
+        serverErrorsAt = at
+        run.failuresChanged = true
+        run.saveNow = true
+        run.stoppedEarly = "the channel feeds answered $SERVER_ERRORS_IN_A_ROW server errors in a row " +
+            "(the last: ${failed.detail}); the channels not yet asked are left for a run after ${at.plus(FAILED_RETRY)}"
+        Diag.warn(
+            TAG,
+            "channel check stopping early: ${run.stoppedEarly} [done=${run.done.get()} of ${run.due}, " +
+                "serverErrors=${run.serverErrors}, failed=${run.failures.size}, memory: ${memoryNow()}]",
+        )
+    }
+
+    private fun summarise(
+        run: Run,
+        results: List<Outcome>,
+        skippedFresh: Int,
+        skippedFailedRecently: Int,
+        deferred: Int,
+    ): ChannelCheckSummary.Done {
         val checked = results.filterIsInstance<Outcome.Checked>()
         val summary = ChannelCheckSummary.Done(
-            due = due.size,
-            skippedFresh = ids.size - stale.size,
+            due = run.due,
+            skippedFresh = skippedFresh,
             withUpload = checked.count { it.row.latest != null },
             neverUploaded = checked.count { it.row.latest == null },
-            failed = failures.size,
-            skippedFailedRecently = stale.size - ready.size,
-            decodedChars = bytes.get(),
-            elapsedMs = clock.millis() - started,
-            deferred = ready.size - due.size,
+            failed = run.failures.size,
+            skippedFailedRecently = skippedFailedRecently,
+            decodedChars = run.bytes.get(),
+            elapsedMs = clock.millis() - run.startedAtMs,
+            deferred = deferred,
+            notAsked = run.notAsked,
+            stoppedEarly = run.stoppedEarly,
         )
-        Diag.log("subs", "channel check done: $summary")
-        failures.take(FAILURES_LOGGED).forEach { Diag.warn("subs", "channel check failed $it") }
+        Diag.log(TAG, "channel check done: $summary [memory: ${memoryNow()}]")
+        run.failures.take(FAILURES_LOGGED).forEach { Diag.warn(TAG, "channel check failed $it") }
         return summary
     }
 
@@ -174,42 +269,93 @@ public class ChannelLatestUploads(
     private fun failedRecently(id: String, now: Instant): Boolean =
         failedAt[id]?.let { Duration.between(it, now) < FAILED_RETRY } == true
 
-    private suspend fun flush(pending: MutableList<CheckedChannel>) {
-        if (pending.isEmpty()) return
-        store.put(pending.toList())
-        pending.clear()
+    private suspend fun flush(run: Run) {
+        if (run.pending.isNotEmpty()) {
+            store.put(run.pending.toList())
+            run.saved += run.pending.size
+            run.pending.clear()
+        }
+        if (run.failuresChanged) {
+            run.failuresChanged = false
+            val now = clock.instant()
+            val notes = ChannelCheckNotes(
+                failedAt.filterValues { Duration.between(it, now) < FAILED_RETRY },
+                serverErrorsAt
+            )
+            runCatching { memory.save(notes) }
+                .onFailure { Diag.warn(TAG, "dewidebug channel check: could not remember its failures", it) }
+        }
     }
 
     private suspend fun fetch(channelId: String, bytes: AtomicLong, known: MediaItem?): Outcome =
         when (val fetched = fetcher.fetch(ChannelFeedParser.feedUrlFor(channelId))) {
-            is FetchResult.Failure -> Outcome.Failed(fetched.detail)
+            is FetchResult.Failure -> Outcome.Failed(fetched.detail, fetched.httpStatus)
             is FetchResult.Success -> {
                 bytes.addAndGet(fetched.body.length.toLong())
                 val uploads = withContext(Dispatchers.Default) { ChannelFeedParser.uploads(fetched.body) }
                 if (uploads == null) {
-                    Outcome.Failed("not a channel feed")
+                    Outcome.Failed("not a channel feed", null)
                 } else {
                     val newest = uploads.maxByOrNull { it.publishedAt!! }
                     if (newest == null && known != null) {
-                        Diag.log("subs", "$channelId: its feed listed no uploads; keeping the known \"${known.title}\"")
+                        Diag.log(TAG, "$channelId: its feed listed no uploads; keeping the known \"${known.title}\"")
                     }
                     Outcome.Checked(CheckedChannel(channelId, newest ?: known, clock.instant()))
                 }
             }
         }
 
+    private class Run(val due: Int, val startedAt: Instant, val startedAtMs: Long) {
+        val lock = Mutex()
+        val done = AtomicInteger()
+        val bytes = AtomicLong()
+        val failures = mutableListOf<String>()
+        val pending = mutableListOf<CheckedChannel>()
+        var failuresChanged = false
+        var saveNow = false
+        var saved = 0
+        var notAsked = 0
+        var serverErrors = 0
+        var serverErrorsInARow = 0
+        var flushedAtMs = startedAtMs
+        var progressAtMs = startedAtMs
+
+        @Volatile
+        var stoppedEarly: String? = null
+
+        fun progressLine(nowMs: Long): String =
+            "channel check progress: ${done.get() + 1} of $due done in ${(nowMs - startedAtMs) / MS_PER_S}s " +
+                "(failed=${failures.size}, of them server errors=$serverErrors, " +
+                "server errors in a row now=$serverErrorsInARow, saved so far=$saved)"
+    }
+
     private sealed interface Outcome {
         data class Checked(val row: CheckedChannel) : Outcome
-        data class Failed(val detail: String) : Outcome
+        data class Failed(val detail: String, val httpStatus: Int?) : Outcome
+        data object NotAsked : Outcome
     }
 
     private companion object {
+        const val TAG = "subs"
         const val DEFAULT_CONCURRENCY = 6
         const val DEFAULT_BATCH = 50
         const val FAILURES_LOGGED = 3
+        const val SERVER_ERRORS_IN_A_ROW = 10
+        const val FLUSH_EVERY_MS = 5_000L
+        const val PROGRESS_EVERY_MS = 30_000L
+        const val MS_PER_S = 1_000L
+        val SERVER_ERRORS = 500..599
         val DEFAULT_MAX_AGE: Duration = Duration.ofHours(6)
         val FAILED_RETRY: Duration = Duration.ofMinutes(30)
     }
+}
+
+private const val BYTES_PER_MB = 1024L * 1024L
+
+public fun jvmHeapNow(): String {
+    val runtime = Runtime.getRuntime()
+    return "heapUsed=${(runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MB}MB " +
+        "heapMax=${runtime.maxMemory() / BYTES_PER_MB}MB"
 }
 
 public class InMemoryChannelLatestStore : ChannelLatestStore {
