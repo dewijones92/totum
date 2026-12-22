@@ -75,7 +75,7 @@ reason. Never an enum or class name: R8 renames them.
 | unknown (0), signalled (2), native crash (5), ANR (6), failed while starting (7), excessive resource use (9), a dependency died (12), and any code this build does not know | **reported** |
 | low memory (3), other (13) and the freezer (14), while the process was perceptible or more important (importance 230 or lower: on screen, a foreground service, visible, playing sound) | **reported** |
 | low memory (3), other (13) and the freezer (14), while in a background service, cached or lower | logged only: Android ended a process nobody could notice |
-| a Java crash (4) that our handler noted reporting (same pid, within 60 s) | logged as already reported, so it is not sent twice |
+| a Java crash (4) that our handler noted reporting (same pid, the death at most 10 minutes after the note, never before it) | logged as already reported, so it is not sent twice |
 | a Java crash (4) with no such note | **reported**: the handler did not get a report out (it failed, or the process died first) |
 | the app ended itself (1), a permission changed (8), the person stopped it (10: a swipe away from Recents, force stop, clear data), the user was stopped (11), the package changed (15), the app was updated (16) | logged only |
 
@@ -87,7 +87,11 @@ importance; the freezer after the review). One the person could notice is still 
 
 A swipe away from Recents is reason 10 with the hidden sub-reason `SUBREASON_REMOVE_TASK` (read in the API 37 source of
 `ApplicationExitInfo`), so it is logged only. The Java-crash note is written by `CrashReporter`'s handler once its report file is
-written (`files/reported-crashes.txt`, `<pid><TAB><epochMs>`, the newest 32), and read through `ReportedCrashes`.
+written (`files/reported-crashes.txt`, `<pid><TAB><epochMs>`, the newest 32), and read through `ReportedCrashes`; writing and
+reading it are synchronized, so two threads crashing at once do not lose a note. The match is one-sided and keyed on the pid
+(`ReportedCrashes.DEATH_WITHIN_MS`): the note comes first and the death up to 10 minutes later, because the "keeps stopping"
+dialog can hold a crashed process alive for a while. (The first version matched within 60 s either side, which a slow dialog would
+miss and so report the crash twice.)
 
 ### One report per start, through the existing seam
 
@@ -100,8 +104,10 @@ written (`files/reported-crashes.txt`, `<pid><TAB><epochMs>`, the newest 32), an
   `reasonCode`, `description`, `status`, `importance`, `importanceCode`, `pssKb`, `rssKb`, `process`, `pid`, `handling`, `trace`).
 - **Traces:** for the newest three reported ends, `getTraceInputStream()` is read up to 256 KiB. A text trace (an ANR's) goes
   through the report redactor (`reportRedactorFor`: the shared `ReportRedactor` with the home-server token, the Prowlarr key and
-  the home hosts, ADRs 140 and 159) and is then cut to 20,000 characters. Android's description goes through the same redactor.
-  **A binary trace is not included**: a native crash's is a tombstone in protobuf form, which carries raw memory dumps and
+  the home hosts, ADRs 140 and 159) and is then cut to 20,000 characters. Android's description goes through the same redactor,
+  in the report, the state block and the `[exits]` line alike.
+  **A native crash's trace is never read** (`ExitTraces.neverRead`, by reason 5), whatever its bytes look like, and the excerpt
+  says why. Any other **binary trace is not included** either: a native crash's is a tombstone in protobuf form, which carries raw memory dumps and
   registers, where a token can sit; the excerpt says so and its size. (The first version kept its readable runs of six or more
   characters; the review showed a memory dump holding `X-Totum-Token: …` would leave the phone that way. Parsing only the abort
   message, signal and backtrace from the protobuf was not done: the schema could not be checked here against a real tombstone.)
@@ -140,11 +146,13 @@ written (`files/reported-crashes.txt`, `<pid><TAB><epochMs>`, the newest 32), an
 
 ## Tests
 
-`:core:data` `ProcessExitsTest` (21: the first read handles everything in one report, a later read only what is newer, nothing new
+`:core:data` `ProcessExitsTest` (24: the first read handles everything in one report, a later read only what is newer, nothing new
 sends nothing, two ends in one millisecond, an end stamped earlier after a clock jump, a reported Java crash, force stop and update
 not reported, a Java crash with no report from our handler sent, a swipe away logged only, the exact unexpected set, "other", low
 memory and the freezer by importance, the line in words with no enum names, traces for the newest three only, a failed write keeps
 the marker, the state block's per-item detail, not reading says why, the first use, the reported-crashes file, the marker file) and
 `ExitTracesTest` (6: text kept, nothing from a tombstone and so no token from its memory, a text trace redacted, cut and said, the
 read limit said, no trace said). Seen red against the first version: the clock jump, the unreported Java crash, the freezer, the
-swipe-away wording, the tombstone token and the text redaction.
+swipe-away wording, the tombstone token and the text redaction. Seen red after the second review: a crash note five minutes
+before the death did not cover it; the `[exits]` line carried a bearer token from Android's description; a native crash's trace
+was read.

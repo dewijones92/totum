@@ -754,11 +754,13 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
   `CrashReporter.reportExits` → the one `writeReport` → `DiagnosticsStore` → the uploader's drain. `exception` is `process
   ended: <reason in words>`, `message` Android's description, `note` lists every end, and `exits` holds each end's fields and,
   for the newest three, `trace`: an ANR's text, run through the report redactor (`reportRedactorFor`) and cut to 20,000
-  characters, each cut said. A native crash's tombstone is binary and **not included** (it carries raw memory where a token can
-  sit); the excerpt says so. Android's description goes through the same redactor. A low-memory, "other" or freezer end is
+  characters, each cut said. A native crash's trace (its tombstone) is **never read**, by its reason, and any other binary trace
+  is not included (a tombstone carries raw memory where a token can sit); the excerpt says so. Android's description goes through
+  the same redactor, in the `[exits]` line too. A low-memory, "other" or freezer end is
   reported only while the process was perceptible or more important (on screen, a foreground service, visible, playing sound);
   one of a background or cached process is logged only. A Java crash is logged as already reported only when the handler noted
-  writing its report (`files/reported-crashes.txt`, same pid within 60 s); otherwise it is reported. The app ending itself, a
+  writing its report (`files/reported-crashes.txt`, same pid, the death at most 10 minutes after the note, as the "keeps
+  stopping" dialog can hold the process); otherwise it is reported. The app ending itself, a
   permission change, a stop by the person (a swipe away from Recents is one: Android files it as "user requested", sub-reason
   "remove task"), a package change and an update are logged only. No state dump follows an exit report: the state would be the
   new process's.

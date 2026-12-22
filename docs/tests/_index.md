@@ -1731,7 +1731,7 @@ JVM only; nothing here was run on a phone or the emulator. The channel-check tes
 | The failures file round-trips and skips a garbage or missing line | `:core:data` `FileChannelCheckMemoryTest` (2) | new code |
 | A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
 | Android's exit records: the first read handles every record in one report, later reads only newer ones, the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a reported Java crash not reported twice, force stop and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16 of 21) | new code; the low-memory rule is a policy change, not run red |
-| The reported-crashes file keeps the newest, skips a garbage line, matches by pid within 60 s | `:core:data` `ProcessExitsTest` (1) | new code |
+| The reported-crashes file keeps the newest, skips a garbage line, matches by pid when the death comes at most 10 minutes after the note | `:core:data` `ProcessExitsTest` (1) | new code |
 
 Until 22 Dec this table said "swipe-away … logged only" was tested; only force stop (reason 10) was. A swipe away from Recents is
 the same reason 10 (sub-reason `SUBREASON_REMOVE_TASK`, read in the API 37 source of `ApplicationExitInfo`), and now has its own
@@ -1755,6 +1755,21 @@ parameters stubbed (`io`, `held` as an always-null flow, `reportedCrashes`):
 
 `ExitTracesTest` also keeps: an ANR's text, a cut said (its input changed from 50 `x`s, which the redactor now takes for a
 token, to spaced text), the read limit said, no trace said.
+
+**After the second Opus review (22 Dec 2026).** Red here means against the branch after the first review's fixes, with only
+`showHeld` stubbed as the plain `held` flow:
+
+| What | Test | Red against that version |
+|---|---|---|
+| A channel that failed once (40 min ago) and is the stalest of 1,638 checked 7 h ago is in the next 400 slice | `ChannelCheckSurvivesRestartsTest` | "the stalest channel, which failed once 40 minutes ago, was not asked" (remembered failures were sorted after every other due channel) |
+| A pull to refresh that gets answers ends the wall, so the next unforced check is not held | same | "held again after a pull that got answers: HeldAfterServerErrors(since=…06:08:41Z, until=…06:38:41Z)" |
+| The paused line goes away by itself once the hold lifts (`showHeld`, virtual time) | same | "still shown after it lifted at 2026-12-22T06:38:41Z" |
+| A crash note covers a death up to 10 minutes after it, never one before it, and only for its pid | `ProcessExitsTest` | "five minutes later" (the old match was 60 s either side) |
+| The `[exits]` line runs Android's description through the redactor | same | "the token is in the [exits] line: …" (a bearer token in the description; the first red run used an `X-Totum-Token` input, and the bearer input was then seen red on its own against the unredacted line) |
+| A native crash's trace is never read, even when it looks like text | same | "only the ANR's trace is read expected:<[802]> but was:<[802, 801]>" |
+
+The 12-in-1,000 liveness test above still passes once the sort is dropped. `FileReportedCrashes.note` and `all` are now
+`@Synchronized`; two threads crashing at once is not tested.
 
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen, not

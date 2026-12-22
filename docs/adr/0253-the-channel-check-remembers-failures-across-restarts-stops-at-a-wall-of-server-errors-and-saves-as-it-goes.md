@@ -73,11 +73,22 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
   stops at a wall.
 - **Channels that always answer 5xx cannot make the wall permanent.** The review found that ten or more channels that never
   answer are never stamped as checked, so they sorted first (`checkedAt ?: Instant.MIN`) into every slice, met the wall again and
-  starved every healthy channel for good. Now a channel that failed before (remembered, section 1) sorts **after** every other due
-  channel, and its server errors do not count towards a wall (nor reset it); the done line says how many there were. The first
-  wall cannot be told apart from an outage and still happens once.
+  starved every healthy channel for good. Now a channel that failed before (remembered, section 1) has its server errors not
+  counted towards a wall (nor reset it); the done line says how many there were. The first wall cannot be told apart from an
+  outage and still happens once.
+- **A channel that failed before keeps its turn.** The first fix for the case above also sorted every remembered failure after
+  every other due channel. The second review showed that this starved them instead: an automatic slice takes 400, Dewi's stale
+  backlog is usually over 400 (`400 due … 183 left` on 22 Dec), so a channel that failed once would never be in an automatic
+  slice again until a pull to refresh or the 7-day expiry, and a morning like 22 Dec would have demoted about 100 channels. That
+  sort was dropped: the slice is the stalest first, as before, and not counting their server errors is what keeps the healthy
+  channels reached (the 12-in-1,000 case still passes without it).
+- **A success ends the wall.** Any channel that answers during a run that has not itself met a wall clears `serverErrorsAt` and
+  saves that, so after a pull to refresh that gets answers, the next unforced check is not held for the rest of the 30 minutes
+  and the paused line does not come back.
 - **The hold shows itself** (CLAUDE.md, "every async operation shows itself"): `ChannelLatestUploads.held` is set while a wall
-  holds the check (by the run that met it, or a run it held) and cleared when a run starts; All subscriptions shows
+  holds the check (by the run that met it, or a run it held) and cleared when a run starts. `ChannelLatestUploads.showHeld` is
+  what the page reads: the hold until its `until` time, then nothing, without waiting for another check (one
+  `channel check pause lifted at …` line when it goes). All subscriptions shows
   `⚠️ Channel check paused: YouTube's channel feeds kept answering with server errors at <time>, so channels are checked again
   after <time>. Pull to refresh to try now.` in place of the progress line. Not looked at on a screen (no emulator in this change).
 - **Why not the polite gate's back-off.** `PoliteGate.tooManyRequests` (30 s doubling to 10 min, a banner on every tab) holds every
@@ -109,6 +120,8 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
   not read.
 - With 12 channels that always answer 503 among 1,000 (the review's case), the runs at 0, +31, +62 and +93 minutes reach all
   988 healthy ones; before the fix they reached none.
+- With all 1,638 checked 7 hours ago, a channel that failed 40 minutes ago and is the stalest is in the next 400-channel slice;
+  under the dropped sort it was not, and nor was any other remembered failure while more than 400 were stale.
 - The table gets about 80 small writes in a 400-channel run instead of 8, each a Room upsert of about ten rows.
 
 ## Alternatives not taken
@@ -126,10 +139,12 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Tests
 
-`:core:data` `ChannelCheckSurvivesRestartsTest` (11; six seen red against the old code first: a restart retried the 30 failed
+`:core:data` `ChannelCheckSurvivesRestartsTest` (14; six seen red against the old code first: a restart retried the 30 failed
 channels; 400 of 400 asked through a wall of 503s; the run after a wall asked everything again; a forced run did not stop; 0 of 38
 checked channels saved before the death; no progress lines. Four more seen red against the first version, after the review: the
 memory port and the memory line ran on the caller's thread; 0 of 988 healthy channels reached past 12 always-503 ones; a failure
-and a wall stamped in the future held the check; the page was not told of the hold), `FileChannelCheckMemoryTest` (2), and the existing
+and a wall stamped in the future held the check; the page was not told of the hold. Three more seen red after the second review:
+the stalest channel, which failed once 40 minutes ago, was not in a 400 slice; a check after a pull that got answers was still
+held; the paused line was still there after the hold lifted), `FileChannelCheckMemoryTest` (2), and the existing
 `ChannelLatestUploadsTest`, `ChannelLatestUploadsSliceTest`, `ChannelLatestUploadsLaneTest` unchanged and green; `:app`
 `FreshenChannelsTest` (1 new: a held run is said in words).
