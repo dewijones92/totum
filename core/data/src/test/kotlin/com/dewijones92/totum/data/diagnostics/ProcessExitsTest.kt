@@ -317,6 +317,39 @@ class ProcessExitsTest {
     }
 
     @Test
+    fun `the exit report itself carries this read in its state block`() {
+        val exits = exits()
+        var stateInReport: Map<String, String> = emptyMap()
+
+        exits.handle(thisMorning, readTrace = { null }, report = {
+            stateInReport = exits.diagnostics()
+            "r.json"
+        })
+
+        val last = stateInReport[ProcessExits.KEY_LAST_READ].orEmpty()
+        assertTrue(last, "Android holds 4 record(s), 4 new" in last)
+        assertTrue(last, "being written now" in last)
+        val recent = stateInReport[ProcessExits.KEY_RECENT].orEmpty()
+        assertTrue(recent, recent.startsWith("2026-12-22T06:11:45Z the app was not responding (an ANR)"))
+        assertTrue(exits.diagnostics().getValue(ProcessExits.KEY_LAST_READ).contains("reported=4 in report r.json"))
+    }
+
+    @Test
+    fun `a report that was not written counts nothing as reported, in the state block and the first use`() {
+        FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
+        val exits = exits()
+
+        val read = exits.handle(thisMorning, readTrace = { null }, report = { null })
+
+        assertEquals(emptyList<ProcessExit>(), read.reported)
+        val last = exits.diagnostics().getValue(ProcessExits.KEY_LAST_READ)
+        assertTrue(last, "reported=0" in last && "4 to report NOT written" in last)
+        val proved = FirstUses.report().getValue("firstUses")
+        assertTrue(proved, "reported=0" in proved && "4 to report NOT written" in proved)
+        assertNull(marker.load())
+    }
+
+    @Test
     fun `the state block carries per-item detail of the recent ends, not only a count`() {
         val exits = exits()
         exits.handle(thisMorning, readTrace = { null }, report = { "r.json" })

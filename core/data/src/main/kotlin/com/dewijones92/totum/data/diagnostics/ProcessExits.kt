@@ -60,6 +60,7 @@ public data class ExitRead(
     val reported: List<ProcessExit>,
     val reportName: String?,
     val firstRead: Boolean,
+    val notWritten: List<ProcessExit> = emptyList(),
 )
 
 public class ProcessExits(
@@ -112,6 +113,9 @@ public class ProcessExits(
         )
         fresh.asReversed().forEach { Diag.log(TAG, line(it)) }
         val toReport = fresh.filter { handlingOf(it) == ExitHandling.REPORT }
+        if (toReport.isNotEmpty()) {
+            seen = diagnosticsOf(newestFirst, ExitRead(held.size, fresh, emptyList(), null, before == null), toReport)
+        }
         val reportName = if (toReport.isEmpty()) null else send(toReport, readTrace, report)
         val handled = toReport.isEmpty() || reportName != null
         if (handled && fresh.isNotEmpty()) remember(held)
@@ -121,18 +125,30 @@ public class ProcessExits(
                 "dewidebug the exit report could not be written; the marker is left so the next start tries again"
             )
         }
-        val read = ExitRead(held.size, fresh, toReport, reportName, before == null)
+        val read = ExitRead(
+            held.size,
+            fresh,
+            if (handled) toReport else emptyList(),
+            reportName,
+            before == null,
+            notWritten = if (handled) emptyList() else toReport,
+        )
         seen = diagnosticsOf(newestFirst, read)
         if (fresh.isNotEmpty()) {
             FirstUses.note(
                 FirstUses.Feature.PROCESS_EXIT_READ,
                 "held=${held.size} new=${fresh.size} firstRead=${before == null}",
-                "reported=${toReport.size} in ${reportName ?: "no report"}; newest: ${ExitReasons.words(
-                    fresh.first().reason
-                )}",
+                "${reportedWords(read)}; newest: ${ExitReasons.words(fresh.first().reason)}",
             )
         }
         return read
+    }
+
+    private fun reportedWords(read: ExitRead, writing: List<ProcessExit> = emptyList()): String = when {
+        writing.isNotEmpty() -> "reported=${writing.size} in the report being written now"
+        read.notWritten.isNotEmpty() ->
+            "reported=0 (${read.notWritten.size} to report NOT written; the next start tries again)"
+        else -> "reported=${read.reported.size}${read.reportName?.let { " in report $it" }.orEmpty()}"
     }
 
     private fun send(
@@ -191,10 +207,14 @@ public class ProcessExits(
             "it was ${ExitReasons.importanceWords(exit.importance)}; memory pss=${exit.pssKb / KB}MB " +
             "rss=${exit.rssKb / KB}MB; ${whyHandled(exit)}"
 
-    private fun diagnosticsOf(newestFirst: List<ProcessExit>, read: ExitRead): Map<String, String> = mapOf(
+    private fun diagnosticsOf(
+        newestFirst: List<ProcessExit>,
+        read: ExitRead,
+        writing: List<ProcessExit> = emptyList(),
+    ): Map<String, String> = mapOf(
         KEY_LAST_READ to "at ${instant(nowMs())}: Android holds ${read.held} record(s), ${read.fresh.size} new since " +
             "the last read${if (read.firstRead) " (the first read on this install)" else ""}; " +
-            "reported=${read.reported.size}${read.reportName?.let { " in report $it" }.orEmpty()}, " +
+            "${reportedWords(read, writing)}, " +
             "alreadyReported=${read.fresh.count { handlingOf(it) == ExitHandling.ALREADY_REPORTED }}, " +
             "loggedOnly=${read.fresh.count { handlingOf(it) == ExitHandling.LOG_ONLY }}",
         KEY_RECENT to newestFirst.take(RECENT_KEPT).joinToString(" | ") { exit ->
