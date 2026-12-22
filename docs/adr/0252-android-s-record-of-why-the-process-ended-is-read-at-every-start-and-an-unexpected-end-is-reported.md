@@ -60,6 +60,15 @@ deaths; it makes the next report able to.
 - The marker moves only after the report is written (or when nothing needed one). If the report cannot be written, the marker
   stays and the next start tries again; a process that dies between writing the report and saving the marker sends that report
   twice, which was preferred to losing it.
+- **An exit report never pushes out another report** (CodeRabbit's review of PR #85). The pending store keeps at most 50
+  reports and 40 MB, and an ordinary write drops the oldest to make room, with its receipt, before the home server has them.
+  An exit report is written by `DiagnosticsStore.writeWithoutDisplacing` instead: when 50 reports are already waiting, or this
+  one would take them past 40 MB (reports older than the 14-day cap not counted, as the next prune drops them anyway), it is
+  not written, the store says why in one `diagnostics` warning (`the exit report not written, so that no report still waiting is
+  dropped for it: …`), and the marker stays, so a later start tries again. It does not prune when it writes. If Android drops
+  those records before the phone drains, they are lost; that is the trade the review asked for (a crash or a person's report
+  outranks a record of an end). Once written, an exit report can still be dropped by a later ordinary write like any other,
+  said by the existing `dropped report … without sending it` line; its ends stay in every later report's `exits.recent`.
 
 ### One line per end, in words
 
@@ -95,8 +104,8 @@ miss and so report the crash twice.)
 
 ### One report per start, through the existing seam
 
-- All the unexpected ends found at one start go in **one** report, written by `CrashReporter.writeReport` (the one report writer,
-  now with an `about` block for the kind's own fields) as kind `exit`. So it carries everything a crash report does (the trail,
+- All the unexpected ends found at one start go in **one** report, built by `CrashReporter.buildReport` (the one report
+  builder, with an `about` block for the kind's own fields) as kind `exit`, and written as the section above says. So it carries everything a crash report does (the trail,
   the `[before restart]` lines, the state block, vitals, logcat, flight recorder) and goes through `DiagnosticsStore` and the
   uploader's drain like any other: `reportWritten("exit")` queues the background drain. There is no second report path.
 - Its `exception` is `process ended: <the newest end's reason in words>` and its `message` Android's description, so the sink's
@@ -118,7 +127,10 @@ miss and so report the crash twice.)
 ### The state block and first use
 
 - `exits.lastRead`: when it was read, how many records Android holds, how many were new, whether it was the first read on this
-  install, and how many were reported (with the report's file name), already reported and logged only.
+  install, and how many were reported (with the report's file name), already reported and logged only. While the exit report
+  is being built it already says this read (`reported=N in the report being written now`), so the report carries its own read
+  and `exits.recent` (before the review it said `not read yet in this process`). A report that was not written counts nothing
+  as reported, here and in the first use: `reported=0 (N to report NOT written; the next start tries again)`.
 - `exits.recent`: the newest eight records Android holds, each with its time, reason, importance, pss and rss, status, pid,
   description and handling, so every report can answer "why did it die last time?".
 - `FirstUses.Feature.PROCESS_EXIT_READ`: the first read on a phone that found a new record.
@@ -146,7 +158,7 @@ miss and so report the crash twice.)
 
 ## Tests
 
-`:core:data` `ProcessExitsTest` (24: the first read handles everything in one report, a later read only what is newer, nothing new
+`:core:data` `ProcessExitsTest` (26: the first read handles everything in one report, a later read only what is newer, nothing new
 sends nothing, two ends in one millisecond, an end stamped earlier after a clock jump, a reported Java crash, force stop and update
 not reported, a Java crash with no report from our handler sent, a swipe away logged only, the exact unexpected set, "other", low
 memory and the freezer by importance, the line in words with no enum names, traces for the newest three only, a failed write keeps
@@ -155,4 +167,7 @@ the marker, the state block's per-item detail, not reading says why, the first u
 read limit said, no trace said). Seen red against the first version: the clock jump, the unreported Java crash, the freezer, the
 swipe-away wording, the tombstone token and the text redaction. Seen red after the second review: a crash note five minutes
 before the death did not cover it; the `[exits]` line carried a bearer token from Android's description; a native crash's trace
-was read.
+was read. Seen red after CodeRabbit's review: the exit report's own state block said `not read yet in this process`; a report
+that was not written still counted all 4 as reported. `:app` `DiagnosticsStoreWriteTest` (3 new, red against a write that
+prunes: with 50 reports waiting, or 40 MB less 10 bytes, the exit report was written, `expected null`; with room it is written
+and nothing is dropped).

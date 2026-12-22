@@ -96,11 +96,12 @@ public class CrashReporter internal constructor(
 
     public fun reportExits(exits: ExitReport): File? =
         runCatching {
-            writeReport(kind = EXIT_KIND, error = null, note = exits.note) {
+            val report = buildReport(kind = EXIT_KIND, error = null, note = exits.note) {
                 put("exception", exits.headline)
                 put("message", exits.message)
                 put("exits", exits.toJson())
             }
+            DiagnosticsStore.writeWithoutDisplacing(DiagnosticsStore.dir(context), report.toString(), "the exit report")
         }.onFailure { Diag.warn("diagnostics", "could not write the exit report", it) }
             .getOrNull()?.also { tellWritten(EXIT_KIND) }
 
@@ -116,8 +117,16 @@ public class CrashReporter internal constructor(
         thread: String? = null,
         note: String? = null,
         screenshots: List<EncodedScreenshot> = emptyList(),
+    ): File = DiagnosticsStore.write(context, buildReport(kind, error, thread, note, screenshots))
+
+    private fun buildReport(
+        kind: String,
+        error: Throwable?,
+        thread: String? = null,
+        note: String? = null,
+        screenshots: List<EncodedScreenshot> = emptyList(),
         about: JSONObject.() -> Unit = {},
-    ): File {
+    ): JSONObject {
         val report = JSONObject().apply {
             put("kind", kind)
             put("reportedAt", Instant.now().toString())
@@ -171,7 +180,7 @@ public class CrashReporter internal constructor(
             put("flightRecorder", FlightRecorder.forReport(FlightRecorder.dirIn(context)))
             put("logcat", logcatTail())
         }
-        return DiagnosticsStore.write(context, report)
+        return report
     }
 
     private fun Throwable.stackTraceText(): String {

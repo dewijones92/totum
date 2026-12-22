@@ -730,7 +730,8 @@ in the same folder, which is atomic. A correctness fix, not a behaviour change: 
 If the rename fails the partial file is deleted, the log says `report <name> (N bytes) could not be moved into place …`, and
 `write` throws `IOException`, as a failed write already could. A `.partial` file more than an hour old was left by a process
 that died mid-write; `prune` deletes it and logs `half-written report <name> (N bytes) removed …`.
-Tests: `DiagnosticsStoreWriteTest` (JVM, 3).
+Tests: `DiagnosticsStoreWriteTest` (JVM, 6: these 3, and since ADR 252's review 3 for the exit report's write that never
+pushes out a waiting report).
 
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 
@@ -751,7 +752,9 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
   Android's description in words, the status (`signal N`, `exit code N`), the importance in words, pss and rss in MB, and the
   handling with its reason.
 - **Reported:** the unexpected ends (the table in ADR 252) go in ONE report of kind `exit` per start, through
-  `CrashReporter.reportExits` → the one `writeReport` → `DiagnosticsStore` → the uploader's drain. `exception` is `process
+  `CrashReporter.reportExits` → the one `buildReport` → `DiagnosticsStore.writeWithoutDisplacing` → the uploader's drain. It
+  never pushes out a report still waiting: with 50 waiting, or past 40 MB with it, it is not written, the `diagnostics` log
+  says why, and the marker stays so a later start tries again (CodeRabbit's review of PR #85). `exception` is `process
   ended: <reason in words>`, `message` Android's description, `note` lists every end, and `exits` holds each end's fields and,
   for the newest three, `trace`: an ANR's text, run through the report redactor (`reportRedactorFor`) and cut to 20,000
   characters, each cut said. A native crash's trace (its tombstone) is **never read**, by its reason, and any other binary trace
@@ -765,8 +768,9 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
   "remove task"), a package change and an update are logged only. No state dump follows an exit report: the state would be the
   new process's.
 - **State block:** `exits.lastRead` (when, how many held, new, first read, reported with the file name, already reported,
-  logged only) and `exits.recent` (the newest eight records with their per-item detail). First use:
-  `PROCESS_EXIT_READ`.
+  logged only) and `exits.recent` (the newest eight records with their per-item detail). The exit report carries its own read
+  (`reported=N in the report being written now`); one that was not written says `reported=0 (N to report NOT written; the next
+  start tries again)`, in the first use too. First use: `PROCESS_EXIT_READ`.
 - The report's `memory` field now comes from `memoryNow` (`diagnostics/MemoryNow.kt`), shared with the channel check's lines;
   it starts from `:core:data`'s `jvmHeapNow` and gains `nativeHeap`.
 

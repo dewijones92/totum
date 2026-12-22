@@ -1728,7 +1728,7 @@ JVM only; nothing here was run on a phone or the emulator. The channel-check tes
 | A success breaks the run of server errors (four 503s then a success, repeated, asks all 400) | same | passes on the old code: a guard that the stop is not over-eager |
 | Progress done before an interruption is kept: rows saved every 5 s, failures remembered | same | "only 0 of the 38 checked channels were saved before the process died" |
 | A long run logs a counted progress line every 30 s, with memory | same | "0 progress lines" |
-| The failures file round-trips and skips a garbage or missing line | `:core:data` `FileChannelCheckMemoryTest` (2) | new code |
+| The failures file round-trips and skips a garbage or missing line, counting the skipped lines in one warning | `:core:data` `FileChannelCheckMemoryTest` (3) | new code; the counted warning seen red (no warning) after CodeRabbit's review |
 | A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
 | Android's exit records: the first read handles every record in one report, later reads only newer ones, the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a reported Java crash not reported twice, force stop and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16 of 21) | new code; the low-memory rule is a policy change, not run red |
 | The reported-crashes file keeps the newest, skips a garbage line, matches by pid when the death comes at most 10 minutes after the note | `:core:data` `ProcessExitsTest` (1) | new code |
@@ -1770,6 +1770,20 @@ token, to spaced text), the read limit said, no trace said.
 
 The 12-in-1,000 liveness test above still passes once the sort is dropped. `FileReportedCrashes.note` and `all` are now
 `@Synchronized`; two threads crashing at once is not tested.
+
+**After CodeRabbit's review of PR #85 (22 Dec 2026).** Red here means against the branch at `7e138ce79`; the exit report's
+write was first added with the old behaviour (write, then prune) to see its tests fail:
+
+| What | Test | Red against that version |
+|---|---|---|
+| A pull that got answers ends the pause after a restart even when its note of that was never saved (the newest `checkedAt` after the wall voids it) | `ChannelCheckSurvivesRestartsTest` | "held after a restart although a pull a minute after the wall got answers: HeldAfterServerErrors(since=…06:08:41Z, …)" |
+| A forced pull that gets no answer during a pause puts the paused line back | same | "the pause still stands, so the page must still say so expected:<HeldAfterServerErrors(…)> but was:<null>" |
+| A failure more than 7 days old is forgotten in a long-lived process, so the channel's server errors count again | same | "asked before the wall, the eight-day-old failures counting expected:<10> but was:<20>" |
+| While one save is slow, no more requests than the concurrency (6) are out, so a wall still stops near ten | same (real threads, `runBlocking`) | "400 asked while one save was slow" |
+| Unreadable lines of the failures file are counted in one warning | `FileChannelCheckMemoryTest` | "[]" (no warning) |
+| The exit report's own state block carries this read and `exits.recent` | `ProcessExitsTest` | "not read yet in this process" |
+| A report that was not written counts nothing as reported, in the state block and the first use | same | "expected:<[]> but was:<[ProcessExit(… pid=104), …]>" |
+| An exit report is not written when 50 reports are waiting, or when it would take them past 40 MB, and says why; with room it is written and nothing is dropped | `:app` `DiagnosticsStoreWriteTest` (3) | "expected null, but was:<…/1765900000000-report.json>" (both caps) |
 
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen, not
