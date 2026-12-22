@@ -5,12 +5,15 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +42,9 @@ class ChannelCheckSurvivesRestartsTest {
     private fun uploads(
         clock: Clock = Clock.fixed(start, ZoneOffset.UTC),
         concurrency: Int = 6,
+        remembering: ChannelCheckMemory = memory,
+        saving: ChannelLatestStore = store,
+        batchSize: Int = 50,
         answer: suspend (String) -> FetchResult = { FetchResult.Success(realFeed) },
     ) = ChannelLatestUploads(
         fetcher = { url: HttpUrl ->
@@ -46,14 +52,115 @@ class ChannelCheckSurvivesRestartsTest {
             synchronized(asked) { asked += id }
             answer(id)
         },
-        store = store,
+        store = saving,
         clock = clock,
         concurrency = concurrency,
         maxAge = Duration.ofHours(6),
-        memory = memory,
+        batchSize = batchSize,
+        memory = remembering,
         memoryNow = { "heap 59MB of 256MB" },
         io = EmptyCoroutineContext,
     )
+
+    private val serverError: suspend (String) -> FetchResult = { FetchResult.Failure("HTTP 503", httpStatus = 503) }
+
+    private fun at(minutes: Long) = Clock.fixed(start.plus(Duration.ofMinutes(minutes)), ZoneOffset.UTC)
+
+    @Test
+    fun `a pull that got answers ends the pause after a restart even when its note of that was never saved`() =
+        runTest {
+            uploads(answer = serverError).refresh(channels, atMost = SLICE)
+            val unsaved = object : ChannelCheckMemory {
+                override fun load(): ChannelCheckNotes = memory.load()
+
+                override fun save(notes: ChannelCheckNotes): Unit = throw java.io.IOException("no space left")
+            }
+            uploads(clock = at(1), remembering = unsaved).refresh(channels.take(50), force = true)
+            asked.clear()
+
+            val next = uploads(clock = at(2)).refresh(channels, atMost = SLICE)
+
+            assertTrue(
+                "held after a restart although a pull a minute after the wall got answers: $next",
+                next is ChannelCheckSummary.Done
+            )
+        }
+
+    @Test
+    fun `a pull that gets no answer during a pause puts the paused line back`() = runTest {
+        uploads(answer = serverError).refresh(channels, atMost = SLICE)
+        val pulled = uploads(clock = at(1), answer = { FetchResult.Failure("connection reset") })
+
+        pulled.refresh(channels.take(5), force = true)
+
+        assertEquals(
+            "the pause still stands, so the page must still say so",
+            ChannelCheckSummary.HeldAfterServerErrors(start, start.plus(Duration.ofMinutes(30))),
+            pulled.held.value,
+        )
+    }
+
+    @Test
+    fun `a failure more than a week old no longer keeps a channel's server errors from counting`() = runTest {
+        val clock = MovableClock(start)
+        val once = (0 until 10).map(::id).toSet()
+        var later = false
+        val uploads = uploads(clock = clock, concurrency = 1) { id ->
+            when {
+                later -> FetchResult.Failure("HTTP 503", httpStatus = 503)
+                id in once -> FetchResult.Failure("connection reset")
+                else -> FetchResult.Success(realFeed)
+            }
+        }
+        uploads.refresh(channels.take(100))
+        later = true
+        clock.now = start.plus(Duration.ofDays(8))
+        asked.clear()
+
+        val summary = uploads.refresh(channels.take(100)) as ChannelCheckSummary.Done
+
+        assertTrue(summary.stoppedEarly.orEmpty(), summary.stoppedEarly != null)
+        assertEquals("asked before the wall, the eight-day-old failures counting", 10, asked.size)
+    }
+
+    @Test
+    fun `while one save is slow no more requests than the concurrency are out, so a wall still stops near ten`() =
+        runBlocking {
+            val saving = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val slow = object : ChannelLatestStore {
+                override fun observe() = store.observe()
+
+                override suspend fun checkedAt() = store.checkedAt()
+
+                override suspend fun put(checked: List<CheckedChannel>) {
+                    if (saving.complete(Unit)) release.await()
+                    store.put(checked)
+                }
+            }
+            val first = id(0)
+            val uploads = uploads(concurrency = CONCURRENCY, saving = slow, batchSize = 1) { asking ->
+                if (asking == first) {
+                    FetchResult.Success(realFeed)
+                } else {
+                    saving.await()
+                    FetchResult.Failure("HTTP 503", httpStatus = 503)
+                }
+            }
+
+            withTimeout(TIMEOUT_MS) {
+                val run = launch { uploads.refresh(channels.take(SLICE)) }
+                saving.await()
+                repeat(YIELDS) { yield() }
+                delay(SETTLE_MS)
+                val askedWhileSaving = synchronized(asked) { asked.size }
+                release.complete(Unit)
+                run.join()
+
+                assertTrue("$askedWhileSaving asked while one save was slow", askedWhileSaving <= CONCURRENCY)
+                assertTrue("${asked.size} asked in all", asked.size <= 1 + 10 + CONCURRENCY)
+            }
+        }
 
     @Test
     fun `the remembered failures and the memory line are never read or written on the caller's thread`() {
@@ -299,6 +406,14 @@ class ChannelCheckSurvivesRestartsTest {
         assertTrue(line, line.contains(" of $SLICE ") && line.contains("heap 59MB of 256MB"))
     }
 
+    private class MovableClock(var now: Instant) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId?): Clock = this
+
+        override fun instant(): Instant = now
+    }
+
     private class TickingClock(private var now: Instant, private val step: Duration) : Clock() {
         override fun getZone(): ZoneId = ZoneOffset.UTC
 
@@ -313,5 +428,9 @@ class ChannelCheckSurvivesRestartsTest {
         const val DONE_BEFORE_DEATH = 40
         const val PROGRESS_LOST_AT_MOST = 6
         const val CALLER_THREAD = "fake-main"
+        const val CONCURRENCY = 6
+        const val TIMEOUT_MS = 10_000L
+        const val YIELDS = 200
+        const val SETTLE_MS = 200L
     }
 }

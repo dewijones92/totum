@@ -44,11 +44,16 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
 
 - A new port, `ChannelCheckMemory` (`load`, `save` of `ChannelCheckNotes`: each failed channel's time and the time of the last wall
   of server errors), with `FileChannelCheckMemory` at `files/channel-check-failures.tsv` (`failed<TAB>id<TAB>epochMs`,
-  `server-errors<TAB>epochMs`, written with `writeTextReplacing`). An unreadable file or line is skipped and logged, never fatal.
+  `server-errors<TAB>epochMs`, written with `writeTextReplacing`). An unreadable file is logged and read as empty; unreadable
+  lines are skipped and counted in one warning (`N of M line(s) could not be read and were skipped; kept …`), never fatal.
+  (Until CodeRabbit's review of PR #85 this said lines were logged, but only a file that failed to read was; a bad line was
+  skipped silently.)
 - Beside the Room table, not in it: a failure time has nothing to do with a channel's newest upload, and a new column is a Room
   schema bump (the whole `:core:database` instrumented suite, and it blocks the baseline soak).
 - A failure is kept until the channel answers, or for **7 days** (`KEEP_FAILURES`); it **skips** the channel only within the retry
-  window (30 min, unchanged). The longer memory is what section 2's "failed before" needs.
+  window (30 min, unchanged). The longer memory is what section 2's "failed before" needs. The 7 days hold in a long-lived
+  process too: every run first forgets failures older than that or stamped after now, and logs how many (CodeRabbit's review:
+  before, only a restart or a save dropped them, so a channel's eight-day-old failure kept its server errors from counting).
 - Read once per process, at the first `refresh`, logged as `remembered from earlier runs (before any restart): N channel(s) that
   failed within PT168H and have not answered since (K of them within PT30M, so skipped; M older or stamped in the future
   forgotten), last wall of server errors: …`.
@@ -85,6 +90,19 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
 - **A success ends the wall.** Any channel that answers during a run that has not itself met a wall clears `serverErrorsAt` and
   saves that, so after a pull to refresh that gets answers, the next unforced check is not held for the rest of the 30 minutes
   and the paused line does not come back.
+- **The two stores cannot disagree about that** (CodeRabbit's review). The answer's row (Room) and the end of the wall (the
+  notes file) are two writes; if the notes write failed or the process died between them, a restart read the old wall back and
+  held the check although a channel had answered. Now the first run in a process takes the remembered wall as over when any
+  channel's row was asked after it (the newest `checkedAt` after the wall, and not after now), and logs that. For that to be
+  exact, a row's `checkedAt` is the time its feed was **asked**, taken under the run's lock before the request and only while the
+  run has not met a wall; the wall's time is taken under the same lock. So the requests still in flight when a run meets a
+  wall are stamped before it, and their late answers neither end the wall in that run nor after a restart.
+- **A pull that gets no answer leaves the paused line up.** A run hides the paused line while its progress shows; when it ends
+  (or is cancelled) with the pause still in force, because no channel answered and it met no new wall, the line comes back
+  until the pause's end (before, a forced pull with only dropped connections hid it for the rest of the pause).
+- **The wall is counted while the requests are held.** Each request is settled (counted, and a save made if one is due) before
+  its permit is let go, so while a save holds the run's lock no more than the concurrency (6) are out. Before, a slow save let
+  every remaining request start before the tenth server error was counted (400 of 400 in the test).
 - **The hold shows itself** (CLAUDE.md, "every async operation shows itself"): `ChannelLatestUploads.held` is set while a wall
   holds the check (by the run that met it, or a run it held) and cleared when a run starts. `ChannelLatestUploads.showHeld` is
   what the page reads: the hold until its `until` time, then nothing, without waiting for another check (one
@@ -143,12 +161,16 @@ heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's
 
 ## Tests
 
-`:core:data` `ChannelCheckSurvivesRestartsTest` (14; six seen red against the old code first: a restart retried the 30 failed
+`:core:data` `ChannelCheckSurvivesRestartsTest` (18; six seen red against the old code first: a restart retried the 30 failed
 channels; 400 of 400 asked through a wall of 503s; the run after a wall asked everything again; a forced run did not stop; 0 of 38
 checked channels saved before the death; no progress lines. Four more seen red against the first version, after the review: the
 memory port and the memory line ran on the caller's thread; 0 of 988 healthy channels reached past 12 always-503 ones; a failure
 and a wall stamped in the future held the check; the page was not told of the hold. Three more seen red after the second review:
 the stalest channel, which failed once 40 minutes ago, was not in a 400 slice; a check after a pull that got answers was still
-held; the paused line was still there after the hold lifted), `FileChannelCheckMemoryTest` (2), and the existing
+held; the paused line was still there after the hold lifted. Four more seen red after CodeRabbit's review: held after a restart
+although a pull a minute after the wall got answers whose note was not saved; the paused line `null` after a forced pull that got
+only dropped connections; 20 asked before the wall, where an eight-day-old failure should have counted, 10; 400 asked while one
+save was slow, where at most 6 should be out), `FileChannelCheckMemoryTest` (3; the counted warning for unreadable lines seen
+red, no warning), and the existing
 `ChannelLatestUploadsTest`, `ChannelLatestUploadsSliceTest`, `ChannelLatestUploadsLaneTest` unchanged and green; `:app`
 `FreshenChannelsTest` (1 new: a held run is said in words).

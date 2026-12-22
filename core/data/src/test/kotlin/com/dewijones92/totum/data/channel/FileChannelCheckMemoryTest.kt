@@ -1,6 +1,8 @@
 package com.dewijones92.totum.data.channel
 
+import com.dewijones92.totum.common.Breadcrumbs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -35,5 +37,17 @@ class FileChannelCheckMemoryTest {
             ChannelCheckNotes(failedAt = mapOf("UCb" to Instant.ofEpochMilli(5_000))),
             FileChannelCheckMemory(file).load(),
         )
+    }
+
+    @Test
+    fun `lines it cannot read are counted in one warning, not skipped silently`() {
+        val file = folder.root.resolve("channel-check.tsv")
+        file.writeText("garbage\nfailed\tUCa\tnot-a-number\nfailed\tUCb\t5000\nserver-errors\tsoon\n")
+        Breadcrumbs.clear()
+
+        FileChannelCheckMemory(file).load()
+
+        val warned = Breadcrumbs.snapshot().filter { it.tag == "subs" }.map { it.message }
+        assertTrue(warned.toString(), warned.any { "3 of 4 line(s)" in it && "skipped" in it })
     }
 }

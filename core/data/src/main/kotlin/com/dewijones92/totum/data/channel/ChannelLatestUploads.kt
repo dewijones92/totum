@@ -66,6 +66,7 @@ public sealed interface ChannelCheckSummary {
 
 public data class CheckAges(val neverChecked: Int, val oldest: Duration?)
 
+@Suppress("TooManyFunctions")
 public class ChannelLatestUploads(
     private val fetcher: HttpTextFetcher,
     private val store: ChannelLatestStore,
@@ -150,7 +151,7 @@ public class ChannelLatestUploads(
         val now = clock.instant()
         val kept = notes.failedAt.filterValues { within(it, now, KEEP_FAILURES) }
         failedAt.putAll(kept)
-        serverErrorsAt = notes.serverErrorsAt?.takeIf { within(it, now, FAILED_RETRY) }
+        serverErrorsAt = notes.serverErrorsAt?.takeIf { within(it, now, FAILED_RETRY) }?.let { wallEndedBy(it, now) }
         Diag.log(
             TAG,
             "dewidebug channel check: remembered from earlier runs (before any restart): " +
@@ -160,6 +161,21 @@ public class ChannelLatestUploads(
                 "last wall of server errors: ${notes.serverErrorsAt ?: "none"}" +
                 if (notes.serverErrorsAt != null && serverErrorsAt == null) " (over, or stamped in the future)" else "",
         )
+    }
+
+    private suspend fun wallEndedBy(wall: Instant, now: Instant): Instant? {
+        val newest = runCatching { store.checkedAt().values.filterNot { it.isAfter(now) }.maxOrNull() }.getOrElse {
+            Diag.warn(TAG, "dewidebug channel check: could not read when channels were last checked", it)
+            null
+        }
+        if (newest == null || !newest.isAfter(wall)) return wall
+        Diag.log(
+            TAG,
+            "dewidebug channel check: the remembered wall of server errors at $wall is over, because a channel " +
+                "answered a check asked at $newest, after it (that answer's end of the wall was not saved before " +
+                "the restart)",
+        )
+        return null
     }
 
     private fun heldAfterServerErrors(force: Boolean): ChannelCheckSummary.HeldAfterServerErrors? {
@@ -188,6 +204,7 @@ public class ChannelLatestUploads(
     private suspend fun check(ids: List<String>, force: Boolean, atMost: Int): ChannelCheckSummary.Done {
         _held.value = null
         val now = clock.instant()
+        forgetOldFailures(now)
         val checkedAt = if (force) emptyMap() else store.checkedAt()
         val stale = staleOf(ids, checkedAt, now)
         val ready = if (force) {
@@ -214,19 +231,47 @@ public class ChannelLatestUploads(
             coroutineScope {
                 due.map { id ->
                     async {
-                        val outcome = gate.withPermit {
-                            if (run.stoppedEarly != null) Outcome.NotAsked else fetch(id, run.bytes, known[id])
+                        gate.withPermit {
+                            val askedAt = run.lock.withLock { clock.instant().takeIf { run.stoppedEarly == null } }
+                            val outcome = askedAt?.let { fetch(id, run.bytes, known[id], it) } ?: Outcome.NotAsked
+                            run.lock.withLock { settle(run, id, outcome) }
+                            _progress.value = ChannelCheckProgress(run.done.incrementAndGet(), due.size)
+                            outcome
                         }
-                        run.lock.withLock { settle(run, id, outcome) }
-                        _progress.value = ChannelCheckProgress(run.done.incrementAndGet(), due.size)
-                        outcome
                     }
                 }.awaitAll()
             }
         } finally {
-            withContext(NonCancellable) { run.lock.withLock { flush(run) } }
+            withContext(NonCancellable) {
+                run.lock.withLock { flush(run) }
+                showHoldStillInForce()
+            }
         }
         return summarise(run, results, ids.size - stale.size, stale.size - ready.size, ready.size - due.size)
+    }
+
+    private fun forgetOldFailures(now: Instant) {
+        val old = failedAt.filterValues { !within(it, now, KEEP_FAILURES) }
+        if (old.isEmpty()) return
+        old.forEach { (id, at) -> failedAt.remove(id, at) }
+        Diag.log(
+            TAG,
+            "dewidebug channel check: forgot ${old.size} failure(s) older than $KEEP_FAILURES or stamped after now " +
+                "($now); those channels' server errors count towards a wall again",
+        )
+    }
+
+    private fun showHoldStillInForce() {
+        if (_held.value != null) return
+        val since = serverErrorsAt ?: return
+        if (!within(since, clock.instant(), FAILED_RETRY)) return
+        val hold = ChannelCheckSummary.HeldAfterServerErrors(since, since.plus(FAILED_RETRY))
+        _held.value = hold
+        Diag.log(
+            TAG,
+            "dewidebug channel check over with the pause after server errors at $since still in force (no answer " +
+                "ended it): the paused line is shown again until ${hold.until}",
+        )
     }
 
     private suspend fun settle(run: Run, id: String, outcome: Outcome) {
@@ -337,7 +382,7 @@ public class ChannelLatestUploads(
         }
     }
 
-    private suspend fun fetch(channelId: String, bytes: AtomicLong, known: MediaItem?): Outcome =
+    private suspend fun fetch(channelId: String, bytes: AtomicLong, known: MediaItem?, askedAt: Instant): Outcome =
         when (val fetched = fetcher.fetch(ChannelFeedParser.feedUrlFor(channelId))) {
             is FetchResult.Failure -> Outcome.Failed(fetched.detail, fetched.httpStatus)
             is FetchResult.Success -> {
@@ -350,7 +395,7 @@ public class ChannelLatestUploads(
                     if (newest == null && known != null) {
                         Diag.log(TAG, "$channelId: its feed listed no uploads; keeping the known \"${known.title}\"")
                     }
-                    Outcome.Checked(CheckedChannel(channelId, newest ?: known, clock.instant()))
+                    Outcome.Checked(CheckedChannel(channelId, newest ?: known, askedAt))
                 }
             }
         }

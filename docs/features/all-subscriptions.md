@@ -101,7 +101,11 @@ channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times
   many server errors came from channels that failed before.
 
 Whether the check had anything to do with the deaths is not known; ADR 252's exit record is what will say. Tests:
-`ChannelCheckSurvivesRestartsTest` (11, ten seen red first), `FileChannelCheckMemoryTest` (2).
+`ChannelCheckSurvivesRestartsTest` (18; which were seen red first, and against what, is in ADR 253),
+`FileChannelCheckMemoryTest` (3). (This said 11 until CodeRabbit's review of PR #85; it was 14 by then.) Since that review a
+row's checked time is when its feed was asked, a remembered pause is over after a restart once any channel answered after it, a
+forced pull that gets no answer leaves the paused line up, failures over 7 days old are forgotten in a long-lived process too,
+and no more than six requests are out while a save is slow.
 
 The counts in the section above are stale and were not re-measured: since ADR 51 and ADR 238 the check runs through the one
 polite gate on the background lane (4 in flight, half the slots for background work), not 6 at a time.

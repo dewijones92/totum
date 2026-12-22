@@ -44,13 +44,24 @@ public class FileChannelCheckMemory(private val file: File) : ChannelCheckMemory
     private fun parse(lines: List<String>): ChannelCheckNotes {
         var wall: Instant? = null
         val failed = mutableMapOf<String, Instant>()
-        lines.map { it.split('\t') }.forEach { parts ->
-            when {
+        val records = lines.filter { it.isNotBlank() }
+        val skipped = records.map { it.split('\t') }.count { parts ->
+            val read = when {
                 parts.size == WALL_FIELDS && parts[0] == WALL ->
-                    wall = parts[1].toLongOrNull()?.let(Instant::ofEpochMilli)
+                    parts[1].toLongOrNull()?.let(Instant::ofEpochMilli)?.also { wall = it }
                 parts.size == FAILED_FIELDS && parts[0] == FAILED ->
-                    parts[2].toLongOrNull()?.let { failed[parts[1]] = Instant.ofEpochMilli(it) }
+                    parts[2].toLongOrNull()?.let(Instant::ofEpochMilli)?.also { failed[parts[1]] = it }
+                else -> null
             }
+            read == null
+        }
+        if (skipped > 0) {
+            Diag.warn(
+                TAG,
+                "dewidebug the channel check's remembered failures: $skipped of ${records.size} line(s) could not " +
+                    "be read and were skipped; kept ${failed.size} failure(s) and " +
+                    (wall?.let { "the wall at $it" } ?: "no wall"),
+            )
         }
         return ChannelCheckNotes(failed, wall)
     }
