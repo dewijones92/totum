@@ -77,6 +77,31 @@ class FreshenChannelsTest {
     }
 
     @Test
+    fun `a run held after a wall of server errors says so and when it may try again`() = runTest {
+        val lines = mutableListOf<String>()
+        val since = Instant.parse("2026-12-22T06:09:00Z")
+
+        saying(lines) {
+            freshenChannels(
+                ids = listOf("UCa"),
+                why = "app opened",
+                staleCount = { 1 },
+                refresh = { _, _ ->
+                    ChannelCheckSummary.HeldAfterServerErrors(
+                        since,
+                        since.plus(Duration.ofMinutes(30))
+                    )
+                },
+                checkAges = { CheckAges(0, Duration.ofHours(7)) },
+            )
+        }
+
+        val said = lines.single { "channel freshen" in it }
+        assertTrue(said, "not run: the channel feeds answered a wall of server errors at 2026-12-22T06:09:00Z" in said)
+        assertTrue(said, "nothing is asked before 2026-12-22T06:39:00Z" in said)
+    }
+
+    @Test
     fun `with no subscribed channels known nothing was refreshed and nothing is proved`() = runTest {
         FirstUses.configure(realPhone = true, notAPhoneBecause = "", memory = FirstUses.InMemory())
 

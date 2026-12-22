@@ -1,16 +1,16 @@
 package com.dewijones92.totum.diagnostics
 
-import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.Environment
 import android.os.StatFs
-import androidx.core.content.getSystemService
 import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
+import com.dewijones92.totum.data.diagnostics.ExitReasons
+import com.dewijones92.totum.data.diagnostics.ExitReport
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -87,6 +87,16 @@ public class CrashReporter internal constructor(
             .onFailure { Diag.warn("diagnostics", "a $kind report was written but could not be queued to send", it) }
     }
 
+    public fun reportExits(exits: ExitReport): File? =
+        runCatching {
+            writeReport(kind = EXIT_KIND, error = null, note = exits.note) {
+                put("exception", exits.headline)
+                put("message", exits.message)
+                put("exits", exits.toJson())
+            }
+        }.onFailure { Diag.warn("diagnostics", "could not write the exit report", it) }
+            .getOrNull()?.also { tellWritten(EXIT_KIND) }
+
     /** Writes a report with no error at all — "something felt wrong", from Settings. */
     public fun reportDiagnostics(note: String? = null, screenshots: List<EncodedScreenshot> = emptyList()): File? =
         runCatching {
@@ -99,6 +109,7 @@ public class CrashReporter internal constructor(
         thread: String? = null,
         note: String? = null,
         screenshots: List<EncodedScreenshot> = emptyList(),
+        about: JSONObject.() -> Unit = {},
     ): File {
         val report = JSONObject().apply {
             put("kind", kind)
@@ -121,11 +132,12 @@ public class CrashReporter internal constructor(
                     put("causeMessage", cause.message ?: "")
                 }
             }
+            about()
 
             put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             put("abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
-            put("memory", memoryInfo())
+            put("memory", memoryNow(context))
             // Broken out as numbers as well as prose, because "was it near the ceiling?" is the
             // first question of any OOM and the prose form cannot be compared across reports.
             Runtime.getRuntime().let { runtime ->
@@ -222,15 +234,6 @@ public class CrashReporter internal constructor(
         maxChars = MAX_LOGCAT_CHARS,
     )
 
-    private fun memoryInfo(): String {
-        val info = ActivityManager.MemoryInfo()
-        context.getSystemService<ActivityManager>()?.getMemoryInfo(info)
-        val runtime = Runtime.getRuntime()
-        val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / MB
-        return "heapUsed=${usedMb}MB heapMax=${runtime.maxMemory() / MB}MB " +
-            "systemAvail=${info.availMem / MB}MB lowMemory=${info.lowMemory}"
-    }
-
     private fun freeStorageMb(): Long = runCatching {
         StatFs(Environment.getDataDirectory().path).availableBytes / MB
     }.getOrDefault(-1)
@@ -238,6 +241,7 @@ public class CrashReporter internal constructor(
     private companion object {
         const val MB = 1024L * 1024L
         const val KB = 1024L
+        const val EXIT_KIND = "exit"
 
         /**
          * Enough headroom for one report: the JSON, a stack trace, the event trail and a trimmed
@@ -266,6 +270,28 @@ private fun List<EncodedScreenshot>.toJson(): JSONArray = JSONArray().also { arr
                 .put("height", shot.height)
                 .put("bytes", shot.jpegBytes)
                 .put("base64", shot.base64),
+        )
+    }
+}
+
+private fun ExitReport.toJson(): JSONArray = JSONArray().also { array ->
+    exits.forEach { reported ->
+        val exit = reported.exit
+        array.put(
+            JSONObject()
+                .put("endedAt", Instant.ofEpochMilli(exit.timestampMs).toString())
+                .put("reason", ExitReasons.words(exit.reason))
+                .put("reasonCode", exit.reason)
+                .put("description", exit.description ?: "")
+                .put("status", ExitReasons.statusWords(exit))
+                .put("importance", ExitReasons.importanceWords(exit.importance))
+                .put("importanceCode", exit.importance)
+                .put("pssKb", exit.pssKb)
+                .put("rssKb", exit.rssKb)
+                .put("process", exit.processName)
+                .put("pid", exit.pid)
+                .put("handling", reported.why)
+                .put("trace", reported.trace),
         )
     }
 }
