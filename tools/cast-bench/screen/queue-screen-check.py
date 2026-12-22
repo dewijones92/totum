@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Drives the REAL bundled screen.html in a headless Chromium against phone-screen-standin.py in "queue" mode
+(ADR 254): the queue panel, the play controls, the seek bar while the phone plays, and a row tap. Prints one line per
+check and exits 1 if any fails.
+
+  queue-screen-check.py <base url> <plain base url> <shots dir>
+
+<base url> is a stand-in in queue mode (with or without a relay session prefix); <plain base url> is one that offers no
+queue (as the Pi's page does), where the panel and the controls must stay hidden.
+"""
+import sys
+import time
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import sync_playwright
+
+base, plain, shots = sys.argv[1], sys.argv[2], sys.argv[3]
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + (f" ({detail})" if detail else ""), flush=True)
+    if not ok:
+        failures.append(name)
+
+
+def last_do(calls):
+    asked = [parse_qs(urlparse(c).query) for c in calls if urlparse(c).path.endswith("/screen/do")]
+    return {k: v[0] for k, v in asked[-1].items()} if asked else {}
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    calls = []
+    page.on("request", lambda r: calls.append(r.url))
+    page.on("pageerror", lambda e: check("the page runs without a script error", False, str(e)))
+    page.goto(base + "/screen#key=standin")
+    page.wait_for_function("document.querySelectorAll('#rows li').length > 0", timeout=20000)
+
+    check("the queue panel shows beside the page", page.evaluate("document.body.classList.contains('queue')"))
+    title = page.text_content("#qtitle")
+    check("its header counts the whole queue", "6,869" in title, title)
+    rows = page.eval_on_selector_all("#rows li", "els => els.length")
+    check("it shows one page of rows, not the whole queue", rows == 40, f"{rows} rows")
+    current = page.text_content("#rows li.current .title")
+    check("the row that plays is marked", current.startswith("▶️ 4001. Row 4001"), current)
+    in_view = page.evaluate(
+        "(() => { const b = document.getElementById('rows').getBoundingClientRect(),"
+        " r = document.querySelector('#rows li.current')"
+        ".getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; })()")
+    check("the row that plays is scrolled into view", in_view)
+    check("earlier rows can be loaded", page.is_visible("#earlier"))
+    page.wait_for_timeout(1200)
+    check("the play controls show", page.is_visible("#keys"))
+    check("the seek bar shows what the phone plays", page.is_visible("#bar") and page.text_content("#clock") != "0:00 / 0:00",
+          page.text_content("#clock"))
+    page.screenshot(path=f"{shots}/queue-pc.png")
+
+    page.click("#later")
+    page.wait_for_function("document.querySelectorAll('#rows li').length === 80", timeout=5000)
+    check("later rows are added below", True)
+    page.click("#earlier")
+    page.wait_for_function("document.querySelectorAll('#rows li').length === 120", timeout=5000)
+    first = page.text_content("#rows li:first-child .title")
+    check("earlier rows are added above", first.startswith("3956."), first)
+
+    page.click("#keys button[data-action=next]")
+    page.wait_for_timeout(300)
+    check("⏭️ asks the phone for the next item", last_do(calls).get("action") == "next", str(last_do(calls)))
+    page.wait_for_function("document.querySelector('#rows li.current .title').textContent.startsWith('▶️ 4002.')",
+                           timeout=5000)
+    check("the panel follows the phone to the next row", True)
+    for action in ("previous", "back", "playpause", "forward"):
+        page.click(f"#keys button[data-action={action}]")
+        page.wait_for_timeout(200)
+        check(f"the {action} key asks the phone", last_do(calls).get("action") == action, str(last_do(calls)))
+
+    page.evaluate("(() => { const s = document.getElementById('seek'); s.value = 120000;"
+                  " s.dispatchEvent(new Event('change')); })()")
+    page.wait_for_timeout(300)
+    asked = last_do(calls)
+    check("the seek bar asks the phone to seek what it plays",
+          asked.get("action") == "seek" and asked.get("pos") == "120000" and asked.get("here") == "0", str(asked))
+
+    page.click("#rows li:has-text('4011. Row 4011')")
+    page.wait_for_timeout(300)
+    asked = last_do(calls)
+    check("a row tap names its position and item", asked.get("action") == "row" and asked.get("row") == "4010"
+          and asked.get("item") == "item4010", str(asked))
+    page.wait_for_function("document.querySelector('#rows li.current .title').textContent.startsWith('▶️ 4011.')",
+                           timeout=5000)
+    check("the tapped row becomes the one that plays", True)
+
+    page.click("#rows li:has-text('4006. Row 4006')")
+    page.wait_for_timeout(600)
+    status = page.text_content("#status")
+    check("a row that left the queue says so", "no longer in the queue" in status, status)
+
+    api_calls = [c for c in calls if "/screen/" in urlparse(c).path]
+    unkeyed = [urlparse(c).path for c in api_calls if parse_qs(urlparse(c).query).get("key") != ["standin"]]
+    check("every call to the phone carries the key", api_calls and not unkeyed,
+          f"{len(api_calls)} calls, unkeyed: {sorted(set(unkeyed))}")
+
+    page.click("#qhide")
+    check("the panel can be hidden", not page.evaluate("document.body.classList.contains('queue')")
+          and page.is_visible("#qshow"))
+    page.click("#qshow")
+    check("and shown again", page.evaluate("document.body.classList.contains('queue')"))
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(300)
+    wide = page.evaluate("document.scrollingElement.scrollWidth")
+    check("at phone width nothing scrolls sideways", wide <= 390, f"scrollWidth {wide}")
+    check("at phone width the queue sits below", page.is_visible("#rows li.current"))
+    page.screenshot(path=f"{shots}/queue-narrow.png")
+
+    other = browser.new_page(viewport={"width": 1366, "height": 768})
+    other.goto(plain + "/screen#key=standin")
+    other.wait_for_function("document.getElementById('who').textContent.includes('Connected')", timeout=20000)
+    other.wait_for_timeout(1200)
+    check("a host offering no queue shows no panel", not other.evaluate("document.body.classList.contains('queue')")
+          and not other.is_visible("#qshow"))
+    check("a host offering no controls shows no keys", not other.is_visible("#keys"))
+    browser.close()
+
+sys.exit(1 if failures else 0)

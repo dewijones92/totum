@@ -2,13 +2,17 @@
 """Stands in for the phone's PC-screen page server (ScreenLink) so the REAL bundled screen.html can be driven by a
 browser against the REAL home-server gate, with no phone. ADR 182 (amended): a PC screen takes the public cast link.
 
-  phone-screen-standin.py <screen.html> <port> <stream-url> [direct|phone] [<16 hex relay session>]
+  phone-screen-standin.py <screen.html> <port> <stream-url> [direct|phone|queue] [<16 hex relay session>]
 
 With a relay session it serves only under /c/<session>, as the phone's ScreenLink does behind the home server's relay
 (ADR 221); without one, at the bare /screen paths.
 It serves the page at /screen, answers hello/poll/state the way ScreenLink does, and, once the page has said hello,
 sends ONE load command for <stream-url>. "direct" marks the command as the phone now does for a public link ("direct":
 true); "phone" sends it the old way, which the page rewrites onto its own origin (a 404 here: that is the red case).
+"queue" sends no load: it plays the phone's side of ADR 254 instead, a queue of 6,869 rows (Dewi's size) paged by
+/screen/queue in ScreenLink's JSON shape, play controls and row taps through /screen/do that move its cursor and bump
+the queue's version, and a phone position in every state reply. Row #4006's item has "left the queue", so a tap on
+it is refused with 404 as the phone refuses one.
 Everything the page asks for is printed, with keys and links shortened.
 """
 import json
@@ -28,6 +32,49 @@ lock = threading.Lock()
 commands = []
 state = {"hello": False, "reports": []}
 seen = set()
+QUEUE_SIZE = 6869
+GONE = 4005
+queue = {"version": 1, "current": 4000, "pos": 61000, "playing": True, "at": time.time()}
+
+
+def queue_row(at):
+    return {"key": f"item{at}", "pos": at, "title": f"Row {at + 1}: a title long enough to wrap onto a second line here",
+            "facts": [f"📺 Channel {at % 7}", "👁️ 12K views · 📅 3 days ago"], "length": "12:34",
+            "thumb": None, "played": "played" if at < queue["current"] else "unplayed", "current": at == queue["current"]}
+
+
+def queue_page(query):
+    count = max(1, min(100, int(query.get("count", "40"))))
+    start = int(query["from"]) if "from" in query else max(0, queue["current"] - 5)
+    start = min(start, QUEUE_SIZE)
+    rows = [queue_row(at) for at in range(start, min(QUEUE_SIZE, start + count))]
+    return {"version": queue["version"], "total": QUEUE_SIZE, "current": queue["current"], "from": start, "rows": rows}
+
+
+def now_playing():
+    moved = (time.time() - queue["at"]) * 1000 if queue["playing"] else 0
+    return {"title": f"Row {queue['current'] + 1}", "by": "Channel", "playing": queue["playing"], "here": False,
+            "pos": int(queue["pos"] + moved), "dur": 754000}
+
+
+def queue_command(query):
+    action = query.get("action")
+    with lock:
+        if action == "row":
+            at = int(query.get("row", "-1"))
+            if at == GONE or query.get("item") != f"item{at}":
+                return 404, {"error": "⚠️ that item is no longer in the queue"}
+            queue.update(current=at, pos=0, at=time.time(), version=queue["version"] + 1)
+        elif action in ("next", "previous"):
+            queue.update(current=queue["current"] + (1 if action == "next" else -1), pos=0, at=time.time(),
+                         version=queue["version"] + 1)
+        elif action == "playpause":
+            queue.update(pos=now_playing()["pos"], playing=not queue["playing"], at=time.time())
+        elif action == "seek":
+            queue.update(pos=int(query.get("pos", "0")), at=time.time())
+        elif action not in ("back", "forward"):
+            return 400, {"error": f"⚠️ no such action: {action}"}
+    return 200, {"asked": True}
 
 
 def shown(text):
@@ -65,6 +112,22 @@ class Handler(BaseHTTPRequestHandler):
                 say(f"first {path} came through the relay session path, query keys {sorted(query)}")
         if path == "/screen":
             return self.reply(200, page, "text/html; charset=utf-8")
+        if mode == "queue" and path == "/screen/hello":
+            say(f"hello from {query.get('name')}; offering the queue and play controls")
+            return self.reply(200, {"id": "pc-test", "after": 0, "host": "phone", "now": now_playing(),
+                                    "can": {"queue": True, "control": True}})
+        if mode == "queue" and path == "/screen/queue":
+            rows = queue_page(query)
+            say(f"queue rows asked from={query.get('from', 'around')} count={query.get('count')}: "
+                f"sent #{rows['from']}..#{rows['from'] + len(rows['rows']) - 1} version={rows['version']}")
+            return self.reply(200, rows)
+        if mode == "queue" and path == "/screen/do":
+            status, body = queue_command(query)
+            say(f"do action={query.get('action')} row={query.get('row')} item={query.get('item')} "
+                f"pos={query.get('pos')} here={query.get('here')} -> {status}")
+            return self.reply(status, body)
+        if mode == "queue" and path == "/screen/state":
+            return self.reply(200, {"now": now_playing(), "queue": queue["version"]})
         if path == "/screen/hello":
             with lock:
                 first = not state["hello"]
