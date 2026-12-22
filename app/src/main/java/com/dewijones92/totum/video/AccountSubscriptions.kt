@@ -339,19 +339,21 @@ class AccountSubscriptions(
     ): List<MediaSource.VideoChannel> {
         var published = fetched
         for ((id, completed) in completedEdits) {
-            if (completed.completion <= completionsAtStart || completed.session != sessionAtStart) continue
             val present = published.any { it.id == id }
-            if (present == completed.subscribed) continue
-            published = if (completed.subscribed) {
-                published + completed.entry
-            } else {
-                published.filterNot { it.id == id }
+            val completedDuringFetch = completed.completion > completionsAtStart &&
+                completed.session == sessionAtStart
+            if (completedDuringFetch && present != completed.subscribed) {
+                published = if (completed.subscribed) {
+                    published + completed.entry
+                } else {
+                    published.filterNot { it.id == id }
+                }
+                Diag.log(
+                    "subs",
+                    "a load published the membership from before a write that completed while " +
+                        "it was fetching — the write's membership stands",
+                )
             }
-            Diag.log(
-                "subs",
-                "a load published the membership from before a write that completed while " +
-                    "it was fetching — the write's membership stands",
-            )
         }
         completedEdits.values.removeAll { it.completion <= completionsAtStart }
         return published
@@ -474,30 +476,28 @@ class AccountSubscriptions(
         if (!closeBatch(source, batch)) return
         val target: Boolean
         val entry: MediaSource.VideoChannel?
-        when {
-            batch.newestSuccessEdit > 0L -> {
-                target = batch.newestSuccessSubscribed
-                entry = batch.newestSuccessEntry
-            }
-            publishedMeanwhile -> {
-                Diag.log(
-                    "subs",
-                    "failed edits were not reverted: a load published while they were in " +
-                        "flight, and its list is the fresher truth",
-                )
-                return
-            }
-            else -> {
-                target = batch.baseline != null
-                entry = batch.baseline
-            }
+        if (batch.newestSuccessEdit > 0L) {
+            target = batch.newestSuccessSubscribed
+            entry = batch.newestSuccessEntry
+        } else if (publishedMeanwhile) {
+            Diag.log(
+                "subs",
+                "failed edits were not reverted: a load published while they were in " +
+                    "flight, and its list is the fresher truth",
+            )
+            return
+        } else {
+            target = batch.baseline != null
+            entry = batch.baseline
         }
         _channels.update { list ->
             val present = list.any { it.id == source.id }
-            when {
-                present == target -> list
-                target -> list.filterNot { it.id == source.id } + (entry ?: source)
-                else -> list.filterNot { it.id == source.id }
+            if (present == target) {
+                list
+            } else if (target) {
+                list.filterNot { it.id == source.id } + (entry ?: source)
+            } else {
+                list.filterNot { it.id == source.id }
             }
         }
         Diag.log(
