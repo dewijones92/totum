@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.channel.ChannelCheckProgress
+import com.dewijones92.totum.data.channel.ChannelCheckSummary
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
@@ -53,6 +54,7 @@ import com.dewijones92.totum.ui.common.LocalOpenSource
 import com.dewijones92.totum.ui.common.SelectableList
 import com.dewijones92.totum.ui.common.SelectionCheckbox
 import com.dewijones92.totum.ui.common.SourceArtwork
+import com.dewijones92.totum.ui.common.clockTime
 import com.dewijones92.totum.ui.common.isSelecting
 import com.dewijones92.totum.ui.common.mediaDateText
 import com.dewijones92.totum.ui.common.orSelected
@@ -68,6 +70,7 @@ fun AllSubscriptionsScreen(container: AppContainer, onBack: () -> Unit, modifier
     val viewModel: AllSubscriptionsViewModel = viewModel(factory = AllSubscriptionsViewModel.factory(container))
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
+    val held by viewModel.held.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.checkChannels() }
     val beginShuffle =
         rememberShuffleStarter(container.shuffleAll, container.applicationScope, container.placementChooser)
@@ -76,6 +79,7 @@ fun AllSubscriptionsScreen(container: AppContainer, onBack: () -> Unit, modifier
         onBack = onBack,
         modifier = modifier,
         checking = checking,
+        held = held,
         onRefresh = viewModel::refresh,
         onUnsubscribe = viewModel::unsubscribe,
         onShuffle = { picked -> beginShuffle(shuffleTargetOf(picked)) },
@@ -89,6 +93,7 @@ internal fun AllSubscriptionsContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     checking: ChannelCheckProgress? = null,
+    held: ChannelCheckSummary.HeldAfterServerErrors? = null,
     onRefresh: () -> Unit = {},
     onUnsubscribe: (List<MediaSource>) -> Unit = {},
     onShuffle: ((List<MediaSource>) -> Unit)? = null,
@@ -102,6 +107,7 @@ internal fun AllSubscriptionsContent(
                 FilterToggle(listFilter, sources?.size ?: 0)
             }
             checking?.let { CheckingChannels(it) }
+            if (checking == null) held?.let { HeldChannelCheck(it) }
             PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 if (sources.isNullOrEmpty()) {
                     SubscriptionsBody(sources, onOpen)
@@ -148,6 +154,20 @@ private fun CheckingChannels(progress: ChannelCheckProgress) {
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
     }
+}
+
+@Composable
+private fun HeldChannelCheck(held: ChannelCheckSummary.HeldAfterServerErrors) {
+    Text(
+        stringResource(
+            R.string.all_subscriptions_held,
+            clockTime(held.since.toEpochMilli()),
+            clockTime(held.until.toEpochMilli()),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable

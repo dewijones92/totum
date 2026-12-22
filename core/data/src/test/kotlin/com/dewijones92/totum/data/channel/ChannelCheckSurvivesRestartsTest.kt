@@ -4,10 +4,14 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Clock
@@ -15,6 +19,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.Executors
+import kotlin.coroutines.EmptyCoroutineContext
 
 class ChannelCheckSurvivesRestartsTest {
 
@@ -44,7 +50,86 @@ class ChannelCheckSurvivesRestartsTest {
         maxAge = Duration.ofHours(6),
         memory = memory,
         memoryNow = { "heap 59MB of 256MB" },
+        io = EmptyCoroutineContext,
     )
+
+    @Test
+    fun `the remembered failures and the memory line are never read or written on the caller's thread`() {
+        val threads = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        val noteThread = { threads += Thread.currentThread().name }
+        val recording = object : ChannelCheckMemory {
+            override fun load(): ChannelCheckNotes = ChannelCheckNotes().also { noteThread() }
+
+            override fun save(notes: ChannelCheckNotes) {
+                noteThread()
+            }
+        }
+        val main = Executors.newSingleThreadExecutor { Thread(it, CALLER_THREAD) }.asCoroutineDispatcher()
+        main.use {
+            runBlocking(it) {
+                ChannelLatestUploads(
+                    fetcher = { FetchResult.Failure("connection reset") },
+                    store = store,
+                    clock = Clock.fixed(start, ZoneOffset.UTC),
+                    memory = recording,
+                    memoryNow = {
+                        noteThread()
+                        "heap"
+                    },
+                ).refresh(channels.take(20))
+            }
+        }
+
+        assertTrue("nothing recorded: $threads", threads.isNotEmpty())
+        assertFalse(
+            "file and memory work ran on the caller's (main) thread: $threads",
+            threads.any { it.startsWith(CALLER_THREAD) },
+        )
+    }
+
+    @Test
+    fun `channels that always answer 5xx cannot hold the healthy ones back run after run`() = runTest {
+        val ids = (0 until 1_000).map(::id)
+        val broken = ids.take(12).toSet()
+        val answer: suspend (String) -> FetchResult = { id ->
+            if (id in broken) FetchResult.Failure("HTTP 503", httpStatus = 503) else FetchResult.Success(realFeed)
+        }
+
+        listOf(0L, 31L, 62L, 93L).forEach { minutes ->
+            uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(minutes)), ZoneOffset.UTC), answer = answer)
+                .refresh(ids, atMost = SLICE)
+        }
+
+        val healthyChecked = store.checkedAt().keys - broken
+        assertEquals("healthy channels checked by the fourth run (of 988)", 988, healthyChecked.size)
+    }
+
+    @Test
+    fun `a failure or a wall stamped in the future, after the clock jumped back, counts as expired`() = runTest {
+        val future = start.plus(Duration.ofHours(2))
+        memory.save(ChannelCheckNotes(failedAt = mapOf(id(0) to future), serverErrorsAt = future))
+
+        val summary = uploads().refresh(channels, atMost = SLICE)
+
+        assertTrue("held by a wall stamped two hours from now: $summary", summary is ChannelCheckSummary.Done)
+        assertTrue("a channel whose failure is stamped two hours from now is asked", id(0) in asked)
+    }
+
+    @Test
+    fun `a held check tells the page why and when it lifts, and a run after it clears that`() = runTest {
+        val walled = uploads(answer = { FetchResult.Failure("HTTP 503", httpStatus = 503) })
+        walled.refresh(channels, atMost = SLICE)
+        val expected = ChannelCheckSummary.HeldAfterServerErrors(start, start.plus(Duration.ofMinutes(30)))
+        assertEquals("the run that met the wall", expected, walled.held.value)
+
+        val restarted = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(2)), ZoneOffset.UTC))
+        restarted.refresh(channels, atMost = SLICE)
+        assertEquals("a restarted check, held", expected, restarted.held.value)
+
+        val later = uploads(clock = Clock.fixed(start.plus(Duration.ofMinutes(31)), ZoneOffset.UTC))
+        later.refresh(channels, atMost = SLICE)
+        assertNull(later.held.value)
+    }
 
     @Test
     fun `a restart does not retry channels that failed within the retry window`() = runTest {
@@ -183,5 +268,6 @@ class ChannelCheckSurvivesRestartsTest {
         const val SLICE = 400
         const val DONE_BEFORE_DEATH = 40
         const val PROGRESS_LOST_AT_MOST = 6
+        const val CALLER_THREAD = "fake-main"
     }
 }
