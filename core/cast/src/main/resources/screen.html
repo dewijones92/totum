@@ -59,6 +59,7 @@
   #rows li.played .text { opacity: .6; }
   .thumb { position: relative; flex: 0 0 112px; height: 63px; background: #eceef2; border-radius: 6px; overflow: hidden; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb img.blur { filter: blur(12px); transform: scale(1.15); }
   .thumb span { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.75); color: #fff; font-size: 12px;
     padding: 0 4px; border-radius: 4px; }
   .text { min-width: 0; flex: 1; }
@@ -267,20 +268,31 @@
   };
   keys.addEventListener('click', (e) => {
     const button = e.target.closest('button');
-    if (button) ask({ action: button.dataset.action }, keyWords[button.dataset.action]);
+    if (!button) return;
+    const action = button.dataset.action;
+    const words = action === 'playpause' && !phoneNow ? 'play the queue’s current item' : keyWords[action];
+    ask({ action }, words);
   });
 
   function remoteOn() {
-    return can.control && !replaced && !playingHere() && !photo.classList.contains('on') && !!phoneNow && !phoneNow.here;
+    const phoneSide = phoneNow ? !phoneNow.here : queue.total > 0;
+    return can.control && !replaced && !playingHere() && !photo.classList.contains('on') && phoneSide;
   }
   function drawRemote() {
     const on = remoteOn();
     document.body.classList.toggle('remote', on);
     if (!on) {
+      seek.disabled = false;
       if (!playingHere()) bar.classList.remove('on');
       return;
     }
     bar.classList.add('on');
+    seek.disabled = !phoneNow;
+    if (!phoneNow) {
+      seek.max = 0; seek.value = 0;
+      clock.textContent = '📭 Nothing loaded: ▶️ plays the queue';
+      return;
+    }
     const duration = (phoneNow.dur || 0) / 1000;
     let position = (phoneNow.pos || 0) / 1000;
     if (phoneNow.playing && !dragging) position += (Date.now() - phoneNowAt) / 1000;
@@ -334,23 +346,35 @@
     return r.bottom > box.top && r.top < box.bottom;
   }
 
+  async function readLoaded() {
+    const start = queue.from, wanted = queue.rows.length;
+    let page = null, rows = [];
+    while (rows.length < wanted) {
+      const part = await readRows({ from: start + rows.length, count: Math.min(MAX_ROWS_PER_READ, wanted - rows.length) });
+      if (!part) return null;
+      if (page && part.version !== page.version) { queue.again = true; return null; }
+      page = part;
+      rows = rows.concat(part.rows);
+      if (!part.rows.length || part.from + part.rows.length >= part.total) break;
+    }
+    return page && Object.assign({}, page, { from: start, rows });
+  }
+
   async function readQueue(how) {
     if (!can.queue || !id) return;
     if (queue.busy) { queue.again = true; return; }
     queue.busy = true;
     try {
       const follow = how.around || currentInView();
-      let page;
-      if (follow || !queue.rows.length) {
+      let page = how.around || !queue.rows.length ? null : await readLoaded();
+      if (!how.around && queue.rows.length && !page) return;
+      const lost = page && (!page.rows.length || (follow && page.current !== null
+        && (page.current < page.from || page.current >= page.from + page.rows.length)));
+      if (!page || lost) {
         page = await readRows({ count: QUEUE_PAGE });
         if (!page) return;
-        queue.from = page.from; queue.rows = page.rows;
-      } else {
-        const wanted = Math.min(queue.rows.length, MAX_ROWS_PER_READ);
-        page = await readRows({ from: queue.from, count: wanted });
-        if (!page) return;
-        queue.rows = page.rows;
       }
+      queue.from = page.from; queue.rows = page.rows;
       queue.version = page.version; queue.total = page.total; queue.current = page.current;
       drawQueue(follow ? 'current' : 'keep');
     } catch (e) {
@@ -411,6 +435,7 @@
     if (row.thumb && /^https?:\/\//.test(row.thumb)) {
       const img = document.createElement('img');
       img.loading = 'lazy'; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = row.thumb;
+      if (row.blur) img.classList.add('blur');
       thumb.append(img);
     }
     if (row.length) { const chip = document.createElement('span'); chip.textContent = row.length; thumb.append(chip); }
@@ -564,7 +589,7 @@
     can = { queue: !!(body.can && body.can.queue), control: !!(body.can && body.can.control) };
     keys.hidden = !can.control;
     showQueuePanel();
-    if (can.queue) readQueue({ around: true });
+    if (can.queue) readQueue({ around: !queue.rows.length });
     document.getElementById('who').textContent = '✅ Connected as “' + name + '”';
     if (onPi) {
       watch.hidden = true;

@@ -13,6 +13,9 @@ true); "phone" sends it the old way, which the page rewrites onto its own origin
 /screen/queue in ScreenLink's JSON shape, play controls and row taps through /screen/do that move its cursor and bump
 the queue's version, and a phone position in every state reply. Row #4006's item has "left the queue", so a tap on
 it is refused with 404 as the phone refuses one.
+Test hooks, outside any relay prefix, let the check script change the phone's side: /standin/idle (the phone has
+nothing loaded, so ▶️ must start the queue's current item), /standin/bump (the queue changed somewhere else) and
+/standin/blip (the next poll fails as after a network blip, so the page says hello again).
 Everything the page asks for is printed, with keys and links shortened.
 """
 import json
@@ -34,13 +37,15 @@ state = {"hello": False, "reports": []}
 seen = set()
 QUEUE_SIZE = 6869
 GONE = 4005
-queue = {"version": 1, "current": 4000, "pos": 61000, "playing": True, "at": time.time()}
+queue = {"version": 1, "current": 4000, "pos": 61000, "playing": True, "at": time.time(), "idle": False,
+         "blip": False}
 
 
 def queue_row(at):
     return {"key": f"item{at}", "pos": at, "title": f"Row {at + 1}: a title long enough to wrap onto a second line here",
             "facts": [f"📺 Channel {at % 7}", "👁️ 12K views · 📅 3 days ago"], "length": "12:34",
-            "thumb": None, "played": "played" if at < queue["current"] else "unplayed", "current": at == queue["current"]}
+            "thumb": None, "blur": False, "played": "played" if at < queue["current"] else "unplayed",
+            "current": at == queue["current"]}
 
 
 def queue_page(query):
@@ -52,7 +57,9 @@ def queue_page(query):
 
 
 def now_playing():
-    moved = (time.time() - queue["at"]) * 1000 if queue["playing"] else 0
+    if queue["idle"]:
+        return None
+    moved =(time.time() - queue["at"]) * 1000 if queue["playing"] else 0
     return {"title": f"Row {queue['current'] + 1}", "by": "Channel", "playing": queue["playing"], "here": False,
             "pos": int(queue["pos"] + moved), "dur": 754000}
 
@@ -68,6 +75,8 @@ def queue_command(query):
         elif action in ("next", "previous"):
             queue.update(current=queue["current"] + (1 if action == "next" else -1), pos=0, at=time.time(),
                          version=queue["version"] + 1)
+        elif action == "playpause" and queue["idle"]:
+            queue.update(idle=False, pos=0, playing=True, at=time.time(), version=queue["version"] + 1)
         elif action == "playpause":
             queue.update(pos=now_playing()["pos"], playing=not queue["playing"], at=time.time())
         elif action == "seek":
@@ -75,6 +84,20 @@ def queue_command(query):
         elif action not in ("back", "forward"):
             return 400, {"error": f"⚠️ no such action: {action}"}
     return 200, {"asked": True}
+
+
+def standin_hook(path):
+    with lock:
+        if path == "/standin/idle":
+            queue.update(idle=True)
+        elif path == "/standin/bump":
+            queue.update(version=queue["version"] + 1)
+        elif path == "/standin/blip":
+            queue.update(blip=True)
+        else:
+            return 404, {"error": "no such hook"}
+    say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']}")
+    return 200, {"done": True}
 
 
 def shown(text):
@@ -102,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         path = url.path
+        if path.startswith("/standin/"):
+            return self.reply(*standin_hook(path))
         if prefix:
             if not path.startswith(prefix + "/"):
                 say(f"404 {path} (not under this phone's relay session)")
@@ -141,6 +166,11 @@ class Handler(BaseHTTPRequestHandler):
                     say(f"hello from {query.get('name')} codecs={query.get('codecs')}; queued a {mode} load of {stream_url}")
             return self.reply(200, {"id": "pc-test", "after": 0, "host": "phone", "now": None})
         if path == "/screen/poll":
+            with lock:
+                blip, queue["blip"] = queue["blip"], False
+            if blip:
+                say("poll answered 400 as after a blip, so the page says hello again")
+                return self.reply(400, {"error": "say hello first"})
             after = int(query.get("after", "0"))
             for _ in range(20):
                 with lock:

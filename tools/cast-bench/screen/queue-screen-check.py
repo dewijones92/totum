@@ -11,7 +11,9 @@ queue (as the Pi's page does), where the panel and the controls must stay hidden
 import sys
 import time
 from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 base, plain, shots = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -22,6 +24,43 @@ def check(name, ok, detail=""):
     print(("ok   " if ok else "FAIL ") + name + (f" ({detail})" if detail else ""), flush=True)
     if not ok:
         failures.append(name)
+
+
+def hook(name):
+    root = urlparse(base)
+    urlopen(f"{root.scheme}://{root.netloc}/standin/{name}", timeout=5).read()
+
+
+def asked_of(calls, path):
+    return len([c for c in calls if urlparse(c).path.endswith(path)])
+
+
+def wait_for_call(page, calls, path, before, seconds=8):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if asked_of(calls, path) > before:
+            return True
+        page.wait_for_timeout(100)
+    return False
+
+
+def row_count(page):
+    return page.eval_on_selector_all("#rows li", "els => els.length")
+
+
+def waited(page, condition, timeout=8000):
+    try:
+        page.wait_for_function(condition, timeout=timeout)
+        return True
+    except PlaywrightTimeout:
+        return False
+
+
+def current_in_view(page):
+    return page.evaluate(
+        "(() => { const b = document.getElementById('rows').getBoundingClientRect(),"
+        " r = document.querySelector('#rows li.current')"
+        ".getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; })()")
 
 
 def last_do(calls):
@@ -101,6 +140,53 @@ with sync_playwright() as p:
     unkeyed = [urlparse(c).path for c in api_calls if parse_qs(urlparse(c).query).get("key") != ["standin"]]
     check("every call to the phone carries the key", api_calls and not unkeyed,
           f"{len(api_calls)} calls, unkeyed: {sorted(set(unkeyed))}")
+
+    for _ in range(4):
+        before = row_count(page)
+        page.click("#later")
+        waited(page, f"document.querySelectorAll('#rows li').length > {before}")
+        if row_count(page) > 150:
+            break
+    loaded = row_count(page)
+    check("⬇️ Later loads past 100 rows", loaded > 100, f"{loaded} rows")
+    page.evaluate("document.getElementById('rows').scrollTop = document.getElementById('rows').scrollHeight")
+    page.wait_for_timeout(200)
+    scrolled = page.evaluate("document.getElementById('rows').scrollTop")
+    reads = asked_of(calls, "/screen/queue")
+    hook("bump")
+    check("a queue change elsewhere makes the page read its rows again",
+          wait_for_call(page, calls, "/screen/queue", reads), f"{reads} reads before")
+    page.wait_for_timeout(800)
+    kept = row_count(page)
+    check(f"a queue change elsewhere keeps all {loaded} rows loaded with ⬇️ Later", kept == loaded, f"{kept} rows")
+    stayed = page.evaluate("document.getElementById('rows').scrollTop")
+    check("and keeps the list where the person scrolled it", abs(stayed - scrolled) < 2, f"{scrolled} -> {stayed}")
+
+    hellos = asked_of(calls, "/screen/hello")
+    hook("blip")
+    check("a failed poll makes the page say hello again", wait_for_call(page, calls, "/screen/hello", hellos),
+          f"{hellos} hellos before")
+    page.wait_for_timeout(1500)
+    after_hello = page.evaluate("document.getElementById('rows').scrollTop")
+    rows_after = row_count(page)
+    check("a hello again after a blip leaves the list where it was",
+          abs(after_hello - scrolled) < 2 and rows_after == loaded, f"{scrolled} -> {after_hello}, {rows_after} rows")
+    page.click("#qnow")
+    page.wait_for_timeout(800)
+    check("🎯 Now still brings the row that plays into view", current_in_view(page))
+
+    hook("idle")
+    page.wait_for_timeout(2000)
+    check("with nothing playing on the phone the play controls still show",
+          page.is_visible("#keys") and page.is_visible("#bar"), page.text_content("#clock"))
+    page.screenshot(path=f"{shots}/queue-idle.png")
+    if page.is_visible("#keys"):
+        page.click("#keys button[data-action=playpause]")
+        page.wait_for_timeout(300)
+    check("and ▶️ asks the phone to play", last_do(calls).get("action") == "playpause", str(last_do(calls)))
+    check("which starts the queue's current item, and the bar follows it",
+          waited(page, "/\\d+:\\d\\d \\/ 12:34/.test(document.getElementById('clock').textContent)"),
+          page.text_content("#clock"))
 
     page.click("#qhide")
     check("the panel can be hidden", not page.evaluate("document.body.classList.contains('queue')")
