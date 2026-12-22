@@ -1,0 +1,111 @@
+---
+title: The channel check remembers failures across restarts, stops at a wall of server errors, saves as it goes and says how far it got
+kind: adr
+status: accepted
+updated: 2026-12-22
+---
+
+# 253. The channel check remembers failures across restarts, stops at a wall of server errors, saves as it goes and says how far it got
+
+- Status: Accepted
+- Date: 2026-12-22
+- Extends: [ADR 241](0241-automatic-downloads-pause-under-2-gb-free-the-weekly-tidy-frees-played-downloads-and-the-channel-freshen-works-in-slices.md)
+  section 3 (slices of 400), [ADR 238](0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md)
+  (the background lane), [ADR 51](0051-a-polite-youtube-client.md) (the polite gate, which is not changed)
+- Source: Dewi, 22 Dec 2026, on report `20261222T061227-8b0d508b` (*"those crashes this morning, can you sort them out?"*). The
+  orchestrator asked for the four behaviours; the numbers (10 in a row, 5 s, 30 s) and the file beside the table are the builder's
+  call, open to change.
+
+## Context
+
+On the morning of 22 Dec the app's process ended four times in eight minutes (ADR 252). Each end came 60 to 80 s after the same line:
+
+```
+[subs] channel check: 400 due of 1638 (force=false, fresh within PT6H skipped, 0 failed within PT30M skipped,
+183 stale ones left for a later run by this run's limit of 400, the stalest taken first)
+```
+
+at 06:08:41, 06:10:25 and 06:12:07. The counts were identical every time, so nothing a run did was kept, and every reopen started
+the same 400 again. YouTube's channel feeds (`www.youtube.com/feeds/videos.xml`) were answering HTTP 503 that morning (the
+new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 and 06:08:40). Three things in
+`ChannelLatestUploads` made a death mid-run expensive and blind:
+
+- the time a channel failed (`failedAt`) was kept in memory only, so a restart forgot it and asked the failed channels again;
+- the rows were saved every 50 successes, and failures not at all until the run ended, so a death threw away up to 49 rows and
+  every failure;
+- a run worked through all 400 whatever the answers, and said nothing between its start line and its end line, which never came.
+
+**Not claimed:** that the channel check caused the deaths. The record that would say what did is ADR 252's.
+
+## Decision
+
+### 1. A failure is remembered across a restart, in a file beside the table
+
+- A new port, `ChannelCheckMemory` (`load`, `save` of `ChannelCheckNotes`: each failed channel's time and the time of the last wall
+  of server errors), with `FileChannelCheckMemory` at `files/channel-check-failures.tsv` (`failed<TAB>id<TAB>epochMs`,
+  `server-errors<TAB>epochMs`, written with `writeTextReplacing`). An unreadable file or line is skipped and logged, never fatal.
+- Beside the Room table, not in it: a failure time lives 30 minutes and has nothing to do with a channel's newest upload, and a new
+  column is a Room schema bump (the whole `:core:database` instrumented suite, and it blocks the baseline soak).
+- Read once per process, at the first `refresh`, logged as `remembered from earlier runs (before any restart): N channel(s) that
+  failed within PT30M (M older ones forgotten), last wall of server errors: …`. Failures older than the retry window (30 min,
+  unchanged) are dropped on read and on save.
+
+### 2. A wall of server errors stops the run and holds the next one
+
+- **Ten answers in a row in 500-599** (counted from the last success; a failure that is not a server error, such as a dropped
+  connection or a page that is not a feed, neither counts nor resets) stop the run: nothing more is asked, the requests already in
+  flight finish, the rest are counted as `notAsked`, and `Done.stoppedEarly` says why. One `channel check stopping early` warning
+  carries the counts and memory.
+- The wall's time is saved (`serverErrorsAt`) at once. A run that is not forced within the same 30-minute window a failed channel
+  already waits (`FAILED_RETRY`) asks nothing and returns `ChannelCheckSummary.HeldAfterServerErrors(since, until)`, logged as
+  `channel check not started: the channel feeds answered 10 server errors in a row at …, so nothing is asked until …`. The freshen
+  says `not run: the channel feeds answered a wall of server errors at …, so nothing is asked before …`.
+- A pull to refresh on All subscriptions (`force = true`) still asks, as it already ignored the failed-channel window, and still
+  stops at a wall.
+- **Why not the polite gate's back-off.** `PoliteGate.tooManyRequests` (30 s doubling to 10 min, a banner on every tab) holds every
+  YouTube call, playback and browse included. On 22 Dec the feeds endpoint answered 503 while the rest of YouTube worked (the
+  subscriptions browse at 06:08:21 returned 969 channels; playback started at 06:12:06), so a gate-wide hold would have stopped
+  what worked because one endpoint did not. `PoliteInterceptor` treats only 429 as a request to slow down, and that is unchanged.
+  No new back-off curve was added: the hold reuses the check's own 30-minute retry window.
+
+### 3. Progress is saved as the run goes
+
+Rows and remembered failures are saved every 5 s by the run's clock, or every 50 rows, whichever comes first, and a wall at once;
+the final save when a run ends or is cancelled is unchanged. At the background lane's pace (about 2 a second, ADR 238) a death
+loses about the last 5 s of work, around ten channels, instead of up to 49 rows and every failure.
+
+### 4. A long run says how far it has got and how memory looks
+
+Every 30 s of a run, one line (counted, never per channel):
+`channel check progress: N of M done in Ts (failed=, of them server errors=, server errors in a row now=, saved so far=), memory:
+heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`. The memory is the app's one describer, `memoryNow` (ADR 252); the
+`stopping early` and `done` lines carry it too. A 400-channel slice takes about 3 to 4 minutes, so about seven lines a run.
+
+## Scale (Dewi's phone: 1,638 subscribed channels, about 6,869 queue items)
+
+- A slice is still at most 400 channels. On a day like 22 Dec, a run asks about 10 feeds and stops, instead of 400, and the next 30
+  minutes ask none; before, every reopen asked up to 400 again.
+- The memory file holds one line per channel that failed in the last 30 minutes: at most 400 lines a run (about 20 KB), written at
+  most every 5 s while a run goes. The queue is not read.
+- The table gets about 80 small writes in a 400-channel run instead of 8, each a Room upsert of about ten rows.
+
+## Alternatives not taken
+
+- A column in `channel_latest_uploads` (the schema bump above).
+- Treating a 503 from the feeds as a 429 (above).
+- Saving after every channel: 400 writes a run, each waking every observer of the table, for the last few seconds of work.
+
+## Consequences
+
+- A restart no longer retries channels that failed within 30 minutes, and a wall of server errors costs about ten requests per 30
+  minutes, not 400 per reopen.
+- The table fills a little at a time, so the All subscriptions page and Long ones see progress sooner.
+- `ChannelCheckSummary` has a third case; the freshen and the subscriptions page are its only callers.
+
+## Tests
+
+`:core:data` `ChannelCheckSurvivesRestartsTest` (7; six seen red against the old code first: a restart retried the 30 failed
+channels; 400 of 400 asked through a wall of 503s; the run after a wall asked everything again; a forced run did not stop; 0 of 38
+checked channels saved before the death; no progress lines), `FileChannelCheckMemoryTest` (2), and the existing
+`ChannelLatestUploadsTest`, `ChannelLatestUploadsSliceTest`, `ChannelLatestUploadsLaneTest` unchanged and green; `:app`
+`FreshenChannelsTest` (1 new: a held run is said in words).

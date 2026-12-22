@@ -3,7 +3,7 @@ title: Crash and diagnostics reporting
 kind: feature
 status: shipped
 area: infrastructure
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # Crash reporting
@@ -731,3 +731,35 @@ If the rename fails the partial file is deleted, the log says `report <name> (N 
 `write` throws `IOException`, as a failed write already could. A `.partial` file more than an hour old was left by a process
 that died mid-write; `prune` deletes it and logs `half-written report <name> (N bytes) removed …`.
 Tests: `DiagnosticsStoreWriteTest` (JVM, 3).
+
+## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
+
+Our handler sees only uncaught JVM exceptions. A native crash, an ANR, the low-memory killer or the freezer ends the process
+with nothing written, and report `20261222T061227` showed four restarts in eight minutes with no crash report and nothing that
+said why. Android keeps its own record of every end (`ApplicationExitInfo`), and the app now reads it at every start:
+
+- **When:** `installCrashReporting` launches the read on `Dispatchers.IO` 5 s after start (after `EventTail` has put the dying
+  process's trail back). Never under instrumentation; `exits.lastRead` then says so.
+- **Where:** `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`) is the only Android code. The decisions are in
+  `:core:data` `data/diagnostics/`: `ProcessExits` (the marker, the lines, the report, the state block), `ExitReasons` (which
+  ends are unexpected, every code in words) and `ExitTraces` (the bounded trace excerpt).
+- **Each end once:** a marker (`files/process-exit-marker.txt`) holds the newest handled end's time and the pids that ended in
+  that millisecond. With no marker every record Android holds is handled. It moves only once the report is written.
+- **Logged:** one `[exits]` line per new end, kept 12 hours: when and how long ago, pid and process name, the reason and
+  Android's description in words, the status (`signal N`, `exit code N`), the importance in words, pss and rss in MB, and the
+  handling with its reason.
+- **Reported:** the unexpected ends (the table in ADR 252) go in ONE report of kind `exit` per start, through
+  `CrashReporter.reportExits` → the one `writeReport` → `DiagnosticsStore` → the uploader's drain. `exception` is `process
+  ended: <reason in words>`, `message` Android's description, `note` lists every end, and `exits` holds each end's fields and,
+  for the newest three, `trace`: an ANR's text, or a native tombstone's readable strings, read to 256 KiB and cut to 20,000
+  characters, each cut said. A Java crash is logged as already reported (the handler sent it); the app ending itself, a
+  permission change, a stop by the person, a package change and an update are logged only. No state dump follows an exit
+  report: the state would be the new process's.
+- **State block:** `exits.lastRead` (when, how many held, new, first read, reported with the file name, already reported,
+  logged only) and `exits.recent` (the newest eight records with their per-item detail). First use:
+  `PROCESS_EXIT_READ`.
+- The report's `memory` field now comes from `memoryNow` (`diagnostics/MemoryNow.kt`), shared with the channel check's lines,
+  and gains `nativeHeap`.
+
+Not covered by a JVM test: `readProcessExits` and `CrashReporter.reportExits` themselves (they need `ApplicationExitInfo` and a
+`Context`); every decision they hand to is (`ProcessExitsTest`, `ExitTracesTest`). Not yet seen on a phone.

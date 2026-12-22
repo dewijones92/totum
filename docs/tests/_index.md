@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Testing
@@ -1713,3 +1713,25 @@ classes.
 | A test that starts queue work waits in `@After` for that work's own end line, and the app now says when a share's work ends: `shared link done -> <url>: handed to the queue, played=<b> after <N>ms` (`MainActivity.playShared`). The rule's queue put-back puts the queue back again whenever it changes while it waits for the save, up to its 10 s deadline, logging `dewidebug the queue changed again after put-back #N`, and its failure now says how many put-backs it made, what the queue holds and whether the saved queue matches | instrumented `ReplayedShareIsIgnoredTest` (3); `LeavesTheAppAsItFound` (`support/FoundAppState.putTheQueueBack`) | `aNewShareIntoTheOpenActivityIsPlayed` passed and then failed the rule in 3 of 14 PR runs: "queue: the queue of 0 item(s) was not put back and saved" (`FoundAppState.kt:55`). The class comment said its links had no video id and never reached the queue; `noVideo0001` is 11 id characters, so `sharedWatchUrl` and `placeholderFor` accept it and each share launches `describe` (a resolve) then `playNow` on the app scope (`MainActivity.kt` `handleShareIntent`). The test ended the moment it saw the synchronous `shared link ->` lines, so the two `playNow`s (an insert, then `play-at`'s cursor move, then a play of a video that does not exist) landed whenever the resolves finished. One landing after the rule's single `reorder` left the queue changed for the rest of the 10 s wait. One still resolving when the rule first looked was not caught at all: the queue looked as found, the rule returned, and the share landed afterwards on the device. The saved half was not the cause: `RoomQueueStore.save` is not debounced, and `PlaybackQueue` sends every state to it through a conflated channel read by one consumer, so the last save is the last state |
 | The share test no longer waits on a live resolve: each share's work is launched through `SharesInFlight` (`SharedLink.kt`), and `@After` gives the shares 10 s, then cancels what is left with its reason and joins it for up to 60 s, so every one says its done line (a cancelled one says `cancelled (<why>), <how far it got>`) and nothing can reach the queue after the test. A share inside a call that cannot be interrupted (a yt-dlp extraction in Python) can outlast the join; `cancelAndJoinAll` then logs how many are still running and the test fails saying so, rather than hanging | JVM `SharesInFlightTest` (3: the reason reaches the share and the join waits for a slow `finally`, each seen red against a tracker that dropped it; an uninterruptible share is left running once the bound passes; a finished share is not counted); instrumented `ReplayedShareIsIgnoredTest` (3) | Main run [50165947156](https://github.com/dewijones92/totum/actions/runs/50165947156) (17 Dec, after #64): `aShareIsPlayedOnceThoughTheActivityIsRebuilt` failed the 150 s wait above: "0 of 1 played share(s) said 'shared link done ->'". Its queue work had been placed and `play-at` moved the cursor, but `playNow` was still in `play`, resolving `noVideo0001` live from CI; YouTube's refusals put the one gate into back-off ([ADR 51](../adr/0051-a-polite-youtube-client.md), minutes), so no fixed wait bounds it. The next test took 60 s. In the green runs the class takes 3 to 8 s a test |
 | `DiagnosticsStore.write` writes `<name>.partial` and renames it into place, so `pending()` never lists a report before it is whole (see [crash-reporting](../features/crash-reporting.md)); the tests are unchanged | JVM `DiagnosticsStoreWriteTest` (3); instrumented `QuickReportOverlayTest` (both send tests), `DiagnosticsNoteBoxTest`, `DiagnosticsContentTest`, which all read a report the moment it is listed | `holdingTheCornerTakesAScreenshotAndTheNoteSendsWithIt` failed once with `JSONException: End of input at character 0` at `QuickReportOverlayTest.kt:98`: `File.writeText` creates the file and then writes it, and the test's wait for a new pending file was answered in between. `DiagnosticsUploader` reads the same list, so a drain could post a fragment, which the sink stores as it came and the phone then deletes |
+
+## Why the process ended, and the channel check across restarts (22 Dec 2026, ADRs 252 and 253)
+
+JVM only; nothing here was run on a phone or the emulator. The channel-check tests use Dewi's scale (1,638 channels, slices of
+400). Red means run against the code before the fix, with only the new constructor parameters stubbed so the test compiled.
+
+| What | Test | Red against the old code |
+|---|---|---|
+| A restart does not retry channels that failed within the 30-minute retry window (failures kept in a `ChannelCheckMemory`) | `:core:data` `ChannelCheckSurvivesRestartsTest` | "a channel that failed two minutes ago, before the restart, is not asked again" |
+| A run of 5xx answers stops the run early: ten in a row since the last success, the rest not asked | same | "asked 400 of 400 while every answer was a 503" |
+| After a wall, the next unforced run and a restarted process ask nothing for 30 minutes, then ask again | same | `expected:<[]> but was:<[UC0000, UC0001, …]>` |
+| A forced run still asks after a wall, and still stops at the next one | same | failed (bare `AssertionError`) |
+| A success breaks the run of server errors (four 503s then a success, repeated, asks all 400) | same | passes on the old code: a guard that the stop is not over-eager |
+| Progress done before an interruption is kept: rows saved every 5 s, failures remembered | same | "only 0 of the 38 checked channels were saved before the process died" |
+| A long run logs a counted progress line every 30 s, with memory | same | "0 progress lines" |
+| The failures file round-trips and skips a garbage or missing line | `:core:data` `FileChannelCheckMemoryTest` (2) | new code |
+| A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
+| Android's exit records: the first read handles every record in one report, later reads only newer ones (marker of time and pids), the unexpected set, "other" by importance, a Java crash not reported twice, swipe-away and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (14) | new code |
+| A trace excerpt: an ANR's text kept, a tombstone's readable strings, a cut said, the read limit said, no trace said | `:core:data` `ExitTracesTest` (5) | new code |
+
+Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`) and `CrashReporter.reportExits`, which need
+`ApplicationExitInfo` and a `Context`, and the `exit` report as the sink receives it.
