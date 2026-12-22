@@ -1,7 +1,7 @@
 ---
 title: Totum — agent entry point
 kind: index
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # AGENTS.md
@@ -25,7 +25,7 @@ what's relevant.
    - [`docs/decisions.md`](docs/decisions.md) — every standing decision, one row each (search it, do not
      read it whole); the ADRs in [`docs/adr/`](docs/adr/_index.md) are the authority.
    - `docs/how-to/` — procedures and the incidents behind them: `emulator`, `soak`, `room-schema`,
-     `batch-process`, `logging`, `release-and-performance`.
+     `batch-process`, `logging`, `build-and-test`, `release-and-performance`.
    - [`docs/features/`](docs/features/_index.md) — one doc per feature (status, seam, files, tests).
    - [`docs/todos/`](docs/todos/_index.md) — the live backlog, one file per item.
    - [`docs/tests/`](docs/tests/_index.md) — testing strategy + coverage map.

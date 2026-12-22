@@ -1,12 +1,12 @@
 ---
 title: Soaking a playback or extraction change against the build before
 kind: reference
-updated: 2026-12-11
+updated: 2026-12-22
 ---
 
 # Soak procedure
 
-The rule itself is in `CLAUDE.md` ("Before shipping a playback or extraction change"), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+`CLAUDE.md` says when to read this ("Read before you…"); the rule and the procedure are both here. It is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 **Read all of it before running a soak.**
 The two schema-bump paragraphs that sat in the middle of it are in [`room-schema.md`](room-schema.md).
@@ -20,7 +20,7 @@ session, never the build before it for comparison, and never on an emulator set 
 
 **When the soak runs (Dewi, 2026-10-23):** each feature is pushed as soon as its gate is green and it has been checked
 on the emulator, so Dewi can try it on his phone; the soak below runs **once at the end of a batch**, against the
-release before the batch, in parallel with the Opus review (see "How a batch runs"). A regression the soak finds is
+release before the batch, in parallel with the Opus review (see [`batch-process.md`](batch-process.md)). A regression the soak finds is
 fixed with a test seen red first and pushed straight away. This replaces soaking before every playback push.
 
 The soak itself, for a batch that touched extraction, resolving, playback, the queue or downloads:

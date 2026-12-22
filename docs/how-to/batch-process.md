@@ -1,12 +1,12 @@
 ---
 title: How a batch runs: refine, ship each feature, soak and review, report
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # How a batch runs
 
-The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi's words), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+`CLAUDE.md` has the one-line version ("A batch"); this file is the procedure, read in full before a batch. It is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 - **How a batch runs** (Dewi, 2026-10-14, 2026-10-15, 2026-10-23 and 2026-11-06):
   1. **Refine the whole batch before building any of it** (Dewi, 2026-11-06: *"before we start a big batch of work, we
@@ -46,9 +46,10 @@ The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi'
   3. **The batch ends with a soak, an Opus review and Haiku sweeps in parallel** (Dewi, 2026-11-01). The sweeps:
      one or two check each change for consistency across every list, way in and kind of item (tap, link,
      notification, search, restore, queue, home; the queue rows that lost their dates were this kind of miss), and
-     one looks for use cases the batch missed. A sweep's finding is a hypothesis: check it against the code first.
-     Then the soak (see "Before shipping a playback or
-     extraction change") against the release from before the batch, and a `reviewer` agent on the batch's commits,
+     one looks for use cases the batch missed. The consistency sweep also runs after every phase of a batch, and what
+     holds up is fixed before the next phase starts (Dewi, 2026-11-06). A sweep's finding is a hypothesis: check it against the code first.
+     Then the soak (see
+     [`soak.md`](soak.md)) against the release from before the batch, and a `reviewer` agent on the batch's commits,
      given the requests and the accepted decisions. Read the whole report, check each finding against the code, fix
      what holds up with a test seen red first, and land it by PR.
   4. **Then report** in the end-of-run shape (🚧 Needs you, Changed, 🔍 Found, ⚠️ Couldn't confirm), and mark the

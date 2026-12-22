@@ -1,12 +1,12 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Releases and performance
 
-The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and the Performance bullet of Build & test), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+The rule itself is in `CLAUDE.md` (hard stop 3, the pull-request rule in Build & test, and Architecture), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 ## Remote, releases and signing
 

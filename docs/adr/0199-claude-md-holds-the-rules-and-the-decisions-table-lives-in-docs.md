@@ -2,7 +2,7 @@
 title: CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-22
 ---
 
 # 199. CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md
@@ -50,3 +50,16 @@ each rule.
 - Considered and not done: cutting `CLAUDE.md` to 25 KB by moving the batch digest, the consistency and duplication
   rules, the soak, schema and emulator rules or the polite-client numbers out. Each would take a rule's wording out of
   the one file every session loads.
+
+## Amendment 2026-12-22: under 200 lines, required rules only
+
+Dewi asked for `CLAUDE.md` to keep only what is required. It went from 447 lines (42 KB) to under 200 (16 KB). This
+reverses the last point above: the batch digest and the soak, schema and emulator sections now live only in their how-to
+docs, which the "Read before you…" table makes required reading. The hard stops, the seams list and the polite-client
+numbers stay in `CLAUDE.md`.
+
+- Repeats were merged: unified, DRY, no-duplication and consistent; the two logging laws; the pull-request steps.
+- Dates, quotations and incident histories left the file. They are in git history, the ADRs and the how-to docs.
+- Gate and suite detail moved to [`docs/how-to/build-and-test.md`](../how-to/build-and-test.md).
+- One rule changed: a single Opus agent builds, replacing the Sonnet builders of 2026-11-13.
+- The cost: a session that skips a "Read before you…" row no longer sees that job's rule at all.
