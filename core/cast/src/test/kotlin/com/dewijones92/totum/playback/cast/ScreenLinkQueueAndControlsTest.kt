@@ -16,8 +16,15 @@ class ScreenLinkQueueAndControlsTest {
         val asked = mutableListOf<Pair<Int?, Int>>()
         val played = mutableListOf<Pair<Int, String>>()
         var refusal: String? = null
+        var startRefusal: String? = null
+        var started = 0
 
         override fun version(): Long = version
+
+        override fun startCurrent(): String? {
+            started++
+            return startRefusal
+        }
 
         override fun page(from: Int?, count: Int): ScreenQueuePage {
             asked += from to count
@@ -37,6 +44,7 @@ class ScreenLinkQueueAndControlsTest {
                         thumbnail = "https://i.ytimg.com/vi/id$at/hqdefault.jpg",
                         played = if (at < 3) ScreenRowPlayed.PLAYED else ScreenRowPlayed.UNPLAYED,
                         current = at == 3,
+                        blurred = at == 2,
                     )
                 },
             )
@@ -110,6 +118,7 @@ class ScreenLinkQueueAndControlsTest {
 
     @Test
     fun `each play control on the page reaches the phone as its command, for the screen that pressed it`() {
+        link.nowPlaying = NowPlaying("Peep Show", null, playing = true, onScreen = null)
         listOf("playpause", "back", "forward", "previous", "next").forEach {
             assertEquals(it, Http.OK, get("/screen/do?key=k3y&id=pc1&action=$it&tab=t1").status)
         }
@@ -128,6 +137,28 @@ class ScreenLinkQueueAndControlsTest {
         )
         assertTrue(commands.all { it.first == "pc1" })
         assertTrue(seeks.isEmpty())
+    }
+
+    @Test
+    fun `play with nothing loaded on the phone starts the queue's current item, and with something loaded plays it`() {
+        val idle = get("/screen/do?key=k3y&id=pc1&action=playpause&tab=t1")
+        link.nowPlaying = NowPlaying("Peep Show", null, playing = false, onScreen = null)
+        val loaded = get("/screen/do?key=k3y&id=pc1&action=playpause&tab=t1")
+
+        assertEquals(listOf(Http.OK, Http.OK), listOf(idle.status, loaded.status))
+        assertEquals("the queue was asked to start its current item", 1, queue.started)
+        assertEquals(listOf(ScreenTransportCommand.PlayPause), commands.map { it.second })
+    }
+
+    @Test
+    fun `play with nothing loaded and nothing in the queue says so`() {
+        queue.startRefusal = "📭 the queue on the phone is empty"
+
+        val reply = get("/screen/do?key=k3y&id=pc1&action=playpause&tab=t1")
+
+        assertEquals(Http.CLIENT_ERROR, reply.status)
+        assertTrue(reply.text(), reply.text().contains("📭 the queue on the phone is empty"))
+        assertTrue(commands.isEmpty())
     }
 
     @Test
@@ -165,6 +196,20 @@ class ScreenLinkQueueAndControlsTest {
         assertEquals(real.status, stranger.status)
         assertEquals(real.text(), stranger.text())
         assertEquals(listOf("pc1"), commands.map { it.first })
+    }
+
+    @Test
+    fun `a screen that said goodbye is refused a command as it is a queue read, and nothing happens`() {
+        get("/screen/bye?key=k3y&id=pc1&tab=t1")
+
+        val control = get("/screen/do?key=k3y&id=pc1&action=next&tab=t1")
+        val row = get("/screen/do?key=k3y&id=pc1&action=row&row=4&item=id4&tab=t1")
+        val read = get("/screen/queue?key=k3y&id=pc1&tab=t1")
+
+        assertEquals(listOf(Http.CLIENT_ERROR, Http.CLIENT_ERROR), listOf(control.status, row.status))
+        assertEquals(read.text(), control.text())
+        assertTrue(control.text(), control.text().contains("⚠️ say hello first"))
+        assertTrue("acted after goodbye: $commands ${queue.played}", commands.isEmpty() && queue.played.isEmpty())
     }
 
     @Test
@@ -207,7 +252,8 @@ class ScreenLinkQueueAndControlsTest {
         assertTrue(around, around.contains(""""facts":["📺 Channel 3","👁️ 1.2K views"]"""))
         assertTrue(around, around.contains(""""played":"played","current":false"""))
         assertTrue(around, around.contains(""""played":"unplayed","current":true"""))
-        assertTrue(around, around.contains(""""thumb":"https://i.ytimg.com/vi/id3/hqdefault.jpg""""))
+        assertTrue(around, around.contains(""""thumb":"https://i.ytimg.com/vi/id3/hqdefault.jpg","blur":false"""))
+        assertTrue(around, around.contains(""""thumb":"https://i.ytimg.com/vi/id2/hqdefault.jpg","blur":true"""))
     }
 
     @Test

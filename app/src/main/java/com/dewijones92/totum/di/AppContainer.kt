@@ -377,6 +377,7 @@ import com.dewijones92.totum.screens.PhoneNow
 import com.dewijones92.totum.screens.PhoneScreenQueue
 import com.dewijones92.totum.screens.ScreenAnnouncer
 import com.dewijones92.totum.screens.ScreenReadiness
+import com.dewijones92.totum.screens.ScreenRowSources
 import com.dewijones92.totum.screens.startScreenReady
 import com.dewijones92.totum.search.SharedPrefsSearchHistoryStore
 import com.dewijones92.totum.settings.AppPreferences
@@ -1949,7 +1950,19 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override fun startQueueAutoDownload() {
         followSkipRequests(this, context)
-        ScreenQueues.use(PhoneScreenQueue(playbackQueue, { playStatesNow.value }, applicationScope))
+        ScreenQueues.use(
+            PhoneScreenQueue(
+                playbackQueue,
+                ScreenRowSources(
+                    playStates = playStatesNow,
+                    shieldChanges = aiFeatures.spoilerShield.state,
+                    learnedLengths = { lengthBackfill.known.value },
+                    live = { liveStates.states.value },
+                    sourceArtwork = { sourceArtworkNow.value },
+                ),
+                applicationScope,
+            ),
+        )
         announceScreens(this, httpClient, context)
         followLiveStarts(this, context)
         treat.resume()

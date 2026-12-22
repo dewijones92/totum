@@ -5,32 +5,41 @@ import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.ItemShield
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.cast.ScreenRowPlayed
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.lengthChipText
 import com.dewijones92.totum.ui.common.mediaItemFacts
+import com.dewijones92.totum.ui.common.withLearnedLength
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhoneScreenQueueTest {
@@ -38,41 +47,61 @@ class PhoneScreenQueueTest {
     private val dispatcher = StandardTestDispatcher()
     private val controller = FakePlaybackController()
     private val at = Instant.parse("2026-12-22T12:00:00Z")
-    private val states = mutableMapOf<MediaItemId, PlayState>()
+    private val states = MutableStateFlow<Map<MediaItemId, PlayState>>(emptyMap())
+    private val shieldState = MutableStateFlow(0)
+    private val learned = mutableMapOf<String, Duration>()
+    private val showArt = HttpUrl.of("https://feed.test/show.jpg")
 
-    private fun queue() = PlaybackQueue(
-        controller = controller,
+    private fun queue(on: FakePlaybackController = controller) = PlaybackQueue(
+        controller = on,
         launcher = VideoPlaybackLauncher(
             VideoResolver(FakeYtDlpEngine(), SkipSegmentSource { emptyList() }),
-            controller,
+            on,
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
         ),
         scope = CoroutineScope(dispatcher),
     )
 
-    private fun episode(n: Int) = PlayableItem(
+    private fun episode(
+        n: Int,
+        length: Duration? = 42.minutes,
+        picture: Boolean = true,
+        kind: MediaContentKind = MediaContentKind.STANDARD,
+    ) = PlayableItem(
         item = MediaItem(
             id = MediaItemId("ep:$n"),
             sourceId = SourceId("feed"),
             title = "Episode $n",
             publishedAt = at.minusSeconds(86_400L * n),
-            duration = 42.minutes,
+            duration = length,
             mediaUrl = HttpUrl.of("https://feed.test/ep$n.mp3"),
-            thumbnailUrl = HttpUrl.of("https://feed.test/ep$n.jpg"),
+            thumbnailUrl = HttpUrl.of("https://feed.test/ep$n.jpg").takeIf { picture },
             author = "The Show",
+            contentKind = kind,
         ),
         handle = PlayHandle.Podcast(audioUrl = HttpUrl.of("https://feed.test/ep$n.mp3")),
     )
 
-    private fun TestScope.loaded(count: Int, shield: ItemShield? = null): Pair<PlaybackQueue, PhoneScreenQueue> {
+    private fun sources() = ScreenRowSources(
+        playStates = states,
+        shieldChanges = shieldState,
+        learnedLengths = { learned },
+        sourceArtwork = { mapOf(SourceId("feed") to showArt) },
+    )
+
+    private fun TestScope.loaded(
+        count: Int,
+        shield: ItemShield? = null,
+        items: List<PlayableItem> = (0 until count).map { episode(it) },
+    ): Pair<PlaybackQueue, PhoneScreenQueue> {
         val queue = queue()
         val screens = if (shield == null) {
-            PhoneScreenQueue(queue, { states }, CoroutineScope(dispatcher), now = { at })
+            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { at })
         } else {
-            PhoneScreenQueue(queue, { states }, CoroutineScope(dispatcher), shield, now = { at })
+            PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), shield, now = { at })
         }
-        queue.playAll((0 until count).map(::episode))
+        queue.playAll(items)
         advanceUntilIdle()
         return queue to screens
     }
@@ -107,12 +136,12 @@ class PhoneScreenQueueTest {
     }
 
     @Test
-    fun `a row's title and picture come through the spoiler shield, and its facts are the app's row facts`() =
+    fun `a row's title goes through the shield, its picture is blurred as in the app, its facts are the app's`() =
         runTest(dispatcher) {
             val shield = object : ItemShield {
                 override fun face(item: MediaItem): ItemFace =
                     if (item.id.value == "ep:1") {
-                        ItemFace("🛡️ Result hidden", item.thumbnailUrl, item.duration, shielded = true)
+                        ItemFace("🛡️ Result hidden", item.thumbnailUrl, null, blurThumbnail = true, shielded = true)
                     } else {
                         ItemFace(item.title, item.thumbnailUrl, item.duration)
                     }
@@ -122,7 +151,9 @@ class PhoneScreenQueueTest {
             val rows = screens.page(from = 0, count = 3).rows
 
             assertEquals(listOf("Episode 0", "🛡️ Result hidden", "Episode 2"), rows.map { it.title })
-            assertNull("a shielded row's picture could give the result away", rows[1].thumbnail)
+            assertEquals(listOf(false, true, false), rows.map { it.blurred })
+            assertEquals("https://feed.test/ep1.jpg", rows[1].thumbnail)
+            assertNull("a shielded row's length could give the result away", rows[1].length)
             assertEquals("https://feed.test/ep0.jpg", rows[0].thumbnail)
             assertEquals("42:00", rows[0].length)
             val first = queue.state.value.entries[0].item
@@ -131,10 +162,41 @@ class PhoneScreenQueueTest {
         }
 
     @Test
+    fun `a learned length and an episode with only its show's picture come out as the Queue tab shows them`() =
+        runTest(dispatcher) {
+            val items = listOf(
+                episode(0, length = null),
+                episode(1, picture = false),
+                episode(2, length = 1.hours, kind = MediaContentKind.LIVE),
+            )
+            learned["ep:0"] = 1.hours + 2.minutes + 3.seconds
+            val (_, screens) = loaded(3, items = items)
+
+            val rows = screens.page(from = 0, count = 3).rows
+
+            assertEquals("the learned length", "1:02:03", rows[0].length)
+            assertEquals("the show's picture", showArt.value, rows[1].thumbnail)
+            assertNull("a live item has no length chip", rows[2].length)
+            val tab = items.map { playable ->
+                val item = playable.item
+                val face = ItemFace(
+                    item.title,
+                    item.thumbnailUrl,
+                    item.duration
+                ).withLearnedLength(learned[item.id.value])
+                lengthChipText(face, live = item.contentKind == MediaContentKind.LIVE) to
+                    item.withArtworkFrom(mapOf(SourceId("feed") to showArt)).thumbnailUrl?.value
+            }
+            assertEquals(tab, rows.map { it.length to it.thumbnail })
+        }
+
+    @Test
     fun `each row says whether it was played, part played or not yet`() = runTest(dispatcher) {
         val (_, screens) = loaded(3)
-        states[MediaItemId("ep:0")] = PlayState.Played
-        states[MediaItemId("ep:1")] = PlayState.InProgress(60_000, 2_520_000)
+        states.value = mapOf(
+            MediaItemId("ep:0") to PlayState.Played,
+            MediaItemId("ep:1") to PlayState.InProgress(60_000, 2_520_000),
+        )
 
         val rows = screens.page(from = 0, count = 3).rows
 
@@ -145,19 +207,48 @@ class PhoneScreenQueueTest {
     }
 
     @Test
-    fun `a tapped row plays as a tap on that row in the Queue tab does`() = runTest(dispatcher) {
-        val (queue, screens) = loaded(300)
-        val (tabQueue, _) = loaded(300)
-        tabQueue.jumpTo(217)
-        advanceUntilIdle()
+    fun `the version moves when a row is marked played or a title is made safe, not on every progress save`() =
+        runTest(dispatcher) {
+            val (_, screens) = loaded(5)
+            states.value = mapOf(MediaItemId("ep:1") to PlayState.InProgress(60_000, 2_520_000))
+            advanceUntilIdle()
+            val partPlayed = screens.version()
 
-        assertNull(screens.play(217, "ep:217"))
-        advanceUntilIdle()
+            states.value = mapOf(MediaItemId("ep:1") to PlayState.InProgress(90_000, 2_520_000))
+            advanceUntilIdle()
+            val afterASave = screens.version()
+            states.value = mapOf(MediaItemId("ep:1") to PlayState.Played)
+            advanceUntilIdle()
+            val afterPlayed = screens.version()
+            shieldState.value = 1
+            advanceUntilIdle()
+            val afterShield = screens.version()
 
-        assertEquals(217, queue.state.value.currentIndex)
-        assertEquals(tabQueue.state.value.currentIndex, queue.state.value.currentIndex)
-        assertEquals("ep:217", controller.played.last())
-    }
+            assertEquals("a progress save within part played", partPlayed, afterASave)
+            assertTrue("✅ Played did not move the version from $afterASave", afterPlayed > afterASave)
+            assertTrue("a safe title did not move the version from $afterPlayed", afterShield > afterPlayed)
+        }
+
+    @Test
+    fun `a tapped row plays through the queue's row jump, ending as a tap on that row in the Queue tab does`() =
+        runTest(dispatcher) {
+            val (queue, screens) = loaded(300)
+            val tabController = FakePlaybackController()
+            val tabQueue = queue(tabController)
+            tabQueue.playAll((0 until 300).map { episode(it) })
+            advanceUntilIdle()
+            tabQueue.jumpTo(217, expected = MediaItemId("ep:217"))
+            advanceUntilIdle()
+
+            assertNull(screens.play(217, "ep:217"))
+            advanceUntilIdle()
+
+            assertEquals(217, queue.state.value.currentIndex)
+            assertEquals("ep:217", controller.played.last())
+            assertEquals(tabQueue.state.value.currentIndex, queue.state.value.currentIndex)
+            assertEquals(tabQueue.state.value.anchor, queue.state.value.anchor)
+            assertEquals(tabController.played, controller.played)
+        }
 
     @Test
     fun `a row that moved since the page read it still plays the item the page showed`() = runTest(dispatcher) {
@@ -174,6 +265,29 @@ class PhoneScreenQueueTest {
     }
 
     @Test
+    fun `a row that moves between the tap and the jump still plays the item tapped`() = runTest(dispatcher) {
+        val (queue, screens) = loaded(30)
+
+        assertNull(screens.play(20, "ep:20"))
+        queue.removeAt(3)
+        advanceUntilIdle()
+
+        assertEquals("ep:20", controller.played.last())
+        assertEquals(19, queue.state.value.currentIndex)
+    }
+
+    @Test
+    fun `a Queue tab tap on a row that moved before the jump still plays the row tapped`() = runTest(dispatcher) {
+        val (queue, _) = loaded(30)
+
+        queue.jumpTo(20, expected = MediaItemId("ep:20"))
+        queue.removeAt(3)
+        advanceUntilIdle()
+
+        assertEquals("ep:20", controller.played.last())
+    }
+
+    @Test
     fun `a row that left the queue is refused in words and nothing plays`() = runTest(dispatcher) {
         val (_, screens) = loaded(5)
         val before = controller.played.toList()
@@ -184,6 +298,24 @@ class PhoneScreenQueueTest {
         assertEquals("that item is no longer in the queue", refusal)
         assertEquals(before, controller.played.toList())
     }
+
+    @Test
+    fun `play with nothing loaded starts the queue's current item, and an empty queue says so`() =
+        runTest(dispatcher) {
+            val (queue, screens) = loaded(5)
+            queue.jumpTo(3)
+            advanceUntilIdle()
+            val (_, empty) = loaded(0)
+            val before = controller.played.size
+
+            assertNull(screens.startCurrent())
+            advanceUntilIdle()
+            val refusal = empty.startCurrent()
+
+            assertEquals("ep:3", controller.played.drop(before).single())
+            assertNotNull(refusal)
+            assertTrue(refusal!!, "queue" in refusal && "empty" in refusal)
+        }
 
     @Test
     fun `the version moves when the queue changes, so a page knows to read it again`() = runTest(dispatcher) {

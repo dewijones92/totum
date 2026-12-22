@@ -23,13 +23,11 @@ internal val LocalLengthBackfill = staticCompositionLocalOf<LengthBackfill?> { n
 internal fun MediaItem.rowFace(): ItemFace {
     val face = face()
     if (face.shielded) return face
-    val length = shownLength(this) ?: return face
-    return if (face.duration == null) face.copy(duration = length) else face
+    return face.withLearnedLength(shownLength(this))
 }
 
 @Composable
-internal fun MediaItem.lengthChipLabel(face: ItemFace): String? =
-    durationLabel(face).takeUnless { liveNow(id, contentKind) }
+internal fun MediaItem.lengthChipLabel(face: ItemFace): String? = lengthChipText(face, liveNow(id, contentKind))
 
 @Composable
 internal fun PlaybackState.lengthChipLabel(): String? {

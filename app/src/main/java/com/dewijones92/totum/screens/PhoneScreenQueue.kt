@@ -1,27 +1,49 @@
 package com.dewijones92.totum.screens
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.domain.ItemShield
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.playback.cast.ScreenQueue
 import com.dewijones92.totum.playback.cast.ScreenQueuePage
 import com.dewijones92.totum.playback.cast.ScreenQueueRow
 import com.dewijones92.totum.playback.cast.ScreenRowPlayed
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.ui.common.formatClock
+import com.dewijones92.totum.queue.playCurrentOrNext
+import com.dewijones92.totum.ui.common.lengthChipText
+import com.dewijones92.totum.ui.common.liveNowIn
 import com.dewijones92.totum.ui.common.mediaItemFacts
+import com.dewijones92.totum.ui.common.withLearnedLength
+import com.dewijones92.totum.video.LiveState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration
+
+class ScreenRowSources(
+    val playStates: StateFlow<Map<MediaItemId, PlayState>>,
+    val shieldChanges: Flow<Any?> = emptyFlow(),
+    val learnedLengths: () -> Map<String, Duration> = { emptyMap() },
+    val live: () -> Map<String, LiveState> = { emptyMap() },
+    val sourceArtwork: () -> Map<SourceId, HttpUrl> = { emptyMap() },
+)
 
 class PhoneScreenQueue(
     private val queue: PlaybackQueue,
-    private val playStates: () -> Map<MediaItemId, PlayState>,
-    scope: CoroutineScope,
+    private val sources: ScreenRowSources,
+    private val scope: CoroutineScope,
     private val shield: ItemShield = ItemShields,
     private val now: () -> Instant = Instant::now,
 ) : ScreenQueue {
@@ -29,6 +51,13 @@ class PhoneScreenQueue(
 
     init {
         scope.launch { queue.state.collect { version.incrementAndGet() } }
+        scope.launch {
+            sources.playStates.map { states -> states.mapValues { playedOf(it.value) } }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { version.incrementAndGet() }
+        }
+        scope.launch { sources.shieldChanges.drop(1).collect { version.incrementAndGet() } }
     }
 
     override fun version(): Long = version.get()
@@ -39,19 +68,20 @@ class PhoneScreenQueue(
         val current = snapshot.currentIndex.takeIf { it in entries.indices }
         val start = (from ?: (snapshot.place.coerceAtLeast(0) - ROWS_BEFORE_THE_PLACE)).coerceIn(0, entries.size)
         val end = (start + count).coerceAtMost(entries.size)
-        val states = playStates()
+        val looks = Looks(sources.playStates.value, sources.learnedLengths(), sources.live(), sources.sourceArtwork())
         val at = now()
-        val rows = (start until end).map { position -> row(position, entries[position], current, states, at) }
+        val rows = (start until end).map { position -> row(position, entries[position], current, looks, at) }
         return ScreenQueuePage(version.get(), entries.size, current, start, rows)
     }
 
-    private fun row(
-        position: Int,
-        entry: QueueEntry,
-        current: Int?,
-        states: Map<MediaItemId, PlayState>,
-        at: Instant,
-    ): ScreenQueueRow {
+    private class Looks(
+        val states: Map<MediaItemId, PlayState>,
+        val learned: Map<String, Duration>,
+        val live: Map<String, LiveState>,
+        val artwork: Map<SourceId, HttpUrl>,
+    )
+
+    private fun row(position: Int, entry: QueueEntry, current: Int?, looks: Looks, at: Instant): ScreenQueueRow {
         val item = entry.item.item
         val face = shield.face(item)
         return ScreenQueueRow(
@@ -59,15 +89,21 @@ class PhoneScreenQueue(
             position = position,
             title = face.title,
             facts = mediaItemFacts(item, entry.item.pillar, at),
-            length = face.duration?.let(::formatClock),
-            thumbnail = face.artworkUrl?.value,
-            played = when (states[item.id]) {
-                PlayState.Played -> ScreenRowPlayed.PLAYED
-                is PlayState.InProgress -> ScreenRowPlayed.PART
-                else -> ScreenRowPlayed.UNPLAYED
-            },
+            length = lengthChipText(
+                face.withLearnedLength(looks.learned[item.id.value]),
+                live = liveNowIn(looks.live, item.id, item.contentKind),
+            ),
+            thumbnail = item.withArtworkFrom(looks.artwork).thumbnailUrl?.value,
+            played = playedOf(looks.states[item.id]),
             current = position == current,
+            blurred = face.blurThumbnail,
         )
+    }
+
+    private fun playedOf(state: PlayState?): ScreenRowPlayed = when (state) {
+        PlayState.Played -> ScreenRowPlayed.PLAYED
+        is PlayState.InProgress -> ScreenRowPlayed.PART
+        else -> ScreenRowPlayed.UNPLAYED
     }
 
     override fun play(position: Int, key: String): String? {
@@ -86,9 +122,23 @@ class PhoneScreenQueue(
             TAG,
             "dewidebug the PC screen page asks to play queue row #$position ($key), " +
                 (if (at == position) "still at #$at" else "moved to #$at since the page read it") +
-                "; played as a tap on that row in the Queue tab (jumpTo), on whatever plays now",
+                "; played as a tap on that row in the Queue tab is (jumpTo by its item, checked again at the " +
+                "jump), on whatever plays now",
         )
-        queue.jumpTo(at)
+        queue.jumpTo(at, expected = MediaItemId(key))
+        return null
+    }
+
+    override fun startCurrent(): String? {
+        val snapshot = queue.state.value
+        if (snapshot.entries.isEmpty()) {
+            Diag.log(
+                TAG,
+                "dewidebug play from the PC screen page with nothing loaded: the queue is empty, nothing played"
+            )
+            return "the queue on the phone is empty"
+        }
+        scope.launch { queue.playCurrentOrNext("the PC screen page's play, with nothing loaded on the phone") }
         return null
     }
 

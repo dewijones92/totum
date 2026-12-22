@@ -120,6 +120,7 @@ public data class ScreenQueueRow(
     val thumbnail: String?,
     val played: ScreenRowPlayed,
     val current: Boolean,
+    val blurred: Boolean = false,
 )
 
 public data class ScreenQueuePage(
@@ -136,6 +137,8 @@ public interface ScreenQueue {
     public fun page(from: Int?, count: Int): ScreenQueuePage
 
     public fun play(position: Int, key: String): String?
+
+    public fun startCurrent(): String?
 }
 
 public object ScreenQueues {
@@ -144,8 +147,9 @@ public object ScreenQueues {
         private set
 
     public fun use(queue: ScreenQueue) {
+        val before = if (current == null) "none offered before" else "it replaces the one offered before"
         current = queue
-        Diag.log("screen", "dewidebug the phone's queue is offered to PC screen pages (${queue::class.simpleName})")
+        Diag.log("screen", "dewidebug the phone's queue is offered to PC screen pages ($before)")
     }
 }
 
@@ -157,7 +161,7 @@ public fun queuePageJson(page: ScreenQueuePage): String = buildString {
         append("""{"key":${quoted(row.key)},"pos":${row.position},"title":${quoted(row.title)},""")
         append(""""facts":${row.facts.joinToString(",", "[", "]") { quoted(it) }},""")
         append(""""length":${row.length?.let(::quoted) ?: "null"},""")
-        append(""""thumb":${row.thumbnail?.let(::quoted) ?: "null"},""")
+        append(""""thumb":${row.thumbnail?.let(::quoted) ?: "null"},"blur":${row.blurred},""")
         append(""""played":${quoted(row.played.word)},"current":${row.current}}""")
     }
     append("]}")

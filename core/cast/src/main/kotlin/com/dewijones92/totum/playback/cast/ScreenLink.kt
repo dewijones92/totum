@@ -284,6 +284,10 @@ public class ScreenLink(
             )
             return json(Http.OK, ASKED)
         }
+        if (screen.byeAtMs != 0L) {
+            Diag.warn(TAG, "dewidebug ${command.words}: from $from for screen $id, which said goodbye; refused")
+            return json(Http.CLIENT_ERROR, refusalJson(SAY_HELLO))
+        }
         if (replacedBy(id, query)) return replaced(id, "a command")
         touch(id)
         val who = "the PC screen page \"${screen.name}\" ($id) from $from"
@@ -315,6 +319,15 @@ public class ScreenLink(
     }
 
     private fun transport(id: String, command: ScreenTransportCommand): String? {
+        val source = queue()
+        if (command == ScreenTransportCommand.PlayPause && nowPlaying == null && source != null) {
+            Diag.log(
+                TAG,
+                "dewidebug play from the PC screen page ($id) with nothing loaded on the ${host.word}: " +
+                    "the queue is asked to start its current item, as a TV connecting with nothing loaded does",
+            )
+            return source.startCurrent()
+        }
         val run = onCommand ?: return "no play controls on the ${host.word} yet"
         run(id, command)
         return null
@@ -360,7 +373,7 @@ public class ScreenLink(
         val screen = screens[id]
         return when {
             start == -1 -> "no usable from"
-            screen == null || screen.byeAtMs != 0L -> "say hello first"
+            screen == null || screen.byeAtMs != 0L -> SAY_HELLO
             else -> null
         }
     }
@@ -433,6 +446,7 @@ public class ScreenLink(
         const val MAX_QUEUE_ROWS = 100
         const val ASKED = """{"asked":true}"""
         const val NO_QUEUE = "no queue to show on this host yet"
+        const val SAY_HELLO = "say hello first"
         val NO_CACHE = mapOf("Cache-Control" to "no-store")
     }
 }
