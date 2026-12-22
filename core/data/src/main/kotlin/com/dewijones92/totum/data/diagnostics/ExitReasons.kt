@@ -60,6 +60,7 @@ public object ExitReasons {
     private const val EXIT_SELF = 1
 
     private const val PERCEPTIBLE = 230
+    private const val MS_PER_MINUTE = 60_000L
 
     private val IMPORTANCE: Map<Int, String> = mapOf(
         100 to "on screen (foreground)",
@@ -89,7 +90,8 @@ public object ExitReasons {
             "expected: Android ended a process the person could not notice " +
                 "(${importanceWords(exit.importance)}), so it is logged and not reported"
         exit.reason == JAVA_CRASH && !javaCrashReported ->
-            "a Java crash our own crash handler wrote no report for (none noted for pid ${exit.pid} near that time), " +
+            "a Java crash our own crash handler wrote no report for (none noted for pid ${exit.pid} in the " +
+                "${ReportedCrashes.DEATH_WITHIN_MS / MS_PER_MINUTE} minutes before it ended), " +
                 "so it is sent as an exit report"
         else -> handlingOf(exit, javaCrashReported).words
     }
@@ -122,6 +124,17 @@ public object ExitTraces {
 
     private val REDACTOR = ReportRedactor()
 
+    private const val NATIVE_CRASH = 5
+
+    private const val WHAT_THE_REPORT_SAYS =
+        "the reason, Android's description, the status and the importance above are what this report says"
+
+    public val NATIVE_CRASH_TRACE: String =
+        "not included: a native crash's trace is its tombstone, which carries raw memory and registers that could " +
+            "hold a secret, so it is never read; $WHAT_THE_REPORT_SAYS"
+
+    public fun neverRead(exit: ProcessExit): Boolean = exit.reason == NATIVE_CRASH
+
     public fun excerpt(
         bytes: ByteArray?,
         limit: Int = MAX_BYTES,
@@ -133,8 +146,8 @@ public object ExitTraces {
         val longer = if (bytes.size > limit) " (the trace was longer; only its first $limit bytes were read)" else ""
         if (!looksLikeText(read)) {
             return "a binary trace of ${read.size} bytes (a native crash's tombstone, in protobuf form): not " +
-                "included, because a tombstone carries raw memory and registers that could hold a secret; the " +
-                "reason, Android's description, the status and the importance above are what this report says"
+                "included, because a tombstone carries raw memory and registers that could hold a secret; " +
+                WHAT_THE_REPORT_SAYS
         }
         val text = redact(String(read, Charsets.UTF_8))
         val cut = if (text.length > maxChars) {

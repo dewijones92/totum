@@ -156,6 +156,37 @@ class ProcessExitsTest {
     }
 
     @Test
+    fun `a crash note covers a death up to ten minutes later (the keeps-stopping dialog), never before`() {
+        val noted = Instant.parse("2026-12-22T06:00:00Z").toEpochMilli()
+        val notes = listOf(ReportedCrash(pid = 9, atMs = noted))
+
+        assertTrue("five minutes later", ReportedCrashes.covers(notes, exit(4, "2026-12-22T06:05:00Z", 9)))
+        assertTrue("ten minutes later", ReportedCrashes.covers(notes, exit(4, "2026-12-22T06:10:00Z", 9)))
+        assertFalse("a second before the note", ReportedCrashes.covers(notes, exit(4, "2026-12-22T05:59:59Z", 9)))
+        assertFalse("eleven minutes later", ReportedCrashes.covers(notes, exit(4, "2026-12-22T06:11:00Z", 9)))
+        assertFalse("another pid", ReportedCrashes.covers(notes, exit(4, "2026-12-22T06:01:00Z", 8)))
+    }
+
+    @Test
+    fun `the exits line runs Android's description through the redactor`() {
+        handle(listOf(exit(6, "2026-12-22T06:00:00Z", 701, description = "sent Bearer abcdef1234567890")))
+
+        val lines = Breadcrumbs.snapshot().filter { it.tag == ProcessExits.TAG }.map { it.message }
+        assertTrue(lines.any { "pid 701" in it })
+        assertFalse("the token is in the [exits] line: $lines", lines.any { "abcdef1234567890" in it })
+    }
+
+    @Test
+    fun `a native crash's trace is never read or kept, even when it looks like text`() {
+        val read = handle(listOf(exit(5, "2026-12-22T06:00:00Z", 801), exit(6, "2026-12-22T06:01:00Z", 802)))
+
+        assertEquals(setOf(801, 802), read.reported.map { it.pid }.toSet())
+        assertEquals("only the ANR's trace is read", listOf(802), tracesAsked)
+        val native = reports.single().exits.single { it.exit.pid == 801 }.trace
+        assertTrue(native, "not included" in native && "trace of 801" !in native)
+    }
+
+    @Test
     fun `a swipe away from Recents is the person stopping it, so it is logged and not reported`() {
         val swiped = exit(10, "2026-12-22T06:00:00Z", 601, importance = 100, description = "remove task")
 
@@ -330,7 +361,7 @@ class ProcessExitsTest {
 
         assertEquals(listOf(3, 4, 5), read.all().map { it.pid })
         assertTrue(read.covers(exit(4, "1970-01-01T00:00:04.500Z", 4)))
-        assertFalse("too far from the note", read.covers(exit(4, "1970-01-01T01:00:00Z", 4)))
+        assertFalse("too long after the note", read.covers(exit(4, "1970-01-01T01:00:00Z", 4)))
         assertFalse("never noted", read.covers(exit(4, "1970-01-01T00:00:01Z", 1)))
         assertTrue(FileReportedCrashes(folder.root.resolve("absent")).all().isEmpty())
     }

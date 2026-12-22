@@ -3,7 +3,6 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.writeTextReplacing
 import java.io.File
-import kotlin.math.abs
 
 public data class ReportedCrash(val pid: Int, val atMs: Long)
 
@@ -15,11 +14,11 @@ public interface ReportedCrashes {
     public fun covers(exit: ProcessExit): Boolean = covers(all(), exit)
 
     public companion object {
-        public const val SAME_CRASH_WITHIN_MS: Long = 60_000L
+        public const val DEATH_WITHIN_MS: Long = 10 * 60_000L
         public const val KEEP: Int = 32
 
         public fun covers(noted: List<ReportedCrash>, exit: ProcessExit): Boolean =
-            noted.any { it.pid == exit.pid && abs(exit.timestampMs - it.atMs) <= SAME_CRASH_WITHIN_MS }
+            noted.any { it.pid == exit.pid && exit.timestampMs - it.atMs in 0..DEATH_WITHIN_MS }
     }
 }
 
@@ -35,11 +34,13 @@ public class InMemoryReportedCrashes : ReportedCrashes {
 
 public class FileReportedCrashes(private val file: File, private val keep: Int = ReportedCrashes.KEEP) :
     ReportedCrashes {
+    @Synchronized
     override fun note(pid: Int, atMs: Long) {
         val kept = (all() + ReportedCrash(pid, atMs)).takeLast(keep)
         file.writeTextReplacing(kept.joinToString("\n") { "${it.pid}\t${it.atMs}" })
     }
 
+    @Synchronized
     override fun all(): List<ReportedCrash> {
         if (!file.exists()) return emptyList()
         return runCatching {

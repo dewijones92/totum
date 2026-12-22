@@ -141,11 +141,12 @@ public class ProcessExits(
         report: (ExitReport) -> String?,
     ): String? {
         val withTraces = toReport.mapIndexed { index, exit ->
-            val trace = if (index < MAX_TRACES) {
-                runCatching { ExitTraces.excerpt(readTrace(exit), redact = redact) }
-                    .getOrElse { "the trace could not be read: $it" }
-            } else {
-                "not included: one report carries the traces of the newest $MAX_TRACES ends only"
+            val trace = when {
+                ExitTraces.neverRead(exit) -> ExitTraces.NATIVE_CRASH_TRACE
+                index < MAX_TRACES ->
+                    runCatching { ExitTraces.excerpt(readTrace(exit), redact = redact) }
+                        .getOrElse { "the trace could not be read: $it" }
+                else -> "not included: one report carries the traces of the newest $MAX_TRACES ends only"
             }
             ReportedExit(exit.copy(description = exit.description?.let(redact)), whyHandled(exit), trace)
         }
@@ -185,7 +186,8 @@ public class ProcessExits(
         "dewidebug the process that ended at ${instant(exit.timestampMs)} " +
             "(${ago(exit.timestampMs)} before this read) " +
             "[pid ${exit.pid}, process ${exit.processName}] ended because: ${ExitReasons.words(exit.reason)}; " +
-            "Android said: ${exit.description?.let { "\"$it\"" } ?: "nothing"}; ${ExitReasons.statusWords(exit)}; " +
+            "Android said: ${exit.description?.let { "\"${redact(it)}\"" } ?: "nothing"}; " +
+            "${ExitReasons.statusWords(exit)}; " +
             "it was ${ExitReasons.importanceWords(exit.importance)}; memory pss=${exit.pssKb / KB}MB " +
             "rss=${exit.rssKb / KB}MB; ${whyHandled(exit)}"
 
