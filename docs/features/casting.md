@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-08
+updated: 2026-12-22
 ---
 
 # Casting
@@ -206,6 +206,22 @@ playing") → **▶️ Watch here** moves it to the PC with sound, or plays the 
 Nothing to tap on the phone. While the phone is charging on Wi-Fi it shows a quiet "🖥️ Ready for your PC" notice.
 Logs: `[screen] Watch here pressed …`, `Watch here on screen …: moving what the phone has …` or `… the queue is asked …`,
 `[queue] the PC screen's Watch here …: played=…`, `PC screen ready/not ready (charging=… wifi=…)`.
+
+**The queue and play controls on the page (2026-12-22, [ADR 254](../adr/0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md)):**
+a 📜 Queue panel beside the video lists the phone's queue a page at a time (40 rows, ⬆️ Earlier and ⬇️ Later for more,
+🎯 Now back to the current row, ✖️ to hide it; under the page below 760 px wide), with the current row marked ▶️, each
+row's shielded title, picture, length, the Queue tab's facts and ✅ Played or ⏯️ Part played. Tapping a row plays it as a
+tap on that row in the Queue tab does (`PlaybackQueue.jumpTo`), wherever things play. The bar under the video has
+⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this screen the bar stays shown and follows what the phone plays, and its seek
+bar seeks that. The phone still decides everything: the page sends commands (`/screen/do`) and reads rows
+(`/screen/queue`), and reads them again only when the queue's version in the once-a-second state reply changes. The Pi's
+own page shows neither the panel nor the keys (it has no queue yet). Removing, reordering and Play next from the page are
+[a todo](../todos/screen-page-queue-editing.md). Logs: `[screen] dewidebug <command>, asked by the PC screen page "…"
+(…) from …: handed to the phone` or `: refused, …`, `dewidebug <command> from the PC screen page (…) on the <player>
+[before: …]`, `dewidebug the PC screen page asks to play queue row #… (…), still at #… / moved to #…`, `dewidebug queue
+rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
+`SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium
+(`tools/cast-bench/screen/queue-screen.sh`); not yet with a real phone.
 
 ## On the home VPN (2026-10-31)
 

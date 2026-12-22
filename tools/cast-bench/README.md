@@ -49,6 +49,12 @@ that was checked with a local `nginx -c`.
 `screen/phone-screen-standin.py` (a stand-in for the phone's page server) and a headless Edge plays the public link from the gate on another
 origin. `MODE=phone` sends the load the old way, without `"direct":true`, and fails with Shaka error 1001.
 
+`screen/queue-screen.sh [shots dir]` checks the page's queue panel and play controls (ADR 254): the stand-in in `queue` mode plays the
+phone's side with a 6,869-row queue, and `screen/queue-screen-check.py` drives the real `screen.html` in a headless Chromium on the LAN
+path and on the relay session path (27 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
+every call, hiding the panel, phone width, and a host that offers nothing). Needs python3 with playwright and its Chromium; leaves
+`queue-pc.png` and `queue-narrow.png` in the shots dir.
+
 ## DLNA and AirPlay stand-ins (no device needed, silent)
 
 ADR 174. `discover-dlna.py [host]` prints `name=description-url` lines for `TOTUM_DLNA_TARGETS` (SSDP; run it on the Pi host,

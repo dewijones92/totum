@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Architecture decision records
@@ -260,3 +260,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 248 | [Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs](0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md) | Accepted |
 | 249 | [A tap while the video controls fade out shows them, and never reaches a control](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) | Accepted |
 | 250 | [The Pi updates itself to each Latest release when it is idle](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) | Accepted |
+| 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |
