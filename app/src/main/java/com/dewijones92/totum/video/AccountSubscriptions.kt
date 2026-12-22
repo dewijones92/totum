@@ -12,12 +12,14 @@ import com.dewijones92.totum.innertube.subscriptions.SubscriptionsResult
 import com.dewijones92.totum.innertube.subscriptions.YouTubeSubscriptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The signed-in account's subscribed channels, read LIVE from YouTube — there
@@ -80,6 +82,17 @@ class AccountSubscriptions(
      */
     private var listPublications = 0
 
+    /**
+     * The [completionSequence] reading the most recent publishing load started
+     * with. A batch resolution asks it whether a load that published while the
+     * batch was open already accounts for the batch's newest success: a
+     * publication whose fetch began AFTER that success completed is taken to
+     * reflect it, so the success has been published and the batch defers to
+     * the published list; one that began before it has not seen it, so the
+     * success still stands over the publication.
+     */
+    private var lastPublishCompletionsAtStart = 0L
+
     /** Numbers the edits as they start; a batch keeps the newest successful one's number. */
     private var editSequence = 0L
 
@@ -87,12 +100,17 @@ class AccountSubscriptions(
     private val editBatches = mutableMapOf<SourceId, EditBatch>()
 
     /**
-     * Numbers the writes as they COMPLETE, and remembers the newest completed
-     * write per channel. A load whose fetch began before a write completed can
-     * publish the membership from before that write — the write is the newer
-     * truth — so a publishing load re-applies the writes that completed while
-     * it was fetching (see [withCompletedEdits]) and forgets the ones its fetch
-     * began after.
+     * Numbers the writes as they COMPLETE, and remembers the newest successful
+     * write per channel — newest by the order the edits STARTED, not the order
+     * their answers arrived. Two overlapping opposite edits can be answered out
+     * of order, and the last ANSWER is not the truth: the newest edit is, and
+     * it is the same truth a batch resolution applies (see [EditBatch]), so
+     * the overlay and the resolution can never publish different membership
+     * for the same confirmed edits. A load whose fetch began before a write
+     * completed can publish the membership from before that write — the write
+     * is the newer truth — so a publishing load re-applies the writes that
+     * completed while it was fetching (see [withCompletedEdits]) and forgets
+     * the ones its fetch began after.
      */
     private var completionSequence = 0L
     private val completedEdits = mutableMapOf<SourceId, CompletedEdit>()
@@ -112,11 +130,17 @@ class AccountSubscriptions(
      * settles (see [resolveBatch]). [baseline] is the channel's entry before
      * the batch's first edit (null: it was not in the list);
      * [publicationsAtOpen] and [sessionAtOpen] are the readings the resolution
-     * is judged against.
+     * is judged against. Both are `var` because a load that publishes while
+     * the batch is open REBASES the batch onto the list it published (see
+     * [publishLoad]): from then on the published list is the membership the
+     * batch started from, and a resolution that still compared against the
+     * pre-publication readings would mistake that publication for one the
+     * batch must defer to wholesale — leaving a failed edit standing in the
+     * very list the load fetched from YouTube.
      */
     private class EditBatch(
-        val baseline: MediaSource.VideoChannel?,
-        val publicationsAtOpen: Int,
+        var baseline: MediaSource.VideoChannel?,
+        var publicationsAtOpen: Int,
         val sessionAtOpen: String?,
     ) {
         var outstanding: Int = 0
@@ -125,6 +149,15 @@ class AccountSubscriptions(
         var newestSuccessEdit: Long = 0L
         var newestSuccessSubscribed: Boolean = false
         var newestSuccessEntry: MediaSource.VideoChannel? = null
+
+        /**
+         * The completion number of that same write. One number cannot serve
+         * both questions the resolution asks: which write is newest is a
+         * question about START order, but whether a publication already
+         * reflects the write is a question about when it COMPLETED relative
+         * to the fetch — so the batch carries both.
+         */
+        var newestSuccessCompletion: Long = 0L
     }
 
     /** A write YouTube has answered successfully, remembered for loads whose fetch overlapped it. */
@@ -133,6 +166,8 @@ class AccountSubscriptions(
         val session: String?,
         val subscribed: Boolean,
         val entry: MediaSource.VideoChannel,
+        /** The starting number of the edit this records; see [completedEdits]. */
+        val edit: Long,
     )
 
     /** The stamp of the session currently holding the account slot; see [channelsSession]. */
@@ -305,6 +340,19 @@ class AccountSubscriptions(
             sessionAtStart,
         )
         listPublications++
+        lastPublishCompletionsAtStart = completionsAtStart
+        // A batch still open across this publication is rebased onto the list
+        // just published — the list WITH the completed edits laid over it, so
+        // the batch's new baseline already reflects every write this
+        // publication accounts for. Only this session's batches: a replaced
+        // session's batch keeps the readings it opened with, and its
+        // resolution's session check is what keeps it off this list.
+        for ((id, open) in editBatches) {
+            if (open.sessionAtOpen == sessionAtStart) {
+                open.baseline = _channels.value.firstOrNull { it.id == id }
+                open.publicationsAtOpen = listPublications
+            }
+        }
         _loaded.value = true
         channelsSession = sessionAtStart
         channelsComplete = result.complete
@@ -396,6 +444,11 @@ class AccountSubscriptions(
                 val without = list.filterNot { it.id == source.id }
                 if (subscribed) without + source else without
             }
+            // The list now holds a membership YouTube has never seen and this
+            // edit will never settle, so it is no longer known to be the
+            // account's whole list: a consumer handing it onward must refuse
+            // it until a load makes it whole again.
+            channelsComplete = false
             return false
         }
         // The session stamp is read BEFORE the batch state is captured, and
@@ -405,6 +458,21 @@ class AccountSubscriptions(
         // after the edit, so a failed write's resolution would defer to it and
         // leave the failed membership standing.
         val sessionAtEdit = account.sessionStamp()
+        val openBatch = editBatches[source.id]
+        if (openBatch != null && openBatch.sessionAtOpen != sessionAtEdit) {
+            // The open batch belongs to a session that no longer holds the
+            // account: its edits were the previous account's writes, and this
+            // edit — the current account's — must not be resolved by that
+            // batch's session check or its stale outstanding count. The old
+            // batch is retired here; its writes still settle against it, and
+            // closeBatch's identity check keeps that settlement from touching
+            // this session's batch or list.
+            Diag.log(
+                "subs",
+                "an edit opened its own batch: the open one belonged to a replaced session",
+            )
+            editBatches.remove(source.id)
+        }
         val batch = editBatches.getOrPut(source.id) {
             EditBatch(
                 baseline = _channels.value.firstOrNull { it.id == source.id },
@@ -425,19 +493,48 @@ class AccountSubscriptions(
         try {
             val ok = actions.setSubscribed(channelId, subscribed) is ActionResult.Success
             if (ok) {
-                completedEdits[source.id] =
-                    CompletedEdit(++completionSequence, sessionAtEdit, subscribed, source)
+                // The completion number is taken for EVERY success, but the
+                // remembered entry is only replaced by a NEWER edit: two
+                // overlapping opposite edits answered out of order must leave
+                // the newest edit's membership recorded, or the overlay in
+                // [withCompletedEdits] and the batch resolution would publish
+                // different membership for the same confirmed edits. The batch
+                // records the same completion, so a resolution can ask whether
+                // a publication already reflects this success.
+                val completion = ++completionSequence
+                val recorded = completedEdits[source.id]
+                if (recorded == null || edit > recorded.edit) {
+                    completedEdits[source.id] =
+                        CompletedEdit(completion, sessionAtEdit, subscribed, source, edit)
+                }
                 if (edit > batch.newestSuccessEdit) {
                     batch.newestSuccessEdit = edit
                     batch.newestSuccessSubscribed = subscribed
                     batch.newestSuccessEntry = source
+                    batch.newestSuccessCompletion = completion
                 }
             }
-            batch.outstanding--
-            if (batch.outstanding == 0) resolveBatch(source, batch)
             return ok
         } finally {
-            _writesInFlight.update { it - 1 }
+            // The batch is settled however the write ended — answered, failed,
+            // thrown, or CANCELLED. A cancelled write (its coroutine torn down
+            // while YouTube was still being asked) never reaches a return, and
+            // settling only on the answered paths would abandon the batch: its
+            // outstanding count never reaches zero, the optimistic membership
+            // is never resolved, and a consumer waiting on [writesInFlight]
+            // could be handed a list holding a change YouTube never made.
+            // NonCancellable because the settlement itself suspends (a
+            // resolution re-reads the session) and the caller may already be
+            // cancelled; the count is decremented only after it, preserving
+            // the invariant above.
+            try {
+                withContext(NonCancellable) {
+                    batch.outstanding--
+                    if (batch.outstanding == 0) resolveBatch(source, batch)
+                }
+            } finally {
+                _writesInFlight.update { it - 1 }
+            }
         }
     }
 
@@ -462,7 +559,18 @@ class AccountSubscriptions(
      */
     private suspend fun resolveBatch(source: MediaSource.VideoChannel, batch: EditBatch) {
         val publishedMeanwhile = listPublications != batch.publicationsAtOpen
-        if (batch.newestSuccessEdit > 0L && publishedMeanwhile) {
+        // Whether the batch's newest success still stands over a list published
+        // while the batch was open. A publication accounts for a success only
+        // when its fetch began after the success completed — the same rule
+        // [withCompletedEdits] lays the overlay by — so a success no
+        // publication accounts for is newer truth than any published list,
+        // while one a publication does account for has already been published:
+        // the list standing is that publication's (overlaid) answer, and
+        // re-applying the success over it would resurrect an older edit
+        // against a newer load.
+        val successStands = batch.newestSuccessEdit > 0L &&
+            batch.newestSuccessCompletion > lastPublishCompletionsAtStart
+        if (successStands && publishedMeanwhile) {
             val sessionNow = account.sessionStamp()
             if (sessionNow == null || sessionNow != batch.sessionAtOpen) {
                 Diag.log(
@@ -476,14 +584,21 @@ class AccountSubscriptions(
         if (!closeBatch(source, batch)) return
         val target: Boolean
         val entry: MediaSource.VideoChannel?
-        if (batch.newestSuccessEdit > 0L) {
+        if (successStands) {
             target = batch.newestSuccessSubscribed
             entry = batch.newestSuccessEntry
         } else if (publishedMeanwhile) {
+            // No success stands over the published list, so it is left exactly
+            // alone. That covers all three ways of arriving here: the
+            // publication already reflects the batch's success (its fetch
+            // began after the success completed); every write failed and the
+            // published list is fresher truth than the baseline; or the list
+            // standing belongs to another session now, whose membership the
+            // baseline — this session's — must never be restored into.
             Diag.log(
                 "subs",
-                "failed edits were not reverted: a load published while they were in " +
-                    "flight, and its list is the fresher truth",
+                "a settled batch defers to the list a load published while it was open: " +
+                    "that list is the fresher truth for its writes",
             )
             return
         } else {

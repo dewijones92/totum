@@ -3,7 +3,7 @@ title: Subscriptions export
 kind: feature
 status: built 2026-12-20; device checks owed
 area: subscriptions
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Subscriptions export
@@ -66,6 +66,24 @@ compare), and
 slot still holds the session it was fetched for, so a late answer can
 neither resurrect a replaced account nor clear its successor.
 
+The edit-batch machinery was hardened in the PR #83 review round
+(2026-12-22) against the ways an edit's resolution could disagree with
+the list or strand a change: a write whose coroutine is cancelled
+settles its batch like any other ending, so no optimistic membership
+is left unresolved; the completed-edit overlay and the batch resolution
+keep the same truth — the newest edit by start order, not the last
+answer to arrive; an edit batch belongs to the session that opened it,
+so a replacement account's edit of the same channel opens its own
+batch rather than being resolved by its predecessor's; a load that
+publishes while a batch is open rebases the batch onto the published
+list, so a later failed edit is still reverted instead of deferring
+wholesale to the publication; a local-only edit (a channel with no
+`UC…` id to write to) marks the list no longer known-complete, so the
+export refuses it until a load makes it whole again; and the export
+re-asks its settled-writes question at the snapshot itself, because a
+write can begin while the export's session read is parked in token
+storage, after the wait for writes has already passed.
+
 Building the document is tracked through the Operations seam, so the
 wait shows in the progress strip with Cancel while it runs. It runs as
 its own operation kind (`SUBSCRIPTIONS_EXPORT`), whose end the result
@@ -115,7 +133,10 @@ it; a partial load, and a partial list already sitting there, fail it
 too; an account switch during the load keeps the old account's channels
 out of the export; the export waits for a subscription write still in
 flight rather than handing over its unconfirmed membership, and fails
-if the write is never answered; a failed subscribe write does not
+if the write is never answered; a write that begins while the export
+is reading the session still fails it; a channel the account cannot
+mirror (no `UC…` id) makes the list unexportable until a load makes
+it whole; a failed subscribe write does not
 clobber a list a refresh published while the write was in flight; the
 intake verdicts — a fresh request is offered once and consumed once, a
 replayed one is taken but never offered, an unrelated intent is left
@@ -126,7 +147,12 @@ a replaced session is discarded and the current session's list is
 fetched instead, and a channel's overlapping edits resolve as one
 batch — the newest successful write is the truth, a subscribe and an
 unsubscribe that both fail leave the channel as it was before them, and
-a failed edit does not undo an earlier one that succeeded.
+a failed edit does not undo an earlier one that succeeded. It also
+covers the review-round hardening: a cancelled write still settles its
+batch; out-of-order answers to opposite edits leave a landing load
+publishing the newest edit's membership; an edit made after an account
+change is resolved by its own session's batch, not its predecessor's;
+and a failed edit made after a refresh published is still reverted.
 `YouTubeAccountTest` covers the session stamp and the refresh slot
 guard: an outcome that lands after the session changed is neither
 persisted nor cleared over its successor.

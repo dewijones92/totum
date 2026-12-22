@@ -456,6 +456,209 @@ class SubscriptionsFetchedOnceTest {
     }
 
     /**
+     * A write whose coroutine is cancelled while YouTube is still being asked
+     * never returns an answer — but its batch must still settle. Left
+     * unsettled, the batch's outstanding count never reaches zero, the
+     * optimistic membership is never resolved, and the in-flight count the
+     * export waits on is decremented over a list still holding a change
+     * YouTube never made.
+     */
+    @Test
+    fun `a cancelled write still settles its batch`() = runTest(dispatcher) {
+        val actions = SequencedYouTubeActions(2)
+        val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+        subs.refresh()
+        advanceUntilIdle()
+
+        val other = source("UCother", "Other")
+        val write = async { subs.setSubscribed(other, subscribed = true) }
+        runCurrent()
+        actions.awaitWriteStarted(0)
+        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+        assertEquals(1, subs.writesInFlight.value)
+
+        write.cancel()
+        advanceUntilIdle()
+
+        assertEquals(
+            "a cancelled write leaves the list as it was before the edit",
+            listOf("WarFronts"),
+            subs.channels.value.map { it.title },
+        )
+        assertEquals(0, subs.writesInFlight.value)
+
+        val retry = async { subs.setSubscribed(other, subscribed = true) }
+        runCurrent()
+        actions.awaitWriteStarted(1)
+        actions.completeWrite(1, ActionResult.Failure("no network"))
+        assertEquals(false, retry.await())
+        assertEquals(
+            "a later edit still resolves after the cancelled one",
+            listOf("WarFronts"),
+            subs.channels.value.map { it.title },
+        )
+    }
+
+    /**
+     * Two overlapping opposite edits answered OUT of order: the unsubscribe
+     * (the newer edit) is answered first, the subscribe second. The batch
+     * resolution leaves the channel unsubscribed — the newest edit is the
+     * truth — and a load that was fetching throughout must publish the same
+     * answer when it lands. Recording the last ANSWER as the completed edit
+     * would lay the subscribe over the fetched list and resurrect the channel.
+     */
+    @Test
+    fun `a load landing after out-of-order answers keeps the newest edit, not the last answer`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val fetch = GatedSecondFetch(
+                first = listOf(channel("UCwarfronts", "WarFronts")),
+                gate = gate,
+                later = listOf(channel("UCwarfronts", "WarFronts"), channel("UCother", "Other")),
+            )
+            val actions = SequencedYouTubeActions(2)
+            val subs = AccountSubscriptions(fetch, actions, account, CoroutineScope(dispatcher)) { clock }
+            subs.refresh()
+            advanceUntilIdle()
+
+            subs.refresh(force = true)
+            runCurrent()
+
+            val other = source("UCother", "Other")
+            val subscribe = async { subs.setSubscribed(other, subscribed = true) }
+            runCurrent()
+            actions.awaitWriteStarted(0)
+            val unsubscribe = async { subs.setSubscribed(other, subscribed = false) }
+            runCurrent()
+            actions.awaitWriteStarted(1)
+
+            actions.completeWrite(1, ActionResult.Success)
+            assertEquals(true, unsubscribe.await())
+            actions.completeWrite(0, ActionResult.Success)
+            assertEquals(true, subscribe.await())
+            assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(
+                "the overlay keeps the newest edit, not the last answer",
+                listOf("WarFronts"),
+                subs.channels.value.map { it.title },
+            )
+        }
+
+    /**
+     * An edit made under one account must not be resolved by the next
+     * account's batch. The first account's write is still in flight when the
+     * account changes; the new account's edit of the same channel opens its
+     * OWN batch, so its success lands in its own list — and the old account's
+     * late success lands nowhere.
+     */
+    @Test
+    fun `an edit after an account change is not resolved by the previous account's batch`() =
+        runTest(dispatcher) {
+            val fetch = GatedSecondFetch(
+                first = listOf(channel("UCwarfronts", "WarFronts")),
+                gate = CompletableDeferred(Unit),
+                later = listOf(channel("UCthird", "Third")),
+            )
+            val actions = SequencedYouTubeActions(2)
+            val subs = AccountSubscriptions(fetch, actions, account, CoroutineScope(dispatcher)) { clock }
+            subs.refresh()
+            advanceUntilIdle()
+
+            val other = source("UCother", "Other")
+            val first = async { subs.setSubscribed(other, subscribed = true) }
+            runCurrent()
+            actions.awaitWriteStarted(0)
+
+            tokens.save(OAuthTokens(AccessToken("at2"), RefreshToken("someone-else"), Long.MAX_VALUE))
+            val second = async { subs.setSubscribed(other, subscribed = true) }
+            runCurrent()
+            actions.awaitWriteStarted(1)
+
+            subs.refresh(force = true)
+            advanceUntilIdle()
+            assertEquals(listOf("Third"), subs.channels.value.map { it.title })
+
+            actions.completeWrite(1, ActionResult.Success)
+            assertEquals(true, second.await())
+            assertEquals(
+                "the new account's own edit stands in its list",
+                listOf("Third", "Other"),
+                subs.channels.value.map { it.title },
+            )
+
+            actions.completeWrite(0, ActionResult.Success)
+            assertEquals(true, first.await())
+            assertEquals(
+                "the replaced account's late success changes nothing",
+                listOf("Third", "Other"),
+                subs.channels.value.map { it.title },
+            )
+        }
+
+    /**
+     * A refresh that publishes while an edit is in flight rebases the edit's
+     * batch onto the published list: the publication is not a reason to leave
+     * a LATER failed edit standing. Here both writes fail — one answered
+     * either side of the publication — and the channel must end as the
+     * published list had it: absent.
+     */
+    @Test
+    fun `a failed edit made after a refresh published is still reverted`() = runTest(dispatcher) {
+        val actions = SequencedYouTubeActions(2)
+        val subs = AccountSubscriptions(subscriptions, actions, account, CoroutineScope(dispatcher)) { clock }
+        subs.refresh()
+        advanceUntilIdle()
+
+        val other = source("UCother", "Other")
+        val first = async { subs.setSubscribed(other, subscribed = true) }
+        runCurrent()
+        actions.awaitWriteStarted(0)
+        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+
+        subs.refresh(force = true)
+        advanceUntilIdle()
+        assertEquals(listOf("WarFronts"), subs.channels.value.map { it.title })
+
+        val second = async { subs.setSubscribed(other, subscribed = true) }
+        runCurrent()
+        actions.awaitWriteStarted(1)
+        assertEquals(listOf("WarFronts", "Other"), subs.channels.value.map { it.title })
+
+        actions.completeWrite(0, ActionResult.Failure("no network"))
+        assertEquals(false, first.await())
+        actions.completeWrite(1, ActionResult.Failure("no network"))
+        assertEquals(false, second.await())
+
+        assertEquals(
+            "both writes failed, so the channel is not subscribed",
+            listOf("WarFronts"),
+            subs.channels.value.map { it.title },
+        )
+    }
+
+    /**
+     * Answers the first fetch at once and holds every later one on [gate], so a
+     * test can settle writes while a load is mid-fetch and then let it land.
+     */
+    private class GatedSecondFetch(
+        private val first: List<SubscribedChannel>,
+        private val gate: CompletableDeferred<Unit>,
+        private val later: List<SubscribedChannel>,
+    ) : YouTubeSubscriptions {
+        private var calls = 0
+
+        override suspend fun list(): SubscriptionsResult {
+            calls++
+            if (calls > 1) gate.await()
+            return SubscriptionsResult.Success(if (calls == 1) first else later)
+        }
+    }
+
+    /**
      * Hands out one gate per write, in call order, so a test can hold several
      * writes in flight at once and settle them in any order it chooses.
      */
@@ -497,5 +700,12 @@ class SubscriptionsFetchedOnceTest {
         title = title,
         channelUrl = HttpUrl.of("https://www.youtube.com/channel/$id"),
         avatarUrl = null,
+    )
+
+    private fun source(id: String, title: String) = MediaSource.VideoChannel(
+        id = SourceId("https://www.youtube.com/channel/$id"),
+        title = title,
+        channelUrl = HttpUrl.of("https://www.youtube.com/channel/$id"),
+        artworkUrl = null,
     )
 }

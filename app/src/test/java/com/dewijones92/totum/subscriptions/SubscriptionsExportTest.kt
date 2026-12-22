@@ -1,6 +1,7 @@
 package com.dewijones92.totum.subscriptions
 
 import com.dewijones92.totum.ShareArrival
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.actions.ActionResult
@@ -10,6 +11,7 @@ import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
+import com.dewijones92.totum.innertube.auth.TokenStore
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.auth.fake.FakeYouTubeAuth
 import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
@@ -325,6 +327,121 @@ class SubscriptionsExportTest {
         writeGate.complete(ActionResult.Failure("test over"))
         assertFalse(write.await())
     }
+
+    /** A token store whose next load can be held open by the test. */
+    private class GatedTokenStore(initial: OAuthTokens?) : TokenStore {
+        private var tokens = initial
+        private var gate: CompletableDeferred<Unit>? = null
+
+        /** Holds the NEXT load open until the returned gate is completed. */
+        fun holdNextLoad(): CompletableDeferred<Unit> {
+            val next = CompletableDeferred<Unit>()
+            gate = next
+            return next
+        }
+
+        override suspend fun load(): OAuthTokens? {
+            val held = gate
+            if (held != null) {
+                gate = null
+                held.await()
+            }
+            return tokens
+        }
+
+        override suspend fun save(tokens: OAuthTokens) {
+            this.tokens = tokens
+        }
+
+        override suspend fun clear() {
+            tokens = null
+        }
+    }
+
+    /**
+     * The export's settled-writes wait runs BEFORE its session read, and the
+     * session read suspends — token storage switches dispatchers — so a write
+     * can begin while the read is parked, after the wait has already passed.
+     * The snapshot must ask the wait's question again: a list carrying a
+     * change YouTube has not answered is not handed over.
+     */
+    @Test
+    fun `a write that begins while the export is reading the session still fails the export`() = runTest {
+        val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val writeGate = CompletableDeferred<ActionResult>()
+        val store = GatedTokenStore(TOKENS)
+        val account = YouTubeAccount(FakeYouTubeAuth(), store, nowEpochSeconds = { 0 })
+        val subscriptions = AccountSubscriptions(
+            DelayedYouTubeSubscriptions(openGate, listOf(CHANNEL)),
+            GatedYouTubeActions(writeGate),
+            account,
+            CoroutineScope(StandardTestDispatcher(testScheduler)),
+            { CLOCK_START_MS },
+        )
+        subscriptions.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(CHANNEL.title), subscriptions.channels.value.map { it.title })
+
+        val stampGate = store.holdNextLoad()
+        val pending = async { runCatching { SubscriptionsExport.awaitChannels(subscriptions) } }
+        advanceUntilIdle()
+
+        val write = async { subscriptions.setSubscribed(OTHER_CHANNEL.asSource(), subscribed = true) }
+        advanceUntilIdle()
+        assertEquals(1, subscriptions.writesInFlight.value)
+
+        stampGate.complete(Unit)
+        advanceUntilIdle()
+
+        val failure = pending.await().exceptionOrNull()
+        assertTrue("expected an ExportException, got $failure", failure is SubscriptionsExport.ExportException)
+        assertTrue(
+            "the refusal names the unconfirmed change, got: ${failure?.message}",
+            failure?.message.orEmpty().contains("still being confirmed"),
+        )
+
+        writeGate.complete(ActionResult.Success)
+        assertTrue(write.await())
+    }
+
+    /**
+     * A channel reached by its handle has no `/channel/<id>` to write to, so
+     * subscribing to it is a local-only edit: the list then holds a membership
+     * YouTube has never seen and will never confirm, and it is no longer known
+     * to be the account's whole list — the export must refuse it, rather than
+     * serialise the entry as a YouTube subscription it cannot name.
+     */
+    @Test
+    fun `a channel the account cannot mirror makes the list unexportable until a load makes it whole`() =
+        runTest {
+            val openGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+            val account = accountSubscriptions(
+                signedIn = true,
+                subscriptions = DelayedYouTubeSubscriptions(openGate, listOf(CHANNEL)),
+            )
+            account.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(CHANNEL.title), account.channels.value.map { it.title })
+
+            val handleOnly = MediaSource.VideoChannel(
+                id = SourceId("https://www.youtube.com/@somehandle"),
+                title = "Handle Only",
+                channelUrl = HttpUrl.of("https://www.youtube.com/@somehandle"),
+                artworkUrl = null,
+            )
+            assertFalse(account.setSubscribed(handleOnly, subscribed = true))
+            assertEquals(
+                listOf(CHANNEL.title, "Handle Only"),
+                account.channels.value.map { it.title },
+            )
+
+            try {
+                SubscriptionsExport.awaitChannels(account)
+                fail("a list holding a change YouTube never saw must fail the export")
+            } catch (expected: SubscriptionsExport.ExportException) {
+                assertTrue(expected.message.orEmpty().contains("partly"))
+            }
+        }
 
     /** A subscribe write that only settles once the test opens the gate. */
     private class GatedYouTubeActions(

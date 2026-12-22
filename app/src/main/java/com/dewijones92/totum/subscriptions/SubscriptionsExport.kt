@@ -175,6 +175,19 @@ object SubscriptionsExport {
             }
         }
         if (refusal == null) refusal = staleListRefusal(account)
+        if (refusal == null && account.writesInFlight.value != 0) {
+            // The settled-writes wait above ran BEFORE the session read inside
+            // [staleListRefusal], and that read suspends — token storage
+            // switches dispatchers — so a write can begin while it is parked:
+            // after the wait has already passed, and too late for the wait to
+            // see. The wait's question is therefore asked once more at the
+            // snapshot itself, so the list handed over never carries a change
+            // YouTube has not answered.
+            refusal = ExportException(
+                "a subscription change is still being confirmed — the export was not made; " +
+                    "try again in a moment",
+            )
+        }
         if (refusal != null) throw refusal
         return account.channels.value
     }
