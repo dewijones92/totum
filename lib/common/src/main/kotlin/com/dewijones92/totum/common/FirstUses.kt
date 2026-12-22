@@ -14,6 +14,7 @@ public object FirstUses {
         DEVICE_COLOUR_FROM_NAME("a device painted from its name"),
         LONG_ONES_CHANNELS_FRESHENED("Long ones refreshed its channels"),
         DECODE_LIMITS_PURGED("old decode limits dropped once"),
+        PROCESS_EXIT_READ("Android's record of why the app's process ended read and handled"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)
