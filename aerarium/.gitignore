@@ -3,6 +3,8 @@ dist/
 coverage/
 playwright-report/
 test-results/
+reports/
+/evidence/
 e2e/.tmp/
 *.log
 .env

@@ -114,7 +114,8 @@ Totum only:
   downloads have their own cap of 4. A **429** means exponential back-off with jitter; a **"not a bot"** refusal backs
   yt-dlp off (1, 2, 4 … 60 min, reset by a success). Either shows a banner on every tab and is logged and counted. The Pi's
   `totum serve` and the CLI are bound too: one `Politeness` per process, taken as a parameter by any new path.
-- **Look at a changed screen** with `adb exec-out screencap -p`, and check a real flow on a device, not only by tests.
+- **Look at a changed screen** with `adb exec-out screencap -p`, and check a real flow on a device, not only by tests. With no
+  device at hand, have CI take the picture: `TestShots.take`, see [build-and-test](docs/how-to/build-and-test.md).
 
 ## Decisions, and the seams new work must reuse
 
