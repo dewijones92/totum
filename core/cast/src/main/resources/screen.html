@@ -276,10 +276,11 @@
     if (!button) return;
     const action = button.dataset.action;
     const starting = action === 'playpause' && !phoneNow;
-    if (starting && !startingAt) startingAt = Date.now();
+    const before = startingAt;
+    if (starting) startingAt = Date.now();
     drawRemote();
     const reply = await ask({ action }, starting ? 'play the queue’s current item' : keyWords[action]);
-    if (starting && !(reply && reply.ok)) { startingAt = 0; drawRemote(); }
+    if (starting && startingAt && !(reply && reply.ok)) { startingAt = reply ? 0 : before; drawRemote(); }
   });
 
   function remoteOn() {
@@ -326,7 +327,7 @@
   const earlier = document.getElementById('earlier');
   const later = document.getElementById('later');
   const qshow = document.getElementById('qshow');
-  const queue = { version: null, from: 0, rows: [], total: 0, current: null, busy: false, again: false };
+  const queue = { version: null, from: 0, rows: [], total: 0, current: null, busy: false, again: null, more: null };
   const remembered = (name) => { try { return localStorage.getItem(name); } catch (e) { return null; } };
   const remember = (name, value) => { try { localStorage.setItem(name, value); } catch (e) { lastError = 'storage: ' + e.message; } };
   let queueHidden = remembered('totumQueueHidden') === '1';
@@ -365,7 +366,7 @@
     while (rows.length < wanted) {
       const part = await readRows({ from: start + rows.length, count: Math.min(MAX_ROWS_PER_READ, wanted - rows.length) });
       if (!part) return null;
-      if (page && part.version !== page.version) { queue.again = true; return null; }
+      if (page && part.version !== page.version) { queue.again = {}; return null; }
       page = part;
       rows = rows.concat(part.rows);
       if (!part.rows.length || part.from + part.rows.length >= part.total) break;
@@ -373,12 +374,23 @@
     return page && Object.assign({}, page, { from: start, rows });
   }
 
+  function queueRead() {
+    queue.busy = false;
+    const again = queue.again, more = queue.more;
+    queue.again = null;
+    if (again) { readQueue(again); return; }
+    queue.more = null;
+    if (more !== null) readMore(more);
+  }
+
   async function readQueue(how) {
     if (!can.queue || !id) return;
-    if (queue.busy) { queue.again = true; return; }
+    if (how.around) queue.more = null;
+    if (queue.busy) { queue.again = how.around ? how : queue.again || how; return; }
     queue.busy = true;
     try {
       const follow = how.around || currentInView();
+      const before = queue.rows.find((row) => row.current);
       let page = how.around || !queue.rows.length ? null : await readLoaded();
       if (!how.around && queue.rows.length && !page) return;
       const lost = page && (!page.rows.length || (follow && page.current !== null
@@ -389,17 +401,19 @@
       }
       queue.from = page.from; queue.rows = page.rows;
       queue.version = page.version; queue.total = page.total; queue.current = page.current;
-      drawQueue(follow ? 'current' : 'keep');
+      const playing = page.rows.find((row) => row.current);
+      const jump = how.around || lost || (follow && playing && !(before && before.key === playing.key));
+      drawQueue(how.around && !playing ? 'start' : jump ? 'current' : 'keep');
     } catch (e) {
       qstatus.textContent = '⚠️ Cannot reach ' + brain + ' for the queue: ' + e.message;
     } finally {
-      queue.busy = false;
-      if (queue.again) { queue.again = false; readQueue({}); }
+      queueRead();
     }
   }
 
   async function readMore(up) {
-    if (queue.busy || !queue.rows.length) return;
+    if (queue.busy) { queue.more = up; return; }
+    if (!queue.rows.length) return;
     const start = up ? Math.max(0, queue.from - QUEUE_PAGE) : queue.from + queue.rows.length;
     const count = up ? queue.from - start : QUEUE_PAGE;
     if (count <= 0 || start >= queue.total) return;
@@ -407,7 +421,7 @@
     try {
       const page = await readRows({ from: start, count });
       if (!page) return;
-      if (page.version !== queue.version) { queue.again = true; return; }
+      if (page.version !== queue.version) { queue.again = {}; queue.more = up; return; }
       if (up) {
         queue.rows = page.rows.concat(queue.rows).slice(0, QUEUE_WINDOW);
         queue.from = page.from;
@@ -421,26 +435,33 @@
     } catch (e) {
       qstatus.textContent = '⚠️ Cannot reach ' + brain + ' for the queue: ' + e.message;
     } finally {
-      queue.busy = false;
-      if (queue.again) { queue.again = false; readQueue({}); }
+      queueRead();
     }
   }
   earlier.addEventListener('click', () => readMore(true));
   later.addEventListener('click', () => readMore(false));
 
   const playedWords = { played: '✅ Played', part: '⏯️ Part played' };
-  function rowAtTheTop() {
+  function rowsInView() {
     const box = rowsEl.getBoundingClientRect();
-    for (const li of rowsEl.children) {
-      const r = li.getBoundingClientRect();
-      if (r.bottom > box.top) return { pos: li.dataset.pos, offset: r.top - box.top };
-    }
-    return null;
+    return Array.from(rowsEl.children, (li) => ({ li, r: li.getBoundingClientRect() }))
+      .filter(({ r }) => r.bottom > box.top && r.top < box.bottom)
+      .map(({ li, r }) => ({ key: li.dataset.key, pos: Number(li.dataset.pos), offset: r.top - box.top }));
+  }
+
+  function keepPlace(seen, top) {
+    const held = new Map(Array.from(rowsEl.children, (li) => [li.dataset.key, li]));
+    const moved = (row) => Math.abs(Number(held.get(row.key).dataset.pos) - row.pos);
+    const steady = seen.filter((row) => held.has(row.key)).sort((a, b) => moved(a) - moved(b))[0];
+    rowsEl.scrollTop = top;
+    if (!steady) return;
+    const offset = held.get(steady.key).getBoundingClientRect().top - rowsEl.getBoundingClientRect().top;
+    rowsEl.scrollTop += offset - steady.offset;
   }
 
   function drawQueue(scroll) {
     const top = rowsEl.scrollTop;
-    const anchor = scroll === 'current' ? null : rowAtTheTop();
+    const seen = rowsInView();
     qtitle.textContent = '📜 Queue · ' + queue.total.toLocaleString() + (queue.total === 1 ? ' item' : ' items');
     rowsEl.replaceChildren(...queue.rows.map(rowEl));
     earlier.hidden = queue.from === 0;
@@ -449,15 +470,15 @@
       ? (queue.current === null ? '📭 Nothing is playing from the queue' : '')
       : '📭 The queue on ' + brain + ' is empty';
     const current = rowsEl.querySelector('li.current');
-    if (scroll === 'current' && current) { current.scrollIntoView({ block: 'center' }); return; }
-    rowsEl.scrollTop = top;
-    const kept = anchor && rowsEl.querySelector('li[data-pos="' + anchor.pos + '"]');
-    if (kept) rowsEl.scrollTop += kept.getBoundingClientRect().top - rowsEl.getBoundingClientRect().top - anchor.offset;
+    if (scroll === 'current' && current) current.scrollIntoView({ block: 'center' });
+    else if (scroll === 'start') rowsEl.scrollTop = 0;
+    else keepPlace(seen, top);
   }
 
   function rowEl(row) {
     const li = document.createElement('li');
     li.dataset.pos = row.pos;
+    li.dataset.key = row.key;
     if (row.current) li.classList.add('current');
     if (row.played === 'played') li.classList.add('played');
     li.title = 'Play this on ' + brain;
