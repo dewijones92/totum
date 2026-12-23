@@ -45,16 +45,22 @@ fun sharedPrefsGestureLockStore(context: Context): GestureLockStore =
 private const val PREFS_NAME = "totum_gesture_lock"
 
 /**
- * The fullscreen player's gesture lock (Dewi, 2026-12-23): while it is on, the swipe
- * gestures that change brightness and volume do nothing, so handing the tablet to a child
- * (or a bag, or an elbow) cannot blast the volume or dim the picture. Everything else —
- * tap for controls, seek, play/pause — keeps working; this is NOT the kid lock
- * ([com.dewijones92.totum.kidlock.KidLock]), which pins the whole app to a bare video.
+ * The fullscreen player's padlock (Dewi, 2026-12-23): while it is on, the screen takes
+ * no touches at all — no tap for the controls, no seek, no brightness or volume
+ * swipes — so handing the tablet to a child (or a bag, or an elbow) cannot change
+ * anything. It is switched on by holding the fullscreen picture for 3 seconds, and off
+ * only by holding the top-left corner of the stage for 3 seconds, the corner being the
+ * one place a child's hand does not rest for that long. This is NOT the kid lock
+ * ([com.dewijones92.totum.kidlock.KidLock]), which pins the whole app to a bare video;
+ * the padlock leaves the app and the video exactly where they were, behind a screen
+ * that does not listen — though its unlock hold is the kid lock's, mirrored.
  *
  * The state is the user's until they switch it off: no timeout, no auto-off when a video
  * ends or fullscreen closes, and it is written to the store the moment it changes, so it
  * survives the app (or the tablet) restarting — a lock set before a reboot is still on
- * after it, which is the point of a lock you set for someone else.
+ * after it, which is the point of a lock you set for someone else. The flag only ever
+ * applies to the fullscreen stage, so it cannot trap anyone outside the player: the
+ * windowed player and the rest of the app never read it.
  */
 class GestureLock(private val store: GestureLockStore) {
     private val lockedState = MutableStateFlow(store.load())
@@ -70,9 +76,9 @@ class GestureLock(private val store: GestureLockStore) {
         Diag.log(
             TAG,
             if (locked) {
-                "locked from $why: brightness and volume swipes are off until it is switched off"
+                "locked from $why: the screen takes no touches until the top-left corner is held for 3 s"
             } else {
-                "unlocked from $why: brightness and volume swipes work again"
+                "unlocked from $why: the screen takes touches again"
             },
         )
     }
