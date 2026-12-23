@@ -33,7 +33,15 @@ class GestureLockTest {
 
     @Test
     fun `starts locked when the store says so - the lock survives a restart`() {
-        assertTrue(GestureLock(InMemoryGestureLockStore(initial = true)).locked.value)
+        val store = InMemoryGestureLockStore()
+        val beforeRestart = GestureLock(store)
+        assertFalse(beforeRestart.locked.value)
+
+        beforeRestart.toggle("a 3-second hold")
+        assertTrue(beforeRestart.locked.value)
+
+        val afterRestart = GestureLock(store)
+        assertTrue(afterRestart.locked.value)
     }
 
     @Test
