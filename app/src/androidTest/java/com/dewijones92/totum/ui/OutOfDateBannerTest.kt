@@ -2,6 +2,8 @@ package com.dewijones92.totum.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,13 +13,31 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.ReleaseApk
 import com.dewijones92.totum.data.update.ReleaseLookup
 import com.dewijones92.totum.di.fake.FakeAppContainer
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.OUT_OF_DATE_BANNER_TAG
+import com.dewijones92.totum.update.AppUpdateInstaller
+import com.dewijones92.totum.update.UpdateNotices
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.buffer
+import okio.source
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 class OutOfDateBannerTest {
 
@@ -56,5 +76,76 @@ class OutOfDateBannerTest {
         shellWith(installed = "0.1.603")
 
         composeTestRule.onNodeWithTag(OUT_OF_DATE_BANNER_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewerBuildOnThePiShowsTheUpdateAndItsButtonFetchesAndChecksThatRelease() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val apk = HttpUrl.of("https://example.org/v0.1.1265/totum.apk")
+        val installed = "0.1.1255"
+        var latest = Release(AppVersion.parse(installed)!!, "v$installed", HttpUrl.of("https://example.org"), null)
+        val check = AppUpdateCheck(installed, { ReleaseLookup.Found(latest) })
+        runBlocking { check.checkNow("at launch") }
+        val asked = CopyOnWriteArrayList<String>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val installer = AppUpdateInstaller(
+            context,
+            servingThisApp(File(context.packageCodePath), asked),
+            Operations(),
+            scope,
+            check.status,
+        )
+        try {
+            composeTestRule.setContent {
+                TotumTheme { AppShell(FakeAppContainer(appUpdate = check, appInstaller = installer)) }
+            }
+            composeTestRule.onNodeWithTag(OUT_OF_DATE_BANNER_TAG).assertDoesNotExist()
+
+            latest = Release(
+                AppVersion.parse("0.1.1265")!!,
+                "v0.1.1265",
+                HttpUrl.of("https://example.org"),
+                null,
+                ReleaseApk(apk, null),
+            )
+            runBlocking { check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi") }
+
+            composeTestRule.waitUntil(BANNER_MS) {
+                composeTestRule.onAllNodesWithTag(OUT_OF_DATE_BANNER_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithText("🆕 You're on v0.1.1255. v0.1.1265 is out.").assertIsDisplayed()
+            composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).assertIsDisplayed()
+            TestShots.take("update-has-a-button")
+            composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).performClick()
+
+            val built = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val checked = "the file is version $built, not 0.1.1265"
+            composeTestRule.waitUntil(DOWNLOAD_MS) {
+                composeTestRule.onAllNodesWithText(checked, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(listOf(apk.value), asked.toList())
+        } finally {
+            scope.cancel()
+            UpdateNotices(context).stopped()
+        }
+    }
+
+    private fun servingThisApp(file: File, asked: MutableList<String>) = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            asked += chain.request().url.toString()
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(file.source().buffer().asResponseBody(APK_TYPE.toMediaType(), file.length()))
+                .build()
+        }
+        .build()
+
+    private companion object {
+        const val BANNER_MS = 10_000L
+        const val DOWNLOAD_MS = 90_000L
+        const val APK_TYPE = "application/vnd.android.package-archive"
     }
 }

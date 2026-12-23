@@ -3,7 +3,7 @@ title: 🏠 Downloads at home (the Pi fetches; the phone copies when you ask)
 kind: feature
 status: built — proven end to end 2026-10-31; the 2026-11-13 retry, Move to Phone and filing fixes (ADR 168) are unit-tested but not run against the live TorrServer; playing from the Pi's copy before the phone has its own is not yet proven live
 area: downloads
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # 🏠 Downloads at home
@@ -157,7 +157,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   `ShowIdentityTest`, `ShowFilingTest`, `ShowTidyTest`, `TidyShowsTest`, `HomeFilingTest`, `JsonDownloadStoreTest`.
   Not confirmed: that Jellyfin reads a `[totum-split]` folder under the same display name.
 - **Pi version banner** (11 Dec 2026, [ADR 235](../adr/0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)):
-  the Pi sends its release on `/health` and in every job list; when it is **10 or more releases** from the phone's (it was
+  the Pi sends its release on `/health` and in every job list; when it is **10 or more build numbers behind** the phone's (it was
   more than one until 2026-12-12, which fired for any Pi not redeployed within the hour) **or a phone call got "no such route"
   from the Pi** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
   section 8), the banner (the one the Pi's YouTube back-off lines use) says so, and `tools/pi/deploy-when-idle.sh <release>`
@@ -195,7 +195,9 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   reported the timer deploying 0.1.1182 by itself that afternoon (the build in `docker compose build`, `/health` back
   in 13 s). The hold checks above are not yet on the Pi. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
-  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). Tests: `PiVersionCheckTest`,
+  (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A Pi newer than the phone raises nothing
+  here** (since 23 Dec 2026, ADR 240 section 8's amendment): it makes the phone ask GitHub at once, and only a newer Latest
+  release shows, on the red [out-of-date banner](out-of-date-banner.md) with its button. Tests: `PiVersionCheckTest`,
   `PiVersionBannerTest`, `AskServerTest`, `tools/pi/deploy_when_idle_test.py`, `tools/pi/update_to_latest_test.py`. Not run
   on the Pi.
 - **Send to another phone** (11 Dec 2026, ADR 235): share sheet or a group's menu → "📲 Send to another phone" → pick a phone

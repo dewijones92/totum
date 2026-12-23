@@ -1,18 +1,25 @@
 package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeSeverity
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.PiVersionCheck
+import com.dewijones92.totum.data.update.AppUpdateCheck
+import com.dewijones92.totum.data.update.AppVersion
+import com.dewijones92.totum.data.update.Release
+import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
 import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,7 +42,11 @@ class PiVersionBannerTest {
     private val misses = PiRouteMisses()
     private val tokens = OAuthTokens(AccessToken("a"), RefreshToken("r"), 9)
 
-    private fun home(scope: CoroutineScope, phoneVersion: String?) = HomeDownloads(
+    private fun home(
+        scope: CoroutineScope,
+        phoneVersion: String?,
+        onNewerPi: suspend (AppVersion) -> Unit = {},
+    ) = HomeDownloads(
         api,
         PhoneSide({ tokens }, { listOf(PhoneDecoder("avc", 1080, true)) }, { false }, copyOnWifi = { true }),
         FakeDownloadManager(),
@@ -45,13 +56,17 @@ class PiVersionBannerTest {
         Pacing(pollMs = 1),
         phoneVersion = phoneVersion,
         misses = misses,
+        onNewerPi = onNewerPi,
     )
+
+    private fun release(version: String) =
+        Release(AppVersion.parse(version)!!, "v$version", HttpUrl.of("https://example.org/v$version"), null)
 
     private fun versionProblems(home: HomeDownloads): List<HomeProblem> =
         home.problems.value.filter { it.key == PiVersionCheck.KEY }
 
     @Test
-    fun `a Pi ten releases behind the phone raises the banner through the problems seam`() = runTest {
+    fun `a Pi ten build numbers behind the phone raises the banner through the problems seam`() = runTest {
         api.piVersion = "0.1.640"
         val home = home(backgroundScope, "0.1.650")
         home.refresh("test")
@@ -61,17 +76,56 @@ class PiVersionBannerTest {
     }
 
     @Test
-    fun `a Pi two, or nine, releases behind raises nothing`() = runTest {
+    fun `a Pi two, or nine, build numbers behind raises nothing`() = runTest {
         api.piVersion = "0.1.640"
         val home = home(backgroundScope, "0.1.642")
         home.refresh("two apart")
         assertTrue(versionProblems(home).isEmpty())
-        api.piVersion = "0.1.641"
-        home.refresh("nine apart")
-        assertTrue(versionProblems(home).isEmpty())
         api.piVersion = "0.1.633"
         home.refresh("nine apart")
         assertTrue(versionProblems(home).isEmpty())
+    }
+
+    @Test
+    fun `a newer Pi makes the phone find its real update, with no yellow banner or notification`() = runTest {
+        var latest = release("0.1.1255")
+        var asked = 0
+        val updates = AppUpdateCheck("0.1.1255", {
+            asked++
+            ReleaseLookup.Found(latest)
+        })
+        api.piVersion = "0.1.1255"
+        val home = home(backgroundScope, "0.1.1255") { updates.newerBuildSeen(it, "the Pi") }
+        home.refresh("start")
+        updates.checkNow("at launch")
+
+        latest = release("0.1.1265")
+        api.piVersion = "0.1.1265"
+        repeat(3) { home.refresh("the Pi updated itself") }
+        runCurrent()
+
+        assertTrue(versionProblems(home).isEmpty())
+        assertTrue(notices.said.toString(), notices.said.isEmpty())
+        assertEquals(UpdateStatus.OutOfDate(AppVersion.parse("0.1.1255")!!, latest), updates.status.value)
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun `a phone on the latest release is told nothing when the Pi runs a newer build`() = runTest {
+        var asked = 0
+        val updates = AppUpdateCheck("0.1.1255", {
+            asked++
+            ReleaseLookup.Found(release("0.1.1255"))
+        })
+        api.piVersion = "0.1.1265"
+        val home = home(backgroundScope, "0.1.1255") { updates.newerBuildSeen(it, "the Pi") }
+
+        repeat(3) { home.refresh("test") }
+        runCurrent()
+
+        assertTrue(home.problems.value.isEmpty())
+        assertTrue(updates.status.value is UpdateStatus.UpToDate)
+        assertEquals(1, asked)
     }
 
     @Test

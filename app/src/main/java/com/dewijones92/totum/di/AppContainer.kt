@@ -1264,6 +1264,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 outbox = FileOutbox(File(context.filesDir, "home/send-home-outbox.json")),
             ),
             phoneVersion = BuildConfig.VERSION_NAME,
+            onNewerPi = { appUpdate.newerBuildSeen(it, "the Pi") },
         ).also {
             it.shareSender = { text -> sendHome().send(text) }
             it.phoneInbox = phoneInboxApi()

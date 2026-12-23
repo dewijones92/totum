@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-02
+updated: 2026-12-23
 ---
 
 # Out-of-date banner
@@ -30,6 +30,8 @@ container with no installer (previews), keeps the old single **Update** button. 
   notification; `WhatsNew` and `PrefsLastSeenVersion`.
 - `core/data/…/update/AppUpdateCheck.kt`: the verdict (`UpdateStatus`), the 30-minute loop, and the
   report keys.
+  `newerBuildSeen` checks at once when the Pi is seen on a newer build than the phone (`HomeDownloads.onNewerPi`), unless
+  GitHub already named that release or a later one.
 - `app/…/ui/common/OutOfDateBanner.kt`: the banner, wired as `AppShell`'s Scaffold `topBar`;
   `app/…/ui/common/WhatsNewCard.kt`: the card, hosted by `ShellBanners`.
 - Started in `TotumApplication.onCreate`; built in `DefaultAppContainer.appUpdate`.
@@ -58,6 +60,7 @@ no list is marked seen. Shows the installed release's changes only, not every re
 
 - `[update] checked (<reason>): installed=… -> OUT OF DATE: v… is out (published …)`, or
   `up to date`, `unknown: …`, plus `[lookup failed: …]` when GitHub did not answer.
+- `[update] checked (the Pi runs 0.1.N): …`, or `the Pi runs 0.1.N; not asking GitHub again, v… is already known`.
 - `[update] update tapped -> opening Obtainium | opening <release page>`.
 - `[update] download: …` (fetching, already here, whole and matching, REFUSED with the reason, failed), `check:
   file=… installed=… expected=…` (the package, version and signer hashes compared), `install: …` (allow-installs
@@ -71,7 +74,10 @@ no list is marked seen. Shows the installed release's changes only, not every re
 
 - `AppUpdateCheckTest` (JVM): numeric ordering (0.1.99 < 0.1.100), dev builds never asking, older /
   same / newer installs, a failed lookup keeping the verdict, report keys, GitHub reply parsing.
-- `OutOfDateBannerTest` (instrumented): the banner on every tab when behind; absent when current.
+- `OutOfDateBannerTest` (instrumented): the banner on every tab when behind; absent when current; a newer build on the Pi
+  brings it up, and its button downloads that release's APK and checks it (the test serves the installed app, so the check
+  ends by refusing its version).
+- `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
 - **Still to write** (code-first batch, 2026-11-06; `judgeApk`, `whatsNewVerdict`, `whatsNewLines` and `GitHubLatestRelease` written 2026-11-14, see [the tests index](../tests/_index.md)): `judgeApk` per refusal; `whatsNewVerdict` and `whatsNewLines`
   (Co-Authored lines, prefixes, no section); `GitHubLatestRelease` reading the asset and body and `byTag`;
   `AppUpdateInstaller` with a fake package reader; a banner test per `UpdateInstall` state; an instrumented install
