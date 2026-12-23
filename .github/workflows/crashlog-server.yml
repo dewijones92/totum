@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p evidence
-          python -m unittest discover -s tests -v 2>&1 | tee evidence/crashlog-tests.log
+          python -m unittest discover -s tests -v 2>&1 | tee evidence/crashlog-tests.txt
       - name: Keep the test log as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: dewijones92/semel-scriptum-ubique-valet/evidence@main

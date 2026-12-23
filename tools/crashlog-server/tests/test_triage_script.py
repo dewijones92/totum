@@ -18,6 +18,22 @@ case "$*" in
 esac
 """
 
+FAKE_CURL = """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$FAKE_CURL_LOG"
+cat "$FAKE_SSH_REPLY"
+"""
+
+
+def fake_commands(folder, sink_is_near=False):
+    fakes = {
+        "ssh": FAKE_SSH,
+        "curl": FAKE_CURL,
+        "getent": f"#!/usr/bin/env bash\nexit {0 if sink_is_near else 2}\n",
+    }
+    for name, body in fakes.items():
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+
 
 def report(report_id, considered):
     return {
@@ -37,9 +53,7 @@ def report(report_id, considered):
 class TriageConsideredTest(unittest.TestCase):
     def run_considered(self, reply, *args):
         work = Path(tempfile.mkdtemp())
-        ssh = work / "ssh"
-        ssh.write_text(FAKE_SSH)
-        ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+        fake_commands(work)
         (work / "reply.json").write_text(json.dumps(reply))
         env = dict(
             os.environ,
@@ -105,14 +119,7 @@ class TriageRouteTest(unittest.TestCase):
     def asked(self, sink_is_near):
         work = Path(tempfile.mkdtemp())
         reply = {"reports": [], "unconsidered": 0, "unconsidered_total": 0, "unconsidered_hidden": 0}
-        fakes = {
-            "ssh": FAKE_SSH,
-            "getent": f"#!/usr/bin/env bash\nexit {0 if sink_is_near else 2}\n",
-            "curl": '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$FAKE_CURL_LOG"\ncat "$FAKE_SSH_REPLY"\n',
-        }
-        for name, body in fakes.items():
-            (work / name).write_text(body)
-            (work / name).chmod(0o755)
+        fake_commands(work, sink_is_near)
         (work / "reply.json").write_text(json.dumps(reply))
         env = dict(
             os.environ,
@@ -149,9 +156,7 @@ class TriageStateTest(unittest.TestCase):
         self.cwd = self.work / "repo"
         self.home.mkdir()
         self.cwd.mkdir()
-        ssh = self.work / "ssh"
-        ssh.write_text(FAKE_SSH)
-        ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+        fake_commands(self.work)
         (self.work / "reply.bin").write_bytes(self.DUMP)
 
     def run_state(self, *args, state_dir=None):
