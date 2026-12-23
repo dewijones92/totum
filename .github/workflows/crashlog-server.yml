@@ -33,4 +33,13 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r requirements.txt httpx
-      - run: python -m unittest discover -s tests -v
+      - name: Run the tests
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python -m unittest discover -s tests -v 2>&1 | tee evidence/crashlog-tests.log
+      - name: Keep the test log as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          folder: tools/crashlog-server/evidence

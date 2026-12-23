@@ -101,6 +101,44 @@ class TriageConsideredTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
+class TriageRouteTest(unittest.TestCase):
+    def asked(self, sink_is_near):
+        work = Path(tempfile.mkdtemp())
+        reply = {"reports": [], "unconsidered": 0, "unconsidered_total": 0, "unconsidered_hidden": 0}
+        fakes = {
+            "ssh": FAKE_SSH,
+            "getent": f"#!/usr/bin/env bash\nexit {0 if sink_is_near else 2}\n",
+            "curl": '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$FAKE_CURL_LOG"\ncat "$FAKE_SSH_REPLY"\n',
+        }
+        for name, body in fakes.items():
+            (work / name).write_text(body)
+            (work / name).chmod(0o755)
+        (work / "reply.json").write_text(json.dumps(reply))
+        env = dict(
+            os.environ,
+            PATH=f"{work}:{os.environ['PATH']}",
+            FAKE_SSH_LOG=str(work / "ssh.log"),
+            FAKE_CURL_LOG=str(work / "curl.log"),
+            FAKE_SSH_REPLY=str(work / "reply.json"),
+        )
+        subprocess.run(["bash", str(SCRIPT), "considered"], env=env, capture_output=True, text=True, check=True)
+        return [(work / log).read_text() if (work / log).exists() else "" for log in ("ssh.log", "curl.log")]
+
+    def test_a_container_that_shares_a_network_with_the_sink_asks_it_directly_and_never_uses_ssh(self):
+        ssh, curl = self.asked(sink_is_near=True)
+
+        self.assertEqual("", ssh)
+        self.assertIn("http://totum-crashlog:9140/api/considered", curl)
+
+    def test_from_anywhere_else_it_goes_over_ssh_to_the_one_address_on_the_main_network(self):
+        ssh, curl = self.asked(sink_is_near=False)
+
+        self.assertEqual("", curl)
+        self.assertIn("bin_private", ssh)
+        self.assertIn("http://10.0.0.9:9140/api/considered", ssh)
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
 class TriageStateTest(unittest.TestCase):
     REPORT = "20261203T101500-abcdef12"
     DUMP = bytes.fromhex("1f8b0800") + b"not really a dump"
