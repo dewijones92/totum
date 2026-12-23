@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.getSystemService
@@ -92,6 +93,10 @@ class GestureLockStageTest {
 
     private fun badge() = composeTestRule.onNodeWithTag(GESTURE_LOCK_BADGE_TAG)
 
+    /** The repo's existence check (StarAnythingTest): the collection fetch, not a node fetch. */
+    private fun badgeExists(): Boolean =
+        composeTestRule.onAllNodesWithTag(GESTURE_LOCK_BADGE_TAG).fetchSemanticsNodes().isNotEmpty()
+
     private fun stage() = composeTestRule.onNodeWithTag(VIDEO_STAGE_TAG)
 
     private fun tapTheVideoAwayFromEveryControl() {
@@ -133,7 +138,7 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         seekBar().assertExists()
 
-        holdOnTheStage(EMPTY_SPOT_X, EMPTY_SPOT_Y) { badge().fetchSemanticsNodeOrNull() != null }
+        holdOnTheStage(EMPTY_SPOT_X, EMPTY_SPOT_Y) { badgeExists() }
         badge().assertIsDisplayed()
         seekBar().assertDoesNotExist()
 
@@ -154,7 +159,7 @@ class GestureLockStageTest {
 
         TestShots.take("lock-badge")
 
-        holdOnTheStage(CORNER_X, CORNER_Y) { badge().fetchSemanticsNodeOrNull() == null }
+        holdOnTheStage(CORNER_X, CORNER_Y) { !badgeExists() }
         badge().assertDoesNotExist()
         tapTheVideoAwayFromEveryControl()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
