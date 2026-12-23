@@ -260,4 +260,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 248 | [Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs](0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md) | Accepted |
 | 249 | [A tap while the video controls fade out shows them, and never reaches a control](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) | Accepted |
 | 250 | [The Pi updates itself to each Latest release when it is idle](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) | Accepted |
-| 251 | [A long-press on the fullscreen picture locks the brightness and volume swipes until switched off](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) | Accepted |
+| 251 | [A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) | Accepted |
