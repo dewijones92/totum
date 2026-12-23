@@ -10,7 +10,7 @@
 
 <!-- What is true now, one line each, for CI to prove. The cheapest proof that would catch the mistake is enough. Or one line: No evidence needed: the reason.
 - stays-locked (test "part of a test's name"): what should be true
-- lock-badge (screenshot): what should be on the screen. The id is the name given to TestShots.take in an instrumented test.
+- lock-badge (screenshot): what should be on the screen. The id is the name of the picture: TestShots.take("lock-badge") in Totum's instrumented tests, page.screenshot({ path: 'evidence/lock-badge.png' }) in Aerarium's Playwright tests.
 -->
 
 ## Seams
