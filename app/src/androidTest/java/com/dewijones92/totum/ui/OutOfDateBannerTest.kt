@@ -21,9 +21,6 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.OUT_OF_DATE_BANNER_TAG
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.UpdateNotices
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
@@ -87,7 +84,7 @@ class OutOfDateBannerTest {
         val check = AppUpdateCheck(installed, { ReleaseLookup.Found(latest) })
         runBlocking { check.checkNow("at launch") }
         val asked = CopyOnWriteArrayList<String>()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = mainThreadScope()
         val installer = AppUpdateInstaller(
             context,
             servingThisApp(File(context.packageCodePath), asked),
@@ -108,7 +105,9 @@ class OutOfDateBannerTest {
                 null,
                 ReleaseApk(apk, null),
             )
-            runBlocking { check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi") }
+            composeTestRule.runOnUiThread {
+                runBlocking { check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi") }
+            }
 
             composeTestRule.waitUntil(BANNER_MS) {
                 composeTestRule.onAllNodesWithTag(OUT_OF_DATE_BANNER_TAG).fetchSemanticsNodes().isNotEmpty()
