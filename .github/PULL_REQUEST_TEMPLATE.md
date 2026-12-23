@@ -6,6 +6,13 @@
 
 <!-- The commands run and what they showed: preflight, detekt, the tests written or changed (a bug fix's test seen red first), the screen looked at for a Compose change. Say what was not checked. -->
 
+## 📸 Evidence
+
+<!-- What is true now, one line each, for CI to prove. The cheapest proof that would catch the mistake is enough. Or one line: No evidence needed: the reason.
+- stays-locked (test "part of a test's name"): what should be true
+- lock-badge (screenshot): what should be on the screen. The id is the name given to TestShots.take in an instrumented test.
+-->
+
 ## Seams
 
 <!-- The seams reused and any new one made (CLAUDE.md, Quality bar). -->
