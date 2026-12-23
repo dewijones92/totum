@@ -148,7 +148,7 @@ internal fun FullPlayerOverlay(
     gestureLocked: Boolean = false,
     onToggleGestureLock: () -> Unit = {},
 ) {
-    var fullscreenMode by rememberFullscreenMode(state)
+    var fullscreenMode by rememberFullscreenMode(state, gestureLocked)
     val fullscreen = fullscreenMode != FullscreenMode.WINDOWED
     KeepScreenOnForVideo(
         playing = state.hasVideo && state.isPlaying,

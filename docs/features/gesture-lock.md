@@ -25,6 +25,10 @@ either shipped.)
   video plays on. A dark pill at the top centre of the picture reads "🔒 Screen locked" the whole time,
   and it covers nothing — the title lives in the controls, which are hidden and cannot be summoned. A
   brightness chosen before locking stays applied; it just cannot be changed.
+- **Turning the device does not leave fullscreen** while it is on, even when turning is what opened it.
+  Unlocking in portrait then leaves it, as turning would have.
+- **It does not hold Android itself**: the home and recents gestures still work. The kid lock (ADR 76) pins
+  the app for that.
 - **Hold the top-left corner of the stage for 3 seconds** and it unlocks, with a toast: "🔓 Screen
   unlocked: taps and swipes work again". The corner is small and unmarked on purpose.
 - **It stays on** — across videos, out of and back into fullscreen, and across the app or the tablet
@@ -65,6 +69,9 @@ toggle from the player passes the why "a 3-second hold on the fullscreen picture
   backup on another phone must not lock that phone's screen.
 
 ## Tests
+
+`FullscreenModeTest` (4, JVM): turning opens and closes fullscreen; turning while locked does not close it, and
+unlocking in portrait does; fullscreen from the button stays; audio is not opened by turning.
 
 `GestureLockTest` (5, JVM): starts unlocked with an empty store; starts locked when the store says so (the
 restart case); a toggle writes through to the store at once, both ways; a fresh `GestureLock` over the

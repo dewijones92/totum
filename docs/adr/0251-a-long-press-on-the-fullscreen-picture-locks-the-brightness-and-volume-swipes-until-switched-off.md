@@ -70,6 +70,9 @@ start reads it back: on means on until the corner hold turns it off.
    the picture while locked — the title sits in the controls, which cannot be summoned — so it covers
    nothing. It is drawn only in fullscreen, where the lock can be toggled; the state itself applies
    whenever the fullscreen stage is next shown.
+7. **Turning the device does not leave fullscreen while locked** (`fullscreenModeAfter`). Fullscreen opened by
+   turning to landscape normally closes on turning back, and the windowed player has no lock, so a child
+   turning the tablet would have been out with every control live. Unlocking in portrait closes it then.
 
 ## Consequences
 
