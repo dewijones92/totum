@@ -318,6 +318,25 @@ class PhoneScreenQueueTest {
         }
 
     @Test
+    fun `a second play while the first start is still in flight starts nothing more, and a later one does`() =
+        runTest(dispatcher) {
+            val (queue, screens) = loaded(5)
+            queue.jumpTo(3)
+            advanceUntilIdle()
+            val before = controller.played.size
+
+            assertNull(screens.startCurrent())
+            assertNull(screens.startCurrent())
+            advanceUntilIdle()
+            val whileInFlight = controller.played.drop(before)
+            assertNull(screens.startCurrent())
+            advanceUntilIdle()
+
+            assertEquals(listOf("ep:3"), whileInFlight)
+            assertEquals(listOf("ep:3", "ep:3"), controller.played.drop(before))
+        }
+
+    @Test
     fun `the version moves when the queue changes, so a page knows to read it again`() = runTest(dispatcher) {
         val (queue, screens) = loaded(5)
         val before = screens.version()

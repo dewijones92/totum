@@ -23,7 +23,6 @@ import com.dewijones92.totum.live.LiveRefresher
 import com.dewijones92.totum.live.liveTagText
 import com.dewijones92.totum.video.LiveState
 import com.dewijones92.totum.video.LiveTag
-import com.dewijones92.totum.video.liveTagOf
 import com.dewijones92.totum.video.videoIdOf
 
 internal val LocalLiveStates =
@@ -35,8 +34,8 @@ internal val LocalLiveRefresher = staticCompositionLocalOf<LiveRefresher?> { nul
 internal fun liveTagFor(id: MediaItemId, kind: MediaContentKind, keepFresh: Boolean = true): LiveTag? {
     val held = LocalLiveStates.current
     val videoId = remember(id) { videoIdOf(id) }
-    val tag = remember(held, videoId, kind) {
-        derivedStateOf { liveTagOf(kind, videoId?.let { held.value[it] }) }
+    val tag = remember(held, id, kind) {
+        derivedStateOf { liveTagIn(held.value, id, kind) }
     }.value
     val refresher = LocalLiveRefresher.current
     val keepsFresh = keepFresh && videoId != null && (tag is LiveTag.Live || tag is LiveTag.StartsSoon)

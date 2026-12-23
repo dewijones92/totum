@@ -21,6 +21,7 @@ import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.ui.common.withLearnedLength
 import com.dewijones92.totum.video.LiveState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -138,9 +139,29 @@ class PhoneScreenQueue(
             )
             return "the queue on the phone is empty"
         }
-        scope.launch { queue.playCurrentOrNext("the PC screen page's play, with nothing loaded on the phone") }
+        synchronized(startLock) {
+            val running = starting
+            if (running != null && running.job.isActive) {
+                Diag.log(
+                    TAG,
+                    "dewidebug play from the PC screen page with nothing loaded, again: the start asked " +
+                        "${now().toEpochMilli() - running.askedAtMs} ms ago is still in flight (its item is " +
+                        "still loading), so this one is ignored rather than starting the queue a second time",
+                )
+                return null
+            }
+            val job = scope.launch {
+                queue.playCurrentOrNext("the PC screen page's play, with nothing loaded on the phone")
+            }
+            starting = Start(job, now().toEpochMilli())
+        }
         return null
     }
+
+    private class Start(val job: Job, val askedAtMs: Long)
+
+    private val startLock = Any()
+    private var starting: Start? = null
 
     private companion object {
         const val TAG = "screen"

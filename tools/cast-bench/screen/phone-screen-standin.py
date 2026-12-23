@@ -14,8 +14,10 @@ true); "phone" sends it the old way, which the page rewrites onto its own origin
 the queue's version, and a phone position in every state reply. Row #4006's item has "left the queue", so a tap on
 it is refused with 404 as the phone refuses one.
 Test hooks, outside any relay prefix, let the check script change the phone's side: /standin/idle (the phone has
-nothing loaded, so ▶️ must start the queue's current item), /standin/bump (the queue changed somewhere else) and
-/standin/blip (the next poll fails as after a network blip, so the page says hello again).
+nothing loaded, so ▶️ must start the queue's current item, which then takes 2.5 s to load as a YouTube item takes
+to resolve, ignoring a second ▶️ meanwhile as the phone does), /standin/bump (the queue changed somewhere else),
+/standin/blip (the next poll fails as after a network blip, so the page says hello again) and /standin/starts (how
+many starts it was asked for and how many repeats it ignored).
 Everything the page asks for is printed, with keys and links shortened.
 """
 import json
@@ -38,7 +40,8 @@ seen = set()
 QUEUE_SIZE = 6869
 GONE = 4005
 queue = {"version": 1, "current": 4000, "pos": 61000, "playing": True, "at": time.time(), "idle": False,
-         "blip": False}
+         "blip": False, "starting_until": 0.0, "starts": 0, "repeats_ignored": 0}
+START_TAKES_S = 2.5
 
 
 def queue_row(at):
@@ -57,7 +60,7 @@ def queue_page(query):
 
 
 def now_playing():
-    if queue["idle"]:
+    if queue["idle"] or time.time() < queue["starting_until"]:
         return None
     moved =(time.time() - queue["at"]) * 1000 if queue["playing"] else 0
     return {"title": f"Row {queue['current'] + 1}", "by": "Channel", "playing": queue["playing"], "here": False,
@@ -75,8 +78,13 @@ def queue_command(query):
         elif action in ("next", "previous"):
             queue.update(current=queue["current"] + (1 if action == "next" else -1), pos=0, at=time.time(),
                          version=queue["version"] + 1)
+        elif action == "playpause" and time.time() < queue["starting_until"]:
+            queue.update(repeats_ignored=queue["repeats_ignored"] + 1)
+            say("▶️ again while the current item is still starting: ignored, as the phone ignores it")
         elif action == "playpause" and queue["idle"]:
-            queue.update(idle=False, pos=0, playing=True, at=time.time(), version=queue["version"] + 1)
+            started = time.time() + START_TAKES_S
+            queue.update(idle=False, pos=0, playing=True, at=started, starting_until=started,
+                         starts=queue["starts"] + 1, version=queue["version"] + 1)
         elif action == "playpause":
             queue.update(pos=now_playing()["pos"], playing=not queue["playing"], at=time.time())
         elif action == "seek":
@@ -94,10 +102,11 @@ def standin_hook(path):
             queue.update(version=queue["version"] + 1)
         elif path == "/standin/blip":
             queue.update(blip=True)
-        else:
+        elif path != "/standin/starts":
             return 404, {"error": "no such hook"}
-    say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']}")
-    return 200, {"done": True}
+    say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']} "
+        f"starts={queue['starts']} repeats_ignored={queue['repeats_ignored']}")
+    return 200, {"done": True, "starts": queue["starts"], "repeats_ignored": queue["repeats_ignored"]}
 
 
 def shown(text):

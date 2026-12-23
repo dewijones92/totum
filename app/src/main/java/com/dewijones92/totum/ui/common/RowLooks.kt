@@ -14,5 +14,8 @@ internal fun ItemFace.withLearnedLength(learned: Duration?): ItemFace =
 
 internal fun lengthChipText(face: ItemFace, live: Boolean): String? = durationLabel(face).takeUnless { live }
 
+internal fun liveTagIn(states: Map<String, LiveState>, id: MediaItemId, kind: MediaContentKind): LiveTag? =
+    liveTagOf(kind, videoIdOf(id)?.let(states::get))
+
 internal fun liveNowIn(states: Map<String, LiveState>, id: MediaItemId, kind: MediaContentKind): Boolean =
-    liveTagOf(kind, videoIdOf(id)?.let(states::get)) == LiveTag.Live
+    liveTagIn(states, id, kind) == LiveTag.Live

@@ -8,6 +8,7 @@ check and exits 1 if any fails.
 <base url> is a stand-in in queue mode (with or without a relay session prefix); <plain base url> is one that offers no
 queue (as the Pi's page does), where the panel and the controls must stay hidden.
 """
+import json
 import sys
 import time
 from urllib.parse import parse_qs, urlparse
@@ -26,9 +27,28 @@ def check(name, ok, detail=""):
         failures.append(name)
 
 
+WINDOW = 300
+FIRST_ROW = "parseInt(document.querySelector('#rows li .title').textContent.replace(/^▶️ /, ''), 10)"
+APP_BLUR_RADIUS_DP = 28
+APP_THUMBNAIL_WIDTH_DP = 128
+BLUR_OF_A_SHIELDED_PICTURE = """(() => {
+  const row = document.createElement('li');
+  const thumb = document.createElement('div'); thumb.className = 'thumb';
+  const img = document.createElement('img'); img.className = 'blur'; thumb.append(img); row.append(thumb);
+  document.getElementById('rows').append(row);
+  const filter = getComputedStyle(img).filter, width = thumb.getBoundingClientRect().width;
+  row.remove();
+  return { filter, width, sigma: parseFloat((filter.match(/blur\\(([\\d.]+)px\\)/) || [])[1] || '0') };
+})()"""
+
+
 def hook(name):
     root = urlparse(base)
-    urlopen(f"{root.scheme}://{root.netloc}/standin/{name}", timeout=5).read()
+    return urlopen(f"{root.scheme}://{root.netloc}/standin/{name}", timeout=5).read()
+
+
+def standin_counts():
+    return json.loads(hook("starts"))
 
 
 def asked_of(calls, path):
@@ -175,6 +195,39 @@ with sync_playwright() as p:
     page.wait_for_timeout(800)
     check("🎯 Now still brings the row that plays into view", current_in_view(page))
 
+    first_before = page.evaluate(FIRST_ROW)
+    for _ in range(9):
+        reads = asked_of(calls, "/screen/queue")
+        page.click("#later")
+        wait_for_call(page, calls, "/screen/queue", reads, seconds=3)
+        page.wait_for_timeout(250)
+    held = row_count(page)
+    first_after = page.evaluate(FIRST_ROW)
+    check(f"⬇️ Later many times holds at most {WINDOW} rows, letting go of the earliest",
+          held <= WINDOW and first_after > first_before,
+          f"{held} rows, first #{first_before} -> #{first_after}")
+    check("and ⬆️ Earlier offers the rows let go", page.is_visible("#earlier"))
+    page.evaluate("document.getElementById('rows').scrollTop = document.getElementById('rows').scrollHeight / 2")
+    page.wait_for_timeout(200)
+    middle = page.evaluate("document.getElementById('rows').scrollTop")
+    reads = asked_of(calls, "/screen/queue")
+    hook("bump")
+    wait_for_call(page, calls, "/screen/queue", reads)
+    page.wait_for_timeout(1500)
+    cost = asked_of(calls, "/screen/queue") - reads
+    check(f"a queue change with {held} rows held costs at most {-(-WINDOW // 100)} reads", 0 < cost <= -(-WINDOW // 100),
+          f"{cost} reads")
+    stayed = page.evaluate("document.getElementById('rows').scrollTop")
+    check("and keeps the list where it was", abs(stayed - middle) < 2 and row_count(page) == held,
+          f"{middle} -> {stayed}, {row_count(page)} rows")
+    page.click("#earlier")
+    waited(page, f"{FIRST_ROW} < {first_after}", timeout=5000)
+    earliest = page.evaluate(FIRST_ROW)
+    check("⬆️ Earlier brings back earlier rows and the window stays bounded",
+          earliest < first_after and row_count(page) <= WINDOW, f"first #{earliest}, {row_count(page)} rows")
+    page.click("#qnow")
+    page.wait_for_timeout(800)
+
     hook("idle")
     page.wait_for_timeout(2000)
     check("with nothing playing on the phone the play controls still show",
@@ -184,9 +237,22 @@ with sync_playwright() as p:
         page.click("#keys button[data-action=playpause]")
         page.wait_for_timeout(300)
     check("and ▶️ asks the phone to play", last_do(calls).get("action") == "playpause", str(last_do(calls)))
+    check("while it starts, the bar says so", "Starting" in (page.text_content("#clock") or ""),
+          page.text_content("#clock"))
+    if page.is_visible("#keys"):
+        page.click("#keys button[data-action=playpause]")
+        page.wait_for_timeout(300)
     check("which starts the queue's current item, and the bar follows it",
           waited(page, "/\\d+:\\d\\d \\/ 12:34/.test(document.getElementById('clock').textContent)"),
           page.text_content("#clock"))
+    counts = standin_counts()
+    check("a second ▶️ while it starts starts nothing more", counts.get("starts") == 1, str(counts))
+
+    blur = page.evaluate(BLUR_OF_A_SHIELDED_PICTURE)
+    app_sigma = APP_BLUR_RADIUS_DP / 3 ** 0.5 + 0.5
+    wanted = app_sigma / APP_THUMBNAIL_WIDTH_DP * blur["width"]
+    check(f"a shielded picture is blurred as strongly as the app's (σ {wanted:.1f}px at {blur['width']:.0f}px wide)",
+          abs(blur["sigma"] - wanted) < 0.5, f"{blur['filter']}")
 
     page.click("#qhide")
     check("the panel can be hidden", not page.evaluate("document.body.classList.contains('queue')")
