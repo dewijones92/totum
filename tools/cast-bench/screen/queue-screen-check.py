@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drives the REAL bundled screen.html in a headless Chromium against phone-screen-standin.py in "queue" mode
 (ADR 254): the queue panel, the play controls, the seek bar while the phone plays, and a row tap. Prints one line per
-check and exits 1 if any fails.
+check, then how many there were, and exits 1 if any fails.
 
   queue-screen-check.py <base url> <plain base url> <shots dir>
 
@@ -19,9 +19,11 @@ from playwright.sync_api import sync_playwright
 
 base, plain, shots = sys.argv[1], sys.argv[2], sys.argv[3]
 failures = []
+made = []
 
 
 def check(name, ok, detail=""):
+    made.append(name)
     print(("ok   " if ok else "FAIL ") + name + (f" ({detail})" if detail else ""), flush=True)
     if not ok:
         failures.append(name)
@@ -31,14 +33,17 @@ WINDOW = 300
 FIRST_ROW = "parseInt(document.querySelector('#rows li .title').textContent.replace(/^▶️ /, ''), 10)"
 APP_BLUR_RADIUS_DP = 28
 APP_THUMBNAIL_WIDTH_DP = 128
-BLUR_OF_A_SHIELDED_PICTURE = """(() => {
-  const row = document.createElement('li');
-  const thumb = document.createElement('div'); thumb.className = 'thumb';
-  const img = document.createElement('img'); img.className = 'blur'; thumb.append(img); row.append(thumb);
-  document.getElementById('rows').append(row);
-  const filter = getComputedStyle(img).filter, width = thumb.getBoundingClientRect().width;
-  row.remove();
-  return { filter, width, sigma: parseFloat((filter.match(/blur\\(([\\d.]+)px\\)/) || [])[1] || '0') };
+SHIELDED_PICTURE = """(() => {
+  const img = document.querySelector('#rows img.blur');
+  if (!img) return { filter: 'no blurred picture', width: 0, sigma: 0, title: '' };
+  const filter = getComputedStyle(img).filter, width = img.parentElement.getBoundingClientRect().width;
+  const sigma = parseFloat((filter.match(/blur\\(([\\d.]+)px\\)/) || [])[1] || '0');
+  return { filter, width, sigma, title: img.closest('li').querySelector('.title').textContent };
+})()"""
+TOP_ROW = """(() => {
+  const rows = document.getElementById('rows'), top = rows.getBoundingClientRect().top;
+  const li = [...rows.children].find((row) => row.getBoundingClientRect().bottom > top);
+  return { item: li.dataset.key, offset: li.getBoundingClientRect().top - top };
 })()"""
 
 
@@ -104,17 +109,19 @@ with sync_playwright() as p:
     check("it shows one page of rows, not the whole queue", rows == 40, f"{rows} rows")
     current = page.text_content("#rows li.current .title")
     check("the row that plays is marked", current.startswith("▶️ 4001. Row 4001"), current)
-    in_view = page.evaluate(
-        "(() => { const b = document.getElementById('rows').getBoundingClientRect(),"
-        " r = document.querySelector('#rows li.current')"
-        ".getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; })()")
-    check("the row that plays is scrolled into view", in_view)
+    check("the row that plays is scrolled into view", current_in_view(page))
     check("earlier rows can be loaded", page.is_visible("#earlier"))
     page.wait_for_timeout(1200)
     check("the play controls show", page.is_visible("#keys"))
     check("the seek bar shows what the phone plays", page.is_visible("#bar") and page.text_content("#clock") != "0:00 / 0:00",
           page.text_content("#clock"))
     page.screenshot(path=f"{shots}/queue-pc.png")
+    shielded = page.evaluate(SHIELDED_PICTURE)
+    app_sigma = APP_BLUR_RADIUS_DP / 3 ** 0.5 + 0.5
+    wanted = app_sigma / APP_THUMBNAIL_WIDTH_DP * shielded["width"]
+    check(f"a shielded picture is blurred as strongly as the app's (σ {wanted:.1f}px at {shielded['width']:.0f}px wide)",
+          shielded["width"] > 0 and abs(shielded["sigma"] - wanted) < 0.5,
+          f"{shielded['filter']} on “{shielded['title']}”")
 
     page.click("#later")
     page.wait_for_function("document.querySelectorAll('#rows li').length === 80", timeout=5000)
@@ -155,11 +162,6 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     status = page.text_content("#status")
     check("a row that left the queue says so", "no longer in the queue" in status, status)
-
-    api_calls = [c for c in calls if "/screen/" in urlparse(c).path]
-    unkeyed = [urlparse(c).path for c in api_calls if parse_qs(urlparse(c).query).get("key") != ["standin"]]
-    check("every call to the phone carries the key", api_calls and not unkeyed,
-          f"{len(api_calls)} calls, unkeyed: {sorted(set(unkeyed))}")
 
     for _ in range(4):
         before = row_count(page)
@@ -218,8 +220,25 @@ with sync_playwright() as p:
     check(f"a queue change with {held} rows held costs at most {-(-WINDOW // 100)} reads", 0 < cost <= -(-WINDOW // 100),
           f"{cost} reads")
     stayed = page.evaluate("document.getElementById('rows').scrollTop")
-    check("and keeps the list where it was", abs(stayed - middle) < 2 and row_count(page) == held,
+    check("and keeps the list where it was, though the row that plays is not among the rows held",
+          abs(stayed - middle) < 2 and row_count(page) == held and not page.query_selector("#rows li.current"),
           f"{middle} -> {stayed}, {row_count(page)} rows")
+    top_before = page.evaluate(TOP_ROW)
+    hook("drop")
+    waited(page, "document.getElementById('qtitle').textContent.includes('6,868')")
+    top_after = page.evaluate(TOP_ROW)
+    check("an item leaving the queue above keeps the same item at the top of the list",
+          "6,868" in page.text_content("#qtitle") and top_after["item"] == top_before["item"]
+          and abs(top_after["offset"] - top_before["offset"]) < 2, f"{top_before} -> {top_after}")
+    tapped = first_after + 150
+    page.click(f"#rows li[data-pos='{tapped}']")
+    page.wait_for_timeout(300)
+    asked = last_do(calls)
+    check("a row tap in the bounded window names its position and item",
+          asked.get("action") == "row" and asked.get("row") == str(tapped) and asked.get("item") == f"item{tapped + 1}",
+          str(asked))
+    check("and that row becomes the one that plays",
+          waited(page, f"(document.querySelector('#rows li.current') || {{dataset: {{}}}}).dataset.pos === '{tapped}'"))
     page.click("#earlier")
     waited(page, f"{FIRST_ROW} < {first_after}", timeout=5000)
     earliest = page.evaluate(FIRST_ROW)
@@ -227,32 +246,39 @@ with sync_playwright() as p:
           earliest < first_after and row_count(page) <= WINDOW, f"first #{earliest}, {row_count(page)} rows")
     page.click("#qnow")
     page.wait_for_timeout(800)
+    page.evaluate("(() => { const later = document.getElementById('later'); later.click(); later.click(); })()")
+    waited(page, "document.querySelectorAll('#rows li').length === 120", timeout=5000)
+    check("a second ⬇️ Later while the first is being read is not lost", row_count(page) == 120,
+          f"{row_count(page)} rows")
+    page.evaluate("document.getElementById('rows').scrollTop = document.getElementById('rows').scrollHeight")
+    page.evaluate("(() => { document.getElementById('later').click(); document.getElementById('qnow').click(); })()")
+    waited(page, "document.querySelectorAll('#rows li').length === 40", timeout=5000)
+    check("nor is 🎯 Now", row_count(page) == 40 and current_in_view(page), f"{row_count(page)} rows")
 
     hook("idle")
     page.wait_for_timeout(2000)
     check("with nothing playing on the phone the play controls still show",
           page.is_visible("#keys") and page.is_visible("#bar"), page.text_content("#clock"))
     page.screenshot(path=f"{shots}/queue-idle.png")
-    if page.is_visible("#keys"):
-        page.click("#keys button[data-action=playpause]")
-        page.wait_for_timeout(300)
-    check("and ▶️ asks the phone to play", last_do(calls).get("action") == "playpause", str(last_do(calls)))
+    hook("empty")
+    page.click("#keys button[data-action=playpause]")
+    page.wait_for_timeout(500)
+    refused, clock = page.text_content("#status"), page.text_content("#clock")
+    check("a start the phone refuses says why, and the bar stops saying it starts",
+          "is empty" in refused and "Nothing loaded" in clock, f"{refused} / {clock}")
+    page.click("#keys button[data-action=playpause]")
+    page.wait_for_timeout(300)
+    check("▶️ asks the phone to play", last_do(calls).get("action") == "playpause", str(last_do(calls)))
     check("while it starts, the bar says so", "Starting" in (page.text_content("#clock") or ""),
           page.text_content("#clock"))
-    if page.is_visible("#keys"):
-        page.click("#keys button[data-action=playpause]")
-        page.wait_for_timeout(300)
+    page.click("#keys button[data-action=playpause]")
+    page.wait_for_timeout(300)
     check("which starts the queue's current item, and the bar follows it",
           waited(page, "/\\d+:\\d\\d \\/ 12:34/.test(document.getElementById('clock').textContent)"),
           page.text_content("#clock"))
     counts = standin_counts()
-    check("a second ▶️ while it starts starts nothing more", counts.get("starts") == 1, str(counts))
-
-    blur = page.evaluate(BLUR_OF_A_SHIELDED_PICTURE)
-    app_sigma = APP_BLUR_RADIUS_DP / 3 ** 0.5 + 0.5
-    wanted = app_sigma / APP_THUMBNAIL_WIDTH_DP * blur["width"]
-    check(f"a shielded picture is blurred as strongly as the app's (σ {wanted:.1f}px at {blur['width']:.0f}px wide)",
-          abs(blur["sigma"] - wanted) < 0.5, f"{blur['filter']}")
+    check("a second ▶️ while it starts reaches the phone, which starts nothing more",
+          counts.get("starts") == 1 and counts.get("repeats_ignored") == 1, str(counts))
 
     page.click("#qhide")
     check("the panel can be hidden", not page.evaluate("document.body.classList.contains('queue')")
@@ -261,11 +287,18 @@ with sync_playwright() as p:
     check("and shown again", page.evaluate("document.body.classList.contains('queue')"))
 
     page.set_viewport_size({"width": 390, "height": 844})
-    page.wait_for_timeout(300)
+    page.click("#qnow")
+    page.wait_for_timeout(800)
     wide = page.evaluate("document.scrollingElement.scrollWidth")
     check("at phone width nothing scrolls sideways", wide <= 390, f"scrollWidth {wide}")
-    check("at phone width the queue sits below", page.is_visible("#rows li.current"))
+    panel = page.evaluate("document.getElementById('side').getBoundingClientRect().top")
+    check("at phone width the queue sits below, with the row that plays in view", panel > 400 and current_in_view(page),
+          f"the panel starts {panel:.0f}px down")
     page.screenshot(path=f"{shots}/queue-narrow.png")
+    api_calls = [c for c in calls if "/screen/" in urlparse(c).path]
+    unkeyed = [urlparse(c).path for c in api_calls if parse_qs(urlparse(c).query).get("key") != ["standin"]]
+    check("every call to the phone carries the key", api_calls and not unkeyed,
+          f"{len(api_calls)} calls, unkeyed: {sorted(set(unkeyed))}")
 
     other = browser.new_page(viewport={"width": 1366, "height": 768})
     other.goto(plain + "/screen#key=standin")
@@ -276,4 +309,5 @@ with sync_playwright() as p:
     check("a host offering no controls shows no keys", not other.is_visible("#keys"))
     browser.close()
 
+print(f"{len(made)} checks, {len(failures)} failed" + "".join(f"\n  FAIL {name}" for name in failures), flush=True)
 sys.exit(1 if failures else 0)

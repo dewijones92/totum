@@ -16,8 +16,10 @@ it is refused with 404 as the phone refuses one.
 Test hooks, outside any relay prefix, let the check script change the phone's side: /standin/idle (the phone has
 nothing loaded, so ▶️ must start the queue's current item, which then takes 2.5 s to load as a YouTube item takes
 to resolve, ignoring a second ▶️ meanwhile as the phone does), /standin/bump (the queue changed somewhere else),
-/standin/blip (the next poll fails as after a network blip, so the page says hello again) and /standin/starts (how
-many starts it was asked for and how many repeats it ignored).
+/standin/drop (the first item left the queue, so every row moved up by one), /standin/empty (the next ▶️ with nothing
+loaded is refused as an empty queue is), /standin/blip (the next poll fails as after a network blip, so the page says
+hello again) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
+/standin/thumb/<n>.svg is the made-up picture of item n; item 4002's title is shielded and its picture marked blurred.
 Everything the page asks for is printed, with keys and links shortened.
 """
 import json
@@ -39,40 +41,54 @@ state = {"hello": False, "reports": []}
 seen = set()
 QUEUE_SIZE = 6869
 GONE = 4005
+SHIELDED = 4002
 queue = {"version": 1, "current": 4000, "pos": 61000, "playing": True, "at": time.time(), "idle": False,
-         "blip": False, "starting_until": 0.0, "starts": 0, "repeats_ignored": 0}
+         "blip": False, "starting_until": 0.0, "starts": 0, "repeats_ignored": 0, "dropped": 0, "refuse_start": False}
 START_TAKES_S = 2.5
 
 
 def queue_row(at):
-    return {"key": f"item{at}", "pos": at, "title": f"Row {at + 1}: a title long enough to wrap onto a second line here",
-            "facts": [f"📺 Channel {at % 7}", "👁️ 12K views · 📅 3 days ago"], "length": "12:34",
-            "thumb": None, "blur": False, "played": "played" if at < queue["current"] else "unplayed",
-            "current": at == queue["current"]}
+    item = at + queue["dropped"]
+    shielded = item == SHIELDED
+    title = "🛡️ Result hidden" if shielded else f"Row {item + 1}: a title long enough to wrap onto a second line here"
+    return {"key": f"item{item}", "pos": at, "title": title,
+            "facts": [f"📺 Channel {item % 7}", "👁️ 12K views · 📅 3 days ago"],
+            "length": None if shielded else "12:34",
+            "thumb": f"http://127.0.0.1:{port}/standin/thumb/{item}.svg", "blur": shielded,
+            "played": "played" if at < queue["current"] else "unplayed", "current": at == queue["current"]}
+
+
+def picture(item):
+    hue = item * 47 % 360
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" '
+            f'fill="hsl({hue},55%,40%)"/><circle cx="250" cy="60" r="38" fill="hsl({(hue + 60) % 360},75%,65%)"/>'
+            f'<text x="24" y="130" font-family="sans-serif" font-size="56" fill="#fff">{item + 1}</text></svg>').encode()
 
 
 def queue_page(query):
     count = max(1, min(100, int(query.get("count", "40"))))
     start = int(query["from"]) if "from" in query else max(0, queue["current"] - 5)
-    start = min(start, QUEUE_SIZE)
-    rows = [queue_row(at) for at in range(start, min(QUEUE_SIZE, start + count))]
-    return {"version": queue["version"], "total": QUEUE_SIZE, "current": queue["current"], "from": start, "rows": rows}
+    total = QUEUE_SIZE - queue["dropped"]
+    start = min(start, total)
+    rows = [queue_row(at) for at in range(start, min(total, start + count))]
+    return {"version": queue["version"], "total": total, "current": queue["current"], "from": start, "rows": rows}
 
 
 def now_playing():
     if queue["idle"] or time.time() < queue["starting_until"]:
         return None
-    moved =(time.time() - queue["at"]) * 1000 if queue["playing"] else 0
-    return {"title": f"Row {queue['current'] + 1}", "by": "Channel", "playing": queue["playing"], "here": False,
-            "pos": int(queue["pos"] + moved), "dur": 754000}
+    moved = (time.time() - queue["at"]) * 1000 if queue["playing"] else 0
+    return {"title": f"Row {queue['current'] + queue['dropped'] + 1}", "by": "Channel",
+            "playing": queue["playing"], "here": False, "pos": int(queue["pos"] + moved), "dur": 754000}
 
 
 def queue_command(query):
     action = query.get("action")
     with lock:
         if action == "row":
-            at = int(query.get("row", "-1"))
-            if at == GONE or query.get("item") != f"item{at}":
+            item = int(query.get("item", "item-1").removeprefix("item"))
+            at = item - queue["dropped"]
+            if item == GONE or not 0 <= at < QUEUE_SIZE - queue["dropped"]:
                 return 404, {"error": "⚠️ that item is no longer in the queue"}
             queue.update(current=at, pos=0, at=time.time(), version=queue["version"] + 1)
         elif action in ("next", "previous"):
@@ -81,6 +97,9 @@ def queue_command(query):
         elif action == "playpause" and time.time() < queue["starting_until"]:
             queue.update(repeats_ignored=queue["repeats_ignored"] + 1)
             say("▶️ again while the current item is still starting: ignored, as the phone ignores it")
+        elif action == "playpause" and queue["idle"] and queue["refuse_start"]:
+            queue.update(refuse_start=False)
+            return 400, {"error": "⚠️ the queue on the phone is empty"}
         elif action == "playpause" and queue["idle"]:
             started = time.time() + START_TAKES_S
             queue.update(idle=False, pos=0, playing=True, at=started, starting_until=started,
@@ -100,6 +119,10 @@ def standin_hook(path):
             queue.update(idle=True)
         elif path == "/standin/bump":
             queue.update(version=queue["version"] + 1)
+        elif path == "/standin/drop":
+            queue.update(dropped=queue["dropped"] + 1, current=queue["current"] - 1, version=queue["version"] + 1)
+        elif path == "/standin/empty":
+            queue.update(refuse_start=True)
         elif path == "/standin/blip":
             queue.update(blip=True)
         elif path != "/standin/starts":
@@ -134,6 +157,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         path = url.path
+        thumb = re.fullmatch(r"/standin/thumb/(\d+)\.svg", path)
+        if thumb:
+            return self.reply(200, picture(int(thumb.group(1))), "image/svg+xml")
         if path.startswith("/standin/"):
             return self.reply(*standin_hook(path))
         if prefix:
