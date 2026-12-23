@@ -91,11 +91,13 @@ class GestureLockStageTest {
 
     private fun seekBar() = composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
 
-    private fun badge() = composeTestRule.onNodeWithTag(GESTURE_LOCK_BADGE_TAG)
+    private fun badge() = composeTestRule.onNodeWithTag(GESTURE_LOCK_BADGE_TAG, useUnmergedTree = true)
 
     /** The repo's existence check (StarAnythingTest): the collection fetch, not a node fetch. */
-    private fun badgeExists(): Boolean =
-        composeTestRule.onAllNodesWithTag(GESTURE_LOCK_BADGE_TAG).fetchSemanticsNodes().isNotEmpty()
+    private fun badgeExists(): Boolean = composeTestRule
+        .onAllNodesWithTag(GESTURE_LOCK_BADGE_TAG, useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .isNotEmpty()
 
     private fun stage() = composeTestRule.onNodeWithTag(VIDEO_STAGE_TAG)
 
