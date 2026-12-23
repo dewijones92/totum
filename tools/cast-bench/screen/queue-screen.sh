@@ -34,8 +34,10 @@ mkdir -p "$shots/relay"
 say "relay shape"
 python3 -u "$here/queue-screen-check.py" "http://127.0.0.1:$relay/c/$session" "http://127.0.0.1:$plain" "$shots/relay" \
   || status=1
-say "what the LAN stand-in saw"
-cat "$shots/lan.log"
+for shape in lan relay; do
+  say "what the $shape stand-in saw"
+  cat "$shots/$shape.log"
+done
 say "screenshots in $shots"
 say "result: $([ $status -eq 0 ] && echo PASS || echo FAIL)"
 exit $status
