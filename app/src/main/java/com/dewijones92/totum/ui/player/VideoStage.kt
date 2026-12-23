@@ -136,26 +136,24 @@ internal fun VideoStageWithControls(
             controlsVisible = false
         }
     }
-    GestureLockEffects(fullscreen, gestureLocked) { controlsVisible = false }
     val aspect = state.videoAspectRatio
     val landscapeCap = rememberLandscapeStageCap(fullscreen, aspect)
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
-    // A 3-second hold on the fullscreen picture locks the screen (see GestureLock):
-    // a toast says it happened, because the hold itself is invisible — and while
-    // locked, the badge below stays on screen so the state is never a guess.
-    val toggleGestureLock = gestureLockToggle(gestureLocked, onToggleGestureLock)
     // Slide over the picture for brightness (left) / volume (right) — fullscreen only, so
     // windowed the same drag still minimises the player. See videoAdjustmentGestures.
     // The same flag decides whether the stage claims the window brightness at all.
     // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
-    Box(
+    GestureLockStage(
+        fullscreen = fullscreen,
+        gestureLocked = gestureLocked,
+        onToggleGestureLock = onToggleGestureLock,
+        hideControls = { controlsVisible = false },
         modifier = sizing
             .background(Color.Black)
             // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
             // otherwise, and a vertical drag never reaches the adjustment gestures.
             .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked)
-            .holdToLock(enabled = fullscreen, gestureLocked = gestureLocked, onHold = toggleGestureLock)
             .reportVideoBounds(LocalVideoBounds.current)
             .testTag(VIDEO_STAGE_TAG)
             .combinedClickable(
@@ -163,7 +161,6 @@ internal fun VideoStageWithControls(
                 indication = null,
                 onClick = toggleControls,
             ),
-        contentAlignment = Alignment.Center,
     ) {
         // Inline, the stage is already the video's shape, so the surface fills it.
         // Fullscreen the stage fills the (wider) screen, so the surface is constrained to
@@ -179,9 +176,6 @@ internal fun VideoStageWithControls(
         )
         OverPicture(state, player, controlsVisible)
         gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
-        if (fullscreen && gestureLocked) {
-            GestureLockBadge(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
-        }
         AnimatedVisibility(
             visible = controlsVisible && !gestureLocked,
             enter = fadeIn(),
@@ -204,9 +198,6 @@ internal fun VideoStageWithControls(
                     controlsShown = { controlsVisible },
                 )
             }
-        }
-        if (fullscreen && gestureLocked) {
-            GestureLockOverlay(onUnlock = toggleGestureLock, modifier = Modifier.matchParentSize())
         }
     }
 }

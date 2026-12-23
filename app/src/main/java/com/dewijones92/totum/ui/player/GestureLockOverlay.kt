@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,41 @@ import com.dewijones92.totum.common.Diag
  * is only how the lock looks and listens on the fullscreen picture. Split out of
  * VideoStage.kt, which outgrew detekt's function limit as the lock grew.
  */
+
+/**
+ * The stage container wired with the gesture lock: hides the controls and ignores back
+ * while locked, watches fullscreen holds to lock, and draws the badge and touch-swallowing
+ * unlock sheet over [content] while locked.
+ */
+@Composable
+internal fun GestureLockStage(
+    fullscreen: Boolean,
+    gestureLocked: Boolean,
+    onToggleGestureLock: () -> Unit,
+    hideControls: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    GestureLockEffects(fullscreen, gestureLocked, hideControls)
+    // A 3-second hold on the fullscreen picture locks the screen (see GestureLock):
+    // a toast says it happened, because the hold itself is invisible — and while
+    // locked, the badge below stays on screen so the state is never a guess.
+    val toggleGestureLock = gestureLockToggle(gestureLocked, onToggleGestureLock)
+    Box(
+        modifier = modifier.holdToLock(
+            enabled = fullscreen,
+            gestureLocked = gestureLocked,
+            onHold = toggleGestureLock,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+        if (fullscreen && gestureLocked) {
+            GestureLockBadge(Modifier.align(Alignment.TopCenter).padding(top = GESTURE_LOCK_BADGE_TOP_PADDING))
+            GestureLockOverlay(onUnlock = toggleGestureLock, modifier = Modifier.matchParentSize())
+        }
+    }
+}
 
 /**
  * What locking does to the stage besides the sheet: the controls go away as the lock
@@ -97,6 +133,7 @@ internal fun GestureLockBadge(modifier: Modifier = Modifier) {
 internal const val GESTURE_LOCK_BADGE_TAG = "gesture-lock-badge"
 private const val GESTURE_LOCK_BADGE_ALPHA = 0.6f
 private const val GESTURE_LOCK_HOLD_MS = 3_000L
+private val GESTURE_LOCK_BADGE_TOP_PADDING = 12.dp
 private val UNLOCK_CORNER_SIZE = 72.dp
 
 /**
