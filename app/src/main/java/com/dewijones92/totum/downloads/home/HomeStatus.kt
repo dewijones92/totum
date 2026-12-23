@@ -25,6 +25,7 @@ internal class HomeStatus(
     val storage: StateFlow<StorageUsage?> = space.asStateFlow()
     private var read = false
     private var lastVersionReason: String? = null
+    private var lastNewerPi: AppVersion? = null
     private var piVersionSeen = false
     private var lastPiVersion: String? = null
 
@@ -60,8 +61,10 @@ internal class HomeStatus(
                     "${if (verdict is PiVersionVerdict.Apart) "banner" else "no banner"} (${verdict.reason})",
             )
             lastVersionReason = verdict.reason
-            if (verdict is PiVersionVerdict.PhoneBehind) onNewerPi(verdict.pi)
         }
+        val newerPi = (verdict as? PiVersionVerdict.PhoneBehind)?.pi
+        if (newerPi != null && newerPi != lastNewerPi) onNewerPi(newerPi)
+        lastNewerPi = newerPi
         return listOfNotNull((verdict as? PiVersionVerdict.Apart)?.problem)
     }
 }

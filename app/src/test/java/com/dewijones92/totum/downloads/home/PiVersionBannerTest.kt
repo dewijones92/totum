@@ -122,6 +122,9 @@ class PiVersionBannerTest {
 
         repeat(3) { home.refresh("test") }
         runCurrent()
+        misses.record("GET /inbox")
+        home.refresh("after a phone call was refused")
+        runCurrent()
 
         assertTrue(home.problems.value.isEmpty())
         assertTrue(updates.status.value is UpdateStatus.UpToDate)
