@@ -138,31 +138,12 @@ internal fun VideoStageWithControls(
         }
     }
     val aspect = state.videoAspectRatio
-    val window = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val landscapeCap = if (fullscreen) {
-        null
-    } else {
-        landscapeStageCap(window.width / density.density, window.height / density.density, aspect)?.dp
-    }
-    LaunchedEffect(landscapeCap) {
-        val windowDp = "${(window.width / density.density).toInt()}x${(window.height / density.density).toInt()}dp"
-        val what = landscapeCap?.let { "capped at ${it.value.toInt()}dp so the details show" } ?: "full size"
-        Diag.log("fullscreen", "windowed stage $what [window=$windowDp aspect=$aspect]")
-    }
+    val landscapeCap = rememberLandscapeStageCap(fullscreen, aspect)
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
     // A long-press on the fullscreen picture toggles the gesture lock (see GestureLock):
     // a toast says which way it went, because the press itself is invisible — and while
     // locked, the badge below stays on screen so the state is never a guess.
-    val context = LocalContext.current
-    val toggleGestureLock = {
-        onToggleGestureLock()
-        Toast.makeText(
-            context,
-            if (gestureLocked) R.string.gesture_lock_off else R.string.gesture_lock_on,
-            Toast.LENGTH_LONG,
-        ).show()
-    }
+    val toggleGestureLock = gestureLockToggle(gestureLocked, onToggleGestureLock)
     // Slide over the picture for brightness (left) / volume (right) — fullscreen only, so
     // windowed the same drag still minimises the player. See videoAdjustmentGestures.
     // The same flag decides whether the stage claims the window brightness at all.
@@ -225,6 +206,46 @@ internal fun VideoStageWithControls(
                 )
             }
         }
+    }
+}
+
+/**
+ * The windowed stage's height cap, so a landscape video leaves room for the details
+ * below it; fullscreen is never capped. Lifted out of [VideoStageWithControls] with its
+ * log line unchanged (the stage outgrew detekt's LongMethod/CyclomaticComplexMethod).
+ */
+@Composable
+private fun rememberLandscapeStageCap(fullscreen: Boolean, aspect: Float?): Dp? {
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val cap = if (fullscreen) {
+        null
+    } else {
+        landscapeStageCap(window.width / density.density, window.height / density.density, aspect)?.dp
+    }
+    LaunchedEffect(cap) {
+        val windowDp = "${(window.width / density.density).toInt()}x${(window.height / density.density).toInt()}dp"
+        val what = cap?.let { "capped at ${it.value.toInt()}dp so the details show" } ?: "full size"
+        Diag.log("fullscreen", "windowed stage $what [window=$windowDp aspect=$aspect]")
+    }
+    return cap
+}
+
+/**
+ * The gesture lock's long-press action: flips the lock and toasts the state it lands
+ * in. [gestureLocked] is the state before the flip, so a locked stage toasts "off" —
+ * the press itself is invisible, and the toast is the only confirmation it happened.
+ */
+@Composable
+private fun gestureLockToggle(gestureLocked: Boolean, onToggleGestureLock: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    return {
+        onToggleGestureLock()
+        Toast.makeText(
+            context,
+            if (gestureLocked) R.string.gesture_lock_off else R.string.gesture_lock_on,
+            Toast.LENGTH_LONG,
+        ).show()
     }
 }
 
