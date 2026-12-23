@@ -380,6 +380,20 @@
                 <action android:name="android.intent.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Subscriptions export: totum://subscriptions (or the explicit
+                 EXPORT_SUBSCRIPTIONS action) builds the subscription list as JSON
+                 and offers it through the share sheet. Nothing leaves the phone
+                 until the user picks a destination in that sheet. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="totum" android:host="subscriptions" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.dewijones92.totum.EXPORT_SUBSCRIPTIONS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- Offered as an option when opening a YouTube link (not an auto-verified
                  app link — we deliberately want the chooser, not to hijack the domain). -->
             <intent-filter android:autoVerify="false">

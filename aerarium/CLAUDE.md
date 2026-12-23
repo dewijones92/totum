@@ -8,11 +8,12 @@ It is the **second app in the Totum repo** and is fully separate from Totum: its
 docs, ADRs, CI workflow and releases ([ADR 0001](docs/adr/0001-a-second-app-in-the-totum-repo.md)).
 Nothing here imports Totum and Totum imports nothing from here.
 
-**Read the repo root `CLAUDE.md` too.** Its general rules bind this app: DRY and one seam per capability,
-the testing pyramid (a bug fix's test seen red first), maximum compile-time safety, log generously with
-`dewidebug`, every async operation visible, text wraps and never truncates, state strings start with an emoji,
-living docs, and CRUD the ADRs in the same change as the code. Its Android, YouTube, Gradle and Totum-release
-sections do **not** apply here. Where this file and the root disagree about Aerarium, this file wins.
+**Read the repo root `CLAUDE.md` too, and the shared rules it points to.** Their general rules bind this app:
+DRY and one seam per capability, the testing pyramid (a bug fix's test seen red first), maximum compile-time
+safety, log generously with `dewidebug`, every async operation visible, text wraps and never truncates, state
+strings start with an emoji, living docs, and CRUD the ADRs in the same change as the code. The root's Android,
+YouTube, Gradle and Totum-release sections do **not** apply here. Where this file and the root disagree about
+Aerarium, this file wins.
 
 ## Non-negotiables
 

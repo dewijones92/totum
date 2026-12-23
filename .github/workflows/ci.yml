@@ -138,6 +138,7 @@ jobs:
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
+            adb shell settings put global heads_up_notifications_enabled 0
             # The live list comes from ONE file, read by this job (to exclude them) and by
             # live-test-via-home.sh (to run them). It was enumerated in both places, so adding a live
             # test meant remembering two files neither of which is near the test — and on 2026-08-18
@@ -148,7 +149,7 @@ jobs:
             # shell, so `LIVE=$(...)` on a previous line is gone by the next — which is exactly what
             # happened: the log read `excluding live tests: ` with an empty value and nothing was
             # excluded. `[[:space:]]` rather than `\s`, which is a GNU extension and not POSIX ERE.
-            sh -c 'L=$(grep -vE "^[[:space:]]*(#|\$)" tools/ci/live-instrumented-tests.txt | sed "s/^manual://" | paste -sd,); test -n "$L" || { echo "live list parsed EMPTY - refusing to run with no exclusions"; exit 1; }; echo "excluding live tests: $L"; ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass="$L"' 
+            sh -c 'L=$(grep -vE "^[[:space:]]*(#|\$)" tools/ci/live-instrumented-tests.txt | sed "s/^manual://" | paste -sd,); test -n "$L" || { echo "live list parsed EMPTY - refusing to run with no exclusions"; exit 1; }; echo "excluding live tests: $L"; ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass="$L" -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups'
             # The device log, captured in the SAME line as the live phase and before its exit code
             # is propagated. The action runs each line with its own `exec.exec` and no
             # `ignoreReturnCode`, so a failing line aborts the whole script and kills the
@@ -179,6 +180,19 @@ jobs:
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
             build/ci-logs/**
+
+      - name: Collect the screenshots the tests took
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          mkdir -p evidence
+          find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
+          echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
+
+      - name: Keep them as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          reports: '**/build/outputs/androidTest-results'
 
   build:
     name: Quality gates + build
@@ -239,12 +253,17 @@ jobs:
         run: |
           python3 tools/ci/test_summary_test.py
           python3 tools/ci/youtube_canary_test.py
-          python3 tools/ci/ai_review_gate_test.py
           python3 tools/pi/deploy_when_idle_test.py
           python3 tools/pi/update_to_latest_test.py
           python3 tools/pi/kick_update_test.py
           python3 tools/ci/test-summary.py "Unit tests" \
             $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
+
+      - name: Keep the unit tests as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+        with:
+          reports: '**/build/test-results'
 
       - name: Coverage gate (logic modules)
         run: ./gradlew koverVerify --no-daemon

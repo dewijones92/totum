@@ -17,6 +17,7 @@ services:
     # the bridge gateway, which cannot reach a service bound to the host's 127.0.0.1.)
     networks:
       - bin_private
+      - bin_ex_longinquo
     volumes:
       # Bind-mounted so reports are readable over plain SSH with cat, even if this
       # container is down.
@@ -28,4 +29,6 @@ services:
 # can be restarted independently of it.
 networks:
   bin_private:
+    external: true
+  bin_ex_longinquo:
     external: true

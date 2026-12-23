@@ -8,7 +8,7 @@ updated: 2026-12-22
 
 One file per decision: `NNNN-short-title.md`, with status, date, context, decision and
 consequences (the same shape as Loquax's `docs/adr/`). **Create, update or supersede the relevant
-ADR in the same change as the code** (see `CLAUDE.md`, Living docs). A superseded ADR stays, with
+ADR in the same change as the code** (see `CLAUDE.md`, "Docs are part of done"). A superseded ADR stays, with
 its status changed to `superseded by NNNN`, so the history of why still reads end to end.
 
 Decisions made before 2026-10-01 live only in the Decisions table, which is

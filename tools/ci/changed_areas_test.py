@@ -65,6 +65,11 @@ class FilesTest(unittest.TestCase):
             areas_of("aerarium/src/new.ts\taerarium/src/old.ts"),
         )
 
+    def test_the_emulator_s_sign_in_under_aerarium_still_runs_preflight_the_only_check_that_knows_its_name(self):
+        for path in ("aerarium/youtube_account.xml", "aerarium/tools/youtube_account.xml"):
+            with self.subTest(path=path):
+                self.assertEqual({"totum": "true", "aerarium": "true"}, areas_of(path))
+
     def test_a_path_with_spaces_is_one_path(self):
         self.assertEqual({"totum": "false", "aerarium": "true"}, areas_of("aerarium/docs/a note.md"))
 

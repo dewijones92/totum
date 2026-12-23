@@ -179,7 +179,7 @@ class RemoteQueueTest {
         scrollToTheStatus()
 
         compose.onNodeWithTag(REMOTE_HEADING_TAG).assertTextEquals("▶️ Playing on LG TV · 🟢 Linked")
-        TestShots.take("remote-page")
+        TestShots.take("remote-page-linked")
     }
 
     @Test
@@ -211,7 +211,7 @@ class RemoteQueueTest {
             0,
             compose.onAllNodesWithContentDescription(text(R.string.seek_back)).fetchSemanticsNodes().size
         )
-        TestShots.take("remote-page")
+        TestShots.take("remote-page-status-card")
     }
 
     @Test

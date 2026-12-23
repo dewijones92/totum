@@ -1,12 +1,12 @@
 ---
 title: Releases, tags, CI cancellation, signing keys and measured performance
 kind: reference
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Releases and performance
 
-The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and the Performance bullet of Build & test), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, and Architecture), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 ## Remote, releases and signing
 
@@ -20,56 +20,35 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
 - **Changes reach main only by pull request** ([ADR 248](../adr/0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md),
   2026-12-17; until 2026-12-17 pushing straight to main was fine). The ruleset is a file,
   `.github/rulesets/main.json`, applied and kept in step by `tools/ci/apply-ruleset.sh` (`--dry-run` shows the current
-  state first): PRs with no approval needed, every review thread resolved, merge commit or squash, no force push, no
-  deletion, no bypass (ruleset 29841285, active since 17 Dec 2026 19:17). The four required checks are
-  **`Quality gates + build`** (`ci.yml`), **`pr-quality`**
-  (`pr-quality.yml`: a Conventional Commit title, a description beyond the template, no file over 5 MB but the bundled
-  ffmpeg/ffprobe, no secret names, valid YAML, relative links resolve; `python3 tools/ci/pr_quality.py files` runs the
-  file half locally, and preflight runs it too) and Aerarium's **`Gate (privacy, lint, types, unit, e2e)`**
-  (`aerarium.yml`), and since 18 Dec 2026 **`AI review`**, a commit status that `ai-review.yml` sets: green once
-  CodeRabbit's check on the PR's current head concluded success with "Review completed", or a full CodeRabbit review
-  (not a chat reply) is on the head (Renovate's PRs pass when Renovate wrote every commit). Under 10 stars CodeRabbit
-  reviews only when asked, so **comment `@coderabbitai review` on the PR after opening it and after every push** (or
-  tick "Trigger review" in its comment); the status turns green on its own when CodeRabbit's check finishes, and its
-  threads must be resolved like anyone's.
-  - **Pace: about one CodeRabbit review an hour** on the free tier under 10 stars, so a finding, its fix and the
-    re-review take two hours or more. Batch fixes into one push before asking again. This, not the ~20 minutes of hard
-    stop 3, is now what limits how fast changes land.
-  - **Escape hatch, Dewi's alone:** for an urgent revert, or when CodeRabbit is down or out of quota, Dewi removes
+  state first): PRs with no approval needed, merge commit or squash, no force push, no deletion, no bypass (ruleset
+  29841285). The four required checks are **`Quality gates + build`** (`ci.yml`), Aerarium's
+  **`Gate (privacy, lint, types, unit, e2e)`** (`aerarium.yml`), and two that come from
+  [the shared rules](https://github.com/dewijones92/semel-scriptum-ubique-valet) since 23 Dec 2026:
+  **`pr-quality / pr-quality`** and **`AI review`**. Its README says what they check, how a finding is settled and how to
+  make the gate look again. A file that is over 5 MB on purpose goes in `.github/pr-quality.json`.
+  - **Escape hatch, Dewi's alone:** for an urgent revert, or when no review can be had, Dewi removes
     `AI review` from `.github/rulesets/main.json`, runs `tools/ci/apply-ruleset.sh`, merges, then puts it back and runs
-    the script again. `bypass_actors` stays empty (ADR 248): a session never does this itself, it asks Dewi. A fork PR
-    gets no status and cannot pass until Dewi relaxes the ruleset this way.
-  - **Recovery:** if `AI review` is stuck at pending, judge the PR again with `gh workflow run ai-review.yml -f pr=<n>`
-    (nothing re-runs the gate on its own when a CodeRabbit run is abandoned, and the run that posted pending did not
-    fail, so `--failed` finds nothing to re-run); once it runs, a CodeRabbit run left unfinished for over 30 minutes no
-    longer counts. If a gate run failed on an API error, `gh run rerun <id> --failed`. Or comment
-    `@coderabbitai review` on the PR again.
+    the script again. `bypass_actors` stays empty (ADR 248): a session never does this itself, it asks Dewi.
 
   The procedure:
-  1. A branch per feature; commit; preflight, detekt and the changed tests as before; push the branch.
+  1. A branch for the related work, a commit for each step; preflight, detekt and the changed tests; push the branch.
   2. `gh pr create` with a Conventional Commit title (it becomes the merge commit's subject, so a line of the release
-     notes) and the template filled in. `pr-quality` re-runs when the title or description is edited. Then
-     `gh pr comment <n> --body "@coderabbitai review"`, and again after each push.
+     notes) and the template filled in. Then `review-pr <n>`, and again after each push.
   3. `gh pr checks --watch` to the end. The emulator job runs on the PR but is not required; a red one does not block
      the merge and still keeps main's build of it off Latest.
   4. `gh pr merge --merge --delete-branch` (default: keeps a builder's small commits for bisecting), or `--squash` when
      the commits are fix-ups of one change. No approval is needed.
   5. Watch main's run on the merge and its release, as below. **A merge is a push to main**: every rule below about
-     pushes (the ~20-minute spacing, cancellation, never re-running an old run) applies to merges, though the hourly
-     CodeRabbit review above now spaces merges far more than that.
+     pushes (the ~20-minute spacing, cancellation, never re-running an old run) applies to merges.
   - **A required check must always report**, or a PR waits for it forever. `ci.yml` therefore has no path filter on
     pull requests: its `What changed (Totum)` job (`tools/ci/changed-areas.sh`) skips every job of an Aerarium-only PR,
     and a job skipped by `if:` counts as passing. `aerarium.yml` does the same the other way round in `What changed
     (Aerarium)`: a Totum-only PR gets the Aerarium gate as skipped. A renamed file counts under its old path too. It
     fails open (any doubt runs everything, a list whose lines name no file included). Preflight check 18 fails if a
-    required check's job is renamed or its workflow gains a pull-request path filter, and if the workflow posting
-    `AI review` loses `statuses: write` or gains an `if:` that could skip a pull request.
-  - **Switching the ruleset on, or changing its required checks:** only once the workflows that make every required
-    check report are on main (before ADR 248's change merged, `aerarium.yml` filtered pull requests by path, so a
-    Totum-only PR would wait for ever for the Aerarium gate). Run `tools/ci/apply-ruleset.sh --dry-run`, then
-    `tools/ci/apply-ruleset.sh`. Both end by listing the open PRs and warning about any whose head commit has no
-    check run or commit status for a required check (read-only `gh` calls). Push to each one it warns about, or close and reopen it, so
-    its workflows run under the new triggers, and rerun the dry run until it warns about none.
+    required check's job is renamed or its workflow gains a pull-request path filter, and if a job that calls a shared
+    workflow gains an `if:` or no longer grants what `AI review` needs.
+  - **Changing the required checks:** follow the order in ADR 248 ("Changing the ruleset"). A renamed check needs the
+    new ruleset applied just before the PR that renames it merges, or that PR waits for the old name for ever.
   - Renovate merges its own PRs once every check is green (`platformAutomerge` stays off: GitHub's auto-merge would
     wait only for the required checks, not the emulator job).
 - Every push to main publishes a signed APK to its **own** release, tagged
@@ -114,7 +93,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, "Repo, signing, releases" and th
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
   ("Quality gates + build") takes ~17-19 min and publishes only at its end, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
-  crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Since `AI review` (ADR 248's amendment) a PR waits about an hour for each CodeRabbit review, so that, not this spacing, is usually the pace limit. Release signing key lives in
+  crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,
   in this repo's Actions secrets (CI signing; write-only), and backed up in
   the PRIVATE repo `dewijones92/uniapp-signing-backup` (survives laptop

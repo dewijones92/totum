@@ -189,6 +189,7 @@ private fun titleOf(operation: Operation): String = when (operation.kind) {
     OperationKind.PREPARE_TORRENT -> stringResource(R.string.ops_prepare_torrent, operation.subject)
     OperationKind.DOWNLOAD_BATCH -> stringResource(R.string.ops_download_batch, operation.subject)
     OperationKind.TASK -> stringResource(R.string.ops_task, operation.subject)
+    OperationKind.SUBSCRIPTIONS_EXPORT -> stringResource(R.string.ops_task, operation.subject)
     OperationKind.ASK -> stringResource(R.string.ops_ask, operation.subject)
     OperationKind.HOME_DOWNLOAD ->
         transferTitled(LocalResources.current, sendingToPi(TransferPlace.WEB), operation.subject)
@@ -290,6 +291,7 @@ private fun doneText(kind: OperationKind, partial: Boolean): Int = when (kind) {
     OperationKind.START_TARGET_APP -> R.plurals.ops_start_app_done
     OperationKind.TREAT -> R.plurals.ops_treat_done
     OperationKind.HOLD_PLACE -> R.plurals.ops_hold_place_done
+    OperationKind.SUBSCRIPTIONS_EXPORT -> R.plurals.ops_export_done
 }
 
 private const val SHOW_AFTER_MS = 1_000L
