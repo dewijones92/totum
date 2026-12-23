@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Casting
@@ -217,19 +217,23 @@ the Queue tab's facts and ✅ Played or ⏯️ Part played. Tapping a row plays 
 (`PlaybackQueue.jumpTo`, by the row's item, checked again when the jump runs), wherever things play. The bar under the
 video has ⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this screen the bar stays shown and follows what the phone plays, and
 its seek bar seeks that; with nothing loaded on the phone the bar still shows while the queue has rows, and ▶️ starts the
-queue's current item (`playCurrentOrNext`, as a TV connecting with nothing loaded does). The phone still decides
+queue's current item (`playCurrentOrNext`, as a TV connecting with nothing loaded does). The bar then says "⏳ Starting…"
+until it plays, for at most 30 s, and a second ▶️ is ignored while the item is still loading, for at most 25 s. The phone still decides
 everything: the page sends commands (`/screen/do`) and reads rows (`/screen/queue`), and reads them again only when the
 queue's version in the once-a-second state reply changes (a queue change, a played mark or a title made safe), keeping
-every row it has loaded and where the person scrolled; only its first hello and 🎯 Now jump to the current row. The Pi's
+the rows it holds (at most 300: ⬇️ Later then lets go of the earliest and ⬆️ Earlier of the latest) and the item the
+person scrolled to; it jumps to the current row only on its first hello, on 🎯 Now and when another item starts playing
+while the current row was in view. The Pi's
 own page shows neither the panel nor the keys (it has no queue yet). Removing, reordering and Play next from the page are
 [a todo](../todos/screen-page-queue-editing.md). Logs: `[screen] dewidebug <command>, asked by the PC screen page "…"
 (…) from …: handed to the phone` or `: refused, …`, `dewidebug <command> from the PC screen page (…) on the <player>
 [before: …]`, `dewidebug the PC screen page asks to play queue row #… (…), still at #… / moved to #…`, `[queue]
 dewidebug jump to row #… (…): it moved to #… before the jump / it left the queue …`, `dewidebug play from the PC screen
-page (…) with nothing loaded on the phone: the queue is asked to start its current item`, `dewidebug queue
+page (…) with nothing loaded on the phone: the queue is asked to start its current item`, `… with nothing loaded, again:
+the start asked … ms ago is still in flight …, so this one is ignored / starts the queue again`, `dewidebug queue
 rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
-`SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium
-(`tools/cast-bench/screen/queue-screen.sh`); not yet with a real phone.
+`SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium, by CI on every change
+(`tools/cast-bench/screen/queue-screen.sh`, the job "PC screen page (browser)"); not yet with a real phone.
 
 ## On the home VPN (2026-10-31)
 
