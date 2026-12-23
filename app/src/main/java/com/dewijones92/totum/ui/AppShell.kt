@@ -493,7 +493,9 @@ private fun FullPlayerFor(
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings),
             gestureLocked = gestureLocked,
-            onToggleGestureLock = { container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner") },
+            onToggleGestureLock = {
+                container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner")
+            },
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )
