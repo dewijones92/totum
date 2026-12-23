@@ -2,7 +2,7 @@
 title: CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md
 kind: adr
 status: accepted
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # 199. CLAUDE.md holds the rules, and the Decisions table lives in docs/decisions.md
@@ -63,3 +63,11 @@ numbers stay in `CLAUDE.md`.
 - Gate and suite detail moved to [`docs/how-to/build-and-test.md`](../how-to/build-and-test.md).
 - One rule changed: a single Opus agent builds, replacing the Sonnet builders of 2026-11-13.
 - The cost: a session that skips a "Read before you…" row no longer sees that job's rule at all.
+
+## Amendment 2026-12-23: the general rules are shared
+
+The rules that hold in all of Dewi's repositories (no second copy, a failing test first, look at the screen, the pull-request
+and batch flow) moved to
+[how we work](https://github.com/dewijones92/semel-scriptum-ubique-valet/blob/main/working-rules.md), which `CLAUDE.md` points to
+first. `CLAUDE.md` keeps a line only when an agent would get it wrong without it and nothing else says it: not the code, not a
+failing check, not the shared rules.

@@ -1,7 +1,7 @@
 ---
 title: Totum docs
 kind: index
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Totum documentation
@@ -43,5 +43,5 @@ updated: 2026-07-25
 ## Maintenance (the one rule)
 
 A change isn't done until its docs are updated in the same pass — see
-[`AGENTS.md`](../AGENTS.md). Bump `updated`. Keep it honest: `status: shipped`
+[`CLAUDE.md`](../CLAUDE.md) for which ones. Bump `updated`. Keep it honest: `status: shipped`
 means it's on `main` and verified.

@@ -1,44 +1,20 @@
 name: AI review
-
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, edited, synchronize, reopened]
   pull_request_review:
-    types: [submitted]
-  check_run:
-    types: [created, completed]
+    types: [submitted, edited, dismissed]
+  issue_comment:
+    types: [created, edited, deleted]
   workflow_dispatch:
     inputs:
       pr:
-        description: "Pull request number to set the AI review status on"
+        description: Pull request number to set the AI review status on
         required: true
-
 permissions:
   contents: read
   pull-requests: read
-  checks: read
   statuses: write
-
-env:
-  COMMIT_STATUS_CONTEXT: AI review
-
 jobs:
   gate:
-    name: Set the AI review status
-    if: github.event_name != 'check_run' || github.event.check_run.app.slug == 'coderabbitai'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    concurrency:
-      group: ai-review-${{ github.event.pull_request.number || github.event.inputs.pr || github.event.check_run.pull_requests[0].number || github.event.check_run.head_sha || github.run_id }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Make sure PyYAML is there
-        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
-
-      - name: Has CodeRabbit reviewed the head commit?
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.inputs.pr }}
-        run: python3 tools/ci/ai_review_gate.py
+    uses: dewijones92/semel-scriptum-ubique-valet/.github/workflows/ai-review.yml@main

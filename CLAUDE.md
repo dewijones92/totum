@@ -2,7 +2,7 @@
 
 > **Two apps live in this repo.** **Totum** (the Android app) is everything at the root. **Aerarium** (Dewi's read-only
 > finance hub, a TypeScript web app on the Pi) is everything under `aerarium/`, with its own `CLAUDE.md`, docs, ADRs, CI
-> workflow and releases. Hard stops 5 and 7, the Quality bar, the general Working agreements and the pull-request flow bind
+> workflow and releases. The shared rules below, hard stops 5 and 7, the Quality bar and the general Working agreements bind
 > **both**; the Android, YouTube, Gradle, emulator and release rules are Totum's only. Aerarium decisions go in
 > `aerarium/docs/adr/`, never the root `docs/adr/`.
 
@@ -10,7 +10,11 @@
 first-class pillars on one domain model, so subscriptions, queue, downloads and history behave the same whether the source
 is a video channel or an RSS feed.
 
-Read all of this file. Procedures, reasons and incidents are in `docs/`: "Read before you…" says which doc each job needs.
+**First read [how we work](https://github.com/dewijones92/semel-scriptum-ubique-valet/blob/main/working-rules.md)**, the rules
+all of Dewi's repositories share: building, testing, pull requests, reviews and batches. To print it:
+`gh api -H 'Accept: application/vnd.github.raw' repos/dewijones92/semel-scriptum-ubique-valet/contents/working-rules.md`.
+This file holds only what is different or easy to get wrong here. Read all of it. Procedures, reasons and incidents are in
+`docs/`: "Read before you…" says which doc each job needs.
 
 ## Hard stops
 
@@ -38,23 +42,19 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
 
 ## Quality bar (binds both apps)
 
-- **Unified and DRY.** Every capability has ONE seam that serves both pillars, in code, design and flow alike: one code
+- **One seam, both pillars.** Every capability has ONE seam that serves both pillars, in code, design and flow alike: one code
   path, one look per kind of thing, one way for the user to do a thing. Pillar specifics live in small adapters behind it.
-  Before building, search for code that already does each part and name what the plan **reuses**; code another module needs
-  is **moved** to a shared module, never copied. The CLI, the Pi and the app share one stack. `./gradlew cpdCheck` fails on
-  a duplicated block not in `config/cpd/baseline.txt`. A duplication found in passing is reported under 🔍 Found; a merge
-  does not wait for it.
+  The CLI, the Pi and the app share one stack. A duplication found in passing is reported under 🔍 Found; a merge does not
+  wait for it.
 - **One home per fact.** Versions and SDK levels only in `gradle/libs.versions.toml`; Android build defaults, detekt and
   lint policy only in the root build, never per module.
-- **Consistent.** The same kind of thing looks, behaves and carries the same facts everywhere. When you touch one path,
-  check its siblings: every list, and every way in (tap, link, notification, search, restore). An agreed exception is
-  recorded in ADR 108.
-- **Testing pyramid.** New behaviour lands with tests; a bug fix lands with a test **seen to fail against the old code
-  first**. Where several components answer one question, test the answer end to end too.
+- **The siblings to check** after a change: every list, and every way in (tap, link, notification, search, restore). An
+  agreed exception is recorded in ADR 108.
+- **New behaviour lands with tests.** Where several components answer one question, test the answer end to end too.
 - **Every flow that matters has an e2e in CI.** Where CI cannot reach something (the Pi, live YouTube), write both a
   deterministic test against a stand-in and a live one that may skip. The skippable one is never the only coverage.
-- **Compile-time safety and SOLID.** Sealed hierarchies, value classes, exhaustive `when`, illegal states
-  unrepresentable, no platform types leaking; small types, dependencies pointing inward.
+- **Compile-time safety.** Sealed hierarchies, value classes, exhaustive `when`, illegal states unrepresentable, no platform
+  types leaking.
 
 ## Read before you…
 
@@ -76,10 +76,9 @@ Read the doc **in full** before the job. A builder brief names the rows that app
 | touch `server/` or anything on the Pi | `server/README.md` (ADR 85); the crash sink is `tools/crashlog-server/` |
 | work in `aerarium/` | `aerarium/CLAUDE.md` |
 
-**Docs are part of "done".** In the same change as the code: update `docs/features/<name>.md`, `docs/todos/` and
-`docs/tests/`, and bump `updated`. A decision made, changed or reversed creates, updates or supersedes its ADR in `docs/adr/`
-and its row in `docs/decisions.md`. When you touch an area, check its doc's `status` against the code; if it was wrong, fix
-it and say so in the doc.
+**The docs to update with the code:** `docs/features/<name>.md`, `docs/todos/`, `docs/tests/`, their index rows and their `updated`
+date. A decision made, changed or reversed creates, updates or supersedes its ADR in `docs/adr/` and its row in `docs/decisions.md`.
+When you touch an area, check its doc's `status` against the code; if it was wrong, fix it and say so in the doc.
 
 ## Working agreements
 
@@ -87,22 +86,20 @@ General (both apps):
 
 - **Opus orchestrates; one Opus agent builds; Haiku investigates** (Dewi, 2026-12-22). The main session refines, plans,
   briefs, merges, deploys, tests on real devices and reports. A single Opus `builder` agent in a worktree makes every code,
-  test and doc change; Haiku `scout`s do the broad reads; an Opus `reviewer` closes the batch. The orchestrator edits only
-  merge fixes, the task file and this file. A builder brief names the full gate (Build & test) and asks for the seams
-  reused and any new one made.
-- **A batch**: refine all of it before any code, and write none until Dewi says so; ship each feature on its own by PR; end
-  with a soak, an Opus review and Haiku sweeps in parallel; then report. Dewi's real app state is a lens throughout.
+  test and doc change; Haiku `scout`s do the broad reads. The orchestrator edits only merge fixes, the task file and this
+  file. A builder brief names the full gate (Build & test) and asks for the seams reused and any new one made.
+- **A batch** is refined whole before any code, and ends with a soak and Haiku sweeps. Dewi's real app state is a lens
+  throughout.
 - **Shift left.** A slow loop is a defect: measure it, move the check earlier and cheaper, and fix the tooling in the same
-  session. Commit small, at each green state.
+  session.
 - **Own the repo.** Take the structurally right option (collapse duplicate types, rename for honesty, move code to where it
   belongs), one coherent commit per move, within hard stop 7.
-- **Log every decision a user would notice**, with its inputs and its reason, including why nothing happened. A change is
-  not done until a report sent from the phone a week later could show whether it worked there. Something that fires many
-  times a second is counted and logged periodically, never dropped. Prefix with `dewidebug` and keep it committed.
-- **Every async operation shows itself**, through the one live progress strip under the tab header: what it is, a count,
-  Cancel, and a result (✅/❌). Work that outlives the screen also gets a notification. No private spinners.
-- **Text wraps; nothing truncates.** No `TextOverflow.Ellipsis`; a `maxLines` cap needs a declared reason in
-  `tools/ci/preflight.py`.
+- **Log every decision a user would notice**, with its inputs. A change is not done until a report sent from the phone a week
+  later could show whether it worked there. Something that fires many times a second is counted and logged periodically,
+  never dropped.
+- **Every async operation shows itself** through the one live progress strip under the tab header, with a count and Cancel.
+  Work that outlives the screen also gets a notification. No private spinners.
+- **Text wraps; nothing truncates.**
 - **Every state string starts with an emoji** (ADR 43), except anything spoken or used as a description.
 - **Anything that asks an AI gets dry runs before it ships**: the real model, varied realistic inputs, every answer read,
   against the build under test. A rule the model keeps ignoring is enforced in code. Record the runs in the ADR.
@@ -117,8 +114,7 @@ Totum only:
   downloads have their own cap of 4. A **429** means exponential back-off with jitter; a **"not a bot"** refusal backs
   yt-dlp off (1, 2, 4 … 60 min, reset by a success). Either shows a banner on every tab and is logged and counted. The Pi's
   `totum serve` and the CLI are bound too: one `Politeness` per process, taken as a parameter by any new path.
-- **A Compose change is not verified until the screen has been looked at** (`adb exec-out screencap -p`), and a real flow is
-  checked on a device, not only by tests.
+- **Look at a changed screen** with `adb exec-out screencap -p`, and check a real flow on a device, not only by tests.
 
 ## Decisions, and the seams new work must reuse
 
@@ -176,12 +172,9 @@ python3 tools/ci/preflight.py    # what the Gradle gate cannot see; run before e
 ./gradlew detekt cpdCheck :cli:installDist lint testDebugUnitTest test koverVerify assembleDebugAndroidTest   # full gate
 ```
 
-- **Quick checks locally, the rest in CI.** Before a push: preflight, detekt, and the tests you wrote or changed. Then watch
-  CI on the commit to its end, every workflow, and fix a red run with the very next push.
-- **Every change goes by pull request** (ADR 248), both apps: a branch, a PR with a Conventional Commit title and the template
-  filled in, then `@coderabbitai review` once its head is final and after every push (about one review an hour). Resolve
-  every thread. When the four required checks are green, merge your own PR: `gh pr merge --merge --delete-branch`. Then
-  watch main's CI and the release.
+- **The quick checks before a push**: preflight, detekt, and the tests you wrote or changed.
+- **Merge with a merge commit** (`gh pr merge --merge --delete-branch`, both apps; ADR 248), about 20 minutes after the last
+  merge (hard stop 3). Then watch main's CI and the release.
 - Any change under `exsurge` also needs `./gradlew test -Ptotum.exsurgeTests`, run as its own command. A change to the
   silence or boost code needs `./gradlew :core:sound:test -Ptotum.audioQualityTests`.
 

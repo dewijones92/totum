@@ -1,7 +1,7 @@
 ---
 title: Soaking a playback or extraction change against the build before
 kind: reference
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Soak procedure
@@ -18,10 +18,10 @@ Two regressions reached his phone that day (every lookup stuck at 360p; playback
 pause) because each change was checked with one or two taps that proved its mechanism fired, never a
 session, never the build before it for comparison, and never on an emulator set up like his phone.
 
-**When the soak runs (Dewi, 2026-10-23):** each feature is pushed as soon as its gate is green and it has been checked
+**When the soak runs (Dewi, 2026-10-23):** each pull request merges as soon as its checks are green and it has been checked
 on the emulator, so Dewi can try it on his phone; the soak below runs **once at the end of a batch**, against the
-release before the batch, in parallel with the Opus review (see [`batch-process.md`](batch-process.md)). A regression the soak finds is
-fixed with a test seen red first and pushed straight away. This replaces soaking before every playback push.
+release before the batch, in parallel with the sweeps (see [`batch-process.md`](batch-process.md)). A regression the soak finds is
+fixed with a test seen red first and merged straight away. This replaces soaking before every playback push.
 
 The soak itself, for a batch that touched extraction, resolving, playback, the queue or downloads:
 
