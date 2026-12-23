@@ -239,7 +239,6 @@ jobs:
         run: |
           python3 tools/ci/test_summary_test.py
           python3 tools/ci/youtube_canary_test.py
-          python3 tools/ci/ai_review_gate_test.py
           python3 tools/pi/deploy_when_idle_test.py
           python3 tools/pi/update_to_latest_test.py
           python3 tools/pi/kick_update_test.py

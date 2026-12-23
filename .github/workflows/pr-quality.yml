@@ -1,34 +1,9 @@
 name: PR quality
-
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-
 permissions:
   contents: read
-
-concurrency:
-  group: pr-quality-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   pr-quality:
-    name: pr-quality
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Title and description
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: python3 tools/ci/pr_quality.py pr
-
-      - name: Make sure PyYAML is there
-        if: ${{ !cancelled() }}
-        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
-
-      - name: Tracked files (size, secret names, YAML, relative links)
-        if: ${{ !cancelled() }}
-        run: python3 tools/ci/pr_quality.py files
+    uses: dewijones92/semel-scriptum-ubique-valet/.github/workflows/pr-quality.yml@main
