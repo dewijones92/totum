@@ -22,7 +22,10 @@ import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.ui.common.withLearnedLength
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
+import com.dewijones92.totum.ytdlp.ExtractionResult
+import com.dewijones92.totum.ytdlp.YtDlpEngine
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,15 +50,31 @@ class PhoneScreenQueueTest {
     private val dispatcher = StandardTestDispatcher()
     private val controller = FakePlaybackController()
     private val at = Instant.parse("2026-12-22T12:00:00Z")
+    private var clock = at
     private val states = MutableStateFlow<Map<MediaItemId, PlayState>>(emptyMap())
     private val shieldState = MutableStateFlow(0)
     private val learned = mutableMapOf<String, Duration>()
     private val showArt = HttpUrl.of("https://feed.test/show.jpg")
 
-    private fun queue(on: FakePlaybackController = controller) = PlaybackQueue(
+    private class HeldLookup : YtDlpEngine by FakeYtDlpEngine() {
+        val mayAnswer = CompletableDeferred<Unit>()
+        var asked = 0
+            private set
+
+        override suspend fun extract(url: HttpUrl): ExtractionResult {
+            asked++
+            mayAnswer.await()
+            return ExtractionResult.Success(FakeYtDlpEngine.sampleMetadata(VIDEO_ID))
+        }
+    }
+
+    private fun queue(
+        on: FakePlaybackController = controller,
+        engine: YtDlpEngine = FakeYtDlpEngine(),
+    ) = PlaybackQueue(
         controller = on,
         launcher = VideoPlaybackLauncher(
-            VideoResolver(FakeYtDlpEngine(), SkipSegmentSource { emptyList() }),
+            VideoResolver(engine, SkipSegmentSource { emptyList() }),
             on,
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
@@ -82,6 +101,26 @@ class PhoneScreenQueueTest {
         ),
         handle = PlayHandle.Podcast(audioUrl = HttpUrl.of("https://feed.test/ep$n.mp3")),
     )
+
+    private fun video() = PlayableItem(
+        item = MediaItem(
+            id = MediaItemId(VIDEO_ID),
+            sourceId = SourceId("youtube"),
+            title = "A video to look up",
+            publishedAt = null,
+            duration = null,
+            mediaUrl = null,
+        ),
+        handle = PlayHandle.Video(HttpUrl.of("https://www.youtube.com/watch?v=$VIDEO_ID")),
+    )
+
+    private fun TestScope.waitingToStart(engine: YtDlpEngine): Pair<PlaybackQueue, PhoneScreenQueue> {
+        val queue = queue(engine = engine)
+        val screens = PhoneScreenQueue(queue, sources(), CoroutineScope(dispatcher), now = { clock })
+        queue.enqueue(video())
+        advanceUntilIdle()
+        return queue to screens
+    }
 
     private fun sources() = ScreenRowSources(
         playStates = states,
@@ -337,6 +376,52 @@ class PhoneScreenQueueTest {
         }
 
     @Test
+    fun `a second play while the current video is still being looked up starts nothing more`() =
+        runTest(dispatcher) {
+            val lookup = HeldLookup()
+            val (queue, screens) = waitingToStart(lookup)
+            val before = queue.plays
+
+            assertNull(screens.startCurrent())
+            advanceUntilIdle()
+            val lookupsBeforeTheSecond = lookup.asked
+            val playedBeforeTheSecond = controller.played.toList()
+            assertNull(screens.startCurrent())
+            advanceUntilIdle()
+            val starts = queue.plays - before
+            lookup.mayAnswer.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("the lookup is running", 1, lookupsBeforeTheSecond)
+            assertEquals("nothing plays until it answers", emptyList<String>(), playedBeforeTheSecond)
+            assertEquals("starts of the queue", 1L, starts)
+            assertEquals(listOf(VIDEO_ID), controller.played.toList())
+        }
+
+    @Test
+    fun `a start that never ends stops holding back play after 25 seconds`() = runTest(dispatcher) {
+        val lookup = HeldLookup()
+        val (queue, screens) = waitingToStart(lookup)
+        val before = queue.plays
+
+        assertNull(screens.startCurrent())
+        advanceUntilIdle()
+        clock = at.plusSeconds(24)
+        assertNull(screens.startCurrent())
+        advanceUntilIdle()
+        val startsAfter24s = queue.plays - before
+        clock = at.plusSeconds(25)
+        assertNull(screens.startCurrent())
+        advanceUntilIdle()
+        val startsAfter25s = queue.plays - before
+        lookup.mayAnswer.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L, 2L), listOf(startsAfter24s, startsAfter25s))
+        assertEquals("the later start takes over, so it plays once", listOf(VIDEO_ID), controller.played.toList())
+    }
+
+    @Test
     fun `the version moves when the queue changes, so a page knows to read it again`() = runTest(dispatcher) {
         val (queue, screens) = loaded(5)
         val before = screens.version()
@@ -350,5 +435,6 @@ class PhoneScreenQueueTest {
 
     private companion object {
         const val DEWIS_QUEUE = 6_869
+        const val VIDEO_ID = "vvvvvvvvvvv"
     }
 }

@@ -49,6 +49,8 @@ class PhoneScreenQueue(
     private val now: () -> Instant = Instant::now,
 ) : ScreenQueue {
     private val version = AtomicLong()
+    private val startLock = Any()
+    private var starting: Start? = null
 
     init {
         scope.launch { queue.state.collect { version.incrementAndGet() } }
@@ -74,6 +76,8 @@ class PhoneScreenQueue(
         val rows = (start until end).map { position -> row(position, entries[position], current, looks, at) }
         return ScreenQueuePage(version.get(), entries.size, current, start, rows)
     }
+
+    private class Start(val job: Job, val askedAtMs: Long)
 
     private class Looks(
         val states: Map<MediaItemId, PlayState>,
@@ -131,8 +135,7 @@ class PhoneScreenQueue(
     }
 
     override fun startCurrent(): String? {
-        val snapshot = queue.state.value
-        if (snapshot.entries.isEmpty()) {
+        if (queue.state.value.entries.isEmpty()) {
             Diag.log(
                 TAG,
                 "dewidebug play from the PC screen page with nothing loaded: the queue is empty, nothing played"
@@ -140,31 +143,33 @@ class PhoneScreenQueue(
             return "the queue on the phone is empty"
         }
         synchronized(startLock) {
-            val running = starting
-            if (running != null && running.job.isActive) {
+            val askedAtMs = now().toEpochMilli()
+            val runningForMs = starting?.takeIf { it.job.isActive }?.let { askedAtMs - it.askedAtMs }
+            if (runningForMs != null) {
+                val ignored = runningForMs in 0L until REPEAT_IGNORED_FOR_MS
+                val outcome = if (ignored) {
+                    "is ignored rather than starting the queue a second time"
+                } else {
+                    "starts the queue again: a start holds back others for $REPEAT_IGNORED_FOR_MS ms only"
+                }
                 Diag.log(
                     TAG,
                     "dewidebug play from the PC screen page with nothing loaded, again: the start asked " +
-                        "${now().toEpochMilli() - running.askedAtMs} ms ago is still in flight (its item is " +
-                        "still loading), so this one is ignored rather than starting the queue a second time",
+                        "$runningForMs ms ago is still in flight (its item is still loading), so this one $outcome",
                 )
-                return null
+                if (ignored) return null
             }
             val job = scope.launch {
                 queue.playCurrentOrNext("the PC screen page's play, with nothing loaded on the phone")
             }
-            starting = Start(job, now().toEpochMilli())
+            starting = Start(job, askedAtMs)
         }
         return null
     }
 
-    private class Start(val job: Job, val askedAtMs: Long)
-
-    private val startLock = Any()
-    private var starting: Start? = null
-
     private companion object {
         const val TAG = "screen"
         const val ROWS_BEFORE_THE_PLACE = 5
+        const val REPEAT_IGNORED_FOR_MS = 25_000L
     }
 }
