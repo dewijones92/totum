@@ -1,10 +1,12 @@
 package com.dewijones92.totum.ui.player
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -102,6 +106,7 @@ private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsV
 }
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VideoStageWithControls(
     state: PlaybackState,
@@ -115,6 +120,8 @@ internal fun VideoStageWithControls(
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
+    gestureLocked: Boolean = false,
+    onToggleGestureLock: () -> Unit = {},
 ) {
     CountRecompositions("stage")
     var controlsVisible by remember { mutableStateOf(true) }
@@ -144,22 +151,37 @@ internal fun VideoStageWithControls(
         Diag.log("fullscreen", "windowed stage $what [window=$windowDp aspect=$aspect]")
     }
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
+    // A long-press on the fullscreen picture toggles the gesture lock (see GestureLock):
+    // a toast says which way it went, because the press itself is invisible — and while
+    // locked, the badge below stays on screen so the state is never a guess.
+    val context = LocalContext.current
+    val toggleGestureLock = {
+        onToggleGestureLock()
+        Toast.makeText(
+            context,
+            if (gestureLocked) R.string.gesture_lock_off else R.string.gesture_lock_on,
+            Toast.LENGTH_LONG,
+        ).show()
+    }
     // Slide over the picture for brightness (left) / volume (right) — fullscreen only, so
     // windowed the same drag still minimises the player. See videoAdjustmentGestures.
     // The same flag decides whether the stage claims the window brightness at all.
+    // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
     Box(
         modifier = sizing
             .background(Color.Black)
-            // Ahead of `clickable`: the tap detector claims the pointer stream first
+            // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
             // otherwise, and a vertical drag never reaches the adjustment gestures.
-            .videoAdjustmentGestures(gestures, enabled = fullscreen)
+            .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked)
             .reportVideoBounds(LocalVideoBounds.current)
             .testTag(VIDEO_STAGE_TAG)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = toggleControls,
+                onLongClick = if (fullscreen) toggleGestureLock else null,
+                onLongClickLabel = stringResource(R.string.gesture_lock),
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -177,6 +199,9 @@ internal fun VideoStageWithControls(
         )
         OverPicture(state, player, controlsVisible)
         gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
+        if (fullscreen && gestureLocked) {
+            GestureLockBadge(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        }
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
@@ -202,6 +227,28 @@ internal fun VideoStageWithControls(
         }
     }
 }
+
+/**
+ * The pill that says the brightness/volume swipes are locked. It stays up the whole time
+ * the lock is on — not just at the toggle — because the lock outlives the video, the
+ * fullscreen session and the app itself, so whoever picks the tablet up next can see why
+ * the swipes do nothing instead of fighting them.
+ */
+@Composable
+private fun GestureLockBadge(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.gesture_lock_badge),
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = modifier
+            .background(Color.Black.copy(alpha = GESTURE_LOCK_BADGE_ALPHA), RoundedCornerShape(percent = 50))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(GESTURE_LOCK_BADGE_TAG),
+    )
+}
+
+internal const val GESTURE_LOCK_BADGE_TAG = "gesture-lock-badge"
+private const val GESTURE_LOCK_BADGE_ALPHA = 0.6f
 
 /** The scrim + white controls drawn over the video when they're visible. */
 @Composable

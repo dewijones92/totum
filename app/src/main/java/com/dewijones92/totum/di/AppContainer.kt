@@ -414,6 +414,8 @@ import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
+import com.dewijones92.totum.ui.player.GestureLock
+import com.dewijones92.totum.ui.player.sharedPrefsGestureLockStore
 import com.dewijones92.totum.update.AppUpdateInstaller
 import com.dewijones92.totum.update.PrefsLastSeenVersion
 import com.dewijones92.totum.update.WhatsNew
@@ -568,6 +570,7 @@ interface AppContainer {
     val lockingDownloads: LockingDownloadManager
     val pendingDownloadDeletes: PendingDownloadDeletes? get() = null
     val kidLock: KidLock
+    val gestureLock: GestureLock
     val kidTv: KidTv? get() = null
     val treat: Treat? get() = null
     val tripMode: TripMode? get() = null
@@ -1404,6 +1407,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val kidLock: KidLock = KidLock()
+
+    override val gestureLock: GestureLock = GestureLock(sharedPrefsGestureLockStore(context))
 
     override val kidTv: KidTv by lazy { kidTvFor(this, context) }
 
