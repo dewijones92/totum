@@ -31,11 +31,16 @@ The emulator job took 30 minutes, 22 to 25 of them tests, and was the slowest ch
   mentioning shards, and the job compares the names with what each shard's results hold. It fails on a test that ran in no
   shard, in two, or that the list does not have, and the last shard fails if a module with instrumented tests has no test
   app on the device. It runs only after both shards pass: a failed shard may have stopped early, and is red already.
+- **Each shard's latest attempt counts.** A shard that is run again leaves two sets of reports. Under one name the
+  download took the wrong one (run 51636172523, 24 Dec 2026: "471 test(s) ran in no shard"), because it calls the highest
+  ID the newest, and GitHub gave the first attempt the higher one. So the attempt is in the name, the count takes the
+  latest of each shard, and never an earlier one in its place. `overwrite: true` would have thrown away the logs of the
+  failure, and `upload-artifact` goes on in silence when that delete fails.
 - **A promotion needs both shards and the count.** The job is still called `instrumented`, whose result is a success only
   when every shard's is, and `promote` needs `instrumented-count` too.
 - **What there must be one of stays one.** The live YouTube phase (nightly and by hand) runs in the first shard only. Each
-  shard uploads `instrumented-reports-<number>` and its own evidence, so the 50-picture limit holds for each, and a
-  claimed picture may be in either.
+  shard uploads its own reports (`instrumented-reports-<shard>-attempt-<attempt>`) and its own evidence, so the
+  50-picture limit holds for each, and a claimed picture may be in either.
 
 ## The emulator is checked before the tests
 
@@ -90,7 +95,7 @@ two branches has.
 
 Not seen yet:
 
-- Re-running only a failed shard, where the count has to find the other shard's results from the attempt before.
+- The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
 - `exsurge.yml` has its own copy of the set-up lines and does not have this check. To do: let it run `emulator-ready.py`
   too, once that has proved itself here.

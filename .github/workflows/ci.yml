@@ -212,7 +212,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: instrumented-reports-${{ matrix.shard }}
+          # Named by the attempt too, so a shard that is run again leaves the reports of the time it failed, and the
+          # count below can tell which are the later ones (ADR 273).
+          name: instrumented-reports-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
