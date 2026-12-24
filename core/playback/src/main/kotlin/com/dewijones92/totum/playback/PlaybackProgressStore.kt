@@ -18,6 +18,8 @@ public interface PlaybackProgressStore {
 
     public suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = null
 
+    public suspend fun savedTimes(): Map<MediaItemId, Long> = emptyMap()
+
     public suspend fun startOnceLengthKnown(itemId: MediaItemId, durationMs: Long): Long? = null
 
     public suspend fun watchedFurtherElsewhereMs(itemId: MediaItemId, playingAtMs: Long, pausedMs: Long?): Long? = null
@@ -61,6 +63,8 @@ public interface PlaybackProgressStore {
      * Marking unplayed clears any resume point, so the item starts clean.
      */
     public suspend fun setPlayed(itemId: MediaItemId, played: Boolean)
+
+    public suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean
 }
 
 /** Default store that remembers nothing — playback still works, resume just no-ops. */
@@ -75,6 +79,7 @@ public object NoOpPlaybackProgressStore : PlaybackProgressStore {
     ): Unit = Unit
     override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = flowOf(emptyMap())
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean): Unit = Unit
+    override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean = true
 }
 
 /**
@@ -101,8 +106,9 @@ public enum class Chosen {
     BY_SEEKING,
 
     /**
-     * A position being REINSTATED rather than reached: adopted from the account, or restored from
-     * a backup. No floor, and completion is left exactly as it is — YouTube being 30% through
+     * A position being REINSTATED rather than reached: adopted from the account
+     * (a backup comes back through [PlaybackProgressStore.restore]). No floor, and completion is
+     * left exactly as it is — YouTube being 30% through
      * something you finished here is not a reason to un-finish it, and its 99% is not a reason to
      * mark something played before a frame has run.
      */

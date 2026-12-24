@@ -55,9 +55,14 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
         unreadable = stringResource(R.string.backup_failed),
         tooNew = stringResource(R.string.backup_too_new),
         restored = LocalContext.current.let { context ->
-            {
-                    subs, lists, positions ->
-                context.getString(R.string.backup_restored, subs, lists, positions)
+            { done ->
+                context.getString(
+                    R.string.backup_restored,
+                    done.subscriptions,
+                    done.playlists,
+                    done.progressEntries,
+                    done.keptNewer,
+                )
             }
         },
     )
