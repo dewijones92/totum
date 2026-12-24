@@ -19,6 +19,7 @@ import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.HomeView
 import com.dewijones92.totum.data.home.OutboxEntry
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.QueuedJob
 import com.dewijones92.totum.data.home.QueuedPhoneSend
@@ -140,6 +141,8 @@ class HomeDownloads(
     val jobs: StateFlow<Map<MediaItemId, HomeJob>> = known.asStateFlow()
     private val read = MutableStateFlow<Map<MediaItemId, HomeJob>?>(null)
     val jobsRead: StateFlow<Map<MediaItemId, HomeJob>?> = read.asStateFlow()
+    private val knows = MutableStateFlow<PiKnowledge>(if (client == null) PiKnowledge.NoPi else PiKnowledge.NotHeard)
+    val knowledge: StateFlow<PiKnowledge> = knows.asStateFlow()
     private val shown = MutableStateFlow<List<HomeJob>>(emptyList())
     val rows: StateFlow<List<HomeJob>> = shown.asStateFlow()
     private val shownRead = MutableStateFlow<List<HomeJob>?>(null)
@@ -617,6 +620,7 @@ class HomeDownloads(
                 jobsLog.line(why, now.values)?.let { Diag.log(TAG, it) }
                 logFold(now.values)
                 known.value = now
+                knows.value = PiKnowledge.Heard(now, fromDisk = false)
                 read.value = now
                 shown.value = oneRowPerFile
                 shownRead.value = oneRowPerFile
@@ -645,6 +649,7 @@ class HomeDownloads(
             val heard = HomeHeard.LastHeard(saved.atEpochMs, fromDisk = true)
             heardNow.value = heard
             viewing.value = HomeView(HomeJobFolds.rows(saved.jobs), heard)
+            knows.value = PiKnowledge.Heard(saved.jobs.associateBy { MediaItemId(it.id) }, fromDisk = true)
             Diag.log(
                 TAG,
                 "dewidebug showing the list saved at ${saved.atEpochMs} (${saved.jobs.size} job(s)) as last heard, " +

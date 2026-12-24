@@ -9,8 +9,10 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.InMemoryLastHeard
 import com.dewijones92.totum.data.home.LastHeardJobs
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.domain.CopyForm
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -111,6 +113,9 @@ class HomeLastHeardTest {
         assertNull(home.rowsRead.value)
         assertNull("a saved finished job is not offered as playable from home", home.atHome(video))
         assertTrue(home.jobs.value.isEmpty())
+        val remembered = home.knowledge.value
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO), remembered.about(MediaItemId("b")))
+        assertEquals("it may have ended since", PiSays.NotHeard, remembered.about(video))
     }
 
     @Test
@@ -122,6 +127,7 @@ class HomeLastHeardTest {
 
         home.showLastHeard()
 
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO), home.knowledge.value.about(video))
         assertEquals(HomeHeard.Live(now), home.heard.value)
         assertEquals(listOf(HomeJobState.DONE), home.view.value.jobs.map { it.state })
     }
