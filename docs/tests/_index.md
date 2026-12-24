@@ -159,7 +159,7 @@ Code went first in Batch A and these tests came after, in one stretch. Every row
 
 | Area | Where | What it proves |
 |---|---|---|
-| `:core:cast` at 87.5%, held by `koverVerify` | `:core:cast` `CastHttpServerTest` (real loopback sockets: CORS headers, HEAD, OPTIONS, a throwing handler is a 502, a taken port falls back), `LocalRangesTest`, `UpstreamTest` (range asked and answered, a 200 or 404 to a range is an error, the token goes only to the home host), `CastTimelineTest`, `StallsBeforeStepDownTest`, `TvVideosTest`, `CodecStringsTest`, `Fmp4AacTest`, `WebmLayoutTest` (a synthetic WebM: VP9, Opus, AV1, no cues, a bad codec), `CastStandInTest` | seen failing: the timeline's 30% floor, the stall window |
+| `:core:cast` at 87.5%, held by `koverVerify` | `:core:cast` `CastHttpServerTest` (real loopback sockets: CORS headers, HEAD, OPTIONS, a throwing handler is a 502, a taken port falls back, a stopped server refuses: five ports are tried, because another process may take one that was just freed), `LocalRangesTest`, `UpstreamTest` (range asked and answered, a 200 or 404 to a range is an error, the token goes only to the home host), `CastTimelineTest`, `StallsBeforeStepDownTest`, `TvVideosTest`, `CodecStringsTest`, `Fmp4AacTest`, `WebmLayoutTest` (a synthetic WebM: VP9, Opus, AV1, no cues, a bad codec), `CastStandInTest` | seen failing: the timeline's 30% floor, the stall window |
 | One `VideoCodecFamily` | `:core:domain` `VideoCodecFamilyTest` | every codec string maps to one family; no prefix belongs to two; VP8 is known to the phone and unmeasured (never best, never refused) for a TV |
 | Spoiler shield limits and titles | `:core:data` `SpoilerShieldLimitsTest`, `SpoilerTitlesTest`; `:app` `NextLineTest`, `PlayAttemptsShieldTest`; instrumented `SpoilerShieldSurfacesTest` | 25 titles a batch, the 3,000 cap, watched and revealed state, `FileShieldStore`; whatever the model says a shown title never names a result; the Next line, starting bar and refused tap go through the shield. Seen failing: batch size and cap |
 | Transcript digest | `:core:data` `TranscriptTextTest` | question-shaped transcripts (matching blocks whole with neighbours, glimpses of the rest, within budget), `fit`, sentence-end cuts, `FileDigestStore`. Seen failing: neighbours set to zero |
@@ -1918,16 +1918,19 @@ Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anythin
 
 | What | Kind | Where |
 |---|---|---|
-| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree and every rule gave (`WholeTreeDump`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; no planted secret in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
+| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree, the plain gathering and every rule gave (`WholeTreeDump`, `PlainGathering`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; none of the secrets listed in `LargeLibrary.planted`, and no key in an address, is in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
+| The three things ADR 266 rewrote in the gathering (an item's groups, hidden titles in usage events and in the event log, and their redaction) give what working each out from the start gave (`PlainGathering`); a hidden title is found in capitals, small letters and look-alike letters | JVM unit | `:core:data` `StateGatheringTest` |
 | Leaving out the rules that cannot match redacts the same: 60,000 random joins of awkward pieces (`AwkwardText`), both kinds of redactor | JVM unit | `:lib:common` `SkippedRulesChangeNothingTest` |
 | The same on Android, whose regular expressions treat other alphabets differently (8,000 joins) | instrumented | `:app` `RedactionOnThePhoneTest` |
-| Memory and time of the large library's dump on the emulator, held to a bound; and three small libraries' dumps there are what the whole tree and every rule gave | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
+| Memory and time of the large library's dump on the emulator, held to a bound; and three small libraries' dumps there are what the whole tree, the plain gathering and every rule gave; no planted secret is in one, also when its name is written with letters only Android folds (`toKen`, `paſſword`) | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
 | A build waits for memory, begins none while it stays low, stops part-way when it runs low or nobody wants it, is returned when it got to its end, and says each stage's time and memory; one at a time | JVM unit | `:app` `StateDumpSourceTest` |
 | A build outlives the pass that asked for it, stops after its grace, and is shared by the next pass | JVM unit | `:app` `SharedBuildTest` |
 | A build the app did not live through is handed out once after a restart, with the reports it was for; a stopped, failed or finished one is not | JVM unit | `:app` `StateBuildJournalTest` |
 | Low memory costs a report no attempt; two unfinished builds, or one and two failures, use up the five attempts, and a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
 
-Not covered: a build on a real phone, and Android really setting `lowMemory`.
+Not covered: a build on a real phone, and Android really setting `lowMemory`. The rules do not take out a secret in quotes
+(`client_secret="…"`, `api-key:'…'`) or a shortened IPv6 address (`2001:db8::1`); `LargeLibrary` plants both and no test looks for them.
+The rest of a gathered row is not compared with old code, because ADR 266 did not change how it is made.
 
 ## A second bug hunt by reading the code (24 Dec 2026)
 

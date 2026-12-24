@@ -57,7 +57,12 @@ public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<S
     )
 
     private fun state(): JsonElement =
-        clean(StateJson.encodeToJsonElement(AppState.serializer(), AppStateBuilder.gather(inputs).state))
+        clean(
+            StateJson.encodeToJsonElement(
+                AppState.serializer(),
+                PlainGathering(inputs).over(AppStateBuilder.gather(inputs).state),
+            ),
+        )
 
     private fun file(values: Map<String, Any?>): JsonObject = JsonObject(
         values.toSortedMap().mapValues { (key, value) ->

@@ -791,8 +791,8 @@ in …`, `state dump not built: stopped at the stage "…"`, `Android says memor
 memory the report row says "📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself".
 "📤 Send my state to Claude" and its Quick Settings tile keep nothing owed, so they say "⚠️ The phone is low on memory, so nothing
 was sent. Try again in a while."
-Tests: `LargeStateDumpTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`, `StateBuildJournalTest`,
-`DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
+Tests: `LargeStateDumpTest`, `StateGatheringTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`,
+`StateBuildJournalTest`, `DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
 
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 
