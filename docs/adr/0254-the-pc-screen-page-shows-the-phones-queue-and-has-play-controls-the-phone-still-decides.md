@@ -2,7 +2,7 @@
 title: The PC screen page shows the phone's queue and has play controls; the phone still decides
 kind: adr
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 254. The PC screen page shows the phone's queue and has play controls; the phone still decides
@@ -45,8 +45,8 @@ on the page beyond the rows it is showing.
 2. **Each command goes where the app's own control goes.**
    - A seek in the page's own video goes to `onSeek`, as before, on the phone and on the Pi.
    - The transport commands are `ScreenTransportCommand`s, handed to one callback, `ScreenLink.onCommand`. On the phone
-     `PcScreens` runs them on the player the media session holds (`PlaybackService.currentPlayer`, the one the
-     notification and lock screen drive): play/pause through Media3's `Util.handlePlayPauseButtonAction`, the helper
+     `PcScreens` runs them, through `ScreenControls`, on the player the media session holds
+     (`PlaybackService.currentPlayer`, the one the notification and lock screen drive): play/pause through Media3's `Util.handlePlayPauseButtonAction`, the helper
      the session uses for its own play/pause button; back and forward through `seekBack`/`seekForward`, which each
      player sets from `SeekSteps`; previous and next through `QueueSkipButtons.skip`, which tells the app as the
      notification's ⏮️/⏭️ do (`ACTION_QUEUE_SKIP_REQUEST`, followed by `queueSkips`); a seek to a position on the
@@ -86,8 +86,12 @@ on the page beyond the rows it is showing.
    picture where the app shows a blurred one (the Opus review).
 4. **The page knows when to read again without being sent anything per tick.** `PhoneScreenQueue` bumps a counter on
    each emission of the queue's state, when an item's played mark changes (✅ Played, part played or not: a progress
-   save within part played does not count) and when the spoiler shield's state changes (a title made safe); every `/screen/state` reply (the page already reports once a second) carries it
-   as `queue`, and the page reads the rows again only when it changes. What the phone plays carries its position,
+   save within part played does not count), when the spoiler shield's state changes (a title made safe), when the app
+   learns a length or a show's picture, and when a stream goes live or ends (being seen live again does not count).
+   Every `/screen/state` reply (the page already reports once a second) carries it as `queue`, and the page reads the
+   rows again only when it changes. A page of rows carries the version from before its rows were read, so a change during the
+   read makes the page read again (it was read after them at first, so old rows could pass for new ones: the review of
+   PR #91). What the phone plays carries its position,
    length, speed and the time it was read, taken on the player's events as before, and the reply works the position
    out from the clock, so the page's seek bar moves with no work on the phone per playback tick.
 5. **What a host offers is said once.** The hello reply carries `"can":{"queue":…,"control":…}`; the page shows the
@@ -111,7 +115,10 @@ on the page beyond the rows it is showing.
    only on the first hello, on 🎯 Now, and when another item starts playing while the current row was in view; a hello
    again after a blip keeps the list where the person left it. ⬆️ Earlier, ⬇️ Later or 🎯 Now pressed while rows are
    being read is done after that read. Titles wrap; every state line starts with an emoji; below 760 px wide the panel
-   sits under the page.
+   sits under the page. **While a video plays on the page, the 📜 Queue button that brings a hidden panel back shows and
+   fades with the bar** (mouse or any key), so nothing stays over the picture; everywhere else it always shows. The
+   waiting panel ends where the bar and the status line begin, whose heights the page measures, and scrolls when it
+   does not fit, so 🔀 Switch phone can be reached on a phone and in a short window.
 7. **Logs.** Every command logs `dewidebug <what>, asked by the PC screen page "<name>" (<id>) from <address>` with
    its outcome (handed over, or refused and why); `PcScreens` logs the player's state before it acts and
    `PhoneScreenQueue` logs a row's position, its item and whether it had moved. Each queue read logs what was asked and
@@ -127,31 +134,37 @@ on the page beyond the rows it is showing.
   than 300 rows, so three reads.
 - If every row in view is let go (⬇️ Later pressed many times without scrolling), the list has no row to hold on to and
   shows the nearest rows it still has.
-- Any change to the queue's state, a played mark or the shield bumps the version, including ones the rows on screen
-  do not show; the page then reads the same rows again. Cheap at 40 rows, and simpler than diffing.
+- Any change to the queue's state, a played mark, the shield, a learned length, a stream's phase or a show's picture
+  bumps the version, including ones the rows on screen do not show; the page then reads the same rows again. Cheap at
+  40 rows, and simpler than diffing. Lengths can be learned several a second while the app's lists fill in; the page
+  sees the version once a second, so that costs it at most one read of its rows a second.
 - The controls act on whatever plays, wherever it plays; ▶️ with nothing loaded starts the queue's current item on
   the phone (or wherever playback is routed), not on this screen: ▶️ Watch here is still the way to play it here.
 - Not tested in a real phone and browser together: JVM tests cover the routes, the parsing, the mapping to the
   transport, the queue's rows and the tap's `jumpTo`; `tools/cast-bench/screen/queue-screen.sh` drives the real page in
   a headless Chromium against a stand-in phone with a 6,869-row queue, and CI runs it (the job "PC screen page
-  (browser)"). `PcScreens.control` (Android player glue) is covered by neither.
+  (browser)"). `ScreenControls`, what runs a command on the player, is tested on the JVM against a recorded player;
+  `PlaybackService`'s own wiring of it (which player is current, and the skip to the app) is not.
 
 ## Tests
 
 `:core:cast` `ScreenLinkQueueAndControlsTest` (18: the key, every control, the old and new seek, refusals, strangers,
 an older tab, a row tap and its refusal, paging and the cap, the version, the Pi's refusals, the moving position, the
 first use, the transport mapping, ▶️ with nothing loaded and with an empty queue, a screen that said goodbye);
-`ScreenLinkTest`'s three seek tests unchanged and green; `:app` `PhoneScreenQueueTest` (16, a real `PlaybackQueue` of
+`ScreenLinkTest`'s three seek tests unchanged and green; `:core:playback` `ScreenControlsTest` (8, a recorded player: each key makes its own call and
+no other, next and previous go only to the queue, the keys act on the TV while one plays and not on the phone's player,
+and with no player nothing happens); `:app` `PhoneScreenQueueTest` (19, a real `PlaybackQueue` of
 up to 6,869 rows: the page around the place, the tail, the shield and its blurred picture, a learned length, a show's
 picture and a live item as the Queue tab's rules give them, played states, the version on a played mark and a shield
-change but not a progress save, a tap ends as the Queue tab's row tap does on a second queue and player, a moved row,
+change but not a progress save, on a learned length, a show's picture and a stream that goes live or ends but not one
+seen live again, a queue that changes while its rows are being read, a tap ends as the Queue tab's row tap does on a second queue and player, a moved row,
 a row that moves between the tap and the jump (on the page and in the Queue tab), a gone row, ▶️ with nothing loaded
 and an empty queue, a second ▶️ before the first start has run and while its video is still being looked up, a start
 that never ends holding back ▶️ for 25 s and no longer, the version).
 
 **The page in a browser, in CI (since 23 Dec 2026).** The `ci.yml` job "PC screen page (browser)" runs
-`tools/cast-bench/screen/queue-screen.sh` with a pinned Playwright on every Totum change: 51 checks on the LAN shape and
-the same 51 on the relay shape. A failed check fails the job, and a build only becomes the stable release when it passed.
+`tools/cast-bench/screen/queue-screen.sh` with a pinned Playwright on every Totum change: 58 checks on the LAN shape and
+the same 58 on the relay shape. A failed check fails the job, and a build only becomes the stable release when it passed.
 On a pull request it keeps three pictures of the page and the log of every check. The stand-in phone does its own
 ignoring of a second ▶️, so the browser run proves that the page sends it and says "⏳ Starting…"; the phone's own guard
 is proved by the JVM tests.

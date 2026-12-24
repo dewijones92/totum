@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Casting
@@ -220,10 +220,12 @@ its seek bar seeks that; with nothing loaded on the phone the bar still shows wh
 queue's current item (`playCurrentOrNext`, as a TV connecting with nothing loaded does). The bar then says "⏳ Starting…"
 until it plays, for at most 30 s, and a second ▶️ is ignored while the item is still loading, for at most 25 s. The phone still decides
 everything: the page sends commands (`/screen/do`) and reads rows (`/screen/queue`), and reads them again only when the
-queue's version in the once-a-second state reply changes (a queue change, a played mark or a title made safe), keeping
+queue's version in the once-a-second state reply changes (a queue change, a played mark, a title made safe, a length or show's picture
+learned, a stream going live or ending), keeping
 the rows it holds (at most 300: ⬇️ Later then lets go of the earliest and ⬆️ Earlier of the latest) and the item the
 person scrolled to; it jumps to the current row only on its first hello, on 🎯 Now and when another item starts playing
-while the current row was in view. The Pi's
+while the current row was in view. While a video plays on the page, the 📜 Queue button of a hidden panel shows and fades
+with the bar; on a small screen the waiting panel scrolls clear of the bar and the status line. The Pi's
 own page shows neither the panel nor the keys (it has no queue yet). Removing, reordering and Play next from the page are
 [a todo](../todos/screen-page-queue-editing.md). Logs: `[screen] dewidebug <command>, asked by the PC screen page "…"
 (…) from …: handed to the phone` or `: refused, …`, `dewidebug <command> from the PC screen page (…) on the <player>
