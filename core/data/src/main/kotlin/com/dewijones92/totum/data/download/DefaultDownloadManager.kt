@@ -172,7 +172,7 @@ public class DefaultDownloadManager(
                 // Whatever produced the finished file, no part-fetched copy of it may
                 // survive: the next fetch of this id would resume from bytes belonging to
                 // a download that has already finished.
-                target.partialDownload().delete()
+                target.dropPartialDownload()
                 target.engineWorkDir().deleteRecursively()
                 notes.madeProgress(media.id)
                 Diag.log("download", "done ${media.title} sponsorSegmentsCut=${state.sponsorSegmentsCut}")
@@ -268,7 +268,9 @@ public class DefaultDownloadManager(
         // to be retried automatically would only alarm.
         scope.launch {
             downloadDir
-                .listFiles { file -> file.name.endsWith(UPGRADE_SUFFIX) || file.name.endsWith("$UPGRADE_SUFFIX.part") }
+                .listFiles { file ->
+                    file.name.removeSuffix(ORIGIN_SUFFIX).removeSuffix(".part").endsWith(UPGRADE_SUFFIX)
+                }
                 ?.forEach { half ->
                     Diag.warn(
                         "download",
@@ -462,7 +464,7 @@ public class DefaultDownloadManager(
     private suspend fun giveUp(item: PlayableItem, media: MediaItem, audioOnly: Boolean, failed: Attempt.Failed) {
         if (failed.failure.cause in CAUSES_THAT_KEEP_NOTHING) {
             File(downloadDir, DownloadFileNames.current(media.id)).let {
-                it.partialDownload().delete()
+                it.dropPartialDownload()
                 it.engineWorkDir().deleteRecursively()
             }
         }
@@ -497,7 +499,7 @@ public class DefaultDownloadManager(
                 upgrading.remove(media.id)
                 File(downloadDir, DownloadFileNames.currentUpgrade(media.id)).let {
                     it.delete()
-                    it.partialDownload().delete()
+                    it.dropPartialDownload()
                 }
                 Diag.warn(
                     "download",
@@ -549,7 +551,7 @@ public class DefaultDownloadManager(
             job?.cancelAndJoin()
             File(downloadDir, DownloadFileNames.currentUpgrade(id)).let {
                 it.delete()
-                it.partialDownload().delete()
+                it.dropPartialDownload()
                 it.engineWorkDir().deleteRecursively()
             }
             val request = store.request(id)
@@ -694,7 +696,7 @@ public class DefaultDownloadManager(
             (partialDownload().takeIf { it.exists() }?.length() ?: 0) +
             engineWorkDir().sizeOfTree()
         delete()
-        partialDownload().delete()
+        dropPartialDownload()
         engineWorkDir().deleteRecursively()
         return bytes
     }

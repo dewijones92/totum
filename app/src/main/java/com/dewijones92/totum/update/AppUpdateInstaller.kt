@@ -176,7 +176,7 @@ class AppUpdateInstaller(
 
     private fun tidy(keep: File?) {
         val removed = folder().listFiles().orEmpty()
-            .filter { it.name != keep?.name && it.name != "${keep?.name}.part" }
+            .filter { it.name != keep?.name && !it.name.startsWith("${keep?.name}.part") }
             .count { it.delete() }
         if (removed > 0) Diag.log(TAG, "tidy: removed $removed old update file(s)")
     }
