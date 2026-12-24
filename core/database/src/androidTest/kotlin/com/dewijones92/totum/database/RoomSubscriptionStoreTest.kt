@@ -2,8 +2,10 @@ package com.dewijones92.totum.database
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
+import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
@@ -111,6 +113,42 @@ class RoomSubscriptionStoreTest {
 
         assertFalse(podcasts.contains(podcastSource.id))
         assertTrue(podcasts.observeItems().first().isEmpty())
+    }
+
+    @Test
+    fun aRefreshSavesOnlyWhatIsStillSubscribed() = runTest {
+        podcasts.saveSource(podcastSub, emptyList())
+        assertTrue(podcasts.saveIfSubscribed(podcastSub, listOf(episode), FeedSync.NONE))
+        assertEquals(listOf(episode), podcasts.observeItems().first())
+
+        podcasts.removeSource(podcastSource.id)
+
+        assertFalse(podcasts.saveIfSubscribed(podcastSub, listOf(episode), FeedSync.NONE))
+        assertFalse(podcasts.contains(podcastSource.id))
+        assertTrue(podcasts.observeItems().first().isEmpty())
+    }
+
+    @Test
+    fun aSaveThatTakesEpisodesFromAnotherFeedSaysHowManyAndWhose() = runTest {
+        val dao = database.podcastDao()
+        val other = podcastSource.copy(id = SourceId("feed-2"), title = "Another podcast")
+        podcasts.saveSource(podcastSub, listOf(episode, episode.copy(id = MediaItemId("own"))))
+        val lines = mutableListOf<String>()
+        val before = Diag.sink
+        Diag.sink = Diag.Sink { _, tag, message, _ -> if (tag == "podcast") lines += message }
+        try {
+            podcasts.saveSource(
+                Subscription(other, podcastSub.subscribedAt),
+                listOf(episode.copy(sourceId = other.id), episode.copy(MediaItemId("theirs"), other.id)),
+            )
+        } finally {
+            Diag.sink = before
+        }
+
+        val line = lines.single { "took episodes" in it }
+        assertTrue(line, "saving feed feed-2" in line && "1 from feed-1" in line)
+        assertFalse("no title may be logged: $line", episode.title in line)
+        assertTrue(dao.heldByOtherFeeds("feed-2", listOf("theirs")).isEmpty())
     }
 
     @Test
