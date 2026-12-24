@@ -1120,6 +1120,7 @@
     <string name="drive_backup_not_set_up">📭 Not set up: your library lives only on this phone</string>
     <string name="drive_backup_waiting">⏳ Set up; backs up after your next change</string>
     <string name="drive_backup_done">✅ Backed up at %1$s to %2$s</string>
+    <string name="drive_backup_only_on_this_phone">⚠️ This backup is only on this phone</string>
     <string name="drive_backup_failed">❌ The backup at %1$s failed: %2$s</string>
     <string name="drive_backup_choose_folder">Choose a Drive folder</string>
     <string name="drive_backup_choose_file">Use one Drive file</string>
@@ -1132,8 +1133,8 @@
     <string name="drive_backup_loading">⏳ Looking for backups…</string>
     <string name="drive_backup_no_copies">📭 No backups found there</string>
     <string name="drive_backup_restored">✅ Restored: %1$s</string>
-    <string name="drive_backup_working">Backing up to your Drive</string>
-    <string name="drive_backup_restoring">Restoring from your Drive</string>
+    <string name="drive_backup_working">Backing up your library</string>
+    <string name="drive_backup_restoring">Restoring your library</string>
     <string name="drive_backup_restore_failed">❌ Couldn\'t read that backup</string>
     <string name="drive_backup_prompt_title">☁️ Back up to Google Drive?</string>
     <string name="drive_backup_prompt_body">Your subscriptions, playlists, groups, pins, history and settings, everything except downloads and the queue, kept in a Drive folder you choose.</string>
