@@ -1,7 +1,7 @@
 ---
 title: Weekly money report
 status: shipped
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # Weekly money report
@@ -13,6 +13,10 @@ the job in `apps/server/src/notify/weekly.ts`.
   Monday–Sunday, stores it (`weekly_reports`) and sends a one-line Matrix headline with a link. Once per week; if Monday's tick was missed (Pi off), the next tick that week makes it, but never for a
   week before Aerarium was installed. Only pounds count; other currencies are left out.
   📊 **Make last week's report now** on `/reports` makes it on demand and sends nothing (you are already looking).
+- **Late spending**: a card payment is stored when it settles, so after each sync last week's report is worked out again
+  until the next one is made. If it changed, the page says 🔄 Updated and the day; no second message is sent.
+- **Which accounts**: markets and debt use the accounts net worth counts, so not one set to 🚫 Not counted, held in another
+  currency, or no longer listed by its bank. Spending and income still include an uncounted account.
 - **Where the change came from**: saved (income minus spending, transfers between your own accounts excluded),
   markets (each investment, ISA or pension account's value change minus what went into it that week), interest,
   debt paid down, and what it **could not explain** (typed-in balance updates, timing), shown rather than hidden.

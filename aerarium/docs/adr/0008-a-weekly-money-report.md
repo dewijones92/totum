@@ -2,7 +2,7 @@
 title: A weekly money report instead of a monthly digest
 status: accepted
 date: 2026-10-31
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # 0008 · A weekly money report
@@ -29,6 +29,11 @@ Dewi wanted the weekly run to also say how his money is doing: "over the last we
   report's totals and changes only.
 - A tax-year review follows each 5 April (ISA allowance used, interest against the allowance, pension
   contributions, net worth over the year). The monthly digest is dropped; the weekly report covers it.
+
+- Card spending is stored once it settles, days after the purchase, so last week's report is worked out again after each
+  sync until the next one is made (2026-12-24). The page says which day it was updated; no second message goes out.
+- Accounts that net worth leaves out are left out of markets and debt
+  ([ADR 0012](0012-numbers-that-stay-true.md)).
 
 ## Consequences
 

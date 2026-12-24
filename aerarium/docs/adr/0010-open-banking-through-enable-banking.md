@@ -2,7 +2,7 @@
 title: Open Banking through Enable Banking, own accounts only
 status: accepted
 date: 2026-10-31
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # 0010 · Open Banking through Enable Banking
@@ -25,8 +25,14 @@ route. Dewi agreed to an aggregator after the inventory (2026-10-31).
   while its session is authorised). Every 90-day renewal issues new uids; keyed by the hash, the same accounts and
   their sync bookmark carry on, and history is not fetched or stored twice. (Found by review on 2026-10-31: keyed
   by uid, each renewal would have duplicated the accounts and two years of transactions.)
-- Reconnecting the same bank updates the existing connection (new session and expiry) rather than creating a
+- Reconnecting the same login updates the existing connection (new session and expiry) rather than creating a
   second one; the health tile's 🔑 Reconnect starts it.
+- **Two logins at one bank are two connections** (2026-12-24; until then a new consent replaced whatever was connected
+  at that bank). A consent renews a connection when they share an account and one list contains the other, or when
+  🔑 Reconnect asked for that connection and they share an account. Anything else is added as "Example Bank (2)", without
+  the accounts another connection there already reads, so a joint account seen by both logins counts once. A bank that
+  gives no `identification_hash` is matched by name, type and currency, so two logins there with the same account name
+  cannot be told apart. A consent that shares no accounts is refused and changes nothing.
 - Syncs run every 6 hours and retry a failure no sooner than 6 hours later, which keeps within the UK limit of
   four unattended reads a day.
 - Balances prefer booked types (`CLBD`, then `ITBD`, `CLAV`, `ITAV`, …). Only booked transactions are stored;
