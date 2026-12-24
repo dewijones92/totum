@@ -267,3 +267,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
 | 260 | [A report goes in parts and goes on from where it stopped](0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
+| 261 | [A pin says what its row says, and pins can be rearranged](0261-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
