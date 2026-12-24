@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
  * implementation denormalizes each item so a playlist survives offline and stream
  * expiry.
  */
+@Suppress("TooManyFunctions")
 public interface LocalPlaylistStore {
 
     /** All playlists, most-recently-created first, with their item counts. */

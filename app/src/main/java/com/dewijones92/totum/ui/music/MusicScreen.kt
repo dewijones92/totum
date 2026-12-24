@@ -75,27 +75,27 @@ private fun MusicHome(container: AppContainer) {
                 likedCount,
                 expanded,
                 FavouritesOpen(
-                    likedSongs = { open?.invoke(MusicPage.Playlist(likedMusic(likedTitle, likedCount))) }
-    },
-                album = openAlbum,
-                artist = { artist ->
-                    open?.invoke(MusicPage.Artist(browseId = null, name = artist.name, radio = artist.radio))
-                },
-            ),
-        )
-        playedHere(state.playedHere, expanded) { item ->
-            val playable = item.toPlayableOrNull() ?: return@playedHere
-            container.applicationScope.launch { container.playbackQueue.playNow(playable) }
-        }
-        when {
-            state.loading -> item { MusicLoading() }
-            state.signedOut -> item { Hint(stringResource(R.string.music_sign_in_for_library)) }
-            state.failed -> item { MusicFailed(viewModel::refresh) }
-        }
-        albumSection("recent", R.string.music_library_recent, library.recent, expanded, openAlbum)
-        playlistSection(library.playlists, expanded) { open?.invoke(MusicPage.Playlist(it)) }
-        if (state.nothingToShow) {
-            item { Hint(stringResource(R.string.music_home_empty)) }
+                    likedSongs = { open?.invoke(MusicPage.Playlist(likedMusic(likedTitle, likedCount))) },
+                    album = openAlbum,
+                    artist = { artist ->
+                        open?.invoke(MusicPage.Artist(browseId = null, name = artist.name, radio = artist.radio))
+                    },
+                ),
+            )
+            playedHere(state.playedHere, expanded) { item ->
+                val playable = item.toPlayableOrNull() ?: return@playedHere
+                container.applicationScope.launch { container.playbackQueue.playNow(playable) }
+            }
+            when {
+                state.loading -> item { MusicLoading() }
+                state.signedOut -> item { Hint(stringResource(R.string.music_sign_in_for_library)) }
+                state.failed -> item { MusicFailed(viewModel::refresh) }
+            }
+            albumSection("recent", R.string.music_library_recent, library.recent, expanded, openAlbum)
+            playlistSection(library.playlists, expanded) { open?.invoke(MusicPage.Playlist(it)) }
+            if (state.nothingToShow) {
+                item { Hint(stringResource(R.string.music_home_empty)) }
+            }
         }
     }
 }
