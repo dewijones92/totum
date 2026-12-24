@@ -11,7 +11,7 @@ updated: 2026-12-24
 - Date: 2026-12-24
 - Builds on: [ADR 206](0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md) (one background drain, keys, `/ingest/gz`),
   [ADR 159](0159-a-crash-screen-and-a-state-dump-for-every-report.md) (a state dump for every report),
-  [ADR 90](0090-the-home-server-is-a-seam-prowlarr-and-a-per-device-token.md) (the token goes in a header)
+  [ADR 90](0090-a-token-per-device-and-none-in-links.md) (the token goes in a header)
 - Source: Dewi, 24 Dec 2026: make sure sending diagnostics works with rubbish internet, and that it tries, and tries, and keeps on
   retrying. The details below are Claude's call.
 

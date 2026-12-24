@@ -62,11 +62,9 @@ internal fun rememberPinRearranging(store: PinStore): (String) -> Unit {
             open = false
         }
     }
-    return remember(store) {
-        { from: String ->
-            Diag.log("pin", "opened Rearrange from the $from with ${store.pins.value.size} pins")
-            open = true
-        }
+    return { from ->
+        Diag.log("pin", "opened Rearrange from the $from with ${store.pins.value.size} pins")
+        open = true
     }
 }
 
