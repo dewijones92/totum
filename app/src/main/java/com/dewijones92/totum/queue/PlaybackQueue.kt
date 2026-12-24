@@ -897,12 +897,33 @@ class PlaybackQueue(
         }
     }
 
-    fun jumpTo(index: Int, byYou: Boolean = true, reason: PlayReason = PlayReason.Chosen(ChosenWay.QUEUE_ROW)) {
+    fun jumpTo(
+        index: Int,
+        byYou: Boolean = true,
+        reason: PlayReason = PlayReason.Chosen(ChosenWay.QUEUE_ROW),
+        expected: MediaItemId? = null,
+    ) {
         scope.launch {
             loadGuard.awaitLoad("jump-to-$index")
-            val tapped = _state.value.entries.getOrNull(index)?.item?.takeIf { byYou }
-            if (playAt(index, reason = reason)) pictureOffers.startedAt(tapped)
+            val at = if (expected == null) index else stillAt(index, expected) ?: return@launch
+            val tapped = _state.value.entries.getOrNull(at)?.item?.takeIf { byYou }
+            if (playAt(at, reason = reason)) pictureOffers.startedAt(tapped)
         }
+    }
+
+    private fun stillAt(index: Int, id: MediaItemId): Int? {
+        val entries = _state.value.entries
+        if (entries.getOrNull(index)?.item?.item?.id == id) return index
+        val moved = entries.indexOfFirst { it.item.item.id == id }.takeIf { it >= 0 }
+        Diag.log(
+            "queue",
+            "dewidebug jump to row #$index (${id.value}): " + if (moved != null) {
+                "it moved to #$moved before the jump, so #$moved plays"
+            } else {
+                "it left the queue of ${entries.size} before the jump, so nothing plays"
+            },
+        )
+        return moved
     }
 
     suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean = withWaitingAttempt(entry.item.item) { waiting ->

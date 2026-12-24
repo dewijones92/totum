@@ -49,6 +49,20 @@ that was checked with a local `nginx -c`.
 `screen/phone-screen-standin.py` (a stand-in for the phone's page server) and a headless Edge plays the public link from the gate on another
 origin. `MODE=phone` sends the load the old way, without `"direct":true`, and fails with Shaka error 1001.
 
+`screen/queue-screen.sh [shots dir]` checks the page's queue panel and play controls (ADR 254): the stand-in in `queue` mode plays the
+phone's side with a 6,869-row queue, and `screen/queue-screen-check.py` drives the real `screen.html` in a headless Chromium on the LAN
+path and on the relay session path (58 checks each: paging, the current row, every key, the seek bar, a row tap, a gone row, the key on
+every call, rows past 100 kept and the scroll kept after a queue change, at most 300 rows held, the same item kept in place when one above
+it leaves, a hello again after a blip that does not jump, 🎯 Now, no press lost during a read, the controls and ▶️ with nothing loaded,
+⏳ Starting… and a refused start, a shielded picture's blur, hiding the panel, its 📜 Queue button
+fading with the bar while a video plays, 🔀 Switch phone reachable at phone width and in a short window, and a host that offers nothing). The stand-in's
+test hooks (`/standin/idle`, `/standin/bump`, `/standin/drop`, `/standin/empty`, `/standin/blip`, `/standin/play-here`,
+`/standin/stop-here`, and `/standin/starts` to count the starts)
+change the phone's side from the check script. **CI runs it on every Totum change** (`ci.yml`, "PC screen page (browser)") and keeps the
+pictures and the log as evidence on a pull request. `PAGE=<file>` runs it against another
+copy of the page, such as the one from before a change, to see a check fail. Needs python3 with playwright and its Chromium; leaves
+`queue-pc.png`, `queue-idle.png` and `queue-narrow.png` in the shots dir.
+
 ## DLNA and AirPlay stand-ins (no device needed, silent)
 
 ADR 174. `discover-dlna.py [host]` prints `name=description-url` lines for `TOTUM_DLNA_TARGETS` (SSDP; run it on the Pi host,

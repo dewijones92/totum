@@ -4,9 +4,11 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.playback.SkipDirection
 import java.io.File
 import java.math.BigInteger
 import java.security.SecureRandom
@@ -17,6 +19,7 @@ internal class ScreenSession(
     val current: () -> Player?,
     val hasItem: () -> Boolean,
     val wantsAnItem: () -> Unit,
+    val skip: (SkipDirection, String) -> Unit,
 )
 
 @UnstableApi
@@ -28,9 +31,10 @@ internal class PcScreens(
     private val session: ScreenSession,
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val link = ScreenLink(key, page)
+    private val link = ScreenLink(key, page, queue = { ScreenQueues.current })
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
+    private val controls = ScreenControls(session, ::whoPlays)
 
     init {
         streams.screens = link
@@ -38,7 +42,14 @@ internal class PcScreens(
         link.onScreensChanged = { present -> status.screens(present) }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }
+        link.onCommand = { id, command -> main.post { controls.run(id, command) } }
         announcePage("the PC screen page is served at")
+    }
+
+    private fun whoPlays(target: Player): String = when {
+        target === player -> "PC screen ${screen.screenId}"
+        target === session.phone -> "phone"
+        else -> "TV or speaker"
     }
 
     fun refreshPage() = announcePage("screen page address refreshed:")
@@ -98,6 +109,10 @@ internal class PcScreens(
                 by = (source.mediaMetadata.artist ?: it.mediaMetadata.artist)?.toString(),
                 playing = source.isPlaying,
                 onScreen = screen.screenId.takeIf { source === player },
+                positionMs = source.currentPosition,
+                durationMs = source.duration.takeIf { it != C.TIME_UNSET && it > 0 },
+                atMs = System.currentTimeMillis(),
+                speed = source.playbackParameters.speed,
             )
         }
     }

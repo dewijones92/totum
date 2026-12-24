@@ -230,7 +230,7 @@ private fun rememberQueueActions(
     val startAgain = rememberStartGroupAgain(queue, snackbar, scope)
     val itemActions = LocalItemActions.current
     return QueueActions(
-        onPlay = queue::jumpTo,
+        onPlay = { index, id -> queue.jumpTo(index, expected = id) },
         onPlayInstead = { entry -> scope.launch { queue.playInsteadOfCurrent(entry) } },
         onPlayingAfterThis = onPlayingAfterThis,
         onRemove = onRemove,
@@ -294,7 +294,7 @@ private fun rememberQueueActions(
 
 /** What a queue row can do — bundled so the row builder isn't a wall of lambdas. */
 private data class QueueActions(
-    val onPlay: (Int) -> Unit,
+    val onPlay: (Int, MediaItemId) -> Unit,
     val onPlayInstead: (QueueEntry) -> Unit,
     val onPlayingAfterThis: (MediaItem) -> Unit,
     /** Removal hands over the entry, because the snackbar's Undo needs to put it back. */
@@ -597,7 +597,7 @@ private fun QueueRowBody(
             },
             downloadState = downloadState,
             pillar = entry.item.pillar,
-            onPlay = { if (numbering) picks.toggle(media.id.value) else actions.onPlay(index) },
+            onPlay = { if (numbering) picks.toggle(media.id.value) else actions.onPlay(index, media.id) },
             thumbnailOverlay = picks.numberOf(media.id.value)?.let { n -> { OrderBadge(n) } },
             onLongPress = numberChoice?.onLongPress,
             onLongPressLabel = numberChoice?.label,

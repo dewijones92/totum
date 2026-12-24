@@ -333,6 +333,7 @@ import com.dewijones92.totum.playback.StallWatchdog
 import com.dewijones92.totum.playback.StreamHold
 import com.dewijones92.totum.playback.activeModesFor
 import com.dewijones92.totum.playback.cast.LocalManifests
+import com.dewijones92.totum.playback.cast.ScreenQueues
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.playback.cast.castTools
 import com.dewijones92.totum.playback.exploreModeFor
@@ -373,8 +374,10 @@ import com.dewijones92.totum.recorder.RecorderDiagnostics
 import com.dewijones92.totum.recorder.withRecorderChoices
 import com.dewijones92.totum.screens.PhoneIdentity
 import com.dewijones92.totum.screens.PhoneNow
+import com.dewijones92.totum.screens.PhoneScreenQueue
 import com.dewijones92.totum.screens.ScreenAnnouncer
 import com.dewijones92.totum.screens.ScreenReadiness
+import com.dewijones92.totum.screens.ScreenRowSources
 import com.dewijones92.totum.screens.startScreenReady
 import com.dewijones92.totum.search.SharedPrefsSearchHistoryStore
 import com.dewijones92.totum.settings.AppPreferences
@@ -1952,6 +1955,19 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override fun startQueueAutoDownload() {
         followSkipRequests(this, context)
+        ScreenQueues.use(
+            PhoneScreenQueue(
+                playbackQueue,
+                ScreenRowSources(
+                    playStates = playStatesNow,
+                    shieldChanges = aiFeatures.spoilerShield.state,
+                    learnedLengths = lengthBackfill.known,
+                    live = liveStates.states,
+                    sourceArtwork = sourceArtworkNow,
+                ),
+                applicationScope,
+            ),
+        )
         announceScreens(this, httpClient, context)
         followLiveStarts(this, context)
         treat.resume()

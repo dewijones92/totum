@@ -77,6 +77,44 @@ jobs:
       - name: Replay cassette and verify offline extraction
         run: tools/mock-youtube/verify_replay.sh
 
+  screen-page:
+    name: PC screen page (browser)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Playwright, its Chromium and a colour emoji font
+        run: |
+          python3 -m pip install "playwright==1.66.1"
+          python3 -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-color-emoji
+
+      - name: Drive the page's queue and play controls against a stand-in phone
+        shell: bash
+        run: |
+          mkdir -p evidence
+          tools/cast-bench/screen/queue-screen.sh "${RUNNER_TEMP}/screen-shots" 2>&1 | tee evidence/screen-queue-checks.txt
+
+      - name: Collect the pictures of the page
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          mkdir -p evidence
+          for names in queue-pc:screen-queue-wide queue-idle:screen-queue-nothing-loaded queue-narrow:screen-queue-phone-width; do
+            shot="${RUNNER_TEMP}/screen-shots/${names%%:*}.png"
+            if [ -f "$shot" ]; then
+              cp "$shot" "evidence/${names#*:}.png"
+            else
+              echo "dewidebug no ${names%%:*}.png: the run ended before that picture was taken"
+            fi
+          done
+
+      - name: Keep the pictures and the checks as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
+
   # The 46 instrumented tests were COMPILED by the gate and never run — no emulator existed
   # here. That is the gap that let three autoplay bugs ship in one week: each passed the JVM
   # suite because every component was correct against its fake, and only a real player reaching
@@ -407,7 +445,7 @@ jobs:
 
   promote:
     name: Promote to Latest (stable channel)
-    needs: [changes, verify-sponsorblock, verify-mock-youtube, instrumented, build]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, build]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:

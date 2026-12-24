@@ -3,7 +3,7 @@ title: Casting
 kind: feature
 area: playback
 status: built — in use with the LG and the Chromecast Ultra (fixed from Dewi's diagnostics of 7 to 11 November, ADR 164); the TV volume, the read-ahead, the 12 s step-down, SubRip on the LG, the Pi's casting and casting from a friend's house, to a Chromecast or a PC screen (ADR 182, built 2026-11-27, PC screen 2026-11-28; the Pi side live since 2026-11-28) are not yet seen on a real TV
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # Casting
@@ -206,6 +206,36 @@ playing") → **▶️ Watch here** moves it to the PC with sound, or plays the 
 Nothing to tap on the phone. While the phone is charging on Wi-Fi it shows a quiet "🖥️ Ready for your PC" notice.
 Logs: `[screen] Watch here pressed …`, `Watch here on screen …: moving what the phone has …` or `… the queue is asked …`,
 `[queue] the PC screen's Watch here …: played=…`, `PC screen ready/not ready (charging=… wifi=…)`.
+
+**The queue and play controls on the page (2026-12-22, [ADR 254](../adr/0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md)):**
+a 📜 Queue panel beside the video lists the phone's queue a page at a time (40 rows, ⬆️ Earlier and ⬇️ Later for more,
+🎯 Now back to the current row, ✖️ to hide it; under the page below 760 px wide), with the current row marked ▶️, each
+row's shielded title, its picture and length chip by the Queue tab's own rules (a learned length, the show's picture for
+an episode with none, a shielded picture blurred, no length while live: `ui/common/RowLooks.kt` and `withArtworkFrom`,
+shared with the tab),
+the Queue tab's facts and ✅ Played or ⏯️ Part played. Tapping a row plays it as a tap on that row in the Queue tab does
+(`PlaybackQueue.jumpTo`, by the row's item, checked again when the jump runs), wherever things play. The bar under the
+video has ⏮️ ⏪ ⏯️ ⏩ ⏭️; when the video is not on this screen the bar stays shown and follows what the phone plays, and
+its seek bar seeks that; with nothing loaded on the phone the bar still shows while the queue has rows, and ▶️ starts the
+queue's current item (`playCurrentOrNext`, as a TV connecting with nothing loaded does). The bar then says "⏳ Starting…"
+until it plays, for at most 30 s, and a second ▶️ is ignored while the item is still loading, for at most 25 s. The phone still decides
+everything: the page sends commands (`/screen/do`) and reads rows (`/screen/queue`), and reads them again only when the
+queue's version in the once-a-second state reply changes (a queue change, a played mark, a title made safe, a length or show's picture
+learned, a stream going live or ending), keeping
+the rows it holds (at most 300: ⬇️ Later then lets go of the earliest and ⬆️ Earlier of the latest) and the item the
+person scrolled to; it jumps to the current row only on its first hello, on 🎯 Now and when another item starts playing
+while the current row was in view. While a video plays on the page, the 📜 Queue button of a hidden panel shows and fades
+with the bar; on a small screen the waiting panel scrolls clear of the bar and the status line. The Pi's
+own page shows neither the panel nor the keys (it has no queue yet). Removing, reordering and Play next from the page are
+[a todo](../todos/screen-page-queue-editing.md). Logs: `[screen] dewidebug <command>, asked by the PC screen page "…"
+(…) from …: handed to the phone` or `: refused, …`, `dewidebug <command> from the PC screen page (…) on the <player>
+[before: …]`, `dewidebug the PC screen page asks to play queue row #… (…), still at #… / moved to #…`, `[queue]
+dewidebug jump to row #… (…): it moved to #… before the jump / it left the queue …`, `dewidebug play from the PC screen
+page (…) with nothing loaded on the phone: the queue is asked to start its current item`, `… with nothing loaded, again:
+the start asked … ms ago is still in flight …, so this one is ignored / starts the queue again`, `dewidebug queue
+rows for "…" (…): asked from=… count=…; sent #…..#… of … (current=…, version=…)`, and the first use
+`SCREEN_PAGE_COMMAND`. Checked end to end only against a stand-in phone in a headless Chromium, by CI on every change
+(`tools/cast-bench/screen/queue-screen.sh`, the job "PC screen page (browser)"); not yet with a real phone.
 
 ## On the home VPN (2026-10-31)
 

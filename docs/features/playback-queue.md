@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Playback queue
@@ -161,7 +161,11 @@ stop after this item. Every decision is a `dewidebug [gapless]` line.
 
 ## What a queue row can do
 
-Tap a row to jump to it: the cursor moves there and nothing is reordered. The row's ⋮ sheet adds:
+Tap a row to jump to it: the cursor moves there and nothing is reordered. The jump names the row's item
+(`jumpTo(index, expected = id)`) and checks it again when it runs, after the queue has loaded: a row that moved in between
+still plays the item tapped, and one that left plays nothing, each logged as `[queue] dewidebug jump to row #… (…): …`
+(2026-12-22, ADR 254: the PC screen page's row tap takes the same path; before, a change between the tap and the jump
+played whatever had taken that index). The row's ⋮ sheet adds:
 
 | Action | What happens |
 |---|---|
