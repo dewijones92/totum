@@ -32,7 +32,8 @@ public class PictureKeeper(
     private val judge = PictureJudge(store, failures, limits, now)
     private val tally = PictureTally(limits, now)
     private val settled = MutableStateFlow(false)
-    private val unneededSince = HashMap<PictureKey, Long>()
+    private val unneededPictures = Unneeded<PictureKey>(limits.keepUnneededMs, now)
+    private val unneededFailures = Unneeded<String>(limits.keepUnneededMs, now)
     private val lookedInCache = HashSet<String>()
     private var stops = 0
 
@@ -76,14 +77,10 @@ public class PictureKeeper(
     }
 
     private fun tidy(wanted: WantedPictures) {
-        failures.keepOnly(wanted.linkHashes)
-        val unneeded = store.keys() - wanted.keys
-        unneededSince.keys.retainAll(unneeded)
-        unneeded.forEach { unneededSince.putIfAbsent(it, now()) }
-        val due = unneededSince.filterValues { now() - it >= limits.keepUnneededMs }.keys.toList()
-        if (due.isEmpty()) return
-        tally.removed(store.remove(due))
-        unneededSince.keys.removeAll(due.toSet())
+        val oldFailures = unneededFailures.due(failures.links(), wanted.linkHashes)
+        if (oldFailures.isNotEmpty()) failures.forgetAll(oldFailures)
+        val oldPictures = unneededPictures.due(store.keys(), wanted.keys)
+        if (oldPictures.isNotEmpty()) tally.removed(store.remove(oldPictures))
     }
 
     private suspend fun copyWhatTheCacheHolds(work: Work, overtaken: () -> Boolean) {
@@ -163,7 +160,7 @@ public class PictureKeeper(
             Ended.DONE -> minOf(
                 judge.nextTryAt(wanted),
                 tally.nextSayingAt(drawn()),
-                unneededSince.values.minOrNull()?.plus(limits.keepUnneededMs) ?: PictureFailures.NEVER,
+                unneededPictures.nextDueAt ?: PictureFailures.NEVER,
             )
         }
         return (minOf(soonest, now() + IDLE_MS) - now()).coerceAtLeast(SHORTEST_WAIT_MS)

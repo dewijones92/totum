@@ -142,7 +142,7 @@ class PictureKeeperTest {
     }
 
     @Test
-    fun `nothing is fetched on mobile data once the data limit or the Wi-Fi only setting says no`() = runTest {
+    fun `nothing is fetched on mobile data that the settings do not allow`() = runTest {
         network.value = mobile.copy(mobileAllowed = false)
         needs.value = listOf(need("next", 0))
         val keeper = keeper()
@@ -193,6 +193,23 @@ class PictureKeeperTest {
 
         assertEquals(1, asked.size)
         assertTrue(first.diagnostics().getValue("pictures.downloadedItems").contains("the picture is gone"))
+    }
+
+    @Test
+    fun `a gone link is remembered while a restart has not found its show's picture yet`() = runTest {
+        dir.mkdirs()
+        PictureFailures(File(dir, "failed-links.tsv")) { START_MS }.note(PictureLink(url("show")), PictureProblem.GONE)
+        needs.value = listOf(NeededPicture(null, 0, null))
+        keeper()
+        needs.value = listOf(need("show", 0))
+        advanceTimeBy(HOUR_MS)
+        assertEquals(emptyList<String>(), asked)
+
+        needs.value = emptyList()
+        advanceTimeBy(HOUR_MS)
+        needs.value = listOf(need("show", 0))
+        runCurrent()
+        assertEquals("forgotten once nothing has needed it for a while", 1, asked.size)
     }
 
     @Test

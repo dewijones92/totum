@@ -9,10 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.network.LinkHealth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 
 object PictureRetries {
@@ -67,6 +69,18 @@ internal fun rememberPictureAttempt(url: HttpUrl): PictureAttempt {
     }
     return attempt
 }
+
+internal fun Flow<LinkHealth>.improvements(): Flow<Unit> = flow {
+    var before: LinkHealth? = null
+    collect { after ->
+        val was = before
+        before = after
+        if (was != null && after.betterThan(was)) emit(Unit)
+    }
+}
+
+private fun LinkHealth.betterThan(was: LinkHealth): Boolean =
+    online && (!was.online || (was.weak && !weak) || (was.metered && !metered))
 
 internal suspend fun waitBeforeAnotherTry(triesSoFar: Int, networkBack: Flow<Unit>) {
     val patience = PATIENCE_MS.getOrNull(triesSoFar)

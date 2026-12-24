@@ -1815,6 +1815,7 @@ Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-draw
 | Saved with a download, removed with its last user, order, resume, the mobile-data rule, a 404 asked once, a failing network left alone | JVM unit | `:core:data` `PictureKeeperTest` |
 | Answers read over HTTP: too big, not a picture, gone, refused | JVM unit | `:core:data` `HttpPictureSourceTest` |
 | When a picture that failed on screen is asked for again; failures counted by cause with no link | JVM unit | `:app` `PictureRetryTest` |
+| Pictures use mobile data only under the daily limit and with "Wi-Fi only" off | JVM unit | `:app` `PicturesMayUseMobileDataTest` |
 | Library's storage counts the pictures | JVM unit | `:app` `LibraryViewModelTest` |
 | A downloaded item's picture in the Queue with the radios off and the image cache emptied. Picture through `TestShots` | instrumented | `:app` `ADownloadsPictureIsDrawnWithNoNetworkTest` |
 | A picture on screen that failed is drawn when the network is back, without scrolling | instrumented | `:app` `AFailedPictureIsTriedAgainTest` |

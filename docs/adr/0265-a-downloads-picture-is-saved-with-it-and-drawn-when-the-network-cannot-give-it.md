@@ -50,17 +50,18 @@ line counts them.
 
 **Filling in the ones already there.** The image cache is copied first, which costs no data. Then links are fetched two at a
 time, next in the queue first and then newest. A `saved-pictures` job repeats it every 2 hours on unmetered networks. The files
-are the progress, so a restart carries on where it stopped. A 404 or 410 is remembered per link and never asked for again;
-other refusals back off from an hour to a week; three failures in a row stop the round.
+are the progress, so a restart carries on where it stopped. A 404 or 410 is remembered per link and never asked for
+again while a download needs it; other refusals back off from an hour to a week; three failures in a row stop the round.
 
 **A little on mobile data.** The pictures of the next 50 queued downloads, and of anything downloaded in the last 24 hours, may
 be fetched on mobile data: one at a time, 300 KB at most each. At about 20 KB a picture the 50 come to about 1 MB. This is off
 when "Wi-Fi only" is set for automatic downloads or the daily mobile-data limit is reached. The reason for allowing any: the
 report came from a phone on mobile data, and waiting for Wi-Fi would have left exactly those rows grey.
 
-**A failed picture is asked for again.** A row on screen asks again when the network comes back. Because the phone can say it is
-online throughout a dead patch, it also asks after 30 seconds, 2 minutes and 10 minutes, then only on a network change. A 404 or
-410 is not asked for again.
+**A failed picture is asked for again.** A row on screen asks again when the connection gets better: back after none, onto
+Wi-Fi from mobile data, or no longer weak. Because the phone can say it is online throughout a dead patch, it also asks after 30
+seconds, 2 minutes and 10 minutes, then only when the connection gets better. A
+404 or 410 is not asked for again.
 
 **Not through the YouTube gate.** Pictures on `i.ytimg.com` are plain files and not YouTube API calls, as before.
 

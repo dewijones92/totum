@@ -44,9 +44,12 @@ internal class PictureFailures(private val file: File, private val now: () -> Lo
     }
 
     @Synchronized
-    fun keepOnly(links: Set<String>) {
+    fun links(): Set<String> = held.keys.toSet()
+
+    @Synchronized
+    fun forgetAll(links: Set<String>) {
         val before = held.values.count { it.problem.kept }
-        held.keys.retainAll(links)
+        held.keys.removeAll(links)
         if (held.values.count { it.problem.kept } != before) write()
     }
 

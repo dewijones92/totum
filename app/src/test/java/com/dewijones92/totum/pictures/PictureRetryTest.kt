@@ -2,8 +2,12 @@ package com.dewijones92.totum.pictures
 
 import coil3.network.HttpException
 import coil3.network.NetworkResponse
+import com.dewijones92.totum.data.network.LinkHealth
+import com.dewijones92.totum.data.network.LinkQuality
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.count
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -60,6 +64,21 @@ class PictureRetryTest {
         back.tryEmit(Unit)
         advanceTimeBy(31_000)
         assertTrue(tried)
+    }
+
+    @Test
+    fun `joining Wi-Fi from weak mobile data counts as the network coming back`() = runTest {
+        val weakMobile = LinkHealth(LinkQuality.WEAK, metered = true)
+        val goodMobile = LinkHealth(LinkQuality.GOOD, metered = true)
+        val wifi = LinkHealth(LinkQuality.GOOD, metered = false)
+        val none = LinkHealth(LinkQuality.NONE, metered = false)
+        suspend fun signals(vararg links: LinkHealth) = flowOf(*links).improvements().count()
+
+        assertEquals("weak mobile data to Wi-Fi", 1, signals(weakMobile, wifi))
+        assertEquals("mobile data to Wi-Fi", 1, signals(goodMobile, wifi))
+        assertEquals("a weak link gets better", 1, signals(weakMobile, goodMobile))
+        assertEquals("gone and back", 1, signals(goodMobile, none, weakMobile))
+        assertEquals("no better", 0, signals(wifi, wifi, goodMobile, weakMobile, none))
     }
 
     @Test

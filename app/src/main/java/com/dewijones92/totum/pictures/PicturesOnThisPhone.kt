@@ -13,7 +13,9 @@ import com.dewijones92.totum.data.pictures.PictureNetwork
 import com.dewijones92.totum.data.pictures.SavedPictures
 import com.dewijones92.totum.data.pictures.neededPictures
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.mobiledata.MobileDataState
 import com.dewijones92.totum.mobiledata.reachedLimit
+import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.homeServerImageClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,10 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
@@ -92,11 +91,7 @@ class PicturesOnThisPhone(
     }
 
     private fun networkBack(): Flow<Unit> = health.changes()
-        .map { it.online }
-        .distinctUntilChanged()
-        .drop(1)
-        .filter { it }
-        .map { }
+        .improvements()
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = WATCH_ON_MS))
 
     private companion object {
@@ -132,9 +127,12 @@ private fun networkOf(c: AppContainer): Flow<PictureNetwork> = combine(
     PictureNetwork(
         online = link.online,
         metered = link.metered,
-        mobileAllowed = !settings.autoDownloadWifiOnly && !used.reachedLimit(settings.dataLimitMb),
+        mobileAllowed = picturesMayUseMobileData(settings, used),
     )
 }.distinctUntilChanged()
+
+internal fun picturesMayUseMobileData(settings: AppPreferences.Settings, used: MobileDataState): Boolean =
+    !settings.autoDownloadWifiOnly && !used.reachedLimit(settings.dataLimitMb)
 
 private fun reasonToHoldOff(c: AppContainer): String? {
     val free = c.freeDownloadSpaceBytes()
