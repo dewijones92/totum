@@ -9,7 +9,7 @@ updated: 2026-12-24
 
 - Status: Accepted
 - Date: 2026-12-04
-- Changed by: [ADR 260](0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) (uploads in parts, the 15-minute ceiling, what counts
+- Changed by: [ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) (uploads in parts, the 15-minute ceiling, what counts
   as an attempt, the locks, when "sent" is said)
 - Builds on: [ADR 159](0159-a-crash-screen-and-a-state-dump-for-every-report.md) (a state dump linked to every report),
   [ADR 146](0146-gpl-3-and-reports-go-to-the-pi-only-when-signed-in.md) (reports go to the Pi only when signed in),

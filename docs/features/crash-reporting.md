@@ -692,11 +692,11 @@ Never a report body or a token.
 Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
 `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
 
-### In parts, from where it stopped (2026-12-24, ADR 260)
+### In parts, from where it stopped (2026-12-24, ADR 263)
 
 This changes four things said above: a bad link no longer uses up a state's attempts, a pass cannot outlast its 8 minutes, the
 wait between background passes stops at 15 minutes, and "sent" is about the person's own report. See
-[ADR 260](../adr/0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) for the protocol and the numbers.
+[ADR 263](../adr/0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) for the protocol and the numbers.
 
 | Piece | Where | Job |
 |---|---|---|

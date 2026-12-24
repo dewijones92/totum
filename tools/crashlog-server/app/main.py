@@ -63,7 +63,7 @@ POST_KEY_KEEP_DAYS = 30
 IN_FLIGHT_SECONDS = 60
 STATE_BUDGET_BYTES = states.BUDGET_BYTES
 
-# An upload in parts (ADR 260) comes to the same addresses as a whole one, because nginx has an entry per exact path.
+# An upload in parts (ADR 263) comes to the same addresses as a whole one, because nginx has an entry per exact path.
 # Only a reply that carries PART_REPLY_HEADER tells the phone that this server understood it as a part.
 PART_HEADER = "x-totum-part"
 PART_SHA_HEADER = "x-totum-part-sha256"

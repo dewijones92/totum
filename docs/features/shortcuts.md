@@ -21,7 +21,7 @@ it is played. A show says how much of it is on the phone and unplayed, an album 
 playlist nothing, because its songs are not stored. **↕️ Rearrange**, in the Pinned row's header and in a pinned thing's
 long-press menu, opens the pins as a list to drag by the handle (or Move up / Move down with a screen reader). The order is
 kept, travels in the backup and comes back with a restore
-(2026-12-24, [ADR 261](../adr/0261-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md)).
+(2026-12-24, [ADR 264](../adr/0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md)).
 
 | What | Where |
 |---|---|

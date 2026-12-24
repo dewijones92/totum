@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * background work that runs once there is signal (ADR 0206), so a report no longer waits for
  * the next launch or a tap.
  *
- * Reports and states have a lock each (ADR 0260): a new report never waits behind a state, and a state
+ * Reports and states have a lock each (ADR 0263): a new report never waits behind a state, and a state
  * being sent in parts lets it go first between two of them.
  *
  * **Nothing is uploaded from a test run.** Of 106 reports on the sink in September, **100 came

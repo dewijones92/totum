@@ -9,7 +9,7 @@ updated: 2026-12-24
 
 - Status: Accepted
 - Date: 2026-10-09
-- Extended by: [ADR 261](0261-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) (2026-12-24): richer cards, a chosen order,
+- Extended by: [ADR 264](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) (2026-12-24): richer cards, a chosen order,
   and a restore that brings the backup's order
 
 ## Context

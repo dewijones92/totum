@@ -22,7 +22,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Posts reports and states to the sink. A small body goes in one post; a big one, or one a single post could not carry,
- * goes in parts (ADR 260), and whole again to a sink that does not take parts.
+ * goes in parts (ADR 263), and whole again to a sink that does not take parts.
  */
 internal class ReportSink(
     private val client: OkHttpClient,

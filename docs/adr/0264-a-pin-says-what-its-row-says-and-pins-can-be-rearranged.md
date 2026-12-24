@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-24
 ---
 
-# 261. A pin says what its row says, and pins can be rearranged
+# 264. A pin says what its row says, and pins can be rearranged
 
 - Status: Accepted
 - Date: 2026-12-24

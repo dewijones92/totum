@@ -5,7 +5,7 @@ status: accepted
 updated: 2026-12-24
 ---
 
-# 260. A report goes in parts and goes on from where it stopped
+# 263. A report goes in parts and goes on from where it stopped
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -115,7 +115,7 @@ is ("📤 1 report waiting, 60% sent") in Settings and in the progress strip.
   ended. The state block has `reports.waiting` and `reports.partSent`.
 - The phone reads the time allowed for a call from the pass, so a big whole post to an **old** sink on a slow link can be cut
   short by the end of a pass, as before.
-- A state answered with 401 or 403 is still given up, as before ADR 260.
+- A state answered with 401 or 403 is still given up, as before ADR 263.
 - Tests: `ReportPartsTest` and `ReportsGetThroughABadLinkTest` run the phone's real code against `SinkStandIn`, which behaves like
   the sink and applies nginx's limits on a test clock; `PartPiecesTest`, `ReportDrainTest`, `ReportSubmitterTest`; the sink's
   `test_parts.py`. The stand-in and the sink are two pieces of code: the real pair has met only when both are deployed.

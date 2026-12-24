@@ -113,7 +113,7 @@ the report page shows it with 📦. A report with no such header (an older phone
 ## An upload in parts, so a cut-off one goes on (24 Dec 2026)
 
 A state is about 1.7 MB and a report 150 KB, and on a train a single post of either could be cut off at 95% and start again
-from nothing ([ADR 260](../../docs/adr/0260-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md)). `/ingest/gz` and
+from nothing ([ADR 263](../../docs/adr/0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md)). `/ingest/gz` and
 `/ingest/state` therefore also take a body in slices. They are the **same addresses**, because nginx has an entry per exact
 path and answers any new one with the Google login page; nothing in nginx changes.
 

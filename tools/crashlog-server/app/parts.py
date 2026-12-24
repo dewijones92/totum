@@ -1,4 +1,4 @@
-"""Uploads that arrive in parts, so a cut-off one goes on from where it stopped (ADR 260).
+"""Uploads that arrive in parts, so a cut-off one goes on from where it stopped (ADR 263).
 
 The phone names an upload by the SHA-256 and the length of the whole body and sends it a slice at a time to the
 same address a whole body goes to. The slices are appended to one file per upload here; once every byte is held
