@@ -70,10 +70,14 @@ network call to draw a tile.
 | an album, an artist, an artist's songs | `📱 5 songs on this phone`, `🏠 2 on the Pi`, or `🌐 No songs on this phone` |
 | an account playlist, liked songs | `📱 5 songs on this phone`, `🏠 2 on the Pi`; when none is known, `❔ Can't tell what's saved` |
 | a radio, Discover | `🌐 Streaming`: put together fresh each time, so there is nothing to keep |
+| a torrent result that does not say which torrent it is | `❔ Can't tell what's saved` |
 | a folder or a series in Jellyfin | `🏠 On the Pi` |
 
 What is in an account playlist is not stored, so its saved songs are found the other way round: a song opened from the playlist carries
 the playlist as its source, also once it is saved. One that was saved from somewhere else is missed, which is why it never says "none".
+
+**❔ outside playlists, once.** Some torrent results name no torrent until they are opened, so the app has nothing to look up. It says it
+cannot tell, because that is true. The coordinator agreed this as the one exception to "❔ is for an account playlist only".
 
 An artist is found by channel or by any of the names on the song. A song with an album but no album id is counted by the album's title,
 so two albums with one title can share such a song. A song that carries no album at all cannot be counted for one.
