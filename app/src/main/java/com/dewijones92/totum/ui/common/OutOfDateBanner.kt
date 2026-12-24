@@ -119,22 +119,27 @@ fun OutOfDateBanner(
 private fun textOf(line: BannerLine): String = stringResource(line.id, *line.args.toTypedArray())
 
 @Composable
+private fun labelOf(button: BannerButton, actions: BannerActions): String = when (button) {
+    BannerButton.Update -> stringResource(R.string.out_of_date_update)
+    BannerButton.Download -> stringResource(R.string.out_of_date_download)
+    BannerButton.Retry -> stringResource(R.string.out_of_date_retry)
+    BannerButton.Cancel -> stringResource(R.string.cancel)
+    BannerButton.Elsewhere -> stringResource(actions.otherLabel)
+    is BannerButton.Get -> stringResource(R.string.out_of_date_get, button.version.toString())
+    is BannerButton.Install -> stringResource(R.string.out_of_date_install, button.version.toString())
+}
+
+private fun tapOf(button: BannerButton, actions: BannerActions): () -> Unit = when (button) {
+    BannerButton.Download, BannerButton.Retry, is BannerButton.Get -> actions.download ?: actions.other
+    BannerButton.Update, BannerButton.Elsewhere -> actions.other
+    BannerButton.Cancel -> actions.cancel
+    is BannerButton.Install -> actions.install
+}
+
+@Composable
 private fun UpdateButton(button: BannerButton, actions: BannerActions, main: Boolean) {
-    val label = when (button) {
-        BannerButton.Update -> stringResource(R.string.out_of_date_update)
-        BannerButton.Download -> stringResource(R.string.out_of_date_download)
-        BannerButton.Retry -> stringResource(R.string.out_of_date_retry)
-        BannerButton.Cancel -> stringResource(R.string.cancel)
-        BannerButton.Elsewhere -> stringResource(actions.otherLabel)
-        is BannerButton.Get -> stringResource(R.string.out_of_date_get, button.version.toString())
-        is BannerButton.Install -> stringResource(R.string.out_of_date_install, button.version.toString())
-    }
-    val onClick = when (button) {
-        BannerButton.Download, BannerButton.Retry, is BannerButton.Get -> actions.download ?: actions.other
-        BannerButton.Update, BannerButton.Elsewhere -> actions.other
-        BannerButton.Cancel -> actions.cancel
-        is BannerButton.Install -> actions.install
-    }
+    val label = labelOf(button, actions)
+    val onClick = tapOf(button, actions)
     if (main && button != BannerButton.Cancel) {
         Button(
             onClick = onClick,
