@@ -1,0 +1,139 @@
+name: Ship check
+
+on:
+  pull_request:
+    paths:
+      - "**/Dockerfile"
+      - "server/totum-cli/requirements.txt"
+      - "server/totum-cli/patches/**"
+      - "tools/crashlog-server/requirements.txt"
+      - "aerarium/.nvmrc"
+      - "aerarium/package.json"
+      - "aerarium/pnpm-workspace.yaml"
+      - "gradle/libs.versions.toml"
+      - "gradle/wrapper/gradle-wrapper.properties"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "app/build.gradle.kts"
+      - "**/proguard-rules.pro"
+      - "**/consumer-rules.pro"
+      - ".github/workflows/ship-check.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Shrunk release build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Does this pull request change the Gradle versions or the R8 rules?
+        id: touched
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD -- \
+            gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties gradle.properties \
+            build.gradle.kts app/build.gradle.kts .github/workflows/ship-check.yml \
+            ':(glob)**/proguard-rules.pro' ':(glob)**/consumer-rules.pro')
+          echo "dewidebug ship-check release: changed=[$(echo $changed)]"
+          if [ -n "$changed" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.touched.outputs.yes == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.touched.outputs.yes == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: steps.touched.outputs.yes == 'true'
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build it with the debug key and throw it away
+        if: steps.touched.outputs.yes == 'true'
+        run: ./gradlew assembleRelease --no-daemon
+      - name: The callback the FFmpeg audio library looks up by name survived R8
+        if: steps.touched.outputs.yes == 'true'
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          ls -l "$apk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages --defined-only "$apk" > dex.txt
+          grep 'FfmpegAudioDecoder java.nio.ByteBuffer growOutputBuffer(androidx.media3.decoder.SimpleDecoderOutputBuffer,int)' dex.txt
+
+  images:
+    name: Image builds and starts (${{ matrix.image }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: aerarium
+            context: aerarium
+            inputs: aerarium/Dockerfile aerarium/.nvmrc aerarium/package.json aerarium/pnpm-workspace.yaml
+          - image: totum-cli-ai
+            context: server/totum-cli
+            target: ai
+            inputs: server/totum-cli/Dockerfile
+            smoke: java -version && node --version && claude --version && /opt/totum/bin/totum --help
+          - image: totum-cli-fetch
+            context: server/totum-cli
+            target: fetch
+            inputs: server/totum-cli/Dockerfile server/totum-cli/requirements.txt server/totum-cli/patches
+            smoke: java -version && ffmpeg -version && mpv --version && /opt/venv/bin/yt-dlp --version && /opt/totum/bin/totum --help
+          - image: totum-audio
+            context: server/totum-audio
+            inputs: server/totum-audio/Dockerfile
+            smoke: ffmpeg -version && python3 -c "compile(open('/app/server.py').read(), 'server.py', 'exec')"
+          - image: crashlog-server
+            context: tools/crashlog-server
+            inputs: tools/crashlog-server/Dockerfile tools/crashlog-server/requirements.txt
+            smoke: python -c "import app.main"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Does this pull request change what this image is built from?
+        id: touched
+        env:
+          IMAGE: ${{ matrix.image }}
+          INPUTS: ${{ matrix.inputs }}
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD -- $INPUTS .github/workflows/ship-check.yml)
+          echo "dewidebug ship-check $IMAGE: changed=[$(echo $changed)]"
+          if [ -n "$changed" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Build it, publish nothing
+        if: steps.touched.outputs.yes == 'true'
+        env:
+          CONTEXT: ${{ matrix.context }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$GITHUB_REPOSITORY/releases/latest")
+          version=${latest##*/v}
+          echo "dewidebug ship-check: the totum-cli images take the command-line tool of release $version"
+          docker buildx build --load --tag ship-check ${TARGET:+--target "$TARGET" --build-arg "TOTUM_VERSION=$version"} "$CONTEXT"
+      - name: Start what is inside it
+        if: steps.touched.outputs.yes == 'true' && matrix.smoke != ''
+        env:
+          SMOKE: ${{ matrix.smoke }}
+        run: docker run --rm --entrypoint sh ship-check -c "$SMOKE"
+      - name: Aerarium answers its health check
+        if: steps.touched.outputs.yes == 'true' && matrix.image == 'aerarium'
+        run: |
+          docker run --detach --name aerarium --publish 8080:8080 --env OWNER_EMAIL=owner@example.com ship-check
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then exit 0; fi
+            sleep 2
+          done
+          docker logs aerarium
+          exit 1

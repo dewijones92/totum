@@ -2,7 +2,7 @@
 title: Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
 kind: adr
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 248. Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs
@@ -39,7 +39,7 @@ with main, because with builds of about 18 minutes every merge would restart eve
 
 **A required check always reports**, or a PR waits for it for ever:
 
-- No workflow filters pull requests by path. A first job in `ci.yml` and in `aerarium.yml` asks `tools/ci/changed-areas.sh`, the
+- No workflow with a required check filters pull requests by path. A first job in `ci.yml` and in `aerarium.yml` asks `tools/ci/changed-areas.sh`, the
   one place that says what counts as Aerarium, and the other jobs skip when the PR does not touch their app. A job skipped by
   `if:` counts as passing. A renamed file counts under both its paths, and any doubt runs everything.
 - That does not work for a job that calls a shared workflow (`uses:`): skipped, it reports under another name. Such a job has no
@@ -83,3 +83,19 @@ able to bypass the ruleset, because Claude acts as Dewi and could then bypass it
 - The ruleset no longer asks for every review thread to be resolved. The shared gate blocks on threads a person started.
 - Preflight check 17 still looks for secret names and files that are too big, because a later commit cannot take either out of a
   public history. It is the only check that knows `youtube_account.xml`, the emulator's sign-in. YAML and links wait for the PR.
+
+## Amendment, 24 Dec 2026: what only main used to build is built on the pull requests that change it
+
+The shrunk release APK and the Docker images were built only on main or on the Pi, so a break showed after the merge: Node 26
+would have stopped Aerarium's deploy, because its image no longer carries corepack, with every check on the PR green.
+
+- `ship-check.yml` runs on a PR that changes a Dockerfile or the pins it installs, the Gradle versions, the R8 rules, or
+  Aerarium's Node or pnpm version. Each job compares the PR with its base and builds only what is affected: the R8 release (and
+  that `FfmpegAudioDecoder.growOutputBuffer` is still in it), Aerarium's image (it must answer `/healthz`), the two `totum-cli`
+  images, `totum-audio` and the crash sink (each must start what it holds).
+- It has no secrets, uploads nothing and signs with the debug key only. amd64 alone: the arm64 images differ in their packages,
+  not their recipe.
+- It is **not** a required check, so it may filter by path. Renovate still waits for it before it merges its own PRs.
+- It is its own workflow, not a job in `ci.yml`, because everything there gates promotion to Latest (ADR 202) and this never runs
+  on main.
+- The `totum-cli` images take the command-line tool of the current Latest release, as the Pi does, not the one in the PR.
