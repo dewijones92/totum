@@ -191,15 +191,16 @@ internal fun KeptText(line: KeptLine, style: TextStyle = MaterialTheme.typograph
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        modifier = Modifier.testTag(line.place.tag()),
+        modifier = Modifier.testTag(line.place.tag),
     )
 }
 
-private fun CopyPlace?.tag(): String = when (this) {
-    CopyPlace.PHONE -> PHONE_COPY_TAG
-    CopyPlace.PI -> PI_COPY_TAG
-    null -> NO_COPY_TAG
-}
+private val CopyPlace?.tag: String
+    get() = when (this) {
+        CopyPlace.PHONE -> PHONE_COPY_TAG
+        CopyPlace.PI -> PI_COPY_TAG
+        null -> NO_COPY_TAG
+    }
 
 const val PHONE_COPY_TAG = "copy-phone"
 const val PI_COPY_TAG = "copy-pi"
