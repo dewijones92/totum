@@ -235,10 +235,14 @@ jobs:
           for shot in evidence/*.png; do
             if [ "$over" -le 0 ]; then break; fi
             name=$(basename "$shot" .png)
-            case "$CLAIMS" in *"- $name (screenshot)"*) continue ;; esac
-            rm "$shot"
-            over=$(( over - 1 ))
-            echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
+            case "$CLAIMS" in
+              *"- $name (screenshot)"*) ;;
+              *)
+                rm "$shot"
+                over=$(( over - 1 ))
+                echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
+                ;;
+            esac
           done
 
       - name: Keep them as evidence for the pull request
