@@ -793,7 +793,7 @@ class TreatTest {
         val h = harness()
         h.playAnswer = lost
         h.armAnswer = lost
-        repeat(5) { h.looks += failedToStart(TargetTrouble(TroubleKind.COULD_NOT_PLAY), linked = true) }
+        repeat(5) { h.looks += failedToStart(TargetTrouble(TroubleKind.COULD_NOT_PLAY, "film"), linked = true) }
         val store = savedStore()
         treat(h, store).tap("a test")
         runCurrent()
@@ -809,14 +809,17 @@ class TreatTest {
 
     @Test
     fun `a treat somebody paused on the TV keeps its timer`() = runTest {
-        val h = harness()
-        h.playAnswer = lost
-        repeat(4) { h.looks += failedToStart(trouble = null, linked = true) }
-        treat(h).tap("a test")
-        runCurrent()
-        ticks(11_000)
+        val skippedOne = TargetTrouble(TroubleKind.COULD_NOT_PLAY, "skipped-before-it")
+        listOf(null, skippedOne).forEach { trouble ->
+            val h = harness()
+            h.playAnswer = lost
+            repeat(4) { h.looks += failedToStart(trouble, linked = true) }
+            treat(h).tap("a test")
+            runCurrent()
+            ticks(11_000)
 
-        assertTrue(h.armed.isEmpty() && h.stopped.isEmpty())
+            assertTrue("$trouble", h.armed.isEmpty() && h.stopped.isEmpty())
+        }
     }
 
     private val unsure = TreatRunning(

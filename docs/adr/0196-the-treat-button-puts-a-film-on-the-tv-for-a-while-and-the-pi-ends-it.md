@@ -103,7 +103,8 @@ was no safer: it cancelled the timer first and stopped second, so a stop lost ha
   start used to forget the first. The first now gets its timer, or is stopped if Stop was asked; if neither can be done the new
   start is not sent and the first is still looked for. Stopping the second before it is sent stops the first.
 - **A treat that never started takes its timer with it** (found in review). The Pi keeps the timer through a failed start, so the phone
-  takes it off once it finds the treat not playing *and* the Pi saying why. A treat somebody paused has no such problem and keeps it.
+  takes it off once it finds the treat not playing *and* the Pi saying why. A treat somebody paused keeps it, also when an earlier item
+  of it was skipped: a problem counts only if it is about the item the TV stands at.
 - **The looking is on the progress strip**, as every wait is: the treat's own row with "🔎 Checking whether it is playing" and **Stop**. When the treat
   is found the same row counts down its minutes, so there is never a second one. Stop looks once more, stops the TV if it is the treat that is
   playing, and then gives up; if the home server does not answer that one look, nothing is sent, because the TV may be playing

@@ -59,8 +59,10 @@ object TreatRules {
 
     fun failedHoldingTimer(state: TargetState, record: TreatRunning): Boolean {
         if (state.playing || state.starting) return false
-        val trouble = state.trouble?.kind ?: return false
-        val failed = !state.linked || trouble == TroubleKind.COULD_NOT_PLAY
+        val trouble = state.trouble ?: return false
+        val current = state.current?.item?.itemId
+        val aboutThisOne = current == null || current == trouble.itemId
+        val failed = !state.linked || (trouble.kind == TroubleKind.COULD_NOT_PLAY && aboutThisOne)
         return failed && state.entries.any { it.item.itemId in record.itemIds } &&
             record.ask?.let { timerLeftMs(state, it) } != null
     }
