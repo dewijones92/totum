@@ -471,6 +471,7 @@ class NearbyDeviceControllerTest {
 
         controller.connect(multi)
         assertNotNull(controller.protocolChoiceState.value)
+        assertEquals("the device still connecting is given up as the chooser opens", 1, playback.nearbyAbandons.size)
 
         controller.dismissProtocolChoice()
         assertNull(controller.protocolChoiceState.value)
