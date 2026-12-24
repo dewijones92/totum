@@ -44,6 +44,7 @@ internal class AndroidBuildMemory(private val context: Context) : BuildMemory {
         return PhoneMemory(info.availMem, info.threshold)
     }
 
+    @Suppress("ExplicitGarbageCollectionCall")
     override fun clearRubbish() = Runtime.getRuntime().gc()
 
     override fun processorNanos(): Long = Debug.threadCpuTimeNanos()
