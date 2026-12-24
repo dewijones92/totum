@@ -106,6 +106,17 @@ class AnUnplayableVideoSaysWhyTest {
     }
 
     @Test
+    fun `a film that plays without sound is told, and Listen is not offered for it`() = runTest {
+        val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
+
+        val taps = failing(queue(), silent, hasSound = false)
+
+        assertEquals("21 Jump Street", taps.single().title)
+        assertEquals(silent, taps.single().problem)
+        assertNull(taps.single().listen)
+    }
+
+    @Test
     fun `any other failure with no recovery is told with its error name, and offers nothing`() = runTest {
         val other = PlaybackProblem.Failed("ERROR_CODE_IO_FILE_NOT_FOUND")
 
