@@ -413,6 +413,26 @@ class MusicDiscoverTest {
     }
 
     @Test
+    fun `a Discover has no dial, and asking to re-tune it changes nothing and says why`() = runTest {
+        val rig = Rig(this, catalogue(*wide))
+        rig.radio.startDiscover(DiscoverSeed("Seed", artistId = "S", artistName = "Artist S"))
+        advanceUntilIdle()
+        val before = rig.queue.state.value.entries.map { it.item.item.id }
+        val ended = mutableListOf<OperationEnd>()
+        val watcher = launchEnded(rig, ended)
+
+        val changed = rig.radio.retune(null)
+        advanceUntilIdle()
+
+        assertEquals(null, rig.radio.tuning.value)
+        assertFalse(changed)
+        assertEquals(before, rig.queue.state.value.entries.map { it.item.item.id })
+        assertTrue("ended as $ended", ended.single() is OperationEnd.NothingBecause)
+        watcher.cancel()
+        rig.work.cancel()
+    }
+
+    @Test
     fun `one dropped request is retried and the Discover then starts`() = runTest {
         val rig = Rig(this, catalogue(*wide))
         rig.catalogue.failNextArtistRequests = 1

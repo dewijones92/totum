@@ -7,4 +7,6 @@ import com.dewijones92.totum.domain.PlayableItem
 
 fun interface QueueDestination {
     fun take(items: List<PlayableItem>, mode: QueueMode, group: QueueGroup?, startAt: MediaItemId?): Boolean
+
+    fun elsewhere(): String? = null
 }

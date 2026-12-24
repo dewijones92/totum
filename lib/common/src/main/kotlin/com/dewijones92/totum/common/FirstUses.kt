@@ -15,6 +15,8 @@ public object FirstUses {
         LONG_ONES_CHANNELS_FRESHENED("Long ones refreshed its channels"),
         DECODE_LIMITS_PURGED("old decode limits dropped once"),
         SCREEN_PAGE_COMMAND("a play control or queue row pressed on the PC screen page"),
+        RADIO_VARIETY("a radio picked with the variety dial above Familiar"),
+        RADIO_RETUNED("a playing radio re-tuned from the queue"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

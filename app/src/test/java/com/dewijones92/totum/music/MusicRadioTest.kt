@@ -2,6 +2,7 @@ package com.dewijones92.totum.music
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -57,7 +58,7 @@ class MusicRadioTest {
             ),
             scope = work,
         )
-        val radio = MusicRadio(catalogue, queue, work)
+        val radio = MusicRadio(catalogue, queue, work, variety = { RadioVariety.FAMILIAR })
 
         fun radioIds(): List<String> =
             queue.state.value.entries.filter { it.group?.id == radio.activeGroupId }.map { it.item.item.id.value }
@@ -178,11 +179,11 @@ class MusicRadioTest {
         )
         val work = CoroutineScope(coroutineContext + kotlinx.coroutines.SupervisorJob())
         val queue = Rig(this, catalogue).queue
-        val first = MusicRadio(catalogue, queue, work, file = file)
+        val first = MusicRadio(catalogue, queue, work, file = file, variety = { RadioVariety.FAMILIAR })
         first.start(RadioSeed.forSong("seed"), "Feeling Good")
         advanceUntilIdle()
 
-        val again = MusicRadio(catalogue, queue, work, file = file)
+        val again = MusicRadio(catalogue, queue, work, file = file, variety = { RadioVariety.FAMILIAR })
         advanceUntilIdle()
 
         assertEquals("radio:RDAMVMseed", again.activeGroupId)
@@ -220,7 +221,7 @@ class MusicRadioTest {
             ),
         )
         val rig = Rig(this, FakeYouTubeMusicCatalogue())
-        val radio = MusicRadio(catalogue, rig.queue, rig.work)
+        val radio = MusicRadio(catalogue, rig.queue, rig.work, variety = { RadioVariety.FAMILIAR })
 
         val started = radio.startMix(listOf("x" to "Ex", "y" to "Why", "z" to "Zed"))
         advanceUntilIdle()
@@ -300,7 +301,7 @@ class MusicRadioTest {
             ),
         )
         val rig = Rig(this, FakeYouTubeMusicCatalogue())
-        val radio = MusicRadio(catalogue, rig.queue, rig.work)
+        val radio = MusicRadio(catalogue, rig.queue, rig.work, variety = { RadioVariety.FAMILIAR })
 
         radio.startMix(listOf("x" to "Ex", "y" to "Why"))
         advanceUntilIdle()
@@ -314,7 +315,7 @@ class MusicRadioTest {
     @Test
     fun `a mix where no seed gives a radio queues nothing`() = runTest {
         val rig = Rig(this, FakeYouTubeMusicCatalogue())
-        val radio = MusicRadio(perSeed(emptyMap()), rig.queue, rig.work)
+        val radio = MusicRadio(perSeed(emptyMap()), rig.queue, rig.work, variety = { RadioVariety.FAMILIAR })
 
         assertEquals(false, radio.startMix(listOf("x" to "Ex", "y" to "Why")))
         assertTrue(rig.queue.state.value.entries.isEmpty())

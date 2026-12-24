@@ -288,6 +288,7 @@ import com.dewijones92.totum.mobiledata.reachedLimit
 import com.dewijones92.totum.moments.withMoments
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
+import com.dewijones92.totum.music.HeardSongs
 import com.dewijones92.totum.music.KeptArtistSongs
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.music.MusicRadio
@@ -2486,6 +2487,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             discoverEngine(),
             operations,
             placementChooser,
+            variety = { appPreferences.settings.value.radioVariety },
+            heard = { HeardSongs { statsLog.all() }.read() },
         )
     }
 
