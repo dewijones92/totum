@@ -25,10 +25,11 @@ PORT = int(os.environ.get("PORT", "8099"))
 # Long enough to survive a pause or a walk between rooms; short enough that an abandoned tap
 # costs a couple of minutes of one ffmpeg rather than the uptime of the Pi.
 IDLE_SECONDS = int(os.environ.get("IDLE_SECONDS", "180"))
-# The audio last listened to, once ffmpeg has finished it, costs only its room in the tmpfs. It is
-# kept this long so that going on late in an episode does not wait for the whole of it again.
+# The audio last listened to, once ffmpeg has finished it, costs only its room in the tmpfs. That is
+# the Pi's memory, which is short, so it is kept for a pause and not for an evening: long enough that
+# going on late in an episode after a break does not wait for the whole of it again.
 # Only that one: anything else goes after IDLE_SECONDS, so a new stream has the room it always had.
-KEEP_SECONDS = int(os.environ.get("KEEP_SECONDS", "7200"))
+KEEP_SECONDS = int(os.environ.get("KEEP_SECONDS", "1800"))
 # The first segment took ~25s cold in testing, so a play that arrives before the warm-up waits
 # rather than 404s. Beyond this something is genuinely wrong and saying so beats hanging.
 FIRST_SEGMENT_TIMEOUT = int(os.environ.get("FIRST_SEGMENT_TIMEOUT", "60"))
