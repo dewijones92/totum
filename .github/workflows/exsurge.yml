@@ -35,15 +35,20 @@ concurrency:
 jobs:
   unit:
     name: Exsurge unit tests + coverage
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -63,15 +68,20 @@ jobs:
 
   instrumented:
     name: Exsurge instrumented tests (emulator)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Set up the Python 3.12 that Chaquopy builds with
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
