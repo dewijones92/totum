@@ -6,6 +6,7 @@ import com.dewijones92.totum.cli.serve.queryAll
 import com.dewijones92.totum.cli.serve.reply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.ask.AskJson
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetPlaysAnswer
 import com.dewijones92.totum.data.targets.TargetQueueRequest
@@ -25,6 +26,7 @@ internal class TargetRoutes(
     private val acceptHanded: suspend (TargetQueueRequest) -> Unit = {},
 ) : Routes {
     private val reads = TargetReadTally()
+    private val writes = TargetReadTally("POST /targets/queue and /targets/control")
 
     override fun handles(path: String): Boolean = path in PATHS
 
@@ -65,7 +67,8 @@ internal class TargetRoutes(
         val have = TargetRevisions.decodeHave(asked)
         val held = decks.all()
         val answered = TargetRevisions.answer(held, have)
-        val body = TargetsJson.encodeToString(TargetsAnswer.serializer(), TargetsAnswer(answered, browserAddress()))
+        val answer = TargetsAnswer(answered, browserAddress(), queueEdits = QueueEdit.VERSION)
+        val body = TargetsJson.encodeToString(TargetsAnswer.serializer(), answer)
         reads.note(asked.size, have.size, held, answered, body.length)
         exchange.reply(OK, body)
     }
@@ -100,12 +103,12 @@ internal class TargetRoutes(
         try {
             val answered = act(deck, body)
             decks.noteAnswered(answered)
-            exchange.reply(OK, TargetsJson.encodeToString(TargetState.serializer(), answered))
+            exchange.reply(OK, stateFor(exchange, answered))
         } catch (stale: StaleEdit) {
             exchange.reply(
                 CONFLICT,
                 """{"error":"⚠️ The queue changed since you looked; showing it again","state":""" +
-                    TargetsJson.encodeToString(TargetState.serializer(), stale.state) + "}",
+                    stateFor(exchange, stale.state) + "}",
             )
         } catch (refused: Refusal) {
             exchange.reply(
@@ -113,6 +116,16 @@ internal class TargetRoutes(
                 """{"error":${AskJson.encodeToString(String.serializer(), refused.message)}}"""
             )
         }
+    }
+
+    private fun stateFor(exchange: HttpExchange, state: TargetState): String {
+        val asked = exchange.queryAll("have")
+        val have = TargetRevisions.decodeHave(asked)
+        val held = listOf(state)
+        val answered = TargetRevisions.answer(held, have)
+        val body = TargetsJson.encodeToString(TargetState.serializer(), answered.single())
+        writes.note(asked.size, have.size, held, answered, body.length)
+        return body
     }
 
     private class Refusal(override val message: String) : RuntimeException(message)

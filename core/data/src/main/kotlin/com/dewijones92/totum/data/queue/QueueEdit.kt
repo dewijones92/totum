@@ -15,6 +15,8 @@ public sealed interface QueueEdit {
 
     public val needsTheSamePlaying: Boolean get() = false
 
+    public val startsAnItem: Boolean get() = false
+
     public fun applyTo(queue: QueueSnapshot, queueName: String): QueueSnapshot
 
     public fun starts(edited: QueueSnapshot): MediaItemId? = null
@@ -112,6 +114,8 @@ public sealed interface QueueEdit {
     public data class ShuffleAndPlayGroup(val groupId: String, val seed: Long) : QueueEdit {
         override val summary: String get() = "shuffle and play group $groupId (seed $seed)"
 
+        override val startsAnItem: Boolean get() = true
+
         override fun applyTo(queue: QueueSnapshot, queueName: String): QueueSnapshot =
             queue.shufflingToPlay(groupId, Random(seed))
 
@@ -170,6 +174,8 @@ public sealed interface QueueEdit {
         override val summary: String get() = "play $id instead"
 
         override val needsTheSamePlaying: Boolean get() = true
+
+        override val startsAnItem: Boolean get() = true
 
         override fun applyTo(queue: QueueSnapshot, queueName: String): QueueSnapshot {
             val playing = queue.current?.item?.item?.id?.takeIf { it.value != id } ?: return queue

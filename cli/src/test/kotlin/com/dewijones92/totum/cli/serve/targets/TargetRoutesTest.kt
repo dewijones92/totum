@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.TargetAction
@@ -283,5 +284,80 @@ class TargetRoutesTest {
 
         assertEquals(2, listed("?have=$held@sofa").entries.size)
         assertEquals(2, listed("?have=nonsense&have=x@bar").entries.size)
+    }
+
+    @Test
+    fun `a control that names the revision the phone holds is answered without the entries`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+
+        val (code, text) = call(
+            "POST",
+            "/targets/control?id=bar&have=$held@bar",
+            control(TargetControl(TargetAction.PAUSE)),
+        )
+
+        assertEquals(200, code)
+        val state = stateOf(text)
+        assertTrue(state.entriesUnchanged)
+        assertTrue(state.entries.isEmpty())
+        assertEquals(held, state.revision)
+        assertEquals(0, state.at)
+        assertFalse(state.playing)
+    }
+
+    @Test
+    fun `a control that changes the queue, or names an old revision, is answered in full`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b", "c")))
+        val held = listed().revision
+        val removing = control(TargetControl(TargetAction.EDIT, edit = QueueEdit.Remove(listOf("c"))))
+
+        val changed = stateOf(call("POST", "/targets/control?id=bar&have=$held@bar", removing).second)
+        val pause = control(TargetControl(TargetAction.PAUSE))
+        val stale = stateOf(call("POST", "/targets/control?id=bar&have=$held@bar", pause).second)
+
+        listOf(changed, stale).forEach { state ->
+            assertFalse(state.entriesUnchanged)
+            assertEquals(listOf("a", "b"), state.entries.map { it.item.itemId })
+        }
+    }
+
+    @Test
+    fun `a control from a phone that names no revision still gets every entry`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+
+        val state = stateOf(call("POST", "/targets/control?id=bar", control(TargetControl(TargetAction.PAUSE))).second)
+
+        assertEquals(2, state.entries.size)
+    }
+
+    @Test
+    fun `a queue request that changes nothing the phone holds is answered without the entries`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+
+        val state = stateOf(call("POST", "/targets/queue?id=bar&have=$held@bar", queue(listOf("a", "b"))).second)
+
+        assertTrue(state.entriesUnchanged)
+        assertEquals(held, state.revision)
+    }
+
+    @Test
+    fun `a refused edit does not send the entries the phone already holds`() {
+        call("POST", "/targets/queue?id=bar", queue(listOf("a", "b")))
+        val held = listed().revision
+        val stale = control(TargetControl(TargetAction.EDIT, edit = QueueEdit.PlayInstead("b"), playingId = "b"))
+
+        val (code, text) = call("POST", "/targets/control?id=bar&have=$held@bar", stale)
+
+        assertEquals(409, code)
+        assertFalse(text, text.contains("\"itemId\":\"a\""))
+    }
+
+    @Test
+    fun `the list says which queue edits this Pi understands`() {
+        val answer = TargetsJson.decodeFromString(TargetsAnswer.serializer(), call("GET", "/targets").second)
+
+        assertEquals(QueueEdit.VERSION, answer.queueEdits)
     }
 }
