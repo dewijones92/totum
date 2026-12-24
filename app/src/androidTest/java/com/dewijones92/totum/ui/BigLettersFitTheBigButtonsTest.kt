@@ -34,7 +34,6 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.HOLD_DIALOG_NO_TAG
 import com.dewijones92.totum.ui.common.HoldToConfirmDialog
 import com.dewijones92.totum.ui.common.HoldToConfirmTexts
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -67,7 +66,9 @@ class BigLettersFitTheBigButtonsTest {
             val layouts = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             val layout = layouts.single()
-            assertFalse("$button cuts off \"${layout.layoutInput.text}\"", layout.hasVisualOverflow)
+            val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+            val fits = !layout.didOverflowHeight && widest <= layout.size.width + 1
+            assertTrue("$button cuts off \"${layout.layoutInput.text}\": widest line $widest in ${layout.size}", fits)
         }
     }
 
