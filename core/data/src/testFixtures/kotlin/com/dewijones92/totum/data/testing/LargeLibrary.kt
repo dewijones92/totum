@@ -22,8 +22,11 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import java.io.ByteArrayInputStream
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
+import java.util.zip.GZIPInputStream
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
@@ -257,6 +260,16 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
     public companion object {
         public const val NOW: Long = 1_793_000_000_000L
         public const val INSTALL_ID: String = "123e4567-e89b-12d3-a456-426614174000"
+
+        public fun sha256(gzipped: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            GZIPInputStream(ByteArrayInputStream(gzipped)).use { text ->
+                val buffer = ByteArray(64 * 1024)
+                generateSequence { text.read(buffer).takeIf { it >= 0 } }.forEach { digest.update(buffer, 0, it) }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
         private const val STARRED = "\u2B50 Starred"
         private const val MINUTE_MS = 60_000L
         private const val HOUR_MS = 3_600_000L

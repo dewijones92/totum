@@ -55,8 +55,9 @@ class StateDumpMemoryTest {
         peak.running = false
         sampler.join()
 
-        val line = "state dump of a made-up library ${dump.counts}: ${dump.gzipped.size} bytes gzipped in ${tookMs}ms, " +
-            "java heap ${heapBefore / MB} MB before and ${peak.heap / MB} MB at most, " +
+        val line = "state dump of a made-up library ${dump.counts}: ${dump.gzipped.size} bytes gzipped, " +
+            "built in ${tookMs}ms, sha256 of the text ${LargeLibrary.sha256(dump.gzipped)}, java heap ${heapBefore / MB} MB before " +
+            "and ${peak.heap / MB} MB at most, " +
             "native heap ${nativeBefore / MB} MB before and ${peak.native / MB} MB at most"
         Log.i(Diag.LOGCAT_TAG, "dewidebug $line")
         keep("state-dump-memory", line)
