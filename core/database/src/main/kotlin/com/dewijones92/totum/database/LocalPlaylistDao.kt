@@ -14,7 +14,7 @@ public interface LocalPlaylistDao {
     @Query(
         "SELECT p.id AS id, p.name AS name, " +
             "(SELECT COUNT(*) FROM local_playlist_items i WHERE i.playlistId = p.id) AS itemCount " +
-            "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC",
+            "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC, p.rowid DESC",
     )
     public fun observePlaylists(): Flow<List<PlaylistCountRow>>
 
