@@ -25,20 +25,35 @@ public class BotBackOff(private val now: () -> Long = System::currentTimeMillis)
     }
 
     public fun refused(what: String) {
+        var previous: Long? = null
+        var at = 0L
         val minutes = synchronized(lock) {
-            val current = pausedUntil.value?.takeIf { it > now() }
+            at = now()
+            previous = pausedUntil.value
+            val current = previous?.takeIf { it > at }
             if (current != null) return@synchronized null
             val m = min(MAX_MINUTES, 2.0.pow(refusals).toLong())
             refusals = min(refusals + 1, MAX_DOUBLINGS)
-            pausedUntil.value = now() + m * MILLIS_PER_MINUTE
+            pausedUntil.value = at + m * MILLIS_PER_MINUTE
             m
-        } ?: run {
-            Vitals.add("polite.botRefusals")
-            Diag.log("polite", "YouTube bot check on $what during a back-off already running; not escalated")
-            return
         }
         Vitals.add("polite.botRefusals")
-        Diag.warn("polite", "YouTube bot check on $what; anonymous YouTube backs off ${minutes}min")
+        val ended = previous?.let { Breadcrumbs.formatTime(it) }
+        val seen = Breadcrumbs.formatTime(at)
+        if (minutes == null) {
+            Diag.log(
+                "polite",
+                "YouTube bot check on $what during a back-off already running; not escalated, its end unchanged; " +
+                    "renewed before expiry: same problem (the back-off ends at $ended, after now $seen)",
+            )
+            return
+        }
+        val renewal = if (ended == null) {
+            "a new problem: no back-off before it"
+        } else {
+            "renewed after expiry: new problem (the last back-off ended at $ended, at or before now $seen)"
+        }
+        Diag.warn("polite", "YouTube bot check on $what; anonymous YouTube backs off ${minutes}min; $renewal")
     }
 
     public fun served(what: String) {

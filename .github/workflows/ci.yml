@@ -56,8 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install ffmpeg + yt-dlp
+        timeout-minutes: 6
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          tools/ci/apt-install.sh ffmpeg
           python3 -m pip install "yt-dlp==2026.6.9"
       - name: Verify SponsorBlock segments are cut from downloads
         run: python3 tools/sponsorblock-verify/verify_sponsorblock_cut.py
@@ -266,7 +267,8 @@ jobs:
         run: sh server/totum-cli/patches/apply.sh python3
 
       - name: Install ffmpeg for the Pi's sound-processing tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        timeout-minutes: 5
+        run: tools/ci/apt-install.sh ffmpeg
 
       - name: Preflight (workflow + CI lists)
         run: python3 tools/ci/preflight.py
