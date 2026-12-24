@@ -19,6 +19,8 @@ interface BackupLocationStore {
     fun isOurs(location: BackupLocation): Boolean
 
     fun makeOurs(location: BackupLocation)
+
+    fun makeNotOurs(location: BackupLocation)
 }
 
 class InMemoryBackupLocationStore(override var current: BackupLocation? = null) : BackupLocationStore {
@@ -33,6 +35,10 @@ class InMemoryBackupLocationStore(override var current: BackupLocation? = null) 
 
     override fun makeOurs(location: BackupLocation) {
         ours += location.uri
+    }
+
+    override fun makeNotOurs(location: BackupLocation) {
+        ours -= location.uri
     }
 }
 
@@ -57,6 +63,11 @@ class SharedPrefsBackupLocationStore(context: Context) : BackupLocationStore {
     override fun makeOurs(location: BackupLocation) {
         if (isOurs(location)) return
         val now = ours + location.uri
+        prefs.edit { putStringSet(KEY_OURS, now) }
+    }
+
+    override fun makeNotOurs(location: BackupLocation) {
+        val now = ours - location.uri
         prefs.edit { putStringSet(KEY_OURS, now) }
     }
 

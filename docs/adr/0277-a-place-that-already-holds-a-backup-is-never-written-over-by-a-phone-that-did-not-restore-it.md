@@ -46,6 +46,10 @@ restored from or written to. Before the first write to any other place, `DriveBa
 - **One file** that holds something has no room for a second. It is refused, the backup is off, and the person is asked for a folder or a
   new file. After a failed restore it is refused without another read, since a file that will not open cannot be shown to be empty.
 
+Two cases the review found. **Start fresh** always keeps what is there, also in a folder this phone used before: the place stops being its
+own first, because the dialog promises it. **Restoring the latest copy from Settings** makes the place this phone's own, as a restore at launch
+does. Restoring an older or kept copy does not, since the latest one there has not been brought in.
+
 So Settings, the launch prompt and the automatic backup are all covered by the same few lines, and there is still one backup path.
 
 ## Consequences

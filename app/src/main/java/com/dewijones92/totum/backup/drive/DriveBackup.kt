@@ -199,12 +199,18 @@ class DriveBackup(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    suspend fun restore(copy: BackupCopy, from: BackupFolder): RestoreResult =
+    suspend fun restore(
+        copy: BackupCopy,
+        from: BackupFolder,
+        location: BackupLocation? = locations.current,
+    ): RestoreResult =
         when (val read = read(copy, from)) {
             is CopyRead.Bad -> RestoreResult.Failed(read.why)
             is CopyRead.Good -> try {
                 val summary = service.restore(read.backup.copy(queue = emptyList()))
-                Diag.log(TAG, "restored ${copy.name} from ${from.logged}: $summary")
+                val latest = copy.name == LATEST
+                if (latest) location?.let(locations::makeOurs)
+                Diag.log(TAG, "restored ${copy.name} from ${from.logged}, so it is ours: $latest: $summary")
                 RestoreResult.Restored(summary)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -226,7 +232,7 @@ class DriveBackup(
             Diag.log(TAG, "restore at launch: ${drive.logged} was read and holds no backup")
             return FirstRestore.NothingThere
         }
-        return restore(newest.first, drive).also {
+        return restore(newest.first, drive, location).also {
             if (it is RestoreResult.Restored) {
                 locations.makeOurs(location)
                 chose(location)
@@ -236,11 +242,16 @@ class DriveBackup(
         }
     }
 
-    fun chose(location: BackupLocation) {
+    fun chose(location: BackupLocation, startingFresh: Boolean = false) {
+        if (startingFresh) locations.makeNotOurs(location)
         locations.set(location)
         mutablePlace.value = location.place
         mutableStatus.value = DriveBackupStatus.Waiting
-        Diag.log(TAG, "backups now go to a $location, only on this phone: ${location.place.onlyOnThisPhone}")
+        Diag.log(
+            TAG,
+            "backups now go to a $location, only on this phone: ${location.place.onlyOnThisPhone}, " +
+                "starting fresh: $startingFresh",
+        )
     }
 
     fun turnOff() {

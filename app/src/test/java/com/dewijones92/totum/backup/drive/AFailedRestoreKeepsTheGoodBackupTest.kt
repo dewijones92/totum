@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.subscription.fake.InMemorySubscriptionStore
+import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.fake.InMemoryPlaybackProgressStore
 import kotlinx.coroutines.CompletableDeferred
@@ -203,6 +204,51 @@ class AFailedRestoreKeepsTheGoodBackupTest {
     }
 
     @Test
+    fun `starting fresh keeps what is there even in a folder this phone used before`() = runTest {
+        drive.chose(folderPlace)
+        assertTrue(drive.backUpNow("a change"))
+        drive.turnOff()
+        put(folder, DriveBackup.LATEST, "cut off")
+        prompt.restore(folderPlace) as LaunchStep.RestoreFailed
+
+        assertEquals(LaunchStep.Finished, prompt.startFresh(folderPlace))
+
+        assertEquals("cut off", folder.text("totum-backup-kept-2026-12-24-latest.json"))
+    }
+
+    @Test
+    fun `a file restored from Settings is this phone's own from then on`() = runTest {
+        put(file, DriveBackup.LATEST, goodText())
+        file.readFails = IOException("no network")
+        drive.chose(filePlace)
+        assertFalse(drive.backUpNow("location chosen in Settings"))
+        file.readFails = null
+
+        val (copy, from) = drive.copies().usable.single()
+        assertTrue(drive.restore(copy, from) is RestoreResult.Restored)
+
+        assertTrue(drive.backUpNow("a change after the restore"))
+    }
+
+    @Test
+    fun `a folder whose latest was restored from Settings needs no kept copies, an older day's does`() = runTest {
+        val good = goodText()
+        listOf(DriveBackup.LATEST to 0, "totum-backup-2026-12-23.json" to 2).forEach { (restored, kept) ->
+            val shared = Drive(temp.newFolder(), single = false)
+            put(shared, DriveBackup.LATEST, good, modifiedAtMs = 2_000)
+            put(shared, "totum-backup-2026-12-23.json", good)
+            val phoneInUse = DriveBackup(service, InMemoryBackupLocationStore(), { shared }, phone, today = { day })
+            phoneInUse.chose(folderPlace)
+
+            val (copy, from) = phoneInUse.copies().usable.single { it.first.name == restored }
+            assertTrue(phoneInUse.restore(copy, from) is RestoreResult.Restored)
+            assertTrue(phoneInUse.backUpNow("a change after the restore"))
+
+            assertEquals(restored, kept, shared.names().count { it.startsWith("totum-backup-kept-") })
+        }
+    }
+
+    @Test
     fun `a kept backup is offered in Settings, after the current ones`() = runTest {
         put(folder, DriveBackup.LATEST, goodText(), modifiedAtMs = 9_000_000_000_000)
         prompt.startFresh(folderPlace)
@@ -262,8 +308,9 @@ class AFailedRestoreKeepsTheGoodBackupTest {
         put(file, DriveBackup.LATEST, good)
 
         drive.chose(filePlace)
-        assertFalse(drive.backUpNow("location chosen in Settings"))
+        val end = drive.backUpEnd("location chosen in Settings")
 
+        assertEquals(OperationEnd.Failed("a folder on Google Drive already holds a backup"), end)
         assertTrue(drive.status.value is DriveBackupStatus.Refused)
         nothingChanged(file, good)
     }

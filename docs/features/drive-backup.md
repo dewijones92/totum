@@ -74,7 +74,9 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   failed" with the reason. The strip and Settings' own Back up now give the reason too; they used to repeat why it was started.
 - **A backup already there is kept (2026-12-24, ADR 277):** before this phone's first write to a folder it never restored from or
   wrote to, the latest and daily copies there become `totum-backup-kept-….json`, which the seven-day tidy leaves alone and Restore…
-  lists last. One file that already holds a backup is refused ("⛔ Not used: …") and another place is asked for.
+  lists last. One file that already holds a backup is refused ("⛔ Not used: …") and another place is asked for; the operation's reason
+  says "… already holds a backup". 🌱 Start fresh keeps what is there even in a folder this phone used before, and restoring the latest
+  copy from Settings makes the place this phone's own.
 - **The real place (2026-12-24):** the row names where the backup is from the picked address's provider: Google Drive, this
   phone, a memory card or USB drive, or another app. On this phone it adds "⚠️ This backup is only on this phone" and offers
   "Use one Drive file". Before, every folder was called a Drive folder.

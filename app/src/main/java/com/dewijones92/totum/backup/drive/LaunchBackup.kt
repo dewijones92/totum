@@ -39,8 +39,8 @@ class LaunchBackup(
         }
     }
 
-    suspend fun backUp(location: BackupLocation, why: String): LaunchStep {
-        drive.chose(location)
+    suspend fun backUp(location: BackupLocation, why: String, startingFresh: Boolean = false): LaunchStep {
+        drive.chose(location, startingFresh)
         operations.tracking(DRIVE_BACKUP_KEY, OperationKind.TASK, backingUp) {
             drive.backUpEnd(why)
         }
@@ -53,7 +53,7 @@ class LaunchBackup(
 
     suspend fun startFresh(location: BackupLocation): LaunchStep =
         if (location.isFolder) {
-            backUp(location, "started fresh after a failed restore")
+            backUp(location, "started fresh after a failed restore", startingFresh = true)
         } else {
             LaunchStep.NeedsAnotherPlace(location.place.words)
         }
@@ -63,7 +63,13 @@ suspend fun DriveBackup.backUpEnd(why: String): OperationEnd =
     if (backUpNow(why)) {
         OperationEnd.Done(1)
     } else {
-        OperationEnd.Failed((status.value as? DriveBackupStatus.Failed)?.reason ?: why)
+        OperationEnd.Failed(
+            when (val now = status.value) {
+                is DriveBackupStatus.Failed -> now.reason
+                is DriveBackupStatus.Refused -> "${now.where} already holds a backup"
+                else -> why
+            },
+        )
     }
 
 const val DRIVE_BACKUP_KEY = "drive-backup"
