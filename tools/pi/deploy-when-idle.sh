@@ -1,6 +1,7 @@
 #!/bin/sh
 set -u
 set -f
+{
 
 # Run by hand, on the Pi, when a release is ready (ADR 235). It waits until the Pi is quiet, then runs the
 # documented deploy. It never runs on a timer or from cron: it prints every decision and stops at the limit.
@@ -38,15 +39,37 @@ set -f
 # (.git/totum-update-health-down, TOTUM_HEALTH_DOWN_STATE) unless one is there, so the updater's grace starts at the
 # failed deploy rather than at its next run; one that is there keeps its time and loses any "answered" mark.
 #
+# Going back (ADR 267). Before the build it remembers what is running and healthy: the release /health reports, its
+# image (docker tag <image id> totum-fetch:previous, one tag that moves, so docker image prune keeps it) and the
+# compose file that release came up with (totum-update-good-compose when it is that release's, else the clone's before
+# the pull), all in .git/totum-update-previous. If it cannot, it builds and replaces nothing (exit 20). Just before
+# docker compose up -d it writes .git/totum-update-pending. When up fails, or the release is not healthy in time, it
+# notes the release in .git/totum-update-bad-release and starts the remembered image with the remembered compose file
+# (up -d --no-build --force-recreate: no build, no network), waits for its /health the same way, and exits 18 or 19.
+# With nothing remembered it exits 8 or 11 as before. It does not go back while a target plays through the new release:
+# it exits 11 and the next run looks again. --finish (the updater's, whenever a pending record is there) takes up
+# a run that was killed: it waits for the pending release unless going back had begun, then goes back.
+#
+# TOTUM_SERVER_DOWN=1 (the updater's, once /health has been down for its grace, or by hand) lets a release be deployed
+# although /targets cannot be read, but only when the server is really down: /targets gave no HTTP answer, and docker
+# says the container is absent or not running, or its own health check says "unhealthy" or "starting" and its logs
+# show nothing served. Anything else, such as an HTTP error or a container docker calls healthy, is still exit 7.
+#
+#   TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" TOTUM_SERVER_DOWN=1 tools/pi/deploy-when-idle.sh 0.1.912
+#
+# The whole script is one { ... } group, so the shell has read all of it before the pull can replace this file.
+#
 # Exit 0 deployed and answering on the release (or --check: quiet), 1 a step failed or (--check) busy, 2 a bad
 # argument or a numeric setting (TOTUM_QUIET_MINUTES, TOTUM_POLL_SECONDS, TOTUM_MAX_WAIT_MINUTES,
 # TOTUM_HEALTHY_MINUTES, TOTUM_HEALTHY_POLL_SECONDS) that is not a whole number, 3 still busy at the limit, or busy
 # again after the pull or the build (nothing replaced), 4 the clone is not on main, has changes or is ahead of
 # origin/main, 5 the Pi is no longer older, 6 the Pi's release could not be read before the pull, 7 the targets or
 # the container's logs could not be read, 8 docker compose build or up failed, 9 git could not fetch or pull, 11
-# deployed but not healthy (rebuilt, but /health did not report the release in time), 16 updates are held (the
+# deployed but not healthy (rebuilt, but /health did not report the release in time) and not gone back from (nothing
+# remembered, or a target is playing through it), 16 updates are held (the
 # timer's route only; nothing replaced), 17 whether they are held could not be read (the timer's route only; nothing
-# replaced), 75 another deploy holds the lock. A bad TOTUM_SYSTEMD_TIMEOUT_SECONDS or TOTUM_KILL_AFTER_SECONDS is 2.
+# replaced), 18 the release was not healthy, so it went back and the previous one answers again, 19 it went back and that
+# failed too, 20 what is running could not be remembered (nothing replaced), 75 another deploy holds the lock. A bad TOTUM_SYSTEMD_TIMEOUT_SECONDS or TOTUM_KILL_AFTER_SECONDS is 2.
 
 tag=deploy-when-idle
 here=$(cd "$(dirname "$0")" && pwd)
@@ -66,7 +89,15 @@ served_pattern=${TOTUM_SERVED_PATTERN:-'^\[(home\] serving |jellyfin\] stream |c
 not_served_pattern=${TOTUM_NOT_SERVED_PATTERN:-'^\[cast-target\] configured [0-9]+ cast target'}
 lock_file=${TOTUM_DEPLOY_LOCK:-$(clone_git_dir)/totum-deploy.lock}
 down_file=$(health_down_file)
+good_file=$(update_record good-compose)
+previous_file=$(update_record previous)
+pending_file=$(update_record pending)
+bad_file=$(update_record bad-release)
+note_file=${TOTUM_WENT_BACK_NOTE:-/var/lib/totum-fetch/home/.totum/pi-went-back.txt}
+image_name=${TOTUM_IMAGE:-totum-fetch}
+compose_file=$dir/docker-compose.yml
 only_if_pi_older=${TOTUM_ONLY_IF_PI_OLDER:-0}
+server_down_allowed=${TOTUM_SERVER_DOWN:-0}
 curl_cmd=${TOTUM_CURL:-curl}
 docker_cmd=${TOTUM_DOCKER:-docker}
 git_cmd=${TOTUM_GIT:-git}
@@ -95,32 +126,87 @@ need_whole_number TOTUM_SYSTEMD_TIMEOUT_SECONDS "$systemd_timeout" 1
 need_whole_number TOTUM_KILL_AFTER_SECONDS "$kill_after" 1
 
 check_only=0
+finish_only=0
 version=
 for arg in "$@"; do
     case "$arg" in
         --check) check_only=1 ;;
+        --finish) finish_only=1 ;;
         -*) say "unknown option $arg"; exit 2 ;;
         *) version=$arg ;;
     esac
 done
 
-if [ "$check_only" = 0 ] && ! is_release "$version"; then
+if [ "$check_only$finish_only" = 00 ] && ! is_release "$version"; then
     say "give the release to deploy as three numbers, for example: deploy-when-idle.sh 0.1.912 (or --check); got '$(one_line "$version" 40)'"
     exit 2
 fi
 
+server_down() {
+    container_runs=0
+    case $1 in
+        7 | 28 | 52 | 56) ;;
+        *)
+            down_said="something answers there (curl exit $1), so the server is not down"
+            return 1
+            ;;
+    esac
+    found=$($docker_cmd ps -a --filter "name=^$container\$" --format '{{.Names}}' 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        down_said="docker could not say whether $container is there ($(one_line "$found" 120))"
+        return 1
+    fi
+    if [ -z "$found" ]; then
+        down_said="there is no container $container"
+        return 0
+    fi
+    state=$($docker_cmd inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container" 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        down_said="docker could not say what state $container is in ($(one_line "$state" 120))"
+        return 1
+    fi
+    down_said="docker says $container is '$(one_line "$state" 60)' (state, health check)"
+    case $state in
+        'running unhealthy' | 'running starting') container_runs=1 ;;
+        created\ * | exited\ * | dead\ * | restarting\ *) ;;
+        *) return 1 ;;
+    esac
+}
+
 busy_now=
 unreadable_now=
 not_served_now=0
+server_is_down=0
+seen_read=0
+pending_phase=
 quiet_reason() {
     busy_now=
     unreadable_now=
     not_served_now=0
+    server_is_down=0
+    down_said=
     answer=$($curl_cmd -fsS --max-time 10 "$targets_url" 2>&1 9>&-)
-    if [ $? -ne 0 ] || [ -z "$answer" ]; then
-        unreadable_now="cannot read $targets_url ($(one_line "$answer" 120)), so it is not known whether anything is playing"
+    targets_exit=$?
+    if [ "$targets_exit" -ne 0 ] && [ "$server_down_allowed" = 1 ] && server_down "$targets_exit"; then
+        server_is_down=1
+        if [ "$container_runs" = 0 ]; then
+            return
+        fi
+        names=
+    elif [ "$targets_exit" -ne 0 ] || [ -z "$answer" ]; then
+        unreadable_now="cannot read $targets_url ($(one_line "$answer" 120))${down_said:+; $down_said}, so it is not known whether anything is playing"
+        return
+    else
+        target_names || return
+    fi
+    if [ -n "$names" ]; then
+        busy_now="playing or starting on: $names"
         return
     fi
+    served_check
+}
+
+target_names() {
     names=$(printf '%s' "$answer" | $python_cmd -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -131,12 +217,11 @@ print(", ".join(str(t.get("target", {}).get("label") or t.get("target", {}).get(
 ' 2>/dev/null 9>&-)
     if [ $? -ne 0 ]; then
         unreadable_now="the answer from $targets_url was not readable JSON with a list of targets ($(one_line "$answer" 80)), so it is not known whether anything is playing"
-        return
+        return 1
     fi
-    if [ -n "$names" ]; then
-        busy_now="playing or starting on: $names"
-        return
-    fi
+}
+
+served_check() {
     logs=$($docker_cmd logs --since "${quiet_minutes}m" "$container" 2>&1 9>&-)
     if [ $? -ne 0 ]; then
         unreadable_now="cannot read the logs of $container ($(one_line "$logs" 160)), so it is not known whether anything was served"
@@ -194,6 +279,10 @@ clone_ready() {
 }
 
 pi_still_older() {
+    if [ "$server_is_down" = 1 ]; then
+        say "the server is down ($down_said), so there is no release to compare $version with; going on"
+        return
+    fi
     health=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-)
     if [ $? -ne 0 ]; then
         say "cannot read $health_url before the pull ($(one_line "$health" 160)), so it is not known whether $version is still newer than the Pi; nothing was deployed"
@@ -238,7 +327,263 @@ hold_check() {
     esac
 }
 
-say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older lock=$lock_file health-down=$down_file hold-timer=$timer (asked on the timer's route only)"
+uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
+healthy_limit=$((healthy_minutes * 60))
+clock_tick() {
+    if [ "$clock_source" = wall ]; then
+        clock_read=$(date +%s)
+    elif read_uptime "$uptime_file"; then
+        clock_read=$uptime_seconds
+    else
+        clock_read=$((healthy_started + healthy_limit))
+        say "$uptime_file could not be read during the wait, and the wall clock cannot stand in for it, so the time left is not known; counting the wait as over"
+    fi
+}
+
+wait_healthy() {
+    if read_uptime "$uptime_file"; then
+        clock_source=uptime
+        healthy_started=$uptime_seconds
+        clock_said="seconds since boot from $uptime_file"
+    else
+        clock_source=wall
+        healthy_started=$(date +%s)
+        clock_said="the wall clock, as $uptime_file is unreadable"
+    fi
+    say "waiting up to $healthy_limit s for $health_url to report $1 (timed by $clock_said, chosen once for the whole wait, requests and sleeps alike)"
+    while :; do
+        clock_tick
+        healthy_left=$((healthy_limit - (clock_read - healthy_started)))
+        probe_max=10
+        if [ "$healthy_left" -lt "$probe_max" ]; then
+            probe_max=$healthy_left
+        fi
+        if [ "$probe_max" -lt 1 ]; then
+            probe_max=1
+        fi
+        seen=$($curl_cmd -fsS --max-time "$probe_max" "$health_url" 2>&1 9>&-)
+        if [ $? -eq 0 ]; then
+            seen_read=1
+            running=$(printf '%s' "$seen" | release_number_json version)
+            seen_said="reports '$(one_line "$running" 40)'"
+        else
+            seen_read=0
+            running=
+            seen_said="cannot be read ($(one_line "$seen" 120))"
+        fi
+        clock_tick
+        healthy_waited=$((clock_read - healthy_started))
+        if [ "$healthy_waited" -le "$healthy_limit" ] && [ -n "$running" ] && [ "$running" = "$1" ]; then
+            return 0
+        fi
+        if [ "$healthy_waited" -ge "$healthy_limit" ]; then
+            if [ -n "$running" ] && [ "$running" = "$1" ]; then
+                seen_said="reports $1, but only after the limit of $healthy_limit s"
+            fi
+            return 1
+        fi
+        nap=$((healthy_limit - healthy_waited))
+        if [ "$nap" -gt "$healthy_poll_seconds" ]; then
+            nap=$healthy_poll_seconds
+        fi
+        say "$health_url $seen_said after ${healthy_waited}s, not $1 yet; checking again in ${nap}s"
+        $sleep_cmd "$nap" 9>&-
+    done
+}
+
+clear_file() {
+    [ ! -e "$1" ] || rm -f "$1" 2>/dev/null || say "could not remove $1"
+}
+
+pi_reports() {
+    reported=
+    health=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-) || return 1
+    reported=$(printf '%s' "$health" | release_number_json version) && return 0
+    reported=
+    return 1
+}
+
+load_previous() {
+    back_release=
+    back_image=
+    set -- $(head -n 1 "$previous_file" 2>/dev/null)
+    [ "${1:-}" = '#' ] && is_release "${2:-}" || return 1
+    case ${3:-} in
+        sha256:?*) ;;
+        *) return 1 ;;
+    esac
+    back_release=$2
+    back_image=$3
+}
+
+cannot_remember() {
+    say "cannot remember what is running, so there would be no way back: $1. Nothing was built or replaced, $container still runs $reported"
+    exit 20
+}
+
+remember_running() {
+    if ! pi_reports; then
+        if load_previous; then
+            say "nothing healthy is running to remember ($health_url: $(one_line "$health" 100)); $back_release, remembered earlier, stays the one to go back to"
+        else
+            say "nothing healthy is running to remember ($health_url: $(one_line "$health" 100)) and nothing was remembered earlier, so if $version is not healthy there is no way back"
+        fi
+        return
+    fi
+    image=$($docker_cmd inspect -f '{{.Image}}' "$container" 2>&1 9>&-)
+    [ $? -eq 0 ] || cannot_remember "docker could not say which image $container runs ($(one_line "$image" 160))"
+    case $image in
+        sha256:?*) ;;
+        *) cannot_remember "docker gave '$(one_line "$image" 80)' as the image $container runs" ;;
+    esac
+    tagged=$($docker_cmd tag "$image" "$image_name:previous" 2>&1 9>&-)
+    [ $? -eq 0 ] || cannot_remember "docker could not tag its image as $image_name:previous ($(one_line "$tagged" 160))"
+    if [ "$(record_release "$good_file")" = "$reported" ]; then
+        compose_ran=$(sed 1d "$good_file" 2>/dev/null)
+        compose_from="the one it came up with, kept in $good_file"
+    else
+        compose_ran=$compose_before
+        compose_from="the clone's before the pull, as $good_file does not hold $reported's"
+    fi
+    [ -n "$compose_ran" ] || cannot_remember "its compose file is empty or unreadable ($compose_from)"
+    (write_record "$previous_file" "# $reported $image
+$compose_ran") 9>&- || cannot_remember "$previous_file could not be written"
+    say "remembered $reported to go back to: image $image, also tagged $image_name:previous; compose file: $compose_from"
+}
+
+note_bad() {
+    if [ "$pending_phase" = going-back ]; then
+        return 0
+    fi
+    tries=1
+    if read_bad_release "$bad_file" && [ "$bad_release" = "$version" ]; then
+        tries=$((bad_tries + 1))
+        [ "$tries" -le 9 ] || tries=9
+    fi
+    (write_record "$bad_file" "$version $tries $(date +%s)") 9>&- || return 1
+    say "noted $version as a release that was not healthy here (failure $tries, in $bad_file)"
+    (write_record "$pending_file" "$version going-back") 9>&- && pending_phase=going-back
+    return 0
+}
+
+note_down() {
+    if [ "$seen_read" = 0 ] && [ -e "$down_file" ]; then
+        (drop_answered_mark "$down_file") 9>&-
+        case $? in
+            0) say "removed the answered mark from $down_file and kept its first-seen-down time, so the updater's grace keeps counting from then and one answer before this deploy does not count towards clearing it" ;;
+            1) say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then" ;;
+            *) say "so the answered mark in $down_file could not be removed; the updater may clear it on its next answer" ;;
+        esac
+    elif [ "$seen_read" = 0 ]; then
+        if (write_record "$down_file") 9>&-; then
+            say "recorded $health_url as first seen down now in $down_file, so update-to-latest.sh's grace counts from this failed deploy"
+        else
+            say "so $health_url being down is not recorded; update-to-latest.sh's grace will count from its next run"
+        fi
+    fi
+}
+
+proved() {
+    if ! (write_record "$good_file" "# $version
+$(cat "$compose_file" 2>/dev/null)") 9>&-; then
+        say "so the compose file $version came up with is not kept; the next deploy takes the clone's before its pull instead"
+    fi
+    if read_bad_release "$bad_file" && [ "$(release_order "$version" "$bad_release")" != older ]; then
+        clear_file "$bad_file"
+    fi
+    clear_file "$note_file"
+    clear_file "$pending_file"
+}
+
+went_back() {
+    if ! note_bad; then
+        say "went back to $back_release, which answers on $health_url, but $version could not be noted as bad; $pending_file stays, so the next run notes it before anything else is deployed"
+        exit 18
+    fi
+    if ! (write_record "$good_file" "# $back_release
+$(sed 1d "$previous_file" 2>/dev/null)") 9>&-; then
+        say "so the compose file $back_release came up with is not kept as the last good one"
+    fi
+    if ! (write_record "$note_file" "$version $back_release") 9>&-; then
+        say "so the phone is not told; the journal and systemctl --failed still say it"
+    fi
+    clear_file "$pending_file"
+    say "went back: $version was not healthy, and $container answers on $health_url with $back_release again. The timer leaves $version alone (one more try after $bad_retry_hours h) and takes the next newer Latest; to see why it failed, read its lines above"
+    exit 18
+}
+
+go_back() {
+    note_bad || say "so $version is not noted as bad yet; $pending_file still names it, so the timer does not deploy it again"
+    if ! load_previous; then
+        say "there is nothing to go back to: $previous_file holds no release and image"
+        note_down
+        exit "$1"
+    fi
+    if pi_reports && [ "$reported" = "$back_release" ]; then
+        say "$health_url reports $back_release already, so there is nothing to put back"
+        went_back
+    fi
+    quiet_reason
+    case $busy_now in
+        'playing or starting on:'*)
+            say "not going back to $back_release yet: $version is not healthy but it is in use ($busy_now); the next run looks again"
+            exit 11
+            ;;
+    esac
+    say "going back to $back_release: $image_name:$back_release is its remembered image $back_image, started with its compose file from $previous_file; no build, no network"
+    tagged=$($docker_cmd tag "$back_image" "$image_name:$back_release" 2>&1 9>&-)
+    if [ $? -ne 0 ]; then
+        say "docker could not tag $back_image as $image_name:$back_release ($(one_line "$tagged" 160)); trying with whatever $image_name:$back_release is"
+    fi
+    TOTUM_VERSION="$back_release" $docker_cmd compose -f "$previous_file" --project-directory "$dir" up -d --no-build --force-recreate 9>&-
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        say "going back failed too: docker compose up exited $status for $back_release; $container may be down, look at: docker logs $container. The next run tries again"
+        seen_read=0
+        note_down
+        exit 19
+    fi
+    say "$container is replaced by $back_release"
+    if wait_healthy "$back_release"; then
+        went_back
+    fi
+    say "going back failed too: after ${healthy_waited}s $health_url $seen_said, not $back_release; look at: docker logs $container. The next run tries again"
+    note_down
+    exit 19
+}
+
+finish_pending() {
+    if ! read_pending "$pending_file"; then
+        say "no deploy was left unfinished ($pending_file holds no release)"
+        clear_file "$pending_file"
+        exit 0
+    fi
+    version=$pending_release
+    load_previous
+    say "an earlier run put $version in and ended before it was proved or gone back from (it was $pending_phase); finishing that first"
+    if pi_reports; then
+        if [ "$reported" = "$version" ]; then
+            proved
+            say "done: $container answers on $health_url with $version, so that deploy is good"
+            exit 0
+        fi
+        if [ "$reported" = "$back_release" ]; then
+            went_back
+        fi
+        say "$health_url reports $reported, neither $version nor ${back_release:-a remembered release} (deployed by hand?); left alone"
+        clear_file "$pending_file"
+        exit 0
+    fi
+    if [ "$pending_phase" != going-back ] && wait_healthy "$version"; then
+        proved
+        say "done: $container answers on $health_url with $version after ${healthy_waited}s, so that deploy is good"
+        exit 0
+    fi
+    say "$version did not become healthy on $health_url"
+    go_back 11
+}
+
+say "release=${version:-none} quiet-for=${quiet_minutes}min poll=${poll_seconds}s give-up-after=${max_wait_minutes}min healthy-within=${healthy_minutes}min healthy-poll=${healthy_poll_seconds}s only-if-pi-older=$only_if_pi_older server-down-allowed=$server_down_allowed finish=$finish_only lock=$lock_file health-down=$down_file previous=$previous_file pending=$pending_file bad-release=$bad_file hold-timer=$timer (asked on the timer's route only)"
 
 if [ "$check_only" = 0 ]; then
     if [ ! -e "$lock_file" ]; then
@@ -260,6 +605,9 @@ if [ "$check_only" = 0 ]; then
         exit 1
     fi
     cd "$dir" || { say "cannot enter $dir"; exit 1; }
+    if [ "$finish_only" = 1 ]; then
+        finish_pending
+    fi
     clone_ready
 fi
 
@@ -268,6 +616,10 @@ while :; do
     quiet_reason
     stop_if_unreadable
     if [ -z "$busy_now" ]; then
+        if [ "$server_is_down" = 1 ]; then
+            say "down: $targets_url gives no answer and $down_said, so nothing can be playing through it"
+            break
+        fi
         say "quiet: nothing is playing or starting, and nothing was served in the last $quiet_minutes min ($not_served_now '[cast-target] configured' line(s) not counted as serving)"
         break
     fi
@@ -294,6 +646,7 @@ fi
 hold_check "before the pull" "The clone was not pulled and nothing was built."
 say "deploying $version: git pull, docker compose build, a last quiet check, then docker compose up -d in $dir"
 clone_ready
+compose_before=$(cat "$compose_file" 2>/dev/null)
 pulled=$($git_cmd pull --ff-only -q origin main 2>&1 9>&-)
 if [ $? -ne 0 ]; then
     say "git pull failed ($(one_line "$pulled" 160)); nothing was rebuilt. The timer treats this as passing, which suits a network blip; a fault that lasts (permissions, a full disk, auth, a rewritten origin/main) shows as a failed unit after 6 hours"
@@ -305,6 +658,7 @@ if [ -n "$busy_now" ]; then
     say "busy again after the pull ($busy_now); not building. Run it again when it suits."
     exit 3
 fi
+remember_running
 TOTUM_VERSION="$version" $docker_cmd compose build 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
@@ -319,85 +673,24 @@ if [ -n "$busy_now" ]; then
 fi
 hold_check "the last check, just before docker compose up -d; a hold set after it does not stop this replacement" \
     "$version was built but not started; $container still runs what it ran."
+if ! (write_record "$pending_file" "$version starting") 9>&-; then
+    say "$version was built but not started, because a run killed from here on could not be finished by the next one; $container still runs what it ran"
+    exit 20
+fi
+pending_phase=starting
 TOTUM_VERSION="$version" $docker_cmd compose up -d 9>&-
 status=$?
 if [ "$status" -ne 0 ]; then
-    say "docker compose up exited $status (this script exits 8 for it); the container may be down, check: docker logs $container"
-    exit 8
+    say "docker compose up exited $status (this script exits 8 for it), unless it can go back; the container may be down, check: docker logs $container"
+    seen_read=0
+    go_back 8
 fi
-uptime_file=${TOTUM_UPTIME_FILE:-/proc/uptime}
-healthy_limit=$((healthy_minutes * 60))
-if read_uptime "$uptime_file"; then
-    clock_source=uptime
-    healthy_started=$uptime_seconds
-    clock_said="seconds since boot from $uptime_file"
-else
-    clock_source=wall
-    healthy_started=$(date +%s)
-    clock_said="the wall clock, as $uptime_file is unreadable"
+say "$container is replaced by $version"
+if wait_healthy "$version"; then
+    proved
+    say "done: $container answers on $health_url with $version after ${healthy_waited}s"
+    exit 0
 fi
-clock_tick() {
-    if [ "$clock_source" = wall ]; then
-        clock_read=$(date +%s)
-    elif read_uptime "$uptime_file"; then
-        clock_read=$uptime_seconds
-    else
-        clock_read=$((healthy_started + healthy_limit))
-        say "$uptime_file could not be read during the wait, and the wall clock cannot stand in for it, so the time left is not known; counting the wait as over"
-    fi
+say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; look at: docker logs $container"
+go_back 11
 }
-say "$container is replaced by $version; waiting up to $healthy_limit s for $health_url to report it (timed by $clock_said, chosen once for the whole wait, requests and sleeps alike)"
-while :; do
-    clock_tick
-    healthy_left=$((healthy_limit - (clock_read - healthy_started)))
-    probe_max=10
-    if [ "$healthy_left" -lt "$probe_max" ]; then
-        probe_max=$healthy_left
-    fi
-    if [ "$probe_max" -lt 1 ]; then
-        probe_max=1
-    fi
-    seen=$($curl_cmd -fsS --max-time "$probe_max" "$health_url" 2>&1 9>&-)
-    if [ $? -eq 0 ]; then
-        seen_read=1
-        running=$(printf '%s' "$seen" | release_number_json version)
-        seen_said="reports '$(one_line "$running" 40)'"
-    else
-        seen_read=0
-        running=
-        seen_said="cannot be read ($(one_line "$seen" 120))"
-    fi
-    clock_tick
-    healthy_waited=$((clock_read - healthy_started))
-    if [ "$healthy_waited" -le "$healthy_limit" ] && [ -n "$running" ] && [ "$running" = "$version" ]; then
-        say "done: $container answers on $health_url with $version after ${healthy_waited}s"
-        exit 0
-    fi
-    if [ "$healthy_waited" -ge "$healthy_limit" ]; then
-        if [ -n "$running" ] && [ "$running" = "$version" ]; then
-            seen_said="reports $version, but only after the limit of $healthy_limit s"
-        fi
-        say "deployed but not healthy: $container was rebuilt on $version, but after ${healthy_waited}s $health_url $seen_said; this does not pass by itself, look at: docker logs $container"
-        if [ "$seen_read" = 0 ] && [ -e "$down_file" ]; then
-            (drop_answered_mark "$down_file") 9>&-
-            case $? in
-                0) say "removed the answered mark from $down_file and kept its first-seen-down time, so the updater's grace keeps counting from then and one answer before this deploy does not count towards clearing it" ;;
-                1) say "$down_file already records $health_url as down; left as it is, so the updater's grace keeps counting from then" ;;
-                *) say "so the answered mark in $down_file could not be removed; the updater may clear it on its next answer" ;;
-            esac
-        elif [ "$seen_read" = 0 ]; then
-            if (write_record "$down_file") 9>&-; then
-                say "recorded $health_url as first seen down now in $down_file, so update-to-latest.sh's grace counts from this failed deploy"
-            else
-                say "so $health_url being down is not recorded; update-to-latest.sh's grace will count from its next run"
-            fi
-        fi
-        exit 11
-    fi
-    nap=$((healthy_limit - healthy_waited))
-    if [ "$nap" -gt "$healthy_poll_seconds" ]; then
-        nap=$healthy_poll_seconds
-    fi
-    say "$health_url $seen_said after ${healthy_waited}s, not $version yet; checking again in ${nap}s"
-    $sleep_cmd "$nap" 9>&-
-done

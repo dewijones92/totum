@@ -1,0 +1,55 @@
+name: Pi update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/pi/**"
+      - "server/totum-fetch/**"
+      - ".github/workflows/pi-update.yml"
+  pull_request:
+    paths:
+      - "tools/pi/**"
+      - "server/totum-fetch/**"
+      - ".github/workflows/pi-update.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: pi-update-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Deploy script (stand-ins)
+            test: deploy_when_idle_test.py
+            log: pi-deploy
+          - name: Updater (stand-ins)
+            test: update_to_latest_test.py
+            log: pi-updater
+          - name: Going back with real docker
+            test: go_back_docker_test.py
+            log: pi-real-docker
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the tests
+        shell: bash
+        env:
+          TOTUM_REAL_DOCKER: "1"
+          TEST: ${{ matrix.test }}
+          LOG: ${{ matrix.log }}
+        run: |
+          mkdir -p evidence
+          PYTHONUNBUFFERED=1 python3 "tools/pi/${TEST}" -v 2>&1 | tee "evidence/${LOG}.txt"
+      - name: Keep the test log as evidence for the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: dewijones92/semel-scriptum-ubique-valet/evidence@main

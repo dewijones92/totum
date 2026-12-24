@@ -49,10 +49,16 @@ class Rig:
         self.answers = self.dir / "answers"
         self.answers.mkdir()
         (self.dir / "clone").mkdir()
+        (self.dir / "clone" / "docker-compose.yml").write_text("compose\n")
+        self.pending = self.dir / "totum-update-pending"
+        self.bad = self.dir / "totum-update-bad-release"
         self.fake("curl", self.curl_body())
         self.fake(
             "deploy",
+            f'if [ "$1" = --finish ]; then echo finish >> "{self.calls}"; rm -f "{self.dir}/totum-update-pending"; '
+            'exit "${FAKE_FINISH_EXIT:-0}"; fi\n'
             f'echo "deploy $@ only-if-pi-older=${{TOTUM_ONLY_IF_PI_OLDER:-unset}}" >> "{self.calls}"\n'
+            f'echo "server-down=${{TOTUM_SERVER_DOWN:-unset}}" >> "{self.calls}"\n'
             "exit ${FAKE_DEPLOY_EXIT:-0}\n",
         )
         self.unsynced = self.dir / "unsynced"
@@ -84,9 +90,21 @@ class Rig:
             '    trap "" TERM; exec sleep "$FAKE_INSPECT_IGNORE_TERM"\n'
             "  fi\n"
             '  if [ -n "${FAKE_INSPECT_EXIT:-}" ]; then echo "Error: No such object: $4" >&2; exit "$FAKE_INSPECT_EXIT"; fi\n'
+            '  case "$3" in\n'
+            '    *Config.Image*) echo "${FAKE_CONTAINER_IMAGE:-totum-fetch:0.1.1076}"; exit 0 ;;\n'
+            '    *State.Status*) echo "${FAKE_STATE:-running healthy}"; exit 0 ;;\n'
+            '    *.Image*) echo sha256:0ld; exit 0 ;;\n'
+            "  esac\n"
             '  echo "${FAKE_RESTARTS:-0}"; exit 0\n'
             "fi\n"
+            'case "$1" in ps) echo totum-fetch; exit 0 ;; tag) exit 0 ;; esac\n'
             f'echo "TOTUM_VERSION=$TOTUM_VERSION" >> "{self.calls}"\n'
+            'if [ "$2" = -f ]; then\n'
+            f'  : > "{self.dir}/backed"\n'
+            f'  printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/back.0"\n'
+            '  exit "${FAKE_BACK_EXIT:-0}"\n'
+            "fi\n"
+            f'rm -f "{self.dir}/backed"\n'
             f': > "{self.dir}/composed"\n'
             f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
             f'printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/built.0"\n'
@@ -163,6 +181,7 @@ class Rig:
             '  *) echo "unexpected url: $*" >&2; exit 9 ;;\n'
             "esac\n"
             f'[ "$kind" = health ] && [ -f "{self.dir}/composed" ] && kind=built\n'
+            f'[ "$kind" = built ] && [ -f "{self.dir}/backed" ] && kind=back\n'
             'case "$*" in *http_code*) w=1 ;; *) w= ;; esac\n'
             f'n=$(cat "{self.dir}/curl-$kind.n" 2>/dev/null || echo 0)\n'
             f'echo $((n + 1)) > "{self.dir}/curl-$kind.n"\n'
@@ -202,13 +221,16 @@ class Rig:
     def down_since(self, seconds_ago, note=""):
         self.down.write_text("%d%s\n" % (time.time() - seconds_ago, " " + note if note else ""))
 
+    def failed_here(self, release, tries, seconds_ago):
+        self.bad.write_text("%s %d %d\n" % (release, tries, time.time() - seconds_ago))
+
     def busy_since(self, seconds_ago):
         self.busy.write_text("%d\n" % (time.time() - seconds_ago))
 
     def up_for(self, seconds):
         self.uptime.write_text("%d.42 %d.10\n" % (seconds, seconds * 3))
 
-    def run(self, real_deploy=False, limit=60, stdin_text=None, umask=None, **extra):
+    def run(self, real_deploy=False, limit=60, stdin_text=None, umask=None, script=SCRIPT, **extra):
         env = {
             **{k: v for k, v in os.environ.items() if not k.startswith("TOTUM_")},
             "TOTUM_CURL": str(self.dir / "curl"),
@@ -225,11 +247,12 @@ class Rig:
             "TOTUM_UNSYNCED_STATE": str(self.unsynced),
             "TOTUM_SYSTEMCTL": str(self.dir / "systemctl"),
             "TOTUM_UNIT_DIR": str(self.units),
+            "TOTUM_WENT_BACK_NOTE": str(self.dir / "went-back.txt"),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
         done = subprocess.run(
-            ["sh", str(SCRIPT)],
+            ["sh", str(script)],
             env=env,
             capture_output=True,
             text=True,
@@ -552,7 +575,9 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertEqual(DOWN, done.returncode, done.stdout + done.stderr)
                 self.assertIn("has been unreachable for 31 min (limit 30 min", done.stdout)
                 self.assertIn("which does not pass by itself", done.stdout)
-                self.assertFalse(any("releases/latest" in c for c in calls))
+                self.assertEqual([], self.deploys(calls))
+                asked = any("releases/latest" in c for c in calls)
+                self.assertEqual(answer == "EXIT 7", asked, "an HTTP error is an answer, so the server is not down")
 
     def test_the_grace_can_be_set(self):
         self.rig.last_ok(60)
@@ -599,7 +624,7 @@ class UpdateToLatestTest(unittest.TestCase):
 
         answered, _ = self.rig.run()
         self.rig.answer("health", "EXIT 7")
-        done, calls = self.rig.run()
+        done, calls = self.rig.run(FAKE_CONTAINER_IMAGE="totum-fetch:0.1.1130")
 
         self.assertEqual(0, answered.returncode, answered.stdout + answered.stderr)
         self.assertEqual(DOWN, done.returncode, done.stdout + done.stderr)
@@ -708,7 +733,7 @@ class UpdateToLatestTest(unittest.TestCase):
                 self.assertTrue(down.exists())
                 self.assertFalse(self.rig.state.exists(), "nothing is recorded as a good check")
 
-    def test_a_dead_container_after_a_failed_build_stops_passing_after_the_grace(self):
+    def test_a_dead_container_after_a_failed_build_is_replaced_by_latest_after_the_grace(self):
         self.pi_on("0.1.1076")
         self.rig.last_ok(60)
         done, calls = self.rig.run(FAKE_DEPLOY_EXIT="8")
@@ -719,8 +744,9 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
 
         self.rig.down_since(30 * 60)
-        done, calls = self.rig.run()
-        self.assertEqual(DOWN, done.returncode, done.stdout + done.stderr)
+        done, calls = self.rig.run(FAKE_DEPLOY_EXIT="8")
+        self.assertEqual(8, done.returncode, done.stdout + done.stderr)
+        self.assertEqual("server-down=1", calls[-2] if "show" in calls[-1] else calls[-1])
 
     def test_health_answering_from_something_else_needs_a_person(self):
         for answer, said in (("STATUS 404\nnot found", "HTTP 404"), ("<html>nginx</html>", "not readable JSON")):
@@ -770,6 +796,9 @@ class UpdateToLatestTest(unittest.TestCase):
             ("16", 0, "deploy-when-idle found updates held (the update timer switched off while it waited)", False),
             ("17", 0, "deploy-when-idle could not read whether updates are held, so it refused", False),
             ("11", 11, "deployed but not healthy", False),
+            ("18", 18, "went back and the release before it answers again", False),
+            ("19", 19, "going back failed too, so totum-fetch is down", False),
+            ("20", 20, "deploy-when-idle exited 20", False),
             ("4", 4, "deploy-when-idle exited 4", False),
             ("7", 7, "deploy-when-idle exited 7", False),
             ("8", 8, "deploy-when-idle exited 8", False),
@@ -1644,6 +1673,140 @@ class UpdateToLatestTest(unittest.TestCase):
         self.assertNotIn("Authorization", asked[0])
         self.assertNotIn("token", asked[0].lower())
 
+    def test_a_release_that_was_not_healthy_here_is_skipped_and_the_unit_stays_failed(self):
+        cases = ((1, 60, False), (1, 5 * HOUR, False), (1, 6 * HOUR + 60, True), (2, 90 * HOUR, False))
+        for tries, age, handed in cases:
+            with self.subTest(tries=tries, age=age):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+                self.rig.failed_here("0.1.1130", tries, age)
+
+                done, calls = self.rig.run()
+
+                self.assertEqual(0 if handed else 18, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(handed, bool(self.deploys(calls)))
+                self.assertEqual(handed, "so it gets its one more try" in done.stdout)
+                self.assertEqual(not handed, "skipping 0.1.1130: 0.1.1130 was not healthy on this Pi" in done.stdout)
+
+    def test_a_newer_release_than_the_bad_one_is_taken_at_once(self):
+        self.pi_on("0.1.1076", tag="v0.1.1131")
+        self.rig.failed_here("0.1.1130", 2, 60)
+
+        done, calls = self.rig.run()
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["deploy 0.1.1131 only-if-pi-older=1"], self.deploys(calls))
+        self.assertIn("server-down=0", calls)
+
+    def test_a_deploy_left_unfinished_is_finished_before_the_pi_or_github_is_asked(self):
+        for code, exit_code, said, goes_on in (
+            ("0", 0, "nothing is left half done", True),
+            ("18", 18, "finished it by going back to the release before", False),
+            (str(HELD), 0, "another deploy holds the deploy lock, so it is the one to finish that", False),
+            ("1", 1, "--finish exited 1", False),
+        ):
+            with self.subTest(code=code):
+                self.pi_on("0.1.1130")
+                self.rig.last_ok(60)
+                self.rig.pending.write_text("0.1.1130 starting\n")
+
+                done, calls = self.rig.run(FAKE_FINISH_EXIT=code)
+
+                self.assertEqual(exit_code, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertIn("finish", calls)
+                self.assertFalse(any(c.startswith("curl ") for c in calls[: calls.index("finish")]))
+                self.assertEqual(goes_on, any(c.startswith("curl ") for c in calls))
+
+    def test_a_hold_leaves_an_unfinished_deploy_alone(self):
+        self.pi_on("0.1.1076")
+        self.rig.pending.write_text("0.1.1130 starting\n")
+
+        done, calls = self.rig.run(FAKE_TIMER="disabled\\n", FAKE_TIMER_EXIT="1")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertNotIn("finish", calls)
+
+    def test_when_going_back_failed_a_newer_release_is_taken_without_waiting_for_the_grace(self):
+        for code in ("11", "19"):
+            for tag, handed in (("v0.1.1131", True), ("v0.1.1130", False)):
+                with self.subTest(code=code, tag=tag):
+                    self.pi_on("0.1.1076", tag=tag)
+                    self.rig.last_ok(60)
+                    self.rig.answer("health", "EXIT 7")
+                    self.rig.failed_here("0.1.1130", 1, 60)
+                    self.rig.pending.write_text("0.1.1130 going-back\n")
+
+                    done, calls = self.rig.run(FAKE_FINISH_EXIT=code)
+
+                    self.assertEqual(0 if handed else int(code), done.returncode, done.stdout + done.stderr)
+                    self.assertEqual(handed, bool(self.deploys(calls)))
+                    self.assertEqual(handed, "server-down=1" in calls)
+
+    def test_a_server_down_past_its_grace_takes_only_a_release_newer_than_the_one_that_is_down(self):
+        for image, extra, handed, said in (
+            ("totum-fetch:0.1.1076", {}, True, "the container that is down is on 0.1.1076"),
+            ("totum-fetch:0.1.1130", {}, False, "Latest 0.1.1130 is not newer than 0.1.1130, the release that is down"),
+            ("totum-fetch:0.1.1135", {}, False, "Latest 0.1.1130 is not newer than 0.1.1135"),
+            ("", {"FAKE_INSPECT_EXIT": "1"}, True, "none is remembered in"),
+        ):
+            with self.subTest(image=image):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+                self.rig.answer("health", "EXIT 7")
+                self.rig.down_since(31 * 60)
+
+                done, calls = self.rig.run(FAKE_CONTAINER_IMAGE=image, **extra)
+
+                self.assertEqual(0 if handed else DOWN, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertEqual(handed, "server-down=1" in calls)
+
+    def test_with_no_container_the_remembered_release_is_the_one_a_newer_latest_is_compared_with(self):
+        for remembered, handed in (("0.1.1076", True), ("0.1.1130", False)):
+            with self.subTest(remembered=remembered):
+                self.pi_on("0.1.1076")
+                self.rig.answer("health", "EXIT 7")
+                self.rig.down_since(31 * 60)
+                (self.rig.dir / "totum-update-previous").write_text(f"# {remembered} sha256:0ld\ncompose\n")
+
+                done, calls = self.rig.run(FAKE_INSPECT_EXIT="1")
+
+                self.assertEqual(0 if handed else DOWN, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(handed, "server-down=1" in calls)
+
+    def test_a_server_that_is_down_never_passes_whatever_stops_its_replacement(self):
+        for setup, code in (("github", DOWN), ("3", DOWN), ("6", DOWN), ("9", DOWN), (str(HELD), DOWN), ("7", 7)):
+            with self.subTest(setup=setup):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+                self.rig.answer("health", "EXIT 7")
+                self.rig.down_since(31 * 60)
+                extra = {} if setup == "github" else {"FAKE_DEPLOY_EXIT": setup}
+                if setup == "github":
+                    self.rig.answer("latest", "EXIT 6")
+
+                done, calls = self.rig.run(**extra)
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertGreater(self.rig.recorded_age(), 30, "no successful check is recorded")
+
+    def test_a_pull_that_rewrites_the_script_in_place_does_not_change_the_run_going_on(self):
+        self.pi_on("0.1.1076")
+        copy = self.rig.dir / "tools" / "pi"
+        copy.mkdir(parents=True)
+        for name in ("update-to-latest.sh", "releases.sh"):
+            shutil.copy(SCRIPT.with_name(name), copy / name)
+        script = copy / "update-to-latest.sh"
+        self.rig.fake("deploy", f'echo "exit 99" > "{script}"\nexit 0\n')
+
+        done, calls = self.rig.run(script=script)
+
+        self.assertEqual("exit 99\n", script.read_text(), "the deploy really rewrote it")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("done: deploy-when-idle deployed 0.1.1130", done.stdout)
+        self.assertLess(self.rig.recorded_age(), 60)
+
 
 class UpdateThroughTheRealDeployTest(unittest.TestCase):
     def setUp(self):
@@ -1679,12 +1842,12 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.rig.answer("health", health("0.1.1076"))
         self.rig.answer("built", "EXIT 7")
 
-        done, calls = self.rig.run(real_deploy=True, TOTUM_HEALTHY_MINUTES="1")
+        done, calls = self.rig.run(real_deploy=True, TOTUM_HEALTHY_MINUTES="1", FAKE_BACK_EXIT="1")
 
-        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(19, done.returncode, done.stdout + done.stderr)
         self.assertIn("recorded http://127.0.0.1:8772/health as first seen down now", done.stdout)
         self.assertLess(self.rig.recorded_age(self.rig.down), 60)
-        self.assertIn("if /health was unreadable it recorded it as first seen down", done.stdout)
+        self.assertIn("going back failed too, so totum-fetch is down", done.stdout)
 
     def test_a_deploy_by_hand_holding_the_lock_makes_the_update_wait_for_the_next_run(self):
         self.rig.answer("health", health("0.1.1076"))
@@ -1726,6 +1889,46 @@ class UpdateThroughTheRealDeployTest(unittest.TestCase):
         self.assertIn("0.1.1130 was built but not started; totum-fetch still runs what it ran.", done.stdout)
         self.assertIn("deploy-when-idle found updates held", done.stdout)
         self.assertGreater(self.rig.recorded_age(), HOUR - 60)
+
+    def test_a_bad_release_goes_back_is_skipped_on_the_next_run_and_a_newer_one_is_taken(self):
+        self.rig.answer("health", health("0.1.1076"))
+        self.rig.answer("built", "EXIT 7")
+
+        done, calls = self.rig.run(real_deploy=True, TOTUM_HEALTHY_MINUTES="1")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("went back: 0.1.1130 was not healthy", done.stdout)
+        self.assertIn("answers on http://127.0.0.1:8772/health with 0.1.1076 again", done.stdout)
+        self.assertFalse(self.rig.down.exists())
+
+        self.rig.calls.unlink()
+        done, calls = self.rig.run(real_deploy=True)
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("skipping 0.1.1130", done.stdout)
+        self.assertFalse(any("compose" in c or c.startswith("git ") for c in calls), calls)
+
+        self.rig.answer("latest", latest("v0.1.1131"))
+        self.rig.answer("built", health("0.1.1131"))
+        done, calls = self.rig.run(real_deploy=True)
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("done: deploy-when-idle deployed 0.1.1131", done.stdout)
+        self.assertFalse(self.rig.bad.exists())
+        self.assertFalse((self.rig.dir / "went-back.txt").exists())
+
+    def test_a_server_down_past_its_grace_is_replaced_by_a_newer_release(self):
+        for state, code in (("exited unhealthy", 0), ("running unhealthy", 0), ("running healthy", 7)):
+            with self.subTest(state=state):
+                self.setUp()
+                self.rig.answer("health", "EXIT 7")
+                self.rig.answer("targets", "EXIT 7")
+                self.rig.down_since(31 * 60)
+
+                done, calls = self.rig.run(real_deploy=True, FAKE_STATE=state)
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(code == 0, "docker compose up -d" in calls)
 
 
 class UpdateUnitsTest(unittest.TestCase):
