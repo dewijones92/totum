@@ -59,6 +59,7 @@ export function testApp(
   };
   return {
     ...w,
+    db,
     call,
     advance: (ms: number) => {
       current = new Date(current.getTime() + ms);

@@ -22,6 +22,7 @@ import { ReportsStore } from './store/reports.ts';
 import { maybeWeekly, type WeeklyDeps } from './notify/weekly.ts';
 import { Nudges } from './notify/nudges.ts';
 import { buildHealthReport } from './health.ts';
+import { Outbox } from './notify/outbox.ts';
 import { LogOnlyNotifier, type Notifier } from './notify/notifier.ts';
 import { describeLarge, HealthWatcher } from './notify/watchers.ts';
 import { findTransfers } from '@aerarium/shared';
@@ -120,6 +121,7 @@ export function wire(o: WireOptions) {
   };
   const notifier = o.notifier ?? new LogOnlyNotifier(o.log);
   const publicUrl = (o.publicUrl ?? '').replace(/\/$/, '');
+  const outbox = new Outbox({ settings, notifier, log: o.log });
   const healthWatcher = new HealthWatcher({ settings, notifier, log: o.log, publicUrl });
   const nudges = new Nudges({
     accounts,
@@ -136,7 +138,7 @@ export function wire(o: WireOptions) {
     transactions,
     netWorthDays,
     reports: new ReportsStore(o.db),
-    notifier,
+    outbox,
     log: o.log,
     publicUrl,
     personalSavingsAllowance: o.personalSavingsAllowance ?? 100_000,
@@ -173,7 +175,11 @@ export function wire(o: WireOptions) {
       'dewidebug large-transaction check',
     );
     for (const t of big)
-      await notifier.send(describeLarge({ ...t, accountName: names.get(t.accountId) ?? '—' }));
+      outbox.post(
+        `large:${t.id}`,
+        describeLarge({ ...t, accountName: names.get(t.accountId) ?? '—' }),
+        clock(),
+      );
   };
   const scheduler = new Scheduler({
     connections,
@@ -190,7 +196,8 @@ export function wire(o: WireOptions) {
     },
     afterTick: async () => {
       await healthWatcher.check(healthReport());
-      await maybeWeekly(weekly, clock());
+      maybeWeekly(weekly, clock());
+      await outbox.flush();
       await nudges.notifyNew(clock());
     },
   });

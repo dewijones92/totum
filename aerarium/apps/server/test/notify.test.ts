@@ -91,6 +91,28 @@ describe('MatrixNotifier', () => {
     expect(JSON.parse(seen[0]!.init.body as string)).toEqual({ msgtype: 'm.text', body: 'hello' });
   });
 
+  it('repeats a message under the same id, so Matrix itself drops a second copy', async () => {
+    const creds = join(mkdtempSync(join(tmpdir(), 'aerarium-matrix-')), 'creds.txt');
+    writeFileSync(creds, 'access_token: tok123\n');
+    const urls: string[] = [];
+    const n = new MatrixNotifier({
+      homeserver: 'https://matrix.example.com',
+      room: 'r',
+      credsFile: creds,
+      log,
+      fetch: (url) => {
+        urls.push(url);
+        return Promise.resolve(new Response('{}'));
+      },
+    });
+    await n.send('hello', 'weekly:2026-11-01');
+    await n.send('hello', 'weekly:2026-11-01');
+    await n.send('hello');
+    expect(urls[0]).toMatch(/\/aerarium-weekly%3A2026-11-01$/);
+    expect(urls[1]).toBe(urls[0]);
+    expect(urls[2]).not.toBe(urls[0]);
+  });
+
   it('gives up quietly and says so when the token cannot be read', async () => {
     const n = new MatrixNotifier({
       homeserver: 'https://m',

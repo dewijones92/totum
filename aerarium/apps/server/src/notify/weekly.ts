@@ -13,7 +13,7 @@ import type { AccountsStore } from '../store/accounts.ts';
 import type { NetWorthDaysStore } from '../store/net-worth-days.ts';
 import type { ReportsStore } from '../store/reports.ts';
 import type { TransactionsStore } from '../store/transactions.ts';
-import type { Notifier } from './notifier.ts';
+import type { Outbox } from './outbox.ts';
 
 const gbp = (minor: number) => formatMoney(money(minor));
 const signed = (minor: number) => `${minor >= 0 ? '+' : '−'}${gbp(Math.abs(minor))}`;
@@ -32,7 +32,7 @@ export interface WeeklyDeps {
   transactions: TransactionsStore;
   netWorthDays: NetWorthDaysStore;
   reports: ReportsStore;
-  notifier: Notifier;
+  outbox: Outbox;
   log: Logger;
   publicUrl: string;
   personalSavingsAllowance: number;
@@ -55,16 +55,13 @@ export function buildWeekly(d: WeeklyDeps, weekEnd: string): WeeklyReport {
   });
 }
 
-export async function maybeWeekly(
-  d: WeeklyDeps,
-  now: Date,
-  force = false,
-): Promise<WeeklyReport | null> {
+export function maybeWeekly(d: WeeklyDeps, now: Date, force = false): WeeklyReport | null {
   const { end } = previousWeek(londonDay(now));
   const thisMonday = new Date(Date.parse(`${end}T00:00:00Z`) + 86_400_000 + 7 * 3_600_000);
   const installedBefore = Date.parse(d.installedAt()) <= thisMonday.getTime();
   if (!force && (now < thisMonday || !installedBefore || d.reports.has(end))) return null;
   const r = buildWeekly(d, end);
+  if (!force) d.outbox.post(`weekly:${end}`, headline(r, d.publicUrl), now);
   d.reports.save(r, now.toISOString());
   d.log.info(
     {
@@ -76,10 +73,5 @@ export async function maybeWeekly(
     },
     'dewidebug weekly report made',
   );
-  if (!force) {
-    const sent = await d.notifier.send(headline(r, d.publicUrl));
-    if (!sent)
-      d.log.warn({ weekEnd: end }, 'dewidebug weekly report made but the Matrix message failed');
-  }
   return r;
 }

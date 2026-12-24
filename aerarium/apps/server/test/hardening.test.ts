@@ -116,6 +116,28 @@ describe('hardening from the review', () => {
     expect(sent.filter((m) => m.includes('broken'))).toHaveLength(1);
   });
 
+  it('keeps the weekly message Matrix failed to deliver, across a restart, and sends it once', async () => {
+    const sent: string[] = [];
+    let up = false;
+    const notifier: Notifier = {
+      kind: 'matrix',
+      send: (text) => {
+        if (up) sent.push(text);
+        return Promise.resolve(up);
+      },
+    };
+    const t = testApp({ notifier, publicUrl: 'https://aerarium.example.com' });
+    t.advance(20 * HOUR);
+    await t.scheduler.tick();
+    await t.scheduler.tick();
+    expect(sent).toEqual([]);
+    expect(t.db.prepare("SELECT 1 FROM settings WHERE key = 'outbox'").all()).toHaveLength(1);
+    up = true;
+    await t.scheduler.tick();
+    await t.scheduler.tick();
+    expect(sent).toEqual([expect.stringContaining('week to 2026-11-01')]);
+  });
+
   it('alerts a large transaction found by Sync now, not only by the scheduler', async () => {
     const notifier = new LogOnlyNotifier(log);
     const t = testApp({ fakeProviders: true, notifier, publicUrl: 'https://aerarium.example.com' });

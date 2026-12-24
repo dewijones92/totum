@@ -507,10 +507,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/api/reports', (c) => c.json(deps.weekly.reports.list(104)));
 
-  app.post('/api/reports/run', async (c) => {
-    const r = await maybeWeekly(deps.weekly, clock(), true);
-    return c.json(r, 201);
-  });
+  app.post('/api/reports/run', (c) => c.json(maybeWeekly(deps.weekly, clock(), true), 201));
 
   if (deps.fake) {
     const fake = deps.fake;
