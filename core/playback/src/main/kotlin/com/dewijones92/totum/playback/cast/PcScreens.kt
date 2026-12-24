@@ -7,7 +7,6 @@ import androidx.core.content.edit
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.Util
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SkipDirection
 import java.io.File
@@ -35,6 +34,7 @@ internal class PcScreens(
     private val link = ScreenLink(key, page, queue = { ScreenQueues.current })
     private val screen = ScreenPlayer(link, streams::urlForScreen)
     val player: TimeMappedCastPlayer = TimeMappedCastPlayer(screen, streams::timelineFor)
+    private val controls = ScreenControls(session, ::whoPlays)
 
     init {
         streams.screens = link
@@ -42,44 +42,14 @@ internal class PcScreens(
         link.onScreensChanged = { present -> status.screens(present) }
         link.onWatch = { id -> main.post { watch(id) } }
         link.onSeek = { id, positionMs -> main.post { seek(id, positionMs) } }
-        link.onCommand = { id, command -> main.post { control(id, command) } }
+        link.onCommand = { id, command -> main.post { controls.run(id, command) } }
         announcePage("the PC screen page is served at")
-    }
-
-    private fun control(id: String, command: ScreenTransportCommand) {
-        val target = session.current()
-        if (target == null) {
-            Diag.warn(TAG, "dewidebug ${command.words} from the PC screen page ($id): no player yet; nothing done")
-            return
-        }
-        Diag.log(
-            TAG,
-            "dewidebug ${command.words} from the PC screen page ($id) on the ${whoPlays(target)} " +
-                "[before: playWhenReady=${target.playWhenReady} state=${target.playbackState} " +
-                "position=${target.currentPosition}ms item=${target.currentMediaItem?.mediaId ?: "none"}]",
-        )
-        command.runOn(transportOn(target))
     }
 
     private fun whoPlays(target: Player): String = when {
         target === player -> "PC screen ${screen.screenId}"
         target === session.phone -> "phone"
         else -> "TV or speaker"
-    }
-
-    private fun transportOn(target: Player) = object : ScreenTransport {
-        override fun playPause() {
-            Util.handlePlayPauseButtonAction(target)
-        }
-
-        override fun back() = target.seekBack()
-
-        override fun forward() = target.seekForward()
-
-        override fun seekTo(positionMs: Long) = target.seekTo(positionMs)
-
-        override fun skip(next: Boolean) =
-            session.skip(if (next) SkipDirection.NEXT else SkipDirection.PREVIOUS, "the PC screen page")
     }
 
     fun refreshPage() = announcePage("screen page address refreshed:")
