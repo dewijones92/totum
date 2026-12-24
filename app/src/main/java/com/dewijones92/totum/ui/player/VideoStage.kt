@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -117,10 +115,10 @@ internal fun VideoStageWithControls(
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
-    gestureLocked: Boolean = false,
-    onToggleGestureLock: () -> Unit = {},
+    lock: GestureLockControls? = null,
 ) {
     CountRecompositions("stage")
+    val gestureLocked = lock?.locked == true
     var controlsVisible by remember { mutableStateOf(true) }
     // Locked, the controls can neither be summoned nor left showing: the toggles go
     // quiet, the lock hides them as it lands, and the sheet below takes every touch.
@@ -145,9 +143,7 @@ internal fun VideoStageWithControls(
     // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
     GestureLockStage(
-        fullscreen = fullscreen,
-        gestureLocked = gestureLocked,
-        onToggleGestureLock = onToggleGestureLock,
+        lock = lock,
         hideControls = { controlsVisible = false },
         modifier = sizing
             .background(Color.Black)
@@ -196,6 +192,7 @@ internal fun VideoStageWithControls(
                     onSeekForward = onSeekForward,
                     bufferAhead = bufferAhead,
                     controlsShown = { controlsVisible },
+                    lock = lock,
                 )
             }
         }
@@ -239,6 +236,7 @@ private fun VideoControlsOverlay(
     bufferAhead: State<BufferAhead?>,
     onMore: (() -> Unit)?,
     controlsShown: () -> Boolean,
+    lock: GestureLockControls?,
 ) {
     // White content over a dark scrim so controls read against any frame.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -287,21 +285,15 @@ private fun VideoControlsOverlay(
                 onVideo = SeekBarOnVideo(fullscreen, controlsShown),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = 48.dp, bottom = 8.dp),
+                    .padding(start = 12.dp, end = CORNER_BUTTON * (if (lock == null) 1 else 2), bottom = 8.dp),
             )
-            IconButton(
-                onClick = onToggleFullscreen,
-                modifier = Modifier.align(Alignment.BottomEnd),
-            ) {
-                val icon = if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen
-                val desc = if (fullscreen) R.string.fullscreen_exit else R.string.fullscreen_enter
-                Icon(icon, contentDescription = stringResource(desc))
-            }
+            StageCornerButtons(fullscreen, onToggleFullscreen, lock, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
 
 private val CUES_BOTTOM = 12.dp
+private val CORNER_BUTTON = 48.dp
 private const val FULLSCREEN_TITLE_WIDTH = 0.6f
 internal const val FULLSCREEN_TITLE_TAG = "fullscreen-title"
 internal const val VIDEO_STAGE_TAG = "video-stage"

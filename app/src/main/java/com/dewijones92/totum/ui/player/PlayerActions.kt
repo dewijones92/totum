@@ -70,8 +70,7 @@ fun FullPlayerOverlay(
     onMore: (() -> Unit)?,
     toggles: PlaybackToggles,
     queue: QueueControls = QueueControls.None,
-    gestureLocked: Boolean = false,
-    onToggleGestureLock: () -> Unit = {},
+    lock: GestureLockControls? = null,
 ) = FullPlayerOverlay(
     state = state,
     player = player,
@@ -95,8 +94,7 @@ fun FullPlayerOverlay(
     onMore = onMore,
     toggles = toggles,
     queue = queue,
-    gestureLocked = gestureLocked,
-    onToggleGestureLock = onToggleGestureLock,
+    lock = lock,
 )
 
 class PhoneSleep(val start: (Duration) -> Unit, val stopAfterItem: () -> Unit, val cancel: () -> Unit)
