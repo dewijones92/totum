@@ -3,7 +3,7 @@ title: Quality and speed as an on-video overlay
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # Quality and speed live on the video
@@ -90,6 +90,11 @@ build to find.
 Verified on device: right-half down-swipe took volume 15 -> 8 with the readout showing
 0.533 (= 8/15); left half reports BRIGHTNESS and tracks 1.0 -> 0.279. The panel dimming
 itself is not observable on an emulator.
+
+Since 2026-07-30 the slides work in fullscreen only; windowed, the same drag minimises the player. Since 2026-12-24 a 5-second
+hold on a button beside the padlock switches them off and on
+([ADR 261](../adr/0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md),
+[the swipes switch](gesture-lock.md#the-swipes-switch)).
 
 ## Video fills the width in portrait (2026-07-27)
 

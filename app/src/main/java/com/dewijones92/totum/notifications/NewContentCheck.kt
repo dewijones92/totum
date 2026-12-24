@@ -31,8 +31,8 @@ internal class NewContentCheck(
      * nothing new" indistinguishable in the first place.
      */
     sealed interface Outcome {
-        data object NothingNew : Outcome
-        data class Notified(val items: Int, val sources: Int) : Outcome
+        data class NothingNew(val failedSources: Int = 0) : Outcome
+        data class Notified(val items: Int, val sources: Int, val failedSources: Int = 0) : Outcome
 
         /** Found things, could not tell anyone — most often `POST_NOTIFICATIONS` is ungranted. */
         data class Undelivered(val items: Int) : Outcome
@@ -52,8 +52,8 @@ internal class NewContentCheck(
         if (batch.newContent.isEmpty()) {
             // Still advance the seen-state: this is the bootstrap and steady-state path.
             batch.markDelivered()
-            Diag.log("content", "nothing new; seen-state advanced")
-            return Outcome.NothingNew
+            Diag.log("content", "nothing new; seen-state advanced; ${batch.failedSources} source(s) could not be read")
+            return Outcome.NothingNew(batch.failedSources)
         }
         val items = batch.newContent.sumOf { it.items.size }
         if (!notify(batch.newContent)) {
@@ -67,6 +67,6 @@ internal class NewContentCheck(
         }
         batch.markDelivered()
         Diag.log("content", "notified about $items new item(s) from ${batch.newContent.size} source(s)")
-        return Outcome.Notified(items, batch.newContent.size)
+        return Outcome.Notified(items, batch.newContent.size, batch.failedSources)
     }
 }

@@ -272,6 +272,70 @@ class RememberedHandbackTest(unittest.TestCase):
         self.assertIn("unreadable", out.getvalue())
 
 
+class ConnectTest(unittest.TestCase):
+    def setUp(self):
+        self.said = io.StringIO()
+        library = chromecast_helper.pychromecast
+        self.direct = self.a_cast("tv.local")
+        self.found = self.a_cast("tv.local")
+        self.asked = mock.Mock(return_value=types.SimpleNamespace(
+            uuid="id", model_name="webOS", friendly_name="TV", cast_type="cast", manufacturer="LG"
+        ))
+        self.browser = mock.Mock()
+        self.discover = mock.Mock(return_value=([self.a_cast("other.local"), self.found], self.browser))
+        self.built = mock.Mock(return_value=self.direct)
+        for name, value in {
+            "dial": types.SimpleNamespace(get_device_info=self.asked),
+            "CastInfo": mock.Mock(),
+            "HostServiceInfo": lambda host, port: (host, port),
+            "get_chromecast_from_cast_info": self.built,
+            "get_chromecasts": self.discover,
+        }.items():
+            patcher = mock.patch.object(library, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def a_cast(self, host):
+        cast = mock.Mock()
+        cast.cast_info = types.SimpleNamespace(host=host)
+        return cast
+
+    def connect(self):
+        with mock.patch.object(sys, "stdout", self.said):
+            return chromecast_helper.connect("tv.local")
+
+    def test_a_host_that_answers_is_connected_to_without_any_discovery(self):
+        cast, browser = self.connect()
+
+        self.assertIs(self.direct, cast)
+        self.assertIsNone(browser)
+        self.discover.assert_not_called()
+
+    def test_a_host_that_does_not_say_what_it_is_is_looked_for(self):
+        self.asked.return_value = None
+
+        cast, browser = self.connect()
+
+        self.assertIs(self.found, cast)
+        self.assertIs(self.browser, browser)
+
+    def test_a_host_that_answers_but_does_not_connect_is_let_go_and_looked_for(self):
+        self.direct.wait.side_effect = RuntimeError("no status")
+
+        cast, _ = self.connect()
+
+        self.assertIs(self.found, cast)
+        self.direct.disconnect.assert_called_once()
+
+    def test_nothing_found_either_way_is_said_and_ends_the_helper(self):
+        self.asked.return_value = None
+        self.discover.return_value = ([], self.browser)
+
+        with self.assertRaises(SystemExit):
+            self.connect()
+        self.assertIn("no Chromecast answered at tv.local", self.said.getvalue())
+
+
 class ConnectionEventTest(unittest.TestCase):
     def said(self, status):
         out = io.StringIO()

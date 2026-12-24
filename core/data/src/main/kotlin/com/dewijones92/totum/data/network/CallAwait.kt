@@ -1,4 +1,4 @@
-package com.dewijones92.totum.data.torrent
+package com.dewijones92.totum.data.network
 
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -8,7 +8,7 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+public suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(
         object : Callback {

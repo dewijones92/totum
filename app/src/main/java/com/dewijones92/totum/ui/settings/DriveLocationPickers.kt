@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.dewijones92.totum.backup.drive.BackupLocation
+import com.dewijones92.totum.backup.drive.BackupPlace
 import com.dewijones92.totum.backup.drive.DriveBackup
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.launch
@@ -40,7 +41,9 @@ fun rememberDriveLocationPickers(onChosen: (BackupLocation) -> Unit): DriveLocat
 
 private fun kept(context: Context, uri: Uri, isFolder: Boolean): BackupLocation {
     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-    runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
-        .onFailure { Diag.warn("backup", "could not keep access to $uri", it) }
-    return BackupLocation(uri.toString(), isFolder)
+    val location = BackupLocation(uri.toString(), isFolder)
+    runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }.onFailure {
+        Diag.warn("backup", "could not keep access to a $location: ${BackupPlace.withoutAddresses(it.toString())}")
+    }
+    return location
 }

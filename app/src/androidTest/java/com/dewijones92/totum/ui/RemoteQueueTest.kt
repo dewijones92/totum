@@ -25,8 +25,10 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueEdit
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
+import com.dewijones92.totum.data.targets.TargetCaptions
 import com.dewijones92.totum.data.targets.TargetColours
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
@@ -43,6 +45,7 @@ import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.targets.ContextTargetWords
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.JUMP_TO_PLAYING_TAG
+import com.dewijones92.totum.ui.queue.NO_CAPTIONS_TAG
 import com.dewijones92.totum.ui.queue.QUEUE_LIST_TAG
 import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.REMOTE_CARD_TAG
@@ -126,6 +129,23 @@ class RemoteQueueTest {
         compose.waitForIdle()
         hold()
         return pi
+    }
+
+    @Test
+    fun aFilmWithOnlyPictureSubtitlesSaysWhyThereIsNoButton() {
+        showStrip(tv.copy(captions = TargetCaptions(whyNone = NoCaptions.PICTURE_ONLY.name)))
+
+        compose.onNodeWithTag(NO_CAPTIONS_TAG).assertTextEquals(
+            "💬 No subtitles: this film only has picture ones, which LG TV can't show",
+        )
+        TestShots.take("tv-has-no-subtitles")
+    }
+
+    @Test
+    fun aFilmWithSubtitlesOrAPiThatDoesNotSayExplainsNothing() {
+        showStrip(tv.copy(captions = TargetCaptions(offered = listOf("en"), whyNone = NoCaptions.PICTURE_ONLY.name)))
+
+        compose.onAllNodesWithTag(NO_CAPTIONS_TAG).assertCountEquals(0)
     }
 
     private fun scrollToTheStatus() =

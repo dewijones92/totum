@@ -20,6 +20,7 @@ internal object DiagnosticsStore {
     internal const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
     internal const val MAX_AGE_DAYS = 14L
     internal const val STATE_CACHE_NAME = "state-cache.gz"
+    internal const val PART_SENT_NAME = "part-sent.tsv"
     internal const val REFUSED_DIR = "refused"
     internal const val WRITING_SUFFIX = ".partial"
     internal const val PARTIAL_MAX_AGE_HOURS = 1L

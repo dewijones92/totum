@@ -53,6 +53,7 @@ import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackEvent
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -164,6 +165,8 @@ class PlaybackQueue(
     private val shield: ItemShield = NoShield,
     private val openExternally: (PlayableItem, HttpUrl) -> Boolean = { _, _ -> false },
     private val markPlayed: suspend (MediaItemId) -> Unit = {},
+    private val limitOf: (MediaItem) -> PictureLimit? = { null },
+    private val pictureIsElsewhere: () -> Boolean = { false },
     seriesRun: suspend (MediaItem) -> JellyfinSeriesRun? = { null },
     operations: Operations? = null,
     loadWaitMs: Long = QueueLoadGuard.DEFAULT_WAIT_MS,
@@ -1392,7 +1395,19 @@ class PlaybackQueue(
         if (retry && !rescueIntent.stillWanted(queued.item.id, playingNow?.item?.id)) return true
         // Recorded before routing, so a peek and a queued play are equally "playing".
         becameCurrent(queued, fresh = !retry, reason = reason)
+        if (!retry && !forceAudio) warnIfBeyondThisDevice(queued)
         return route(queued, startPositionMs, streamRefused, forceAudio)
+    }
+
+    private fun warnIfBeyondThisDevice(queued: PlayableItem) {
+        if (audioPreferred() || pictures.soundOnly(queued)) return
+        val limit = limitOf(queued.item) ?: return
+        if (pictureIsElsewhere()) {
+            Diag.log("queue", "${queued.item.id.value} is beyond this phone ($limit), but a TV shows it; no warning")
+            return
+        }
+        Diag.log("queue", "${queued.item.id.value} starts anyway, though this device cannot show its picture ($limit)")
+        _notices.tryEmit(QueueNotice.BeyondThisDevice(limit))
     }
 
     internal var plays = 0L

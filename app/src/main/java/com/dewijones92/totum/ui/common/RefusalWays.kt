@@ -14,14 +14,18 @@ import com.dewijones92.totum.targets.wayOutOf
 internal class RefusalWays(
     private val options: () -> List<PlayOnOption>,
     private val heldAtHome: (PlayableItem) -> Boolean,
-    private val reach: (VideoCodecFamily) -> Int?,
+    private val reach: (String) -> Int?,
     private val playOn: (PlayableItem, PlayOnOption) -> Unit,
     private val fetchCopy: (PlayableItem, Int) -> Unit,
 ) {
-    fun reachOf(problem: PlaybackProblem.CannotDecode): Int? = problem.codecFamily?.let(reach)
+    fun reachOf(problem: PlaybackProblem.CannotDecode): Int? {
+        val asked = problem.codecs?.takeIf { VideoCodecFamily.of(it) != null } ?: problem.codecFamily?.prefixes?.first()
+        return asked?.let(reach)
+    }
 
     fun wayOut(tap: RefusedTap, isDownloaded: (MediaItemId) -> Boolean): WayOut? {
-        val problem = tap.problem as? PlaybackProblem.CannotDecode ?: return null
+        val problem = tap.problem ?: return null
+        val reach = (problem as? PlaybackProblem.CannotDecode)?.let(::reachOf)
         val item = tap.item ?: return null
         val way = wayOutOf(
             problem,
@@ -30,13 +34,12 @@ internal class RefusalWays(
                 heldAtHome = heldAtHome(item),
                 downloaded = isDownloaded(item.item.id),
                 options = options(),
-                reach = reachOf(problem),
+                reach = reach,
             ),
         )
         Diag.log(
             "ui",
-            "way out of \"${tap.title}\" [${problem.format} ${problem.width}x${problem.height} " +
-                "decoderStopped=${problem.decoderStopped} reach=${reachOf(problem)}p " +
+            "way out of \"${tap.title}\" [$problem reach=${reach}p " +
                 "atHome=${heldAtHome(item)} downloaded=${isDownloaded(item.item.id)}] -> ${way ?: "none offered"}",
         )
         return way

@@ -2,7 +2,7 @@
 title: A seek on a processed speaker restarts it from the new place, and a TV's natural end counts when the deck thought it paused
 kind: adr
 status: accepted
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # 217. A seek on a processed speaker restarts it from the new place, and a TV's natural end counts when the deck thought it paused
@@ -110,3 +110,28 @@ never moves is, and an mpv that answers nothing is.
   `TargetDeckEndWhilePausedTest`, the seek log in `CastControlTest`). The Pi's own log lines for report 08c7d3e9 were not in the
   evidence (only the phone's), so the real mpv reply to `seek` on a stdin stream is unknown, which is why the piped case
   restarts without relying on it.
+
+## Amendment 2026-12-24: the deck follows a pause or a resume made on the device itself
+
+The gap named above ("the deck's `playing` flag is still the phone's idea of pause") reached Dewi: a TV paused with its own remote
+went on showing as playing in the app for about a minute, then as stalled.
+
+- **A device now says one of three things**: playing, paused, or neither (`CastReading.playsNow`, `TargetPlayer.playsNow`).
+  Before, "not playing" covered a pause and buffering alike, so it could not be used.
+- **`PauseMirror` (`:core:cast`) is the one rule**, used by the Pi's deck and by the phone's own nearby cast. It follows the device
+  both ways, except in the 4 s after Totum asked for something (the answer may be from before), and a pause counts only once the
+  device has played since the load, because some read "paused" while they get ready.
+- **The deck hears it twice**: at once by `onPlaysNow` (shaped like `onSeekRefused`), and by the 5 s watch, which catches a message
+  that was missed or came too early. Nothing is followed while an item is starting, being looked up, waiting or loading.
+- **A pause on the device is treated as a pause from the phone**: the place is kept and reported, nothing is called stalled, and
+  nothing is sent back to the device. The sleep timer needs no change: it runs on and ends the same way as after a phone pause.
+- **An end while paused** still goes through `endIsIgnored`. After a resume on the TV the deck now believes it is playing, so the
+  end counts without the remembered place; that stays for devices that cannot say.
+
+| Can say it is paused | Cannot |
+|---|---|
+| Chromecast, AirPlay, DLNA, Kodi, a Jellyfin app, a browser page | the Bluetooth and wired speakers: `mpv` runs on the Pi and nothing but Totum can pause it |
+
+AirPlay tells a pause from an empty buffer by `playbackBufferEmpty` and `readyToPlay`. Kodi reports speed 0 for a pause only.
+**Not verified** on the real TV. Tests: `PauseMirrorTest`, `TargetDeckFollowsTheDeviceTest`, `CastControlTest` (PAUSED and BUFFERING
+differ), `CastControlPlayerTest`, `airplay_helper_test.py`.

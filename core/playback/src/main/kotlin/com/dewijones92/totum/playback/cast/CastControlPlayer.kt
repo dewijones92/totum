@@ -14,6 +14,8 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.playback.SeekSteps
 import com.dewijones92.totum.playback.cast.control.CastControl
 import com.dewijones92.totum.playback.cast.control.CastReading
+import com.dewijones92.totum.playback.cast.control.PauseMirror
+import com.dewijones92.totum.playback.cast.control.PauseVerdict
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
@@ -72,6 +74,7 @@ internal class CastControlBridge<T>(
     private var volumePercent: Int? = null
     private var loadGeneration: Long = 0L
     private var pollTask: ScheduledFuture<*>? = null
+    private val pauses = PauseMirror(now)
 
     fun attach(control: CastControl) {
         val previous: CastControl?
@@ -157,6 +160,7 @@ internal class CastControlBridge<T>(
         val controlToTell: CastControl?
         synchronized(lock) {
             wantsToPlay = playWhenReady
+            pauses.asked()
             controlToTell = activeControl.takeIf { prepared }
         }
         if (controlToTell != null) {
@@ -174,6 +178,7 @@ internal class CastControlBridge<T>(
         val switchedItem: Boolean
         val controlToSeek: CastControl?
         synchronized(lock) {
+            pauses.asked()
             askedMs = targetPos
             reading = null
             ended = false
@@ -261,6 +266,7 @@ internal class CastControlBridge<T>(
         synchronized(lock) {
             if (activeControl !== control || !prepared) return
             reading = latest
+            followTheDeviceLocked(latest)
             if (vol != null && vol != volumePercent) {
                 volumePercent = vol
                 volumeUpdated = true
@@ -268,6 +274,16 @@ internal class CastControlBridge<T>(
         }
         if (volumeUpdated) onVolumeChanged(vol)
         onStateChanged()
+    }
+
+    private fun followTheDeviceLocked(latest: CastReading?) {
+        val verdict = pauses.judge(latest?.playsNow, wantsToPlay) as? PauseVerdict.Follow ?: return
+        Diag.log(
+            TAG,
+            "dewidebug nearby ${if (verdict.playing) "resumed" else "paused"} on the device itself at " +
+                "${latest?.positionMs}ms, so the phone follows [wantsToPlay was $wantsToPlay]",
+        )
+        wantsToPlay = verdict.playing
     }
 
     fun snapshot(): CastControlSnapshot<T> = synchronized(lock) {
@@ -314,6 +330,7 @@ internal class CastControlBridge<T>(
             ended = false
             failed = false
             generation = ++loadGeneration
+            pauses.loaded()
             startPollLocked()
         }
         val meta = itemMeta(item)

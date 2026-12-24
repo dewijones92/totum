@@ -39,12 +39,15 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.SegmentSkip
 import com.dewijones92.totum.domain.isNearlyFinished
 import com.dewijones92.totum.domain.isStill
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.cast.PictureStallJudge
+import com.dewijones92.totum.playback.cast.control.PauseMirror
+import com.dewijones92.totum.playback.cast.control.PauseVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -99,16 +102,13 @@ internal class TargetDeck(
     private val pictureJudge = PictureStallJudge()
     private var showsPicture = false
     private var lastPictureKind: PictureStallJudge.Kind? = null
-    private var linkMs = 0L
-    private var sinkWaitMs = 0L
-    private var resolveMs = 0L
-    private var resolveWaitedMs = 0L
-    private var playMs = 0L
+    private val startTimes = DeckStartTimes(target.id, clock)
     private var early: EarlyLookUp? = null
     private var sound = SoundSettings()
     private var loadedSound: SoundSettings? = null
     private var repeat = RepeatMode.OFF
     private var captionChoice = CaptionChoice()
+    private val captions = DeckCaptions(target.id, player)
     private var drops = 0
     private var startedAtMs = 0L
     private var startGeneration = 0L
@@ -144,6 +144,10 @@ internal class TargetDeck(
         switchOff = { lock.withLock { switchedOffBySleep() } },
         stop = { lock.withLock { stoppedBySleep() } },
     )
+
+    private val skips = DeckSkips(target.id, scope, clock, sounds::segmentsFor, ::lookForASkip)
+    private val pauses = PauseMirror(clock)
+    private val pauseWaits = LogOnChange("targets")
 
     init {
         restore()
@@ -223,14 +227,11 @@ internal class TargetDeck(
         canSwitchOff = link.canSwitchOff,
         powerNote = if ((link.power ?: player.power) == TargetPower.WAKING) link.powerNote else null,
         plays = player.plays,
-        captions = TargetCaptions(
-            on = captionChoice.on,
-            language = captionChoice.language,
-            offered = player.captionsOffered,
-            shown = player.captionsShown,
-        ),
+        captions = captions.state(captionChoice),
         nextStack = queue.nextStack?.toTarget(),
         anchor = queue.anchor?.value.takeIf { queue.currentIndex < 0 },
+        skips = skips.state(),
+        lastStart = startTimes.state(),
     )
 
     private fun positionNow(): Long = (if (queue.current != null) playerPlace() else null) ?: placeMs
@@ -273,6 +274,7 @@ internal class TargetDeck(
         val wasLoading = loadingPlace.isLoading
         val place = loadingPlace.place(player.positionMs, playing)
         val holdJustEnded = wasLoading && !loadingPlace.isLoading
+        if (place != null && !loadingPlace.isLoading) queue.current?.let { startTimes.placeRead(it.itemId(), place) }
         if (place != 0L || placeMs <= 0L || holdJustEnded) {
             zeroReadsIgnored = 0
             return place
@@ -346,6 +348,7 @@ internal class TargetDeck(
         problem = null
         playingAgain("a queue was sent to it")
         request.repeat?.let(::setRepeat)
+        skips.categoriesAsked(request.skipCategories)
         provenance.note(wanted, request.from, ownerId(), request.loop)
         val lookingUp = placedOnTheItemBeingLookedUp(request)
         val currentEnded = ended && !lookingUp
@@ -466,8 +469,9 @@ internal class TargetDeck(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun startGuarded(index: Int, asked: Long?, because: String) {
+    private suspend fun startGuarded(index: Int, asked: Long?, because: String, acceptedAtMs: Long? = null) {
         attemptedIndex = null
+        startTimes.begin(acceptedAtMs)
         try {
             startAt(index, asked)
         } catch (e: CancellationException) {
@@ -512,26 +516,14 @@ internal class TargetDeck(
                 "${target.id}: the waiting start of ${start.itemId} was at ${start.index}, it is at $index now",
             )
         }
-        val began = clock()
-        resolveMs = 0
-        resolveWaitedMs = 0
-        playMs = 0
         try {
-            startGuarded(index, start.startAtMs, "the waiting start")
+            startGuarded(index, start.startAtMs, "the waiting start", start.acceptedAtMs)
         } finally {
             starting = pending != null
             early?.result?.cancel()
             early = null
         }
-        val overlap = resolveMs - resolveWaitedMs
-        Diag.log(
-            "targets",
-            "${target.id}: start of item $index done, playing=$playing " +
-                "accepted=${began - start.acceptedAtMs - linkMs}ms-before-the-link link=${linkMs}ms " +
-                "sinkWait=${sinkWaitMs}ms resolve=${resolveMs}ms resolveWaitedAfterLink=${resolveWaitedMs}ms " +
-                "play=${playMs}ms total=${clock() - began + linkMs}ms " +
-                "(resolve ${if (overlap > 0) "overlapped the link by ${overlap}ms" else "did not overlap the link"})",
-        )
+        Diag.log("targets", "${target.id}: start of item $index done, playing=$playing ${startTimes.line()}")
     }
 
     suspend fun control(control: TargetControl): TargetState =
@@ -587,12 +579,8 @@ internal class TargetDeck(
             TargetAction.JUMP -> index?.let { moveTo(it) }
             TargetAction.SEEK -> control.positionMs?.let {
                 Diag.log("targets", "dewidebug ${target.id}: seek to ${it}ms asked, held place was ${placeMs}ms")
-                player.seek(it)
-                lastSeekAskedMs = it
-                placeMs = it
-                forgetPlayerRead("a seek to ${it}ms")
-                if (loadingPlace.isLoading) loadingPlace.begin(it, player.positionMs, "a seek while it loaded")
-                lastSeenMs = null
+                seekTo(it)
+                skips.sought(it)
             }
             TargetAction.VOLUME -> Unit
             TargetAction.STOP -> {
@@ -620,6 +608,42 @@ internal class TargetDeck(
         return state()
     }
 
+    private fun seekTo(ms: Long) {
+        pauses.asked()
+        player.seek(ms)
+        lastSeekAskedMs = ms
+        placeMs = ms
+        forgetPlayerRead("a seek to ${ms}ms")
+        if (loadingPlace.isLoading) loadingPlace.begin(ms, player.positionMs, "a seek while it loaded")
+        lastSeenMs = null
+    }
+
+    suspend fun lookForASkip(): Long? {
+        if (!mayLookForASkip() || !lock.tryLock()) return null
+        return try {
+            if (mayLookForASkip()) skipIfInsideASegment() else null
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun mayLookForASkip(): Boolean = playing && !starting && resolving == null && pending == null && !isLive()
+
+    private suspend fun skipIfInsideASegment(): Long? {
+        val entry = queue.current ?: return null
+        val at = playerPlace()
+        if (at == null || loadingPlace.isLoading) return null
+        val length = listOfNotNull(player.durationMs, entry.item.item.duration?.inWholeMilliseconds).maxOrNull()
+        val skip = skips.judge(entry.itemId(), at, length) as? SegmentSkip.Seek ?: return at
+        if (skip.endsItem) {
+            endedLocked(failed = false, there = true)
+        } else {
+            seekTo(skip.toMs)
+            save()
+        }
+        return skip.toMs
+    }
+
     private suspend fun pausePlaying() {
         cancelPending("paused")
         val looking = resolving
@@ -632,9 +656,53 @@ internal class TargetDeck(
         if (!playing) return
         reportProgress(finished = false)
         captureThePlace()
+        pauses.asked()
         player.pause(true)
         playing = false
         advancingWhilePausedLogged = false
+    }
+
+    suspend fun deviceSays(playingThere: Boolean) {
+        pauses.told(playingThere)
+        lock.withLock { followTheDevice("it said so") }
+    }
+
+    private fun settledOnAnItem(): Boolean = holdsItem() && !starting && resolving == null && pending == null
+
+    private suspend fun followTheDevice(how: String) {
+        if (!settledOnAnItem()) return
+        val item = queue.current?.itemId()
+        val place = playerPlace()
+        if (loadingPlace.isLoading) return
+        if (item != null && player.playsNow == true) startTimes.saysItPlays(item)
+        when (val verdict = pauses.judge(player.playsNow, playing)) {
+            PauseVerdict.Agrees -> Unit
+            is PauseVerdict.Wait -> pauseWaits.log(
+                "device",
+                "$item ${player.playsNow} $playing",
+                "dewidebug ${target.id}: the device says playing=${player.playsNow} and the deck " +
+                    "playing=$playing for $item; not followed yet: ${verdict.why}",
+            )
+            is PauseVerdict.Follow -> follow(verdict.playing, "$item at ${place ?: placeMs}ms, $how")
+        }
+    }
+
+    private suspend fun follow(playingThere: Boolean, what: String) {
+        Diag.log(
+            "targets",
+            "${target.id}: ${if (playingThere) "resumed" else "paused"} on the device itself, so the deck follows " +
+                "[$what; the deck believed playing=$playing]",
+        )
+        if (!playingThere) {
+            reportProgress(finished = false)
+            captureThePlace()
+        }
+        playing = playingThere
+        advancingWhilePausedLogged = false
+        lastSeenMs = null
+        movedAtMs = clock()
+        if (problem?.trouble?.kind == TroubleKind.STALLED) problem = null
+        save()
     }
 
     private suspend fun switchedOff() {
@@ -1069,10 +1137,8 @@ internal class TargetDeck(
         if (!linked && needsLink && ahead != null) volumeControl?.refresh()
         return lock.withLock {
             reachedAhead = ahead
-            if (!linked && needsLink) {
-                linkMs = connectedFor
-                sinkWaitMs = link.sinkWaitMs
-            }
+            val waitedForIt = !linked && needsLink
+            startTimes.linked(if (waitedForIt) connectedFor else 0, if (waitedForIt) link.sinkWaitMs else 0)
             try {
                 block()
             } finally {
@@ -1121,6 +1187,7 @@ internal class TargetDeck(
         if (!lock.tryLock()) return
         try {
             if (resolving == null && heldLinkStillThereLocked(probe)) {
+                followTheDevice("seen by the watch")
                 watchLocked()
                 dwellLocked()
             }
@@ -1286,6 +1353,7 @@ internal class TargetDeck(
         )
         if (note != null) {
             pictureJudge.loaded(clock(), from)
+            pauses.loaded()
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
             lastSeenMs = null
             movedAtMs = clock()
@@ -1342,6 +1410,9 @@ internal class TargetDeck(
                 "${entry?.item?.item?.title}; stopping and keeping the place at ${placeMs}ms",
         )
         drops++
+        skips.end()
+        startTimes.end()
+        captions.end()
         linkMisses = 0
         linkUnknowns = 0
         playing = false
@@ -1411,6 +1482,7 @@ internal class TargetDeck(
         }
         val held = holdsItem()
         if (held && sound == loadedSound) {
+            pauses.asked()
             player.pause(false)
             playing = true
             lastSeenMs = null
@@ -1476,8 +1548,7 @@ internal class TargetDeck(
         if (resolving === mine) resolving = null
         outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
         val doneAt = clock()
-        resolveMs += doneAt - (beside?.beganAtMs ?: lookedUpAt)
-        resolveWaitedMs += doneAt - lookedUpAt
+        startTimes.lookedUp(tookMs = doneAt - (beside?.beganAtMs ?: lookedUpAt), waitedMs = doneAt - lookedUpAt)
         if (mine.generation != startGeneration) {
             Diag.log(
                 "targets",
@@ -1580,6 +1651,7 @@ internal class TargetDeck(
             forgetPlayerRead("a load from ${startAtMs}ms")
             forgetSeekAsked("a load from ${startAtMs}ms")
             val playBegan = clock()
+            pauses.loaded()
             player.play(
                 PlayRequest(
                     stream.url,
@@ -1594,8 +1666,9 @@ internal class TargetDeck(
                 ),
             )
             stillTold = false
-            playMs += clock() - playBegan
+            val loadedInMs = clock() - playBegan
             loadingPlace.begin(startAtMs, player.positionMs, "${item.item.id.value} sent to $reached")
+            startTimes.loaded(item.item.id.value, startAtMs, loadedInMs)
             playing = true
             ended = false
             loadedSound = sound
@@ -1605,6 +1678,8 @@ internal class TargetDeck(
             showsPicture = picture
             pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
+            skips.begin(item, isLive())
+            captions.begin(item.item.id.value, stream, picture, startAtMs)
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(
                 "targets",
@@ -1721,6 +1796,9 @@ internal class TargetDeck(
         supersedeStart(why)
         ended = ranOut
         val wasLinked = destination != null
+        skips.end()
+        startTimes.end()
+        captions.end()
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = 0
         loadingPlace.clear("playback stopped: $why")
@@ -1753,6 +1831,8 @@ internal class TargetDeck(
             powerNote = null,
             captions = TargetCaptions(captionChoice.on, captionChoice.language),
             ranOut = ended,
+            skips = skips.saved(),
+            lastStart = null,
         ),
         target.id
     )
@@ -1771,6 +1851,7 @@ internal class TargetDeck(
         repeat = saved.repeat.takeIf { it.onATarget } ?: RepeatMode.OFF
         captionChoice = CaptionChoice(on = saved.captions.on, language = saved.captions.language)
         provenance.restore(saved.entries)
+        skips.restore(saved.skips)
         placeMs = saved.positionMs.takeIf { queue.current != null } ?: 0
         val anchored = saved.anchor?.takeIf { id -> queue.currentIndex < 0 && queue.entries.any { it.itemId() == id } }
         if (anchored != null) queue = queue.copy(anchor = MediaItemId(anchored))

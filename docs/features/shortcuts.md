@@ -3,7 +3,7 @@ title: Shortcuts — pin anything; a pin plays at once
 kind: feature
 status: shipped
 area: library
-updated: 2026-11-07
+updated: 2026-12-24
 ---
 
 # Shortcuts
@@ -16,12 +16,21 @@ songs all carry the artist's name (report 0.1.824: *"isn't the lists a bit ambig
 Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put the tile back in its slot
 (2026-11-06, [ADR 128](../adr/0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md)).
 
+A card also says what the item's row says: who made it, whether it is on the phone or the Pi, how far in you are and whether
+it is played. A show says how much of it is on the phone and unplayed, an album how many of its songs are here, and an account
+playlist nothing, because its songs are not stored. **↕️ Rearrange**, in the Pinned row's header and in a pinned thing's
+long-press menu, opens the pins as a list to drag by the handle (or Move up / Move down with a screen reader). The order is
+kept, travels in the backup and comes back with a restore
+(2026-12-24, [ADR 264](../adr/0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md)).
+
 | What | Where |
 |---|---|
 | The pin model and its codec | `app/…/pins/Pin.kt` |
 | Storage, backup | `pins/PinStore.kt`, `pins/PinBackup.kt` |
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
 | Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
+| What a card says, and what a show or album holds | `ui/common/ItemCard.kt`, `pins/PinHoldings.kt` |
+| Rearranging | `ui/common/PinRearrange.kt`, `ui/common/DragGrip.kt` (shared with the queue), `PinStore.move` |
 | Menu entries, the row, the page toggles | `ui/common/Pins.kt`, `ui/common/PinnedRow.kt`, `MediaItemSheet.kt` |
 
 ## Tests
@@ -30,7 +39,9 @@ Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put
 |---|---|---|
 | unit | `app/…/pins/PinsTest` | every kind round-trips; one pin per key; album as a music group; a video flags the player; an artist with no id plays its mix; a show plays its newest unplayed episode |
 | unit | `app/…/ui/common/PinKindTest` | a radio, an album and every song by one artist each say what they are; a shuffled album says so |
-| unit | `app/…/pins/PinBackupTest` | pins travel in a backup and merge on restore |
+| unit | `app/…/pins/PinBackupTest` | pins travel in a backup and merge on restore, in the backup's order |
+| unit | `app/…/pins/PinMoveTest`, `PinHoldingsTest` | moving a pin, also while others come and go; what a show or album holds |
+| instrumented | `app/…/ui/PinCardsTest`, `PinRearrangeTest` | what a card says, titles in line, large letters; the ways into Rearrange, dragging, Move up / Move down |
 
 ## Tests owed (2026-11-06 consistency sweep)
 

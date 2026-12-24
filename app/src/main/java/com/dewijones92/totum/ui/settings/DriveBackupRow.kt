@@ -47,6 +47,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns: LastRuns? = null) {
     val status by drive.status.collectAsStateWithLifecycle()
+    val place by drive.place.collectAsStateWithLifecycle()
+    val onlyHere = place?.onlyOnThisPhone == true
     val checked by (lastRuns?.observe(BackupCheckWorker.JOB_NAME) ?: flowOf(null)).collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     val checkedAt = LocalNow.current.toEpochMilli()
@@ -83,12 +85,22 @@ fun DriveBackupRow(drive: DriveBackup, operations: Operations? = null, lastRuns:
                 )
             }
         }
+        if (onlyHere) {
+            Text(
+                stringResource(R.string.drive_backup_only_on_this_phone),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         restored?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         FlowRow {
             if (status is DriveBackupStatus.NotSetUp) {
                 TextButton(onClick = pickers.folder) { Text(stringResource(R.string.drive_backup_choose_folder)) }
                 TextButton(onClick = pickers.file) { Text(stringResource(R.string.drive_backup_choose_file)) }
             } else {
+                if (onlyHere) {
+                    TextButton(onClick = pickers.file) { Text(stringResource(R.string.drive_backup_choose_file)) }
+                }
                 TextButton(onClick = { backUp("Back up now") }) {
                     Text(stringResource(R.string.drive_backup_now))
                 }
@@ -174,7 +186,7 @@ const val DRIVE_BACKUP_TAG = "drive-backup"
 
 internal fun BackupService.RestoreSummary.readable(): String =
     "$subscriptions subscriptions, $playlists playlists, $groupMembers group members, " +
-        "$history history items, $progressEntries positions"
+        "$history history items, $progressEntries positions, kept $keptNewer newer places"
 
 private const val DRIVE_BACKUP_KEY = "drive-backup"
 private const val DRIVE_RESTORE_KEY = "drive-restore"

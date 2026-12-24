@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.torrent
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.network.await
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

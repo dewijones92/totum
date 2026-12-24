@@ -120,6 +120,16 @@ class PlayerTest(unittest.TestCase):
 
         self.assertEqual("PAUSED", self.said.of("status")[-1]["state"])
 
+    def test_a_rate_of_nothing_with_an_empty_buffer_is_buffering_not_paused(self):
+        async def steps():
+            await self.load()
+            self.device.info_now = {"position": 3.0, "duration": 60.0, "rate": 0.0, "playbackBufferEmpty": True}
+            await asyncio.sleep(0.05)
+
+        self.run_async(steps)
+
+        self.assertEqual("BUFFERING", self.said.of("status")[-1]["state"])
+
     def test_an_item_that_ends_by_itself_is_finished_for_that_item(self):
         async def steps():
             await self.load()

@@ -25,7 +25,8 @@ Checks, cheapest first:
    backtick name is legal Kotlin and fine on the JVM, and fails the WHOLE androidTest dex build.
 9. No Compose test builds a coroutine scope on `Dispatchers.Default` or `IO`. The test rule resumes
    Compose's collectors on whichever thread emits, so a worker-thread scope puts composition on that
-   worker; the race is rare locally and fatal in CI.
+   worker; the race is rare locally and fatal in CI. Nor does one build a `LengthBackfill` or a
+   `SharedMetadataRepair` without naming `io`: their own `Dispatchers.IO` default overrides the scope's.
 10. No tracked text file holds a leftover merge-conflict marker (`<<<<<<< `, `=======` inside a conflict,
     `>>>>>>> `). One slipped into docs/adr/_index.md on 2026-11-27 and nothing in the Gradle gate reads
     markdown. The Python suites of check 6 are discovered, including `server/**/*_test.py`,
@@ -685,14 +686,49 @@ def worker_dispatchers_in_compose_test(source: str) -> list[str]:
     return sorted(set(WORKER_DISPATCHER.findall(code)))
 
 
+IO_BY_DEFAULT = re.compile(r"\b(LengthBackfill|SharedMetadataRepair)\(")
+PASSES_IO = re.compile(r"\bio\s*=")
+
+
+def call_arguments(code: str, opened: int) -> str:
+    depth = 0
+    for at in range(opened, len(code)):
+        if code[at] == "(":
+            depth += 1
+        elif code[at] == ")":
+            depth -= 1
+            if depth == 0:
+                return code[opened + 1:at]
+    return code[opened + 1:]
+
+
+def io_left_to_default_in_compose_test(source: str) -> list[str]:
+    code = code_only(source)
+    if not COMPOSE_RULE.search(code):
+        return []
+    return sorted({
+        call.group(1) for call in IO_BY_DEFAULT.finditer(code)
+        if not PASSES_IO.search(call_arguments(code, call.end() - 1))
+    })
+
+
 def check_compose_tests_stay_on_the_main_thread() -> int:
     problems = 0
     for path in sorted(ROOT.glob("*/src/androidTest/**/*.kt")) + sorted(ROOT.glob("*/*/src/androidTest/**/*.kt")):
-        for dispatcher in worker_dispatchers_in_compose_test(path.read_text()):
+        source = path.read_text()
+        for name in io_left_to_default_in_compose_test(source):
+            problems += fail(
+                f"{path.relative_to(ROOT)}: a Compose test builds {name} without `io = Dispatchers.Main`. Its own default, "
+                "Dispatchers.IO, overrides the scope it is given, mainThreadScope() included, so what it feeds a screen "
+                "changes on a worker thread, which can corrupt the slot table."
+            )
+        for dispatcher in worker_dispatchers_in_compose_test(source):
             problems += fail(
                 f"{path.relative_to(ROOT)}: a Compose test builds a scope on {dispatcher}. Flows it feeds a screen "
                 "then resume Compose's collector, and sometimes its recomposition, on that worker thread, "
-                "which corrupts the slot table (PlayOnPickerTest crashed CI at 48e556f1). Use mainThreadScope()."
+                "which corrupts the slot table (PlayOnPickerTest crashed CI at 48e556f1). Use mainThreadScope(), "
+                "and pass a main dispatcher to any class with a worker default of its own (such as `io = Dispatchers.IO`), "
+                "because that default overrides the scope's."
             )
     if not problems:
         print("  ok: no Compose test runs its coroutines on a worker thread")

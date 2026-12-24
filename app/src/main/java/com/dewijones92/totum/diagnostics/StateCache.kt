@@ -8,6 +8,7 @@ internal class StateCache(
     private val now: () -> Long = System::currentTimeMillis,
     private val maxAgeMs: Long = DEFAULT_MAX_AGE_MS,
     private val maxSaveBytes: Long = DEFAULT_MAX_SAVE_BYTES,
+    private val partSent: (bytes: Long) -> Boolean = { false },
 ) {
     internal class Held(val bytes: ByteArray, val reused: Boolean, val ageMs: Long)
 
@@ -44,7 +45,14 @@ internal class StateCache(
         if (!saved.exists()) return null
         val age = now() - saved.lastModified()
         val length = saved.length()
-        if (length == 0L || age > maxAgeMs) {
+        val goingOn = age > maxAgeMs && partSent(length)
+        if (goingOn) {
+            Diag.log(
+                "diagnostics",
+                "saved state ${saved.name} is ${age / MS_PER_MINUTE} minutes old but part-sent, so its bytes go on",
+            )
+        }
+        if (length == 0L || (age > maxAgeMs && !goingOn)) {
             Diag.log(
                 "diagnostics",
                 "saved state ${saved.name} not used: " +

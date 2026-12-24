@@ -143,7 +143,8 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   `QueuePage` shows both (ADR 260).
 - **What an item is**: `MediaItem.pillar` / `PlayHandle.pillar`; where its bytes come from: `PlayableItem.fetchUrl`.
 - **Has something changed?** Collect `PlaybackController.events`; `state` is only how things are now.
-- **Skip segments**: only in `Media3PlaybackController`'s position ticker.
+- **Skip segments**: one decider, `SegmentSkipDecider`, with two callers: `Media3PlaybackController`'s position ticker on the
+  phone and `DeckSkips` for a Pi target (ADR 259).
 - **Downloads**: ⬇️ asks through `DownloadChooser` (ADR 77); every delete goes through `LockingDownloadManager` (ADR 75);
   pillar routing only in `RoutedDownloadStrategy`.
 - **Lists**: the header is `SortAndFilterSheet` + `TitleAndActions` (ADR 66) and slides away with `Modifier.scrollsAway()`

@@ -53,12 +53,15 @@ public data class SoundSettings(val skipSilence: Boolean = false, val boost: Vol
     val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetCaptions(
     val on: Boolean = true,
     val language: String = DEFAULT_CAPTION_LANGUAGE,
     val offered: List<String> = emptyList(),
     val shown: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val whyNone: String? = null,
 )
 
 @Serializable
@@ -185,6 +188,8 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val ranOut: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val skips: TargetSkips? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }
@@ -219,6 +224,8 @@ public data class TargetQueueRequest(
     val understandsStarting: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val handed: List<HandedResolve> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val skipCategories: List<String>? = null,
 ) {
     val group: QueueGroup? get() = groupOf(groupId, groupTitle)
 }
