@@ -97,7 +97,9 @@ class StateDumpTest {
         val dump = StateDump.build(
             StateTestData.inputs(secrets = listOf(prowlarrKey), hosts = HomeServerHosts.allFor(listOf(homeHost))),
             preferences,
-            builds = { listOf("stopped at totum.$homeHost with $prowlarrKey", "password=\"made-up-value\" after 12 ms") },
+            builds = {
+                listOf("stopped at totum.$homeHost with $prowlarrKey", "password=\"made-up-value\" after 12 ms")
+            },
         )
 
         val told = StateDump.unpack(dump.gzipped)["builds"].toString()
