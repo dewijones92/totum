@@ -449,8 +449,8 @@ class TreatTest {
     fun `a lost answer about a TV that is playing something else ends the looking and stops nothing`() = runTest {
         val h = harness()
         h.playAnswer = lost
-        repeat(3) { h.looks += ours(id = "somebody else's film") }
-        h.looks += ours(id = "somebody else's film")
+        repeat(3) { h.looks += ours(id = "another-film") }
+        h.looks += ours(id = "another-film")
         val store = savedStore()
         val treat = treat(h, store)
 
@@ -539,7 +539,7 @@ class TreatTest {
     fun `a start called off before the TV took it does not stop what somebody else is playing`() = runTest {
         val h = harness()
         h.playAnswer = lost
-        repeat(2) { h.looks += ours(id = "somebody else's film") }
+        repeat(2) { h.looks += ours(id = "another-film") }
         val store = savedStore()
         val treat = treat(h, store)
         treat.tap("a test")
