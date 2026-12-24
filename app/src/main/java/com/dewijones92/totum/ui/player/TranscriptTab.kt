@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -23,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -55,6 +51,7 @@ import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.ui.common.KeepWhenSettled
 import com.dewijones92.totum.ui.common.LocalSpoilerShield
 import com.dewijones92.totum.ui.common.RecentSearchChips
+import com.dewijones92.totum.ui.common.SearchPill
 import com.dewijones92.totum.ui.common.live
 import com.dewijones92.totum.ui.common.rememberRecentSearches
 import com.dewijones92.totum.ui.common.rememberResultHidden
@@ -220,14 +217,13 @@ private fun TranscriptSearch(
     KeepWhenSettled(recents, query, worthKeeping = matches > 0, why = "$matches line(s) found")
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                label = { Text(stringResource(R.string.transcript_search)) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { recents?.record(query, "the keyboard's search key") }),
+            SearchPill(
+                query = query,
+                onQueryChange = onQuery,
+                hint = stringResource(R.string.transcript_search),
+                onSearchKey = { recents?.record(query, "the keyboard's search key") },
                 modifier = Modifier.weight(1f).testTag(TRANSCRIPT_SEARCH_TAG),
+                inset = 0.dp,
             )
             if (matches > 0) {
                 Text(stringResource(R.string.transcript_match, match + 1, matches), Modifier.padding(horizontal = 8.dp))
@@ -239,7 +235,7 @@ private fun TranscriptSearch(
                 }
             }
         }
-        if (query.isEmpty()) RecentSearchChips(recents, onPick = onQuery, Modifier.padding(top = 8.dp))
+        if (query.isEmpty()) RecentSearchChips(recents, onPick = onQuery, Modifier.padding(top = 8.dp), inset = 0.dp)
     }
 }
 

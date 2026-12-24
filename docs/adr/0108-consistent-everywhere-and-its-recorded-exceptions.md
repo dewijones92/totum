@@ -91,7 +91,8 @@ Decided, not yet built (next consistency batch):
 - The audit's remaining items: stored queue/history rows lose show notes and chapters (a schema bump); private page
   spinners into the strip; six empty-state looks; three search-field designs. All four still open on 2026-11-13, with
   their evidence and effort in [consistency-leftovers](../todos/consistency-leftovers.md), the one list of what is
-  left.
+  left. The search fields are one design since 2026-12-24 (`SearchBox`,
+  [ADR 83](0083-every-search-box-offers-its-recent-searches.md)); ✨ Ask's message box is the exception.
 
 Consistency sweep, 2026-11-06 (done): one download wording on the strip and the Pi notices; the leftover "at home"
 words say "the Pi"; a bulk delete says "Delete from both" when a Pi copy exists; the episode picker names the codec; a

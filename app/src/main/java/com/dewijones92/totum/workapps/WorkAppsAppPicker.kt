@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.SearchBox
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,11 +59,14 @@ fun AppPickerDialog(chosen: Set<String>, onPick: (String) -> Unit, onDismiss: ()
         title = { Text(stringResource(R.string.work_apps_picker_title)) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = filter,
-                    onValueChange = { filter = it },
-                    label = { Text(stringResource(R.string.work_apps_picker_filter)) },
-                    modifier = Modifier.fillMaxWidth(),
+                SearchBox(
+                    query = filter,
+                    onQueryChange = { filter = it },
+                    hint = stringResource(R.string.work_apps_picker_filter),
+                    recentsScope = "work-apps",
+                    worthKeeping = shown.isNotEmpty(),
+                    why = "${shown.size} app(s) shown",
+                    inset = 0.dp,
                 )
                 FilterChip(
                     selected = everyApp,
