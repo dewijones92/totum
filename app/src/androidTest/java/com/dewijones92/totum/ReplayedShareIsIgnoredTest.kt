@@ -26,7 +26,7 @@ import org.junit.Test
  * The links carry an id of a video's shape, so a share that plays is looked up and reaches the
  * device's real queue through `playNow`. [LinksAnsweredHere] answers the lookup from this device.
  * It used to go to YouTube, which answers CI with 429: one extraction took 54 to 104 s, nothing can
- * interrupt it, and eight runs in December 2026 failed waiting for it.
+ * interrupt it, and ten runs in December 2026 failed waiting for it.
  */
 class ReplayedShareIsIgnoredTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
