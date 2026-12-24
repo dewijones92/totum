@@ -15,6 +15,7 @@ public object FirstUses {
         LONG_ONES_CHANNELS_FRESHENED("Long ones refreshed its channels"),
         DECODE_LIMITS_PURGED("old decode limits dropped once"),
         PROCESS_EXIT_READ("Android's record of why the app's process ended read and handled"),
+        SOUND_WITH_NO_DECODER_TOLD("a file whose sound this phone has no decoder for said so"),
         SCREEN_PAGE_COMMAND("a play control or queue row pressed on the PC screen page"),
         RADIO_VARIETY("a radio picked with the variety dial above Familiar"),
         RADIO_RETUNED("a playing radio re-tuned from the queue"),
