@@ -251,15 +251,16 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
     val brain = brainFromEnv()
     val jellyfin = jellyfinFromEnv()
     val downloadDir = File(System.getenv("TOTUM_DOWNLOADS") ?: "${System.getProperty("user.home")}/totum-downloads")
+    val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
     val health = HomeHealth(
         HomeHealth.Probes(
             freeBytes = { downloadDir.apply { mkdirs() }.usableSpace },
             ai = aiStateProbe(),
             jellyfin = jellyfin?.let { j -> { withContext(Dispatchers.IO) { j.reachable() } } },
             youTube = polite,
+            wentBack = PiWentBack(File(dataDir, PiWentBack.NOTE), BuildInfo.VERSION)::current,
         ),
     )
-    val dataDir = File(System.getenv("TOTUM_DATA") ?: "${System.getProperty("user.home")}/.totum")
     val mediaTools = piMediaTools(File(dataDir, "cast"))
     val home = HomeDownloads(
         dataDir = dataDir,
