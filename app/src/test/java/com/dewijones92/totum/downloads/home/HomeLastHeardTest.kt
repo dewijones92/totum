@@ -116,7 +116,7 @@ class HomeLastHeardTest {
         assertNull("a saved finished job is not offered as playable from home", home.atHome(video))
         assertTrue(home.jobs.value.isEmpty())
         val remembered = home.knowledge.value
-        assertEquals(PiSays.HasIt(CopyForm.VIDEO), remembered.about(MediaItemId("b")))
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO, bytes = 5), remembered.about(MediaItemId("b")))
         assertEquals("it may have ended since", PiSays.NotHeard, remembered.about(video.item.id))
     }
 
@@ -129,7 +129,7 @@ class HomeLastHeardTest {
 
         home.showLastHeard()
 
-        assertEquals(PiSays.HasIt(CopyForm.VIDEO), home.knowledge.value.about(video.item.id))
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO, bytes = 5), home.knowledge.value.about(video.item.id))
         assertEquals(HomeHeard.Live(now), home.heard.value)
         assertEquals(listOf(HomeJobState.DONE), home.view.value.jobs.map { it.state })
     }

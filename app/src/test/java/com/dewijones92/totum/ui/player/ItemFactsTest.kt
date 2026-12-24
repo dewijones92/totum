@@ -172,7 +172,8 @@ class ItemFactsTest {
             sourceId = SourceId("jellyfin:films"),
         )
 
-        val facts = itemFacts(film, state.copy(kind = MediaKind.PODCAST), DownloadState.NotDownloaded, null)
+        val playing = state.copy(itemId = film.id, kind = MediaKind.PODCAST)
+        val facts = itemFacts(film, playing, DownloadState.NotDownloaded, null)
 
         assertEquals(ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true), facts.single { it is ItemFact.Kind })
         assertEquals(
