@@ -1,8 +1,8 @@
 ---
 title: Media3 1.11 plays the silence at the end of an item
 kind: todo
-status: waiting
-updated: 2026-11-05
+status: fixed 2026-12-24 (a soak and a phone check still owed)
+updated: 2026-12-24
 ---
 
 # Media3 1.11 plays the silence at the end of an item
@@ -14,11 +14,11 @@ the 24 s fixture (eight 1 s tones, 2 s gaps) ended at 8.5 s on 1.10.1 and at 10.
 show the last 2 s gap playing at 1x (22107 → 24009 ms over ~2 s). Media3's own `SilenceSkippingAudioProcessor`
 constants are unchanged and the app uses its own `SilenceCuttingAudioProcessor`, so the difference is in how 1.11
 ends the stream (the sink or renderer waiting for the stream's length, or playing what the cutter drops at end of
-stream) — not yet pinned down.
+stream). The cause is below.
 
 1.11.1 also moved `MediaExtractorCompat` to `androidx.media3:media3-inspector` (`androidx.media3.inspector`) and made
-`ParsableByteArray` reads fail on the plain JVM (it reads `Build.FINGERPRINT`); the framer already copies bytes
-without that path (`takeInto`).
+`ParsableByteArray` reads fail on the plain JVM (it reads `Build.FINGERPRINT`); the AVI framer and, since
+2026-12-24, the frame-rate stamp copy bytes without that path (`takeInto`).
 
 **Not filed upstream**: a throwaway probe on totum-api35 (plain ExoPlayer, Media3's own `skipSilenceEnabled`, the same
 fixtures) ended at the same time on both versions (gaps.m4a 12024 → 12023 ms; gaps.mp3 12064 → 12555 ms), so the change
@@ -26,5 +26,19 @@ only shows with our own `SilenceCuttingAudioProcessor`: something it relies on a
 That is ours to fix (start from the 1.11 notes: `FLAG_STRICT_DURATION` checked by renderers, `StreamMetadata`
 `positionOffsetUs`, the 500 ms PCM buffer), not a Media3 bug report.
 
-Renovate skips exactly 1.11.1 (`allowedVersions` in `renovate.json`); a later Media3 comes as a PR and its CI run
-decides. To take one: the instrumented tests green (that test especially), then the soak.
+## The cause and the fix (2026-12-24)
+
+None of those three. Media3 1.11 turned ExoPlayer's **dynamic scheduling** on by default (it was experimental and off in 1.10):
+the player's work loop no longer wakes every 10 ms, it sleeps for as long as the renderers say nothing can progress. Once the last
+audio is written, `MediaCodecAudioRenderer.getDurationToProgressUs` answers up to half of what the audio buffer holds, about
+500 ms. Our `HeardClock` releases the last cut only when it is asked for the position in the last 100 ms of the stream
+(`END_SLACK_US`). Asleep across that window, nobody asks; the renderer then ends, the player's standalone clock takes over, and it
+walks through the cut at 1x. The upstream probe above was clean because Media3's own processor does not rely on being asked.
+
+`silenceAwarePlayer` (`AudioChain.kt`) builds the service's player and the silence preview with
+`experimentalSetDynamicSchedulingEnabled(false)`, the loop both have always had. `SilenceIsReallyCutTest` is the proof.
+
+Also in 1.11: `DefaultAudioTrackBufferSizeProvider` ignores its minimum and maximum PCM lengths unless a multiplication factor is
+set, so `SkipSilenceOutputBuffer` asks for its 1 s through `setTargetPcmBufferDurationUs`; it would have become 500 ms unnoticed.
+
+`renovate.json` no longer skips 1.11.1.

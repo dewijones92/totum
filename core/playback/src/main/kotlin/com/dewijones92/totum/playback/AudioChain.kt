@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -19,6 +20,11 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import kotlin.concurrent.thread
 
 private const val LATE_THRESHOLD_TO_DROP_INPUT_US = 15_000L
+
+@OptIn(markerClass = [UnstableApi::class, ExperimentalApi::class])
+@UnstableApi
+internal fun silenceAwarePlayer(context: Context): ExoPlayer.Builder =
+    ExoPlayer.Builder(context).experimentalSetDynamicSchedulingEnabled(false)
 
 @OptIn(markerClass = [UnstableApi::class, ExperimentalApi::class])
 @UnstableApi

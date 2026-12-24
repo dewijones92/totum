@@ -7,9 +7,9 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
-import androidx.media3.exoplayer.MediaExtractorCompat
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.inspector.MediaExtractorCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -86,13 +86,13 @@ class AnMkvWhoseTracksComeLastTest {
     }
 
     @Test
-    fun theBareMedia3ChainFindsNoTracksAtAll() {
+    fun theBareMedia3ChainFindsBothTracksToo() {
         val layout = MkvBytes.layout(MkvBytes.Order.TRACKS_LAST_NAMED, clusters = CLUSTERS)
 
         val seen = seenBy(DefaultExtractorsFactory(), layout)
 
         android.util.Log.i("dewidebug", "bare Media3: ${seen.mimes} after ${seen.bytesRead} bytes")
-        assertEquals(emptyList<String>(), seen.mimes)
+        assertEquals(setOf("video/x-vnd.on2.vp8", "audio/raw"), seen.mimes.toSet())
     }
 
     private companion object {

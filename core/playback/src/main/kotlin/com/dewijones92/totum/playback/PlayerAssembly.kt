@@ -38,7 +38,7 @@ internal fun buildPlayerWithPreloads(
         .setBandwidthMeter(bandwidth)
         .setRenderersFactory(renderersFactory)
     val player = preloading.buildExoPlayer(
-        ExoPlayer.Builder(context)
+        silenceAwarePlayer(context)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

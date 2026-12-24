@@ -3,7 +3,7 @@ title: Skip-silence that actually skips
 kind: feature
 area: playback
 status: shipped
-updated: 2026-11-13
+updated: 2026-12-24
 ---
 
 # Skip-silence that actually skips
@@ -189,8 +189,12 @@ The cap alone made CI's picture test fail: while the clock owes part of a cut th
 draws frames of the pause that was cut. So the sink tells `SilenceVideoPresence` what is owed, and the video renderer
 (`SilenceCutPauseVideoRenderer`, built in `silenceAwareRenderers`) drops a decoded frame that falls before the end of the
 cut (30 ms tolerance, never the last frame) instead of drawing it (`SilenceCutPauseFrames`). Whether the capped clock stops
-the stall is still open; the renderer repeats Media3 1.10.1's default video renderer settings, so read it again on a Media3
-bump. Details and what was tried: ADR 163.
+the stall is still open; the renderer repeats Media3's default video renderer settings (read against 1.11.1), so read it again on
+a Media3 bump. Details and what was tried: ADR 163.
+
+The end of a stream needs the clock to be asked for the position in its last 100 ms, so `silenceAwarePlayer` keeps ExoPlayer's
+fixed 10 ms work loop. Media3 1.11 sleeps longer by default, and then the last pause plays in full
+([why](../todos/media3-1-11-trailing-silence.md)).
 
 ## A cut must not starve the speaker
 

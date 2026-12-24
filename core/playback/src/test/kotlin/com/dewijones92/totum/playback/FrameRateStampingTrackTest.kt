@@ -32,7 +32,7 @@ class FrameRateStampingTrackTest {
 
         override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
             val bytes = ByteArray(length)
-            data.readBytes(bytes, 0, length)
+            data.takeInto(bytes, 0, length)
             this.data.write(bytes)
         }
 

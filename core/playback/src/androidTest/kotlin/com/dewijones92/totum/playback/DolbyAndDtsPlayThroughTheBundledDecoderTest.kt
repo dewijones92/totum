@@ -60,7 +60,7 @@ class DolbyAndDtsPlayThroughTheBundledDecoderTest {
         val played = Played()
         lateinit var player: ExoPlayer
         instrumentation.runOnMainSync {
-            player = ExoPlayer.Builder(context)
+            player = silenceAwarePlayer(context)
                 .setRenderersFactory(
                     silenceAwareRenderers(context, SilenceCuttingAudioProcessor(), BoostingAudioProcessor()) { false },
                 )
