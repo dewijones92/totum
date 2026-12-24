@@ -1955,7 +1955,7 @@ Gradle, no emulator): CI runs them.
 | What | Kind | Test |
 |---|---|---|
 | A phone's download moved or copied to the Pi: the phone's copy goes only when the Pi has one as full; a refusal, too big, stopped, asked twice, the app closed half way | JVM unit | `:app` `MovingAPhoneDownloadToThePiTest` |
-| The Pi storing a file sent to it, and every way it says no; a broken connection leaves nothing | JVM unit (real HTTP on loopback) | `:cli` `AFileSentFromThePhoneIsStoredOnThePiTest` |
+| The Pi storing a file sent to it, and every way it says no; a broken connection leaves nothing, and never takes the file of its own resend | JVM unit (real HTTP on loopback) | `:cli` `AFileSentFromThePhoneIsStoredOnThePiTest` |
 | The upload's framing; the Pi taking a sent file in as a finished download | JVM unit | `:core:data` `HomeUploadFrameTest`, `AdoptingAFileSentInTest` |
 | Which item a TV that names nothing is playing; one end heard twice; a cast with its silences cut | JVM unit | `:core:playback` `NamedByTotumTest`, `EndsCountedTest`, `TimeMappedCastPlayerTest` |
 | Who paused, in the trail and the report; a resume asking where else the item was watched | JVM unit | `:core:playback` `WhoPausedIsInTheTrailTest`, `AResumeAsksWhereElseItWasWatchedTest` |

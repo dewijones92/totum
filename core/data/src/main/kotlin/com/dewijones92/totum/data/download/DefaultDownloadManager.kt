@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -675,8 +676,9 @@ public class DefaultDownloadManager(
         absoluteFile.parentFile == downloadDir.absoluteFile && name.endsWith(MEDIA_SUFFIX) &&
             !name.endsWith(UPGRADE_SUFFIX)
 
+    /** A new file at every call, so whoever is given one may delete it without looking who else is sending the item. */
     public fun incomingFile(id: MediaItemId): File =
-        File(downloadDir.apply { mkdirs() }, DownloadFileNames.currentIncoming(id))
+        File(downloadDir.apply { mkdirs() }, DownloadFileNames.currentIncoming(id, UUID.randomUUID().toString()))
 
     public suspend fun adopt(item: PlayableItem, received: File, audioOnly: Boolean): Adopted {
         val media = item.item

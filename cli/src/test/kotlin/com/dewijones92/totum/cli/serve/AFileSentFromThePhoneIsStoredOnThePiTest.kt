@@ -32,6 +32,9 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class AFileSentFromThePhoneIsStoredOnThePiTest {
 
@@ -176,7 +179,8 @@ class AFileSentFromThePhoneIsStoredOnThePiTest {
 
         assertThrows(IOException::class.java) {
             runBlocking {
-                home.receive(episode.itemId, audioOnly = true, framed.size.toLong(), BreaksAfter(framed, 150_000))
+                val body = ActsAfter(framed, HALF_WAY) { throw IOException("connection reset") }
+                home.receive(episode.itemId, audioOnly = true, framed.size.toLong(), body)
             }
         }
 
@@ -184,17 +188,66 @@ class AFileSentFromThePhoneIsStoredOnThePiTest {
         assertTrue(runBlocking { home.jobs().jobs }.isEmpty())
     }
 
-    private class BreaksAfter(bytes: ByteArray, private var left: Int) : InputStream() {
+    @Test
+    fun `a broken sending that ends during its own resend does not take the resend's file with it`() {
+        send(sound, audioOnly = true)
+        val framed = HomeUploadFrame.header(episode) + video
+        val firstIsHalfWay = CountDownLatch(1)
+        val firstMayBreak = CountDownLatch(1)
+        val firstHasEnded = CountDownLatch(1)
+        val first = thread {
+            val body = ActsAfter(framed, HALF_WAY) {
+                firstIsHalfWay.countDown()
+                firstMayBreak.awaitOrFail()
+                throw IOException("connection reset")
+            }
+            runCatching { runBlocking { receiveVideo(framed, body) } }
+            firstHasEnded.countDown()
+        }
+        firstIsHalfWay.awaitOrFail()
+
+        val resend = ActsAfter(framed, HALF_WAY) {
+            firstMayBreak.countDown()
+            firstHasEnded.awaitOrFail()
+        }
+        val answer = runBlocking { receiveVideo(framed, resend) }
+        first.join()
+
+        assertEquals(Received.Stored(video.size.toLong()), answer)
+        assertArrayEquals(video, storedBytes())
+        assertEquals(emptyList<String>(), halfFiles())
+    }
+
+    private suspend fun receiveVideo(framed: ByteArray, body: InputStream) =
+        home.receive(episode.itemId, audioOnly = false, framed.size.toLong(), body)
+
+    private fun CountDownLatch.awaitOrFail() =
+        check(await(WAIT_S, TimeUnit.SECONDS)) { "the other sending never got there" }
+
+    /** Hands over [bytes], and does [act] once when [left] of them have been read. */
+    private class ActsAfter(bytes: ByteArray, private var left: Int, private val act: () -> Unit) : InputStream() {
         private val inner = ByteArrayInputStream(bytes)
+        private var acted = false
 
         override fun read(): Int {
-            if (left-- <= 0) throw IOException("connection reset")
-            return inner.read()
+            actIfDue()
+            return inner.read().also { left-- }
         }
 
         override fun read(into: ByteArray, off: Int, len: Int): Int {
-            if (left <= 0) throw IOException("connection reset")
-            return inner.read(into, off, minOf(len, left)).also { left -= it }
+            actIfDue()
+            return inner.read(into, off, if (acted) len else minOf(len, left)).also { left -= it }
         }
+
+        private fun actIfDue() {
+            if (acted || left > 0) return
+            acted = true
+            act()
+        }
+    }
+
+    private companion object {
+        const val HALF_WAY = 150_000
+        const val WAIT_S = 30L
     }
 }
