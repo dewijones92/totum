@@ -53,6 +53,7 @@ body, a connection that breaks), `AdoptingAFileSentInTest` and `HomeUploadFrameT
 `MovingAPhoneDownloadToThePiTest` (`:app`: `PhoneUploads` and `sendFromPhone`, move, copy, refusal, too big, stopped from the
 strip, asked twice).
 
-Two faults found while writing them, both fixed with their tests: a move of a **video** deleted the phone's copy when the Pi
-already listed a finished **sound-only** copy of it; and an upload whose connection broke left its half file on the Pi's disk
+Three faults found while writing them, all fixed with their tests: a move of a **video** deleted the phone's copy when the Pi
+already listed a finished **sound-only** copy of it; a move left over from before the app closed would then have waited for ever, and now ends
+with a message, the phone keeping its video; and an upload whose connection broke left its half file on the Pi's disk
 until the next start. Left out: one real move from the phone to the Pi through nginx.

@@ -164,6 +164,68 @@ class MovingAPhoneDownloadToThePiTest {
     }
 
     @Test
+    fun `with only the sound on the Pi, a video refused or lost on the way ends the move and says why`() = runTest {
+        onThePhone(audioOnly = false)
+        listed(HomeJobState.DONE, audioOnly = true)
+        val home = home(this)
+        home.refresh("the Pi has only the sound")
+        val reasons = listOf("❌ The Pi is already fetching that one", "❌ The Pi did not answer")
+
+        reasons.forEach { why ->
+            pi.refuseUpload = why
+            home.sendFromPhone(id, move = true)
+            advanceUntilIdle()
+            home.refresh("after: $why")
+            advanceUntilIdle()
+
+            assertTrue("the move still waits after: $why", moving.ids.value.isEmpty())
+            assertTrue(phoneStillHasIt())
+        }
+
+        assertEquals(reasons.map { "refused A film: $it" }, notices.said)
+    }
+
+    @Test
+    fun `with only the sound on the Pi, a video stopped part way ends the move and says so`() = runTest {
+        onThePhone(audioOnly = false)
+        listed(HomeJobState.DONE, audioOnly = true)
+        val home = home(this, AnUploadThatNeverEnds(pi))
+        home.sendFromPhone(id, move = true)
+        runCurrent()
+        home.refresh("while it is being sent")
+
+        operations.cancel(operations.running.value.single().id)
+        advanceUntilIdle()
+        home.refresh("after it was stopped")
+        advanceUntilIdle()
+
+        assertEquals(listOf("stopped A film"), notices.said)
+        assertTrue(phoneStillHasIt())
+        assertTrue(moving.ids.value.isEmpty())
+    }
+
+    /** The app was closed half way, so the move is remembered and nothing is sending the video any more. */
+    @Test
+    fun `with only the sound on the Pi, a move left from before the app closed ends and says so once`() = runTest {
+        onThePhone(audioOnly = false)
+        moving.keep(id.value)
+        listed(HomeJobState.DONE, audioOnly = true)
+        val home = home(this)
+
+        repeat(2) { home.refresh("the app is open again") }
+        advanceUntilIdle()
+
+        val said = notices.said.single()
+        assertTrue(said, said.startsWith("refused A film") && "the phone keeps its video" in said)
+        assertTrue(moving.ids.value.isEmpty())
+
+        listed(HomeJobState.DONE, audioOnly = false)
+        home.refresh("the Pi got the video some other way")
+        advanceUntilIdle()
+        assertTrue("a move that was called off still deleted", phoneStillHasIt())
+    }
+
+    @Test
     fun `a file too big for the Pi is refused on the phone, before a byte is sent`() = runTest {
         onThePhone(bytes = 2_000)
         pi.uploadLimit = 1_999
