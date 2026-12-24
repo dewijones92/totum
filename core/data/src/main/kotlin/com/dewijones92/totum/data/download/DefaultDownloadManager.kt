@@ -110,6 +110,7 @@ public class DefaultDownloadManager(
         val moved = BytesMovedInThisAttempt(media.id)
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
+        val writes = DownloadWrites(store, item)
         strategy.download(item, target, audioOnly, maxHeight).flowOn(PoliteGate.background()).collect { emitted ->
             val state = emitted.measured(media)
             if (state is DownloadState.Downloading) {
@@ -131,7 +132,7 @@ public class DefaultDownloadManager(
                 retryable = state
                 return@collect
             }
-            store.put(item, recorded.first, recorded.second ?: audioOnly)
+            writes.record(state, recorded.first, recorded.second ?: audioOnly)
             val passesThrough = state is DownloadState.Failed || state is DownloadState.Downloading
             val told = if (passesThrough) state else recorded.first
             _events.tryEmit(DownloadEvent(media, told))
@@ -294,7 +295,7 @@ public class DefaultDownloadManager(
                 val request = store.request(id)
                 if (request == null) {
                     Diag.warn("download", "dropping interrupted download ${id.value}: no record of what it was")
-                    store.remove(id)
+                    untilWritten("dropping ${id.value}") { store.remove(id) }
                     dropped += id
                 } else if (resumeOrFail(request)) {
                     restarted += id
@@ -326,7 +327,9 @@ public class DefaultDownloadManager(
                 "download",
                 "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
             )
-            store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly)
+            untilWritten("the interruption of \"$title\"") {
+                store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly)
+            }
             return false
         }
         val height = notes.height(id)
@@ -335,8 +338,11 @@ public class DefaultDownloadManager(
             "\"$title\" was interrupted by the app stopping; starting it again (fresh start $attempt of " +
                 "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
         )
-        store.remove(id)
-        withDownloadOrigin(notes.originOf(id)) { download(request.item, request.audioOnly, height) }
+        val origin = notes.originOf(id)
+        untilWritten("clearing the interrupted row of \"$title\"") { store.remove(id) }
+        untilWritten("the fresh start of \"$title\"") {
+            withDownloadOrigin(origin) { download(request.item, request.audioOnly, height) }
+        }
         return true
     }
 
@@ -460,7 +466,7 @@ public class DefaultDownloadManager(
                 it.engineWorkDir().deleteRecursively()
             }
         }
-        store.put(item, failed.failure, audioOnly)
+        untilWritten("the failure of \"${media.title}\"") { store.put(item, failed.failure, audioOnly) }
         _events.tryEmit(DownloadEvent(media, failed.failure))
     }
 
