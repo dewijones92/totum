@@ -38,14 +38,19 @@ The emulator job took 30 minutes, 22 to 25 of them tests, and was the slowest ch
 
 ## Consequences
 
-- By the test times above the shards get about 814 and 649 seconds of tests, so the check should take about 18 minutes
-  instead of 30. It uses about 6 more minutes of machine time and one more of the account's 20 job slots for each run.
+- The first run's shards took 19.6 and 17.5 minutes, side by side, against a median of 29.7 for the one job. That is about 7
+  more minutes of machine time, and one more of the account's 20 job slots, for each run.
 - A test now has other neighbours before it than it had. One that only passed because of what ran before it can start to
   fail; that is a fault in the test, and `LeavesTheAppAsItFound` is there to prevent it.
 - Branch protection is unchanged: the emulator job was never a required check.
 
-## Not verified
+## Checked, and not yet
 
-Nothing of this has run yet: it was written where nothing may be built. The scripts have tests against a stand-in for
-Gradle and the device. The first run on GitHub has to show that the runner's list has the same names as Gradle's results,
-and how long the shards take.
+The first run on GitHub (51621535116, 24 Dec 2026, #119) ran 470 and 462 tests, 932 in all: the names in the runner's own
+list, each once. The old single job had run the same tests on another branch that day, apart from those only one of the
+two branches has.
+
+Not seen yet:
+
+- Re-running only a failed shard, where the count has to find the other shard's results from the attempt before.
+- The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
