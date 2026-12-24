@@ -155,6 +155,9 @@ internal object MusicPageParser {
             artistId = links.idOf(ARTIST_ID_PREFIX),
             albumId = links.idOf(ALBUM_ID_PREFIX),
             artists = links.artistLinks(),
+            origin = SongOrigin.of(
+                obj("navigationEndpoint")?.firstObject("watchEndpointMusicConfig")?.str("musicVideoType"),
+            ),
         )
     }
 
