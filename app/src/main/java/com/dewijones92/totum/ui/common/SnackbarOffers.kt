@@ -16,10 +16,10 @@ import kotlinx.coroutines.launch
 class SnackbarOffers(val host: SnackbarHostState, private val scope: CoroutineScope) {
     fun offer(
         message: String,
-        actionLabel: String,
+        actionLabel: String?,
         tag: String,
         duration: SnackbarDuration = SnackbarDuration.Short,
-        onAction: () -> Unit,
+        onAction: () -> Unit = {},
     ) {
         scope.launch {
             val result = host.showSnackbar(message = message, actionLabel = actionLabel, duration = duration)

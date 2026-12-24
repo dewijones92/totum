@@ -5,7 +5,7 @@ status: shipped
 area: library
 priority: high
 requested: 2026-07-24
-updated: 2026-07-24
+updated: 2026-12-24
 ---
 
 # Local playlists that mix podcasts + YouTube
@@ -66,3 +66,6 @@ created a playlist, added a channel video, Play all resolved + played.
 [long-press-context-menu](long-press-context-menu.md). Verified on-device: one
 playlist holding two YouTube videos + a podcast episode, added from three
 different screens (channel tab, Videos feed, Podcasts feed).
+
+**Follow-up (built 2026-12-24, [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md)):** songs in Music can be picked together for a playlist, an add
+says what it did, and a whole playlist (or several) downloads for offline. Reordering a playlist is still not built.

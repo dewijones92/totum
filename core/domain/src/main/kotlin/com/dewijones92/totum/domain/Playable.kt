@@ -186,6 +186,12 @@ public fun playHandleFrom(type: String, handle: String?): PlayHandle? = when (ty
     }
 }
 
+public fun persistedCanBeFetched(type: String, hasMediaUrl: Boolean): Boolean = when (type) {
+    PERSISTED_VIDEO -> true
+    PERSISTED_EXTERNAL -> false
+    else -> hasMediaUrl
+}
+
 /**
  * Field encoding for a Podcast handle inside one column.
  *

@@ -2,12 +2,15 @@ package com.dewijones92.totum.data.playlist.fake
 
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
+import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
+import com.dewijones92.totum.domain.asMember
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -26,6 +29,10 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =
         playlists.map { it[id.value]?.items.orEmpty() }
+
+    override fun observeMembers(): Flow<Map<PlaylistId, List<CollectionMember>>> = playlists.map { map ->
+        map.entries.associate { (id, entry) -> PlaylistId(id) to entry.items.map { it.asMember } }
+    }
 
     override suspend fun create(name: String): PlaylistId {
         val id = "pl-${nextId++}"
@@ -60,13 +67,15 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
         }
     }
 
-    override suspend fun addItem(id: PlaylistId, item: PlayableItem) {
-        playlists.update { map ->
-            val entry = map[id.value] ?: return@update map
-            if (entry.items.any { it.item.id == item.item.id }) return@update map
+    override suspend fun addItem(id: PlaylistId, item: PlayableItem): Boolean {
+        val before = playlists.getAndUpdate { map ->
+            val entry = map[id.value]?.takeUnless { it.holds(item) } ?: return@getAndUpdate map
             map + (id.value to entry.copy(items = entry.items + item))
         }
+        return before[id.value]?.holds(item) == false
     }
+
+    private fun Entry.holds(item: PlayableItem) = items.any { it.item.id == item.item.id }
 
     override suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int) {
         playlists.update { map ->

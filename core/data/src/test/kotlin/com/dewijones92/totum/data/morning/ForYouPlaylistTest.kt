@@ -26,9 +26,10 @@ class ForYouPlaylistTest {
     private class Watched(private val inner: InMemoryLocalPlaylistStore) : LocalPlaylistStore by inner {
         val sizes = mutableListOf<Int>()
 
-        override suspend fun addItem(id: PlaylistId, item: PlayableItem) {
-            inner.addItem(id, item)
+        override suspend fun addItem(id: PlaylistId, item: PlayableItem): Boolean {
+            val new = inner.addItem(id, item)
             sizes += inner.observeItems(id).first().size
+            return new
         }
 
         override suspend fun removeItem(id: PlaylistId, itemId: MediaItemId) {

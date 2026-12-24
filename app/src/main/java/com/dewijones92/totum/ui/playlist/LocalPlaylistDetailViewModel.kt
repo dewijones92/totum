@@ -14,8 +14,13 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
+import com.dewijones92.totum.domain.asMember
+import com.dewijones92.totum.domain.offlineCountOf
+import com.dewijones92.totum.downloads.CollectionDownloads
+import com.dewijones92.totum.downloads.observeStandings
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -35,6 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -62,6 +68,10 @@ class LocalPlaylistDetailViewModel(
         (likes?.state?.map { it.next != null && !it.loadingMore } ?: flowOf(false))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
+    val moreToRead: StateFlow<Boolean> =
+        (likes?.state?.map { it.next != null || it.loading || (it.error && !it.signedOut) } ?: flowOf(false))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
+
     fun loadMoreLikes() {
         likes?.loadMore()
     }
@@ -78,6 +88,20 @@ class LocalPlaylistDetailViewModel(
         likes?.state?.map { it.videos } ?: flowOf(emptyList()),
     ) { local, liked -> starredWithLikes(local, liked) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    val offline: StateFlow<OfflineCount> = combine(items, downloads.observeStandings()) { now, states ->
+        offlineCountOf(now.map { it.asMember }, states)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), OfflineCount.NONE)
+
+    suspend fun everything(onFound: (Int) -> Unit): CollectionDownloads.Found {
+        val here = store.observeItems(id).first()
+        val pages = likes ?: return CollectionDownloads.Found(here)
+        val walk = pages.everything { liked -> onFound(here.size + liked) }
+        return CollectionDownloads.Found(
+            starredWithLikes(here, walk.items),
+            whole = walk.whole || (walk.items.isEmpty() && pages.state.value.signedOut),
+        )
+    }
 
     /** True once the playlist was found empty — so deletion can pop the screen. */
     val deleted = MutableStateFlow(false)

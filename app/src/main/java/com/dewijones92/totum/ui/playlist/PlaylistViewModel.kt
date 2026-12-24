@@ -11,9 +11,14 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.asMember
+import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.domain.offlineCountOf
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.queue.PlaybackQueue
@@ -52,6 +57,7 @@ class PlaylistViewModel(
         val canLoadMore: Boolean = false,
         /** A further page is in flight — drives the footer spinner and blocks re-asking. */
         val loadingMore: Boolean = false,
+        val offline: OfflineCount = OfflineCount.NONE,
     )
 
     private val pages = PlaylistPages(playlists, browseId, viewModelScope) { it.listed() }
@@ -74,6 +80,7 @@ class PlaylistViewModel(
             sort = sort,
             canLoadMore = f.next != null,
             loadingMore = f.loadingMore,
+            offline = offlineCountOf(f.videos.map { it.asPlayable().asMember }, downloadStates),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState(title))
 
@@ -93,6 +100,11 @@ class PlaylistViewModel(
     }
 
     fun loadMore(): Unit = pages.loadMore()
+
+    suspend fun everything(onFound: (Int) -> Unit): CollectionDownloads.Found {
+        val walk = pages.everything(onFound)
+        return CollectionDownloads.Found(walk.items.map { it.asPlayable() }, whole = walk.whole)
+    }
 
     private fun FeedVideo.listed(): MediaItem =
         toMediaItem(sourceId).let { item -> contentKind?.let { item.copy(contentKind = it) } ?: item }

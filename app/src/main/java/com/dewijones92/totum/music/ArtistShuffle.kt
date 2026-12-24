@@ -2,8 +2,10 @@ package com.dewijones92.totum.music
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.PageAnswer
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.common.PoliteGate
+import com.dewijones92.totum.common.walkPages
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueGroup
@@ -41,27 +43,17 @@ suspend fun walkAllSongs(
     page: suspend (PageToken?) -> MusicResult<Page<MusicSong>>,
     onProgress: (Int) -> Unit = {},
 ): SongWalk {
-    val seen = LinkedHashMap<String, MusicSong>()
-    var after: PageToken? = null
-    var pages = 0
-    while (true) {
-        when (val result = page(after)) {
-            is MusicResult.Failure -> return SongWalk(
-                seen.values.toList(),
-                pages,
-                "page ${pages + 1} failed: ${result.detail}"
-            )
-            is MusicResult.Success -> {
-                pages++
-                val before = seen.size
-                result.value.items.forEach { seen.putIfAbsent(it.videoId, it) }
-                onProgress(seen.size)
-                val next = result.value.next ?: return SongWalk(seen.values.toList(), pages, "the last page")
-                if (seen.size == before) return SongWalk(seen.values.toList(), pages, "page $pages added nothing new")
-                after = next
+    val walk = walkPages(
+        key = MusicSong::videoId,
+        page = { after ->
+            when (val result = page(after)) {
+                is MusicResult.Success -> PageAnswer.Got(result.value)
+                is MusicResult.Failure -> PageAnswer.Failed(result.detail)
             }
-        }
-    }
+        },
+        onProgress = onProgress,
+    )
+    return SongWalk(walk.items, walk.pages, walk.stopped)
 }
 
 data class Discography(val songs: List<MusicSong>, val releases: Int, val failed: List<String>)

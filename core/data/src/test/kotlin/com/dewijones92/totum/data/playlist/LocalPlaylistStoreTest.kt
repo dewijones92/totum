@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.SourceId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,5 +149,33 @@ class LocalPlaylistStoreTest {
         store.restore(removedB)
 
         assertEquals(listOf("A", "B", "C", "D"), store.observePlaylists().first().map { it.name })
+    }
+
+    @Test
+    fun `adding says whether the item was new, and adding many counts both`() = runTest {
+        val id = store.create("Road trip")
+
+        assertTrue(store.addItem(id, video("v1")))
+        assertFalse(store.addItem(id, video("v1")))
+        assertFalse("a playlist that has gone takes nothing", store.addItem(PlaylistId("gone"), video("v1")))
+
+        val outcome = store.addAll(id, "Road trip", listOf(video("v1"), video("v2"), podcast("p1")), couldNot = 2)
+
+        assertEquals(PlaylistAddition(id, "Road trip", added = 2, already = 1, couldNot = 2), outcome)
+        assertEquals(listOf("v1", "v2", "p1"), items(id).map { it.item.id.value })
+    }
+
+    @Test
+    fun `every playlist's members can be read at once, without their items`() = runTest {
+        val road = store.create("Road")
+        val empty = store.create("Empty")
+        store.addItem(road, video("v1"))
+        store.addItem(road, podcast("p1"))
+
+        val members = store.observeMembers().first()
+
+        assertEquals(listOf("v1", "p1"), members.getValue(road).map { it.id.value })
+        assertTrue(members.getValue(road).all { it.fetchable })
+        assertTrue(members[empty].orEmpty().isEmpty())
     }
 }

@@ -86,6 +86,7 @@ import com.dewijones92.totum.ui.history.PlayHistoryScreen
 import com.dewijones92.totum.ui.inbox.NewFromPhonesScreen
 import com.dewijones92.totum.ui.kidtv.KidTvScreen
 import com.dewijones92.totum.ui.longones.LongOnesScreen
+import com.dewijones92.totum.ui.playlist.AnswerPlaylistRequests
 import com.dewijones92.totum.ui.playlist.LocalPlaylistDetailScreen
 import com.dewijones92.totum.ui.playlist.LocalPlaylistsScreen
 import com.dewijones92.totum.ui.playlist.rememberPlaylistAdder
@@ -114,6 +115,11 @@ fun LibraryScreen(container: AppContainer, modifier: Modifier = Modifier) {
         openPlaylistId = null
         downloadsSection = asked.name
         pageName = LibraryPage.DOWNLOADS.name
+    }
+    AnswerPlaylistRequests(consume = true) { asked ->
+        openGroupId = null
+        pageName = LibraryPage.PLAYLISTS.name
+        openPlaylistId = asked.value
     }
     TrackPlace("library") { "page=${page.name.lowercase()} playlist=$openPlaylistId group=$openGroupId" }
 

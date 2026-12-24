@@ -19,11 +19,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
-import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.playlist.addAll
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItem
@@ -31,6 +32,7 @@ import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.stars.observeYourPlaylists
 import com.dewijones92.totum.ui.common.FilterableList
+import com.dewijones92.totum.ui.common.LocalSnackbarOffers
 import kotlinx.coroutines.launch
 
 /**
@@ -60,17 +62,19 @@ private fun AddToPlaylistDialog(container: AppContainer, items: List<MediaItem>,
     val scope = container.applicationScope
     var newName by remember { mutableStateOf("") }
     val toAdd = remember(items) { items.mapNotNull { it.toPlayableOrNull() } }
-    val addAll: suspend (PlaylistId) -> Unit = { id ->
-        toAdd.forEach { store.addItem(id, it) }
-        Diag.log("playlist", "added ${toAdd.size} of ${items.size} item(s) to playlist ${id.value}")
+    val offers = LocalSnackbarOffers.current
+    val resources = LocalResources.current
+    val addTo: suspend (PlaylistId, String) -> Unit = { id, name ->
+        offers.sayAdded(resources, store.addAll(id, name, toAdd, couldNot = items.size - toAdd.size))
     }
 
-    val addExisting: (PlaylistId) -> Unit = { id ->
-        scope.launch { addAll(id) }
+    val addExisting: (LocalPlaylist) -> Unit = { playlist ->
+        scope.launch { addTo(playlist.id, playlist.name) }
         onDismiss()
     }
     val createAndAdd: () -> Unit = {
-        scope.launch { addAll(store.create(newName.trim())) }
+        val name = newName.trim()
+        scope.launch { addTo(store.create(name), name) }
         onDismiss()
     }
 
@@ -92,7 +96,7 @@ private fun AddToPlaylistBody(
     playlists: List<LocalPlaylist>,
     newName: String,
     onNewName: (String) -> Unit,
-    onPick: (PlaylistId) -> Unit,
+    onPick: (LocalPlaylist) -> Unit,
 ) {
     Column {
         if (playlists.isNotEmpty()) {
@@ -110,7 +114,7 @@ private fun AddToPlaylistBody(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onPick(playlist.id) }
+                                .clickable { onPick(playlist) }
                                 .padding(vertical = 12.dp),
                         )
                     }
