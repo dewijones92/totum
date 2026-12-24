@@ -7,9 +7,10 @@ import com.dewijones92.totum.data.playlist.PlaylistAddition
 import com.dewijones92.totum.ui.common.SnackbarOffers
 
 fun addedText(resources: Resources, done: PlaylistAddition): String {
-    val couldNot = done.couldNot.takeIf { it > 0 }?.let { resources.getString(R.string.playlist_added_could_not, it) }
+    val couldNot = done.couldNot.takeIf { it > 0 }
+        ?.let { resources.getQuantityString(R.plurals.playlist_added_could_not, it, it) }
     val already = done.already.takeIf { it > 0 && done.added > 0 }
-        ?.let { resources.getString(R.string.playlist_added_already, it) }
+        ?.let { resources.getQuantityString(R.plurals.playlist_added_already, it, it) }
     val main = when {
         done.added > 0 -> resources.getString(R.string.playlist_added, done.added, done.name)
         done.already > 0 ->

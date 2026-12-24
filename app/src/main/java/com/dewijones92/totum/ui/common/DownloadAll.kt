@@ -33,8 +33,8 @@ fun offlineText(resources: Resources, offline: OfflineCount, moreToRead: Boolean
     }
     return listOfNotNull(
         here,
-        offline.inProgress.takeIf { it > 0 }?.let { resources.getString(R.string.offline_coming, it) },
-        offline.cannot.takeIf { it > 0 }?.let { resources.getString(R.string.offline_cannot, it) },
+        offline.inProgress.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.offline_coming, it, it) },
+        offline.cannot.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.offline_cannot, it, it) },
     ).joinToString(" · ")
 }
 
@@ -113,7 +113,7 @@ internal fun nothingToFetchText(resources: Resources, said: CollectionDownloads.
     val (offline, cutShort) = said.whole
     return when {
         cutShort && offline.total == 0 -> resources.getString(R.string.collection_unread, said.title)
-        cutShort -> resources.getString(R.string.collection_part_here, said.title, offline.total)
+        cutShort -> resources.getQuantityString(R.plurals.collection_part_here, offline.total, said.title, offline.total)
         offline.total == 0 -> resources.getString(R.string.collection_empty, said.title)
         offline.inProgress > 0 -> resources.getString(R.string.collection_all_coming, said.title)
         offline.complete -> resources.getString(R.string.collection_all_here, said.title)
