@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,6 +32,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.buffer
 import okio.source
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -112,10 +114,14 @@ class OutOfDateBannerTest {
             composeTestRule.waitUntil(BANNER_MS) {
                 composeTestRule.onAllNodesWithTag(OUT_OF_DATE_BANNER_TAG).fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithText("🆕 You're on v0.1.1255. v0.1.1265 is out.").assertIsDisplayed()
-            composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).assertIsDisplayed()
+            val detail = "🆕 You're on v0.1.1255. v0.1.1265 is out."
+            val words = composeTestRule.onNodeWithText(detail).assertIsDisplayed()
+            val button = composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).assertIsDisplayed()
+            val wordsEnd = words.getUnclippedBoundsInRoot().bottom
+            val buttonStart = button.getUnclippedBoundsInRoot().top
+            assertTrue("the words end at $wordsEnd, the button starts at $buttonStart", buttonStart >= wordsEnd)
             TestShots.take("update-has-a-button")
-            composeTestRule.onNodeWithText(text(R.string.out_of_date_download)).performClick()
+            button.performClick()
 
             val built = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             val checked = "the file is version $built, not 0.1.1265"

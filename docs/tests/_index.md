@@ -1,7 +1,7 @@
 ---
 title: Testing
 kind: reference
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Testing
@@ -264,7 +264,7 @@ named in the todos.
 | AI job client (post, poll, token, a bad poll retried, a misshapen answer is a failure) and the Pi's AI task routes (each task's prompt caller and tools allowed by the AI service, the checks applied after the model, a failing model fails the job, an unknown task is 404) | JVM | `:core:data` `HttpAiJobsTest`; `:cli` `HomeAiTasksTest` |
 | Transcript digest: blocks and stamps, thinning, chapter and TL;DR tidying, snapping to real lines, moments confirmed against the transcript, the cache, a long transcript choosing blocks for a question | JVM | `:core:data` `DigestRulesTest`, `DigestServiceTest` ([ADR 142](../adr/0142-tl-dr-chapters-and-ask-about-this-video-are-one-transcript-digest.md)) |
 | Morning job: the run (digest with hidden titles, plain lines when the Pi is down, nothing new, picks found and replaced, a failure's reason), the inbox cap and age, starred and liked in `tasteOf`, the 07:30 delay | JVM | `:core:data` `MorningRunTest`, `TasteOfTest`; `:app` `MorningWorkerTest` ([ADR 143](../adr/0143-for-you-and-the-morning-digest-are-one-morning-job.md)) |
-| Out-of-date banner: numeric version compare, dev builds never ask, failed lookup keeps the verdict; banner on every tab | JVM + instrumented | `:core:data` `AppUpdateCheckTest` (13: also a newer build seen on the Pi asks GitHub at once, and not twice); `:app` `OutOfDateBannerTest` (3: also the button fetches and checks the release) |
+| Out-of-date banner: numeric version compare, dev builds never ask, failed lookup keeps the verdict; banner on every tab | JVM + instrumented | `:core:data` `AppUpdateCheckTest` (13: also a newer build seen on the Pi asks GitHub at once, and not twice); `:app` `OutOfDateBannerTest` (3: also the button sits under the words, and fetches and checks the release) |
 | Set today's alarm from the page: idle/unscheduled/after-rung days, refusals; chips turn the alarm on; cancel | JVM + instrumented | `:lib:dailyalarms` `DailyAlarmMachineTest` (5 new, observed failing on a stub first); `:app` `DailyAlarmControllerTest` (2 new: no question when switched on mid-morning, a gone time leaves it off), `SetTodayFromThePageTest` (4) |
 | Downloads clean-up: the four groups and their boundaries, dates kept and stamped, migration dates old rows, review ticks, delete dequeues | JVM + instrumented | `:core:domain` `DownloadCleanupTest` (10, observed failing on a stub first); `:app` `CleanupSuggestionsTest` (3, the two delete cases observed failing with the dequeue removed), `CleanupCardsTest` (4); `:core:database` `DownloadDatesTest` (5) |
 | Shuffle all: every page, Shorts on request, failing/repeating pages, both pillars, one queue group | JVM + instrumented | `:core:data` `WholeSourceTest` (6); `:app` `AppSourcePagesTest` (3), `ShuffleAllActionTest` (3), `GroupChipShuffleTest` (1); queue groups shuffle and play `QueueGroupPlaybackTest` (4), `GroupHeaderShufflePlayTest` (4); report listing window `ListedAroundTest` (3) |

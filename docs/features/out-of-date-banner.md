@@ -3,7 +3,7 @@ title: Out-of-date banner
 kind: feature
 status: built — banner shipped 2026-10-12; in-app install and What's new built 2026-11-06 (ADR 130), not yet run on a device
 area: ui/diagnostics
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Out-of-date banner
@@ -12,7 +12,7 @@ When the installed build is older than the newest GitHub **stable** release (the
 prerelease canary that only becomes Latest once its tests pass, [ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),
 so a canary phone is never warned about a newer canary), every tab shows a red banner
 above its content: **Totum is out of date**, the installed and latest versions, and **⬇️ Download and install**
-with **Obtainium** (or **Release page** when Obtainium is not installed) beside it. A release with no APK, or a
+with **Obtainium** (or **Release page** when Obtainium is not installed) beside it, both under the words so these get the full width. A release with no APK, or a
 container with no installer (previews), keeps the old single **Update** button. Decisions and reasons:
 [ADR 29](../adr/0029-an-out-of-date-build-says-so-on-every-tab.md) (the banner),
 [ADR 130](../adr/0130-update-from-the-banner-and-say-whats-new.md) (installing it, and what's new).
@@ -75,7 +75,7 @@ no list is marked seen. Shows the installed release's changes only, not every re
 - `AppUpdateCheckTest` (JVM): numeric ordering (0.1.99 < 0.1.100), dev builds never asking, older /
   same / newer installs, a failed lookup keeping the verdict, report keys, GitHub reply parsing.
 - `OutOfDateBannerTest` (instrumented): the banner on every tab when behind; absent when current; a newer build on the Pi
-  brings it up, and its button downloads that release's APK and checks it (the test serves the installed app, so the check
+  brings it up, and its button sits under the words, downloads that release's APK and checks it (the test serves the installed app, so the check
   ends by refusing its version).
 - `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
 - **Still to write** (code-first batch, 2026-11-06; `judgeApk`, `whatsNewVerdict`, `whatsNewLines` and `GitHubLatestRelease` written 2026-11-14, see [the tests index](../tests/_index.md)): `judgeApk` per refusal; `whatsNewVerdict` and `whatsNewLines`
