@@ -66,15 +66,17 @@ private fun MusicHome(container: AppContainer) {
     val likedCount = favourites.likedSongs?.let {
         pluralStringResource(R.plurals.music_song_count, it, NumberFormat.getIntegerInstance().format(it))
     }
-    LazyColumn(Modifier.fillMaxSize()) {
-        pinnedSection()
-        recentlySection()
-        favouritesSection(
-            favourites,
-            likedCount,
-            expanded,
-            FavouritesOpen(
-                likedSongs = { open?.invoke(MusicPage.Playlist(likedMusic(likedTitle, likedCount))) },
+    SelectableSongs("music-played-here", state.playedHere, state.playedHere.cappedTo("here", expanded)) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            pinnedSection()
+            recentlySection()
+            favouritesSection(
+                favourites,
+                likedCount,
+                expanded,
+                FavouritesOpen(
+                    likedSongs = { open?.invoke(MusicPage.Playlist(likedMusic(likedTitle, likedCount))) }
+    },
                 album = openAlbum,
                 artist = { artist ->
                     open?.invoke(MusicPage.Artist(browseId = null, name = artist.name, radio = artist.radio))
@@ -215,6 +217,9 @@ private fun LazyListScope.albumSection(
     }
 }
 
+private fun <T> List<T>.cappedTo(key: String, expanded: Map<String, Boolean>): List<T> =
+    if (expanded[key] == true) this else take(COLLAPSED)
+
 private fun <T> LazyListScope.capped(
     key: String,
     all: List<T>,
@@ -222,8 +227,7 @@ private fun <T> LazyListScope.capped(
     row: @Composable (T) -> Unit,
 ) {
     val open = expanded[key] == true
-    val shown = if (open) all else all.take(COLLAPSED)
-    shown.forEachIndexed { index, value -> item(key = "$key:$index") { row(value) } }
+    all.cappedTo(key, expanded).forEachIndexed { index, value -> item(key = "$key:$index") { row(value) } }
     if (all.size > COLLAPSED) {
         item(key = "$key:more") {
             TextButton(onClick = { expanded[key] = !open }, modifier = Modifier.padding(horizontal = 8.dp)) {

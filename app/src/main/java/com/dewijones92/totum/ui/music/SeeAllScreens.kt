@@ -50,9 +50,11 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
         BackHeader(title = stringResource(R.string.music_all_songs_of, page.artist), onBack = onBack) {
             ListToolsActions(tools, everySong.size)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            when (val current = state) {
-                ArtistSongsViewModel.State.Loading -> item { MusicLoading() }
+        SelectableSongs("artist-songs", everySong, songs, Modifier.weight(1f), key = page.label) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                when (val current = state) {
+                    ArtistSongsViewModel.State.Loading -> item { MusicLoading() }
+        }
                 is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                 is ArtistSongsViewModel.State.Loaded -> {
                     item {
