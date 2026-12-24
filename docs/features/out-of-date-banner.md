@@ -17,6 +17,10 @@ container with no installer (previews), keeps the old single **Update** button. 
 [ADR 29](../adr/0029-an-out-of-date-build-says-so-on-every-tab.md) (the banner),
 [ADR 130](../adr/0130-update-from-the-banner-and-say-whats-new.md) (installing it, and what's new).
 
+**Not a hiding banner (2026-12-18, [ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md)).**
+The yellow status banners under it (YouTube back-off, downloads paused for room, the home server) hide themselves after 5
+seconds. This one does not: it is red and carries an install action, so it stays up until the app is current.
+
 ## Seam
 
 - `core/data/…/update/AppVersion.kt`: numeric `0.1.N` versions; anything else is not a version.
