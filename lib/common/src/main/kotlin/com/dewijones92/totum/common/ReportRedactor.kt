@@ -33,7 +33,10 @@ public class ReportRedactor(
         return out
     }
 
-    /** No rule repeats a group without a limit: on a long text Android's engine then finds nothing and says nothing. */
+    /**
+     * On a long text Android's engine can find nothing and say nothing. Only a class in brackets may be repeated
+     * without a limit (so `[\s]*` and not `\s*`), never a group, a bare class or a letter. `LongRuns` checks it.
+     */
     private class Rule(val needs: Needs, val clean: (String) -> String) {
         constructor(regex: Regex, needs: Needs, transform: (MatchResult) -> String) :
             this(needs, { text -> regex.replace(text, transform) })
@@ -72,7 +75,7 @@ public class ReportRedactor(
 
         private const val SHORT_IPV6 =
             """(?i)(?<!\w)(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::""" +
-                """(?:(?:[0-9a-f]{1,4}:){0,6}(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9a-f]{1,4}))?(?:%\w+)?(?!\w)"""
+                """(?:(?:[0-9a-f]{1,4}:){0,6}(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9a-f]{1,4}))?(?:%[\w]+)?(?!\w)"""
 
         private val VIDEO_HOSTS = listOf("youtube.com", "youtu.be", "youtube-nocookie.com")
         private val SAFE_PARAMS = setOf("v", "list", "t", "index")
@@ -152,7 +155,7 @@ public class ReportRedactor(
         private val HEX_SECRET = Regex(HEX_ID_AFTER_TORRENT)
 
         private val SHAPES = listOf(
-            Regex("""(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"""),
+            Regex("""(?i)bearer[\s]+[A-Za-z0-9._~+/=-]{8,}"""),
             Regex("""eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}"""),
             Regex("""ya29\.[A-Za-z0-9._-]{16,}"""),
             Regex("""1//[A-Za-z0-9._-]{20,}"""),
@@ -167,13 +170,14 @@ public class ReportRedactor(
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), Needs(":/@"), "$1://"),
             Rule(
                 Regex(
-                    """(?i)(authorization|x-totum-token|proxy-authorization|cookie|set-cookie)(\s*[:=]\s*)[^\r\n]+"""
+                    """(?i)(authorization|x-totum-token|proxy-authorization|cookie|set-cookie)""" +
+                        """([\s]*[:=][\s]*)[^\r\n]+"""
                 ),
                 Needs(colonOrEquals = true, words = listOf("authorization", "x-totum-token", "cookie")),
                 "$1$2$REDACTED",
             ),
             Rule(
-                Regex("""(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"""),
+                Regex("""(?i)\bbearer[\s]+[A-Za-z0-9._~+/=-]{8,}"""),
                 Needs(words = listOf("bearer")),
                 "Bearer $REDACTED",
             ),
@@ -189,8 +193,8 @@ public class ReportRedactor(
             Rule(Needs(colonOrEquals = true, words = SECRET_WORDS), QUOTED::takenOutOf),
             Rule(
                 Regex(
-                    """(?i)\b((?:[\w-]*(?:$NAMES_A_SECRET)[\w-]*)\s*[:=]\s*)""" +
-                        """(?!<redacted>|\\+["'])[^\s,;"'&<]+"""
+                    """(?i)\b((?:[\w-]*(?:$NAMES_A_SECRET)[\w-]*)[\s]*[:=][\s]*)""" +
+                        """(?!<redacted>|\\{1,64}["'])[^\s,;"'&<]+"""
                 ),
                 Needs(colonOrEquals = true, words = SECRET_WORDS),
                 "$1$REDACTED",
@@ -203,7 +207,7 @@ public class ReportRedactor(
                 Needs("@."),
                 EMAIL,
             ),
-            Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%\w+)?"""), Needs(":", words = listOf("fe80::")), ADDRESS),
+            Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%[\w]+)?"""), Needs(":", words = listOf("fe80::")), ADDRESS),
             Rule(
                 Regex("""(?i)\b(?:[0-9a-f]{1,4}:){$IPV6_COLONS}[0-9a-f]{1,4}\b"""),
                 Needs(":") { text -> text.count { it == ':' } >= IPV6_COLONS },

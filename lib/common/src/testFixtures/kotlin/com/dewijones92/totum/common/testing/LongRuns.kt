@@ -15,6 +15,7 @@ public object LongRuns {
     private val RUN = PIECE.repeat(PIECES)
     private val HEX_RUN = HEX_PIECE.repeat(PIECES)
     private val SPACES = " ".repeat(PIECES * PIECE.length)
+    private val SLASHES = "\\".repeat(PIECES * PIECE.length)
 
     /** For the rules both kinds of redactor have, and the ones of a state dump. Made when asked, to hold no memory. */
     private fun identifiersKept() = listOf(
@@ -23,12 +24,16 @@ public object LongRuns {
         "${RUN}_token=$VALUE",
         "token$RUN=$VALUE",
         "token$SPACES=$SPACES$VALUE",
+        "token$SPACES=$SPACES\"$VALUE\"",
+        "token=$SLASHES\"$VALUE$SLASHES\"",
+        "token=$SLASHES$VALUE",
         "https://feeds.example.org/p.rss?x=$RUN",
         "https://feeds.example.org/p.rss#$RUN",
         "page?sig=$RUN",
         "https://user:$RUN@files.example.org/a.mp3",
         "https://$RUN:$VALUE@files.example.org/a.mp3",
         "Authorization: $RUN",
+        "Authorization$SPACES:$SPACES$VALUE",
         "Bearer $RUN",
         "Bearer$SPACES$RUN",
         "ya29.$RUN",
@@ -40,6 +45,8 @@ public object LongRuns {
         "someone@$RUN.example.org",
         "someone@mail.$RUN",
         "fe80::${HEX_RUN.chunked(4).joinToString(":")}",
+        "fe80::1%$RUN",
+        "2001:db8::1%$RUN",
         "id $HEX_RUN",
     )
 

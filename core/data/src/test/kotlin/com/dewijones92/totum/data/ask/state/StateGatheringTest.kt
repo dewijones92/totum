@@ -72,7 +72,8 @@ class StateGatheringTest {
         2 -> title.lowercase(Locale.ROOT)
         3 -> title.replace('k', '\u212A').replace('s', '\u017F')
         4 -> title.replace('i', '\u0131').replace('I', '\u0130')
-        else -> title.dropLast(1)
+        // A whole letter: with half a pair left at its end, Java's own search can take what is not the title for it.
+        else -> title.dropLast(if (title.last().isLowSurrogate()) 2 else 1)
     }
 
     private companion object {
