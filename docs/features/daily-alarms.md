@@ -133,3 +133,8 @@ stairs ×5 to start; the last one used is chosen; long-press to rename or delete
 minutes ahead. ✅ Set makes a one-off alarm at that time (tomorrow if it has gone) that rings full screen.
 [ADR 99](../adr/0099-a-quick-alarm-from-the-alarm-notification.md).
 
+## The ring screen fits any screen (2026-12-24)
+
+Sideways, the clock took the whole height, so Dismiss and Snooze had none and the page could not scroll. `RingPage` now puts the
+clock beside the buttons when the screen is wider than it is tall, caps it at 60% of the height (40% upright), and scrolls if
+the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTest`.
