@@ -36,6 +36,9 @@ internal data class RadioStation(
 
 internal val RadioSeed.isOwnSongsStation: Boolean get() = playlistId.startsWith(ARTIST_SHUFFLE_PREFIX)
 
+internal val RadioSeed.openingSong: String?
+    get() = videoId?.takeIf { playlistId == RadioSeed.forSong(it).playlistId }
+
 private const val ARTIST_SHUFFLE_PREFIX = "RDAO"
 
 internal class RadioFile(private val file: File?) {

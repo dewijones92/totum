@@ -110,7 +110,8 @@ internal class RadioBatches(
                 "mood=${from.mood ?: "any"} candidates=${from.candidates.size} " +
                 "notForMe=$notForMe " +
                 "rested=${picked.rested} (${picked.restedAfterSkip} skipped early) putBack=${picked.putBack} " +
-                "capped=$cut ($names) -> ${picked.kept.size} song(s) [cap=${dial.perArtist} seedArtistCap=$seedCap " +
+                "capped=$cut ($names) opener=${openerOf(picked)} -> ${picked.kept.size} song(s) " +
+                "[cap=${dial.perArtist} seedArtistCap=$seedCap " +
                 "seedArtists=${ask.seedArtists.ifEmpty { setOf("none") }} restDays=${dial.rest?.heardDays ?: "none"} " +
                 "restDaysAfterSkip=${dial.rest?.skippedDays ?: "none"} songsInListeningLog=${ask.heard.size}]",
         )
@@ -122,6 +123,9 @@ internal class RadioBatches(
             )
         }
     }
+
+    private fun openerOf(picked: RadioPicked): String =
+        "${picked.kept.firstOrNull()?.videoId ?: "nothing"} (${picked.opener.diagName})"
 
     private fun whyOne(sources: RadioSources): String = when {
         sources.mood != null -> "the mood \"${sources.mood?.name}\" is the station's source"

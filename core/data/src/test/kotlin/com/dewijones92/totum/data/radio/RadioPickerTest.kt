@@ -171,6 +171,55 @@ class RadioPickerTest {
         assertEquals("seed", picked.ids().first())
     }
 
+    @Test
+    fun `a radio not started from a song opens with a fresh song by the seed's artist`() {
+        val batch = songs(12) + (1..4).map { song("own$it", "Seed & Friend") }
+        val ask = RadioPickAsk(
+            RadioVariety.BALANCED,
+            seedArtists = setOf("seed"),
+            heard = heard("own1" to daysAgo(1), "own2" to daysAgo(1)),
+            opensWithSeedArtist = true,
+        )
+
+        val openers = (1..60).map { picker.pick(batch, ask) }
+
+        assertEquals(setOf("own3", "own4"), openers.map { it.ids().first() }.toSet())
+        assertEquals(setOf(RadioOpener.SEED_ARTIST), openers.map { it.opener }.toSet())
+        assertTrue("no song twice", openers.all { it.ids().distinct() == it.ids() })
+    }
+
+    @Test
+    fun `with nothing fresh by the seed's artist it opens with whatever is first, and says so`() {
+        val batch = songs(12) + song("own1", "Seed")
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(
+                RadioVariety.BALANCED,
+                seedArtists = setOf("seed"),
+                heard = heard("own1" to daysAgo(1)),
+                opensWithSeedArtist = true,
+            ),
+        )
+
+        assertEquals(12, picked.kept.size)
+        assertFalse("own1" in picked.ids())
+        assertEquals(RadioOpener.FIRST_LEFT, picked.opener)
+    }
+
+    @Test
+    fun `familiar opens as YouTube does even when asked for the seed's artist`() {
+        val batch = songs(3) + song("own1", "Seed")
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(RadioVariety.FAMILIAR, seedArtists = setOf("seed"), opensWithSeedArtist = true),
+        )
+
+        assertEquals(batch, picked.kept)
+        assertEquals(RadioOpener.YOUTUBES_ORDER, picked.opener)
+    }
+
     private companion object {
         const val HOUR = 60L * 60 * 1000
         const val DAY = 24 * HOUR

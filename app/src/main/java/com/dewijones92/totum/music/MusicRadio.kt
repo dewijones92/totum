@@ -166,8 +166,9 @@ class MusicRadio(
             RadioPickAsk(
                 dial,
                 seedArtists,
-                opensWith = listOfNotNull(seed.videoId),
+                opensWith = listOfNotNull(seed.openingSong),
                 ownSongsStation = seed.isOwnSongsStation,
+                opensWithSeedArtist = seed.openingSong == null,
             ),
         )
         begin(

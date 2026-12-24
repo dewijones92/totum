@@ -11,7 +11,16 @@ public data class RadioPickAsk(
     public val opensWith: List<String> = emptyList(),
     public val afterArtist: String? = null,
     public val ownSongsStation: Boolean = false,
+    public val opensWithSeedArtist: Boolean = false,
 )
+
+public enum class RadioOpener(public val diagName: String) {
+    YOUTUBES_ORDER("the first in YouTube's order"),
+    CHOSEN("the song it was started from"),
+    SEED_ARTIST("a fresh song by the seed's artist"),
+    FIRST_LEFT("the first left, as the song or artist to open with has nothing fresh here"),
+    CARRIES_ON("none, as it carries on from what is queued"),
+}
 
 public data class RadioPicked(
     public val kept: List<MusicSong>,
@@ -19,6 +28,7 @@ public data class RadioPicked(
     public val rested: Int = 0,
     public val restedAfterSkip: Int = 0,
     public val putBack: Int = 0,
+    public val opener: RadioOpener = RadioOpener.YOUTUBES_ORDER,
 )
 
 public class RadioPicker(
@@ -48,15 +58,29 @@ public class RadioPicker(
         }
 
         val rested = resting - putBack.toSet()
-        val following = capped.kept.drop(opening.size) + putBack
-        val before = opening.lastOrNull()?.let { leadArtistKey(it.artist) } ?: leadArtistKey(ask.afterArtist)
+        val fresher = capped.kept.drop(opening.size)
+        val first = opening.ifEmpty { listOfNotNull(freshBySeedArtist(fresher, ask)) }
+        val following = (fresher + putBack).filterNot { it in first }
+        val before = first.lastOrNull()?.let { leadArtistKey(it.artist) } ?: leadArtistKey(ask.afterArtist)
         return RadioPicked(
-            kept = opening + spreadArtists(following, before),
+            kept = first + spreadArtists(following, before),
             cut = capped.cut,
             rested = rested.size,
             restedAfterSkip = rested.count { ask.heard.lastPlay(it.videoId)?.skipped == true },
             putBack = putBack.size,
+            opener = when {
+                opening.isNotEmpty() -> RadioOpener.CHOSEN
+                first.isNotEmpty() -> RadioOpener.SEED_ARTIST
+                ask.opensWithSeedArtist || ask.opensWith.isNotEmpty() -> RadioOpener.FIRST_LEFT
+                else -> RadioOpener.CARRIES_ON
+            },
         )
+    }
+
+    private fun freshBySeedArtist(fresh: List<MusicSong>, ask: RadioPickAsk): MusicSong? {
+        if (!ask.opensWithSeedArtist) return null
+        val artists = ask.seedArtists.mapNotNull(::leadArtistKey)
+        return fresh.firstOrNull { leadArtistKey(it.artist) in artists }
     }
 
     private fun cap(songs: List<MusicSong>, always: Set<String>, ask: RadioPickAsk) = capPerArtist(
