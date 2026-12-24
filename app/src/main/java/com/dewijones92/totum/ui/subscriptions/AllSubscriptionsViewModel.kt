@@ -21,18 +21,23 @@ import com.dewijones92.totum.domain.SourceActivity
 import com.dewijones92.totum.domain.latestUploadFirst
 import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.innertube.feeds.AccountFeed
+import com.dewijones92.totum.operations.OperationEnd
+import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
+import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.ui.videos.FeedChoice
 import com.dewijones92.totum.ui.videos.cacheKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -40,6 +45,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+class ChannelCheckWords(val subject: String, val done: (Int, Int) -> String)
 
 class AllSubscriptionsViewModel(
     private val podcasts: PodcastRepository,
@@ -51,6 +58,7 @@ class AllSubscriptionsViewModel(
     private val unsubscribeChannel: suspend (MediaSource.VideoChannel) -> Boolean = { false },
     private val operations: Operations? = null,
     private val unsubscribing: (Int) -> String = { "$it" },
+    private val checkWords: ChannelCheckWords = ChannelCheckWords("") { done, all -> "$done/$all" },
 ) : ViewModel() {
 
     fun unsubscribe(sources: List<MediaSource>) {
@@ -116,7 +124,23 @@ class AllSubscriptionsViewModel(
             }
             val ids = channels.mapNotNull { it.youTubeChannelId }
             Diag.log("subs", "checking ${ids.size} channels for their latest upload (force=$force)")
-            uploads.refresh(ids, force)
+            showingTheCheck(uploads) { uploads.refresh(ids, force) }
+        }
+    }
+
+    private suspend fun showingTheCheck(uploads: ChannelLatestUploads, check: suspend () -> ChannelCheckSummary) {
+        operations.tracking(CHECK_KEY, OperationKind.TASK, checkWords.subject) { progress ->
+            coroutineScope {
+                val counting = launch {
+                    uploads.progress.filterNotNull().collect {
+                        progress?.report(step = it.checked, steps = it.total)
+                        progress?.detail(checkWords.done(it.checked, it.total))
+                    }
+                }
+                val summary = check()
+                counting.cancel()
+                OperationEnd.Done((summary as? ChannelCheckSummary.Done)?.due ?: 0)
+            }
         }
     }
 
@@ -171,6 +195,11 @@ class AllSubscriptionsViewModel(
                     unsubscribeChannel = { container.accountSubscriptions.setSubscribed(it, subscribed = false) },
                     operations = container.operations,
                     unsubscribing = { n -> resources?.getQuantityString(R.plurals.unsubscribing, n, n) ?: "$n" },
+                    checkWords = ChannelCheckWords(
+                        resources?.getString(R.string.all_subscriptions_checking).orEmpty(),
+                    ) { done, all ->
+                        resources?.getString(R.string.all_subscriptions_checked, done, all) ?: "$done/$all"
+                    },
                 )
             }
         }
@@ -178,3 +207,4 @@ class AllSubscriptionsViewModel(
 }
 
 private const val UNSUBSCRIBE_KEY = "bulk-unsubscribe"
+private const val CHECK_KEY = "channel-check"

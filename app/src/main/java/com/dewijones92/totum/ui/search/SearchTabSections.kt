@@ -1,14 +1,9 @@
 package com.dewijones92.totum.ui.search
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,6 +13,7 @@ import com.dewijones92.totum.data.search.asPodcast
 import com.dewijones92.totum.data.search.map
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.ui.common.FactEmoji
+import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemActions
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 import com.dewijones92.totum.ui.search.SearchViewModel.UiState
@@ -90,11 +86,7 @@ internal fun LazyListScope.tabFooter(info: SearchTabInfo?, view: SearchTabView) 
         }
     }
     if (view.results.loadingMore) {
-        item {
-            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-            }
-        }
+        item { LoadingMoreFooter() }
     }
     if (view.state.resolveFailed) {
         item {

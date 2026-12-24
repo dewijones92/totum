@@ -14,14 +14,18 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
+import com.dewijones92.totum.operations.Operation
+import com.dewijones92.totum.operations.Operations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -29,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import kotlin.coroutines.EmptyCoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AllSubscriptionsViewModelTest {
@@ -116,6 +121,36 @@ class AllSubscriptionsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("a pull on a two-pillar list refreshed only YouTube", 1, showsRefreshed)
+    }
+
+    @Test
+    fun `the channel check is on the progress strip with its count, and Cancel stops it`() = runTest(dispatcher) {
+        val operations = Operations()
+        val viewModel = AllSubscriptionsViewModel(
+            FakePodcastRepository(),
+            MutableStateFlow(listOf(channel)),
+            cacheWith(emptyList()),
+            channelUploads = ChannelLatestUploads(
+                fetcher = { awaitCancellation() },
+                store = InMemoryChannelLatestStore(),
+                io = EmptyCoroutineContext,
+            ),
+            checkScope = backgroundScope,
+            computation = dispatcher,
+            operations = operations,
+            checkWords = ChannelCheckWords("Checking channels") { done, all -> "$done of $all" },
+        )
+
+        viewModel.checkChannels()
+        runCurrent()
+
+        val shown = operations.running.value.single()
+        assertEquals("Checking channels" to "0 of 1", shown.subject to shown.detail)
+        assertEquals(0 to 1, shown.step to shown.steps)
+        operations.cancel(shown.id)
+        runCurrent()
+        assertEquals(emptyList<Operation>(), operations.running.value)
+        assertEquals("the check itself has stopped", null, viewModel.checking.value)
     }
 
     @Test

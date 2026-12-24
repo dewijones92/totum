@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.music
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,7 +11,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +32,6 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.LocalPins
 import com.dewijones92.totum.ui.common.SelectableMediaList
-
-@Composable
-internal fun MusicLoading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-}
 
 @Composable
 internal fun MusicFailed(onRetry: () -> Unit, extra: (@Composable () -> Unit)? = null) {

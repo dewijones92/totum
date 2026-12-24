@@ -67,7 +67,8 @@
     <string name="all_subscriptions_empty_headline">📭 No subscriptions yet</string>
     <string name="all_subscriptions_empty_supporting">➕ Follow a podcast, or sign in to YouTube, and every channel and show you follow appears here, newest upload first.</string>
     <string name="all_subscriptions_no_recent">📭 No uploads found</string>
-    <string name="all_subscriptions_checking">⏳ Checking channels for their latest upload… %1$d of %2$d</string>
+    <string name="all_subscriptions_checking">Checking channels for their latest upload</string>
+    <string name="all_subscriptions_checked">%1$d of %2$d channels</string>
     <string name="all_subscriptions_held">⚠️ Channel check paused: YouTube\'s channel feeds kept answering with server errors at %1$s, so channels are checked again after %2$s. Pull to refresh to try now.</string>
     <string name="history_empty">📭 Nothing played yet.</string>
     <string name="history_clear">🧹 Clear all</string>
@@ -1556,6 +1557,7 @@
     <string name="ask_shortcut_long">✨ Ask for anything</string>
     <string name="cast_moving_to_tv">Moving playback to the screen</string>
     <string name="cast_moving_to_phone">Moving playback back to the phone</string>
+    <string name="subscribing_to">Subscribing to %s</string>
     <plurals name="unsubscribing">
         <item quantity="one">Unsubscribing from %d</item>
         <item quantity="other">Unsubscribing from %d</item>

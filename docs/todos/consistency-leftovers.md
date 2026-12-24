@@ -1,7 +1,7 @@
 ---
 title: Consistency leftovers (ADR 108)
 kind: todo
-status: swept 2026-11-13, 3 fixed, 8 open; 3 more opened 2026-11-27 (views on the latest-upload line, views on saved rows, day-only sentinel)
+status: swept 2026-11-13; six rows closed 2026-12-24; open are D3, audits 11 and 34, search marks, the latest-upload views and the day-only sentinel
 area: ui
 priority: medium
 updated: 2026-12-24
@@ -23,7 +23,7 @@ Effort: S under an hour, M a few hours, L a day or a schema change.
 | The stale comment saying stored rows drop duration, views and date (audit 49) | ✅ done 2026-11-13 | `CachedFeedEntities.kt:19-22` now says what `PlaylistItemColumns` really carries; `PlaylistItemColumns.kt:50-80` has the columns | done |
 | D3: fold the thin top busy bar into the progress strip | 🔓 open | `busy/BusyBar.kt:51` still draws its text-less bar, mounted at `ui/TopLayers.kt:15`; needs a design for background lookups, which the bar covers today and which must not fill the strip | M |
 | Audit 11: stored queue, history and download rows lose show notes and chapters | 🔓 open, left alone (touches downloads) | `PlaylistItemColumns.kt` `playlistItemFrom` (about line 90) builds a `MediaItem` with no `description` (`MediaItem.kt:48`) or `chapters` (`MediaItem.kt:69`); `TotumDatabase.kt:27` is `version = 28`, so it is a v29 bump with `RollBack.kt` and the whole `:core:database` instrumented suite, and `RoomDownloadStore` implements the same columns | L |
-| Audit 32: private page spinners instead of the progress strip | 🔓 open | `AllSubscriptionsScreen.kt:145,156`, `AddChannelDialog.kt:59`, `AddPodcastDialog.kt:62`, `PodcastFeedScreen.kt:154`, `SearchScreen.kt:209,452,482`, `ChannelScreen.kt:416`, `MusicPageParts.kt:38`, `AccountScreen.kt:84`, `StatsScreen.kt:67`, `AskScreen.kt:358`, `SearchTabSections.kt:81`, `SearchSections.kt:130` | L |
+| Audit 32: private page spinners instead of the progress strip | 🟡 the clear ones done 2026-12-24, the rest listed below with why | On the strip now, with Cancel: the All subscriptions channel check (`AllSubscriptionsViewModel.showingTheCheck`, "N of M channels") and following a show from its page (`PodcastsViewModel.subscribe(shownAs)`). The shared loading look instead of a private spinner: the music pages and All subscriptions (`ListLoading`), Search's next page (`LoadingMoreFooter`). Tests: `AllSubscriptionsViewModelTest`, `PodcastsViewModelTest`, `AllSubscriptionsListTest` | see below |
 | Audit 34: empty states come in six looks | 🔓 open | `EmptyState` (8 screens), `ListMessage` (`ui/common/ListStates.kt:17`, 7 screens), `sectionEmpty` (`DownloadsSections.kt:108-119`), `Hint` (`MusicScreen.kt:96`, `DiagnosticsScreen.kt:66`), `PlayerNote` (`RelatedVideos.kt:40`, `PlayerComments.kt:51`), `LyricsNote` (`PlayerLyrics.kt:67`), bare `Text` (`JellyfinScreen.kt:137`, `GroupScreen.kt:137`, `PlayerTabs.kt:118`, `GroupPicker.kt:68`). Compose-only, no JVM seam, so a fix needs screenshots and an instrumented check | M |
 | Audit 43: three search-field designs, and the group "add a channel" search has no recent searches | ✅ done 2026-12-24 | `ui/common/SearchBox.kt` is the one search field, with its recent searches: Search, every filter, a channel's search, the transcript, a group's "add a channel", 📱 On this phone and the work-apps picker. ✨ Ask's input is a message box, not a search field, and `AddToPlaylist`'s field names a new playlist ([ADR 83](../adr/0083-every-search-box-offers-its-recent-searches.md)); `SearchFieldArchitectureTest`, `GroupEditSheetTest`, `ChannelSearchBoxTest`, `TranscriptSearchBoxTest`, `WorkAppsPickerSearchTest` | done |
 | Group membership Undo re-adds the channel at the end, not in its old slot | ✅ done 2026-12-24 | `SourceGroupStore.removeMember` answers with the `MemberSlot` it left and `restoreMember` puts it back there (the `position` column that was already stored, so no schema change); `RoomSourceGroupStoreTest` (three new), `UndoPutsAMemberBackInItsSlotTest` | done |
@@ -33,6 +33,20 @@ Effort: S under an hour, M a few hours, L a day or a schema change.
 | The All subscriptions latest-upload line has no views (a Room table of title, author, picture, date) | open 2026-11-27, recorded in [ADR 192](../adr/0192-one-watch-page-parse-fills-views-everywhere.md) | `ChannelLatestEntities.kt` `RoomChannelLatestStore`; the line shows no facts block, so only a column would be added | L (schema bump) |
 | Starred, playlist and History rows saved with no views stay without until played or queued | ✅ done 2026-12-24 | `SharedMetadataRepair.repairSaved` asks about twenty of them a run through the queue's own lookup, and whatever any repair learns fills every saved copy (`learnFacts` on both stores, no schema change); `SavedRowsLearnTheirViewsTest`, `RoomUndoTest` (two new) ([ADR 192](../adr/0192-one-watch-page-parse-fills-views-everywhere.md)) | done |
 | A day-only date is the noon-UTC sentinel, not a field | open 2026-11-27 | `PublishedAge.isDayOnly`; an explicit "date only" flag on `MediaItem` would be a schema bump across five tables | L |
+
+## Spinners that stay where they are (audit 32, 2026-12-24)
+
+- **`AddChannelDialog`, `AddPodcastDialog`**: the strip is behind the dialog, so the dialog has to say it itself.
+- **A search result's own spinner** (`SearchScreen`, `YoursSection`): it says which row is being opened.
+- **Search's bars** (`Results.Searching`, `SectionSearching`): they stand where the results will be and say which section
+  is still coming; a strip line for every search would jump the page down and up again.
+- **`AskScreen`**: the ask is already on the strip; the bar in the conversation says which answer is being written.
+- **`AccountScreen` (starting)**: the page has nothing else to show until the code arrives. **`StatsScreen`**: a read of
+  this phone's own log, not a task.
+- **`ChannelScreen.RefreshingBar`**: a quiet refresh of a list you can already use. Whether background refreshes belong on
+  the strip is D3's question above, so it waits for that.
+- **Still to move, found on the way**: `ImportExportScreen`'s "Working" row. An import can take minutes and has no Cancel;
+  stopping half way needs a word on what was already added, so it is its own small job.
 
 ## What was checked and is still fixed
 

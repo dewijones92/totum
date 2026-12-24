@@ -50,7 +50,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [Batch A, November 2026: the plan and its order](batch-a-2026-11.md) | batch | high | decided 2026-11-06 |
 | [📡 Cast from a friend's house, home items fetched from the home server](cast-from-friends-house.md) | casting | medium | built 2026-11-27, Batch C task G (ADR 182; unit and end-to-end tests, real nginx and Shaka run; the Pi's nginx and a real Chromecast not done) |
 | [📺 Video casts to the generic Chromecasts go silent](generic-chromecast-goes-silent.md) | casting | high | built 2026-11-20, Batch C (ADR 179; unit tests; not run on a real generic Chromecast) |
-| [Consistency leftovers (ADR 108)](consistency-leftovers.md) | ui | medium | swept 2026-11-13: 3 fixed, 8 open |
+| [Consistency leftovers (ADR 108)](consistency-leftovers.md) | ui | medium | swept 2026-11-13; six more rows closed 2026-12-24; open: D3, audits 11 and 34, search marks, latest-upload views, day-only sentinel |
 | [🎥 Totum recorder](totum-recorder.md) | app | medium | built 2026-11-06, Batch A (tests written 2026-11-07: the pure rules and the stores; not run on a device) |
 | [🔴 LIVE everywhere, kept up to date](live-tag-everywhere.md) | video | medium | built 2026-11-06, Batch A (tests written 2026-11-07; not seen on a device) |
 | [Stored links no longer carry the old shared token](scrub-old-token-from-links.md) | pi/security | medium | built 2026-11-06, Batch A (the old token retired on the Pi the same day; not yet on a phone) |

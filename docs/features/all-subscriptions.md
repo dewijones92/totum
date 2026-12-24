@@ -3,7 +3,7 @@ title: Every subscription in one list, and every row tinted by pillar
 kind: feature
 status: shipped
 area: subscriptions
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Every subscription in one list, and every row tinted by pillar
@@ -43,7 +43,8 @@ checked. Only one check runs at a time. The list starts a check when opened; **p
 one and refreshes every podcast feed too** (until 2026-09-25 it refreshed only YouTube, a one-pillar
 gesture on a two-pillar list; logged as `pull to refresh: shows updated=… failed=…`). With no subscribed
 channels a check waits 10 s for them and then logs `no channel check` rather than waiting for ever.
-Progress shows as "Checking channels… N of M".
+Progress is on the shared progress strip since 2026-12-24 ("Checking channels for their latest upload", "N of M channels"),
+so it stays in sight on every tab and has a Cancel; what was checked before a Cancel is kept.
 
 **The podcast half of that refresh is conditional since 2026-12-12** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
 section 2): each feed's `ETag` and `Last-Modified` are kept (Room v32) and sent back, a feed that answers 304 is left exactly as
