@@ -3,6 +3,7 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.video.PictureLimit
 
 sealed interface QueueSavePausedReason {
     data class TimedOut(val waitedMs: Long) : QueueSavePausedReason
@@ -25,6 +26,7 @@ sealed interface QueueNotice {
     data class NothingToExplore(val afterAFilm: Boolean) : QueueNotice
     data class SavePaused(val reason: QueueSavePausedReason) : QueueNotice
     data class PictureSteppedDown(val rungText: String) : QueueNotice
+    data class BeyondThisDevice(val limit: PictureLimit) : QueueNotice
 }
 
 class RepeatOneRule(

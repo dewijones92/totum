@@ -1,5 +1,6 @@
 package com.dewijones92.totum.innertube.feeds
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
@@ -41,7 +42,10 @@ public class HttpYouTubeFeeds(
         }
         return when (val browsed = innerTube.browse(target, token)) {
             is InnerTubeResponse.Success -> browsed.parsed { VideoTileParser.parse(it, leaveOutShelves) }
-            InnerTubeResponse.Unauthorized -> FeedResult.SignedOut
+            InnerTubeResponse.Unauthorized -> {
+                Diag.warn("feeds", "dewidebug YouTube refused the token for a feed, so it reads as signed out")
+                FeedResult.SignedOut
+            }
             is InnerTubeResponse.Failure -> FeedResult.Failure(browsed.detail)
         }
     }

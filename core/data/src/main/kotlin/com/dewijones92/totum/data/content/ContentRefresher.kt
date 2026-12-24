@@ -57,7 +57,7 @@ public class ContentRefresher(
             "checked ${sources.size} source(s) ($failed failed): ${current.size} with items, " +
                 "${fresh.sumOf { it.items.size }} new across ${fresh.size} source(s)",
         )
-        return NewContentBatch(fresh, current, tracker)
+        return NewContentBatch(fresh, current, tracker, failedSources = failed)
     }
 }
 
@@ -71,6 +71,7 @@ public class NewContentBatch internal constructor(
     public val newContent: List<SourceUpdate>,
     private val currentItems: List<SourceUpdate>,
     private val tracker: SeenItemsTracker,
+    public val failedSources: Int = 0,
 ) {
     public fun markDelivered() {
         currentItems.forEach { tracker.markSeen(it.source.id, it.items) }

@@ -1,6 +1,9 @@
 package com.dewijones92.totum.data.targets
 
+import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
+import com.dewijones92.totum.domain.SkipCategory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -65,5 +68,53 @@ class TargetStateWireTest {
 
         assertEquals(true, back.switchedOnByHand)
         assertEquals(false, old.switchedOnByHand)
+    }
+
+    @Test
+    fun `the segments a Pi skips travel with the state, and an older Pi's state has none`() {
+        val told = TargetSkips(
+            listOf("sponsor"),
+            listOf(TargetSegment(10_000, 20_000, "sponsor")),
+            TargetSkipped(10_200, 20_000, 1, "sponsor"),
+        )
+
+        val back = TargetsJson.decodeFromString(
+            TargetState.serializer(),
+            TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic, skips = told))
+        )
+        val quiet = TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic))
+
+        assertEquals(told, back.skips)
+        assertFalse("nothing to say adds nothing to the wire: $quiet", "skips" in quiet)
+        assertNull(TargetsJson.decodeFromString(TargetState.serializer(), quiet).skips)
+    }
+
+    @Test
+    fun `the times of the last start travel with the state, and an older Pi's state has none`() {
+        val times = TargetStartTimes("aaaaaaaaaaa", 5_000, 100, 200, 50, 300, 250, 400, 950, 600)
+
+        val back = TargetsJson.decodeFromString(
+            TargetState.serializer(),
+            TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic, lastStart = times))
+        )
+        val quiet = TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic))
+
+        assertEquals(times, back.lastStart)
+        assertFalse("nothing to say adds nothing to the wire: $quiet", "lastStart" in quiet)
+        assertNull(TargetsJson.decodeFromString(TargetState.serializer(), quiet).lastStart)
+    }
+
+    @Test
+    fun `an older phone that names no categories gets the default ones, and none chosen means none`() {
+        val old = TargetsJson.decodeFromString(
+            TargetQueueRequest.serializer(),
+            """{"items":[],"mode":"PLAY"}"""
+        )
+
+        assertNull(old.skipCategories)
+        assertEquals(SponsorBlockSegmentSource.DEFAULT_CATEGORIES, skipCategoriesAsked(old.skipCategories))
+        assertEquals(emptySet<SkipCategory>(), skipCategoriesAsked(emptyList()))
+        assertEquals(setOf(SkipCategory.INTRO), skipCategoriesAsked(listOf("intro", "a-newer-one")))
+        assertEquals(listOf("filler", "sponsor"), setOf(SkipCategory.SPONSOR, SkipCategory.FILLER).toWire())
     }
 }

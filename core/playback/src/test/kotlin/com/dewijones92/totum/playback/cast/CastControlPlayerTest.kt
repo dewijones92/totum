@@ -116,6 +116,30 @@ class CastControlPlayerTest {
     }
 
     @Test
+    fun `a pause and a resume on the device itself reach the phone, and buffering does not`() {
+        var clockMs = 1_000L
+        val control = FakeCastControl()
+        val player = bridge(now = { clockMs })
+        player.attach(control)
+        player.setPlayWhenReady(true)
+        player.setMediaItems(listOf(FakeItem("ep1", "Episode 1")), startIndex = 0, startPositionMs = 0L)
+        player.prepare()
+
+        fun heard(playing: Boolean, paused: Boolean): Boolean {
+            clockMs += 10_000
+            control.currentReading = CastReading(clockMs, 300_000L, playing, clockMs, paused)
+            player.pollOnce()
+            return player.snapshot().playWhenReady
+        }
+
+        assertTrue(heard(playing = true, paused = false))
+        assertTrue("buffering is not a pause", heard(playing = false, paused = false))
+        assertFalse("paused on the device", heard(playing = false, paused = true))
+        assertTrue("resumed on the device", heard(playing = true, paused = false))
+        assertFalse("nothing was sent back to it", control.calls.any { it.startsWith("pause") })
+    }
+
+    @Test
     fun `setPlayWhenReady before prepare pauses right after load without sending premature pause`() {
         val control = FakeCastControl()
         val player = bridge()

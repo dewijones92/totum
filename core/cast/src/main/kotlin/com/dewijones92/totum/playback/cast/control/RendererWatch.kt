@@ -27,6 +27,8 @@ public class RendererWatch(
 
     public var onLost: (reason: String) -> Unit = {}
 
+    public var onPlaysNow: (playing: Boolean) -> Unit = {}
+
     private val lock = Any()
 
     @Volatile private var latest: CastReading? = null
@@ -109,7 +111,7 @@ public class RendererWatch(
     }
 
     public fun moved(positionMs: Long) {
-        latest = latest?.let { CastReading(positionMs, it.durationMs, it.playing, clock()) }
+        latest = latest?.movedTo(positionMs, clock())
     }
 
     private fun startPolling() {
@@ -151,13 +153,17 @@ public class RendererWatch(
         }
         if (extrasToo) extras()
         var verdict: Boolean? = null
+        var changedTo: Boolean? = null
         synchronized(lock) {
             if (generation != mine || !loaded) return
             misses = 0
             val playing = seen.state == RendererState.PLAYING
-            latest = CastReading(seen.positionMs, seen.durationMs, playing, clock())
+            val before = latest?.playsNow
+            val paused = seen.state == RendererState.PAUSED
+            latest = CastReading(seen.positionMs, seen.durationMs, playing, clock(), paused)
+            changedTo = latest?.playsNow?.takeIf { it != before }
             if (playing) sawPlaying = true
-            if (playing || seen.state == RendererState.PAUSED) {
+            if (playing || paused) {
                 settled = true
                 pendingSeekMs?.let { wanted ->
                     pendingSeekMs = null
@@ -183,6 +189,7 @@ public class RendererWatch(
                 }
             }
         }
+        changedTo?.let(onPlaysNow)
         verdict?.let(onEnded)
     }
 

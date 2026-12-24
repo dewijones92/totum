@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderCounters
@@ -15,6 +16,7 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.common.YoungStreamUrl
+import com.dewijones92.totum.domain.videoLevelOf
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.sabr.SabrSessions
 import java.io.IOException
@@ -315,6 +317,17 @@ internal class PlaybackAnalytics(
         val sinceLast = now?.let { counts -> lastFrameCounts?.let { counts - it } ?: counts }
         lastFrameCounts = now
         Diag.log("playback", droppedFramesLine(droppedFrames, elapsedMs, speed, skipSilence, sinceLast))
+    }
+
+    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+        val failure = error.decoderFailure() ?: return
+        val format = error.erroredFormat()
+        Diag.warn(
+            "codec",
+            "a decoder would not start (${error.errorCodeName}) for ${format?.mimeType}/${format?.codecs} " +
+                "${format?.width}x${format?.height} level ${videoLevelOf(format?.codecs) ?: "?"}, " +
+                "supported=${format?.formatSupported}: ${failure.words}",
+        )
     }
 
     override fun onVideoDecoderInitialized(

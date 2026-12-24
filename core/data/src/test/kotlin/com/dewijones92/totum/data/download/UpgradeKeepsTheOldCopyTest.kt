@@ -99,6 +99,8 @@ class UpgradeKeepsTheOldCopyTest {
         strategy.videoStarted.await()
         advanceUntilIdle()
         val halfVideo = strategy.videoTarget!!
+        val halfFetched = File("${halfVideo.path}.part").apply { writeText("half") }
+        val origin = File("${halfFetched.path}.origin").apply { writeText("8\n") }
 
         DefaultDownloadManager(
             temp.root,
@@ -111,6 +113,8 @@ class UpgradeKeepsTheOldCopyTest {
         assertEquals(sound, store.get(item.item.id))
         assertEquals("the sound", sound.file().readText())
         assertFalse("the half video is cleared at start-up", halfVideo.exists())
+        assertFalse(halfFetched.exists())
+        assertFalse(origin.exists())
         strategy.videoEnds.complete(null)
     }
 

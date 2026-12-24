@@ -377,6 +377,10 @@
     <string name="settings_check_content_summary">Runs the same check the app does every 6 hours, and says what it found.</string>
     <string name="settings_check_content_running">⏳ Checking…</string>
     <string name="settings_check_content_nothing">📭 Nothing new since the last check.</string>
+    <plurals name="settings_check_content_unread">
+        <item quantity="one">⚠️ %1$d source could not be checked, so there may be more.</item>
+        <item quantity="other">⚠️ %1$d sources could not be checked, so there may be more.</item>
+    </plurals>
     <plurals name="settings_check_content_found">
         <item quantity="one">🔔 Notified you about %1$d new item.</item>
         <item quantity="other">🔔 Notified you about %1$d new items.</item>
@@ -458,7 +462,7 @@
     <string name="backup_restoring">Restoring a backup</string>
     <string name="backup_making">Making a backup</string>
     <string name="export_working">Exporting your subscriptions</string>
-    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d. Restart Totum to see a restored queue.</string>
+    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d. Restart Totum to see a restored queue.</string>
     <string name="channel_tab_search">Search</string>
     <string name="channel_search_hint">Search this channel</string>
     <string name="library_storage">💾 Using %1$s</string>
@@ -954,6 +958,7 @@
     <string name="refused_decoder_stopped_video">this phone\'s %1$s decoder stopped on this video</string>
     <string name="refused_decoder_stopped_sound">this phone\'s %1$s decoder stopped on this sound</string>
     <string name="refused_beyond_device">%1$s at %2$d×%3$d is beyond this device, which reaches %4$dp</string>
+    <string name="beyond_device_warning">⚠️ This may not play here: %1$s</string>
     <string name="refused_way_play_on">▶️ Play on %1$s</string>
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
@@ -1126,6 +1131,7 @@
     <string name="drive_backup_not_set_up">📭 Not set up: your library lives only on this phone</string>
     <string name="drive_backup_waiting">⏳ Set up; backs up after your next change</string>
     <string name="drive_backup_done">✅ Backed up at %1$s to %2$s</string>
+    <string name="drive_backup_only_on_this_phone">⚠️ This backup is only on this phone</string>
     <string name="drive_backup_failed">❌ The backup at %1$s failed: %2$s</string>
     <string name="drive_backup_choose_folder">Choose a Drive folder</string>
     <string name="drive_backup_choose_file">Use one Drive file</string>
@@ -1138,8 +1144,8 @@
     <string name="drive_backup_loading">⏳ Looking for backups…</string>
     <string name="drive_backup_no_copies">📭 No backups found there</string>
     <string name="drive_backup_restored">✅ Restored: %1$s</string>
-    <string name="drive_backup_working">Backing up to your Drive</string>
-    <string name="drive_backup_restoring">Restoring from your Drive</string>
+    <string name="drive_backup_working">Backing up your library</string>
+    <string name="drive_backup_restoring">Restoring your library</string>
     <string name="drive_backup_restore_failed">❌ Couldn\'t read that backup</string>
     <string name="drive_backup_prompt_title">☁️ Back up to Google Drive?</string>
     <string name="drive_backup_prompt_body">Your subscriptions, playlists, groups, pins, history and settings, everything except downloads and the queue, kept in a Drive folder you choose.</string>
@@ -1471,6 +1477,7 @@
     <string name="download_place_phone">📱 On this phone</string>
     <string name="download_place_home">🏠 On the Pi</string>
     <string name="download_choice_go">⬇️ Download</string>
+    <string name="download_choice_go_anyway">⬇️ Download it anyway</string>
     <string name="downloads_none_at_home">📭 Nothing on the Pi. Choose 🏠 On the Pi when you download.</string>
     <string name="home_state_done">✅ On 🏠 Pi · copies to 📱 Phone on Wi-Fi</string>
     <string name="home_state_done_kept">✅ On 🏠 Pi · stays there until you copy it to 📱 Phone</string>
@@ -1659,6 +1666,10 @@
     <string name="airplay_pin_pair">🔗 Pair</string>
     <string name="airplay_pin_retry">🔄 Try again</string>
     <string name="airplay_pin_cancel">Cancel</string>
+    <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
+    <string name="no_captions_none">💬 No subtitles: this film has none</string>
+    <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>
+    <string name="no_captions_not_listed">💬 No subtitles: they were sent, but %1$s isn\'t offering them</string>
     <string name="target_waiting_headline">⏳ Waiting for %1$s</string>
     <string name="target_waiting_hint">The home server has not listed it yet.</string>
     <string name="target_empty_headline">📭 Nothing queued on %1$s</string>

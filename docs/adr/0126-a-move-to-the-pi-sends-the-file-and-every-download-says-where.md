@@ -2,7 +2,7 @@
 title: A move to the Pi sends the file, and every download says what moves where
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 126. A move to the Pi sends the file, and every download says what moves where
@@ -56,3 +56,6 @@ each carried their own authed-call shell.
 - Every Pi-bound call that grows from here goes through `HomePiCall`.
 
 Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-main-file-first-and-a-fixed-remux.md)): Move to Phone, the other direction: copy, verify the same kind and size, then delete at home.
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the 2 s poll holds only while the Pi answers. It used to go on without end when the Pi
+vanished with a job running, because the last list heard still said "busy".
