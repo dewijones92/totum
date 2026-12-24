@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { daysBetween, londonDay } from './day.ts';
 import { IsoDate, IsoInstant, SourceKind, SyncRun } from './domain.ts';
 
 export const Healthz = z.object({
@@ -134,7 +135,7 @@ export function judgeManual(
   staleDays: number,
 ): { state: HealthState; reasons: HealthReason[] } {
   if (!asOf) return { state: 'warn', reasons: [{ code: 'manual-missing' }] };
-  const days = Math.floor((now.getTime() - Date.parse(`${asOf}T00:00:00Z`)) / DAY);
+  const days = daysBetween(asOf, londonDay(now));
   if (days > staleDays) return { state: 'warn', reasons: [{ code: 'manual-stale', days }] };
   return { state: 'ok', reasons: [{ code: 'healthy' }] };
 }

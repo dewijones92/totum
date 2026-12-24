@@ -1,5 +1,5 @@
 import { createHash, createSign } from 'node:crypto';
-import { AccountKind } from '@aerarium/shared';
+import { AccountKind, addDays, londonDay, londonDayOf } from '@aerarium/shared';
 import { z } from 'zod';
 import { ReadOnlyHttp, type Allowed, type FetchLike } from '../http/read-only.ts';
 import type { Logger } from '../log.ts';
@@ -289,7 +289,7 @@ export class EnableBankingConnector implements Connector {
     const transactions: FetchedTransaction[] = [];
     const syncedThrough: Record<string, string> = { ...config.syncedThrough };
     const warnings: string[] = [];
-    const today = now.toISOString().slice(0, 10);
+    const today = londonDay(now);
     for (const a of config.accounts) {
       const balances = await this.client.balances(a.uid, now);
       const pick = [...balances].sort((x, y) => rank(x.balance_type) - rank(y.balance_type))[0];
@@ -313,8 +313,8 @@ export class EnableBankingConnector implements Connector {
       });
       const last = syncedThrough[a.key];
       const from = last
-        ? new Date(Date.parse(last) - 10 * 86_400_000).toISOString().slice(0, 10)
-        : new Date(now.getTime() - this.firstSyncDays * 86_400_000).toISOString().slice(0, 10);
+        ? addDays(londonDayOf(last), -10)
+        : addDays(today, -this.firstSyncDays);
       let continuation: string | null = null;
       let pages = 0;
       let booked = 0;

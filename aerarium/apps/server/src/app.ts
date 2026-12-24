@@ -2,6 +2,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import {
   AccountPatch,
+  addDays,
   computeNetWorth,
   ManualBalance,
   NewManualAccount,
@@ -11,6 +12,7 @@ import {
   Category,
   categorise,
   findTransfers,
+  londonDay,
   outgoings as computeOutgoings,
   type OutgoingsDto,
   type TransactionDto,
@@ -80,8 +82,6 @@ function remoteFromConnInfo(c: Context): string | undefined {
     return undefined;
   }
 }
-
-const today = (d: Date): string => d.toISOString().slice(0, 10);
 
 export function createApp(deps: AppDeps): Hono {
   const { log, accounts, connections, transactions, engine, clock } = deps;
@@ -182,11 +182,10 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/api/dashboard', (c) => {
     const list = accounts.list();
-    const since = new Date(clock().getTime() - 400 * 86_400_000);
     const body: Dashboard = {
       netWorth: computeNetWorth(list),
       accounts: list,
-      history: deps.netWorthDays.since(today(since)),
+      history: deps.netWorthDays.since(addDays(londonDay(clock()), -400)),
     };
     return c.json(body);
   });
@@ -233,7 +232,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   const recentTransactions = () => {
-    const since = new Date(clock().getTime() - 800 * 86_400_000).toISOString().slice(0, 10);
+    const since = addDays(londonDay(clock()), -800);
     return transactions.list({ since, limit: 50_000 });
   };
 
@@ -267,7 +266,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/outgoings', (c) => {
     const o = computeOutgoings(
       recentTransactions().filter((t) => t.currency === 'GBP'),
-      clock().toISOString().slice(0, 10),
+      londonDay(clock()),
     );
     const byId = new Map(accounts.list().map((a) => [a.id, a]));
     const enrich = (r: (typeof o.recurring)[number]) => {

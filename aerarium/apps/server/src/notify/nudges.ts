@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  addDays,
   formatMoney,
   IsaSubscription,
   isaAllowance,
   KeyDate,
+  londonDay,
   money,
   reminders,
   type NewIsaSubscription,
@@ -76,9 +78,9 @@ export class Nudges {
   }
 
   compute(now: Date) {
-    const today = now.toISOString().slice(0, 10);
+    const today = londonDay(now);
     const accounts = this.d.accounts.list();
-    const since = new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10);
+    const since = addDays(today, -400);
     const transactions = this.d.transactions.list({ since, limit: 50_000 });
     return {
       reminders: reminders({
@@ -102,7 +104,7 @@ export class Nudges {
       case 'consent':
         return `consent:${r.connectionId}:${r.date}`;
       case 'idle-cash':
-        return `idle:${r.accountId}:${now.toISOString().slice(0, 7)}`;
+        return `idle:${r.accountId}:${londonDay(now).slice(0, 7)}`;
     }
   }
 

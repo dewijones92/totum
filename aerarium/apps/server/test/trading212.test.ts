@@ -79,6 +79,31 @@ describe('Trading212Connector', () => {
     expect(calls[0]!.auth).toBe(`Basic ${Buffer.from('id:sec').toString('base64')}`);
   });
 
+  it('dates the value and a deposit just after midnight in summer by the day in London', async () => {
+    const late = (url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.includes('/summary')
+              ? { id: 42, currency: 'GBP', totalValue: 1 }
+              : {
+                  items: [
+                    {
+                      type: 'DEPOSIT',
+                      amount: 1,
+                      reference: 'r1',
+                      dateTime: '2026-07-01T23:10:00.000Z',
+                    },
+                  ],
+                },
+          ),
+        ),
+      );
+    const r = await new Trading212Connector(log, late).sync(conn, new Date('2026-07-01T23:20:00Z'));
+    expect(r.transactions[0]!.bookedOn).toBe('2026-07-02');
+    expect(r.accounts[0]!.balance?.asOf).toBe('2026-07-02');
+  });
+
   it('turns a rate limit into a readable error carrying Retry-After', async () => {
     const tooMany = () =>
       Promise.resolve(new Response('slow down', { status: 429, headers: { 'retry-after': '50' } }));

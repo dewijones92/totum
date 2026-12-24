@@ -1,5 +1,7 @@
 import {
+  addDays,
   formatMoney,
+  londonDay,
   money,
   previousWeek,
   weeklyReport,
@@ -37,9 +39,7 @@ export interface WeeklyDeps {
 }
 
 export function buildWeekly(d: WeeklyDeps, weekEnd: string): WeeklyReport {
-  const since = new Date(Date.parse(`${weekEnd}T00:00:00Z`) - 400 * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const since = addDays(weekEnd, -400);
   return weeklyReport({
     weekEnd,
     accounts: d.accounts.list().map((a) => ({
@@ -58,8 +58,7 @@ export async function maybeWeekly(
   now: Date,
   force = false,
 ): Promise<WeeklyReport | null> {
-  const today = now.toISOString().slice(0, 10);
-  const { end } = previousWeek(today);
+  const { end } = previousWeek(londonDay(now));
   const thisMonday = new Date(Date.parse(`${end}T00:00:00Z`) + 86_400_000 + 7 * 3_600_000);
   const installedBefore = Date.parse(d.installedAt()) <= thisMonday.getTime();
   if (!force && (now < thisMonday || !installedBefore || d.reports.has(end))) return null;

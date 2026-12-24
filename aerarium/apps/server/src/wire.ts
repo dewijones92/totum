@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { computeNetWorth } from '@aerarium/shared';
+import { addDays, computeNetWorth, londonDay } from '@aerarium/shared';
 import { createApp } from './app.ts';
 import { FakeConnector } from './connectors/fake.ts';
 import type { Connector } from './connectors/types.ts';
@@ -116,7 +116,7 @@ export function wire(o: WireOptions) {
     : undefined;
   const snapshotNetWorth = (now: Date) => {
     const nw = computeNetWorth(accounts.list());
-    netWorthDays.record(now.toISOString().slice(0, 10), nw.household, nw.yours, now.toISOString());
+    netWorthDays.record(londonDay(now), nw.household, nw.yours, now.toISOString());
   };
   const notifier = o.notifier ?? new LogOnlyNotifier(o.log);
   const publicUrl = (o.publicUrl ?? '').replace(/\/$/, '');
@@ -163,7 +163,7 @@ export function wire(o: WireOptions) {
       .list()
       .filter((a) => a.connectionId === connectionId)
       .map((a) => a.id);
-    const weekAgo = new Date(clock().getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
+    const weekAgo = addDays(londonDay(clock()), -7);
     const fresh = transactions.addedSince(ids, runStartedAt, weekAgo);
     const transfers = findTransfers(transactions.list({ since: weekAgo, limit: 5000 }));
     const names = new Map(accounts.list().map((a) => [a.id, a.name]));

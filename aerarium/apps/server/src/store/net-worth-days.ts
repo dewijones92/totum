@@ -1,3 +1,4 @@
+import { addDays } from '@aerarium/shared';
 import type { Db } from './db.ts';
 
 export interface NetWorthDay {
@@ -20,9 +21,7 @@ export class NetWorthDaysStore {
   }
 
   on(day: string, toleranceDays = 3): { household: number } | null {
-    const from = new Date(Date.parse(`${day}T00:00:00Z`) - toleranceDays * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+    const from = addDays(day, -toleranceDays);
     const row = this.db
       .prepare(
         'SELECT household FROM net_worth_days WHERE day <= ? AND day >= ? ORDER BY day DESC LIMIT 1',

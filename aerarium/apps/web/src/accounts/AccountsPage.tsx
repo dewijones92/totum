@@ -1,6 +1,7 @@
 import {
   AccountKind,
   LIABILITY_KINDS,
+  londonDay,
   Owner,
   parseMajorToMinor,
   type Account,
@@ -11,7 +12,7 @@ import { strings, tips } from '../strings.ts';
 import { formatBalance } from '../ui/format.ts';
 import { useAsync } from '../ui/use-async.ts';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonDay(new Date());
 
 function AddManual({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState('');

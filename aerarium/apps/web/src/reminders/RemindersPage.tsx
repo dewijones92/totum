@@ -1,4 +1,4 @@
-import { formatMoney, KeyDateKind, money, parseMajorToMinor } from '@aerarium/shared';
+import { formatMoney, KeyDateKind, londonDay, money, parseMajorToMinor } from '@aerarium/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
@@ -6,7 +6,7 @@ import { useAsync } from '../ui/use-async.ts';
 import { ReminderList } from './ReminderLine.tsx';
 
 const gbp = (minor: number) => formatMoney(money(minor));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonDay(new Date());
 
 export function RemindersPage() {
   const nudges = useAsync(() => api.nudges(), 'nudges');

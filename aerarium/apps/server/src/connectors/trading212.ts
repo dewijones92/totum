@@ -1,3 +1,4 @@
+import { londonDay, londonDayOf } from '@aerarium/shared';
 import { z } from 'zod';
 import { ReadOnlyHttp, type FetchLike } from '../http/read-only.ts';
 import type { Logger } from '../log.ts';
@@ -81,7 +82,7 @@ export class Trading212Connector implements Connector {
         transactions.push({
           accountExternalId: externalId,
           externalId: t.reference,
-          bookedOn: t.dateTime.slice(0, 10),
+          bookedOn: londonDayOf(t.dateTime),
           minor: outflow ? -Math.abs(toMinor(t.amount)) : toMinor(t.amount),
           currency: t.currency ?? summary.currency,
           description: t.type,
@@ -106,7 +107,7 @@ export class Trading212Connector implements Connector {
           name: config.accountName,
           kind: config.accountKind,
           currency: summary.currency,
-          balance: { minor: toMinor(summary.totalValue), asOf: now.toISOString().slice(0, 10) },
+          balance: { minor: toMinor(summary.totalValue), asOf: londonDay(now) },
         },
       ],
       transactions,

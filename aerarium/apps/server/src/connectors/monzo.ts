@@ -1,3 +1,4 @@
+import { londonDay, londonDayOf } from '@aerarium/shared';
 import { z } from 'zod';
 import { ReadOnlyHttp, ProviderError, type Allowed, type FetchLike } from '../http/read-only.ts';
 import type { Logger } from '../log.ts';
@@ -150,8 +151,6 @@ export class MonzoApi {
   }
 }
 
-const isoDay = (iso: string) => iso.slice(0, 10);
-
 export class MonzoConnector implements Connector {
   readonly kind = 'monzo' as const;
   readonly everyHours = 6;
@@ -195,7 +194,7 @@ export class MonzoConnector implements Connector {
       .record(z.string(), z.string())
       .catch({})
       .parse(connection.config['syncedThrough']);
-    const today = isoDay(now.toISOString());
+    const today = londonDay(now);
     const warnings: string[] = [];
     for (const a of list.accounts.filter((x) => !x.closed)) {
       const bal = await this.api.get(
@@ -275,7 +274,7 @@ export class MonzoConnector implements Connector {
           transactions.push({
             accountExternalId: a.id,
             externalId: t.id,
-            bookedOn: isoDay(t.created),
+            bookedOn: londonDayOf(t.created),
             minor: t.amount,
             currency: t.currency,
             description: t.description ?? merchant ?? '—',
@@ -287,7 +286,7 @@ export class MonzoConnector implements Connector {
             transactions.push({
               accountExternalId: potId,
               externalId: `${t.id}:pot`,
-              bookedOn: isoDay(t.created),
+              bookedOn: londonDayOf(t.created),
               minor: -t.amount,
               currency: t.currency,
               description:

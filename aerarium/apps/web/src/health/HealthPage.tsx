@@ -1,4 +1,4 @@
-import type { HealthReport, SourceHealth } from '@aerarium/shared';
+import { londonDayOf, type HealthReport, type SourceHealth } from '@aerarium/shared';
 import { useState } from 'react';
 import { api } from '../api/client.ts';
 import { reasonText, strings, units } from '../strings.ts';
@@ -69,7 +69,7 @@ function SourceTile({ s, onSynced }: { s: SourceHealth; onSynced: () => void }) 
         ))}
         <li>{s.lastOkAt ? strings.health.lastOk(ago(s.lastOkAt)) : strings.health.neverOk}</li>
         {s.consentExpiresAt ? (
-          <li>{strings.health.consentUntil(s.consentExpiresAt.slice(0, 10))}</li>
+          <li>{strings.health.consentUntil(londonDayOf(s.consentExpiresAt))}</li>
         ) : null}
       </ul>
       <div className="tile-actions">

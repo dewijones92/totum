@@ -267,3 +267,59 @@ describe('Monzo edge cases the review found', () => {
     ]);
   });
 });
+
+describe('payments just after midnight in summer', () => {
+  const july = new Date('2026-07-02T08:00:00Z');
+  const secrets = { accessToken: 'a', refreshToken: 'r', expiresAt: '2026-07-03T00:00:00Z' };
+  const fetchOne = (url: string) => {
+    const u = new URL(url);
+    const body =
+      u.pathname === '/accounts'
+        ? { accounts: [{ id: 'acc_1', description: 'Example current' }] }
+        : u.pathname === '/balance'
+          ? { balance: 1, currency: 'GBP' }
+          : u.pathname === '/pots'
+            ? { pots: [] }
+            : { transactions: [tx(1, { created: '2026-07-01T23:30:00Z' })] };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  };
+
+  it('are booked on the day it was in London', async () => {
+    const r = await new MonzoConnector(new MonzoApi(() => creds, log, fetchOne), log).sync(
+      connection(secrets),
+      july,
+    );
+    expect(r.transactions.map((t) => t.bookedOn)).toEqual(['2026-07-02']);
+  });
+
+  it('are not stored a second time when an older version stored them a day early', async () => {
+    const t = testApp({
+      now: () => july,
+      connectors: [new MonzoConnector(new MonzoApi(() => creds, log, fetchOne), log)],
+    });
+    const id = t.connections.create(
+      { kind: 'monzo', label: 'Monzo', secrets },
+      '2026-07-01T00:00:00Z',
+    );
+    const accountId = t.accounts.upsert(
+      { connectionId: id, externalId: 'acc_1', name: 'x', kind: 'current', currency: 'GBP' },
+      '2026-07-01T00:00:00Z',
+    );
+    t.transactions.insertNew(
+      [
+        {
+          accountId,
+          externalId: 'tx_0001',
+          bookedOn: '2026-07-01',
+          minor: -101,
+          currency: 'GBP',
+          description: 'SHOP 1',
+          counterparty: 'Example Shop',
+        },
+      ],
+      '2026-07-02T00:00:00Z',
+    );
+    expect(await t.engine.run(t.connections.get(id)!, 'test')).toMatchObject({ kind: 'ok' });
+    expect(t.transactions.list({ limit: 10 }).map((x) => x.externalId)).toEqual(['tx_0001']);
+  });
+});
