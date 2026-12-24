@@ -382,7 +382,7 @@ allocation ... growth limit 268435456`, retried three times in two minutes with 
 items, and `StateDump.build` wrote `json.toString()` and then `toByteArray()`: two copies of a 20-40 MB document, each a single
 contiguous allocation, before gzip made it 1.6 MB.
 
-- **Streamed.** `StateDump.writeJson` writes the tree through `Json.encodeToStream` into the `GZIPOutputStream`
+- **Streamed** (`StateDump` replaced by a row at a time on 2026-12-24, below). `StateDump.writeJson` writes the tree through `Json.encodeToStream` into the `GZIPOutputStream`
   (`StateDump.packJson`), and `AskStateWire.pack` does the same, so the document never exists as one string or byte array. The
   Ask log line no longer builds a string only to print its length. Not streamed: the scrub (`StateScrub.clean`) still copies the
   tree, and `BackupCodec.encode` still makes the queue's pretty-printed text once (a few MB); both are many small objects or a
@@ -743,6 +743,29 @@ If the rename fails the partial file is deleted, the log says `report <name> (N 
 that died mid-write; `prune` deletes it and logs `half-written report <name> (N bytes) removed …`.
 Tests: `DiagnosticsStoreWriteTest` (JVM, 6: these 3, and since ADR 252's review 3 for the exit report's write that never
 pushes out a waiting report).
+
+## A state dump in little memory, that gives way (2026-12-24, ADR 266)
+
+For a large library a build took 22 to 60 s and up to hundreds of MB, one was thrown away as it finished, and the app was very
+probably killed during others. See [ADR 266](../adr/0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md)
+for the numbers and the reasons. **What a dump holds and what is redacted did not change.**
+
+| Piece | Where | Job |
+|---|---|---|
+| `StateDump.build`, `JsonStream`, `StateScrubber` | `:core:data` | makes, cleans and writes one row into gzip before the next |
+| `Needs`, `TextGlance` | `:lib:common` | say which redaction rules could match a text, so the others are not run on it |
+| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for memory, stops when it runs low |
+| `BuildMeter` | `:app` | time, processor time and most memory of each stage |
+| `SharedBuild` | `:app` | a build outlives its pass by 10 s, and is shared by whoever asks meanwhile |
+| `StateBuildJournal` | `:app` | `diagnostics/state-builds.notes`: a build began and how it ended; after two the app did not live through, the report goes without its state |
+
+In a report's state block: `stateDump.last` (how the last build went, with its numbers), `stateDump.lastUnfinished` (the stage
+and memory of the last build the app ended during) and `stateDump.sentWithout`. In the log, tag `diagnostics`: `state dump built
+in …`, `state dump not built: stopped at the stage "…"`, `Android says memory is low; the state build waits for it to pass`,
+`nobody waits for the state build any more …`, `the app ended while a state was being built …`. While the phone is low on
+memory the report row says "📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself".
+Tests: `LargeStateDumpTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`, `StateBuildJournalTest`,
+`DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
 
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 

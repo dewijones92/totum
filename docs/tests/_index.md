@@ -1815,3 +1815,18 @@ Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-
 | An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
 | What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
 | Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+
+### A state dump in little memory (ADR 266, 24 Dec 2026)
+
+| What | Kind | Where |
+|---|---|---|
+| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree and every rule gave (`WholeTreeDump`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; no planted secret in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
+| Leaving out the rules that cannot match redacts the same: 60,000 random joins of awkward pieces (`AwkwardText`), both kinds of redactor | JVM unit | `:lib:common` `SkippedRulesChangeNothingTest` |
+| The same on Android, whose regular expressions treat other alphabets differently (8,000 joins) | instrumented | `:app` `RedactionOnThePhoneTest` |
+| Memory and time of the large library's dump on the emulator, held to a bound, and its text to the hash recorded with the old code | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
+| A build waits for memory, begins none while it stays low, stops part-way when it runs low or nobody wants it, is returned when it got to its end, and says each stage's time and memory; one at a time | JVM unit | `:app` `StateDumpSourceTest` |
+| A build outlives the pass that asked for it, stops after its grace, and is shared by the next pass | JVM unit | `:app` `SharedBuildTest` |
+| Two builds the app did not live through, counted for each report across restarts; a stopped one does not count | JVM unit | `:app` `StateBuildJournalTest` |
+| Low memory costs a report no attempt; no build after two unfinished ones, but a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
+
+Not covered: a build on a real phone, and Android really setting `lowMemory`.
