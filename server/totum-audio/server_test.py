@@ -25,6 +25,8 @@ mode=$(cat "$FAKE_FFMPEG_DIR/mode")
 echo sound > "$dir/index0.ts"
 printf '#EXTM3U\\nindex0.ts\\n' > "$out"
 [ "$mode" = goes-on ] && exec sleep 60
+[ "$mode" = breaks-off ] && echo '[http @ 0x1] Stream ends prematurely at 100, should be 300' >&2
+[ "$mode" = grumbles ] && echo '[hls @ 0x1] non monotonically increasing dts to muxer' >&2
 exit 0
 """
 
@@ -89,6 +91,24 @@ class AudioServiceTest(unittest.TestCase):
         self.assertEqual(200, self.get("abc/1/index.m3u8")[0])
         self.assertEqual(2, self.starts())
 
+    def test_an_audio_cut_short_by_a_broken_stream_is_made_again(self):
+        self.ffmpeg("breaks-off")
+        self.play_to_the_end("abc-1")
+        self.assertEqual(0, server._jobs["abc-1"].proc.returncode)
+        self.ffmpeg("finishes")
+
+        self.assertEqual(200, self.get("abc/1/index.m3u8")[0])
+        self.assertEqual(2, self.starts())
+        self.assertEqual(200, self.get("abc/1/index.m3u8")[0])
+        self.assertEqual(2, self.starts())
+
+    def test_a_complaint_that_is_not_about_the_stream_does_not_make_it_again(self):
+        self.ffmpeg("grumbles")
+        self.play_to_the_end("abc-1")
+
+        self.assertEqual(200, self.get("abc/1/index.m3u8")[0])
+        self.assertEqual(1, self.starts())
+
     def test_a_long_pause_keeps_the_finished_audio_played_last(self):
         self.ffmpeg("finishes")
         self.play_to_the_end("abc-1")
@@ -122,6 +142,16 @@ class AudioServiceTest(unittest.TestCase):
 
         self.assertEqual(["def-2"], list(server._jobs))
         self.assertFalse(os.path.exists(os.path.join(server.WORK, "abc-1")))
+
+    def test_looking_at_another_torrent_does_not_take_the_place_of_the_one_played_last(self):
+        self.ffmpeg("finishes")
+        self.play_to_the_end("abc-1")
+        self.assertEqual(202, self.get("def/2/start")[0])
+        server._jobs["def-2"].proc.wait(timeout=20)
+
+        server.reap_once(time.time() + server.IDLE_SECONDS + 60)
+
+        self.assertEqual(["abc-1"], list(server._jobs))
 
 
 if __name__ == "__main__":
