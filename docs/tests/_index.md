@@ -24,6 +24,13 @@ an order of magnitude out.
 before the testing stretch, 87.5% after
 ([ADR 119](../adr/0119-cast-and-sound-code-shared-with-the-pi.md)).
 
+## A queue group is one panel (24 Dec 2026, ADR 268)
+
+| What | Test |
+|---|---|
+| Which drawn rows are in which group, and which is the first and last of its run: folded and playing, open, two groups in a row, songs in no group, a group in two runs, a run with no header during a drag; in 300 random queues every panel is closed, and hidden plus shown is the whole group | JVM `:app` `GroupPlacesTest` (8) |
+| On screen, each with a picture: folded and playing (the song touches its header, the count is right), open, side by side, your own songs after a group, dark, large text, filtered, selecting, a lifted row, a device's queue, Up next. TalkBack's group is asserted on rows | instrumented `WhatIsInAGroupLooksInItTest` (9) |
+
 ## Wave E, builder F: bugs found by reading, each made red first (9 Dec 2026)
 
 Each row was run against the code before its fix and failed at the assertion named. JVM only; nothing here was run on a
