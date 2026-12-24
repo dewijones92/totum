@@ -26,7 +26,7 @@ internal suspend fun appTaste(c: AppContainer): Taste {
     c.musicFavourites.loadOnce()
     val shelf = c.musicFavourites.shelf.value
     val shield = c.aiFeatures.spoilerShield
-    val listens = c.statsLog.all().filterIsInstance<StatEvent.Listen>().map {
+    val listens = c.statsLog.all("an AI's idea of your taste").filterIsInstance<StatEvent.Listen>().map {
         it.copy(title = shield.titleOf(MediaItemId(it.itemId), it.title, it.author))
     }
     return tasteOf(
@@ -62,7 +62,8 @@ private suspend fun likedTitlesOf(c: AppContainer): List<String> {
 internal suspend fun ownedTitles(c: AppContainer): List<String> {
     val shield = c.aiFeatures.spoilerShield
     val downloaded = c.downloadManager.observeDownloaded().first().map { shield.titleOf(it.playable.item) }
-    val played = c.statsLog.all().filterIsInstance<StatEvent.Listen>().sortedByDescending { it.at }
+    val played = c.statsLog.all("an AI's list of what you have").filterIsInstance<StatEvent.Listen>()
+        .sortedByDescending { it.at }
         .map { shield.titleOf(MediaItemId(it.itemId), it.title, it.author) }
     return (downloaded + played).visible().distinct().take(OWNED_TITLES)
 }

@@ -6,18 +6,15 @@ import com.dewijones92.totum.data.ask.state.AppStateBuilder
 import com.dewijones92.totum.data.ask.state.AppStateInputs
 import com.dewijones92.totum.data.ask.state.AskStateWire
 import com.dewijones92.totum.data.ask.state.BuiltState
-import com.dewijones92.totum.data.ask.state.ListenFact
-import com.dewijones92.totum.data.ask.state.StatFact
 import com.dewijones92.totum.data.backup.Backup
 import com.dewijones92.totum.data.backup.BackupSubscription
 import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.canonicalItemId
 import com.dewijones92.totum.stats.StatEvent
-import com.dewijones92.totum.stats.StatsCodec
-import com.dewijones92.totum.stats.counts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,7 +28,7 @@ data class AskStatePorts(
     val downloaded: suspend () -> List<DownloadedMedia>,
     val records: suspend () -> List<DownloadRecord>,
     val locked: () -> Set<String>,
-    val stats: suspend () -> List<StatEvent>,
+    val stats: suspend (take: (StatEvent) -> Unit) -> Unit,
     val trail: () -> Pair<List<PlayableItem>, Int>,
     val channels: suspend () -> List<BackupSubscription>,
     val appVersion: String,
@@ -82,26 +79,26 @@ class AskStateSource(
         val (items, position) = ports.trail()
         val events = Breadcrumbs.snapshot()
         reading("stats")
-        val all = ports.stats()
+        val usage = UsageFacts()
+        ports.stats(usage::take)
         val backup = ports.backup(reading)
         reading("queue")
         val queue = ports.queue()
         reading("downloads")
         val downloaded = ports.downloaded()
-        val records = ports.records()
+        val records = ports.records().filterNot { it.state is DownloadState.Downloaded }
         reading("channels")
         val channels = ports.channels()
-        reading("usage facts")
         return AppStateInputs(
             backup = backup,
             queue = queue,
             downloaded = downloaded,
             records = records,
             locked = ports.locked(),
-            listens = all.filterIsInstance<StatEvent.Listen>().map(::listenFact),
-            stats = all.filterNot {
-                it is StatEvent.Listen || it is StatEvent.PhoneScreen
-            }.map(::statFact),
+            listens = usage.listens,
+            stats = usage.stats,
+            listensInAll = usage.listensInAll,
+            statsInAll = usage.statsInAll,
             trail = items,
             trailCursor = position,
             events = events,
@@ -115,39 +112,5 @@ class AskStateSource(
             hosts = ports.hosts(),
             titleFor = ports.titleFor,
         )
-    }
-
-    private fun statFact(event: StatEvent): StatFact {
-        val shared = if (event is StatEvent.PhoneUnlock) event.copy(firstApp = null) else event
-        return StatFact(event.at, typeOf(event), StatsCodec.line(shared))
-    }
-
-    private fun listenFact(listen: StatEvent.Listen) = ListenFact(
-        atMs = listen.at,
-        title = listen.title,
-        author = listen.author,
-        source = listen.source,
-        album = listen.album,
-        kind = listen.kind.name.lowercase(),
-        watched = listen.watched,
-        heardMs = listen.heardMs,
-        durationMs = listen.durationMs,
-        counted = listen.counts,
-        itemId = listen.itemId,
-    )
-
-    private fun typeOf(event: StatEvent): String = when (event) {
-        is StatEvent.Listen -> "listen"
-        is StatEvent.ExsurgeAction -> "exsurge"
-        is StatEvent.ExsurgeSwitch -> "exsurge-switch"
-        is StatEvent.Nudge -> "nudge"
-        is StatEvent.AlarmChange -> "alarm"
-        is StatEvent.AppUse -> "use:${event.what.name.lowercase()}"
-        is StatEvent.PhoneUnlock -> "phone-unlock"
-        is StatEvent.PhoneScreen -> "phone-screen"
-        is StatEvent.UnlockNudge -> "unlock-nudge"
-        is StatEvent.PlayQuality -> "play-quality"
-        is StatEvent.LinkWeak -> "link-weak"
-        is StatEvent.TargetTime -> "target-time"
     }
 }

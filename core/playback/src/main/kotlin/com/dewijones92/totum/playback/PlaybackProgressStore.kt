@@ -3,7 +3,10 @@ package com.dewijones92.totum.playback
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+
+public data class StoredPlace(public val state: PlayState, public val savedAtEpochMs: Long?)
 
 /**
  * Remembers how far into each item playback reached, so anything — a podcast
@@ -20,6 +23,12 @@ public interface PlaybackProgressStore {
     public suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = null
 
     public suspend fun savedTimes(): Map<MediaItemId, Long> = emptyMap()
+
+    /** Every place this device has saved, and when, in one read where the store can. */
+    public suspend fun savedPlaces(): Map<MediaItemId, StoredPlace> {
+        val times = savedTimes()
+        return observeStates().first().mapValues { (id, state) -> StoredPlace(state, times[id]) }
+    }
 
     public suspend fun startOnceLengthKnown(itemId: MediaItemId, durationMs: Long): Long? = null
 

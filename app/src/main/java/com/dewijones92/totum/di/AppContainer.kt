@@ -429,6 +429,7 @@ import com.dewijones92.totum.trip.tripModeFor
 import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
+import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
 import com.dewijones92.totum.ui.common.ChannelChooser
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
@@ -2581,7 +2582,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations,
             placementChooser,
             variety = { appPreferences.settings.value.radioVariety },
-            heard = { HeardSongs { statsLog.all() }.read() },
+            heard = { HeardSongs { statsLog.all("the radio") }.read() },
         )
     }
 
@@ -2697,7 +2698,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 downloaded = { downloadManager.observeDownloaded().first() },
                 records = { downloadManager.observeRecords().first() },
                 locked = { lockingDownloads.locks.locked.value.mapTo(mutableSetOf()) { it.value } },
-                stats = { statsLog.all() },
+                stats = { take -> statsLog.each("a state", PASSED_OVER_STATS, take) },
                 trail = { trail.snapshot() },
                 channels = {
                     subscribedSources(podcastRepository, accountSubscriptions.channels).first()

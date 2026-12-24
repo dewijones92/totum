@@ -29,6 +29,7 @@ import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.stats.UseKind
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
+import com.dewijones92.totum.ui.ask.PASSED_OVER_STATS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -71,7 +72,7 @@ internal class LibraryOnDisk(private val context: Context, library: LargeLibrary
             downloaded = { downloadStore.observeDownloaded().first() },
             records = { downloadStore.observeRecords().first() },
             locked = { emptySet() },
-            stats = { statsLog.all() },
+            stats = { take -> statsLog.each("a state", PASSED_OVER_STATS, take) },
             trail = { queue.entries.take(TRAIL).map { it.item } to TRAIL / 2 },
             channels = { channels },
             appVersion = made.appVersion,

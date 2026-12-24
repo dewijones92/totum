@@ -85,8 +85,7 @@ class BackupService(
         reading("history")
         val played = extras.history?.observe()?.first().orEmpty().map { it.toBackup() }
         reading("progress")
-        val savedTimes = progress.savedTimes()
-        val places = progress.observeStates().first().mapNotNull { (id, state) -> state.toBackup(id, savedTimes[id]) }
+        val places = progress.savedPlaces().mapNotNull { (id, place) -> place.state.toBackup(id, place.savedAtEpochMs) }
         reading("settings and groups")
         return Backup(
             createdAtEpochMs = now(),
