@@ -950,6 +950,7 @@
     <string name="refused_decoder_stopped_video">this phone\'s %1$s decoder stopped on this video</string>
     <string name="refused_decoder_stopped_sound">this phone\'s %1$s decoder stopped on this sound</string>
     <string name="refused_beyond_device">%1$s at %2$d×%3$d is beyond this device, which reaches %4$dp</string>
+    <string name="beyond_device_warning">⚠️ This may not play here: %1$s</string>
     <string name="refused_way_play_on">▶️ Play on %1$s</string>
     <string name="refused_way_fetch_copy">⬇️ Get a %1$dp copy</string>
     <string name="refused_player_error">playback failed (%1$s)</string>
@@ -1440,6 +1441,7 @@
     <string name="download_place_phone">📱 On this phone</string>
     <string name="download_place_home">🏠 On the Pi</string>
     <string name="download_choice_go">⬇️ Download</string>
+    <string name="download_choice_go_anyway">⬇️ Download it anyway</string>
     <string name="downloads_none_at_home">📭 Nothing on the Pi. Choose 🏠 On the Pi when you download.</string>
     <string name="home_state_done">✅ On 🏠 Pi · copies to 📱 Phone on Wi-Fi</string>
     <string name="home_state_done_kept">✅ On 🏠 Pi · stays there until you copy it to 📱 Phone</string>

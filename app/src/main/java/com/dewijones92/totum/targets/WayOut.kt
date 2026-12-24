@@ -13,6 +13,9 @@ internal sealed interface WayOut {
     data class FetchCopy(val maxHeight: Int) : WayOut
 }
 
+internal val WayOut.comesBeforeListen: Boolean
+    get() = this is WayOut.PlayOn && option.power == TargetPower.ON
+
 internal data class WayOutFacts(
     val heldAtHome: Boolean,
     val downloaded: Boolean,
@@ -25,12 +28,15 @@ internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayO
     val reach = facts.reach
     val atHome = facts.heldAtHome || item.item.keptOnTheHomeServer
     if (atHome) {
-        val ready = facts.options.filter { !it.isPhone && it.plays.refusal(item) == null }
+        val needsScreen = problem.track == TrackKind.VIDEO
+        val ready = facts.options.filter {
+            !it.isPhone && it.plays.refusal(item) == null && (!needsScreen || it.target.kind.hasPicture)
+        }
         val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
         if (pick != null) return WayOut.PlayOn(pick)
     }
     val tooBig = problem.height?.let { height -> reach != null && height > reach } == true
-    if (problem.track == TrackKind.VIDEO && facts.downloaded && tooBig) {
+    if (problem.track == TrackKind.VIDEO && facts.downloaded && tooBig && !item.item.keptOnTheHomeServer) {
         return WayOut.FetchCopy(checkNotNull(reach))
     }
     return null

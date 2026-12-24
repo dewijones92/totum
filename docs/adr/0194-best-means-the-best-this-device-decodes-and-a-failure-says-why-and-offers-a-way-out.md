@@ -2,7 +2,7 @@
 title: "Best" means the best this device decodes, and a playback failure says why and offers a way out
 kind: adr
 status: accepted
-updated: 2026-12-03
+updated: 2026-12-24
 ---
 
 # 194. "Best" means the best this device decodes, and a playback failure says why and offers a way out
@@ -45,8 +45,8 @@ Dewi's reports of 21 to 24 November (v0.1.944):
 - **The toast offers a way out where there is one** (`wayOutOf`, one function, through the existing Play on… and
   download seams): a torrent, a Jellyfin item or a file the Pi holds is offered "▶️ Play on <the first Pi device that is
   on>" (`PlayOnOption.plays` respected, a sleeping device last); a downloaded video beyond the device's reach is
-  offered "⬇️ Get a 1080p copy", which deletes the undecodable file and downloads again capped. 🎧 Listen still comes
-  first for a picture the phone cannot show.
+  offered "⬇️ Get a 1080p copy", which deletes the undecodable file and downloads again capped. *(Changed 2026-12-24,
+  below: a TV that is on comes before 🎧 Listen, and a picture is never offered on a speaker.)*
 - **A failure is told once.** `PlayAttempts.announceProblem` drops the same item's problem repeated within a second,
   and the toast collector keeps a process-wide `DuplicateTaps` guard on identical words, each saying why it dropped
   one and which collector it was, so a report settles whether it was two emissions or two collectors.
@@ -66,5 +66,41 @@ Dewi's reports of 21 to 24 November (v0.1.944):
   refusal line now says so explicitly ("nothing falls back to the phone by itself").
 - Tests: `ABestDownloadIsTheBestThisDeviceDecodesTest`, `PlaybackProblemTest`, `WayOutTest`,
   `ADuplicateProblemIsToldOnceTest`, `DuplicateTapsTest`; instrumented words in `AnUnplayableVideoSaysWhyWordsTest`.
-- Not built: probing real hardware per profile (10-bit, level) for a codec; the ladder asks the platform's
-  `findDecoderForFormat` by size only, as streaming always has.
+- *(Built 2026-12-24, below: the profile is now asked about.)* Not built at first: probing real hardware per profile
+  (10-bit, level) for a codec; the ladder asked the platform's `findDecoderForFormat` by size only.
+
+## Amended 2026-12-24: the profile counts, and a TV that is on comes first
+
+**What happened.** On an Amazon tablet a 3840x2160 HEVC Main10 level 5.0 film failed with `DECODER_INIT_FAILED` and
+`NO_EXCEEDS_CAPABILITIES`. The words were "this phone can't play this video (HEVC 10-bit)", although a 1080p Main10 film
+played in hardware ten seconds later, and the only offer was 🎧 Listen. The size question was asked for plain HEVC, whose
+8-bit reach is 2160p, so the film did not look too big. The download had reached 1.29 GB by then.
+
+**Decided:**
+
+- **`canDecode` reads the profile from the codec string.** `VideoProfile.of` (`:core:domain`) names the profiles an everyday
+  decoder may lack (10-bit HEVC, VP9 and AV1; H.264 High 10, 4:2:2 and 4:4:4) and `PlatformVideoCodecSupport` puts it in the
+  format it asks about. The platform then judges the size against the decoder's own limit *for that profile*.
+  `CodecWords` reads the same parser, so there is one.
+- **Unknown still means allowed.** An everyday 8-bit profile, a profile nobody can name, a decoder that declares no profiles,
+  and a codec Totum does not know are all asked about by size alone, as before. The **level** is in the log but never
+  refuses: files are often labelled with a higher level than they use, and a wrong refusal is worse than a failed play.
+- **The words use the failed format's own codec string**: "HEVC 10-bit at 3840×2160 is beyond this device, which reaches
+  1080p".
+- **For a picture that failed, only a device with a picture is offered** (`TargetKind.hasPicture`), and **a TV that is on
+  comes before 🎧 Listen**. A sleeping TV, or a smaller copy, comes after it. The snackbar has room for one action. Someone
+  watching a film wants the picture first; with no TV on, the sound is the best there is.
+- **A film in Jellyfin has one size**, so "Get a 1080p copy" is no longer offered for one: it fetched the same file again.
+- **A warning before it starts.** The Pi's Jellyfin listing now carries each film's codec string and size
+  (`JellyfinItem.video`, optional: an old phone ignores it, and from an old Pi nothing is known). A download to this device
+  asks first, with "⬇️ Download it anyway"; a play shows "⚠️ This may not play here: …" and starts anyway. Neither blocks.
+- **A decoder that will not start is logged once per failure** under `codec`, from the player's own process: its name,
+  whether it is hardware, its highest level per profile, its largest size, the diagnostic and the cause.
+
+**Known limits.** The film's facts are kept in memory from the last listing or search, so a film started from the queue after a
+restart gets no warning (it still gets the right words if it fails). `CastScreen` still judges a TV by codec family and height
+alone, so the TV offered may not show the film either ([format-gaps](../todos/format-gaps.md) #2).
+
+Tests: `VideoProfileTest`, `WhatThisDeviceCannotShowTest`, `PlaybackProblemTest`, `WayOutTest`, `DecoderFailureTest`,
+`JellyfinVideoFactsTest`, `JellyfinClientTest`, `DownloadChooserTest`, `AFilmBeyondThisDeviceIsWarnedAboutTest`; on the
+emulator `TheDecoderIsAskedAboutTheProfileTest` and `ADownloadBeyondThisDeviceTest`.

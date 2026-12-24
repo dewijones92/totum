@@ -208,6 +208,7 @@ internal class JellyfinBrowse(private val jellyfin: Jellyfin) {
                 seasonNumber = if (kind == JellyfinKind.EPISODE) obj.number("ParentIndexNumber")?.toInt() else null,
                 episodeNumber = if (kind == JellyfinKind.EPISODE) obj.number("IndexNumber")?.toInt() else null,
                 container = obj.text("Container"),
+                video = videoOf(obj),
             )
         }
 

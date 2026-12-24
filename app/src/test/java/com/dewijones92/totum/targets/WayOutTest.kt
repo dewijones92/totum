@@ -14,7 +14,9 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.TrackKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WayOutTest {
@@ -33,6 +35,7 @@ class WayOutTest {
 
     private val phone = PlayOnOption(Target("phone", "This phone", TargetKind.PHONE))
     private val lounge = PlayOnOption(Target("lounge", "Lounge TV", TargetKind.TV))
+    private val soundbar = PlayOnOption(Target("bar", "Soundbar", TargetKind.SPEAKER))
     private val asleep = PlayOnOption(Target("bed", "Bedroom", TargetKind.TV), power = TargetPower.ASLEEP)
     private val jellyfinOnly =
         PlayOnOption(Target("jf", "Fire Stick Jellyfin", TargetKind.TV), plays = TargetPlays.JELLYFIN_ONLY)
@@ -82,6 +85,27 @@ class WayOutTest {
 
         assertNull(way(stopped, torrent, listOf(phone, jellyfinOnly)))
         assertEquals(WayOut.PlayOn(asleep), way(stopped, torrent, listOf(phone, asleep)))
+    }
+
+    @Test
+    fun `a film whose picture failed is never offered on a speaker, though a sound that failed may be`() {
+        val film = item("jellyfin:abc")
+
+        assertNull(way(tooBig, film, listOf(phone, soundbar)))
+        assertEquals(WayOut.PlayOn(lounge), way(tooBig, film, listOf(phone, soundbar, lounge)))
+        assertEquals(WayOut.PlayOn(soundbar), way(stopped, film, listOf(phone, soundbar)))
+    }
+
+    @Test
+    fun `only a TV that is on comes before Listen`() {
+        assertTrue(WayOut.PlayOn(lounge).comesBeforeListen)
+        assertFalse(WayOut.PlayOn(asleep).comesBeforeListen)
+        assertFalse(WayOut.FetchCopy(1080).comesBeforeListen)
+    }
+
+    @Test
+    fun `a film kept on the home server has one size, so no smaller copy is offered`() {
+        assertNull(way(tooBig, item("jellyfin:abc"), listOf(phone), reach = 1080, downloaded = true))
     }
 
     @Test

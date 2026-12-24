@@ -2,6 +2,7 @@ package com.dewijones92.totum.video
 
 import com.dewijones92.totum.domain.CastScreen
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.videoWordsOf
 
 /**
  * Whether this device can actually decode a given video stream.
@@ -73,8 +74,18 @@ private fun VideoCodecSupport.usable(family: VideoCodecFamily, width: Int?, heig
 
 private val HEIGHT_LADDER = listOf(4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
 
-fun VideoCodecSupport.reach(family: VideoCodecFamily): Int? =
-    HEIGHT_LADDER.firstOrNull { height -> canDecode(family.prefixes.first(), height * WIDE / TALL, height) }
+fun VideoCodecSupport.reach(family: VideoCodecFamily): Int? = reach(family.prefixes.first())
+
+fun VideoCodecSupport.reach(codec: String): Int? =
+    HEIGHT_LADDER.firstOrNull { height -> canDecode(codec, height * WIDE / TALL, height) }
+
+data class PictureLimit(val words: String, val width: Int, val height: Int, val reach: Int?)
+
+fun VideoCodecSupport.limitOn(codec: String?, width: Int?, height: Int?): PictureLimit? {
+    val words = videoWordsOf(codec)
+    if (codec == null || width == null || height == null || words == null) return null
+    return if (canDecode(codec, width, height)) null else PictureLimit(words, width, height, reach(codec))
+}
 
 fun VideoCodecSupport.bestHeight(): Int? {
     val top = HEIGHT_LADDER.firstOrNull { height ->

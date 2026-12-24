@@ -13,6 +13,7 @@ import com.dewijones92.totum.downloads.home.HomeDownloads
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.settings.DownloadPlace
+import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.VideoQuality
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,6 +28,7 @@ class DownloadChooser(
     private val home: HomeDownloads? = null,
     private val metered: () -> Boolean = { false },
     private val knownQualities: (MediaItem) -> List<VideoQuality> = { emptyList() },
+    private val limitOf: (MediaItem) -> PictureLimit? = { null },
 ) {
     data class Ask(
         val item: MediaItem,
@@ -36,6 +38,7 @@ class DownloadChooser(
         val askWhere: Boolean = false,
         val suggestedPlace: DownloadPlace = DownloadPlace.PHONE,
         val replacing: Boolean = false,
+        val limit: PictureLimit? = null,
     )
 
     fun qualityFor(item: MediaItem, maxHeight: Int?): QualityLabel? {
@@ -65,20 +68,27 @@ class DownloadChooser(
     ) {
         val askWhere = homeAvailable && (askAnyway || prefs.settings.value.downloadPlace == null)
         val place = suggestedPlace()
+        val limit = limitOf(item)?.takeIf { askWhere || place == DownloadPlace.PHONE }
+        if (limit != null) Diag.log(TAG, "\"${item.title}\": asking first, its picture is beyond this device ($limit)")
         if (!item.offersDownloadChoice(pillar)) {
             val song = item.contentKind == MediaContentKind.MUSIC
             val fixed = DownloadChoice.Sound.takeIf { song }
-            if (askWhere) {
-                Diag.log(TAG, "\"${item.title}\": no sound-or-video choice; asking only where (suggested $place)")
+            if (askWhere || limit != null) {
+                Diag.log(
+                    TAG,
+                    "\"${item.title}\": no sound-or-video choice; asking " +
+                        "(where=$askWhere suggested=$place beyondThisDevice=${limit != null})",
+                )
                 asking.tryEmit(
                     Ask(
                         item,
                         pillar,
                         videoOnly,
                         askWhat = false,
-                        askWhere = true,
+                        askWhere = askWhere,
                         suggestedPlace = place,
-                        replacing = askAnyway
+                        replacing = askAnyway,
+                        limit = limit,
                     ),
                 )
                 return
@@ -92,7 +102,7 @@ class DownloadChooser(
             return
         }
         val remembered = prefs.settings.value.downloadChoice?.takeIf { !videoOnly || it is DownloadChoice.Video }
-        if (remembered != null && !askAnyway && !askWhere) {
+        if (remembered != null && !askAnyway && !askWhere && limit == null) {
             Diag.log(TAG, "\"${item.title}\": the remembered choice ${remembered.stored} ${place.where()}; not asking")
             start(item, remembered, place)
             return
@@ -110,7 +120,8 @@ class DownloadChooser(
                 askWhat = true,
                 askWhere = askWhere,
                 suggestedPlace = place,
-                replacing = askAnyway
+                replacing = askAnyway,
+                limit = limit,
             ),
         )
     }
@@ -130,7 +141,7 @@ class DownloadChooser(
             Diag.log(
                 TAG,
                 "\"${item.title}\" asked for from $from, where no dialog can be shown: " +
-                    "$why ${place.where()}; not asking",
+                    "$why ${place.where()}; not asking, beyondThisDevice=${limitOf(item) ?: "no"}",
             )
             start(item, choice, place)
         }

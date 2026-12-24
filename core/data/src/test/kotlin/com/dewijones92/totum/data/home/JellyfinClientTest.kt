@@ -3,6 +3,8 @@ package com.dewijones92.totum.data.home
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.data.jellyfin.JellyfinItem
 import com.dewijones92.totum.data.jellyfin.JellyfinKind
+import com.dewijones92.totum.data.jellyfin.JellyfinVideo
+import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -50,6 +52,22 @@ class JellyfinClientTest {
         assertEquals(JellyfinKind.SERIES, read.items[1].kind)
         assertEquals(2, read.next)
         assertEquals(40, read.total)
+    }
+
+    @Test
+    fun `the picture facts of a listed film are remembered, and one not listed or without them is unknown`() = runTest {
+        val film = "\"container\":\"mkv\",\"video\":{\"codec\":\"hvc1.2.4.L150\",\"width\":3840,\"height\":2160}}"
+        val body = listing.replace("\"container\":\"mkv\"}", film)
+        server.enqueue(MockResponse.Builder().code(200).body(body).build())
+        val client = client()
+        val heat = MediaItemId("jellyfin:0123456789abcdef0123456789abcdef")
+        assertNull(client.videoOf(heat))
+
+        client.browse(null)
+
+        assertEquals(JellyfinVideo("hvc1.2.4.L150", 3840, 2160), client.videoOf(heat))
+        assertNull(client.videoOf(MediaItemId("jellyfin:fedcba9876543210fedcba9876543210")))
+        assertNull(client.videoOf(MediaItemId("0123456789abcdef0123456789abcdef")))
     }
 
     @Test
