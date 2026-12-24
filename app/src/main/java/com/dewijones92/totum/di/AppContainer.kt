@@ -153,6 +153,7 @@ import com.dewijones92.totum.database.RoomSubscriptionStore
 import com.dewijones92.totum.database.TotumDatabase
 import com.dewijones92.totum.diagnostics.AccountReportValues
 import com.dewijones92.totum.diagnostics.ActivitySnapshotter
+import com.dewijones92.totum.diagnostics.AndroidBuildMemory
 import com.dewijones92.totum.diagnostics.CrashReporter
 import com.dewijones92.totum.diagnostics.DiagnosticSnapshot
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
@@ -165,6 +166,7 @@ import com.dewijones92.totum.diagnostics.NetworkReturnNudge
 import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.ReportSink
 import com.dewijones92.totum.diagnostics.ReportSubmitter
+import com.dewijones92.totum.diagnostics.StateBuildJournal
 import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.UploaderHomeReports
 import com.dewijones92.totum.diagnostics.WorkManagerReportRetry
@@ -180,6 +182,7 @@ import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.diagnostics.readProcessExits
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
+import com.dewijones92.totum.diagnostics.reportsOwedAState
 import com.dewijones92.totum.diagnostics.runningOnAnEmulator
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.diagnostics.thisDevice
@@ -317,6 +320,8 @@ import com.dewijones92.totum.phoneuse.PhoneUse
 import com.dewijones92.totum.phoneuse.PhoneUseContext
 import com.dewijones92.totum.phoneuse.SharedPrefsPhoneUseStore
 import com.dewijones92.totum.phoneuse.withPhoneUse
+import com.dewijones92.totum.pictures.PicturesOnThisPhone
+import com.dewijones92.totum.pictures.picturesOnThisPhone
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayer
 import com.dewijones92.totum.pins.PinStore
@@ -331,6 +336,7 @@ import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
+import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
@@ -591,6 +597,7 @@ interface AppContainer {
     val longOnes: LongOnes? get() = null
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
+    val pictures: PicturesOnThisPhone? get() = null
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
@@ -1378,7 +1385,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override fun freeDownloadSpaceBytes(): Long? =
         runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
 
-    private val downloadDir = File(context.filesDir, "downloads")
+    private val downloadDir = PhoneFolders.downloads(context)
 
     override val driveBackup: DriveBackup by lazy { driveBackupFor(context, backupService) }
 
@@ -1446,6 +1453,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val lengthBackfill: LengthBackfill by lazy {
         lengthBackfillOf(this, context.filesDir, unmetered = { !networkHealth.now().metered }, scope = applicationScope)
     }
+
+    override val pictures: PicturesOnThisPhone by lazy { picturesOnThisPhone(this, context, applicationScope) }
 
     override val downloadChooser: DownloadChooser by lazy {
         DownloadChooser(
@@ -1948,7 +1957,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
-                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics()
+                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
+                        stateBuilds.diagnostics() + pictures.diagnostics()
                 },
             ),
         )
@@ -1973,6 +1983,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
             dump = { stateDumps.gzipped() },
+            unfinishedBuildFor = { stateBuilds.takeUnfinished() },
+            wentWithoutState = { report -> stateBuilds.wentWithout(report) },
             hasNetwork = networkStatus::isOnline,
             stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
             partSentFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.PART_SENT_NAME),
@@ -2001,7 +2013,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             inputs = { checkNotNull(askStateSource) { "no Ask state source" }.inputs() },
             preferences = { preferencesOf(context) },
             installId = { InstallId.get(context) },
+            memory = AndroidBuildMemory(context),
+            journal = stateBuilds,
+            owed = { reportsOwedAState(context) },
         )
+    }
+
+    private val stateBuilds by lazy {
+        StateBuildJournal(File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_BUILDS_NAME))
     }
 
     override val homeReports: HomeReports by lazy { UploaderHomeReports(diagnosticsUploader, stateDumps) }

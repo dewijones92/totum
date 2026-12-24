@@ -62,6 +62,7 @@ cached flow in front of the store must keep that promise (`TheDownloadsTableIsRe
 - After a crash the Pi's list can show a running download up to 30 seconds behind. The part file decides where it goes on.
 - ADR 107 says an audiobook's chapters never count. The database does not keep an item's kind, so the badge's check for it
   never matched a stored episode and is gone. Chapters stay out because the Archive's items carry no date.
+  [Knowing them by their feed](../todos/the-podcasts-badge-reads-every-episode.md) is still open.
 - **Left as it is:** a download that replaces a finished copy with a better one saves "Downloaded" on every tick, so the Pi
   still writes its list each second during one. The [2-second poll](../todos/the-phone-asks-the-pi-for-every-job-every-2-seconds.md)
   sends every job each time. Long ones and Explore still read every episode, because they use many shows at once.

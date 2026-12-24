@@ -2,9 +2,9 @@ import { transaction, type Db } from '../store/db.ts';
 import type { AccountsStore } from '../store/accounts.ts';
 import type { ConnectionRecord, ConnectionsStore } from '../store/connections.ts';
 import type { TransactionsStore } from '../store/transactions.ts';
-import type { Connector } from '../connectors/types.ts';
+import { AwaitingApproval, type Connector, type SyncResult } from '../connectors/types.ts';
 import type { Logger } from '../log.ts';
-import { minor } from '@aerarium/shared';
+import { AWAITING_APPROVAL, londonDay, minor } from '@aerarium/shared';
 
 export interface SyncEngineDeps {
   db: Db;
@@ -14,7 +14,7 @@ export interface SyncEngineDeps {
   connectors: ReadonlyMap<string, Connector>;
   log: Logger;
   clock: () => Date;
-  onRunSucceeded?: (connectionId: string, runStartedAt: string) => Promise<void>;
+  onStored?: () => void;
 }
 
 export type RunOutcome =
@@ -54,8 +54,7 @@ export class SyncEngine {
       return { kind: 'busy' };
     }
     this.inFlight.add(connection.id);
-    const runStartedAt = clock().toISOString();
-    const runId = connections.startRun(connection.id, runStartedAt);
+    const runId = connections.startRun(connection.id, clock().toISOString());
     const started = performance.now();
     log.info(
       { connection: connection.id, kind: connection.kind, label: connection.label, runId, reason },
@@ -64,12 +63,15 @@ export class SyncEngine {
     try {
       const result = await connector.sync(connection, clock());
       const now = clock().toISOString();
-      const added = transaction(this.deps.db, () => this.store(connection, result, now));
+      const { home, added, seen } = transaction(this.deps.db, () => {
+        const into = this.homeOf(connection, connector, result);
+        return { home: into, ...this.store(into, result, now) };
+      });
       connections.finishRun(
         runId,
         {
           outcome: 'ok',
-          accountsSeen: result.accounts.length,
+          accountsSeen: seen,
           transactionsAdded: added,
           error: null,
           warning: result.warnings?.join('; ') ?? null,
@@ -78,9 +80,9 @@ export class SyncEngine {
       );
       log.info(
         {
-          connection: connection.id,
+          connection: home.id,
           runId,
-          accounts: result.accounts.length,
+          accounts: seen,
           transactionsFetched: result.transactions.length,
           transactionsAdded: added,
           consentExpiresAt: result.consentExpiresAt ?? connection.consentExpiresAt,
@@ -88,17 +90,19 @@ export class SyncEngine {
         },
         'dewidebug sync finished',
       );
-      try {
-        await this.deps.onRunSucceeded?.(connection.id, runStartedAt);
-      } catch (error) {
-        log.error({ connection: connection.id, err: error }, 'dewidebug after-sync checks failed');
-      }
-      return { kind: 'ok', accountsSeen: result.accounts.length, transactionsAdded: added };
+      this.deps.onStored?.();
+      return { kind: 'ok', accountsSeen: seen, transactionsAdded: added };
     } catch (error) {
       const message = describe(error);
       connections.finishRun(
         runId,
-        { outcome: 'failed', accountsSeen: 0, transactionsAdded: 0, error: message },
+        {
+          outcome: 'failed',
+          accountsSeen: 0,
+          transactionsAdded: 0,
+          error: message,
+          warning: error instanceof AwaitingApproval ? AWAITING_APPROVAL : null,
+        },
         clock().toISOString(),
       );
       log.error(
@@ -116,14 +120,36 @@ export class SyncEngine {
     }
   }
 
+  private homeOf(
+    connection: ConnectionRecord,
+    connector: Connector,
+    result: SyncResult,
+  ): ConnectionRecord {
+    const { accounts, connections, log } = this.deps;
+    if (!connections.get(connection.id)) throw new Error('Disconnected while it was syncing');
+    const owns = (id: string) =>
+      result.accounts.some((a) => accounts.idFor(id, a.externalId) !== null);
+    if (!connector.oneConnectionPerAccount || owns(connection.id)) return connection;
+    const known = connections.list().find((c) => c.kind === connection.kind && owns(c.id));
+    if (!known) return connection;
+    connections.handOver(connection.id, known.id);
+    log.info(
+      { added: connection.id, kept: known.id },
+      'dewidebug this account was connected already: its new key moved to the old connection',
+    );
+    return known;
+  }
+
   private store(
     connection: ConnectionRecord,
-    result: Awaited<ReturnType<Connector['sync']>>,
+    result: SyncResult,
     now: string,
-  ): number {
-    const { accounts, connections, transactions } = this.deps;
+  ): { added: number; seen: number } {
+    const { accounts, connections, transactions, log } = this.deps;
+    const today = londonDay(new Date(now));
     const ids = new Map<string, string>();
     for (const a of result.accounts) {
+      if (a.closed && accounts.idFor(connection.id, a.externalId) === null) continue;
       const id = accounts.upsert(
         {
           connectionId: connection.id,
@@ -136,8 +162,22 @@ export class SyncEngine {
       );
       ids.set(a.externalId, id);
       if (a.balance) {
-        accounts.recordBalance(id, a.balance.asOf, minor(a.balance.minor), a.currency, now);
+        const asOf = a.balance.asOf > today ? today : a.balance.asOf;
+        accounts.recordBalance(id, asOf, minor(a.balance.minor), a.currency, now);
       }
+    }
+    const listIsComplete = (result.warnings ?? []).length === 0;
+    const { returned, gone } = accounts.noteWhoIsThere(
+      connection.id,
+      new Set(ids.values()),
+      listIsComplete,
+      now,
+    );
+    if (returned.length > 0 || gone.length > 0) {
+      log.warn(
+        { connection: connection.id, returned, gone },
+        'dewidebug accounts came back or are no longer listed, so they count or stop counting',
+      );
     }
     const rows = result.transactions.flatMap((t) => {
       const accountId =
@@ -172,6 +212,6 @@ export class SyncEngine {
         ...(result.config !== undefined ? { config: { ...fresh.config, ...result.config } } : {}),
       });
     }
-    return added;
+    return { added, seen: ids.size };
   }
 }

@@ -2,7 +2,7 @@
 title: Two release channels, canary prereleases and a stable Latest promoted by the emulator tests
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-24
 ---
 
 # 202. Two release channels: canary prereleases and a stable Latest promoted by the emulator tests
@@ -10,6 +10,8 @@ updated: 2026-12-02
 - Status: Accepted
 - Date: 2026-12-02
 - Amends: [ADR 29](0029-an-out-of-date-build-says-so-on-every-tab.md) (what "Latest release" means)
+- Amended by: [ADR 273](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) (24 Dec 2026): `instrumented` is two shards, and a promotion needs both and the job that
+  counts their tests
 - The two channels are Dewi's decision of 2026-11-28, from Fable's coaching plan. The promotion rule's details (what
   counts as a pass, the no-backwards guard, the read-back) were chosen by the builder and have not run on GitHub yet.
 
