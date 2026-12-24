@@ -145,8 +145,10 @@ state as a lens (`docs/how-to/batch-process.md`).
 - **The redactor never holds a report back.** A value it fails on is replaced by "⚠️ left out: it could not be checked", with
   its length and the kind of failure, and the rest goes; text that is not JSON is then replaced by a small report saying the
   same. The log names the fields. Android's regex engine does not fail on a text that is too much for it: it says "no
-  match" (seen on the emulator, 24 December). So a rule repeats only a class in brackets without a limit (`[\s]*`, not
-  `\s*` and not a group), and a value in quotes is read by code (`QuotedSecrets`). `LongRuns` holds every rule to it.
+  match" (seen on the emulator, 24 December). So a rule repeats only a class in brackets without a limit, and only with
+  `*` or `+` (not `\s*`, not a group, and not `{20,}`, which is written `{20}` and then `*`). A value in quotes
+  (`QuotedSecrets`), a sign-in token in three parts and an email address (`LongShapes`) are read by code. `LongRuns` holds
+  every rule to it with runs of 600 KB, because at 240 KB a rule could pass by a little.
 - **What it costs.** A phone's or a TV's network address in a report now reads `<address>`, so a casting report says which
   device by its name only.
 - **Two rules more, everywhere the redactor runs:** an IPv6 address in its short form, and a value in quotes under a

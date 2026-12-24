@@ -1,15 +1,17 @@
 package com.dewijones92.totum.common.testing
 
 /**
- * About 240 KB for each part of a rule that takes a run of any length. An engine that finds this too much says
- * "no match", so only a look at what is left shows it.
+ * About 600 KB for each part of a rule that takes a run of any length. An engine that finds this too much says
+ * "no match", so only a look at what is left shows it. The size matters: by our reading Android's engine
+ * has 8 MB for its notes and needs at least 16 bytes for each, so only a run of over 500 KB shows every rule that takes
+ * a note for each character.
  */
 public object LongRuns {
 
     private const val PIECE = "ZqZqZqZq"
     private const val HEX_PIECE = "0a0a0a0a"
     private const val VALUE = "sesame"
-    private const val PIECES = 30_000
+    private const val PIECES = 75_000
     private const val SHOWN = 40
     private const val LAST_LINE = "\nlast line"
     private val RUN = PIECE.repeat(PIECES)

@@ -35,7 +35,8 @@ public class ReportRedactor(
 
     /**
      * On a long text Android's engine can find nothing and say nothing. Only a class in brackets may be repeated
-     * without a limit (so `[\s]*` and not `\s*`), never a group, a bare class or a letter. `LongRuns` checks it.
+     * without a limit, and only as `[…]*` or `[…]+`: not `\s*`, not a group, and not `[…]{20,}`, which is written
+     * `[…]{20}[…]*`. What needs more is read by code ([QuotedSecrets], [LongShapes]). `LongRuns` checks it.
      */
     private class Rule(val needs: Needs, val clean: (String) -> String) {
         constructor(regex: Regex, needs: Needs, transform: (MatchResult) -> String) :
@@ -60,9 +61,6 @@ public class ReportRedactor(
         private const val OCTETS = 4
         private const val IPV6_COLONS = 7
         private const val TWO_GROUPS = 2
-
-        /** The most parts a real host's name can have. */
-        private const val MOST_LABELS = 127
         private const val LONG_TOKEN = 32
         private const val HEX_ID = 40
         private const val SCHEME = 1
@@ -150,7 +148,7 @@ public class ReportRedactor(
         private val ADDRESS_IN_TEXT = Regex("""(?i)\b(https?)://([^\s/?#"']*)([^\s"'<>]*)""")
 
         private val HEX_ID_AFTER_TORRENT =
-            """(?<!torrent:)(?<!btih:)(?<![A-Za-z0-9])[A-Fa-f0-9]{$HEX_ID,}(?![A-Za-z0-9])"""
+            """(?<!torrent:)(?<!btih:)(?<![A-Za-z0-9])[A-Fa-f0-9]{$HEX_ID}[A-Fa-f0-9]*(?![A-Za-z0-9])"""
 
         private val HEX_SECRET = Regex(HEX_ID_AFTER_TORRENT)
 
@@ -177,19 +175,19 @@ public class ReportRedactor(
                 "$1$2$REDACTED",
             ),
             Rule(
-                Regex("""(?i)\bbearer[\s]+[A-Za-z0-9._~+/=-]{8,}"""),
+                Regex("""(?i)\bbearer[\s]+[A-Za-z0-9._~+/=-]{8}[A-Za-z0-9._~+/=-]*"""),
                 Needs(words = listOf("bearer")),
                 "Bearer $REDACTED",
             ),
             Rule(Regex("""\bya29\.[A-Za-z0-9_-]+"""), Needs(".", words = listOf("ya29.")), REDACTED),
-            Rule(Regex("""\b1//[A-Za-z0-9_-]{20,}"""), Needs("/", words = listOf("1//")), REDACTED),
             Rule(
-                Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""),
-                Needs(".", words = listOf("eyj")),
+                Regex("""\b1//[A-Za-z0-9_-]{20}[A-Za-z0-9_-]*"""),
+                Needs("/", words = listOf("1//")),
                 REDACTED,
             ),
-            Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), Needs(words = listOf("aiza")), REDACTED),
-            Rule(Regex("""\bsk-[A-Za-z0-9_-]{20,}"""), Needs(words = listOf("sk-")), REDACTED),
+            Rule(Needs(".", words = listOf("eyj"))) { text -> LongShapes.signedTokensOut(text, REDACTED) },
+            Rule(Regex("""\bAIza[A-Za-z0-9_-]{30}[A-Za-z0-9_-]*"""), Needs(words = listOf("aiza")), REDACTED),
+            Rule(Regex("""\bsk-[A-Za-z0-9_-]{20}[A-Za-z0-9_-]*"""), Needs(words = listOf("sk-")), REDACTED),
             Rule(Needs(colonOrEquals = true, words = SECRET_WORDS), QUOTED::takenOutOf),
             Rule(
                 Regex(
@@ -202,11 +200,7 @@ public class ReportRedactor(
         )
 
         private val CONTACT_RULES: List<Rule> = listOf(
-            Rule(
-                Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+){0,$MOST_LABELS}\.[A-Za-z]{2,}"""),
-                Needs("@."),
-                EMAIL,
-            ),
+            Rule(Needs("@.")) { text -> LongShapes.emailsOut(text, EMAIL) },
             Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%[\w]+)?"""), Needs(":", words = listOf("fe80::")), ADDRESS),
             Rule(
                 Regex("""(?i)\b(?:[0-9a-f]{1,4}:){$IPV6_COLONS}[0-9a-f]{1,4}\b"""),
@@ -236,7 +230,8 @@ public class ReportRedactor(
             add(
                 Rule(
                     Regex(
-                        "(?<!torrent:)(?<!btih:)(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{$LONG_TOKEN,}(?![A-Za-z0-9_-])"
+                        "(?<!torrent:)(?<!btih:)(?<![A-Za-z0-9_-])" +
+                            "[A-Za-z0-9_-]{$LONG_TOKEN}[A-Za-z0-9_-]*(?![A-Za-z0-9_-])"
                     ),
                     Needs { text -> hasRun(text, LONG_TOKEN) { isAsciiLetterOrDigit(it) || it == '-' || it == '_' } },
                     REDACTED,

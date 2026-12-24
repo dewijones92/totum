@@ -1,6 +1,9 @@
 package com.dewijones92.totum.common.testing
 
-/** What the rules for a value in quotes and for a short IPv6 address give, on the JVM and on Android's own engine. */
+/**
+ * What the rules for a value in quotes, a short IPv6 address, a sign-in token and an email address give, on the JVM and
+ * on Android's own engine.
+ */
 public object QuotedAndShort {
 
     public val EXPECTED: Map<String, String> = mapOf(
@@ -18,6 +21,11 @@ public object QuotedAndShort {
         "token=\"open\nnext line" to "token=\"<redacted>\nnext line",
         "to 2001:db8::7: refused, [2001:DB8::a:7]:443" to "to <address>: refused, [<address>]:443",
         "::ffff:192.0.2.9 and abcd:ef::fade." to "<address> and <address>.",
+        "eyJabcde.eyJfghij. and eyJabcde.eyJfg.x and eyJab.abcde.x" to
+            "<redacted> and <redacted> and eyJab.abcde.x",
+        "eyJ.eyJabcde.fghij.k-l_m, eyJabcde.fghi.x" to "eyJ.<redacted>, eyJabcde.fghi.x",
+        "a@b@c.example.com1 and .d+e%f@g.h.co.x. ok" to "a@<email>1 and <email>.x. ok",
+        "a@b and @c.example and a@.example and a@b..example" to "a@b and @c.example and a@.example and a@b..example",
         "Queue::add and a::b and std::__1::vector and ::" to "Queue::add and a::b and std::__1::vector and ::",
     )
 
