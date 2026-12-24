@@ -6,7 +6,7 @@ import {
   money,
   previousWeek,
   weeklyReport,
-  type WeeklyReport,
+  WeeklyReport,
 } from '@aerarium/shared';
 import type { Logger } from '../log.ts';
 import type { AccountsStore } from '../store/accounts.ts';
@@ -55,14 +55,34 @@ export function buildWeekly(d: WeeklyDeps, weekEnd: string): WeeklyReport {
   });
 }
 
+function keep(d: WeeklyDeps, weekEnd: string, now: Date): { report: WeeklyReport; changed: boolean } {
+  const fresh = WeeklyReport.parse(buildWeekly(d, weekEnd));
+  const old = d.reports.get(weekEnd);
+  if (old && JSON.stringify({ ...old, updatedOn: undefined }) === JSON.stringify(fresh))
+    return { report: old, changed: false };
+  const report = old ? { ...fresh, updatedOn: londonDay(now) } : fresh;
+  d.reports.save(report, now.toISOString());
+  return { report, changed: true };
+}
+
+export function remakeLastWeek(d: WeeklyDeps, now: Date): boolean {
+  const { end } = previousWeek(londonDay(now));
+  if (!d.reports.has(end)) return false;
+  const { report, changed } = keep(d, end, now);
+  d.log.info(
+    { weekEnd: end, changed, spending: report.spending, unexplained: report.unexplained },
+    'dewidebug last week’s report worked out again after a sync',
+  );
+  return changed;
+}
+
 export function maybeWeekly(d: WeeklyDeps, now: Date, force = false): WeeklyReport | null {
   const { end } = previousWeek(londonDay(now));
   const thisMonday = new Date(Date.parse(`${end}T00:00:00Z`) + 86_400_000 + 7 * 3_600_000);
   const installedBefore = Date.parse(d.installedAt()) <= thisMonday.getTime();
   if (!force && (now < thisMonday || !installedBefore || d.reports.has(end))) return null;
-  const r = buildWeekly(d, end);
+  const { report: r } = keep(d, end, now);
   if (!force) d.outbox.post(`weekly:${end}`, headline(r, d.publicUrl), now);
-  d.reports.save(r, now.toISOString());
   d.log.info(
     {
       weekEnd: end,

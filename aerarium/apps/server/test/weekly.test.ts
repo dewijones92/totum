@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import type { WeeklyReport } from '@aerarium/shared';
 import { LogOnlyNotifier } from '../src/notify/notifier.ts';
+import type { Connector, FetchedTransaction } from '../src/connectors/types.ts';
 import { headline } from '../src/notify/weekly.ts';
 import { testApp } from './helpers.ts';
 
@@ -32,6 +33,83 @@ describe('weekly report job', () => {
     t.advance(3 * HOUR);
     await t.scheduler.tick();
     expect(notifier.sent.filter((m) => m.startsWith('📊'))).toHaveLength(1);
+  });
+});
+
+describe('weekend spending that settles after Monday’s report', () => {
+  function setUp() {
+    const settled: FetchedTransaction[] = [];
+    const bank: Connector = {
+      kind: 'monzo',
+      everyHours: 6,
+      retryAfterHours: 1,
+      sync: () =>
+        Promise.resolve({
+          accounts: [
+            {
+              externalId: 'acc',
+              name: 'Example current',
+              kind: 'current',
+              currency: 'GBP',
+              balance: null,
+            },
+          ],
+          transactions: [...settled],
+        }),
+    };
+    const notifier = new LogOnlyNotifier(pino({ level: 'silent' }));
+    const t = testApp({ connectors: [bank], notifier });
+    t.connections.create({ kind: 'monzo', label: 'Example Bank' }, t.clock().toISOString());
+    const spend = (id: string, bookedOn: string, minor: number) =>
+      settled.push({
+        accountExternalId: 'acc',
+        externalId: id,
+        bookedOn,
+        minor,
+        currency: 'GBP',
+        description: 'EXAMPLE SHOP',
+        counterparty: null,
+      });
+    const later = async (hours: number) => {
+      t.advance(hours * HOUR);
+      await t.scheduler.tick();
+    };
+    const report = async (weekEnd: string) =>
+      ((await t.call('GET', '/api/reports')).body as WeeklyReport[]).find(
+        (r) => r.weekEnd === weekEnd,
+      );
+    const told = () => notifier.sent.filter((m) => m.startsWith('📊'));
+    return { spend, later, report, told };
+  }
+
+  it('is added to last week’s report after a sync, with a note on the page and no second message', async () => {
+    const { spend, later, report, told } = setUp();
+    spend('early', '2026-10-28', -1_000);
+    await later(20);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 1_000 });
+    expect(await report('2026-11-01')).not.toHaveProperty('updatedOn');
+    await later(24);
+    expect(await report('2026-11-01')).not.toHaveProperty('updatedOn');
+
+    spend('weekend', '2026-10-31', -2_500);
+    await later(24);
+    expect(await report('2026-11-01')).toMatchObject({
+      spending: 3_500,
+      updatedOn: '2026-11-04',
+    });
+    expect(told()).toHaveLength(1);
+    expect(told()[0]).toContain('Spent £10.00');
+  });
+
+  it('is left alone once the next report is made', async () => {
+    const { spend, later, report, told } = setUp();
+    spend('early', '2026-10-28', -1_000);
+    await later(20);
+    await later(7 * 24);
+    expect(told()).toHaveLength(2);
+    spend('too late', '2026-10-31', -2_500);
+    await later(24);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 1_000 });
   });
 });
 

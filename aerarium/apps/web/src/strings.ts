@@ -186,6 +186,8 @@ export const strings = {
     making: '⏳ Working it out…',
     none: '📭 No reports yet: the first arrives on Monday morning, or make one now.',
     week: (start: string, end: string) => `🗓️ ${start} to ${end}`,
+    updated: (day: string) =>
+      `🔄 Updated ${day} with payments that settled after it was first made`,
     netWorth: '🏠 Net worth change',
     unknown: '❔ Not known yet (the daily net worth record starts with this app)',
     whereFrom: '🧭 Where the change came from',

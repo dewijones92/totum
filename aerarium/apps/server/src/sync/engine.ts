@@ -14,6 +14,7 @@ export interface SyncEngineDeps {
   connectors: ReadonlyMap<string, Connector>;
   log: Logger;
   clock: () => Date;
+  onStored?: () => void;
 }
 
 export type RunOutcome =
@@ -89,6 +90,7 @@ export class SyncEngine {
         },
         'dewidebug sync finished',
       );
+      this.deps.onStored?.();
       return { kind: 'ok', accountsSeen: seen, transactionsAdded: added };
     } catch (error) {
       const message = describe(error);

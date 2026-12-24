@@ -29,6 +29,7 @@ export const WeeklyReport = z.object({
   taxYearStart: z.string(),
   interestOutsideIsaThisTaxYear: z.number().int(),
   personalSavingsAllowance: z.number().int(),
+  updatedOn: z.string().optional(),
 });
 export type WeeklyReport = z.infer<typeof WeeklyReport>;
 

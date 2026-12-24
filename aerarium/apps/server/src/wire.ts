@@ -19,7 +19,7 @@ import { SyncEngine } from './sync/engine.ts';
 import { Scheduler } from './sync/scheduler.ts';
 import { Snapshots } from './store/snapshot.ts';
 import { ReportsStore } from './store/reports.ts';
-import { maybeWeekly, type WeeklyDeps } from './notify/weekly.ts';
+import { maybeWeekly, remakeLastWeek, type WeeklyDeps } from './notify/weekly.ts';
 import { Nudges } from './notify/nudges.ts';
 import { buildHealthReport } from './health.ts';
 import { Outbox } from './notify/outbox.ts';
@@ -102,6 +102,7 @@ export function wire(o: WireOptions) {
       : []),
     ...(fake ? [fake] : []),
   ];
+  let storedSinceReport = true;
   const engine = new SyncEngine({
     db: o.db,
     accounts,
@@ -110,6 +111,9 @@ export function wire(o: WireOptions) {
     connectors: new Map(all.map((c) => [c.kind, c])),
     log: o.log,
     clock,
+    onStored: () => {
+      storedSinceReport = true;
+    },
   });
   const snapshots = o.snapshotsDir
     ? new Snapshots({ db: o.db, dir: o.snapshotsDir, log: o.log })
@@ -183,6 +187,10 @@ export function wire(o: WireOptions) {
     afterTick: async () => {
       await healthWatcher.check(healthReport());
       maybeWeekly(weekly, clock());
+      if (storedSinceReport) {
+        storedSinceReport = false;
+        remakeLastWeek(weekly, clock());
+      }
       large.check(clock());
       await outbox.flush();
       await nudges.notifyNew(clock());

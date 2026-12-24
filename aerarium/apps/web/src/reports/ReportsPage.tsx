@@ -23,6 +23,7 @@ function ReportCard({ r }: { r: WeeklyReport }) {
   return (
     <article className="panel report" data-testid="report">
       <h2>{strings.reports.week(r.weekStart, r.weekEnd)}</h2>
+      {r.updatedOn ? <p className="muted">{strings.reports.updated(r.updatedOn)}</p> : null}
       <Row
         label={strings.reports.netWorth}
         value={r.netWorthChange === null ? strings.reports.unknown : signed(r.netWorthChange)}
