@@ -273,3 +273,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
 | 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
 | 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
+| 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
