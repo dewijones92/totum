@@ -11,7 +11,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.di.fake.FakeAppContainer
@@ -20,39 +24,42 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.support.FramesHeldBack
+import com.dewijones92.totum.support.WatchedPlayer
 import com.dewijones92.totum.theme.TotumTheme
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
+@androidx.annotation.OptIn(UnstableApi::class)
 class RotationOpensTheVideoFromTheShellTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     private val fake = FakePlaybackController()
-    private lateinit var player: ExoPlayer
+    private lateinit var watched: WatchedPlayer
     private lateinit var container: FakeAppContainer
-    private val firstFrame = AtomicBoolean()
+    private val heldBack = FramesHeldBack()
 
-    private fun start(hasVideo: Boolean) {
+    private fun start(hasVideo: Boolean, files: DataSource.Factory = FileDataSource.Factory()) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val clip = File(instrumentation.targetContext.cacheDir, "rotation-clip.mp4")
         instrumentation.context.assets.open("clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
         composeTestRule.runOnUiThread {
-            player = ExoPlayer.Builder(composeTestRule.activity).build().apply {
-                addListener(object : Player.Listener {
-                    override fun onRenderedFirstFrame() { firstFrame.set(true) }
-                })
-                setMediaItem(MediaItem.fromUri(Uri.fromFile(clip)))
+            watched = WatchedPlayer(ExoPlayer.Builder(composeTestRule.activity).build())
+            watched.player.apply {
+                setMediaSource(
+                    ProgressiveMediaSource.Factory(files).createMediaSource(MediaItem.fromUri(Uri.fromFile(clip))),
+                )
                 repeatMode = Player.REPEAT_MODE_ALL
                 prepare()
                 play()
             }
             val controller = object : PlaybackController by fake {
-                override val player: Player get() = this@RotationOpensTheVideoFromTheShellTest.player
+                override val player: Player get() = watched.player
             }
             container = FakeAppContainer(playbackController = controller)
             fake.emitState(
@@ -81,12 +88,33 @@ class RotationOpensTheVideoFromTheShellTest {
         composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertDoesNotExist()
         rotate(UiAutomation.ROTATION_FREEZE_90, Configuration.ORIENTATION_LANDSCAPE)
         composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
-        composeTestRule.waitUntil(ROTATION_TIMEOUT_MS) { firstFrame.get() }
+        watched.waitUntil(composeTestRule, ROTATION_TIMEOUT_MS, "first frame") { watched.firstFrame }
         capture("rotation-landscape")
         rotate(UiAutomation.ROTATION_FREEZE_0, Configuration.ORIENTATION_PORTRAIT)
         composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Fullscreen").assertIsDisplayed()
         capture("rotation-portrait")
+    }
+
+    /**
+     * The phone is turned while the video is still starting: its decoder is up and has drawn nothing. The picture must
+     * come up on the full-screen player, which is a new surface for a decoder that never drew on its first one.
+     */
+    @Test
+    fun turningThePhoneBeforeTheFirstFrameStillShowsThePicture() {
+        start(hasVideo = true, files = heldBack)
+        watched.waitUntil(composeTestRule, ROTATION_TIMEOUT_MS, "video decoder") { watched.videoDecoder != null }
+        val before = watched.surfaceArea
+
+        rotate(UiAutomation.ROTATION_FREEZE_90, Configuration.ORIENTATION_LANDSCAPE)
+        composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
+        watched.waitUntil(composeTestRule, ROTATION_TIMEOUT_MS, "bigger surface, full screen,") {
+            watched.surfaceArea > before
+        }
+        assertFalse("the turn has to come before the first frame: ${watched.describe()}", watched.firstFrame)
+
+        heldBack.letGo()
+        watched.waitUntil(composeTestRule, ROTATION_TIMEOUT_MS, "first frame") { watched.firstFrame }
     }
 
     @Test
@@ -110,11 +138,11 @@ class RotationOpensTheVideoFromTheShellTest {
 
     @After
     fun tearDown() {
-        composeTestRule.runOnUiThread {
-            if (::player.isInitialized) player.release()
-            if (::container.isInitialized) container.applicationScope.cancel()
-        }
+        heldBack.letGo()
+        if (::watched.isInitialized) watched.release()
+        composeTestRule.runOnUiThread { if (::container.isInitialized) container.applicationScope.cancel() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        if (::watched.isInitialized) watched.assertNoError()
     }
 
     private companion object {
