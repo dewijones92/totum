@@ -75,6 +75,9 @@ phone now, or when you turn on the setting below. ADR 110.
   keeps `audioOnly` (asked for, what a retry and the Jellyfin pointer use) and `landedAudioOnly` (what is on disk, what a
   Downloaded state reads as); a file from before the field reads the landed copy as the asked-for one. Test:
   `JsonDownloadStoreTest`.
+- **A job list is cheap for the Pi to answer** (2026-12-24,
+  [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): the AI service and Jellyfin are asked at most
+  once every 15 s however many phones ask, a finished file is sized once per answer and its key is hashed once. Tests: `HomeAnswersAskOnceTest`, `TodaysTallyTest`.
 
 ## Seams
 
