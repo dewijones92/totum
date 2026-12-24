@@ -10,6 +10,13 @@ export class ReportsStore {
     );
   }
 
+  get(weekEnd: string): WeeklyReport | null {
+    const row = this.db
+      .prepare('SELECT report_json FROM weekly_reports WHERE week_end = ?')
+      .get(weekEnd) as { report_json: string } | undefined;
+    return row ? WeeklyReport.parse(JSON.parse(row.report_json)) : null;
+  }
+
   save(r: WeeklyReport, now: string): void {
     this.db
       .prepare(

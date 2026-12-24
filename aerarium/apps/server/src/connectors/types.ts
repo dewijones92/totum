@@ -7,6 +7,7 @@ export interface FetchedAccount {
   kind: AccountKind;
   currency: string;
   balance: { minor: number; asOf: string } | null;
+  closed?: boolean;
 }
 
 export interface FetchedTransaction {
@@ -28,9 +29,14 @@ export interface SyncResult {
   warnings?: string[];
 }
 
+export class AwaitingApproval extends Error {
+  override readonly name = 'AwaitingApproval';
+}
+
 export interface Connector {
   readonly kind: ConnectionRecord['kind'];
   readonly everyHours: number;
   readonly retryAfterHours: number;
+  readonly oneConnectionPerAccount?: true;
   sync(connection: ConnectionRecord, now: Date): Promise<SyncResult>;
 }

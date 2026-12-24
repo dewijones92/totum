@@ -13,7 +13,6 @@ public object PhoneFolders {
 
     public fun sharedFrom(context: Context): List<File> = listOf(
         Environment.getStorageDirectory(),
-        downloads(context),
         googlePhotos(context),
         screenPictures(context),
     )

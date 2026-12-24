@@ -1,8 +1,18 @@
-import { AccountKind, formatMoney, money, signedBalance, type Account } from '@aerarium/shared';
+import {
+  AccountKind,
+  formatMoney,
+  londonDayOf,
+  money,
+  signedBalance,
+  type Account,
+  type HealthReport,
+} from '@aerarium/shared';
+import { useEffect, useRef } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { strings } from '../strings.ts';
 import { formatBalance } from '../ui/format.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 import { Sparkline } from './Sparkline.tsx';
 import { ReminderList } from '../reminders/ReminderLine.tsx';
@@ -16,10 +26,20 @@ function groupByKind(accounts: readonly Account[]): [AccountKind, Account[]][] {
   ]).filter(([, list]) => list.length > 0);
 }
 
-export function DashboardPage() {
+export function DashboardPage({ health }: { health: HealthReport | undefined }) {
   const { data, error, loading, reload } = useAsync(() => api.dashboard(), 'dashboard');
   const nudges = useAsync(() => api.nudges(), 'dashboard-nudges');
-  if (error) {
+  const reloadNudges = nudges.reload;
+  const shownWith = useRef(health);
+  useEffect(() => {
+    if (health === shownWith.current) return;
+    const first = shownWith.current === undefined;
+    shownWith.current = health;
+    if (first && !error) return;
+    reload();
+    reloadNudges();
+  }, [health, error, reload, reloadNudges]);
+  if (error && !data) {
     return (
       <section>
         <p className="error">{strings.common.error(error)}</p>
@@ -34,6 +54,8 @@ export function DashboardPage() {
   return (
     <section className="dashboard">
       <h1>{strings.dashboard.title}</h1>
+      <ErrorLine error={error} />
+      <ErrorLine error={nudges.error} />
       <div className="hero">
         <div className="hero-main">
           <span className="hero-label">{strings.dashboard.household}</span>
@@ -84,7 +106,10 @@ export function DashboardPage() {
             <h2>{strings.kinds[kind]}</h2>
             <div className="cards">
               {list.map((a) => (
-                <article key={a.id} className={a.includeInNetWorth ? 'card' : 'card card-muted'}>
+                <article
+                  key={a.id}
+                  className={a.includeInNetWorth && !a.missingSince ? 'card' : 'card card-muted'}
+                >
                   <header>
                     <span className="card-name">{a.name}</span>
                     {a.owner === 'joint' ? (
@@ -97,6 +122,9 @@ export function DashboardPage() {
                   <footer>
                     <span>{strings.sources[a.sourceKind]}</span>
                     {a.balanceAsOf ? <span>{strings.health.asOf(a.balanceAsOf)}</span> : null}
+                    {a.missingSince ? (
+                      <span>{strings.accounts.missing(londonDayOf(a.missingSince))}</span>
+                    ) : null}
                   </footer>
                 </article>
               ))}
