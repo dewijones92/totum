@@ -532,7 +532,7 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
-    fun `every report goes before any state, newest first, and the states then go newest first too`() = runBlocking {
+    fun `every report goes before any state, newest first, and a person's state before the others`() = runBlocking {
         val oldest = report("crash", note = "oldest")
         ReportReceipt(oldest).write(Receipt(ID_OLDEST, stateAttempts = 0))
         val middle = report("diagnostics", note = "middle")
@@ -549,7 +549,7 @@ class DiagnosticsUploaderTest {
         assertTrue(""""middle"""" in posted[1].unzipped())
         assertEquals(List(3) { "/ingest/state" }, posted.drop(2).map { it.url.encodedPath })
         assertEquals(
-            listOf(ID_NEWEST, ID_MIDDLE, ID_OLDEST),
+            listOf(ID_MIDDLE, ID_NEWEST, ID_OLDEST),
             posted.drop(2).map { it.headers[ReportSink.REPORT_ID_HEADER] },
         )
         assertEquals(UploadOutcome(sent = 3, kept = 0), outcome)
