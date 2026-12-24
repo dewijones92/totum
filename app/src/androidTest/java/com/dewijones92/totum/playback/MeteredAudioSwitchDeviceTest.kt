@@ -12,7 +12,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.PlaybackMode
-import com.dewijones92.totum.support.DeviceRadios.goOnline
+import com.dewijones92.totum.support.DeviceRadios.goOntoWifi
 import com.dewijones92.totum.support.DeviceRadios.shell
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
@@ -77,7 +77,9 @@ class MeteredAudioSwitchDeviceTest {
             clip.outputStream().use(input::copyTo)
         }
         server = RangedMediaServer(clip.readBytes(), contentType = "video/mp4")
-        goOnline()
+        goOntoWifi()
+        // Before the wait below, or a "re-armed" left by an earlier test ends it at once.
+        Breadcrumbs.clear()
         runBlocking(Dispatchers.Main) {
             awaitControllerConnected()
             // Video mode, or there is no video to drop and the whole test is vacuous.
@@ -92,11 +94,11 @@ class MeteredAudioSwitchDeviceTest {
     }
 
     /**
-     * Waits until the switch's metered accumulator has certainly been zeroed.
+     * Waits until the switch has certainly forgotten the last stretch of mobile data.
      *
-     * `MeteredAudioSwitch` samples every 5s and only resets `meteredForMs` on a tick that SEES an
-     * unmetered network — so the previous test, which deliberately banks past the 15-second hold,
-     * leaves the accumulator full until such a tick lands. Without this, `a momentary drop onto
+     * `MeteredAudioSwitch` samples every 5s and only ends a stretch on a tick that SEES an
+     * unmetered network — so the previous test, which deliberately stays past the 15-second hold,
+     * leaves the stretch running until such a tick lands. Without this, `a momentary drop onto
      * mobile data changes nothing` puts its 6-second blip on top of 15 seconds already banked, the
      * switch fires immediately, and the test fails having proved nothing about hysteresis. It passed
      * in isolation and failed after its sibling, on 2026-08-17.
@@ -104,7 +106,8 @@ class MeteredAudioSwitchDeviceTest {
      * Both exits establish the precondition: either the re-arm breadcrumb arrives, or a full
      * sampling interval has passed with the network unmetered, which zeroes it by definition. The
      * breadcrumb only appears when there WAS accumulation, so waiting for it unconditionally would
-     * hang whenever this test class runs on its own.
+     * hang whenever this test class runs on its own. Both need the phone to be on Wi-Fi already, which
+     * [goOntoWifi] has made sure of: on mobile data the wait ran out and the test failed (2026-12-24).
      */
     private suspend fun awaitRearmed() {
         withTimeoutOrNull(REARM_TIMEOUT_MS) {
@@ -116,15 +119,18 @@ class MeteredAudioSwitchDeviceTest {
     fun tearDown() {
         // FIRST and unconditionally: a device left on mobile-only would change the meaning of every
         // test that runs after this one.
-        goOnline()
-        runBlocking(Dispatchers.Main) {
-            queue.clear()
-            controller.player?.stop()
-            controller.player?.clearMediaItems()
-            container.appPreferences.setPlaybackMode(PlaybackMode.AUTO)
+        try {
+            goOntoWifi()
+        } finally {
+            runBlocking(Dispatchers.Main) {
+                queue.clear()
+                controller.player?.stop()
+                controller.player?.clearMediaItems()
+                container.appPreferences.setPlaybackMode(PlaybackMode.AUTO)
+            }
+            server.close()
+            clip.delete()
         }
-        server.close()
-        clip.delete()
     }
 
     @Test
@@ -232,10 +238,10 @@ class MeteredAudioSwitchDeviceTest {
         const val CLIP_ID = "a-clip"
         const val START_TIMEOUT_MS = 30_000L
 
-        /** Must outlast the 15-second hold plus a 5-second sampling interval. */
+        /** Must outlast the 15-second hold plus two 5-second sampling intervals. */
         const val SWITCH_TIMEOUT_MS = 45_000L
 
-        /** Comfortably under the hold, so it is a blip by definition. */
+        /** Under the hold with the 4 s or so Wi-Fi needs to come back, so it is a blip by definition. */
         const val BLIP_MS = 6_000L
 
         /** One 5-second sampling interval plus margin — see [awaitRearmed]. */

@@ -19,7 +19,7 @@ sound only on mobile data. Decisions in [ADR 129](../adr/0129-periodic-jobs-reme
   5 GB. **Off by default.** The row also says today's use ("📶 Today: 312 MB of 1 GB mobile data used", or
   "📶 Data limit reached: …").
 - **Over the limit** (`MeteredAudioSwitch`, no second switch): on a metered connection a playing video goes to sound
-  after the usual 15 s hold, even one the person put the picture back on, and a notification says the limit was
+  after the usual 15 s hold (measured, so 15 to 20 s with a look every 5 s), even one the person put the picture back on, and a notification says the limit was
   reached. A video playing from a file on the
   phone costs no data and keeps its picture. Turning the limit off or raising it, or Wi-Fi, ends it; the picture is not put back by itself (as ever).
 - **The chip** "📶 Data limit reached" in the active-modes row ([active-modes](active-modes.md)) while the limit is

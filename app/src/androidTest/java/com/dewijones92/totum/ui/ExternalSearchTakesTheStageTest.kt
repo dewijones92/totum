@@ -22,6 +22,7 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.fake.FakePlaybackController
+import com.dewijones92.totum.support.WatchedPlayer
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.search.SearchRequests
 import kotlinx.coroutines.cancel
@@ -41,7 +42,7 @@ class ExternalSearchTakesTheStageTest {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     private val fake = FakePlaybackController()
-    private lateinit var player: ExoPlayer
+    private lateinit var watched: WatchedPlayer
     private lateinit var container: FakeAppContainer
 
     private fun text(id: Int): String =
@@ -52,14 +53,15 @@ class ExternalSearchTakesTheStageTest {
         val clip = File(instrumentation.targetContext.cacheDir, "external-search-clip.mp4")
         instrumentation.context.assets.open("clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
         composeTestRule.runOnUiThread {
-            player = ExoPlayer.Builder(composeTestRule.activity).build().apply {
+            watched = WatchedPlayer(ExoPlayer.Builder(composeTestRule.activity).build())
+            watched.player.apply {
                 setMediaItem(MediaItem.fromUri(Uri.fromFile(clip)))
                 repeatMode = Player.REPEAT_MODE_ALL
                 prepare()
                 play()
             }
             val controller = object : PlaybackController by fake {
-                override val player: Player get() = this@ExternalSearchTakesTheStageTest.player
+                override val player: Player get() = watched.player
             }
             container = FakeAppContainer(playbackController = controller)
             fake.emitState(
@@ -112,11 +114,10 @@ class ExternalSearchTakesTheStageTest {
     @After
     fun tearDown() {
         SearchRequests.consumed()
-        composeTestRule.runOnUiThread {
-            if (::player.isInitialized) player.release()
-            if (::container.isInitialized) container.applicationScope.cancel()
-        }
+        if (::watched.isInitialized) watched.release()
+        composeTestRule.runOnUiThread { if (::container.isInitialized) container.applicationScope.cancel() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        if (::watched.isInitialized) watched.assertNoError()
     }
 
     private companion object {
