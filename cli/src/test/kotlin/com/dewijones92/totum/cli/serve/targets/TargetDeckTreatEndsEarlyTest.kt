@@ -228,6 +228,46 @@ class TargetDeckTreatEndsEarlyTest {
         theTimerStillEnds(deck)
     }
 
+    private suspend fun TestScope.aPausedTreatStillEnds(pause: suspend (TargetDeck) -> Unit) {
+        val deck = deck()
+        deck.sentWithATimer()
+        advanceTimeBy(60_000)
+        player.positionMs = 20_000
+        player.playsNow = true
+        deck.deviceSays(true)
+        events.clear()
+
+        player.playsNow = false
+        pause(deck)
+        assertFalse(deck.state().playing)
+        assertEquals("a pause does not stop the clock", 840_000L, deck.state().sleep?.remainingMs)
+
+        repeat(13) {
+            advanceTimeBy(60_000)
+            deck.watch()
+        }
+        advanceTimeBy(59_000)
+        assertEquals("only paused until its time", emptyList<String>(), events)
+        assertTrue(deck.state().linked)
+
+        advanceTimeBy(3_000)
+        runCurrent()
+
+        assertEquals("handed back, then off, once", listOf("release", "switch off"), events)
+        assertNull("the timer is spent", deck.state().sleep)
+        assertFalse(deck.state().linked)
+    }
+
+    @Test
+    fun `a treat paused from Totum is still ended by its timer`() = runTest {
+        aPausedTreatStillEnds { it.control(TargetControl(TargetAction.PAUSE)) }
+    }
+
+    @Test
+    fun `a treat paused with the TV's own remote is still ended by its timer`() = runTest {
+        aPausedTreatStillEnds { it.deviceSays(false) }
+    }
+
     @Test
     fun `a queue with nothing playable in it sets no timer`() = runTest {
         val deck = deck()
