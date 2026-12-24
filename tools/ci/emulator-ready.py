@@ -3,8 +3,9 @@
 
 On 24 Dec 2026 one emulator started with no internet and another with an Android Settings window holding the focus. The
 tests that needed those things failed one by one, half an hour later, as if the change under test were at fault. So this
-looks once, before any test: working internet, and the home screen in front. What is missing is repaired once (the
-emulator is started again; Home is pressed). If that does not help, the job stops here and says why.
+looks once, before any test: internet over Wi-Fi, and the home screen in front. Mobile data is not enough: it hid broken
+Wi-Fi on three more emulators that day, where a test of leaving Wi-Fi failed, or passed for nothing. What is missing is
+repaired once (the emulator is started again; Home is pressed). If that does not help, the job stops here and says why.
 
 It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
 warning, not a broken emulator, and the tests run.
@@ -93,7 +94,8 @@ class Wrong(NamedTuple):
 
 
 def check_internet(connectivity: str) -> Wrong | None:
-    """What `dumpsys connectivity` says: no default network, or one Android could not reach the internet by."""
+    """What `dumpsys connectivity` says: no default network, one Android could not reach the internet by, or a metered
+    one, which on this emulator is the mobile data that stands in when Wi-Fi does not work."""
     default = re.search(r"^\s*Active default network: (none|\d+)\s*$", connectivity, re.MULTILINE)
     if default is None:
         return Wrong("which network Android uses", unread=True)
@@ -105,10 +107,13 @@ def check_internet(connectivity: str) -> Wrong | None:
             capabilities = re.search(r" nc\{.*?Capabilities: ([A-Z0-9_&]+)", line)
             if capabilities is None:
                 break
-            # A word of its own: the network's score has EVER_VALIDATED and IS_VALIDATED as well.
-            if "VALIDATED" in capabilities.group(1).split("&"):
-                return None
-            return Wrong(f"no working internet: Android's own check could not reach it over network {default.group(1)}")
+            # Words of their own: the network's score has EVER_VALIDATED and IS_VALIDATED as well.
+            words = capabilities.group(1).split("&")
+            if "VALIDATED" not in words:
+                return Wrong(f"no working internet: Android's own check could not reach it over network {default.group(1)}")
+            if "NOT_METERED" not in words:
+                return Wrong(f"no working Wi-Fi: Android uses network {default.group(1)}, which is metered, so mobile data")
+            return None
     return Wrong(f"what network {default.group(1)} can do", unread=True)
 
 
@@ -193,11 +198,12 @@ class Emulator:
         self.set_up()
         if problem := self.broken(self.internet, INTERNET_S):
             print(f"dewidebug emulator-ready: after {INTERNET_S} s, {problem}; starting the emulator again")
+            first = problem
             if failure := self.start_again():
                 return [problem, failure]
             if problem := self.broken(self.internet, INTERNET_S):
                 return [f"{problem}, also after starting the emulator again"]
-            self.repairs.append("it had no working internet, so it was started again")
+            self.repairs.append(f"{first}, so it was started again")
         if problem := self.broken(self.focus, HOME_S):
             print(f"dewidebug emulator-ready: after {HOME_S} s, {problem}; pressing Home")
             self.shell("input keyevent 3")

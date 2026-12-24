@@ -55,12 +55,19 @@ Three shards failed on the evening of 24 Dec 2026, each on a pull request whose 
 - **#122, shard 1 (run 51636172523): the video had stopped before the phone was turned.** Neither the picture nor the
   sound decoder logged any output in the two rotation tests, while the test that failed blamed the turn. Why both
   stopped is not known.
+- **#118, shard 2 (run 51644132474, on main): Wi-Fi was broken, behind working mobile data.** Android's check of the
+  Wi-Fi failed at the start and it never came back. The test that leaves Wi-Fi for 6 s was on mobile data all along.
+
+The device logs of 13 shards of that day were read. In 4 Wi-Fi had failed that check from the start: #124's, #118's, and
+two that passed (runs 51642028090 and 51641561010), where the test that leaves Wi-Fi was satisfied without leaving it. In
+the other 9 Wi-Fi came back each time it was switched off.
 
 So:
 
 - **`tools/ci/emulator-ready.py` runs before any test, on each shard.** It sets the emulator up (what the workflow's own
-  lines did), then waits for two things: internet that Android itself has checked (60 s at most), and the home screen in
-  front (20 s at most). A good emulator goes on as soon as both are there.
+  lines did), then waits for two things: internet over Wi-Fi that Android itself has checked (60 s at most), and the home screen in
+  front (20 s at most). A good emulator goes on as soon as both are there. Metered internet is mobile data, and not
+  enough.
 - **One repair for each, never a second.** Without internet the emulator is stopped and started again (a start takes
   about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. With something else in front, Home is
   pressed.
@@ -70,6 +77,8 @@ So:
   change. Then it warns, "Emulator not checked", keeps the text in the reports, and the tests run.
 - **Every repair is counted**: a warning called "Emulator repaired" on the run, and a line in the job summary. The log of
   the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away.
+- **A test about leaving Wi-Fi starts on Wi-Fi** (`DeviceRadios.goOntoWifi`), or fails with the name of the network the
+  device is on. `goOnline` is content with mobile data, which is right for a test that only needs a network.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
   and fail with that reason, instead of waiting for it each time.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
@@ -93,10 +102,16 @@ The first run on GitHub (51621535116, 24 Dec 2026, #119) ran 470 and 462 tests, 
 list, each once. The old single job had run the same tests on another branch that day, apart from those only one of the
 two branches has.
 
+Both repairs were seen on real emulators, broken on purpose by a temporary commit (run 51644184006, 24 Dec 2026, #125).
+With all its traffic dropped, one shard's emulator was started again, and the check took 97.5 s with that. With Settings
+in front on the other, Home was pressed, and it took 25.4 s. All 939 tests then ran, each once, and none failed. That
+version still took any internet, and after its restart went on over mobile data before Wi-Fi was up.
+
 Not seen yet:
 
 - The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
 - `exsurge.yml` has its own copy of the set-up lines and does not have this check. To do: let it run `emulator-ready.py`
   too, once that has proved itself here.
-- `emulator-ready.py` repairing a real emulator. Its tests use a stand-in, as a broken start cannot be asked for.
+- A restart curing Wi-Fi that was broken from the start by itself, as in the 4 shards above. If a second start is no
+  luckier than the first, one repair leaves about 1 shard in 10 stopped. The "Emulator repaired" warnings will tell.

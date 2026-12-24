@@ -1,6 +1,5 @@
 package com.dewijones92.totum.support
 
-import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
@@ -64,26 +63,41 @@ object DeviceRadios {
         }
     }
 
-    fun goUnmetered(): Boolean = unmetered.bringBack()
+    /**
+     * Both radios on, and the phone on Wi-Fi: for a test whose subject is leaving Wi-Fi.
+     *
+     * [goOnline] is not enough there, because mobile data satisfies it. On 2026-12-24 an emulator's Wi-Fi was broken
+     * from its start and mobile data stood in for it: one test of leaving Wi-Fi failed as if the app were at fault, and
+     * on two other emulators like it another passed without leaving anything.
+     */
+    fun goOntoWifi() {
+        check(unmetered.bringBack()) {
+            "DeviceRadios: this device's Wi-Fi is at fault, not the app: ${activeNetwork()}. This test starts on " +
+                "Wi-Fi, and ${RadioRecovery.ATTEMPTS} attempts of ${RadioRecovery.WAIT_MS}ms, in this test or an " +
+                "earlier one, did not bring it back"
+        }
+    }
+
+    private fun activeNetwork(): String {
+        val caps = activeCapabilities() ?: return "it has no network"
+        val kind = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            else -> "another kind of network"
+        }
+        return "it is on $kind (metered=${!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)}, " +
+            "reaches the internet=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)})"
+    }
 
     // One of each for the whole run, so a network that is gone for good is waited for once.
-    private val online = recovery(
+    private val online = recovery(::hasNetwork)
+    private val unmetered = recovery(::hasUnmeteredNetwork)
+
+    private fun recovery(hasNetwork: () -> Boolean) = RadioRecovery(
         enable = {
             shell("svc wifi enable")
             shell("svc data enable")
         },
-        ::hasNetwork,
-    )
-    private val unmetered = recovery(
-        enable = {
-            shell("svc wifi enable")
-            shell("svc data disable")
-        },
-        ::hasUnmeteredNetwork,
-    )
-
-    private fun recovery(enable: () -> Unit, hasNetwork: () -> Boolean) = RadioRecovery(
-        enable = enable,
         disable = {
             shell("svc wifi disable")
             shell("svc data disable")
@@ -94,19 +108,18 @@ object DeviceRadios {
     )
 
     private fun hasUnmeteredNetwork(): Boolean {
-        val manager = instrumentation.targetContext.getSystemService(ConnectivityManager::class.java) ?: return false
-        val caps = manager.activeNetwork?.let(manager::getNetworkCapabilities) ?: return false
+        val caps = activeCapabilities() ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     /** What the app itself consults, so a test can assert the device really is offline. */
-    fun hasNetwork(): Boolean {
-        val context: Context = instrumentation.targetContext
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val active = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(active) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    fun hasNetwork(): Boolean =
+        activeCapabilities()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    private fun activeCapabilities(): NetworkCapabilities? {
+        val manager = instrumentation.targetContext.getSystemService(ConnectivityManager::class.java) ?: return null
+        return manager.activeNetwork?.let(manager::getNetworkCapabilities)
     }
 
     private const val OFFLINE_TIMEOUT_MS = 15_000L

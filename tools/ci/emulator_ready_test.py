@@ -22,8 +22,10 @@ SETTINGS = "1c0ffee com.android.settings/com.android.settings.FallbackHome"
 SCORE = "Score(Policies : TRANSPORT_PRIMARY&EVER_VALIDATED&IS_VALIDATED)"
 
 
-def connectivity(validated: bool, default="100", score=SCORE) -> str:
-    capabilities = "NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED" + ("&VALIDATED&NOT_ROAMING" if validated else "&NOT_ROAMING")
+def connectivity(validated: bool, default="100", score=SCORE, metered=False) -> str:
+    capabilities = "&".join(
+        ["INTERNET", "NOT_RESTRICTED", "TRUSTED"] + ["NOT_METERED"] * (not metered) + ["VALIDATED"] * validated + ["NOT_ROAMING"],
+    )
     return (
         f"Active default network: {default}\n\nCurrent Networks:\n"
         f"  NetworkAgentInfo{{network{{100}}  handle{{432902426637}}  ni{{WIFI CONNECTED extra: }} {score} "
@@ -44,7 +46,9 @@ class FakeMachine:
 
     def __init__(
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
+        mobile_data=False,
     ):
+        self.mobile_data = mobile_data
         self.answers = answers or {}
         self.internet_from, self.home_from = internet_from, home_from
         self.home_after_key, self.boots, self.stops = home_after_key, boots, stops
@@ -73,7 +77,8 @@ class FakeMachine:
         elif command == "shell getprop sys.boot_completed":
             return "1\n" if self.boots and self.clock - self.started_at >= 35 else "\n"
         elif command == "shell dumpsys connectivity":
-            return connectivity(self.up(self.internet_from))
+            wifi = self.up(self.internet_from)
+            return connectivity(wifi or self.mobile_data, metered=self.mobile_data and not wifi)
         elif command == "shell cmd role get-role-holders android.app.role.HOME":
             return f"{HOME}\n"
         elif command == "shell dumpsys input":
@@ -141,11 +146,21 @@ class EmulatorReadyTest(unittest.TestCase):
         code, out, summary = self.run_on(machine)
         self.assertEqual(0, code)
         self.assertEqual(["test"], machine.starts)
-        self.assertIn("::warning title=Emulator repaired::it had no working internet, so it was started again", out)
-        self.assertIn("Emulator repaired", summary)
+        self.assertIn("::warning title=Emulator repaired::no working internet: Android's own check", out)
+        self.assertIn("so it was started again", summary)
         self.assertTrue((self.logs / "logcat-start-before-repair.txt").exists())
         setups = machine.commands.count("shell svc power stayon true")
         self.assertEqual(2, setups, "a newly started emulator needs setting up too")
+
+    def test_mobile_data_standing_in_for_broken_wifi_is_repaired_too_and_stops_the_job_when_it_stays(self):
+        machine = FakeMachine(internet_from=(None, 5), mobile_data=True)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((0, ["test"]), (code, machine.starts))
+        self.assertIn("::warning title=Emulator repaired::no working Wi-Fi", out)
+        machine = FakeMachine(internet_from=(None,), mobile_data=True)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((1, ["test"]), (code, machine.starts))
+        self.assertIn("::error title=The emulator is at fault, not this change::no working Wi-Fi", out)
 
     def test_internet_that_stays_away_stops_the_job_and_says_the_change_is_not_at_fault(self):
         machine = FakeMachine(internet_from=(None, None))
@@ -189,7 +204,8 @@ class EmulatorReadyTest(unittest.TestCase):
         check = emulator_ready.check_internet
         self.assertIsNone(check(connectivity(True)))
         none = connectivity(True, default="none")
-        for answer, what in ((connectivity(False), "could not reach"), (none, "no network at all")):
+        mobile = connectivity(True, metered=True)
+        for answer, what in ((connectivity(False), "could not reach"), (none, "no network"), (mobile, "mobile data")):
             self.assertIn(what, check(answer).what)
             self.assertFalse(check(answer).unread)
 
