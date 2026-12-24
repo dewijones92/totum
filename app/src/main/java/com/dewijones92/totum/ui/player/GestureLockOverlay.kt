@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.swallowRestOfGesture
 import kotlinx.coroutines.delay
 
 /**
@@ -269,18 +270,6 @@ private fun GestureLockOverlay(onTouched: () -> Unit, onUnlock: () -> Unit, modi
             },
     ) {
         GestureLockUnlockCorner(onTouched, onUnlock, Modifier.align(Alignment.TopStart))
-    }
-}
-
-private suspend fun AwaitPointerEventScope.swallowRestOfGesture(
-    down: PointerInputChange,
-    pass: PointerEventPass = PointerEventPass.Main,
-) {
-    var change: PointerInputChange? = down
-    while (change != null && change.pressed) {
-        val event = awaitPointerEvent(pass)
-        event.changes.forEach { it.consume() }
-        change = event.changes.firstOrNull { it.id == down.id }
     }
 }
 
