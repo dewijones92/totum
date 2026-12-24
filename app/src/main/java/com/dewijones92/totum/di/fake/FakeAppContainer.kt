@@ -66,6 +66,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoReconciledAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.ReconciledAccountProgress
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
@@ -315,6 +316,10 @@ class FakeAppContainer(
 
     override val downloadChooser: DownloadChooser by lazy {
         DownloadChooser(appPreferences, downloadManager, applicationScope)
+    }
+
+    override val collectionDownloads: CollectionDownloads by lazy {
+        CollectionDownloads(downloadManager, episodeDownloads, downloadChooser, applicationScope, operations)
     }
 
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }

@@ -706,8 +706,6 @@
     <string name="music_could_not_load">📡 Couldn\'t load this. Check your connection and try again.</string>
     <string name="music_retry">Try again</string>
     <string name="music_about">About</string>
-    <string name="music_album_offline">📥 The whole album is on the phone</string>
-    <string name="music_album_offline_progress">📥 On the phone: %1$d/%2$d · Downloading: %3$d</string>
     <string name="music_show_fewer">Show fewer</string>
     <plurals name="music_show_all">
         <item quantity="one">Show all</item>
@@ -753,10 +751,6 @@
     <string name="music_radio_started">📻 Radio started from \"%1$s\"</string>
     <string name="music_album_queued">⏭️ \"%1$s\" goes next</string>
     <string name="music_album_added">➕ \"%1$s\" added to the end of the queue</string>
-    <plurals name="music_album_downloading">
-        <item quantity="one">⬇️ Downloading 1 song as audio</item>
-        <item quantity="other">⬇️ Downloading %1$d songs as audio</item>
-    </plurals>
     <string name="subtitles_off">⚪ Off</string>
     <string name="status_offline_audio">Audio saved offline</string>
     <string name="status_offline_video">Video saved offline</string>

@@ -68,7 +68,7 @@ class MusicAlbumViewModel(
 
     val offline: StateFlow<OfflineCount> = combine(_state, downloads.observeDownloads()) { state, downloaded ->
         offlineCount((state as? State.Loaded)?.tracks.orEmpty().map { it.id }, downloaded)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), OfflineCount(0, 0, 0))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), OfflineCount.NONE)
 
     init {
         load()
@@ -152,12 +152,7 @@ class MusicAlbumViewModel(
         queue.enqueueAll(loaded.playables(), loaded.group())
     }
 
-    fun download(): Int {
-        val loaded = _state.value as? State.Loaded ?: return 0
-        Diag.log("music", "download album \"${loaded.album.title}\": ${loaded.tracks.size} as audio")
-        appScope.launch { loaded.playables().forEach { downloads.download(it, audioOnly = true) } }
-        return loaded.tracks.size
-    }
+    fun playables(): List<PlayableItem> = (_state.value as? State.Loaded)?.playables().orEmpty()
 
     fun startRadio() {
         val loaded = _state.value as? State.Loaded ?: return
