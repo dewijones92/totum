@@ -12,7 +12,7 @@ public class FakeChannelRepository : ChannelRepository {
 
     override suspend fun fetchChannelVideos(channelUrl: HttpUrl): ChannelVideosResult =
         ChannelVideosResult.Success(
-            channelId = "UC${channelUrl.value.hashCode()}",
+            channelId = "UC" + channelUrl.value.hashCode().toString().padStart(CHANNEL_ID_TAIL, '0'),
             title = channelUrl.value,
             videos = listOf(
                 MediaItem(
@@ -26,4 +26,8 @@ public class FakeChannelRepository : ChannelRepository {
                 ),
             ),
         )
+
+    private companion object {
+        const val CHANNEL_ID_TAIL = 22
+    }
 }

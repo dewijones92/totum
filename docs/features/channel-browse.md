@@ -3,7 +3,7 @@ title: Explore channel content (InnerTube tabs)
 kind: feature
 status: shipped
 area: channel
-updated: 2026-11-20
+updated: 2026-12-24
 ---
 
 # Explore channel content
@@ -123,8 +123,22 @@ only while the channel has streams ([ADR 178](../adr/0178-a-channels-past-stream
   channel), so a first page counts only when the selected tab's endpoint ends `/streams`. The tab list in any first page
   says whether a Live tab exists, and a channel known to have none is never asked.
 - The filter and the list shape (`ShapeControl`) work on it like on Videos and Shorts. Shuffle all walks it
-  ([shuffle-all.md](shuffle-all.md)); a handle-only channel has no Live tab, as it has no Shorts.
+  ([shuffle-all.md](shuffle-all.md)). A handle-only channel had none until 2026-12-24, below.
 
 Log (`channel`): `"<channel>" Live tab shown, N stream(s) (more=…)` / `hidden, no streams`, `<id> lists a Live tab`,
 `<id> has no Live tab: YouTube answered with another tab`, and every 50 channels a count of tab lists read and Live first
 pages skipped. Tests: `HttpYouTubeChannelStreamsTest`, `ChannelTabsReloadTest` (six new).
+
+## A channel known only by its handle has every tab (2026-12-24)
+
+A pasted `/@handle` address carries no `UC…` id, so its page had a Videos list with no dates (yt-dlp's), no Live tab, empty
+Shorts and Playlists, and a search box that did nothing. yt-dlp's answer has carried the id all along. Now, once it is known:
+
+- the Videos list is read again from InnerTube, so it has dates and later pages; yt-dlp's list stays if InnerTube gives none;
+- the Live tab is asked for next, after Videos as for every channel;
+- Shorts, Playlists and the channel's search use the same id. Picked while the id is still being resolved, they wait for that
+  one lookup; picked after it failed, they ask once more and say so if it fails again.
+
+A channel is resolved once per visit (`ChannelViewModel.idOrAsk`, `MediaSource.VideoChannel.atChannelId`). Log (`channel`):
+`resolved <title> to UC…`, `"<channel>" shorts waited for the channel's id: …`, `Live tab not asked for: the channel's id is not
+known yet`. Tests: `ChannelTabsReloadTest` (five new), `ChannelIdentityTest` (three new).

@@ -9,6 +9,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
 import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.data.channel.ChannelRepository
 import com.dewijones92.totum.data.channel.ChannelVideosResult
 import com.dewijones92.totum.data.download.DownloadManager
@@ -21,6 +22,7 @@ import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceGroup
+import com.dewijones92.totum.domain.atChannelId
 import com.dewijones92.totum.domain.containsChannel
 import com.dewijones92.totum.domain.findChannel
 import com.dewijones92.totum.domain.listedOn
@@ -49,9 +51,9 @@ import kotlin.time.TimeSource
 /**
  * Backs the tabbed channel page — Videos / Shorts / Playlists via InnerTube (so
  * videos carry their upload dates) — plus a subscribe toggle. Videos and Shorts
- * play through the same shared launcher every other screen uses. Channels reached
- * without a `UC…` id (a pasted handle) fall back to the yt-dlp uploads list for
- * the Videos tab.
+ * play through the same shared launcher every other screen uses. A channel reached
+ * without a `UC…` id (a pasted handle) has it resolved by the yt-dlp uploads list,
+ * and every tab then loads as it does for any other channel.
  */
 // The channel page's one view-model: tab selection, paging, play, download, subscribe.
 // Each is thin and belongs to this screen, so splitting would scatter it (same reasoning
@@ -146,6 +148,10 @@ class ChannelViewModel(
 
     private val content = MutableStateFlow(Content(source.title))
 
+    private val knownId: String? get() = channelId ?: content.value.resolvedChannelId
+
+    private var videosLoad: Job? = null
+
     val uiState: StateFlow<UiState> = combine(
         content,
         accountSubscriptions.channels,
@@ -233,9 +239,9 @@ class ChannelViewModel(
         Diag.log(
             "channel",
             "opened \"${source.title}\" ${source.channelUrl.value} " +
-                if (channelId != null) "(UC id known: tabs load via InnerTube)" else "(handle only: videos via yt-dlp)",
+                if (channelId != null) "(UC id known: tabs load via InnerTube)" else "(handle only: yt-dlp finds it)",
         )
-        loadVideos(refreshing = false)?.invokeOnCompletion { loadLive(refreshing = false) }
+        loadVideos(refreshing = false)
     }
 
     fun refreshOnEntry() = refreshable.forEach { refreshIfStale(it.tab, "on entry") }
@@ -308,14 +314,15 @@ class ChannelViewModel(
     fun search(query: String) {
         val trimmed = query.trim()
         content.update { it.copy(searchQuery = query) }
-        val id = channelId ?: return
         if (trimmed.isEmpty()) {
             content.update { it.copy(searchResults = TabState()) }
             return
         }
         viewModelScope.launch {
             content.update { it.copy(searchResults = it.searchResults.copy(loading = true, error = false)) }
-            val page = videoPage(reader.innerTube.search(id, trimmed))
+            val id = idOrAsk("search")
+            if (content.value.searchQuery.trim() != trimmed) return@launch
+            val page = id?.let { videoPage(reader.innerTube.search(it, trimmed)) }
             // Dropped if the query moved on while this was in flight.
             if (content.value.searchQuery.trim() != trimmed) return@launch
             content.update {
@@ -331,23 +338,41 @@ class ChannelViewModel(
         }
     }
 
-    private fun loadVideos(refreshing: Boolean) =
-        reload(videosTab, refreshing, if (channelId != null) "InnerTube" else "yt-dlp") {
-            readAccountProgress()
-            channelId?.let { id ->
-                when (val r = reader.innerTube.videos(id)) {
-                    is ChannelVideos.Success -> r.page.map { it.toMediaItem(source.id) }.listedHere()
-                    is ChannelVideos.Failure -> null
-                }
-                // The yt-dlp fallback returns everything it found in one go, so it is a last
-                // page by nature rather than by omission.
-            } ?: fallbackVideos()?.let { Page.last(it) }
+    private fun loadVideos(refreshing: Boolean) {
+        val load = reload(videosTab, refreshing, if (knownId != null) "InnerTube" else "yt-dlp") {
+            val id = knownId
+            if (id != null) {
+                readAccountProgress()
+                uploads(id) ?: fallbackVideos()?.let { Page.last(it) }
+            } else {
+                resolvedVideos()
+            }
+        } ?: return
+        videosLoad = load
+        load.invokeOnCompletion { if (finishedAtMs[Tab.LIVE] == null) loadLive(refreshing = false) }
+    }
+
+    private suspend fun uploads(id: String): Page<MediaItem>? = videoPage(reader.innerTube.videos(id))
+
+    private suspend fun resolvedVideos(): Page<MediaItem>? {
+        val listed = fallbackVideos() ?: return null
+        readAccountProgress()
+        return knownId?.let { uploads(it) }?.takeIf { it.items.isNotEmpty() } ?: Page.last(listed)
+    }
+
+    private suspend fun idOrAsk(what: String): String? {
+        knownId?.let { return it }
+        if (videosLoad?.isActive != true) loadVideos(refreshing = true)
+        videosLoad?.join()
+        return knownId.also {
+            Diag.log("channel", "\"${source.title}\" $what waited for the channel's id: ${it ?: "still unresolved"}")
         }
+    }
 
     private fun readAccountProgress() {
         viewModelScope.launch {
             try {
-                reader.accountProgress(source)
+                reader.accountProgress(source.atChannelId(content.value.resolvedChannelId))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -395,7 +420,9 @@ class ChannelViewModel(
                 // Keep the id it resolved: this is the only way a handle-only channel ever
                 // learns its own UC id, and without it the subscribe button cannot tell whether
                 // you follow this channel.
-                content.update { it.copy(resolvedChannelId = r.channelId) }
+                content.update { c ->
+                    c.copy(resolvedChannelId = r.channelId.takeIf { it.isYouTubeChannelId() })
+                }
                 Diag.log("channel", "resolved ${source.title} to ${r.channelId}")
                 Page.last(r.videos).listedHere().items
             }
@@ -404,21 +431,14 @@ class ChannelViewModel(
         }
 
     private fun loadShorts(refreshing: Boolean) {
-        val id = channelId ?: run {
-            content.update { it.copy(shorts = TabState(loaded = true)) }
-            return
-        }
         reload(shortsTab, refreshing, "InnerTube") {
-            when (val r = reader.innerTube.shorts(id)) {
-                is ChannelVideos.Success -> r.page.map { it.toMediaItem(source.id) }.listedHere()
-                is ChannelVideos.Failure -> null
-            }
+            idOrAsk("shorts")?.let { videoPage(reader.innerTube.shorts(it)) }
         }
     }
 
     private fun loadLive(refreshing: Boolean) {
-        val id = channelId ?: run {
-            content.update { it.copy(live = TabState(loaded = true)) }
+        val id = knownId ?: run {
+            Diag.log("channel", "\"${source.title}\" Live tab not asked for: the channel's id is not known yet")
             return
         }
         reload(liveTab, refreshing, "InnerTube") {
@@ -436,15 +456,8 @@ class ChannelViewModel(
     }
 
     private fun loadPlaylists(refreshing: Boolean) {
-        val id = channelId ?: run {
-            content.update { it.copy(playlists = TabState(loaded = true)) }
-            return
-        }
         reload(playlistsTab, refreshing, "InnerTube") {
-            when (val r = reader.innerTube.playlists(id)) {
-                is ChannelPlaylists.Success -> r.page
-                is ChannelPlaylists.Failure -> null
-            }
+            idOrAsk("playlists")?.let { (reader.innerTube.playlists(it) as? ChannelPlaylists.Success)?.page }
         }
     }
 
@@ -454,7 +467,7 @@ class ChannelViewModel(
      * failed page keeps its token so scrolling retries instead of ending the tab.
      */
     fun loadMore() {
-        val id = channelId ?: return
+        val id = knownId ?: return
         when (content.value.tab) {
             Tab.VIDEOS -> pageMore(videosTab) { after -> videoPage(reader.innerTube.videos(id, after)) }
             Tab.SHORTS -> pageMore(shortsTab) { after -> videoPage(reader.innerTube.shorts(id, after)) }
