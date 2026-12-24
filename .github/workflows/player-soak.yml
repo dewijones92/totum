@@ -1,0 +1,143 @@
+name: Player soak
+
+# docs/how-to/soak.md, "On GitHub". Started by hand for a playback change; it is not a pull request check.
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "The build to compare with (a branch, tag or commit)"
+        default: main
+      after:
+        description: "The build with the change"
+        required: true
+      passes:
+        description: "Passes of each build"
+        default: "3"
+      minutes:
+        description: "Minutes of unattended playing for each build"
+        default: "60"
+  push:
+    branches: [ci/soak-on-github]
+
+concurrency:
+  group: player-soak-${{ github.ref }}-${{ inputs.after }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BEFORE: ${{ inputs.before || 'chore/library-updates-dec' }}
+  AFTER: ${{ inputs.after || 'chore/media3-1-11' }}
+  PASSES: ${{ inputs.passes || '1' }}
+  MINUTES: ${{ inputs.minutes || '6' }}
+
+jobs:
+  build:
+    name: Both builds and the media
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tool
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BEFORE }}
+          path: before
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.AFTER }}
+          path: after
+          persist-credentials: false
+      - name: The driver's own tests
+        run: python3 tool/tools/soak/player_soak_test.py
+      - name: Make the media
+        run: |
+          tool/tools/ci/apt-install.sh ffmpeg
+          python3 tool/tools/soak/media.py media
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build both with one debug key, each with this branch's debug receiver
+        run: |
+          set -euo pipefail
+          mkdir -p apks
+          for build in before after; do
+            cp tool/app/src/debug/AndroidManifest.xml "$build/app/src/debug/AndroidManifest.xml"
+            mkdir -p "$build/app/src/debug/java/com/dewijones92/totum/playback"
+            cp tool/app/src/debug/java/com/dewijones92/totum/playback/PlayerDebugReceiver.kt "$build/app/src/debug/java/com/dewijones92/totum/playback/"
+            (cd "$build" && ./gradlew :app:assembleDebug --no-daemon)
+            cp "$build/app/build/outputs/apk/debug/app-debug.apk" "apks/$build.apk"
+            echo "$build: $(git -C "$build" rev-parse HEAD), Media3 $(grep -m1 '^media3' "$build/gradle/libs.versions.toml")" | tee -a apks/builds.txt
+          done
+          ls -l apks
+          cat apks/builds.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: soak-builds
+          path: |
+            apks
+            media
+          retention-days: 3
+
+  soak:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Noise (the same build against itself)
+            kind: noise
+            script: python3 tools/soak/player_soak.py run --before apks/before.apk --after apks/before.apk --media media --out out --passes "$PASSES" --title "the same build against itself, the noise" || echo "dewidebug this is how much two runs of one build differ"
+          - name: Before against after
+            kind: compare
+            script: python3 tools/soak/player_soak.py run --before apks/before.apk --after apks/after.apk --media media --out out --passes "$PASSES" --title "$BEFORE against $AFTER"
+          - name: Unattended, before
+            kind: long-before
+            script: python3 tools/soak/player_soak.py long --apk apks/before.apk --label before --media media --out out --minutes "$MINUTES"
+          - name: Unattended, after
+            kind: long-after
+            script: python3 tools/soak/player_soak.py long --apk apks/after.apk --label after --media media --out out --minutes "$MINUTES"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: soak-builds
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Play
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
+          script: ${{ matrix.script }}
+      - name: Put the numbers on the run's page
+        if: always()
+        run: cat out/*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: soak-${{ matrix.kind }}
+          path: out
+          retention-days: 30
