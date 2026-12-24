@@ -154,6 +154,11 @@ Report 20261120T211551 and the Pi's logs of 20 to 26 November: a cast to the LG 
   only; the Pi keeps it only if one stream address answers 2xx there (`handover` log lines), else resolves for itself.
 - **Your place is carried.** The phone sends the place it would have resumed at; the Pi treats no `startAtMs` as "resume as usual"
   (the account's place from the player answer) and an explicit 0 as "from the start". The Pi's `from=` log line says which.
+- **Straight to the TV, and ready ahead** (24 Dec 2026). The helper connects to the known host and only searches the network
+  when that fails, and the stream's sound probe and picture index start when the cast opens, not when the TV asks.
+- **The phone's report says where the time went** (24 Dec 2026): `targets: dewidebug <id>: the Pi's last start: <item> playing
+  …ms after the Pi was asked: queue=… link=… (sinkWait=…) resolve=… (waited after the link=…) load=… firstPlace=…`, once per
+  start, for a TV and a speaker. No such line means the Pi is older than this.
 - Not yet seen on the real Pi: nothing here applies until the Pi runs this version.
 
 ## A generic Chromecast, and a TV that goes quiet (2026-11-20, [ADR 179](../adr/0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md))
@@ -462,7 +467,9 @@ Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:co
   left as they were:** a torrent's streamed MKV tracks cannot be pulled out without reading all of it, and its sidecar `.srt` files still reach the TV.
   Not done: the phone's own cast of a Jellyfin item, and the friend's-house route. Logs: `subtitles for <id>: N subtitle stream(s) in source …:
   [#2 en subrip text, #4 fr hdmv_pgs_subtitle picture, skipped]; offering K to the TV`, `<id>: K subtitle track(s) from Jellyfin for the TV [en, …]`.
-  Tests: `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`.
+  Tests: `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`. **When there are none the player says why** (24 Dec 2026, ADR 191): "💬 No
+  subtitles: this film only has picture ones, which LG TV can't show", or that the film has none, Jellyfin did not answer, or the TV is not offering
+  what it was sent (`DeckCaptions`, `NoCaptions`). The phone logs `subtitles offered=… shown=… wanted=… why none=…`.
 - **Kodi's empty request** (found 06:22 on Kodi 21.3, no inputstream.adaptive): the relay's 404 for a name it never listed (the bare session
   address) counted towards the "3 failures" notice. It no longer does, and is logged once with the exact request path
   (`HLS relay was asked for "<path>" …`). Test: `HlsRelayUnlistedNameTest`.
@@ -499,3 +506,15 @@ A DLNA or AirPlay device that answers after another was chosen, or after a disco
 report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
 `ConnectAttemptsTest`, `NearbyDeviceControllerTest`. Not covered: a Chromecast chosen from the system's Cast button, and "This
 phone" or a home device chosen under **Play on…**, while the first is still connecting. Not tried on a real slow TV.
+
+## SponsorBlock on the TV and the speakers (2026-12-24)
+
+The Pi skips SponsorBlock segments on every target, in the categories chosen on the phone, and the phone marks them on the seek bar
+as it does its own ([ADR 259](../adr/0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md)). An older Pi does not skip. A changed category reaches the Pi with the next queue
+sent. Not skipped on a target: a show's own intro and outro, and anything live.
+
+## Paused or resumed with the TV's own remote (2026-12-24)
+
+The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
+and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
+[ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.

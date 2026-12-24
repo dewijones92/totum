@@ -59,7 +59,7 @@ fun OutOfDateBanner(check: AppUpdateCheck, installer: AppUpdateInstaller?, modif
             outOfDate,
             install,
             BannerActions(
-                download = installer?.takeIf { release.apk != null }?.let { { it.start(release) } },
+                download = installer?.takeIf { release.apk != null }?.let { { it.start() } },
                 install = { installer?.install(context) },
                 cancel = { installer?.cancel() },
                 other = { openUpdater(context, release.page) },
@@ -85,6 +85,7 @@ fun OutOfDateBanner(
     actions: BannerActions,
     modifier: Modifier = Modifier,
 ) {
+    val says = updateBannerSays(status, install, canFetch = actions.download != null)
     Surface(
         color = MaterialTheme.colorScheme.error,
         contentColor = MaterialTheme.colorScheme.onError,
@@ -104,9 +105,9 @@ fun OutOfDateBanner(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(detailOf(status, install), style = MaterialTheme.typography.bodyMedium)
+                says.lines.forEach { Text(textOf(it), style = MaterialTheme.typography.bodyMedium) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    BannerButtons(install, actions)
+                    says.buttons.forEachIndexed { index, button -> UpdateButton(button, actions, main = index == 0) }
                 }
             }
         }
@@ -114,55 +115,46 @@ fun OutOfDateBanner(
 }
 
 @Composable
-private fun detailOf(status: UpdateStatus.OutOfDate, install: UpdateInstall): String {
-    val latest = status.latest.version.toString()
-    return when (install) {
-        UpdateInstall.Idle ->
-            stringResource(R.string.out_of_date_detail, status.installed.toString(), latest)
-        is UpdateInstall.Downloading ->
-            install.percent
-                ?.let { stringResource(R.string.out_of_date_downloading_percent, latest, it) }
-                ?: stringResource(R.string.out_of_date_downloading, latest)
-        is UpdateInstall.Ready -> stringResource(R.string.out_of_date_ready, latest) +
-            if (install.allowAsked) "\n" + stringResource(R.string.out_of_date_allow) else ""
-        is UpdateInstall.Refused -> stringResource(R.string.out_of_date_refused, install.why)
-        is UpdateInstall.Failed -> stringResource(R.string.out_of_date_failed, install.why)
+@Suppress("SpreadOperator")
+private fun textOf(line: BannerLine): String = stringResource(line.id, *line.args.toTypedArray())
+
+@Composable
+private fun labelOf(button: BannerButton, actions: BannerActions): String = when (button) {
+    BannerButton.Update -> stringResource(R.string.out_of_date_update)
+    BannerButton.Download -> stringResource(R.string.out_of_date_download)
+    BannerButton.Retry -> stringResource(R.string.out_of_date_retry)
+    BannerButton.Cancel -> stringResource(R.string.cancel)
+    BannerButton.Elsewhere -> stringResource(actions.otherLabel)
+    is BannerButton.Get -> stringResource(R.string.out_of_date_get, button.version.toString())
+    is BannerButton.Install -> stringResource(R.string.out_of_date_install, button.version.toString())
+}
+
+private fun tapOf(button: BannerButton, actions: BannerActions): () -> Unit = when (button) {
+    BannerButton.Download, BannerButton.Retry, is BannerButton.Get -> actions.download ?: actions.other
+    BannerButton.Update, BannerButton.Elsewhere -> actions.other
+    BannerButton.Cancel -> actions.cancel
+    is BannerButton.Install -> actions.install
+}
+
+@Composable
+private fun UpdateButton(button: BannerButton, actions: BannerActions, main: Boolean) {
+    val label = labelOf(button, actions)
+    val onClick = tapOf(button, actions)
+    if (main && button != BannerButton.Cancel) {
+        Button(
+            onClick = onClick,
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onError,
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+        ) { Text(label, fontWeight = FontWeight.Bold) }
+    } else {
+        TextButton(
+            onClick = onClick,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onError),
+        ) { Text(label) }
     }
-}
-
-@Composable
-private fun BannerButtons(install: UpdateInstall, actions: BannerActions) {
-    val download = actions.download
-    when {
-        download == null -> BannerButton(R.string.out_of_date_update, actions.other)
-        install is UpdateInstall.Downloading -> BannerTextButton(R.string.cancel, actions.cancel)
-        install is UpdateInstall.Ready -> BannerButton(R.string.out_of_date_install, actions.install)
-        else -> {
-            val retry = install is UpdateInstall.Refused || install is UpdateInstall.Failed
-            BannerButton(if (retry) R.string.out_of_date_retry else R.string.out_of_date_download, download)
-            BannerTextButton(actions.otherLabel, actions.other)
-        }
-    }
-}
-
-@Composable
-private fun BannerButton(@StringRes label: Int, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.onError,
-            contentColor = MaterialTheme.colorScheme.error,
-        ),
-    ) { Text(stringResource(label), fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun BannerTextButton(@StringRes label: Int, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onError),
-    ) { Text(stringResource(label)) }
 }
 
 const val OUT_OF_DATE_BANNER_TAG = "out-of-date-banner"

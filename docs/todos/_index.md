@@ -212,6 +212,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [auto-download-queue](auto-download-queue.md) | downloads | high | shipped |
 | [autoplay-next-guaranteed](autoplay-next-guaranteed.md) | playback | medium | shipped |
 | [volume-boost-normalize](volume-boost-normalize.md) | playback | medium | shipped |
+| [Picture subtitles on the TV](picture-subtitles-on-the-tv.md) | playback/casting | low | open 2026-12-24; the player says why there are none (ADR 191), burning in or reading them into text is not built |
 | [subtitles-captions](subtitles-captions.md) | playback | medium | shipped (video and podcast transcripts); 2026-12-11 downloads keep captions and a second caption language built (ADR 232), device look owed |
 | [youtube-progress-two-way-sync](youtube-progress-two-way-sync.md) | video | medium | **shipped** → [features/progress-sync.md](../features/progress-sync.md) |
 | [ui-polish](ui-polish.md) | ui | medium | partly shipped — quality/speed overlay, mini player, motion, queue marker; the channel avatar on the go-to action and any wider sweep are open |

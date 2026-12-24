@@ -18,23 +18,31 @@ internal fun logsProgressAt(percent: Int?): Boolean = percent == null || percent
 
 private const val LOG_EVERY_PERCENT = 10
 
-class UpdateNotices(private val context: Context) {
+interface UpdateNews {
+    fun downloading(release: Release, percent: Int)
+    fun ready(release: Release)
+    fun refused(release: Release, why: String)
+    fun failed(release: Release, why: String)
+    fun stopped()
+}
 
-    fun downloading(release: Release, percent: Int) {
+class UpdateNotices(private val context: Context) : UpdateNews {
+
+    override fun downloading(release: Release, percent: Int) {
         val title = context.getString(R.string.update_notice_downloading, release.version.toString())
         post(release, title, ongoing = true, percent = percent)
     }
 
-    fun ready(release: Release) =
+    override fun ready(release: Release) =
         post(release, context.getString(R.string.update_notice_ready, release.version.toString()))
 
-    fun refused(release: Release, why: String) =
+    override fun refused(release: Release, why: String) =
         post(release, context.getString(R.string.update_notice_refused, release.version.toString(), why))
 
-    fun failed(release: Release, why: String) =
+    override fun failed(release: Release, why: String) =
         post(release, context.getString(R.string.update_notice_failed, release.version.toString(), why))
 
-    fun stopped() {
+    override fun stopped() {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTICE_ID) }
             .onFailure { Diag.warn(TAG, "download notice not cleared", it) }
     }

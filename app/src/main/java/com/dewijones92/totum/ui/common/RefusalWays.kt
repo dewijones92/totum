@@ -14,11 +14,14 @@ import com.dewijones92.totum.targets.wayOutOf
 internal class RefusalWays(
     private val options: () -> List<PlayOnOption>,
     private val heldAtHome: (PlayableItem) -> Boolean,
-    private val reach: (VideoCodecFamily) -> Int?,
+    private val reach: (String) -> Int?,
     private val playOn: (PlayableItem, PlayOnOption) -> Unit,
     private val fetchCopy: (PlayableItem, Int) -> Unit,
 ) {
-    fun reachOf(problem: PlaybackProblem.CannotDecode): Int? = problem.codecFamily?.let(reach)
+    fun reachOf(problem: PlaybackProblem.CannotDecode): Int? {
+        val asked = problem.codecs?.takeIf { VideoCodecFamily.of(it) != null } ?: problem.codecFamily?.prefixes?.first()
+        return asked?.let(reach)
+    }
 
     fun wayOut(tap: RefusedTap, isDownloaded: (MediaItemId) -> Boolean): WayOut? {
         val problem = tap.problem ?: return null

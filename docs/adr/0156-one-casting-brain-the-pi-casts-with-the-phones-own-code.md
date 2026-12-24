@@ -248,3 +248,7 @@ would have told Dewi "❌ couldn't start" over a cast that played fine.
   A real refusal by YouTube of a name the relay did list still counts, as before.
 - Test: `HlsRelayUnlistedNameTest` (red: `a request for a name the relay never listed was counted as a failure expected:<[]> but was:<[(yt1,
   the source answered 404 for )]>`).
+
+## Update 2026-12-24: the Pi's deck skips segments
+
+The deck asks the phone's own `SegmentSkipDecider` and seeks past SponsorBlock segments on every target; see [ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md).

@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
-import com.dewijones92.totum.data.sponsorblock.SkipCategory
+import com.dewijones92.totum.domain.SkipCategory
 
 /** The SponsorBlock categories, each independently on or off. */
 @Composable

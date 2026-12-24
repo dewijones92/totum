@@ -8,6 +8,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -152,12 +153,16 @@ public class RoomDownloadStore(
 }
 
 internal fun encodeSkipSegments(segments: List<SkipSegment>): String =
-    segments.joinToString(",") { "${it.start.inWholeMilliseconds}-${it.end.inWholeMilliseconds}" }
+    segments.joinToString(",") { segment ->
+        val category = segment.category?.let { "-${it.id}" }.orEmpty()
+        "${segment.start.inWholeMilliseconds}-${segment.end.inWholeMilliseconds}$category"
+    }
 
 internal fun decodeSkipSegments(encoded: String?): List<SkipSegment> =
-    encoded.orEmpty().split(',').mapNotNull { pair ->
-        val (start, end) = pair.split('-').takeIf { it.size == 2 } ?: return@mapNotNull null
-        val startMs = start.toLongOrNull() ?: return@mapNotNull null
-        val endMs = end.toLongOrNull() ?: return@mapNotNull null
-        runCatching { SkipSegment(startMs.milliseconds, endMs.milliseconds) }.getOrNull()
+    encoded.orEmpty().split(',').mapNotNull { stored ->
+        val parts = stored.split('-')
+        val startMs = parts[0].toLongOrNull() ?: return@mapNotNull null
+        val endMs = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+        val category = parts.getOrNull(2)?.let(SkipCategory::fromId)
+        runCatching { SkipSegment(startMs.milliseconds, endMs.milliseconds, category) }.getOrNull()
     }

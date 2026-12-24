@@ -1,5 +1,9 @@
 package com.dewijones92.totum.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,19 +12,25 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.update.AppUpdateCheck
 import com.dewijones92.totum.data.update.AppVersion
+import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 import com.dewijones92.totum.data.update.ReleaseApk
 import com.dewijones92.totum.data.update.ReleaseLookup
+import com.dewijones92.totum.data.update.UpdateStatus
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.BannerActions
 import com.dewijones92.totum.ui.common.OUT_OF_DATE_BANNER_TAG
+import com.dewijones92.totum.ui.common.OutOfDateBanner
 import com.dewijones92.totum.update.AppUpdateInstaller
+import com.dewijones92.totum.update.UpdateInstall
 import com.dewijones92.totum.update.UpdateNotices
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -78,9 +88,8 @@ class OutOfDateBannerTest {
     }
 
     @Test
-    fun aNewerBuildOnThePiShowsTheUpdateAndItsButtonFetchesAndChecksThatRelease() {
+    fun aNewerBuildOnThePiShowsTheUpdateAndItsButtonFetchesAndChecksTheReleaseNewestAtTheTap() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val apk = HttpUrl.of("https://example.org/v0.1.1265/totum.apk")
         val installed = "0.1.1255"
         var latest = Release(AppVersion.parse(installed)!!, "v$installed", HttpUrl.of("https://example.org"), null)
         val check = AppUpdateCheck(installed, { ReleaseLookup.Found(latest) })
@@ -92,7 +101,7 @@ class OutOfDateBannerTest {
             servingThisApp(File(context.packageCodePath), asked),
             Operations(),
             scope,
-            check.status,
+            check,
         )
         try {
             composeTestRule.setContent {
@@ -100,13 +109,7 @@ class OutOfDateBannerTest {
             }
             composeTestRule.onNodeWithTag(OUT_OF_DATE_BANNER_TAG).assertDoesNotExist()
 
-            latest = Release(
-                AppVersion.parse("0.1.1265")!!,
-                "v0.1.1265",
-                HttpUrl.of("https://example.org"),
-                null,
-                ReleaseApk(apk, null),
-            )
+            latest = downloadable("0.1.1265")
             composeTestRule.runOnUiThread {
                 runBlocking { check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi") }
             }
@@ -121,18 +124,95 @@ class OutOfDateBannerTest {
             val buttonStart = button.getUnclippedBoundsInRoot().top
             assertTrue("the words end at $wordsEnd, the button starts at $buttonStart", buttonStart >= wordsEnd)
             TestShots.take("update-has-a-button")
+            latest = downloadable("0.1.1270")
             button.performClick()
 
             val built = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            val checked = "the file is version $built, not 0.1.1265"
+            val checked = "the file is version $built, not 0.1.1270"
             composeTestRule.waitUntil(DOWNLOAD_MS) {
                 composeTestRule.onAllNodesWithText(checked, substring = true).fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(listOf(apk.value), asked.toList())
+            assertEquals(listOf("https://example.org/v0.1.1270/totum.apk"), asked.toList())
         } finally {
             scope.cancel()
             UpdateNotices(context).stopped()
         }
+    }
+
+    @Test
+    fun askingFinishingAndANewerReleaseBesideAReadyOneFitANarrowScreen() {
+        val older = downloadable("0.1.1324")
+        val tapped = narrowBanners(
+            UpdateInstall.Checking(),
+            UpdateInstall.Downloading(older, 64, FetchReason.FINISHING),
+            UpdateInstall.Ready(older),
+        )
+
+        val words = listOf(
+            "🔎 Asking GitHub which version is the newest…",
+            "⏳ Downloading v0.1.1324… 64%",
+            text(R.string.out_of_date_finishing),
+            "🆕 v0.1.1352 is out now too.",
+        )
+        words.forEach { assertFits(it) }
+        assertFits("⬇️ Get v0.1.1352").performClick()
+        assertFits("📲 Install v0.1.1324").performClick()
+        assertEquals(listOf("download", "install"), tapped)
+        TestShots.take("update-names-both-versions")
+    }
+
+    @Test
+    fun noAnswerAndAFailureBesideAReadyOneFitANarrowScreen() {
+        val older = downloadable("0.1.1324")
+        val tapped = narrowBanners(
+            UpdateInstall.Downloading(older, null, FetchReason.NEWEST_KNOWN),
+            UpdateInstall.Failed(downloadable("0.1.1352"), "network error", inHand = older),
+        )
+
+        val words = listOf(
+            "⏳ Downloading v0.1.1324…",
+            text(R.string.out_of_date_known_only),
+            "❌ v0.1.1352 did not download: network error.",
+            "✅ v0.1.1324 is still here, ready to install.",
+        )
+        words.forEach { assertFits(it) }
+        assertFits(text(R.string.out_of_date_retry)).performClick()
+        assertFits("📲 Install v0.1.1324").performClick()
+        assertEquals(listOf("download", "install"), tapped)
+        TestShots.take("update-no-answer-and-failed")
+    }
+
+    private fun downloadable(version: String) = Release(
+        AppVersion.parse(version)!!,
+        "v$version",
+        HttpUrl.of("https://example.org"),
+        null,
+        ReleaseApk(HttpUrl.of("https://example.org/v$version/totum.apk"), null),
+    )
+
+    private fun narrowBanners(vararg states: UpdateInstall): List<String> {
+        val tapped = CopyOnWriteArrayList<String>()
+        val status = UpdateStatus.OutOfDate(AppVersion.parse("0.1.1300")!!, downloadable("0.1.1352"))
+        val actions = BannerActions(
+            download = { tapped += "download" },
+            install = { tapped += "install" },
+            cancel = { tapped += "cancel" },
+            other = { tapped += "other" },
+            otherLabel = R.string.out_of_date_obtainium,
+        )
+        composeTestRule.setContent {
+            TotumTheme {
+                Column(Modifier.width(NARROW)) { states.forEach { OutOfDateBanner(status, it, actions) } }
+            }
+        }
+        return tapped
+    }
+
+    private fun assertFits(words: String): SemanticsNodeInteraction {
+        val node = composeTestRule.onNodeWithText(words).assertIsDisplayed()
+        val end = node.getUnclippedBoundsInRoot().right
+        assertTrue("\"$words\" ends at $end", end <= NARROW)
+        return node
     }
 
     private fun servingThisApp(file: File, asked: MutableList<String>) = OkHttpClient.Builder()
@@ -151,6 +231,7 @@ class OutOfDateBannerTest {
     private companion object {
         const val BANNER_MS = 10_000L
         const val DOWNLOAD_MS = 90_000L
+        val NARROW = 320.dp
         const val APK_TYPE = "application/vnd.android.package-archive"
     }
 }

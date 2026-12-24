@@ -130,7 +130,7 @@ private fun StatusIcon(icon: ImageVector, descriptionRes: Int) {
 @Composable
 internal fun PlayProgressSliver(playState: PlayState, modifier: Modifier = Modifier) {
     val fraction = (playState as? PlayState.InProgress)?.fraction ?: return
-    Spacer(Modifier.height(2.dp))
+    Spacer(Modifier.height(SLIVER_GAP))
     LinearProgressIndicator(
         progress = { fraction },
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -236,7 +236,11 @@ private const val PODCAST_TINT_ALPHA = 0.18f
 private const val PODCAST_TINT_ALPHA_ON_DARK = 0.30f
 
 private val STATUS_ICON_SIZE = 14.dp
+private val SLIVER_GAP = 2.dp
 private val SLIVER_HEIGHT = 3.dp
+
+/** The height a [PlayProgressSliver] takes, kept free under artwork whose title must line up with others'. */
+internal val PLAY_PROGRESS_ROOM = SLIVER_GAP + SLIVER_HEIGHT
 private const val PLAYED_TITLE_ALPHA = 0.65f
 private const val PLAYED_ROW_TINT_ALPHA = 0.08f
 

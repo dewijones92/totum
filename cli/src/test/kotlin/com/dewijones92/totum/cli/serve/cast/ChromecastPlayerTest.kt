@@ -332,13 +332,15 @@ class ChromecastPlayerTest {
         val closedPort = ServerSocket(0).use { it.localPort }
         val sourceUrl = "http://127.0.0.1:$closedPort/film.mp4"
         val ended = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
-        val p = player()
+        val streams = streams()
+        val p = player(streams)
         p.onEnded = { ended += it }
         p.play(
             request(url = sourceUrl, picture = true)
                 .copy(cast = CastItem("film", sourceUrl, durationMs = 4_000)),
         )
-        val manifest = control.loads.single().url.replace("http://pi:$port", "http://127.0.0.1:$port")
+        // The port the server really got: [port] was only free when it was picked, and may be taken by now.
+        val manifest = control.loads.single().url.replace("http://pi:$port", "http://127.0.0.1:${streams.start()}")
 
         val status = fetch(manifest).status
 
