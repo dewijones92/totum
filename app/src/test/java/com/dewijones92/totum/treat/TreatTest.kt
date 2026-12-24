@@ -80,6 +80,7 @@ class TreatTest {
         var stopAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(TargetState(Target("lg", "LG TV", TargetKind.TV)))
         val armed = mutableListOf<Pair<String, TargetSleepAsk>>()
         val stopped = mutableListOf<String>()
+        val inOrder = mutableListOf<String>()
         val notices = mutableListOf<String>()
         var playAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(
             TargetState(Target("lg", "LG TV", TargetKind.TV), playing = true, canSwitchOff = canSwitchOff),
@@ -101,6 +102,7 @@ class TreatTest {
             },
             play = { id, content, ask ->
                 played += id to content
+                inOrder += "play $id"
                 sentWith += ask
                 savedWhenSent += savedNow()
                 playAnswer
@@ -115,6 +117,7 @@ class TreatTest {
             },
             arm = { id, ask ->
                 armed += id to ask
+                inOrder += "timer $id"
                 armAnswer
             },
             stopNow = { id ->
@@ -718,8 +721,7 @@ class TreatTest {
         treat.start("a test", onTheDen)
         runCurrent()
 
-        assertEquals(listOf("lg", "den"), h.armed.map { it.first })
-        assertEquals("den", h.played.last().first)
+        assertEquals(listOf("play lg", "timer lg", "play den", "timer den"), h.inOrder)
         assertEquals("den", store.readRunning().targetId)
         assertTrue(h.stopped.isEmpty())
         assertEquals("Den TV", (treat.status.value as TreatStatus.On).tv)
