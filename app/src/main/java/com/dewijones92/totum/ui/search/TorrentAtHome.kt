@@ -69,6 +69,7 @@ internal fun torrentKept(
     return when {
         copies.isNotEmpty() -> KeptWhere.Here(copies.groupBy { it.place }.toSortedMap().values.map(::together))
         KeptWhere.OnItsWay in answers -> KeptWhere.OnItsWay
+        knowledge == PiKnowledge.Asking || KeptWhere.Asking in answers -> KeptWhere.Asking
         knowledge == PiKnowledge.NotHeard || KeptWhere.NotKnown in answers -> KeptWhere.NotKnown
         else -> KeptWhere.NotSaved
     }

@@ -93,7 +93,7 @@ fun inFlight(phone: DownloadState, pi: PiSays): List<ItemFact.Downloading> =
 
 private fun keptFacts(kept: KeptWhere): List<ItemFact> = when (kept) {
     is KeptWhere.Here -> kept.copies.map(ItemFact::Copy)
-    KeptWhere.OnItsWay -> emptyList()
+    KeptWhere.OnItsWay, KeptWhere.Asking -> emptyList()
     KeptWhere.NotSaved, KeptWhere.NeverSaved, KeptWhere.NotKnown -> listOf(ItemFact.NoCopy(kept))
 }
 

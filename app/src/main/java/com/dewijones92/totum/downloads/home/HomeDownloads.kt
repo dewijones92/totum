@@ -141,7 +141,9 @@ class HomeDownloads(
     val jobs: StateFlow<Map<MediaItemId, HomeJob>> = known.asStateFlow()
     private val read = MutableStateFlow<Map<MediaItemId, HomeJob>?>(null)
     val jobsRead: StateFlow<Map<MediaItemId, HomeJob>?> = read.asStateFlow()
-    private val knows = MutableStateFlow<PiKnowledge>(if (client == null) PiKnowledge.NoPi else PiKnowledge.NotHeard)
+    private val knows = MutableStateFlow<PiKnowledge>(if (client == null) PiKnowledge.NoPi else PiKnowledge.Asking)
+    private var savedListRead = false
+    private var askedInVain = false
     val knowledge: StateFlow<PiKnowledge> = knows.asStateFlow()
     private val shown = MutableStateFlow<List<HomeJob>>(emptyList())
     val rows: StateFlow<List<HomeJob>> = shown.asStateFlow()
@@ -639,6 +641,10 @@ class HomeDownloads(
         val saved = withContext(memory.io) { memory.lastHeard.load() }
         if (saved == null) {
             Diag.log(TAG, "dewidebug no saved list of home jobs, so nothing is shown until home answers")
+            viewLock.withLock {
+                savedListRead = true
+                stopWaitingForAnAnswer()
+            }
             return
         }
         viewLock.withLock {
@@ -649,12 +655,26 @@ class HomeDownloads(
             val heard = HomeHeard.LastHeard(saved.atEpochMs, fromDisk = true)
             heardNow.value = heard
             viewing.value = HomeView(HomeJobFolds.rows(saved.jobs), heard)
-            knows.value = PiKnowledge.Heard(saved.jobs.associateBy { MediaItemId(it.id) }, fromDisk = true)
+            knows.value = PiKnowledge.Heard(
+                saved.jobs.associateBy { MediaItemId(it.id) },
+                fromDisk = true,
+                stillAsking = !askedInVain,
+            )
             Diag.log(
                 TAG,
                 "dewidebug showing the list saved at ${saved.atEpochMs} (${saved.jobs.size} job(s)) as last heard, " +
                     "not live, until home answers",
             )
+        }
+    }
+
+    private fun stopWaitingForAnAnswer() {
+        val asked = knows.value
+        if (!askedInVain) return
+        if (asked is PiKnowledge.Heard) knows.value = asked.copy(stillAsking = false)
+        if (asked == PiKnowledge.Asking && savedListRead) {
+            knows.value = PiKnowledge.NotHeard
+            Diag.log(TAG, "home did not answer and no list is saved, so what is on the Pi is not known")
         }
     }
 
@@ -669,6 +689,8 @@ class HomeDownloads(
 
     private suspend fun notHeard(why: String, answer: HomeAnswer.No) {
         viewLock.withLock {
+            askedInVain = true
+            stopWaitingForAnAnswer()
             val before = heardNow.value
             if (before is HomeHeard.Live) {
                 val last = HomeHeard.LastHeard(before.atEpochMs, fromDisk = false)

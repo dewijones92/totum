@@ -68,7 +68,7 @@ internal data class KeptLine(val text: String, val place: CopyPlace? = null)
 
 internal fun KeptWhere.lines(resources: Resources): List<KeptLine> = when (this) {
     is KeptWhere.Here -> copies.map { KeptLine(it.rowText(), it.place) }
-    KeptWhere.OnItsWay -> emptyList()
+    KeptWhere.OnItsWay, KeptWhere.Asking -> emptyList()
     KeptWhere.NotSaved -> listOf(KeptLine(resources.getString(R.string.kept_not_saved)))
     KeptWhere.NeverSaved -> listOf(KeptLine(resources.getString(R.string.status_online_only)))
     KeptWhere.NotKnown -> listOf(KeptLine(resources.getString(R.string.kept_not_known)))
@@ -95,11 +95,16 @@ internal fun PinHolding.lines(resources: Resources): List<KeptLine> = when (this
     ).ifEmpty {
         listOf(KeptLine(resources.getString(if (songs) R.string.kept_no_songs_here else R.string.kept_none_here)))
     }
+    PinHolding.Streams -> listOf(KeptLine(resources.getString(R.string.kept_streams)))
     PinHolding.CannotTell -> listOf(KeptLine(resources.getString(R.string.kept_cannot_tell)))
 }
 
 private fun onPiLine(resources: Resources, count: Int): KeptLine? = count.takeIf { it > 0 }
     ?.let { KeptLine(resources.getString(R.string.kept_some_on_pi, it), CopyPlace.PI) }
+
+@Composable
+internal fun keptWhereOf(item: MediaItem, download: DownloadState): KeptWhere =
+    keptWhere(item.id, download, rememberCopyBytes(item.id, download), piSaysOf(item.id), item.opensExternally)
 
 /** Where [item] is kept, said the one way every surface says it. A copy on its way says so in its own line. */
 @Composable
@@ -110,9 +115,7 @@ internal fun KeptLines(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.labelSmall,
 ) {
-    val bytes = rememberCopyBytes(item.id, download)
-    val kept = keptWhere(item.id, download, bytes, piSaysOf(item.id), item.opensExternally)
-    KeptLines(kept, item.id.value, shownOn, modifier, style)
+    KeptLines(keptWhereOf(item, download), item.id.value, shownOn, modifier, style)
 }
 
 @Composable
@@ -169,22 +172,27 @@ internal fun NoteKept(shownOn: ShownOn, thing: String, answer: KeptAnswer) {
 }
 
 @Composable
-private fun KeptText(lines: List<KeptLine>, modifier: Modifier, style: TextStyle) {
+internal fun KeptText(
+    lines: List<KeptLine>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
     if (lines.isEmpty()) return
-    Column(modifier) {
-        lines.forEach { line ->
-            Text(
-                text = line.text,
-                style = style,
-                color = if (line.place == CopyPlace.PI) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.testTag(line.place.tag()),
-            )
-        }
-    }
+    Column(modifier) { lines.forEach { KeptText(it, style) } }
+}
+
+@Composable
+internal fun KeptText(line: KeptLine, style: TextStyle = MaterialTheme.typography.labelSmall) {
+    Text(
+        text = line.text,
+        style = style,
+        color = if (line.place == CopyPlace.PI) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = Modifier.testTag(line.place.tag()),
+    )
 }
 
 private fun CopyPlace?.tag(): String = when (this) {

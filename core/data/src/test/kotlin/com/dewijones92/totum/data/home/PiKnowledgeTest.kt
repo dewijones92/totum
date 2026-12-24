@@ -27,6 +27,7 @@ class PiKnowledgeTest {
     @Test
     fun `no Pi, a silent Pi and a Pi without the item are three different answers`() {
         assertEquals(PiSays.NoPi, PiKnowledge.NoPi.about(id))
+        assertEquals(PiSays.Asking, PiKnowledge.Asking.about(id))
         assertEquals(PiSays.NotHeard, PiKnowledge.NotHeard.about(id))
         assertEquals(PiSays.HasNothing, PiKnowledge.Heard(emptyMap(), fromDisk = false).about(id))
         assertEquals(PiSays.HasNothing, PiKnowledge.Heard(emptyMap(), fromDisk = true).about(id))
@@ -47,6 +48,17 @@ class PiKnowledgeTest {
         assertEquals(PiSays.OnItsWay, said(retrying))
         assertEquals(PiSays.NotHeard, said(job(HomeJobState.DOWNLOADING), fromDisk = true))
         assertEquals(PiSays.NotHeard, said(retrying, fromDisk = true))
+    }
+
+    @Test
+    fun `a remembered running job claims nothing while the Pi is being asked`() {
+        val asking = PiKnowledge.Heard(
+            mapOf(id to job(HomeJobState.DOWNLOADING), MediaItemId("v2") to job(HomeJobState.DONE)),
+            fromDisk = true,
+            stillAsking = true,
+        )
+        assertEquals(PiSays.Asking, asking.about(id))
+        assertEquals("a finished one is remembered", PiSays.HasIt(CopyForm.VIDEO, 720), asking.about(MediaItemId("v2")))
     }
 
     @Test

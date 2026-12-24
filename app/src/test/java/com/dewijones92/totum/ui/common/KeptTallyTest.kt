@@ -43,6 +43,7 @@ class KeptTallyTest {
         assertEquals(KeptAnswer.PI, KeptWhere.Here(listOf(pi)).answer())
         assertEquals(KeptAnswer.BOTH, KeptWhere.Here(listOf(phone, pi)).answer())
         assertEquals(KeptAnswer.NOT_KNOWN, KeptWhere.NotKnown.answer())
+        assertEquals(KeptAnswer.ASKING, KeptWhere.Asking.answer())
     }
 
     @Test
@@ -50,6 +51,7 @@ class KeptTallyTest {
         assertEquals(KeptAnswer.NONE_HERE, PinHolding.OnlyHere(phone = 0, pi = 0, songs = true).answer())
         assertEquals(KeptAnswer.SOME_HERE, PinHolding.OnlyHere(phone = 0, pi = 1, songs = true).answer())
         assertEquals(KeptAnswer.SOME_HERE, PinHolding.Whole(OfflineCount(3, 1, 0), unplayed = 2).answer())
+        assertEquals(KeptAnswer.STREAMS, PinHolding.Streams.answer())
         assertEquals(KeptAnswer.CANNOT_TELL, PinHolding.CannotTell.answer())
     }
 }

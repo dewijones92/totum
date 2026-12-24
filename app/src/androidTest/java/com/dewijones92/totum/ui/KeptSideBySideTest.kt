@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,12 +12,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +30,7 @@ import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -36,6 +40,7 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalPiKnowledge
+import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.PinChoiceRow
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.pinCardTag
@@ -188,7 +193,45 @@ class KeptSideBySideTest {
         TestShots.take("kept-up-next-and-playlist")
     }
 
+    @Test
+    fun aFeedOfUnsavedVideosIsNoTallerForSayingSo() {
+        val feed = List(FEED_ROWS) { video("feed%07d".format(it), FEED_TITLES[it % FEED_TITLES.size]) }
+        pi.value = PiKnowledge.Asking
+        shown(zoom = 1f) {
+            LazyColumn(Modifier.testTag(FEED_TAG)) {
+                items(feed, key = { it.item.id.value }) { row ->
+                    MediaItemRow(
+                        item = row.item,
+                        subtitleLines = listOf("👤 The Tool Shed", "👁️ 12K views", "📅 3 days ago"),
+                        pillar = MediaKind.VIDEO,
+                        onPlay = {},
+                    )
+                }
+            }
+        }
+        fun heights() = compose.onNodeWithTag(FEED_TAG).onChildren().fetchSemanticsNodes().map { it.size.height }
+        fun said() = compose.onAllNodesWithText(words(R.string.kept_not_saved), useUnmergedTree = true)
+
+        said().assertCountEquals(0)
+        val before = heights()
+        TestShots.take("kept-feed-before")
+
+        compose.runOnIdle { pi.value = PiKnowledge.Heard(emptyMap(), fromDisk = false) }
+        compose.waitForIdle()
+
+        assertTrue("every row in view says it", said().fetchSemanticsNodes().size >= before.size)
+        assertEquals("the same rows, each as tall as before", before, heights())
+        TestShots.take("kept-feed-now")
+    }
+
     private companion object {
+        const val FEED_TAG = "kept-feed"
+        const val FEED_ROWS = 20
+        val FEED_TITLES = listOf(
+            "How a canal lock works",
+            "Restoring a hand plane from a box of rust, start to finish",
+            "Knots",
+        )
         const val WAIT_MS = 10_000L
         const val CARDS_FIT = 0.7f
         const val LARGE_CARDS_FIT = 0.5f

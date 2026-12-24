@@ -85,6 +85,17 @@ class KeptWhereTest {
     }
 
     @Test
+    fun `while the Pi is being asked nothing is claimed, but what is known is still said`() {
+        val sound = DownloadState.Downloaded("/a.m4a", audioOnly = true)
+        assertEquals(KeptWhere.Asking, keptWhere(video, nothing, null, PiSays.Asking))
+        assertEquals(
+            here(KeptCopy(CopyPlace.PHONE, CopyForm.SOUND)),
+            keptWhere(video, sound, null, PiSays.Asking),
+        )
+        assertEquals(KeptWhere.NeverSaved, keptWhere(video, nothing, null, PiSays.Asking, opensElsewhere = true))
+    }
+
+    @Test
     fun `the Pi files a phone file under its own id and everything else under the item's`() {
         assertEquals(video, video.idOnThePi)
         assertEquals(HomeFileIds.id(PhoneMediaKind.VIDEO, "/sdcard/a.mp4"), phoneVideo.idOnThePi)

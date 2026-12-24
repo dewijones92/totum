@@ -141,6 +141,7 @@ class TorrentAtHomeTest {
         assertEquals(KeptWhere.NotSaved, kept(heard()))
         assertEquals(KeptWhere.OnItsWay, kept(heard(job("torrent:2db6:1", HomeJobState.DOWNLOADING))))
         assertEquals(KeptWhere.NotKnown, kept(PiKnowledge.NotHeard))
+        assertEquals(KeptWhere.Asking, kept(PiKnowledge.Asking))
         assertNull("which torrent it is was not said", torrentKept(null, heard(), emptySet(), emptyMap()))
     }
 }

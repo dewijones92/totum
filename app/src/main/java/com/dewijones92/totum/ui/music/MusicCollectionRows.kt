@@ -87,7 +87,7 @@ fun PlaylistRow(
     modifier: Modifier = Modifier,
     cover: (@Composable () -> Unit)? = null,
     browseId: String? = null,
-    holding: PinHolding? = null,
+    countedAs: Pin? = null,
 ) {
     CollectionRow(
         title = title,
@@ -97,7 +97,7 @@ fun PlaylistRow(
         onOpen = onOpen,
         modifier = modifier,
         cover = cover,
-        holding = holding,
+        countedAs = countedAs,
         pin = browseId?.let { Pin.Playlist(it, title, artworkUrl?.value, music = true) },
     )
 }
@@ -132,6 +132,7 @@ internal fun CollectionRow(
     trailing: (@Composable () -> Unit)? = null,
     cover: (@Composable () -> Unit)? = null,
     pin: Pin? = null,
+    countedAs: Pin? = pin,
     holding: PinHolding? = null,
 ) {
     val pins = LocalPins.current
@@ -177,8 +178,8 @@ internal fun CollectionRow(
             val style = MaterialTheme.typography.bodySmall
             if (holding != null) {
                 HoldingLines(holding, pin?.key ?: title, ShownOn.COLLECTION, style = style)
-            } else if (pin != null) {
-                HoldingLines(pin, ShownOn.COLLECTION, style = style)
+            } else if (countedAs != null) {
+                HoldingLines(countedAs, ShownOn.COLLECTION, style = style)
             }
         }
         trailing?.invoke()

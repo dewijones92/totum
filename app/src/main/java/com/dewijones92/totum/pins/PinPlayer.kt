@@ -13,7 +13,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.offersListenAndWatch
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.innertube.music.MusicListing
@@ -32,6 +31,7 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.shuffle.ShuffleOutcome
 import com.dewijones92.totum.shuffle.ShuffleTarget
+import com.dewijones92.totum.stars.accountPlaylistSource
 import com.dewijones92.totum.ui.common.toMediaItem
 import kotlinx.coroutines.flow.first
 
@@ -230,7 +230,7 @@ internal suspend fun playlistRun(playlists: YouTubePlaylists, pin: Pin.Playlist)
         is PlaylistVideosResult.Success -> PinRun.Tracks(
             listed.page.items
                 .map { video ->
-                    video.toMediaItem(SourceId("ytplaylist:${pin.browseId}"))
+                    video.toMediaItem(accountPlaylistSource(pin.browseId))
                         .let { if (pin.music) it.copy(contentKind = MediaContentKind.MUSIC) else it }
                 }
                 .mapNotNull { it.toPlayableOrNull() },

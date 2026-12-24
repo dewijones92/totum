@@ -26,9 +26,11 @@ enum class KeptAnswer(val words: String) {
     COMING("on its way"),
     NOT_SAVED("not saved"),
     NEVER_SAVED("online only"),
+    ASKING("asking"),
     NOT_KNOWN("not known"),
     SOME_HERE("some here"),
     NONE_HERE("none here"),
+    STREAMS("streams"),
     CANNOT_TELL("can't tell"),
 }
 
@@ -41,12 +43,14 @@ internal fun KeptWhere.answer(): KeptAnswer = when (this) {
     KeptWhere.OnItsWay -> KeptAnswer.COMING
     KeptWhere.NotSaved -> KeptAnswer.NOT_SAVED
     KeptWhere.NeverSaved -> KeptAnswer.NEVER_SAVED
+    KeptWhere.Asking -> KeptAnswer.ASKING
     KeptWhere.NotKnown -> KeptAnswer.NOT_KNOWN
 }
 
 internal fun PinHolding.answer(): KeptAnswer = when (this) {
     is PinHolding.Whole -> someOrNone(offline.downloaded + onPi)
     is PinHolding.OnlyHere -> someOrNone(phone + pi)
+    PinHolding.Streams -> KeptAnswer.STREAMS
     PinHolding.CannotTell -> KeptAnswer.CANNOT_TELL
 }
 

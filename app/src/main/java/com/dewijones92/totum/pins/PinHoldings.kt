@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.asMember
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.offlineCountOf
 import com.dewijones92.totum.domain.offlineStanding
+import com.dewijones92.totum.stars.accountPlaylistSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,13 +40,17 @@ sealed interface PinHolding {
     /** Only the copies kept are known, not how many things there are: an album, an artist. */
     data class OnlyHere(val phone: Int, val pi: Int, val songs: Boolean) : PinHolding
 
-    /** What is in it is not known here: an account's playlist, a radio. */
+    /** Put together fresh each time, so there is nothing to keep: a radio, Discover. */
+    data object Streams : PinHolding
+
+    /** What is in it is not known here, and nothing saved is known to be from it: an account's playlist. */
     data object CannotTell : PinHolding
 }
 
 /**
  * Says how much of any collection is kept, from what is stored already. It never makes a network
- * call: what is in an account playlist is not kept on the phone, so for that it says it cannot tell.
+ * call. What is in an account playlist is not stored, so it counts what was saved from it, and when that is
+ * nothing it says it cannot tell.
  *
  * The counting is done off the main thread, and only when an answer could change: a download getting
  * further or a position being saved moves neither count.
@@ -80,6 +85,7 @@ class PinHoldings(
         .shared()
 
     private val cannotTell = flowOf(PinHolding.CannotTell)
+    private val streams = flowOf(PinHolding.Streams)
 
     fun of(pin: Pin): Flow<PinHolding> = when (pin) {
         is Pin.Show -> show(pin)
@@ -88,7 +94,15 @@ class PinHoldings(
         is Pin.ArtistSongs -> counted(songs = true) { it.isBy(pin.artistId, pin.artist) }
         is Pin.ShuffleAllOf ->
             if (pin.sources.isEmpty()) cannotTell else counted(songs = false) { held -> pin.sources.any(held::isFrom) }
-        is Pin.Item, is Pin.Playlist, is Pin.Radio, is Pin.Discover -> cannotTell
+        is Pin.Playlist -> savedFrom(pin)
+        is Pin.Radio, is Pin.Discover -> streams
+        is Pin.Item -> cannotTell
+    }
+
+    private fun savedFrom(playlist: Pin.Playlist): Flow<PinHolding> {
+        val source = accountPlaylistSource(playlist.browseId).value
+        return counted(songs = playlist.music) { it.sourceId == source }
+            .map { if (it.phone + it.pi > 0) it else PinHolding.CannotTell }
     }
 
     private fun show(pin: Pin.Show): Flow<PinHolding> =
@@ -99,7 +113,7 @@ class PinHoldings(
                 ?: PinHolding.OnlyHere(phone.count(from), pi.count(from), songs = false)
         }.distinctUntilChanged().flowOn(work)
 
-    private fun counted(songs: Boolean, isIn: (HeldThing) -> Boolean): Flow<PinHolding> =
+    private fun counted(songs: Boolean, isIn: (HeldThing) -> Boolean): Flow<PinHolding.OnlyHere> =
         combine(onPhone, onPi) { phone, pi -> PinHolding.OnlyHere(phone.count(isIn), pi.count(isIn), songs) }
             .distinctUntilChanged()
             .flowOn(work)

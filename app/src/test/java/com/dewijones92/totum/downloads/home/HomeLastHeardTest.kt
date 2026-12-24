@@ -9,6 +9,7 @@ import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.InMemoryLastHeard
 import com.dewijones92.totum.data.home.LastHeardJobs
 import com.dewijones92.totum.data.home.PhoneDecoder
+import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.domain.CopyForm
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -105,6 +106,7 @@ class HomeLastHeardTest {
         val home = home(backgroundScope)
 
         home.showLastHeard()
+        assertEquals("still being asked", PiSays.Asking, home.knowledge.value.about(video))
         home.refresh("launch")
 
         assertEquals(HomeHeard.LastHeard(1_000, fromDisk = true), home.heard.value)
@@ -138,10 +140,42 @@ class HomeLastHeardTest {
         val home = home(backgroundScope)
 
         home.showLastHeard()
+        assertEquals("no claim before the first answer", PiKnowledge.Asking, home.knowledge.value)
         home.refresh("launch")
 
         assertEquals(HomeHeard.Never, home.heard.value)
         assertTrue(home.view.value.jobs.isEmpty())
+        assertEquals(PiKnowledge.NotHeard, home.knowledge.value)
+    }
+
+    @Test
+    fun `a Pi that fails before the saved list is read waits for that list`() = runTest {
+        api.away = true
+        val empty = home(backgroundScope)
+        empty.refresh("launch")
+        assertEquals(PiKnowledge.Asking, empty.knowledge.value)
+        empty.showLastHeard()
+        assertEquals(PiKnowledge.NotHeard, empty.knowledge.value)
+
+        store.save(LastHeardJobs(1_000, listOf(job(HomeJobState.DOWNLOADING))))
+        val saved = home(backgroundScope)
+        saved.refresh("launch")
+        saved.showLastHeard()
+        assertEquals(PiSays.NotHeard, saved.knowledge.value.about(video))
+    }
+
+    @Test
+    fun `with no home server there is no Pi to be unsure about`() = runTest {
+        val home = HomeDownloads(
+            null,
+            PhoneSide({ tokens }, { emptyList() }, { false }),
+            FakeDownloadManager(),
+            Operations(),
+            NoHomeNotices,
+            backgroundScope,
+        )
+
+        assertEquals(PiKnowledge.NoPi, home.knowledge.value)
     }
 
     @Test

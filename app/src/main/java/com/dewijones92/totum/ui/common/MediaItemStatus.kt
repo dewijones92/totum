@@ -2,7 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,7 @@ import com.dewijones92.totum.ui.player.homeTransferShown
  * consistently in every list — feeds, search, queue, history, playlists, Library.
  *
  * Quiet for the default case, except for one fact: every item says where it is kept, and an item
- * that is not saved says that too (ADR 278).
+ * that is not saved says that too, beside the icons so that its row is no taller (ADR 278).
  */
 @Composable
 internal fun MediaItemStatus(
@@ -54,9 +55,12 @@ internal fun MediaItemStatus(
     kindInWords: Boolean = false,
 ) {
     val shown = shownAs(item, pillar).takeUnless { kindInWords }
+    val kept = keptWhereOf(item, downloadState)
+    NoteKept(shownOn, item.id.value, kept.answer())
+    val (copies, noCopy) = kept.lines(LocalResources.current).partition { it.place != null }
     Column(modifier) {
-        StatusSignals(shown, playState, downloadState, homeJobOf(item.id), piSaysOf(item.id))
-        KeptLines(item, downloadState, shownOn)
+        StatusSignals(shown, playState, downloadState, homeJobOf(item.id), piSaysOf(item.id), noCopy)
+        KeptText(copies)
     }
 }
 
@@ -67,9 +71,10 @@ private fun StatusSignals(
     downloadState: DownloadState,
     home: HomeJob?,
     pi: PiSays,
+    noCopy: List<KeptLine>,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         shown?.let { StatusIcon(icon = it.icon, descriptionRes = it.label) }
@@ -100,6 +105,7 @@ private fun StatusSignals(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+        noCopy.forEach { KeptText(it) }
         if (playState.isPlayed) {
             StatusIcon(Icons.Filled.Check, R.string.status_played)
         }

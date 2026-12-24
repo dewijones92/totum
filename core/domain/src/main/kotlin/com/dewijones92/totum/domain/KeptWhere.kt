@@ -15,6 +15,9 @@ public data class KeptCopy(
 public sealed interface PiSays {
     public data object NoPi : PiSays
 
+    /** The first answer of this run is on its way, and nothing is remembered from before. */
+    public data object Asking : PiSays
+
     public data object NotHeard : PiSays
 
     public data object HasNothing : PiSays
@@ -38,6 +41,9 @@ public sealed interface KeptWhere {
 
     public data object NeverSaved : KeptWhere
 
+    /** The Pi is being asked. A moment's silence, never a claim. */
+    public data object Asking : KeptWhere
+
     public data object NotKnown : KeptWhere
 }
 
@@ -53,6 +59,7 @@ public fun keptWhere(
         copies.isNotEmpty() -> KeptWhere.Here(copies)
         phone is DownloadState.Downloading || pi == PiSays.OnItsWay -> KeptWhere.OnItsWay
         opensElsewhere -> KeptWhere.NeverSaved
+        pi == PiSays.Asking -> KeptWhere.Asking
         pi == PiSays.NotHeard -> KeptWhere.NotKnown
         phone is DownloadState.Failed && phone.isPermanent -> KeptWhere.NeverSaved
         else -> KeptWhere.NotSaved

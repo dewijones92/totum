@@ -15,6 +15,7 @@ import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
+import com.dewijones92.totum.stars.accountPlaylistSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -198,6 +199,23 @@ class PinHoldingsTest {
         assertEquals(PinHolding.OnlyHere(phone = 0, pi = 0, songs = true), told(album).last())
     }
 
+    @Test
+    fun `an account playlist counts what was saved from it, and never says none`() = runTest {
+        val playlist = Pin.Playlist("VLPLone", "Songs for a walk", null, music = true)
+        val said = told(playlist)
+        assertEquals(listOf<PinHolding>(PinHolding.CannotTell), said)
+
+        fun from(id: String, browseId: String) = song(id, null).let {
+            val item = it.item.copy(sourceId = accountPlaylistSource(browseId))
+            it.copy(playable = item.asPlayable())
+        }
+        downloaded.value = listOf(from("a", "VLPLone"), from("b", "VLPLone"), from("c", "VLPLtwo"))
+        onThePi(from("a", "VLPLone"))
+        testScheduler.runCurrent()
+
+        assertEquals(PinHolding.OnlyHere(phone = 2, pi = 1, songs = true), said.last())
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     @Test
     fun `every kind of pin has an answer, and one that cannot be known says so`() = runTest {
@@ -205,8 +223,9 @@ class PinHoldingsTest {
         assertEquals("a new kind of pin needs a sample here", kinds, EveryPin.byKind.keys)
 
         EveryPin.byKind.forEach { (kind, pin) -> assertEquals(kind, 1, told(pin).size) }
-        listOf("playlist", "radio", "discover").forEach { kind ->
-            assertEquals(kind, listOf(PinHolding.CannotTell), told(EveryPin.byKind.getValue(kind)))
+        assertEquals(listOf(PinHolding.CannotTell), told(EveryPin.byKind.getValue("playlist")))
+        listOf("radio", "discover").forEach { kind ->
+            assertEquals(kind, listOf(PinHolding.Streams), told(EveryPin.byKind.getValue(kind)))
         }
     }
 

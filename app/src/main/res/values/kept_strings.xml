@@ -2,6 +2,7 @@
 <resources>
     <string name="kept_not_saved">🌐 Not saved</string>
     <string name="kept_not_known">❔ Not on the phone, maybe on the Pi</string>
+    <string name="kept_streams">🌐 Streaming</string>
     <string name="kept_cannot_tell">❔ Can\'t tell what\'s saved</string>
     <string name="kept_no_songs_here">🌐 No songs on this phone</string>
     <string name="kept_none_here">🌐 None on this phone</string>
