@@ -2,13 +2,20 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.domain.CopyForm
+import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.KeptCopy
+import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.formatBytes
+import com.dewijones92.totum.domain.keptWhere
+import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.playback.PlaybackState
@@ -27,51 +34,39 @@ sealed interface ItemFact {
     data class Chapters(val count: Int) : ItemFact
     data class Subtitles(val languages: List<String>) : ItemFact
     data class Skips(val count: Int) : ItemFact
-    data class Copy(val place: CopyPlace, val audioOnly: Boolean, val height: Int?, val bytes: Long?) : ItemFact
+    data class Copy(val copy: KeptCopy) : ItemFact
+    data class NoCopy(val kept: KeptWhere) : ItemFact
     data class Downloading(val transfer: Transfer) : ItemFact
     data class Source(val host: String) : ItemFact
     data class Device(val mark: DeviceMark) : ItemFact
 }
 
-enum class CopyPlace { PHONE, PI }
-
-fun itemCopies(phone: DownloadState, phoneBytes: Long?, home: HomeJob?): List<ItemFact.Copy> = buildList {
-    (phone as? DownloadState.Downloaded)?.let {
-        add(ItemFact.Copy(CopyPlace.PHONE, it.audioOnly, it.height.takeUnless { _ -> it.audioOnly }, phoneBytes))
-    }
-    home?.takeIf { it.state == HomeJobState.DONE }?.let {
-        add(
-            ItemFact.Copy(
-                CopyPlace.PI,
-                it.audioOnly,
-                it.height.takeUnless { _ -> it.audioOnly },
-                it.bytes.takeIf { bytes -> bytes > 0 },
-            ),
-        )
-    }
-}
-
-fun ItemFact.Copy.what(): String = listOfNotNull(
-    if (audioOnly) COPY_SOUND else COPY_VIDEO,
+fun KeptCopy.what(): String = listOfNotNull(
+    form.words(),
     height?.let { "${it}p" },
     bytes?.let(::formatBytes),
 ).joinToString(SEPARATOR)
 
-fun ItemFact.Copy.placeLabel(): String = when (place) {
+private fun CopyForm.words(): String = when (this) {
+    CopyForm.SOUND -> "Sound"
+    CopyForm.VIDEO -> "Video"
+    CopyForm.PICTURE -> "Photo"
+    CopyForm.FILES -> "Files"
+}
+
+fun CopyPlace.label(): String = when (this) {
     CopyPlace.PHONE -> "📱 On the phone"
     CopyPlace.PI -> "🏠 On the Pi"
 }
 
-fun ItemFact.Copy.rowText(): String = when (place) {
+fun KeptCopy.rowText(): String = when (place) {
     CopyPlace.PHONE -> "📱 ${what()}"
-    CopyPlace.PI -> "🏠 On the Pi$SEPARATOR${what()}"
+    CopyPlace.PI -> "${place.label()}$SEPARATOR${what()}"
 }
 
 fun homeTransferShown(home: HomeJob?, phone: DownloadState): Boolean =
     home != null && home.state != HomeJobState.DONE && phone !is DownloadState.Downloading
 
-private const val COPY_SOUND = "Sound"
-private const val COPY_VIDEO = "Video"
 private const val SEPARATOR = " · "
 
 fun itemFacts(
@@ -80,16 +75,27 @@ fun itemFacts(
     offline: DownloadState,
     bytes: Long?,
     pagePublished: java.time.Instant? = null,
-    home: HomeJob? = null,
+    pi: PiSays = PiSays.NoPi,
     device: DeviceMark? = null,
 ): List<ItemFact> = listOfNotNull(device?.let(ItemFact::Device)) + whenAndHowLong(item, state, pagePublished) +
     whoAndWhat(item, state) +
-    whatPlaybackKnows(item, state, inFlight(offline, home) + itemCopies(offline, bytes, home))
+    whatPlaybackKnows(
+        item,
+        state,
+        inFlight(offline, pi) +
+            keptFacts(keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)),
+    )
 
-fun inFlight(phone: DownloadState, home: HomeJob?): List<ItemFact.Downloading> =
+fun inFlight(phone: DownloadState, pi: PiSays): List<ItemFact.Downloading> =
     (phone as? DownloadState.Downloading)?.let {
-        listOf(ItemFact.Downloading(it.transfer(fromPi = home?.state == HomeJobState.DONE)))
+        listOf(ItemFact.Downloading(it.transfer(fromPi = pi is PiSays.HasIt)))
     }.orEmpty()
+
+private fun keptFacts(kept: KeptWhere): List<ItemFact> = when (kept) {
+    is KeptWhere.Here -> kept.copies.map(ItemFact::Copy)
+    KeptWhere.OnItsWay -> emptyList()
+    KeptWhere.NotSaved, KeptWhere.NeverSaved, KeptWhere.NotKnown -> listOf(ItemFact.NoCopy(kept))
+}
 
 private fun whenAndHowLong(
     item: MediaItem?,

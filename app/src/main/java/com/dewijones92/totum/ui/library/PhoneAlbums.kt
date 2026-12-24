@@ -22,6 +22,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.AlbumRef
 import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaContentKind
+import com.dewijones92.totum.pins.PinHolding
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.music.CollectionRow
 import com.dewijones92.totum.ui.music.MusicSectionTitle
@@ -60,13 +61,12 @@ internal fun LazyListScope.phoneAlbumsSection(phone: PhoneAlbums) {
         CollectionRow(
             title = album.album.title,
             lines = listOfNotNull(
-                "${FactEmoji.SONG} " +
-                    pluralStringResource(R.plurals.library_album_songs, album.songs.size, album.songs.size),
                 album.songs.first().item.author?.let { "${FactEmoji.ARTIST} $it" },
             ),
             artworkUrl = album.songs.first().item.thumbnailUrl,
             shape = RoundedCornerShape(8.dp),
             onOpen = { phone.onPlay(album) },
+            holding = PinHolding.OnlyHere(album.songs.size, pi = 0, songs = true),
             trailing = {
                 IconButton(onClick = { confirming = true }) {
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_album_remove))

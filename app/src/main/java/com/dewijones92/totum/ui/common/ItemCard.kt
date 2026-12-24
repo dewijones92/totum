@@ -7,15 +7,25 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.isJellyfinFilm
 
 /**
  * What a row says under an item's title, for a card or a picker with no room for the whole row: who made
- * it, whether it is on the phone or the Pi and in what form, whether it is played, and where it plays.
+ * it, where it is kept and in what form, whether it is played, and where it plays.
  * Every line is the row's own, so a card can never say it in other words.
  */
 @Composable
-internal fun ItemCardFacts(item: MediaItem, pillar: MediaKind, playState: PlayState = playStateOf(item.id)) {
-    makerFact(item, pillar)?.let { FactLines(listOf(it), followMark = null) }
-    MediaItemStatus(shownAs(item, pillar), playState, downloadStateOf(item.id), StatusRowSpacing, homeJobOf(item.id))
+internal fun ItemCardFacts(
+    item: MediaItem,
+    pillar: MediaKind,
+    shownOn: ShownOn,
+    playState: PlayState = playStateOf(item.id),
+    kindInWords: Boolean = false,
+) {
+    (makerFact(item, pillar) ?: filmYearFact(item))?.let { FactLines(listOf(it), followMark = null) }
+    MediaItemStatus(item, pillar, playState, downloadStateOf(item.id), shownOn, StatusRowSpacing, kindInWords)
     DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
 }
+
+private fun filmYearFact(item: MediaItem): String? =
+    item.publishedText?.takeIf { item.isJellyfinFilm && it.isNotBlank() }?.let { "${FactEmoji.PUBLISHED} $it" }

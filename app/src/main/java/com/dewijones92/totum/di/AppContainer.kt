@@ -430,6 +430,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
@@ -1958,7 +1959,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         deviceMarks = deviceMarks.marks.value,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
                         gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
-                        stateBuilds.diagnostics() + pictures.diagnostics()
+                        stateBuilds.diagnostics() + pictures.diagnostics() + KeptTally.shared.diagnostics()
                 },
             ),
         )

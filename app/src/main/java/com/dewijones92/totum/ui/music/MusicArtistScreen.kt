@@ -41,11 +41,13 @@ import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MusicPage
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.rowFacts
 
 @Composable
@@ -214,6 +216,7 @@ private fun ArtistHeader(artist: MusicArtist) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(artist.name, style = MaterialTheme.typography.titleLarge)
+            HoldingLines(artist.asPin(), ShownOn.ITEM_PAGE, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

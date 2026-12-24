@@ -27,11 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.home.HomeJob
-import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PiSays
 import com.dewijones92.totum.domain.PlayState
-import com.dewijones92.totum.domain.isPermanent
 import com.dewijones92.totum.domain.transfer
 import com.dewijones92.totum.ui.player.homeTransferShown
 
@@ -40,33 +40,39 @@ import com.dewijones92.totum.ui.player.homeTransferShown
  * offline, and whether it's been played. One component, so the three signals read
  * consistently in every list — feeds, search, queue, history, playlists, Library.
  *
- * Deliberately quiet for the default case: an unplayed, streaming item shows only its
- * pillar glyph. State that shouts on every row stops carrying information.
+ * Quiet for the default case, except for one fact: every item says where it is kept, and an item
+ * that is not saved says that too (ADR 278).
  */
 @Composable
 internal fun MediaItemStatus(
-    shown: Shown,
+    item: MediaItem,
+    pillar: MediaKind,
     playState: PlayState,
     downloadState: DownloadState,
+    shownOn: ShownOn,
     modifier: Modifier = Modifier,
-    home: HomeJob? = null,
+    kindInWords: Boolean = false,
 ) {
+    val shown = shownAs(item, pillar).takeUnless { kindInWords }
     Column(modifier) {
-        StatusSignals(shown, playState, downloadState, home)
-        CopyLines(downloadState, home)
+        StatusSignals(shown, playState, downloadState, homeJobOf(item.id), piSaysOf(item.id))
+        KeptLines(item, downloadState, shownOn)
     }
 }
 
 @Composable
-private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: DownloadState, home: HomeJob?) {
+private fun StatusSignals(
+    shown: Shown?,
+    playState: PlayState,
+    downloadState: DownloadState,
+    home: HomeJob?,
+    pi: PiSays,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        StatusIcon(
-            icon = shown.icon,
-            descriptionRes = shown.label,
-        )
+        shown?.let { StatusIcon(icon = it.icon, descriptionRes = it.label) }
         // Distinct from the trailing download button, which is the *action*: this says
         // "you have this offline" without also meaning "tap to delete it". A down-arrow
         // rather than another check, so it can't be read as the played tick.
@@ -89,20 +95,9 @@ private fun StatusSignals(shown: Shown, playState: PlayState, downloadState: Dow
         HomeStatus(home, downloadState)
         if (downloadState is DownloadState.Downloading) {
             Text(
-                text = transferText(downloadState.transfer(fromPi = home?.state == HomeJobState.DONE)),
+                text = transferText(downloadState.transfer(fromPi = pi is PiSays.HasIt)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        // In WORDS, not a glyph. A permanently-failed download is the one state a person has to
-        // understand rather than glance at — it is why the queue summary says "4 can't be
-        // downloaded", and the row has to say WHICH four. Retryable failures deliberately show
-        // nothing: the app is still trying, so there is nothing to tell anyone yet.
-        if (downloadState is DownloadState.Failed && downloadState.isPermanent) {
-            Text(
-                text = stringResource(R.string.status_online_only),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (playState.isPlayed) {

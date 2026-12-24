@@ -112,6 +112,13 @@ internal fun DetailsSection(item: MediaItem) {
                     else -> Text(shown, style = style, modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
+            KeptLines(
+                item,
+                downloadStateOf(item.id),
+                ShownOn.ITEM_MENU,
+                Modifier.padding(vertical = 4.dp),
+                MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

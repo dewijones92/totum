@@ -143,7 +143,7 @@ class PinCardsTest {
     }
 
     @Test
-    fun aPinnedShowSaysHowMuchIsHereAndUnplayedAndAPlaylistSaysNothingItDoesNotKnow() {
+    fun aPinnedShowSaysHowMuchIsHereAndUnplayedAndAPlaylistSaysItCannotTell() {
         val playlist = Pin.Playlist("PLx", "Songs for a walk", null, music = true)
         val show = Pin.Show(FEED, FEED, MAKER, null)
         container.pinStore.pin(playlist)
@@ -152,7 +152,7 @@ class PinCardsTest {
 
         compose.waitForNode(hasText("📱 0 of 3 on this phone"), WAIT_MS)
         compose.onNodeWithTag(pinCardTag(show.key)).assert(hasText("🆕 3 unplayed"))
-        compose.onNodeWithTag(pinCardTag(playlist.key)).assert(!hasText("on this phone", substring = true))
+        compose.onNodeWithTag(pinCardTag(playlist.key)).assert(hasText(context.getString(R.string.kept_cannot_tell)))
         TestShots.take("pin-cards-show-and-playlist")
     }
 

@@ -29,6 +29,7 @@ import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.music.MusicFavourites
+import com.dewijones92.totum.pins.PinHolding
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
@@ -175,6 +176,7 @@ private fun LazyListScope.favouritesSection(
             },
             modifier = Modifier.testTag(LIKED_SONGS_TAG),
             cover = { HeartCover() },
+            holding = PinHolding.CannotTell,
         )
     }
     albumSection("albums", R.string.music_saved_albums, shelf.albums, expanded, open.album, title = false)

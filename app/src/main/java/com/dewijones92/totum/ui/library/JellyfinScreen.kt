@@ -41,6 +41,8 @@ import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.NameSort
 import com.dewijones92.totum.ui.common.NamedListTools
 import com.dewijones92.totum.ui.common.NamedListToolsActions
+import com.dewijones92.totum.ui.common.OnThePiLine
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.namedListToolsField
 import com.dewijones92.totum.ui.common.rememberNamedListTools
@@ -210,6 +212,7 @@ private fun Folder(item: JellyfinItem, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text("${item.kind.emoji} ${item.name}", style = MaterialTheme.typography.titleMedium)
         if (item.facts.isNotEmpty()) Text(item.facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        OnThePiLine("folder:${item.id}", ShownOn.COLLECTION, style = MaterialTheme.typography.bodySmall)
     }
 }
 

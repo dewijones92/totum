@@ -33,10 +33,13 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.innertube.music.MusicAlbumRef
 import com.dewijones92.totum.innertube.music.MusicReleaseKind
 import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.pins.PinHolding
 import com.dewijones92.totum.ui.common.FactEmoji
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.LocalPins
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.PinMenu
+import com.dewijones92.totum.ui.common.ShownOn
 
 @Composable
 fun AlbumRow(album: MusicAlbumRef, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -84,6 +87,7 @@ fun PlaylistRow(
     modifier: Modifier = Modifier,
     cover: (@Composable () -> Unit)? = null,
     browseId: String? = null,
+    holding: PinHolding? = null,
 ) {
     CollectionRow(
         title = title,
@@ -93,6 +97,7 @@ fun PlaylistRow(
         onOpen = onOpen,
         modifier = modifier,
         cover = cover,
+        holding = holding,
         pin = browseId?.let { Pin.Playlist(it, title, artworkUrl?.value, music = true) },
     )
 }
@@ -127,6 +132,7 @@ internal fun CollectionRow(
     trailing: (@Composable () -> Unit)? = null,
     cover: (@Composable () -> Unit)? = null,
     pin: Pin? = null,
+    holding: PinHolding? = null,
 ) {
     val pins = LocalPins.current
     var menu by remember { mutableStateOf(false) }
@@ -167,6 +173,12 @@ internal fun CollectionRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            val style = MaterialTheme.typography.bodySmall
+            if (holding != null) {
+                HoldingLines(holding, pin?.key ?: title, ShownOn.COLLECTION, style = style)
+            } else if (pin != null) {
+                HoldingLines(pin, ShownOn.COLLECTION, style = style)
             }
         }
         trailing?.invoke()

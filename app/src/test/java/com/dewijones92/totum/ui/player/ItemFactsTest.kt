@@ -2,8 +2,12 @@ package com.dewijones92.totum.ui.player
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.AlbumRef
+import com.dewijones92.totum.domain.CopyForm
+import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.DownloadPhase
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.KeptCopy
+import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -60,7 +64,7 @@ class ItemFactsTest {
                 ItemFact.By("Channel 4 Comedy"),
                 ItemFact.Publisher("Channel 4"),
                 ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true),
-                ItemFact.Copy(CopyPlace.PHONE, audioOnly = true, height = null, bytes = 48_000_000),
+                ItemFact.Copy(KeptCopy(CopyPlace.PHONE, CopyForm.SOUND, height = null, bytes = 48_000_000)),
                 ItemFact.Source("www.youtube.com"),
             ),
             facts,
@@ -80,8 +84,10 @@ class ItemFactsTest {
         val whileRunning = itemFacts(listed, state, running, null)
         val whilePaused = itemFacts(listed, state, paused, null)
 
-        assertEquals("a running download adds one fact", idle.size + 1, whileRunning.size)
-        assertEquals("a paused download adds one fact", idle.size + 1, whilePaused.size)
+        assertEquals(ItemFact.NoCopy(KeptWhere.NotSaved), idle.single { it is ItemFact.NoCopy })
+        assertEquals("not saved gives way to the running download", idle.size, whileRunning.size)
+        assertEquals("not saved gives way to the paused download", idle.size, whilePaused.size)
+        assertEquals(emptyList<ItemFact>(), (whileRunning + whilePaused).filterIsInstance<ItemFact.NoCopy>())
         assertEquals(
             ItemFact.Downloading(running.transfer(fromPi = false)),
             whileRunning.single { it is ItemFact.Downloading },
@@ -169,5 +175,9 @@ class ItemFactsTest {
         val facts = itemFacts(film, state.copy(kind = MediaKind.PODCAST), DownloadState.NotDownloaded, null)
 
         assertEquals(ItemFact.Kind(MediaContentKind.STANDARD, isVideo = true), facts.single { it is ItemFact.Kind })
+        assertEquals(
+            ItemFact.Copy(KeptCopy(CopyPlace.PI, CopyForm.VIDEO)),
+            facts.single { it is ItemFact.Copy || it is ItemFact.NoCopy },
+        )
     }
 }

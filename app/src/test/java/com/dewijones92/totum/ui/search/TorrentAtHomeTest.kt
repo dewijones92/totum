@@ -4,7 +4,12 @@ import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeRetry
+import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.domain.CopyForm
+import com.dewijones92.totum.domain.CopyPlace
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.KeptCopy
+import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -91,5 +96,51 @@ class TorrentAtHomeTest {
         val jobs = listOf(job("torrent:ffff:1", HomeJobState.DONE)).associateBy { MediaItemId(it.id) }
         assertNull(torrentAtHome("2db6", jobs, nothingOnPhone))
         assertNull(torrentAtHome(null, jobs, nothingOnPhone))
+    }
+
+    private fun heard(vararg jobs: HomeJob) =
+        PiKnowledge.Heard(jobs.associateBy { MediaItemId(it.id) }, fromDisk = false)
+
+    private fun kept(
+        knowledge: PiKnowledge,
+        phone: Map<MediaItemId, DownloadState> = emptyMap(),
+        extras: Set<MediaItemId> = emptySet(),
+    ) = torrentKept("2DB6", knowledge, extras, phone)
+
+    @Test
+    fun `a result says where its one file is kept, on the Pi and on the phone`() {
+        val one = MediaItemId("torrent:2db6:1")
+        val onPi = KeptCopy(CopyPlace.PI, CopyForm.VIDEO, bytes = 700)
+
+        assertEquals(KeptWhere.Here(listOf(onPi)), kept(heard(job(one.value, HomeJobState.DONE, bytes = 700))))
+        assertEquals(
+            KeptWhere.Here(listOf(KeptCopy(CopyPlace.PHONE, CopyForm.VIDEO), onPi)),
+            kept(
+                heard(job(one.value, HomeJobState.DONE, bytes = 700)),
+                phone = mapOf(one to DownloadState.Downloaded("/x.mkv")),
+            ),
+        )
+    }
+
+    @Test
+    fun `several files are one line with their size together, and an extra is not one of them`() {
+        val jobs = heard(
+            job("torrent:2db6:1", HomeJobState.DONE, bytes = 700),
+            job("torrent:2db6:2", HomeJobState.DONE, bytes = 300),
+            job("torrent:2db6:3", HomeJobState.DONE, bytes = 5),
+        )
+
+        assertEquals(
+            KeptWhere.Here(listOf(KeptCopy(CopyPlace.PI, CopyForm.FILES, bytes = 1_000))),
+            kept(jobs, extras = setOf(MediaItemId("torrent:2db6:3"))),
+        )
+    }
+
+    @Test
+    fun `a result nobody has says so, one on its way says so, and a silent Pi is not a no`() {
+        assertEquals(KeptWhere.NotSaved, kept(heard()))
+        assertEquals(KeptWhere.OnItsWay, kept(heard(job("torrent:2db6:1", HomeJobState.DOWNLOADING))))
+        assertEquals(KeptWhere.NotKnown, kept(PiKnowledge.NotHeard))
+        assertNull("which torrent it is was not said", torrentKept(null, heard(), emptySet(), emptyMap()))
     }
 }

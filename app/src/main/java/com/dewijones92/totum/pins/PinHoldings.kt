@@ -1,6 +1,8 @@
 package com.dewijones92.totum.pins
 
-import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.backup.BackupItem
+import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.data.radio.artistKey
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadedMedia
@@ -9,6 +11,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlayState
+import com.dewijones92.totum.domain.SEVERAL_ARTISTS
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asMember
 import com.dewijones92.totum.domain.asPlayable
@@ -23,24 +26,26 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 
-/** What this phone knows, without asking anyone, about what is inside a pinned show or album. */
+/** How much of a collection is kept here, from what this phone knows without asking anyone. */
 sealed interface PinHolding {
-    /** Everything in it is known here: a show whose episodes are stored. */
-    data class Whole(val offline: OfflineCount, val unplayed: Int) : PinHolding
+    /** Everything in it is known: a show whose episodes are stored. */
+    data class Whole(val offline: OfflineCount, val unplayed: Int, val onPi: Int = 0) : PinHolding
 
-    /** Only what is downloaded is known, not how many there are: an album. */
-    data class OnlyHere(val songs: Int) : PinHolding
+    /** Only the copies kept are known, not how many things there are: an album, an artist. */
+    data class OnlyHere(val phone: Int, val pi: Int, val songs: Boolean) : PinHolding
+
+    /** What is in it is not known here: an account's playlist, a radio. */
+    data object CannotTell : PinHolding
 }
 
 /**
- * Says what is inside a pinned show or album, from what is stored already. It never makes a network
- * call: an account playlist's songs and an album's full length are not kept on the phone, so for those
- * there is nothing to say.
+ * Says how much of any collection is kept, from what is stored already. It never makes a network
+ * call: what is in an account playlist is not kept on the phone, so for that it says it cannot tell.
  *
  * The counting is done off the main thread, and only when an answer could change: a download getting
  * further or a position being saved moves neither count.
@@ -50,6 +55,7 @@ class PinHoldings(
     downloaded: Flow<List<DownloadedMedia>>,
     downloadStates: Flow<Map<MediaItemId, DownloadState>>,
     playStates: Flow<Map<MediaItemId, PlayState>>,
+    knowledge: Flow<PiKnowledge>,
     private val scope: CoroutineScope,
     private val work: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -65,29 +71,49 @@ class PinHoldings(
         .map { states -> states.filterValues { !MediaFilter.UNPLAYED.accepts(it) }.keys }
         .shared()
 
-    private val songsHere = downloaded
-        .map { held -> held.mapNotNull { it.playable.item.album?.id }.groupingBy { it }.eachCount() }
+    private val onPhone = downloaded
+        .map { held -> held.map { HeldThing.of(it.playable.item) } }
         .shared()
 
-    /** The holding of [pin] as it changes, or null for a kind of pin that has nothing to count. */
-    fun of(pin: Pin): Flow<PinHolding?>? = when (pin) {
-        is Pin.Show -> combine(shows, standings, finished) { members, states, played ->
-            members[SourceId(pin.sourceId)]?.let { wholeOf(it, states, played) }
-        }.told(pin)
-        is Pin.Album -> songsHere.map { here -> here[pin.browseId]?.let(PinHolding::OnlyHere) }.told(pin)
-        is Pin.Item, is Pin.Playlist, is Pin.Artist, is Pin.Radio, is Pin.Discover,
-        is Pin.ShuffleAllOf, is Pin.ArtistSongs -> null
+    private val onPi = knowledge
+        .map { known -> known.finished.map { HeldThing.of(it.item) } }
+        .shared()
+
+    private val cannotTell = flowOf(PinHolding.CannotTell)
+
+    fun of(pin: Pin): Flow<PinHolding> = when (pin) {
+        is Pin.Show -> show(pin)
+        is Pin.Album -> counted(songs = true) { it.isOf(pin) }
+        is Pin.Artist -> counted(songs = true) { it.isBy(pin.browseId, pin.name) }
+        is Pin.ArtistSongs -> counted(songs = true) { it.isBy(pin.artistId, pin.artist) }
+        is Pin.ShuffleAllOf ->
+            if (pin.sources.isEmpty()) cannotTell else counted(songs = false) { held -> pin.sources.any(held::isFrom) }
+        is Pin.Item, is Pin.Playlist, is Pin.Radio, is Pin.Discover -> cannotTell
     }
+
+    private fun show(pin: Pin.Show): Flow<PinHolding> =
+        combine(shows, standings, finished, onPhone, onPi) { members, states, played, phone, pi ->
+            val from: (HeldThing) -> Boolean = { it.sourceId == pin.sourceId }
+            members[SourceId(pin.sourceId)]
+                ?.let { wholeOf(it, states, played, pi.map(HeldThing::id).toSet()) }
+                ?: PinHolding.OnlyHere(phone.count(from), pi.count(from), songs = false)
+        }.distinctUntilChanged().flowOn(work)
+
+    private fun counted(songs: Boolean, isIn: (HeldThing) -> Boolean): Flow<PinHolding> =
+        combine(onPhone, onPi) { phone, pi -> PinHolding.OnlyHere(phone.count(isIn), pi.count(isIn), songs) }
+            .distinctUntilChanged()
+            .flowOn(work)
 
     private fun wholeOf(
         members: List<CollectionMember>,
         states: Map<MediaItemId, DownloadState>,
         played: Set<MediaItemId>,
-    ): PinHolding = PinHolding.Whole(offlineCountOf(members, states), members.count { it.id !in played })
-
-    private fun Flow<PinHolding?>.told(pin: Pin): Flow<PinHolding?> = distinctUntilChanged()
-        .onEach { Diag.log("pin", "the card of ${pin.key} says: ${it ?: "nothing, its contents are not stored here"}") }
-        .flowOn(work)
+        onPi: Set<String>,
+    ): PinHolding = PinHolding.Whole(
+        offline = offlineCountOf(members, states),
+        unplayed = members.count { it.id !in played },
+        onPi = members.count { it.id.value in onPi },
+    )
 
     private fun <T> Flow<T>.shared(): SharedFlow<T> = distinctUntilChanged()
         .flowOn(work)
@@ -95,5 +121,31 @@ class PinHoldings(
 
     private companion object {
         const val KEPT_MS = 5_000L
+    }
+}
+
+private data class HeldThing(
+    val id: String,
+    val sourceId: String,
+    val albumId: String?,
+    val albumTitle: String?,
+    val makers: Set<String>,
+) {
+    fun isOf(album: Pin.Album): Boolean = if (albumId != null) albumId == album.browseId else albumTitle == album.title
+
+    fun isBy(artistId: String?, name: String): Boolean = sourceId == artistId || artistKey(name) in makers
+
+    fun isFrom(source: PinnedSource): Boolean =
+        sourceId == source.id || (!source.feed && artistKey(source.title) in makers)
+
+    companion object {
+        fun of(item: MediaItem) =
+            HeldThing(item.id.value, item.sourceId.value, item.album?.id, item.album?.title, makersOf(item.author))
+
+        fun of(item: BackupItem) =
+            HeldThing(item.itemId, item.sourceId, item.albumId, item.albumTitle, makersOf(item.author))
+
+        private fun makersOf(author: String?): Set<String> =
+            (listOf(author) + author?.split(SEVERAL_ARTISTS).orEmpty()).mapNotNull(::artistKey).toSet()
     }
 }

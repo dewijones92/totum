@@ -35,12 +35,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.pins.Pin
-import com.dewijones92.totum.pins.titleThrough
 import com.dewijones92.totum.treat.Treat
 import com.dewijones92.totum.treat.TreatChoice
 import com.dewijones92.totum.treat.TreatEnd
 import com.dewijones92.totum.treat.TreatRules
-import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.PinChoiceRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,22 +116,14 @@ private fun TvChoices(tvs: List<TargetState>, draft: TreatChoice, change: (Treat
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhatChoices(treatable: List<Pin>, draft: TreatChoice, change: (TreatChoice) -> Unit) {
-    val shield = LocalItemShield.current
     Text(stringResource(R.string.treat_sheet_what), style = MaterialTheme.typography.titleSmall)
     if (treatable.isEmpty()) {
         Text(stringResource(R.string.treat_sheet_what_none), style = MaterialTheme.typography.bodyMedium)
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        treatable.forEach { pin ->
-            FilterChip(
-                selected = draft.pinKey == pin.key,
-                onClick = { change(draft.copy(pinKey = pin.key)) },
-                label = { Text(pin.titleThrough(shield)) },
-            )
-        }
+    treatable.forEach { pin ->
+        PinChoiceRow(pin, selected = draft.pinKey == pin.key, inset = 0.dp) { change(draft.copy(pinKey = pin.key)) }
     }
 }
 
