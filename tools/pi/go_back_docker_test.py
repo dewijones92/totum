@@ -145,7 +145,8 @@ class GoBackWithRealDockerTest(unittest.TestCase):
         return version, came_from.removeprefix("COMPOSE_FROM="), inside[0], inside[1]
 
     def test_a_good_release_then_one_that_never_gets_up_then_a_good_newer_one(self):
-        self.assertEqual(0, self.run_tool("deploy-when-idle.sh", "0.1.1").returncode)
+        self.assertEqual(7, self.run_tool("deploy-when-idle.sh", "0.1.1").returncode, "nothing says the server is down")
+        self.assertEqual(0, self.run_tool("deploy-when-idle.sh", "0.1.1", TOTUM_SERVER_DOWN="1").returncode)
         version, compose, first, first_image = self.running()
         self.assertEqual(("0.1.1", "release 1"), (version, compose))
 
