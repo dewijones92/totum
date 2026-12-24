@@ -500,13 +500,13 @@ class PlaybackQueueTest {
     }
 
     @Test
-    fun `move reorders an entry and ignores out-of-range indices`() {
+    fun `a move puts an entry beside another and ignores one that is not queued`() {
         val q = queue()
         listOf("a", "b", "c").forEach { q.enqueue(podcast(it)) }
-        q.move(2, 0)
+        q.edit(QueueEdit.Move("c", beside = "a", after = false))
         assertEquals(listOf("c", "a", "b"), q.state.value.upNext.map { it.item.item.id.value })
 
-        q.move(0, 9) // out of range → no change
+        q.edit(QueueEdit.Move("c", beside = "gone", after = true))
         assertEquals(listOf("c", "a", "b"), q.state.value.upNext.map { it.item.item.id.value })
     }
 

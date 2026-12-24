@@ -25,6 +25,8 @@ import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
+private fun TargetState.ids() = entries.map { it.item.itemId }
+
 class TargetDeckEditTest {
 
     private val dir = Files.createTempDirectory("deck-edit").toFile()
@@ -40,8 +42,6 @@ class TargetDeckEditTest {
         val order get() = deck.state().ids()
         val playing get() = deck.state().current?.item?.itemId
     }
-
-    private fun TargetState.ids() = entries.map { it.item.itemId }
 
     private suspend fun holdingTheTable(name: String = "bar"): Held {
         val player = RecordingPlayer()

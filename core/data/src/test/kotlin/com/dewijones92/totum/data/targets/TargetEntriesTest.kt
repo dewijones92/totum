@@ -43,7 +43,7 @@ class TargetEntriesTest {
     private fun rows(vararg ids: String) = ids.map { QueueEntry(video(it)).toTargetEntry() }
 
     private fun unreadable(id: String) =
-        rows(id).single().let { it.copy(item = it.item.copy(playbackType = "SOMETHING_NEW")) }
+        rows(id).single().let { it.copy(item = it.item.copy(handle = null)) }
 
     @Test
     fun `a row that cannot be read is left out and the playing item stays the playing item`() {
