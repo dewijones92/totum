@@ -8,7 +8,19 @@ class RadioRecovery(
     private val log: (String) -> Unit,
 ) {
 
+    private var gaveUp = false
+
+    /**
+     * Whether there is a network, waiting for it. Once every attempt has failed, later calls look once and do not wait:
+     * on 2026-12-24 an emulator that never had one kept 12 tests waiting, 23 minutes between them.
+     */
     fun bringBack(): Boolean {
+        if (gaveUp) {
+            enable()
+            gaveUp = !hasNetwork()
+            log(if (gaveUp) "no network, as before: not waiting again" else "network back by itself")
+            return !gaveUp
+        }
         repeat(ATTEMPTS) { attempt ->
             enable()
             if (waitForNetwork()) {
@@ -21,6 +33,7 @@ class RadioRecovery(
                 pause(CYCLE_PAUSE_MS)
             }
         }
+        gaveUp = true
         return false
     }
 

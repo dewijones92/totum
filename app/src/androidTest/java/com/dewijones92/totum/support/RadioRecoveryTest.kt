@@ -13,7 +13,7 @@ class RadioRecoveryTest {
         var clockMs = 0L
         val log = mutableListOf<String>()
 
-        private var online = false
+        var online = false
 
         fun recovery() = RadioRecovery(
             enable = {
@@ -67,5 +67,32 @@ class RadioRecoveryTest {
             "it waited for the whole of every attempt, in the fake clock",
             device.clockMs >= RadioRecovery.ATTEMPTS * RadioRecovery.WAIT_MS,
         )
+    }
+
+    @Test
+    fun afterGivingUpALaterCallFailsAtOnce() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        val waitedMs = device.clockMs
+
+        assertFalse(recovery.bringBack())
+
+        assertEquals("a later test must not wait for a network that is known to be gone", waitedMs, device.clockMs)
+    }
+
+    @Test
+    fun aNetworkThatComesBackAfterGivingUpIsNoticedAndWaitedForAgainNextTime() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        device.online = true
+
+        assertTrue(recovery.bringBack())
+
+        device.online = false
+        val waitedMs = device.clockMs
+        assertFalse(recovery.bringBack())
+        assertTrue("it gave up only for as long as the network was gone", device.clockMs > waitedMs)
     }
 }

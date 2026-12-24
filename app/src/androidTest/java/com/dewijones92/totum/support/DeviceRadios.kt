@@ -55,28 +55,32 @@ object DeviceRadios {
      * trail the failure now prints, which named the refusal outright.
      */
     fun goOnline() {
-        val recovery = recovery(
-            enable = {
-                shell("svc wifi enable")
-                shell("svc data enable")
-            },
-            ::hasNetwork,
-        )
-        check(recovery.bringBack()) {
-            "DeviceRadios: the device's network did not come back after ${RadioRecovery.ATTEMPTS} attempts of " +
+        check(online.bringBack()) {
+            "DeviceRadios: the device's network did not come back, in this test or an earlier one, after " +
+                "${RadioRecovery.ATTEMPTS} attempts of " +
                 "${RadioRecovery.WAIT_MS}ms, so every later test that needs one would fail for this reason, " +
                 "not its own (2026-11-25: Wi-Fi switched back on 1.3 s after being switched off never reconnected; " +
                 "six later tests failed and none of them said why)"
         }
     }
 
-    fun goUnmetered(): Boolean = recovery(
+    fun goUnmetered(): Boolean = unmetered.bringBack()
+
+    // One of each for the whole run, so a network that is gone for good is waited for once.
+    private val online = recovery(
+        enable = {
+            shell("svc wifi enable")
+            shell("svc data enable")
+        },
+        ::hasNetwork,
+    )
+    private val unmetered = recovery(
         enable = {
             shell("svc wifi enable")
             shell("svc data disable")
         },
         ::hasUnmeteredNetwork,
-    ).bringBack()
+    )
 
     private fun recovery(enable: () -> Unit, hasNetwork: () -> Boolean) = RadioRecovery(
         enable = enable,
