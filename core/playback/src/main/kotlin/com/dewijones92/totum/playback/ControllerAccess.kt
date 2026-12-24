@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback
 import android.os.Bundle
 import android.os.Process
 import androidx.annotation.OptIn
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ConnectionResult
@@ -41,6 +42,8 @@ internal object SessionCommandAccess {
         NearbyCastSession.ACTION_NEARBY_VOLUME,
     ) + (ItemAction.entries.map { it.command } - buttons)
 
+    val choosesItems: List<Int> = listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
+
     fun commandsFor(isTheApp: Boolean): Set<String> = if (isTheApp) buttons + appOnly else buttons
 }
 
@@ -48,6 +51,7 @@ internal object SessionCommandAccess {
 internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
 
     private val told = ConcurrentHashMap.newKeySet<String>()
+    private var forTheApp: Bundle = Bundle.EMPTY
 
     fun isOurs(controller: MediaSession.ControllerInfo): Boolean = controller.uid == ownUid
 
@@ -65,9 +69,27 @@ internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
             }
         }
         return ConnectionResult.AcceptedResultBuilder(session)
-            .apply { if (!isTheApp) setAvailablePlayerCommands(withoutQueueCommands()) }
+            .apply {
+                if (isTheApp) setSessionExtras(forTheApp) else setAvailablePlayerCommands(outsidePlayerCommands())
+            }
             .setAvailableSessionCommands(sessionCommands.build())
             .build()
+    }
+
+    fun tellTheApp(session: MediaSession?, extras: Bundle) {
+        forTheApp = extras
+        if (session == null) return
+        session.connectedControllers
+            .filter { isTheApp(session, it) }
+            .forEach { session.setSessionExtras(it, extras) }
+    }
+
+    fun refusesItems(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean {
+        if (isTheApp(session, controller)) return false
+        once("items refused", controller) {
+            Diag.warn(TAG, "dewidebug refused items from ${controller.packageName}: the app's own screens choose them")
+        }
+        return true
     }
 
     fun refuses(session: MediaSession, controller: MediaSession.ControllerInfo, action: String): Boolean {
@@ -78,8 +100,8 @@ internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
         return true
     }
 
-    private fun withoutQueueCommands() = QueueSkipButtons.notQueueAware
-        .fold(ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()) { commands, queue -> commands.remove(queue) }
+    private fun outsidePlayerCommands() = (QueueSkipButtons.notQueueAware + SessionCommandAccess.choosesItems)
+        .fold(ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()) { commands, absent -> commands.remove(absent) }
         .build()
 
     private fun once(what: String, controller: MediaSession.ControllerInfo, say: () -> Unit) {

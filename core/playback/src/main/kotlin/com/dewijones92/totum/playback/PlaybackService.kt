@@ -124,7 +124,9 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private var nearby: NearbyCastSession? = null
-    private val castStatus = CastStatus { mediaSession }
+
+    @UnstableApi
+    private val castStatus = CastStatus { controllers.tellTheApp(mediaSession, it) }
     private val castMain = Handler(Looper.getMainLooper())
     private val receiverWatch = CastReceiverWatch()
     private var currentPlayer: Player? = null
@@ -279,6 +281,9 @@ public class PlaybackService : MediaSessionService() {
     /** Answers the app's commands and the buttons outside it; [ControllerAccess] says who may ask for what. */
     @UnstableApi
     private inner class SkipSilenceCallback : MediaSession.Callback {
+        private fun <T> itemsRefused(): ListenableFuture<T> =
+            Futures.immediateFailedFuture(UnsupportedOperationException("the app's own screens choose the items"))
+
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -314,6 +319,7 @@ public class PlaybackService : MediaSessionService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (controllers.refusesItems(mediaSession, controller)) return itemsRefused()
             settingItems = true
             val result = try {
                 super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
@@ -333,6 +339,7 @@ public class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            if (controllers.refusesItems(mediaSession, controller)) return itemsRefused()
             if (!settingItems && currentPlayer === castPlayer) mediaItems.firstOrNull()?.let(handoff::armed)
             return super.onAddMediaItems(mediaSession, controller, mediaItems)
         }

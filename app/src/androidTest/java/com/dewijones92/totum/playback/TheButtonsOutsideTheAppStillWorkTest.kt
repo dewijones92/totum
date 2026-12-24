@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.media.session.MediaController
 import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
@@ -113,9 +114,24 @@ class TheButtonsOutsideTheAppStillWorkTest {
         waitForTheAppToBeTold()
     }
 
+    @Test
+    fun thePlatformSessionOffersPlayAndSpeedAndHoldsNothingOfTheCastStatus() {
+        val platform = platformController()
+        val actions = checkNotNull(platform.playbackState).actions
+
+        assertEquals(SHOWN, actions and SHOWN)
+        assertEquals(0L, actions and CHOOSES_ITEMS)
+        assertEquals(emptyList<String>(), platform.extras?.keySet().orEmpty().filter { it in CAST_STATUS })
+    }
+
     private companion object {
         const val WAIT_MS = 15_000L
         const val POLL_MS = 100L
         const val PHONE_NOTIFICATION_ID = 1001
+        const val SHOWN = PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SET_PLAYBACK_SPEED
+        const val CHOOSES_ITEMS = PlaybackState.ACTION_PLAY_FROM_URI or
+            PlaybackState.ACTION_PLAY_FROM_SEARCH or
+            PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
+        val CAST_STATUS = setOf("screens", "screen_page", "cast_device", "nearby_device", "picture_parked")
     }
 }
