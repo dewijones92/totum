@@ -40,7 +40,10 @@ internal class HomePace(
         }
         if (pace != said) {
             said = pace
-            Diag.log(tag, "dewidebug asking home at a new pace: $pace, next in ${sleepMs}ms [missed=$misses busy=$busy]")
+            Diag.log(
+                tag,
+                "dewidebug asking home at a new pace: $pace, next in ${sleepMs}ms [missed=$misses busy=$busy]",
+            )
         }
         sleepingSlowly = sleepMs > usual
         return try {
