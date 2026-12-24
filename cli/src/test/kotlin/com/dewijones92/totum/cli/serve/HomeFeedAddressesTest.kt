@@ -167,10 +167,11 @@ class HomeFeedAddressesTest {
     fun `a file a phone shares is handed over at its address on the home network`() = runBlocking {
         val shared = "http://127.0.0.2:${inside.port}/p/0123456789abcdef/media.mp4"
         val phoneFile = PhoneMediaIds.id(PhoneMediaKind.VIDEO, PhoneMediaIds.keyOf("7", "/storage/a.mp4")).value
+        val home = home()
 
-        assertEquals(shared, home().soundOf(episode(shared, id = phoneFile)))
-        assertNull("an episode has no such address", home().soundOf(episode(shared)))
-        assertNull("nor a phone another one", home().soundOf(episode(insideUrl, id = phoneFile)))
+        assertEquals(shared, home.soundOf(episode(shared, id = phoneFile)))
+        assertNull("an episode has no such address", home.soundOf(episode(shared)))
+        assertNull("nor a phone another one", home.soundOf(episode(insideUrl, id = phoneFile)))
         assertEquals(0, inside.requestCount)
     }
 
