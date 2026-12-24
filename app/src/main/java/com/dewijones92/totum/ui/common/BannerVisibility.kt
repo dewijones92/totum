@@ -153,9 +153,10 @@ class BannerVisibility(
         endings[tag] = (endings[tag] ?: 0) + 1
         rewordings.remove(tag)
         leaving.remove(tag)
-        counting.remove(tag)
+        val neverSeen = counting.remove(tag)?.seen == false
         val wasHidden = hidden.remove(tag) != null
         val how = when {
+            neverSeen -> "its problem ended before it was ever on screen"
             inPictureInPicture && wasHidden -> "its problem ended during picture-in-picture, after it had hidden"
             inPictureInPicture -> "its problem ended during picture-in-picture, before it had hidden"
             wasHidden -> "its problem ended, after it had hidden"

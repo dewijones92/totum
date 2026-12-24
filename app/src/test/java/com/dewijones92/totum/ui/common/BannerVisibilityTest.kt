@@ -168,6 +168,18 @@ class BannerVisibilityTest {
     }
 
     @Test
+    fun `a problem that ends before its banner was ever on screen says so`() = runTest {
+        cover.value = BannerCover.SHELL
+        val watch = watching("never-seen", warning)
+
+        banners.gone("never-seen")
+        watch.cancel()
+
+        val state = Vitals.snapshot().getValue("banner.never-seen")
+        assertTrue(state, state.contains("its problem ended before it was ever on screen"))
+    }
+
+    @Test
     fun `the app stopping says background with no recomposition, pausing the countdown until it starts`() = runTest {
         val app = TestApp().apply { registry.currentState = Lifecycle.State.RESUMED }
         val stop = cover.followLifecycle(app.lifecycle) { false }
