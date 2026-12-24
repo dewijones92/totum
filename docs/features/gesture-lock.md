@@ -115,6 +115,9 @@ given once, also after a restart; starts unlocked with an empty store; starts lo
 restart case); a toggle writes through to the store at once, both ways; a fresh `GestureLock` over the
 same store sees what the last one left; setting the state it already has writes nothing.
 
+`GestureLockPreferencesTest` (2, instrumented): the swipes choice is read back from the preferences file on disk, both
+ways; a padlock set by the version before the swipes switch is still on.
+
 `SwipesSwitchTest` (1, JVM): the countdown. `VideoGestureTvVolumeTest` (one more): an ignored swipe sends the TV nothing.
 
 `GestureLockStageTest` (6, instrumented): a tap or a 4-second hold on the swipes button changes nothing; a 5-second hold
