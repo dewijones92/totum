@@ -164,6 +164,16 @@ public class Media3PlaybackController(
     }
 
     @OptIn(markerClass = [UnstableApi::class])
+    override fun abandonNearbyConnect(why: String) {
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_ABANDON, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_WHY to why),
+            )
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
     override fun setNearbyVolume(percent: Int) {
         val clamped = percent.coerceIn(0, MAX_NEARBY_VOLUME)
         nearbyVolumePercent = clamped

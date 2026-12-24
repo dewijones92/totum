@@ -1870,6 +1870,7 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | Each of the four ways a sleep timer ends stops a stream that is buffering; a paused or finished item is left alone | `:core:playback` `SleepTimerWhileBufferingTest` |
 | A sleep timer that ends during a rescue is not undone by it | `:app` `APauseDuringARescueSurvivesItTest` (1 new) |
 | A nearby device that answers or fails after another was chosen, or after a disconnect, changes nothing and is released, also when the switch was already queued | `:core:playback` `ConnectAttemptsTest` |
+| Tapping a Chromecast, or an AirPlay device that needs a PIN, gives up the nearby device still connecting (added after the red run, so not seen failing) | `:app` `NearbyDeviceControllerTest` (2 new) |
 | A look-ahead that fell back to SABR is not kept; an ordinary one is | `:core:video` `ARescueIsNotCachedTest` (2 new) |
 | Whoever waited on a cancelled lookup still gets the video, several share one replacement, and a lookup that found nothing is not repeated | `:core:video` `VideoResolverSharingTest` (3 new) |
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |

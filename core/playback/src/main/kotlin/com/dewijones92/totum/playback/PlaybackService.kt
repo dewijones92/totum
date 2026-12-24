@@ -313,6 +313,7 @@ public class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(ACTION_SCREEN_REFRESH, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_CONNECT, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_DISCONNECT, Bundle.EMPTY))
+                        .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_ABANDON, Bundle.EMPTY))
                         .add(SessionCommand(NearbyCastSession.ACTION_NEARBY_VOLUME, Bundle.EMPTY))
                         .build(),
                 )

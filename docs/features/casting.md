@@ -497,4 +497,5 @@ Not seen on the Pi or the LG after the change; before-numbers on the Pi are in t
 
 A DLNA or AirPlay device that answers after another was chosen, or after a disconnect, changes nothing and is let go. In a
 report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
-`ConnectAttemptsTest`. Not tried on a real slow TV.
+`ConnectAttemptsTest`, `NearbyDeviceControllerTest`. Not covered: a Chromecast chosen from the system's Cast button, and "This
+phone" or a home device chosen under **Play on…**, while the first is still connecting. Not tried on a real slow TV.

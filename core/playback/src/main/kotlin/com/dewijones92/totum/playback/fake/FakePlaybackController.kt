@@ -107,6 +107,7 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
 
     public val nearbyConnects: MutableList<Triple<DiscoveredDevice, HapCredentials?, Boolean>> = CopyOnWriteArrayList()
     public var nearbyDisconnects: Int = 0
+    public val nearbyAbandons: MutableList<String> = CopyOnWriteArrayList()
     public val nearbyVolumes: MutableList<Int> = CopyOnWriteArrayList()
 
     override fun connectNearby(device: DiscoveredDevice, credentials: HapCredentials?, requestItemIfIdle: Boolean) {
@@ -120,6 +121,10 @@ public class FakePlaybackController(override val player: Player? = null) : Playb
         nearbyDisconnects++
         nearbyDeviceFlow.value = null
         castDeviceFlow.value = null
+    }
+
+    override fun abandonNearbyConnect(why: String) {
+        nearbyAbandons += why
     }
 
     override fun setNearbyVolume(percent: Int) {

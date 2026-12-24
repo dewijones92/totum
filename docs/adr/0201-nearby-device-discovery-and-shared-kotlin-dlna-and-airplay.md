@@ -166,5 +166,12 @@ gives the old attempt up at once, and its answer is judged on the main thread, i
 answer nobody wants changes nothing, its control is released off the main thread, and one `[nearby-cast]` line says so.
 Choosing a PC screen, or the phone, from the screen button gives a pending attempt up too.
 
-**Not covered:** a Chromecast chosen while a nearby device is still connecting. The Cast framework reports a session without
-saying when it was asked for, so giving the nearby attempt up there could drop the newer of the two choices.
+A tap in our own list gives a pending attempt up at once, whatever the tapped device is (`abandonNearbyConnect`). That covers
+the two that send the playback service nothing else at that moment: a Chromecast, and an AirPlay device that asks for a PIN
+first. A device that is already connected stays connected until the new one takes over.
+
+**Not covered,** so a nearby device still connecting can take over afterwards:
+
+- a Chromecast chosen from the system's Cast button. The Cast framework reports a session without saying when it was asked
+  for, so giving the nearby attempt up there could drop the newer of the two choices;
+- "This phone" or a home speaker or TV chosen under **Play on…**, which today only disconnects a device already connected.

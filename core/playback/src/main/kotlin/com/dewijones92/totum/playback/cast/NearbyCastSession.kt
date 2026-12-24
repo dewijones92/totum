@@ -150,6 +150,10 @@ internal class NearbyCastSession(
             disconnect("requested by app")
             true
         }
+        ACTION_NEARBY_ABANDON -> {
+            abandonConnect(args.getString(EXTRA_NEARBY_WHY) ?: "requested by app")
+            true
+        }
         ACTION_NEARBY_VOLUME -> {
             val percent = args.getInt(EXTRA_NEARBY_VOLUME_PERCENT, -1)
             if (percent >= 0) setVolume(percent)
@@ -186,9 +190,11 @@ internal class NearbyCastSession(
 
         const val ACTION_NEARBY_CONNECT: String = "com.dewijones92.totum.NEARBY_CONNECT"
         const val ACTION_NEARBY_DISCONNECT: String = "com.dewijones92.totum.NEARBY_DISCONNECT"
+        const val ACTION_NEARBY_ABANDON: String = "com.dewijones92.totum.NEARBY_ABANDON"
         const val ACTION_NEARBY_VOLUME: String = "com.dewijones92.totum.NEARBY_VOLUME"
         const val EXTRA_NEARBY_CREDENTIALS: String = "nearby_credentials"
         const val EXTRA_NEARBY_REQUEST_ITEM: String = "nearby_request_item"
+        const val EXTRA_NEARBY_WHY: String = "nearby_why"
         const val EXTRA_NEARBY_VOLUME_PERCENT: String = "nearby_volume_percent"
 
         internal fun defaultControlFor(device: DiscoveredDevice, credentials: HapCredentials?): CastControl? =
