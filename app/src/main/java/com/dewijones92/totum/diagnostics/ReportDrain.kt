@@ -19,7 +19,6 @@ import com.dewijones92.totum.data.network.LinkQuality
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 /** [RETRY_AFRESH] is a pass that left something but got bytes across, so the link is worth trying soon. */
@@ -166,6 +165,24 @@ public class ReportDrainWorker(context: Context, params: WorkerParameters) : Cor
     }
 }
 
+/**
+ * One background pass. The waits between passes are [BackgroundDrain]'s, but a pass that WorkManager stops, as it
+ * does when the network goes, never gets to queue the next one. WorkManager then uses the back-off set here, counted
+ * from when this work was queued: linear, because an exponential one is hours long after a journey full of drops.
+ */
+internal fun drainRequest(reason: String, delayMs: Long, quietPasses: Int): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<ReportDrainWorker>()
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .setBackoffCriteria(BackoffPolicy.LINEAR, BackgroundDrain.FIRST_WAIT_MS, TimeUnit.MILLISECONDS)
+        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        .setInputData(
+            Data.Builder()
+                .putString(ReportDrainWorker.REASON, reason)
+                .putInt(ReportDrainWorker.QUIET_PASSES, quietPasses)
+                .build(),
+        )
+        .build()
+
 internal class WorkManagerReportRetry(private val context: Context) : ReportRetryScheduler {
     override fun schedule(reason: String, delayMs: Long, replaceWaiting: Boolean, settleBeforeReturning: Boolean) {
         val manager = WorkManager.getInstance(context)
@@ -198,7 +215,7 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
             )
             return null
         }
-        val request = request(reason, delayMs, quietPasses = 0)
+        val request = drainRequest(reason, delayMs, quietPasses = 0)
         val policy = if (existing == ExistingDrain.WAITING) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         val operation = runCatching { manager.enqueueUniqueWork(ReportDrainWorker.UNIQUE_NAME, policy, request) }
             .onFailure { Diag.warn("diagnostics", "background drain could not be queued ($reason)", it) }
@@ -223,25 +240,12 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
             .enqueueUniqueWork(
                 ReportDrainWorker.UNIQUE_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
-                request("the last pass left something", next.delayMs, next.quietPasses),
+                drainRequest("the last pass left something", next.delayMs, next.quietPasses),
             )
             .result.get(SETTLE_ENQUEUE_MS, TimeUnit.MILLISECONDS)
     }.onFailure {
         Diag.warn("diagnostics", "the next background drain could not be queued; WorkManager's back-off is used", it)
     }.isSuccess
-
-    private fun request(reason: String, delayMs: Long, quietPasses: Int): OneTimeWorkRequest =
-        OneTimeWorkRequestBuilder<ReportDrainWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_FROM.toMillis(), TimeUnit.MILLISECONDS)
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setInputData(
-                Data.Builder()
-                    .putString(ReportDrainWorker.REASON, reason)
-                    .putInt(ReportDrainWorker.QUIET_PASSES, quietPasses)
-                    .build(),
-            )
-            .build()
 
     private fun settle(operation: Operation?, reason: String) {
         if (operation == null) return
@@ -265,7 +269,6 @@ internal class WorkManagerReportRetry(private val context: Context) : ReportRetr
     }
 
     private companion object {
-        val BACKOFF_FROM: Duration = Duration.ofSeconds(30)
         const val SETTLE_LOOKUP_MS = 1_000L
         const val SETTLE_ENQUEUE_MS = 1_000L
         const val MS_PER_SECOND = 1000L

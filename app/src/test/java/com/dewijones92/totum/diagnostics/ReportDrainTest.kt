@@ -1,5 +1,7 @@
 package com.dewijones92.totum.diagnostics
 
+import androidx.work.BackoffPolicy
+import androidx.work.NetworkType
 import com.dewijones92.totum.data.network.LinkQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,6 +48,16 @@ class ReportDrainTest {
         assertEquals(listOf(30L, 60L, 120L, 240L, 480L, 900L, 900L), waits.take(7))
         assertEquals(900L, waits.max())
         assertEquals(200, quiet)
+    }
+
+    @Test
+    fun `a pass WorkManager stops comes back on a wait that grows slowly, not one that doubles for hours`() {
+        val request = drainRequest("a test", delayMs = 0, quietPasses = 4)
+
+        assertEquals(BackoffPolicy.LINEAR, request.workSpec.backoffPolicy)
+        assertEquals(BackgroundDrain.FIRST_WAIT_MS, request.workSpec.backoffDelayDuration)
+        assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+        assertEquals(4, request.workSpec.input.getInt(ReportDrainWorker.QUIET_PASSES, 0))
     }
 
     @Test

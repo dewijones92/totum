@@ -82,7 +82,8 @@ public class DiagnosticsUploader(
     }
     private val reportLock = Mutex()
     private val stateLock = Mutex()
-    private val tellWhenSettled = ConcurrentHashMap<String, (UploadOutcome) -> Unit>()
+    /** Who is waiting to hear about a report by name; each answers whether it was still waiting. */
+    private val tellWhenSettled = ConcurrentHashMap<String, (UploadOutcome) -> Boolean>()
     private val waitingNow = MutableStateFlow(WaitingReports.NONE)
 
     @Volatile private var lastWait: WaitReason? = null
@@ -126,7 +127,9 @@ public class DiagnosticsUploader(
      */
     public fun sendDiagnosticsNow(report: File? = null, onDone: (UploadOutcome) -> Unit = {}) {
         val told = AtomicBoolean()
-        val tell: (UploadOutcome) -> Unit = { outcome -> if (told.compareAndSet(false, true)) onDone(outcome) }
+        val tell: (UploadOutcome) -> Boolean = { outcome ->
+            told.compareAndSet(false, true).also { first -> if (first) onDone(outcome) }
+        }
         report?.let { tellWhenSettled[it.name] = tell }
         scope.launch(Dispatchers.IO) {
             try {
@@ -429,10 +432,9 @@ public class DiagnosticsUploader(
         }
         pass.delivered++
         partSent.forget(file.name)
-        tellWhenSettled.remove(file.name)?.let { tell ->
-            pass.announced++
-            tell(UploadOutcome(sent = 1, kept = 0))
-        }
+        // Somebody told "will retry" already gets the ordinary notice now that it has gone.
+        val toldNow = tellWhenSettled.remove(file.name)?.invoke(UploadOutcome(sent = 1, kept = 0)) == true
+        if (toldNow) pass.announced++
         if (kind !in STATE_KINDS) {
             file.delete()
             Diag.log("diagnostics", "no state sent for ${file.name}: a $kind report brings none")

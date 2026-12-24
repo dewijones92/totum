@@ -219,6 +219,31 @@ class ReportsGetThroughABadLinkTest {
     }
 
     @Test
+    fun `a report its sender was told will retry is announced when another pass delivers it`() = runBlocking {
+        report("1000-a")
+        link.bytesPerSecond = 20_000
+        val phone = phone()
+        val fate = CompletableDeferred<ReportFate>()
+        link.fate = { number, _ ->
+            when {
+                number == 3 -> {
+                    phone.sendDiagnosticsNow(report("2000-b")) { fate.complete(it.fate()) }
+                    runBlocking { withTimeout(REAL_WAIT_MS) { fate.await() } }
+                    Fate.ARRIVES
+                }
+                number > 3 && !fate.isCompleted -> Fate.CUT
+                else -> Fate.ARRIVES
+            }
+        }
+
+        phone.drain(DrainTrigger.BACKGROUND)
+
+        assertTrue("${fate.await()}", fate.await() is ReportFate.WillRetry)
+        assertTrue("2000-b.json" in pi.reports.keys)
+        assertEquals("one notice for each report", listOf(1, 1), announced.toList())
+    }
+
+    @Test
     fun `an old Pi gets everything whole from a phone that knows about parts`() = runBlocking {
         pi.takesParts = false
         val report = report("1000-a", kb = 800)

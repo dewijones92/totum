@@ -102,11 +102,16 @@ across. The worker queues it itself with a delay and `APPEND_OR_REPLACE` (`KEEP`
 name; `REPLACE` would cancel the worker that asks) and falls back to `Result.retry()` if that fails. The nudge now also fires
 from weak to good.
 
+A pass WorkManager **stops**, as it does when the network goes, never reaches that line. The work then comes back by WorkManager's
+own back-off, which counts such a stop as an attempt. So that back-off is **linear** from 30 s, not exponential: it is counted from
+when the work was queued, so after a journey full of drops the next pass is due about at once instead of hours later.
+
 ### The person hears about their own report
 
 "Report sent" is said as soon as **that** report is accepted; its state follows in the same drain. Reports and states have a lock
 each, so a new report does not wait for a state, and a state in parts lets waiting reports go between two of them. If there is no
-answer after 90 s the words are "waiting", with the true reason, and "sent" follows when it lands. A part-sent item says how far it
+answer after 90 s the words are "waiting", with the true reason, and "sent" follows when it lands. Somebody already told it will
+retry gets the usual delivery notice when another pass delivers it. A part-sent item says how far it
 is ("📤 1 report waiting, 60% sent") in Settings and in the progress strip.
 
 ## Consequences
