@@ -22,6 +22,9 @@ internal interface BuildMemory {
 
     fun phone(): PhoneMemory
 
+    /** Gives back the Java memory that nothing uses any more, which otherwise stays until the app asks for more. */
+    fun clearRubbish()
+
     fun processorNanos(): Long
 }
 
@@ -40,6 +43,8 @@ internal class AndroidBuildMemory(private val context: Context) : BuildMemory {
         context.getSystemService<ActivityManager>()?.getMemoryInfo(info)
         return PhoneMemory(info.availMem, info.threshold)
     }
+
+    override fun clearRubbish() = Runtime.getRuntime().gc()
 
     override fun processorNanos(): Long = Debug.threadCpuTimeNanos()
 }

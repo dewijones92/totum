@@ -33,10 +33,15 @@ class StateDumpSourceTest {
         @Volatile var available = 600L
 
         @Volatile var native = 64L
-        override fun heapBytes(): Long = 62 * MB
+
+        @Volatile var heap = 62L
+
+        @Volatile var onClear: () -> Unit = {}
+        override fun heapBytes(): Long = heap * MB
         override fun nativeBytes(): Long = native * MB
         override fun allocatedBytes(): Long = 0
         override fun phone(): PhoneMemory = PhoneMemory(available * MB, LINE * MB)
+        override fun clearRubbish() = onClear()
         override fun processorNanos(): Long = System.nanoTime()
     }
 
@@ -154,6 +159,42 @@ class StateDumpSourceTest {
         assertTrue(dump.isNotEmpty())
         assertEquals(1, reads)
         assertEquals(3, holds.size)
+    }
+
+    @Test
+    fun `a dip that is the build's own rubbish is cleared, and the build goes on without standing still`() =
+        runBlocking {
+            var reads = 0
+            memory.available = 132
+            memory.onClear = {
+                memory.heap = 90
+                memory.available = 104
+            }
+
+            val dump = source(given = {
+                reads++
+                memory.heap = 167
+                memory.available = 27
+                inputs
+            }).gzipped()
+
+            assertTrue(dump.isNotEmpty())
+            assertEquals(1, reads)
+            assertEquals(emptyList<Long>(), holds)
+            assertTrue(logged.toString(), logged.any { "cleared its rubbish" in it && "27 MB available" in it })
+        }
+
+    @Test
+    fun `a build is not called too big for rubbish that can be cleared`() = runBlocking {
+        memory.available = 4_000
+        memory.onClear = { memory.heap = 90 }
+
+        val dump = source(given = {
+            memory.heap = 300
+            inputs
+        }).gzipped()
+
+        assertTrue(dump.isNotEmpty())
     }
 
     @Test

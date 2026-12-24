@@ -775,7 +775,7 @@ for the numbers and the reasons. **What a dump holds and what is redacted did no
 |---|---|---|
 | `StateDump.build`, `JsonStream`, `StateScrubber` | `:core:data` | makes, cleans and writes one row into gzip before the next |
 | `Needs`, `TextGlance` | `:lib:common` | say which redaction rules could match a text, so the others are not run on it |
-| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for room to begin, stands still up to 20 s when memory dips, then stops |
+| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for room to begin; when memory dips it clears its own rubbish, then stands still up to 20 s, then stops |
 | `MemoryRule` | `:app` | how much memory the phone must have, for a person's report and for a background one ([ADR 269](../adr/0269-a-state-goes-on-a-phone-that-is-nearly-full-and-one-line-says-how-a-report-stands.md)) |
 | `BuildMeter` | `:app` | time, processor time and memory of each stage and each list read, and what the phone has left |
 | `UsageFacts` | `:app` | picks the newest usage events while they are read, so the rest are never held |
@@ -786,7 +786,7 @@ In a report's state block: `stateDump.last` (how the last build went, with its n
 it, also the failed ones), `stateDump.notBegun` (the last time the phone had no room to begin), `stateDump.lastUnfinished` (the
 stage and memory of the last build the app ended during) and `stateDump.sentWithout`. The same lines are in the next dump, as
 its last field, `builds`. In the log, tag `diagnostics`: `state dump built in …`, `state dump not built: stopped at the stage
-"…"`, `the state build waits: …`, `the state build stood still for …`, `nobody waits for the state build any more …`, `the app
+"…"`, `the state build waits: …`, `the state build cleared its rubbish at …`, `the state build stood still for …`, `nobody waits for the state build any more …`, `the app
 ended while a state was being built …`.
 "📤 Send my state to Claude" and its Quick Settings tile keep nothing owed, so they say "⚠️ The phone is low on memory, so nothing
 was sent. Try again in a while."

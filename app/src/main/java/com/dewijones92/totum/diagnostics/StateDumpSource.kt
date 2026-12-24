@@ -101,7 +101,8 @@ internal class StateDumpSource(
 
             override fun everyRow() {
                 asker.ensureActive()
-                if (meter.grownBytes > MemoryRule.MOST_OF_OUR_OWN) {
+                if (hasGrownTooBig(meter) || isTooLow(who, meter)) clearRubbish(meter)
+                if (hasGrownTooBig(meter)) {
                     throw BuildGrewTooBig("the state build had taken ${mb(meter.grownBytes)} MB of its own")
                 }
                 if (isTooLow(who, meter)) holdStill(who, asker, meter)
@@ -114,6 +115,13 @@ internal class StateDumpSource(
             journal.earlier() + "🔨 this one, while its last lines are written: ${meter.words()}"
         }
     }
+
+    private fun clearRubbish(meter: BuildMeter) {
+        val words = meter.clearRubbish()
+        Diag.log("diagnostics", "dewidebug the state build cleared its rubbish at \"${meter.reached()}\": $words")
+    }
+
+    private fun hasGrownTooBig(meter: BuildMeter): Boolean = meter.grownBytes > MemoryRule.MOST_OF_OUR_OWN
 
     private fun isTooLow(who: BuildFor, meter: BuildMeter): Boolean =
         meter.phone.availableBytes < MemoryRule.floor(who, meter.phone)

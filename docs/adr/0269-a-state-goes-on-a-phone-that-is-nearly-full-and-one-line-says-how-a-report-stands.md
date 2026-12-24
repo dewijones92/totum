@@ -47,11 +47,12 @@ memory, so its state waits".
    judgement. A person is waiting for theirs, and the app they are looking at is the last one Android ends; a background build
    must not be what pushes another app out. A person's reports are also built before the others.
 3. **A build that takes more than 160 MB for itself is stopped, however much the phone has.** That is finding 349, where the
-   app went to hundreds of MB. It is two and a half times what a build is allowed, so ordinary rubbish waiting to be collected
-   does not set it off. It counts as one of the report's five attempts, because the build is at fault and not the phone.
-4. **Work is not thrown away.** A build begins only with room for a whole one. If memory then dips, it stands still where it
-   is, for at most 20 seconds, and goes on. If it does have to stop, no retry for ten minutes begins unless the phone has the
-   whole line and 64 MB (280 MB there). Checking costs nothing: nothing is read before the check. A tap may always try.
+   app went to hundreds of MB. It is two and a half times what a build is allowed, and rubbish is cleared before the build is
+   blamed. It counts as one of the report's five attempts, because the build is at fault and not the phone.
+4. **Work is not thrown away.** A build begins only with room for a whole one. If memory then dips, it first clears its
+   own rubbish and looks again: a build that stands still asks for nothing, so nothing else would clear it. If that is not
+   enough it stands still where it is, for at most 20 seconds, and goes on. If it does have to stop, no retry for ten minutes
+   begins unless the phone has the whole line and 64 MB (280 MB there). Checking costs nothing: nothing is read before the check. A tap may always try.
 5. **One line, and it is true** (`ReportStatus`). A report that the Pi has is "sent", and only its extra details "follow". Why
    the details wait is kept apart from why a report waits (`WaitingReports.detailsWhy`), so memory is never given as a reason
    that a report waits. Settings and the crash screen show the same line; the toast says "✅ Report sent. 📤 Extra details are on
@@ -67,11 +68,19 @@ memory, so its state waits".
 
 ## Consequences
 
-- **Reading and building together take 54 MB** on the CI emulator, for the made-up library of the same size in a real database
-  file with real usage files (run 51650200355): Java heap 23 → 58 MB, native heap 47 → 66 MB, 8.1 s. While the lists are read
-  the Java heap grows by at most 29 MB; the usage log is most of that and asks for 73 MB in passing. The "before" is the 105 MB
-  on the real phone: another library and another device, so the two are not a like-for-like pair. `StateDumpMemoryTest` now
-  covers the reading and fails above 60 MB more Java heap or 40 MB more native heap.
+- **Measured like for like on the CI emulator**: the made-up library of the same size, in a real database file with real usage
+  files.
+
+  | | Java heap | Native heap | Time | Most Java heap added while reading |
+  |---|---|---|---|---|
+  | Before (run 51652760199) | 23 → 57 MB | 47 → 65 MB | 6.4 s | 27 MB |
+  | After (run 51650200355) | 23 → 58 MB | 47 → 66 MB | 8.1 s | 29 MB |
+
+  **So decision 1 did not lower the peak at this size.** Reading asks for about 70 MB in passing, nearly all of it for turning
+  7,400 lines of the usage log into events, and that is as true after as before. What decision 1 gives is a bound on what is
+  held as the log grows, and it only ever grows. The 105 MB on the phone, from a log of the same length, was therefore very
+  probably rubbish not yet collected, which a phone with a larger heap lets lie for longer. That is why decision 4 clears it.
+  `StateDumpMemoryTest` now covers the reading and fails above 60 MB more Java heap or 40 MB more native heap.
 - **The 160 MB counts what the whole app allocates meanwhile**, music and loading lists too, because Android gives no figure for
   one thread. So other work can stop a good build. That costs one of the five attempts, the details stay owed, and the next try
   measures from where the app then stands. Only a report that uses all five goes without them, and the line then says so.
@@ -84,4 +93,6 @@ memory, so its state waits".
 ## Not verified
 
 - No build has been measured on a phone with this. The next report carries the numbers.
+- That clearing the rubbish gives a real phone its memory back at once. The tests use a stand-in. The log line `the state build
+  cleared its rubbish at …` has the heap and the memory available before and after.
 - That 54 and 108 MB are the right floors. They come from one phone's figures.

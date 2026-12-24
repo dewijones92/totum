@@ -55,6 +55,14 @@ internal class BuildMeter(
         }
     }
 
+    /** Says what it gave back. What is still too much or too little after it is not rubbish. */
+    fun clearRubbish(): String {
+        val before = memoryNow()
+        memory.clearRubbish()
+        sample()
+        return "$before before, ${memoryNow()} after"
+    }
+
     @Synchronized
     fun end() {
         endStage()
