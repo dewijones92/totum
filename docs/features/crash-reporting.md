@@ -775,7 +775,8 @@ for the numbers and the reasons. **What a dump holds and what is redacted did no
 |---|---|---|
 | `StateDump.build`, `JsonStream`, `StateScrubber` | `:core:data` | makes, cleans and writes one row into gzip before the next |
 | `Needs`, `TextGlance` | `:lib:common` | say which redaction rules could match a text, so the others are not run on it |
-| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for room to begin; when memory dips it clears its own rubbish, then stands still up to 20 s, then stops |
+| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for room to begin |
+| `BuildRoom` | `:app` | asked before every row: when memory dips it clears the build's own rubbish (at most once in 5 s), then stands still up to 20 s, then stops the build |
 | `MemoryRule` | `:app` | how much memory the phone must have, for a person's report and for a background one ([ADR 269](../adr/0269-a-state-goes-on-a-phone-that-is-nearly-full-and-one-line-says-how-a-report-stands.md)) |
 | `BuildMeter` | `:app` | time, processor time and memory of each stage and each list read, and what the phone has left |
 | `UsageFacts` | `:app` | picks the newest usage events while they are read, so the rest are never held |
