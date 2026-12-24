@@ -16,7 +16,8 @@ public interface YouTubeFeeds {
     public suspend fun subscriptionsFeed(after: PageToken? = null): FeedResult
     public suspend fun watchLater(after: PageToken? = null): FeedResult
     public suspend fun history(after: PageToken? = null): FeedResult
-    public suspend fun channel(channelId: String): FeedResult
+    public suspend fun channel(channelId: String, after: PageToken? = null): FeedResult
+    public suspend fun channelShorts(channelId: String, after: PageToken? = null): FeedResult
 }
 
 /** The feeds, named so callers don't hard-code InnerTube browse ids. */

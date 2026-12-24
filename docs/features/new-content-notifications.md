@@ -39,3 +39,9 @@ posted …)`). Opening still clears "🆕 N". `group` is a kept log tag. See
 **A source that could not be read (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md))** is counted in the job's outcome, and Settings → Check for new
 content says "⚠️ 1 source could not be checked, so there may be more". It used to say "nothing new". Tests:
 `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`.
+
+**A notice belongs to its show (2026-12-24, [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)).** Each show's notice has its own identity (`NoticeKey` with the source's
+id), so the next check no longer replaces another show's unread notice. A second notice for a show whose first is still
+showing covers both lots, newest first, and the summary counts everything showing. Log:
+`[content] notice for <source>: N found, M still unread from before, so it says K`. Tests: `NewContentNoticeTest`,
+`ANewEpisodeNoticeKeepsTheOnesBeforeItTest`.

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.history
 
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.Flow
 
@@ -29,4 +30,6 @@ public interface PlayHistoryStore {
     public suspend fun clear(): List<HistoryEntry>
 
     public suspend fun restore(entries: List<HistoryEntry>)
+
+    public suspend fun learnFacts(resolved: MediaItem)
 }

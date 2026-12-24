@@ -4,10 +4,12 @@ import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.domain.asMember
+import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -92,4 +94,13 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
             map + (id.value to entry.copy(items = entry.items.filterNot { it.item.id == itemId }))
         }
     }
+
+    override suspend fun learnFacts(resolved: MediaItem) {
+        playlists.update { map ->
+            map.mapValues { (_, entry) -> entry.copy(items = entry.items.map { it.learning(resolved) }) }
+        }
+    }
+
+    private fun PlayableItem.learning(resolved: MediaItem): PlayableItem =
+        if (item.id == resolved.id) copy(item = item.fillingSilenceFrom(resolved)) else this
 }

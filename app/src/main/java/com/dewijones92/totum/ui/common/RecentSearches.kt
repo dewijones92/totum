@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
@@ -120,7 +121,12 @@ fun rememberClearRecent(clear: () -> List<HistorySlot>, restore: (List<HistorySl
 }
 
 @Composable
-fun RecentSearchChips(recents: RecentSearches?, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+fun RecentSearchChips(
+    recents: RecentSearches?,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    inset: Dp = 16.dp,
+) {
     val forget = rememberForgetRecent(remove = { recents?.remove(it) }, restore = { recents?.restore(it) })
     val shown = recents?.recent.orEmpty()
     if (recents == null || shown.isEmpty()) return
@@ -132,6 +138,7 @@ fun RecentSearchChips(recents: RecentSearches?, onPick: (String) -> Unit, modifi
         },
         onRemove = forget,
         modifier = modifier,
+        inset = inset,
     )
 }
 
@@ -141,12 +148,13 @@ fun RecentChips(
     shown: List<String>,
     onPick: (String) -> Unit,
     onRemove: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inset: Dp = 16.dp,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = inset),
     ) {
         shown.forEach { query ->
             Surface(

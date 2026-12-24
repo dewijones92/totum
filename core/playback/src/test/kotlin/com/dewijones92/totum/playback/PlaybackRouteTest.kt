@@ -63,6 +63,15 @@ class PlaybackRouteTest {
         assertEquals("the torrent server", routeOf("http://127.0.0.1:8090/stream?link=abc", fromDisk = false))
     }
 
+    /** Totum's own manifest server and the torrent server are both on the loopback, so the path tells them apart. */
+    @Test
+    fun `a live manifest Totum built is not the torrent server, though both are on this phone`() {
+        assertEquals(
+            "a live manifest Totum built",
+            routeOf("http://127.0.0.1:41823/live/$VIDEO_ID.mpd", fromDisk = false),
+        )
+    }
+
     @Test
     fun `an ordinary stream url is a direct url`() {
         assertEquals(

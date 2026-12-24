@@ -6,14 +6,20 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.backup.BackupService
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.BackupReadResult
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportOutcome
 import com.dewijones92.totum.importexport.ImportSummary
 import com.dewijones92.totum.importexport.SubscriptionImporter
+import com.dewijones92.totum.operations.OperationEnd
+import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.operations.showing
+import com.dewijones92.totum.operations.tracking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,12 +39,12 @@ class ImportExportViewModel(
     private val importer: SubscriptionImporter,
     val signedIn: StateFlow<Boolean>,
     private val operations: Operations? = null,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     sealed interface State {
         data object Idle : State
-        data object Working : State
-        data class Imported(val summary: ImportSummary) : State
+        data class Imported(val summary: ImportSummary, val stopped: Boolean = false) : State
         data class Failed(val detail: String) : State
     }
 
@@ -46,14 +52,38 @@ class ImportExportViewModel(
     val state: StateFlow<State> = _state.asStateFlow()
 
     fun import(content: String) {
-        _state.value = State.Working
+        if (busy(IMPORT_KEY)) return Diag.log("subs", "an import is already running; the second file was not read")
         // Default dispatcher: parsing (DOM/JSON over a whole export file) is CPU work
         // that must not block the main thread; downstream network calls switch to IO themselves.
-        viewModelScope.launch(Dispatchers.Default) {
-            _state.value = when (val outcome = importer.import(content)) {
-                is ImportOutcome.Done -> State.Imported(outcome.summary)
-                is ImportOutcome.ParseError -> State.Failed(outcome.detail)
+        viewModelScope.launch(work) {
+            var soFar = ImportSummary()
+            try {
+                val end = operations.tracking(IMPORT_KEY, OperationKind.TASK, messages.importing) { progress ->
+                    val outcome = importer.import(content) { done, total, summary ->
+                        soFar = summary
+                        progress?.report(step = done, steps = total)
+                        progress?.detail(messages.importedOf(done, total))
+                    }
+                    ended(outcome)
+                }
+                if (end is OperationEnd.Failed) _state.value = State.Failed(end.why)
+            } catch (cancelled: CancellationException) {
+                Diag.log("subs", "import stopped part-way: $soFar")
+                _state.value = State.Imported(soFar, stopped = true)
+                throw cancelled
             }
+        }
+    }
+
+    private fun ended(outcome: ImportOutcome): OperationEnd = when (outcome) {
+        is ImportOutcome.Done -> {
+            Diag.log("subs", "import finished: ${outcome.summary}")
+            _state.value = State.Imported(outcome.summary)
+            OperationEnd.Done(outcome.summary.podcastsAdded + outcome.summary.channelsAdded)
+        }
+        is ImportOutcome.ParseError -> {
+            _state.value = State.Failed(outcome.detail)
+            OperationEnd.Nothing
         }
     }
 
@@ -88,6 +118,8 @@ class ImportExportViewModel(
         val unreadable: String,
         val tooNew: String,
         val restored: (BackupService.RestoreSummary) -> String,
+        val importing: String,
+        val importedOf: (Int, Int) -> String,
     )
 
     fun clearResult() {
@@ -95,6 +127,8 @@ class ImportExportViewModel(
     }
 
     companion object {
+        private const val IMPORT_KEY = "import-subscriptions"
+
         /** [messages] comes from the screen, which owns the string resources. */
         fun factory(container: AppContainer, messages: Messages): ViewModelProvider.Factory = viewModelFactory {
             initializer {

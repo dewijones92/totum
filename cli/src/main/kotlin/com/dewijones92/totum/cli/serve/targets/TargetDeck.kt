@@ -304,7 +304,21 @@ internal class TargetDeck(
         return if (accepted is EnqueueResult.Accepted) EnqueueResult.Accepted(state()) else accepted
     }
 
-    suspend fun accept(request: TargetQueueRequest): EnqueueResult = lock.withLock { acceptLocked(request) }
+    suspend fun accept(request: TargetQueueRequest): EnqueueResult = lock.withLock {
+        val accepted = acceptLocked(request)
+        val ask = request.sleep?.takeIf { it.kind == SleepKind.AFTER_TIME }
+        if (accepted is EnqueueResult.Accepted && ask != null) {
+            Diag.log(
+                "targets",
+                "dewidebug ${target.id}: the queue came with its own timer (${ask.seconds}s, treat=${ask.treat}), " +
+                    "set before anything plays",
+            )
+            armSleep(ask)
+            EnqueueResult.Accepted(state())
+        } else {
+            accepted
+        }
+    }
 
     private fun nothingPlayable(request: TargetQueueRequest, refusal: String?): EnqueueResult.Refused {
         val because = refusal?.let { ": $it" }.orEmpty()

@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
@@ -67,35 +68,40 @@ public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : LocalPl
     override suspend fun removeItem(id: PlaylistId, itemId: MediaItemId): Unit =
         dao.deleteItem(id.value, itemId.value)
 
-    private fun PlayableItem.toEntity(playlistId: String, position: Long): LocalPlaylistItemEntity {
-        val (type, handle) = handle.typeAndHandle()
-        return LocalPlaylistItemEntity(
-            playlistId = playlistId,
-            itemId = item.id.value,
-            position = position,
-            title = item.title,
-            author = item.author,
-            publisher = item.publisher,
-            thumbnailUrl = item.thumbnailUrl?.value,
-            sourceId = item.sourceId.value,
-            contentKind = item.contentKind.name,
-            // The listing's own facts, or they are lost the moment the row is written -- see
-            // PlaylistItemColumns.
-            viewsText = item.viewsText,
-            publishedText = item.publishedText,
-            publishedAtEpochMs = item.publishedAt?.toEpochMilli(),
-            durationMs = item.duration?.inWholeMilliseconds,
-            sourceUrl = item.sourceUrl?.value,
-            membersOnly = item.membersOnly,
-            albumId = item.album?.id,
-            albumTitle = item.album?.title,
-            playbackType = type,
-            handle = handle,
-            mediaUrl = item.mediaUrl?.storedValue(),
-        )
-    }
+    override suspend fun learnFacts(resolved: MediaItem): Unit = dao.learnFacts(resolved)
 
     private companion object {
         const val ALREADY_THERE = -1L
     }
+}
+
+internal fun LocalPlaylistItemEntity.learning(resolved: MediaItem): LocalPlaylistItemEntity? =
+    playlistItemFrom(this)?.learning(resolved)?.toEntity(playlistId, position)
+
+internal fun PlayableItem.toEntity(playlistId: String, position: Long): LocalPlaylistItemEntity {
+    val (type, handle) = handle.typeAndHandle()
+    return LocalPlaylistItemEntity(
+        playlistId = playlistId,
+        itemId = item.id.value,
+        position = position,
+        title = item.title,
+        author = item.author,
+        publisher = item.publisher,
+        thumbnailUrl = item.thumbnailUrl?.value,
+        sourceId = item.sourceId.value,
+        contentKind = item.contentKind.name,
+        // The listing's own facts, or they are lost the moment the row is written -- see
+        // PlaylistItemColumns.
+        viewsText = item.viewsText,
+        publishedText = item.publishedText,
+        publishedAtEpochMs = item.publishedAt?.toEpochMilli(),
+        durationMs = item.duration?.inWholeMilliseconds,
+        sourceUrl = item.sourceUrl?.value,
+        membersOnly = item.membersOnly,
+        albumId = item.album?.id,
+        albumTitle = item.album?.title,
+        playbackType = type,
+        handle = handle,
+        mediaUrl = item.mediaUrl?.storedValue(),
+    )
 }

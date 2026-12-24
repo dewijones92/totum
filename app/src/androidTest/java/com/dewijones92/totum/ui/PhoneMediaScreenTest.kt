@@ -113,6 +113,7 @@ class PhoneMediaScreenTest {
         show()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("totum-phone-video").fetchSemanticsNodes().isNotEmpty() }
 
+        TestShots.take("phone-media-search-box")
         compose.onNodeWithTag(PHONE_SEARCH_TAG).performTextInput("zzznomatch")
         compose.waitUntil(
             15_000

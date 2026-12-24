@@ -1,6 +1,7 @@
 package com.dewijones92.totum.data.net
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.LabelledText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -51,7 +52,7 @@ public class OkHttpTextFetcher(private val client: OkHttpClient) : HttpTextFetch
                     when {
                         response.code == NOT_MODIFIED && !known.isEmpty -> ConditionalFetch.NotModified
                         response.isSuccessful -> ConditionalFetch.Changed(
-                            response.body.string(),
+                            LabelledText.decode(response.body.bytes(), response.body.contentType()?.charset()),
                             FeedValidators(response.header("ETag"), response.header("Last-Modified")),
                         )
                         else -> ConditionalFetch.Failed(
