@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.placeholderTitleFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -86,6 +87,7 @@ internal object SharesInFlight {
 
     val count: Int get() = jobs.size
 
+    @OptIn(DelicateCoroutinesApi::class)
     fun launch(scope: CoroutineScope, work: suspend () -> Unit): Job {
         val job = scope.launch(start = CoroutineStart.ATOMIC) { work() }
         jobs += job
