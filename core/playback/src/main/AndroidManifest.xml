@@ -11,7 +11,7 @@
 
     <application>
         <!-- Must be exported so system media controls and resumption can bind;
-             Media3 gates controller access in MediaSessionService.onGetSession. -->
+             ControllerAccess says what each controller may ask for (ADR 276). -->
         <service
             android:name=".PlaybackService"
             android:exported="true"

@@ -3,7 +3,7 @@ title: Subtitles and captions
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # Subtitles
@@ -140,3 +140,11 @@ was logged, because a load that worked and a caption that showed said nothing. `
 track selected (and how many were offered), each caption file loaded (language, bytes, time) and the first caption
 on screen. `AnOriginalLanguageTrackShowsCuesTest` (device) shows an `en-orig` track rendering cues exactly as `en`
 does, and the real `en-orig` TTML for that video parses, so the phone's cause is not yet known.
+
+## An empty torrent file list is not kept (24 December 2026)
+
+The home server gives up waiting for a torrent's file list after about 30 s and answers with none. That empty answer was kept
+until the app restarted, so the torrent's own subtitles never showed even once the list existed. `TorrentSidecarSubtitles` now
+keeps only a list with files in it, and an empty one never replaces a full one. The next play asks again and waits the short
+wait (1.5 s), not the 8 s one, which is for a list still on its way. In a report: `the home server gave an empty file list, so
+it is not kept`. Tests: `TorrentSidecarSubtitlesWaitTest`.

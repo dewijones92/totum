@@ -23,6 +23,7 @@ public object FirstUses {
         UPDATE_ASKED_AT_THE_TAP("a tap on the update banner asked GitHub for the newest release first"),
         UPLOAD_RESUMED("a report or state that went on from where an earlier try stopped"),
         SWIPES_SWITCHED("the brightness and volume swipes switched off or on in the fullscreen player"),
+        SAVED_PICTURE_DRAWN("a downloaded item's saved picture drawn while the network could not give it"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

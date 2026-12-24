@@ -8,6 +8,7 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 
 class CastPictureVerdictTest {
 
@@ -16,7 +17,7 @@ class CastPictureVerdictTest {
     private val tv = FakeCastTv()
     private val dir = Files.createTempDirectory("cast-picture").toFile()
     private val origins = mutableListOf<RangeOrigin>()
-    private val lines = mutableListOf<String>()
+    private val lines = CopyOnWriteArrayList<String>()
     private val previousSink = Diag.sink
     private val server = CastStreamServer(
         engines = { FakeAudioEngine() },

@@ -173,6 +173,7 @@ dependencies {
   // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(testFixtures(project(":core:data")))
   // The fast player path is HTTP-shaped, so its tests drive a real InnerTubeClient against a
   // local server rather than faking the client and proving nothing about the parsing.
   testImplementation(libs.okhttp.mockwebserver)
@@ -182,6 +183,8 @@ dependencies {
   androidTestImplementation(libs.media3.exoplayer)
   androidTestImplementation(libs.media3.session)
   androidTestImplementation(testFixtures(project(":lib:ytdlp")))
+  androidTestImplementation(testFixtures(project(":core:data")))
+  androidTestImplementation(testFixtures(project(":lib:common")))
   androidTestImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)

@@ -29,6 +29,7 @@ class SendMyStateTest {
             StateSend.Sent(SENT_BYTES),
             StateSend.NotSignedIn,
             StateSend.NotGathered,
+            StateSend.LowMemory,
             StateSend.Refused,
             StateSend.TestRun,
         ).map { it.message(resources) }

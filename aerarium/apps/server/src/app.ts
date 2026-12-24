@@ -2,6 +2,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import {
   AccountPatch,
+  addDays,
   computeNetWorth,
   ManualBalance,
   NewManualAccount,
@@ -11,6 +12,7 @@ import {
   Category,
   categorise,
   findTransfers,
+  londonDay,
   outgoings as computeOutgoings,
   type OutgoingsDto,
   type TransactionDto,
@@ -23,8 +25,8 @@ import {
 import { Hono, type Context } from 'hono';
 import { ZodError, z } from 'zod';
 import type { FakeConnector } from './connectors/fake.ts';
-import type { EnableBankingFlow } from './consent/enable-banking-flow.ts';
-import type { MonzoApi } from './connectors/monzo.ts';
+import type { CallbackOutcome, EnableBankingFlow } from './consent/enable-banking-flow.ts';
+import type { MonzoApi, MonzoSecrets } from './connectors/monzo.ts';
 import type { SettingsStore } from './store/settings.ts';
 import { maybeWeekly, type WeeklyDeps } from './notify/weekly.ts';
 import type { Nudges } from './notify/nudges.ts';
@@ -80,8 +82,6 @@ function remoteFromConnInfo(c: Context): string | undefined {
     return undefined;
   }
 }
-
-const today = (d: Date): string => d.toISOString().slice(0, 10);
 
 export function createApp(deps: AppDeps): Hono {
   const { log, accounts, connections, transactions, engine, clock } = deps;
@@ -180,13 +180,17 @@ export function createApp(deps: AppDeps): Hono {
     return a;
   };
 
+  const refuseFuture = (asOf: string) => {
+    if (asOf > londonDay(clock()))
+      throw new HttpError(400, 'A balance cannot be dated after today: pick today or earlier');
+  };
+
   app.get('/api/dashboard', (c) => {
     const list = accounts.list();
-    const since = new Date(clock().getTime() - 400 * 86_400_000);
     const body: Dashboard = {
       netWorth: computeNetWorth(list),
       accounts: list,
-      history: deps.netWorthDays.since(today(since)),
+      history: deps.netWorthDays.since(addDays(londonDay(clock()), -400)),
     };
     return c.json(body);
   });
@@ -195,6 +199,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.post('/api/accounts/manual', async (c) => {
     const input = NewManualAccount.parse(await c.req.json());
+    refuseFuture(input.asOf);
     const now = clock().toISOString();
     const id = accounts.createManual(input, now);
     accounts.recordBalance(id, input.asOf, input.balanceMinor, input.currency, now);
@@ -214,6 +219,7 @@ export function createApp(deps: AppDeps): Hono {
   app.post('/api/accounts/:id/balance', async (c) => {
     const a = manualAccount(c.req.param('id'));
     const input = ManualBalance.parse(await c.req.json());
+    refuseFuture(input.asOf);
     accounts.recordBalance(a.id, input.asOf, input.balanceMinor, a.currency, clock().toISOString());
     log.info({ id: a.id, asOf: input.asOf }, 'dewidebug manual balance recorded');
     return c.json(accounts.get(a.id));
@@ -233,7 +239,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   const recentTransactions = () => {
-    const since = new Date(clock().getTime() - 800 * 86_400_000).toISOString().slice(0, 10);
+    const since = addDays(londonDay(clock()), -800);
     return transactions.list({ since, limit: 50_000 });
   };
 
@@ -267,7 +273,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/outgoings', (c) => {
     const o = computeOutgoings(
       recentTransactions().filter((t) => t.currency === 'GBP'),
-      clock().toISOString().slice(0, 10),
+      londonDay(clock()),
     );
     const byId = new Map(accounts.list().map((a) => [a.id, a]));
     const enrich = (r: (typeof o.recurring)[number]) => {
@@ -382,22 +388,37 @@ export function createApp(deps: AppDeps): Hono {
     if (conn?.kind !== 'enable-banking') throw new HttpError(404, 'No such bank connection');
     const cfg = z.object({ aspspName: z.string(), aspspCountry: z.string() }).parse(conn.config);
     log.info({ id: conn.id }, 'dewidebug reconnect asked for');
-    return c.json(await flow().start({ name: cfg.aspspName, country: cfg.aspspCountry }, clock()));
+    return c.json(
+      await flow().start({ name: cfg.aspspName, country: cfg.aspspCountry }, clock(), conn.id),
+    );
   });
 
-  app.get('/api/eb/callback', async (c) => {
-    const outcome = await flow().callback(
-      {
-        code: c.req.query('code'),
-        state: c.req.query('state'),
-        error: c.req.query('error'),
-        error_description: c.req.query('error_description'),
-      },
-      clock(),
+  const notConnected = (c: Context, reason: string) =>
+    c.redirect(`/connections?failed=${encodeURIComponent(reason)}`, 302);
+
+  const signInBroke = (c: Context, bank: string, error: unknown) => {
+    log.error({ bank, err: error }, 'dewidebug sign-in could not be finished with the provider');
+    return notConnected(
+      c,
+      `${bank} did not answer as expected while finishing the sign-in. Nothing was changed: start again in a few minutes.`,
     );
-    if (outcome.kind === 'refused') {
-      return c.redirect(`/connections?failed=${encodeURIComponent(outcome.reason)}`, 302);
+  };
+
+  app.get('/api/eb/callback', async (c) => {
+    const query = {
+      code: c.req.query('code'),
+      state: c.req.query('state'),
+      error: c.req.query('error'),
+      error_description: c.req.query('error_description'),
+    };
+    const banks = flow();
+    let outcome: CallbackOutcome;
+    try {
+      outcome = await banks.callback(query, clock());
+    } catch (error) {
+      return signInBroke(c, 'The bank connection', error);
     }
+    if (outcome.kind === 'refused') return notConnected(c, outcome.reason);
     const conn = connections.get(outcome.connectionId);
     if (conn) void engine.run(conn, outcome.renewed ? 'consent renewed' : 'just connected');
     return c.redirect(
@@ -457,16 +478,20 @@ export function createApp(deps: AppDeps): Hono {
         { hasState: state !== '', hasCode: Boolean(code) },
         'dewidebug monzo callback refused',
       );
-      return c.redirect(
-        `/connections?failed=${encodeURIComponent('Monzo sign-in was not started here or has expired. Start again.')}`,
-        302,
-      );
+      return notConnected(c, 'Monzo sign-in was not started here or has expired. Start again.');
     }
-    const secrets = await m.api.exchange(code, clock());
+    let secrets: MonzoSecrets;
+    try {
+      secrets = await m.api.exchange(code, clock());
+    } catch (error) {
+      return signInBroke(c, 'Monzo', error);
+    }
     const existing = connections.list().find((x) => x.kind === 'monzo');
+    const approvalAskedAt = clock().toISOString();
+    const config = { ...existing?.config, approvalAskedAt };
     const id = existing
-      ? (connections.update(existing.id, { secrets }), existing.id)
-      : connections.create({ kind: 'monzo', label: 'Monzo', secrets }, clock().toISOString());
+      ? (connections.update(existing.id, { secrets, config }), existing.id)
+      : connections.create({ kind: 'monzo', label: 'Monzo', secrets, config }, approvalAskedAt);
     log.info(
       { id, renewed: existing !== undefined },
       'dewidebug monzo connected; waiting for in-app approval',
@@ -499,10 +524,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/api/reports', (c) => c.json(deps.weekly.reports.list(104)));
 
-  app.post('/api/reports/run', async (c) => {
-    const r = await maybeWeekly(deps.weekly, clock(), true);
-    return c.json(r, 201);
-  });
+  app.post('/api/reports/run', (c) => c.json(maybeWeekly(deps.weekly, clock(), true), 201));
 
   if (deps.fake) {
     const fake = deps.fake;

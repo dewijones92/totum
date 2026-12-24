@@ -72,6 +72,13 @@ public class BuiltState(
     public val items: Map<String, PlayableItem>,
 )
 
+internal class GatheredState(
+    val state: AppState,
+    val counts: Map<String, Int>,
+    val notes: List<String>,
+    val items: () -> Map<String, PlayableItem>,
+)
+
 @Suppress("TooManyFunctions")
 public object AppStateBuilder {
 
@@ -80,9 +87,28 @@ public object AppStateBuilder {
     public const val MAX_EVENTS: Int = 5_000
 
     public fun build(inputs: AppStateInputs): BuiltState {
-        val facts = Facts(inputs)
-        val prose = ReportRedactor(inputs.secrets, inputs.hosts)
+        val gathered = gather(inputs)
         val identifiers = ReportRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
+        val tree = StateJson.encodeToJsonElement(AppState.serializer(), gathered.state)
+        val scrubbed = StateScrub.clean(tree, identifiers)
+        return BuiltState(
+            json = scrubbed.element as JsonObject,
+            counts = gathered.counts,
+            notes = gathered.notes,
+            droppedKeys = scrubbed.droppedKeys,
+            redactedValues = scrubbed.redactedValues,
+            items = gathered.items(),
+        )
+    }
+
+    /** The state before its identifiers are cleaned. [everyRow] is called for each row and may throw to stop. */
+    internal fun gather(inputs: AppStateInputs, everyRow: () -> Unit = {}): GatheredState {
+        val facts = Facts(inputs, everyRow)
+        val prose = ReportRedactor(inputs.secrets, inputs.hosts)
+        fun cleaned(text: String): String {
+            everyRow()
+            return prose.redact(facts.withoutHiddenTitles(text))
+        }
         val notes = mutableListOf<String>()
         val listens = inputs.listens.sortedByDescending { it.atMs }
         val allOthers = inputs.stats.sortedByDescending { it.atMs }
@@ -122,25 +148,13 @@ public object AppStateBuilder {
             ).map { EventRow(facts.at(it.atEpochMs), it.atEpochMs, it.tag, it.message) },
         ).let { built ->
             built.copy(
-                otherStats = built.otherStats.map {
-                    it.copy(
-                        detail = prose.redact(facts.withoutHiddenTitles(it.detail))
-                    )
-                },
-                events = built.events.map { it.copy(message = prose.redact(facts.withoutHiddenTitles(it.message))) },
+                otherStats = built.otherStats.map { it.copy(detail = cleaned(it.detail)) },
+                events = built.events.map { it.copy(message = cleaned(it.message)) },
             )
         }
         val counts = countsOf(state)
         val counted = state.copy(snapshot = state.snapshot.copy(counts = counts))
-        val scrubbed = StateScrub.clean(StateJson.encodeToJsonElement(AppState.serializer(), counted), identifiers)
-        return BuiltState(
-            json = scrubbed.element as JsonObject,
-            counts = counts,
-            notes = notes,
-            droppedKeys = scrubbed.droppedKeys,
-            redactedValues = scrubbed.redactedValues,
-            items = facts.index(),
-        )
+        return GatheredState(counted, counts, notes, facts::index)
     }
 
     public fun settings(values: Map<String, String>): JsonObject =
@@ -196,7 +210,19 @@ public object AppStateBuilder {
 
     private val TIME: DateTimeFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
-    private class Facts(private val inputs: AppStateInputs) {
+    private class HiddenTitle(val real: String, val safe: String) {
+        val folded: String = foldedForSearch(real)
+    }
+
+    private fun foldedForSearch(text: String): String = buildString(text.length) {
+        text.codePoints().forEach { appendCodePoint(Character.toLowerCase(Character.toUpperCase(it))) }
+    }
+
+    private class MemberOfGroup(val id: String) {
+        val inAddress: String = id.substringAfterLast(':')
+    }
+
+    private class Facts(private val inputs: AppStateInputs, private val everyRow: () -> Unit) {
         private val progress: Map<String, BackupProgress> =
             inputs.backup.progress.associateBy { canonicalItemId(it.itemId) }
         private val queueEntries: List<QueueEntry> = inputs.queue.entries
@@ -207,17 +233,33 @@ public object AppStateBuilder {
             .flatMap { it.items }.mapTo(mutableSetOf()) { canonicalItemId(it.itemId) }
         private val downloaded: Map<String, DownloadedMedia> =
             inputs.downloaded.associateBy { canonicalItemId(it.item.id.value) }
-        private val groupIds: List<Pair<String, List<String>>> =
-            inputs.backup.groups.map { it.name to it.sources.map(BackupSubscription::id) }
+        private val groupMembers: List<Pair<String, List<MemberOfGroup>>> =
+            inputs.backup.groups.map { group -> group.name to group.sources.map { MemberOfGroup(it.id) } }
+        private val groupsOfSource: MutableMap<Pair<String, String?>, List<String>> = mutableMapOf()
         private val titles: MutableMap<String, String> = mutableMapOf()
         private val hiddenTitles: MutableMap<String, String> = mutableMapOf()
 
         fun shown(id: String, title: String, author: String?): String =
             inputs.titleFor(id, title, author).also { if (it != title) hiddenTitles[title] = it }
 
-        fun withoutHiddenTitles(text: String): String =
+        private val longestHiddenFirst: List<HiddenTitle> by lazy {
             hiddenTitles.entries.filter { it.key.length >= MIN_HIDDEN_TITLE }.sortedByDescending { it.key.length }
-                .fold(text) { acc, (real, safe) -> acc.replace(real, safe, ignoreCase = true) }
+                .map { (real, safe) -> HiddenTitle(real, safe) }
+        }
+
+        /** Only once every row has been made: a title is known to be hidden when its row is. */
+        fun withoutHiddenTitles(text: String): String {
+            if (longestHiddenFirst.isEmpty()) return text
+            var shown = text
+            var folded = foldedForSearch(text)
+            longestHiddenFirst.forEach { title ->
+                if (title.folded in folded) {
+                    shown = shown.replace(title.real, title.safe, ignoreCase = true)
+                    folded = foldedForSearch(shown)
+                }
+            }
+            return shown
+        }
 
         fun at(ms: Long): String = TIME.format(
             Instant.ofEpochMilli(ms).atZone(inputs.zone).toOffsetDateTime().withNano(0)
@@ -256,6 +298,7 @@ public object AppStateBuilder {
             addedAt: Long? = null,
             current: Boolean = false,
         ): ItemRow {
+            everyRow()
             val id = canonicalItemId(item.itemId)
             val shown = shown(item.itemId, item.title, item.author)
             titles.putIfAbsent(id, shown)
@@ -308,9 +351,12 @@ public object AppStateBuilder {
             URLDecoder.decode(URI(url).path.substringAfterLast('/'), Charsets.UTF_8)
         }.getOrNull()
 
-        private fun groupsOf(item: BackupItem): List<String> = groupIds.filter { (_, ids) ->
-            ids.any { id -> id == item.sourceId || (item.sourceUrl?.contains(id.substringAfterLast(':')) == true) }
-        }.map { it.first }
+        private fun groupsOf(item: BackupItem): List<String> =
+            groupsOfSource.getOrPut(item.sourceId to item.sourceUrl) {
+                groupMembers.filter { (_, members) ->
+                    members.any { it.id == item.sourceId || item.sourceUrl?.contains(it.inAddress) == true }
+                }.map { it.first }
+            }
 
         fun subscription(entry: BackupSubscription) = SubscriptionRow(
             title = entry.title,

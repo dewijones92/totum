@@ -19,6 +19,7 @@ import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -127,6 +128,23 @@ class LibraryViewModelTest {
         advanceUntilIdle()
 
         assertEquals(emptyList<String>(), model.downloaded.value.map { it.item.id.value })
+    }
+
+    @Test
+    fun `storage counts the pictures saved with the downloads`() = runTest(dispatcher) {
+        downloads.download(item("a", HttpUrl.of("https://cdn.example.com/a.mp3")))
+        val pictures = flowOf(500L)
+        val model = LibraryViewModel(
+            queue,
+            downloads,
+            fileSize = { FAKE_SIZE },
+            io = dispatcher,
+            pictureBytes = pictures,
+        )
+        backgroundScope.launch { model.storage.collect { } }
+        advanceUntilIdle()
+
+        assertEquals(FAKE_SIZE + 500L, model.storage.value.usedBytes)
     }
 
     /** The point of the summary: it must agree with the rows, not be counted separately. */
