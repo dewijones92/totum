@@ -28,6 +28,7 @@ import com.dewijones92.totum.jobs.QueueTidyWorker
 import com.dewijones92.totum.jobs.TripWorker
 import com.dewijones92.totum.longones.freshenChannels
 import com.dewijones92.totum.notifications.NewContentWorker
+import com.dewijones92.totum.pictures.SavedPicturesWorker
 import com.dewijones92.totum.playback.cast.HomeLan
 import com.dewijones92.totum.playback.startGapless
 import com.dewijones92.totum.recorder.cleanUpAfterAKilledRecording
@@ -72,6 +73,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         container.refreshSubscriptions()
         // Keep the queue listenable offline: fetch each queued item's audio.
         container.startQueueAutoDownload()
+        container.pictures?.start()
         container.applicationScope.launch {
             combine(container.pinStore.pins, container.recentActions.recent) { pins, recent -> pins to recent }
                 .collect { (pins, recent) -> container.homeScreenShortcuts?.publish(pins, recent) }
@@ -88,6 +90,7 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
         QueueTidyWorker.schedule(this)
         BackupCheckWorker.schedule(this)
         TripWorker.schedule(this)
+        SavedPicturesWorker.schedule(this)
         MorningWorker.schedule(this)
         container.applicationScope.launch { container.groupNews.warm() }
         val metered = { container.networkHealth.now().metered }
@@ -217,7 +220,8 @@ class TotumApplication : Application(), SingletonImageLoader.Factory {
      * registers it automatically — so thumbnails ride the same HTTP stack the
      * rest of the app uses. Crossfade so images fade in rather than pop.
      */
-    override fun newImageLoader(context: PlatformContext): ImageLoader = homeServerAwareImageLoader(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        homeServerAwareImageLoader(context, container.pictures)
 }
 
 private fun Application.recordFirstUsesOnARealPhone() {

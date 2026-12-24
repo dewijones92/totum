@@ -273,4 +273,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
 | 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
 | 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
+| 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
 | 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |

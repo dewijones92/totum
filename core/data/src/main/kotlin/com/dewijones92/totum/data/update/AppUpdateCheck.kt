@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 public sealed interface UpdateStatus {
     public data object NotChecked : UpdateStatus
@@ -18,6 +19,15 @@ public sealed interface UpdateStatus {
 
     public data class OutOfDate(val installed: AppVersion, val latest: Release) : UpdateStatus
 }
+
+public val UpdateStatus.latestKnown: AppVersion?
+    get() = when (this) {
+        is UpdateStatus.OutOfDate -> latest.version
+        is UpdateStatus.UpToDate -> latest
+        is UpdateStatus.NotApplicable, UpdateStatus.NotChecked, is UpdateStatus.Unknown -> null
+    }
+
+public data class Checked(val status: UpdateStatus, val problem: String?)
 
 public class AppUpdateCheck(
     private val installedName: String,
@@ -32,38 +42,84 @@ public class AppUpdateCheck(
 
     @Volatile private var lastCheckedAtMs: Long? = null
 
+    @Volatile private var lastAnsweredAtMs: Long? = null
+
     @Volatile private var lastProblem: String? = null
 
-    public suspend fun checkNow(reason: String): UpdateStatus {
-        val version = installed ?: return mutableStatus.value.also {
+    private val lock = Any()
+    private var asked = 0L
+    private var newestAnswered = 0L
+
+    public suspend fun checkNow(reason: String): UpdateStatus = lookUp(reason).status
+
+    public suspend fun lookUp(reason: String): Checked {
+        val version = installed ?: return Checked(mutableStatus.value, null).also {
             Diag.log(TAG, "not checking for an update ($reason): installed \"$installedName\" is not a release build")
         }
-        lastCheckedAtMs = now()
-        val verdict = when (val lookup = source.latest()) {
+        val turn = synchronized(lock) {
+            lastCheckedAtMs = now()
+            ++asked
+        }
+        val lookup = source.latest()
+        return synchronized(lock) { settle(version, turn, lookup, reason) }
+    }
+
+    private fun settle(version: AppVersion, turn: Long, lookup: ReleaseLookup, reason: String): Checked {
+        val before = mutableStatus.value
+        if (turn < newestAnswered) {
+            Diag.log(
+                TAG,
+                "dewidebug late answer to check $turn ($reason) ignored, check $newestAnswered has answered since: " +
+                    "it said ${describe(lookup)}, kept ${describe(before)}",
+            )
+            return Checked(before, null)
+        }
+        val verdict = when (lookup) {
             is ReleaseLookup.Found -> {
+                newestAnswered = turn
+                lastAnsweredAtMs = now()
                 lastProblem = null
                 judge(version, lookup.release)
             }
             is ReleaseLookup.Unavailable -> {
                 lastProblem = lookup.detail
-                when (val previous = mutableStatus.value) {
-                    is UpdateStatus.OutOfDate, is UpdateStatus.UpToDate -> previous
+                when (before) {
+                    is UpdateStatus.OutOfDate, is UpdateStatus.UpToDate -> before
                     else -> UpdateStatus.Unknown(version, lookup.detail)
                 }
             }
         }
-        val problem = lastProblem?.let { " [lookup failed: $it]" }.orEmpty()
-        Diag.log(TAG, "checked ($reason): installed=$version -> ${describe(verdict)}$problem")
+        val problem = lastProblem
+        Diag.log(
+            TAG,
+            "checked ($reason): installed=$version -> ${describe(verdict)}" +
+                problem?.let { " [lookup failed: $it]" }.orEmpty(),
+        )
         mutableStatus.value = verdict
-        return verdict
+        return Checked(verdict, problem)
+    }
+
+    public suspend fun checkAtTheFront() {
+        if (installed == null) return
+        val at = now()
+        val sinceAsked = lastCheckedAtMs?.let { at - it }
+        val sinceAnswered = lastAnsweredAtMs?.let { at - it }
+        val notAsking = when {
+            sinceAsked == null -> "the check at launch has not run yet"
+            sinceAsked in 0 until ASK_AGAIN_AFTER.inWholeMilliseconds -> "GitHub was asked ${sinceAsked}ms ago"
+            sinceAnswered != null && sinceAnswered in 0 until ANSWER_KEEPS_FOR.inWholeMilliseconds ->
+                "GitHub answered ${sinceAnswered}ms ago"
+            else -> null
+        }
+        if (notAsking != null) {
+            Diag.log(TAG, "dewidebug app at the front: not checking for an update, $notAsking")
+            return
+        }
+        checkNow("app at the front, last answer ${sinceAnswered?.let { "${it}ms ago" } ?: "never"}")
     }
 
     public suspend fun newerBuildSeen(seen: AppVersion, where: String) {
-        val latestKnown = when (val known = mutableStatus.value) {
-            is UpdateStatus.OutOfDate -> known.latest.version
-            is UpdateStatus.UpToDate -> known.latest
-            is UpdateStatus.NotApplicable, UpdateStatus.NotChecked, is UpdateStatus.Unknown -> null
-        }
+        val latestKnown = mutableStatus.value.latestKnown
         if (latestKnown != null && latestKnown >= seen) {
             Diag.log(TAG, "$where runs $seen; not asking GitHub again, v$latestKnown is already known")
             return
@@ -83,11 +139,14 @@ public class AppUpdateCheck(
         put("update.installed", installedName)
         put("update.status", describe(mutableStatus.value))
         put("update.checkedAtMs", lastCheckedAtMs?.toString() ?: "never")
+        put("update.answeredAtMs", lastAnsweredAtMs?.toString() ?: "never")
         put("update.lastProblem", lastProblem ?: "none")
     }
 
     private companion object {
         const val TAG = "update"
+        val ASK_AGAIN_AFTER = 5.minutes
+        val ANSWER_KEEPS_FOR = 15.minutes
 
         fun judge(installed: AppVersion, latest: Release): UpdateStatus =
             if (latest.version > installed) {
@@ -95,6 +154,11 @@ public class AppUpdateCheck(
             } else {
                 UpdateStatus.UpToDate(installed, latest.version)
             }
+
+        fun describe(lookup: ReleaseLookup): String = when (lookup) {
+            is ReleaseLookup.Found -> "v${lookup.release.version}"
+            is ReleaseLookup.Unavailable -> "nothing (${lookup.detail})"
+        }
 
         fun describe(status: UpdateStatus): String = when (status) {
             UpdateStatus.NotChecked -> "not checked yet"
