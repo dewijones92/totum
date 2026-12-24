@@ -70,7 +70,7 @@ jobs:
 
   images:
     name: Image builds and starts (${{ matrix.image }})
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -84,11 +84,13 @@ jobs:
             target: ai
             inputs: server/totum-cli/Dockerfile
             smoke: java -version && node --version && claude --version && /opt/totum/bin/totum --help
+            health: "8780"
           - image: totum-cli-fetch
             context: server/totum-cli
             target: fetch
             inputs: server/totum-cli/Dockerfile server/totum-cli/requirements.txt server/totum-cli/patches
             smoke: java -version && ffmpeg -version && mpv --version && /opt/venv/bin/yt-dlp --version && /opt/totum/bin/totum --help
+            health: "8770"
           - image: totum-audio
             context: server/totum-audio
             inputs: server/totum-audio/Dockerfile
@@ -120,6 +122,7 @@ jobs:
           set -euo pipefail
           latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$GITHUB_REPOSITORY/releases/latest")
           version=${latest##*/v}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "dewidebug ship-check: the totum-cli images take the command-line tool of release $version"
           docker buildx build --load --tag ship-check ${TARGET:+--target "$TARGET" --build-arg "TOTUM_VERSION=$version"} "$CONTEXT"
       - name: Start what is inside it
@@ -127,6 +130,24 @@ jobs:
         env:
           SMOKE: ${{ matrix.smoke }}
         run: docker run --rm --entrypoint sh ship-check -c "$SMOKE"
+      - name: Its service answers its health check, with no network and no settings
+        if: steps.touched.outputs.yes == 'true' && matrix.health != ''
+        env:
+          IMAGE: ${{ matrix.image }}
+          PORT: ${{ matrix.health }}
+        run: |
+          set -euo pipefail
+          docker run --detach --name service --network none --env PIP_NO_INDEX=1 --tmpfs /media:uid=1000 ship-check
+          for attempt in $(seq 1 60); do
+            if health=$(docker exec service curl -fsS "http://127.0.0.1:$PORT/health"); then
+              echo "dewidebug ship-check $IMAGE: healthy after ${attempt}s: $health"
+              if [ "$IMAGE" = totum-cli-fetch ]; then grep -F "\"$VERSION\"" <<< "$health"; fi
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs service
+          exit 1
       - name: Aerarium answers its health check
         if: steps.touched.outputs.yes == 'true' && matrix.image == 'aerarium'
         run: |

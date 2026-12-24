@@ -92,9 +92,9 @@ would have stopped Aerarium's deploy, because its image no longer carries corepa
 - `ship-check.yml` runs on a PR that changes a Dockerfile or the pins it installs, the Gradle versions, the R8 rules, or
   Aerarium's Node or pnpm version. Each job compares the PR with its base and builds only what is affected: the R8 release (and
   that `FfmpegAudioDecoder.growOutputBuffer` is still in it), Aerarium's image (it must answer `/healthz`), the two `totum-cli`
-  images, `totum-audio` and the crash sink (each must start what it holds).
-- It has no secrets, uploads nothing and signs with the debug key only. amd64 alone: the arm64 images differ in their packages,
-  not their recipe.
+  images (each service must answer `/health`), `totum-audio` and the crash sink (each must start what it holds).
+- It has no secrets, uploads nothing and signs with the debug key only. The images are built on an arm64 runner, because
+  everything they are for runs on the Pi.
 - It is **not** a required check, so it may filter by path. Renovate still waits for it before it merges its own PRs.
 - It is its own workflow, not a job in `ci.yml`, because everything there gates promotion to Latest (ADR 202) and this never runs
   on main.
