@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addDays, addMonths, dayOfMonth, isMonthEnd } from './day.ts';
 
 export const Category = z.enum([
   'income',
@@ -129,11 +130,12 @@ const CADENCES: readonly {
   tolerance: number;
   minCount: number;
   perMonth: number;
+  months: number;
 }[] = [
-  { cadence: 'weekly', days: 7, tolerance: 1.5, minCount: 4, perMonth: 52 / 12 },
-  { cadence: 'monthly', days: 30.4, tolerance: 4, minCount: 3, perMonth: 1 },
-  { cadence: 'quarterly', days: 91, tolerance: 10, minCount: 3, perMonth: 1 / 3 },
-  { cadence: 'yearly', days: 365, tolerance: 20, minCount: 2, perMonth: 1 / 12 },
+  { cadence: 'weekly', days: 7, tolerance: 1.5, minCount: 4, perMonth: 52 / 12, months: 0 },
+  { cadence: 'monthly', days: 30.4, tolerance: 4, minCount: 3, perMonth: 1, months: 1 },
+  { cadence: 'quarterly', days: 91, tolerance: 10, minCount: 3, perMonth: 1 / 3, months: 3 },
+  { cadence: 'yearly', days: 365, tolerance: 20, minCount: 2, perMonth: 1 / 12, months: 12 },
 ];
 
 export const Recurring = z.object({
@@ -151,6 +153,7 @@ export const Recurring = z.object({
   priceChange: z
     .object({ fromMinor: z.number().int(), toMinor: z.number().int(), percent: z.number() })
     .nullable(),
+  late: z.boolean(),
   lapsed: z.boolean(),
 });
 export type Recurring = z.infer<typeof Recurring>;
@@ -160,6 +163,13 @@ const median = (xs: readonly number[]) => {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? (s[m] ?? 0) : Math.round(((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2);
 };
+
+function nextAfter(paidOn: readonly string[], cadence: { days: number; months: number }): string {
+  const last = paidOn.at(-1) ?? '';
+  if (cadence.months === 0) return addDays(last, cadence.days);
+  const usualDay = isMonthEnd(last) ? Math.max(...paidOn.map(dayOfMonth)) : dayOfMonth(last);
+  return addMonths(last, cadence.months, usualDay);
+}
 
 export function findRecurring(
   txs: readonly TxIn[],
@@ -197,7 +207,12 @@ export function findRecurring(
     if (!last) continue;
     const lastAmount = -last.minor;
     const change = typical > 0 ? (lastAmount - typical) / typical : 0;
-    const next = new Date(Date.parse(last.bookedOn) + fit.days * DAY).toISOString().slice(0, 10);
+    const next = nextAfter(
+      sorted.map((t) => t.bookedOn),
+      fit,
+    );
+    const overdue = today > next;
+    const lapsed = overdue && days(today, last.bookedOn) > fit.days + fit.tolerance * 3;
     out.push({
       key,
       payee: last.counterparty ?? last.description,
@@ -214,7 +229,8 @@ export function findRecurring(
         Math.abs(change) >= 0.05
           ? { fromMinor: typical, toMinor: lastAmount, percent: Math.round(change * 1000) / 10 }
           : null,
-      lapsed: days(today, last.bookedOn) > fit.days + fit.tolerance * 3 && today > next,
+      late: overdue && !lapsed,
+      lapsed,
     });
   }
   return out.sort((a, b) => b.monthlyMinor - a.monthlyMinor);
@@ -230,12 +246,12 @@ export function outgoings(txs: readonly TxIn[], today: string, soonDays = 14): O
   const transfers = findTransfers(txs);
   const recurring = findRecurring(txs, transfers, today);
   const live = recurring.filter((r) => !r.lapsed);
-  const horizon = new Date(Date.parse(today) + soonDays * DAY).toISOString().slice(0, 10);
+  const horizon = addDays(today, soonDays);
   return {
     recurring,
     monthlyMinor: live.reduce((sum, r) => sum + r.monthlyMinor, 0),
     dueSoon: live
-      .filter((r) => r.nextDue >= today && r.nextDue <= horizon)
+      .filter((r) => r.nextDue <= horizon)
       .sort((a, b) => a.nextDue.localeCompare(b.nextDue)),
   };
 }

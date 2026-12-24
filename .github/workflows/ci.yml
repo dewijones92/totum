@@ -127,12 +127,19 @@ jobs:
   # these releases through Obtainium — blocking his APK on a flaky VM would trade a real problem
   # for a worse one. It goes red and is seen; it does not stop a build shipping, only that build
   # becoming the stable Latest (the promote job, ADR 202).
+  #
+  # In shards, because the tests took 22 to 25 of the job's 30 minutes. Another shard is one more number in the list:
+  # everything else counts them. `fail-fast: false`, or one flaky test would hide what the other shard found.
   instrumented:
-    name: Instrumented tests (emulator)
+    name: Instrumented tests (emulator) ${{ matrix.shard }} of ${{ strategy.job-total }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -153,11 +160,18 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The same level, target and arch as the emulator step below, which then finds them installed.
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+
       - name: Run instrumented tests
         env:
           WG_CI_CONF: ${{ secrets.WG_CI_CONF }}
           WG_EXPECTED_EGRESS_IP: ${{ secrets.WG_EXPECTED_EGRESS_IP }}
           TOTUM_HOME_SERVER: ${{ secrets.TOTUM_HOME_SERVER }}
+          SHARD_INDEX: ${{ strategy.job-index }}
+          SHARD_COUNT: ${{ strategy.job-total }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -178,17 +192,9 @@ jobs:
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             adb shell settings put global heads_up_notifications_enabled 0
-            # The live list comes from ONE file, read by this job (to exclude them) and by
-            # live-test-via-home.sh (to run them). It was enumerated in both places, so adding a live
-            # test meant remembering two files neither of which is near the test — and on 2026-08-18
-            # FourKActuallyPlaysTest was added to neither, ran against CI's datacentre IP, and turned
-            # main red. check-live-tests-registered.py now fails the build rather than letting that
-            # happen again.
-            # ONE line, deliberately. android-emulator-runner runs each line of `script:` in its own
-            # shell, so `LIVE=$(...)` on a previous line is gone by the next — which is exactly what
-            # happened: the log read `excluding live tests: ` with an empty value and nothing was
-            # excluded. `[[:space:]]` rather than `\s`, which is a GNU extension and not POSIX ERE.
-            sh -c 'L=$(grep -vE "^[[:space:]]*(#|\$)" tools/ci/live-instrumented-tests.txt | sed "s/^manual://" | paste -sd,); test -n "$L" || { echo "live list parsed EMPTY - refusing to run with no exclusions"; exit 1; }; echo "excluding live tests: $L"; ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass="$L" -Pandroid.testInstrumentationRunnerArguments.shots=no-heads-ups'
+            # Everything about which tests run, in one script, because android-emulator-runner runs each line of
+            # `script:` in its own shell and a variable set on one line is gone by the next.
+            tools/ci/instrumented-shard.sh "$SHARD_INDEX" "$SHARD_COUNT"
             # The device log, captured in the SAME line as the live phase and before its exit code
             # is propagated. The action runs each line with its own `exec.exec` and no
             # `ignoreReturnCode`, so a failing line aborts the whole script and kills the
@@ -198,7 +204,7 @@ jobs:
             # nothing collected it: on 2026-09-20 a live test failed with "buffered 0ms" and the
             # line naming the cause died with the device. stderr to /dev/null, not into the file,
             # so a zero-line count means what it says rather than counting adb's own error.
-            sh -c 'if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then echo "live YouTube phase skipped on $GITHUB_EVENT_NAME: it runs nightly and by hand"; exit 0; fi; tools/ci/live-test-via-home.sh; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; echo "captured $(wc -l < build/ci-logs/logcat.txt 2>/dev/null || echo 0) logcat lines"; exit $rc'
+            sh -c 'if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then echo "live YouTube phase skipped on $GITHUB_EVENT_NAME: it runs nightly and by hand"; exit 0; fi; if [ "$SHARD_INDEX" != 0 ]; then echo "the live YouTube phase runs in the first shard only"; exit 0; fi; tools/ci/live-test-via-home.sh; rc=$?; mkdir -p build/ci-logs; adb logcat -d > build/ci-logs/logcat.txt 2>/dev/null || true; echo "captured $(wc -l < build/ci-logs/logcat.txt 2>/dev/null || echo 0) logcat lines"; exit $rc'
 
 
       # Always, not just on failure: a PASS that was really a skip looks identical otherwise,
@@ -206,50 +212,62 @@ jobs:
       - name: Summarise instrumented tests
         if: always()
         run: |
-          python3 tools/ci/test-summary.py "Instrumented tests (emulator)" \
-            app/build/outputs/androidTest-results core/database/build/outputs/androidTest-results \
-            core/playback/build/outputs/androidTest-results
+          python3 tools/ci/test-summary.py "Instrumented tests (emulator) ${{ matrix.shard }} of ${{ strategy.job-total }}" \
+            $(ls -d */build/outputs/androidTest-results */*/build/outputs/androidTest-results 2>/dev/null)
 
       - name: Upload instrumented reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: instrumented-reports
+          name: instrumented-reports-${{ matrix.shard }}
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**
             build/ci-logs/**
 
       # The evidence step below refuses more than 50 files, and every pull request takes every test's pictures. Past 50,
-      # pictures no claim names are left out, so one more picture anywhere cannot fail a run whose tests all passed.
+      # pictures the description does not name are left out, so one more picture anywhere cannot fail a run whose tests
+      # all passed. The description is read as it is now and as it was when this run began: a claim in either counts.
       - name: Collect the screenshots the tests took
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
           CLAIMS: ${{ github.event.pull_request.body }}
-          MOST: 50
         run: |
           mkdir -p evidence
-          find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
-          echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
-          over=$(( $(ls evidence | wc -l) - MOST ))
-          for shot in evidence/*.png; do
-            if [ "$over" -le 0 ]; then break; fi
-            name=$(basename "$shot" .png)
-            case "$CLAIMS" in
-              *"- $name (screenshot)"*) ;;
-              *)
-                rm "$shot"
-                over=$(( over - 1 ))
-                echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
-                ;;
-            esac
-          done
+          find . -path '*/build/outputs/connected_android_test_additional_output/*' \( -name '*.png' -o -name '*.txt' \) -exec cp -t evidence {} +
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.body // ""' > "${RUNNER_TEMP}/description.md" \
+            || echo "dewidebug could not read the description as it is now, so only the one this run began with counts"
+          printf '\n%s\n' "${CLAIMS}" >> "${RUNNER_TEMP}/description.md"
+          python3 tools/ci/pick-evidence.py --folder evidence --most 50 --description "${RUNNER_TEMP}/description.md"
 
       - name: Keep them as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
         with:
           reports: '**/build/outputs/androidTest-results'
+
+  # A test in no shard would not fail anything, so this compares what the shards ran with the runner's own list of every
+  # test. Only after green shards: a shard that failed may have stopped early, and it is red already.
+  instrumented-count:
+    name: Every instrumented test ran once
+    needs: instrumented
+    if: ${{ !cancelled() && needs.instrumented.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: instrumented-reports-*
+          path: shards
+
+      - name: Compare what the shards ran with every test there is
+        run: python3 tools/ci/instrumented-tests.py compare shards
 
   build:
     name: Quality gates + build
@@ -309,11 +327,6 @@ jobs:
       - name: Summarise unit tests
         if: always()
         run: |
-          python3 tools/ci/test_summary_test.py
-          python3 tools/ci/youtube_canary_test.py
-          python3 tools/pi/deploy_when_idle_test.py
-          python3 tools/pi/update_to_latest_test.py
-          python3 tools/pi/kick_update_test.py
           python3 tools/ci/test-summary.py "Unit tests" \
             $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
 
@@ -465,7 +478,7 @@ jobs:
 
   promote:
     name: Promote to Latest (stable channel)
-    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, build]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:

@@ -1,10 +1,21 @@
 import { z } from 'zod';
 import { categorise, findTransfers, type TxIn } from './analysis.ts';
-import { LIABILITY_KINDS, type AccountKind } from './domain.ts';
+import { AccountKind, LIABILITY_KINDS } from './domain.ts';
 
 const DAY = 86_400_000;
 const INVESTMENT_KINDS: ReadonlySet<AccountKind> = new Set(['isa-stocks', 'investment', 'pension']);
 const ISA_KINDS: ReadonlySet<AccountKind> = new Set(['isa-cash', 'isa-stocks']);
+
+export const ReportBasis = z.array(
+  z.object({
+    id: z.string(),
+    kind: AccountKind,
+    counted: z.boolean(),
+    before: z.number().int().nullable(),
+    end: z.number().int().nullable(),
+  }),
+);
+export type ReportBasis = z.infer<typeof ReportBasis>;
 
 export const WeeklyReport = z.object({
   weekStart: z.string(),
@@ -29,12 +40,15 @@ export const WeeklyReport = z.object({
   taxYearStart: z.string(),
   interestOutsideIsaThisTaxYear: z.number().int(),
   personalSavingsAllowance: z.number().int(),
+  madeFrom: ReportBasis.optional(),
+  updatedOn: z.string().optional(),
 });
 export type WeeklyReport = z.infer<typeof WeeklyReport>;
 
 export interface ReportAccount {
   id: string;
   kind: AccountKind;
+  counted: boolean;
   balanceAt: (day: string) => number | null;
 }
 
@@ -89,7 +103,7 @@ export function weeklyReport(input: ReportInput): WeeklyReport {
 
   let markets = 0;
   let debtPaidDown = 0;
-  for (const a of input.accounts) {
+  for (const a of input.accounts.filter((x) => x.counted)) {
     const b0 = a.balanceAt(before);
     const b1 = a.balanceAt(end);
     if (b0 === null || b1 === null) continue;

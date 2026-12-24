@@ -17,13 +17,25 @@ public class ReportRedactor(
     public fun redact(text: String): String {
         var out = text
         secretsByLength.forEach { out = out.replace(it, SECRET) }
-        hostsByLength.forEach { out = out.replace(it, HOME_SERVER, ignoreCase = true) }
-        rules.forEach { rule -> out = rule.regex.replace(out, rule.transform) }
+        hostsByLength.forEach { host ->
+            if ('.' !in host || '.' in out) out = out.replace(host, HOME_SERVER, ignoreCase = true)
+        }
+        var glance = TextGlance(out)
+        rules.forEach { rule ->
+            if (glance.mayHold(rule.needs)) {
+                val cleaned = rule.regex.replace(out, rule.transform)
+                if (cleaned != out) {
+                    out = cleaned
+                    glance = TextGlance(out)
+                }
+            }
+        }
         return out
     }
 
-    private class Rule(val regex: Regex, val transform: (MatchResult) -> String) {
-        constructor(regex: Regex, replacement: String) : this(regex, { match -> expand(match, replacement) })
+    private class Rule(val regex: Regex, val needs: Needs, val transform: (MatchResult) -> String) {
+        constructor(regex: Regex, needs: Needs, replacement: String) :
+            this(regex, needs, { match -> expand(match, replacement) })
     }
 
     public companion object {
@@ -39,6 +51,7 @@ public class ReportRedactor(
         private const val MIN_HOST = 4
         private const val OCTET_MAX = 255
         private const val OCTETS = 4
+        private const val IPV6_COLONS = 7
         private const val LONG_TOKEN = 32
         private const val HEX_ID = 40
         private const val SCHEME = 1
@@ -52,7 +65,7 @@ public class ReportRedactor(
             "token", "access_token", "refresh_token", "id_token", "key", "api_key", "apikey", "secret",
             "password", "passwd", "pwd", "auth", "authorization", "sig", "signature", "sapisid", "cookie",
             "pot", "po_token", "otp",
-        ).joinToString("|")
+        )
 
         private val SECRET_KEY = Regex(
             "(?i)(token|secret|passw|credential|authoriz|api[_-]?key|apikey|cookie|bearer|signature|refresh|" +
@@ -64,8 +77,10 @@ public class ReportRedactor(
         public fun looksSecret(text: String): Boolean = SHAPES.any { it.containsMatchIn(text) } ||
             HEX_SECRET.containsMatchIn(text)
 
+        private val GROUP_REFERENCE = Regex("""\$(\d)""")
+
         private fun expand(match: MatchResult, replacement: String): String =
-            replacement.replace(Regex("""\$(\d)""")) { ref -> match.groupValues[ref.groupValues[1].toInt()] }
+            replacement.replace(GROUP_REFERENCE) { ref -> match.groupValues[ref.groupValues[1].toInt()] }
 
         private fun address(match: MatchResult): String =
             if (match.groupValues.drop(1).take(OCTETS).all { it.toInt() <= OCTET_MAX }) ADDRESS else match.value
@@ -133,47 +148,66 @@ public class ReportRedactor(
         )
 
         private val SHARED_RULES: List<Rule> = listOf(
-            Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), "$1://"),
+            Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), Needs(":/@"), "$1://"),
             Rule(
                 Regex(
                     """(?i)(authorization|x-totum-token|proxy-authorization|cookie|set-cookie)(\s*[:=]\s*)[^\r\n]+"""
                 ),
+                Needs(colonOrEquals = true, words = listOf("authorization", "x-totum-token", "cookie")),
                 "$1$2$REDACTED",
             ),
-            Rule(Regex("""(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"""), "Bearer $REDACTED"),
-            Rule(Regex("""\bya29\.[A-Za-z0-9_-]+"""), REDACTED),
-            Rule(Regex("""\b1//[A-Za-z0-9_-]{20,}"""), REDACTED),
-            Rule(Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""), REDACTED),
-            Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), REDACTED),
-            Rule(Regex(SK_KEY), REDACTED),
+            Rule(
+                Regex("""(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"""),
+                Needs(words = listOf("bearer")),
+                "Bearer $REDACTED",
+            ),
+            Rule(Regex("""\bya29\.[A-Za-z0-9_-]+"""), Needs(".", words = listOf("ya29.")), REDACTED),
+            Rule(Regex("""\b1//[A-Za-z0-9_-]{20,}"""), Needs("/", words = listOf("1//")), REDACTED),
+            Rule(
+                Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""),
+                Needs(".", words = listOf("eyj")),
+                REDACTED,
+            ),
+            Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), Needs(words = listOf("aiza")), REDACTED),
+            Rule(Regex(SK_KEY), Needs(words = listOf("sk-")), REDACTED),
             Rule(
                 Regex(
                     """(?i)\b((?:[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)[\w-]*)""" +
                         """\s*[:=]\s*)(?!<redacted>)[^\s,;"'&<]+"""
+                ),
+                Needs(
+                    colonOrEquals = true,
+                    words = listOf("token", "secret", "password", "passwd", "api", "authorization", "cookie"),
                 ),
                 "$1$REDACTED",
             ),
         )
 
         private val CONTACT_RULES: List<Rule> = listOf(
-            Rule(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"""), EMAIL),
-            Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%\w+)?"""), ADDRESS),
-            Rule(Regex("""(?i)\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b"""), ADDRESS),
+            Rule(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"""), Needs("@."), EMAIL),
+            Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%\w+)?"""), Needs(":", words = listOf("fe80::")), ADDRESS),
+            Rule(
+                Regex("""(?i)\b(?:[0-9a-f]{1,4}:){$IPV6_COLONS}[0-9a-f]{1,4}\b"""),
+                Needs(":") { text -> text.count { it == ':' } >= IPV6_COLONS },
+                ADDRESS,
+            ),
             Rule(
                 Regex("""(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.]*\d)(?::\d{1,5})?"""),
+                Needs(".") { text -> dotsBetweenDigits(text) >= OCTETS - 1 },
                 ::address,
             ),
         )
 
         private val PARAMETER_RULE = Rule(
-            Regex("""(?i)(?<![A-Za-z0-9])($PARAMETER_NAMES)=([^&\s"'#<>;,)\]]+)"""),
+            Regex("""(?i)(?<![A-Za-z0-9])(${PARAMETER_NAMES.joinToString("|")})=([^&\s"'#<>;,)\]]+)"""),
+            Needs("=", words = PARAMETER_NAMES),
             "$1=$REDACTED",
         )
 
         private val TEXT_RULES: List<Rule> = buildList {
-            add(Rule(Regex("""(?i)magnet:\?[^\s"'<>]+"""), LINK))
+            add(Rule(Regex("""(?i)magnet:\?[^\s"'<>]+"""), Needs(":", words = listOf("magnet:?")), LINK))
             addAll(SHARED_RULES)
-            add(Rule(ADDRESS_IN_TEXT, ::cutAddress))
+            add(Rule(ADDRESS_IN_TEXT, Needs(":/", words = listOf("http")), ::cutAddress))
             add(PARAMETER_RULE)
             addAll(CONTACT_RULES)
             add(
@@ -181,6 +215,7 @@ public class ReportRedactor(
                     Regex(
                         "(?<!torrent:)(?<!btih:)(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{$LONG_TOKEN,}(?![A-Za-z0-9_-])"
                     ),
+                    Needs { text -> hasRun(text, LONG_TOKEN) { isAsciiLetterOrDigit(it) || it == '-' || it == '_' } },
                     REDACTED,
                 )
             )
@@ -188,10 +223,10 @@ public class ReportRedactor(
 
         private val IDENTIFIER_RULES: List<Rule> = buildList {
             addAll(SHARED_RULES)
-            add(Rule(ADDRESS_IN_TEXT, ::trimQuery))
+            add(Rule(ADDRESS_IN_TEXT, Needs(":/", queryOrFragment = true, words = listOf("http")), ::trimQuery))
             add(PARAMETER_RULE)
             addAll(CONTACT_RULES)
-            add(Rule(HEX_SECRET, REDACTED))
+            add(Rule(HEX_SECRET, Needs { text -> hasRun(text, HEX_ID, ::isHexDigit) }, REDACTED))
         }
     }
 }

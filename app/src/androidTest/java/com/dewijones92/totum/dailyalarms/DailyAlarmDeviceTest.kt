@@ -151,6 +151,25 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun aReminderKeepsQuietInATestRunUnlessTheTestAsksForIt() {
+        val byItself = DailyAlarm.FRIDGE.copy(id = "by-itself")
+        val askedFor = DailyAlarm.FRIDGE.copy(id = "asked-for")
+        val noRing = { error("a reminder does not ring") }
+        try {
+            AndroidDailyAlarmPorts(context, interruption = noRing).remind(byItself, LocalTime.of(21, 0), nudge = 1)
+            AndroidDailyAlarmPorts(context, underInstrumentation = { false }, interruption = noRing)
+                .remind(askedFor, LocalTime.of(21, 0), nudge = 1)
+
+            assertNotNull("asked for", waitFor(DailyAlarmNotifications.reminderKey(askedFor.id)))
+            val quiet = DailyAlarmNotifications.reminderKey(byItself.id)
+            assertTrue("by itself", manager.activeNotifications.none { it.id == quiet.id && it.tag == quiet.tag })
+        } finally {
+            notifications.hideReminder(byItself.id)
+            notifications.hideReminder(askedFor.id)
+        }
+    }
+
+    @Test
     fun stoppingOneOfTwoRingsLeavesTheOtherRinging() {
         RingService.start(context, alarm.id, LocalTime.of(17, 30))
         assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id)))
@@ -192,7 +211,7 @@ class DailyAlarmDeviceTest {
     private inner class AfterReboot(private val time: LocalTime) {
         val day: LocalDate = LocalDate.of(2026, 10, 5)
         var nextWake: Instant? = null
-        private val android = AndroidDailyAlarmPorts(context) {
+        private val android = AndroidDailyAlarmPorts(context, underInstrumentation = { false }) {
             PlaybackInterruption(FakePlaybackController(), DailyAlarmController.TAG)
         }
         private val ports = object : DailyAlarmPorts by android {
