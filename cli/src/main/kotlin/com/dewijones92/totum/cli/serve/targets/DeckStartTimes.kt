@@ -27,6 +27,8 @@ internal class DeckStartTimes(private val label: String, private val clock: () -
         beganAtMs = clock()
         linkMs = reachedInMs
         sinkWaitMs = reachedSinkWaitMs
+        reachedInMs = 0
+        reachedSinkWaitMs = 0
         queuedMs = acceptedAtMs?.let { (beganAtMs - it - linkMs).coerceAtLeast(0) } ?: 0
         resolveMs = 0
         resolveWaitedMs = 0

@@ -165,6 +165,7 @@ class PlaybackQueue(
     private val openExternally: (PlayableItem, HttpUrl) -> Boolean = { _, _ -> false },
     private val markPlayed: suspend (MediaItemId) -> Unit = {},
     private val limitOf: (MediaItem) -> PictureLimit? = { null },
+    private val pictureIsElsewhere: () -> Boolean = { false },
     seriesRun: suspend (MediaItem) -> JellyfinSeriesRun? = { null },
     operations: Operations? = null,
     loadWaitMs: Long = QueueLoadGuard.DEFAULT_WAIT_MS,
@@ -1426,6 +1427,10 @@ class PlaybackQueue(
     private fun warnIfBeyondThisDevice(queued: PlayableItem) {
         if (audioPreferred() || pictures.soundOnly(queued)) return
         val limit = limitOf(queued.item) ?: return
+        if (pictureIsElsewhere()) {
+            Diag.log("queue", "${queued.item.id.value} is beyond this phone ($limit), but a TV shows it; no warning")
+            return
+        }
         Diag.log("queue", "${queued.item.id.value} starts anyway, though this device cannot show its picture ($limit)")
         _notices.tryEmit(QueueNotice.BeyondThisDevice(limit))
     }

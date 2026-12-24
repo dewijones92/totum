@@ -56,4 +56,19 @@ class ADownloadBeyondThisDeviceTest {
 
         assertEquals(listOf(film.id to false), downloads.requested)
     }
+
+    @Test
+    fun aDoubleTapAsksOnce() {
+        composeTestRule.setContent { TotumTheme { DownloadChoiceAsk(chooser) } }
+        composeTestRule.waitForIdle()
+        chooser.request(film)
+        chooser.request(film)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("⬇️ Download it anyway").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("⬇️ Download it anyway").assertDoesNotExist()
+        assertEquals(listOf(film.id to false), downloads.requested)
+    }
 }

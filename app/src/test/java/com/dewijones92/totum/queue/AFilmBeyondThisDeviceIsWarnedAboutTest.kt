@@ -40,6 +40,7 @@ class AFilmBeyondThisDeviceIsWarnedAboutTest {
     )
     private val limit = PictureLimit("HEVC 10-bit", 3840, 2160, 1080)
     private var listening = false
+    private var casting = false
 
     private fun queue() = PlaybackQueue(
         controller,
@@ -48,6 +49,7 @@ class AFilmBeyondThisDeviceIsWarnedAboutTest {
         InMemoryQueueStore(),
         audioPreferred = { listening },
         limitOf = { item -> limit.takeIf { item.id.value == "jellyfin:big" } },
+        pictureIsElsewhere = { casting },
     )
 
     private fun film(id: String) = PlayableItem(
@@ -78,6 +80,18 @@ class AFilmBeyondThisDeviceIsWarnedAboutTest {
 
         assertEquals(listOf(QueueNotice.BeyondThisDevice(limit)), heard)
         assertEquals("jellyfin:big", q.nowPlaying.value?.item?.id?.value)
+    }
+
+    @Test
+    fun `a film this phone is casting to a TV is not judged by the phone's own decoder`() = runTest(dispatcher) {
+        val q = queue()
+        val heard = noticesOf(q)
+        casting = true
+
+        q.playNow(film("jellyfin:big"))
+        advanceUntilIdle()
+
+        assertTrue(heard.toString(), heard.isEmpty())
     }
 
     @Test

@@ -116,6 +116,22 @@ class TargetDeckStartTimesTest {
     }
 
     @Test
+    fun `a start that follows by itself does not repeat the link time of the one before it`() {
+        val times = DeckStartTimes("bar") { now }
+        times.linked(5_000, 100)
+        times.begin(acceptedAtMs = null)
+        times.loaded("aaaaaaaaaaa", 0, 10)
+
+        times.begin(acceptedAtMs = null)
+        times.loaded("bbbbbbbbbbb", 0, 10)
+        times.saysItPlays("bbbbbbbbbbb")
+
+        assertEquals(0L, times.state()?.linkMs)
+        assertEquals(0L, times.state()?.sinkWaitMs)
+        assertEquals(0L, times.state()?.totalMs)
+    }
+
+    @Test
     fun `a TV that says it plays is believed before its place moves`() = runBlocking {
         val deck = deck(TargetKind.TV)
         deck.startAfterWaiting(0, "aaaaaaaaaaa")

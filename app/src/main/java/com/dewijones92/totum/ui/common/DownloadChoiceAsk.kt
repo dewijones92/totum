@@ -35,7 +35,7 @@ const val DOWNLOAD_CHOICE_TAG = "download-choice"
 internal fun DownloadChoiceAsk(chooser: DownloadChooser) {
     var waiting by remember { mutableStateOf(emptyList<DownloadChooser.Ask>()) }
     var remember by remember { mutableStateOf(false) }
-    LaunchedEffect(chooser) { chooser.asks.collect { waiting = waiting + it } }
+    LaunchedEffect(chooser) { chooser.asks.collect { if (it !in waiting) waiting = waiting + it } }
     val ask = waiting.firstOrNull() ?: return
     val next = { waiting = waiting.drop(1) }
     var place by remember(ask) { mutableStateOf(ask.suggestedPlace) }

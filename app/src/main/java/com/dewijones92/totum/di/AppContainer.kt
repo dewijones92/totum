@@ -2095,6 +2095,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             ) { repeat, states, here -> Triple(repeat, states, here) },
             liveRadioGroup = { musicRadio.activeGroupId },
             limitOf = ::pictureLimitOf,
+            pictureIsElsewhere = { CastTarget.screen != null },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.modeOn.value },
