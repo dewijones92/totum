@@ -253,6 +253,9 @@ Matching made point 3 work for the first time, so its limits were read through i
   every 256 KB, and again before it falls back to its own download (`FetchPermit`, from the same rule the retry loop uses). Without an
   allowed connection it frees its slot and waits for Wi-Fi like any download, and goes on from what the cache holds. A download the
   person asked for uses mobile data as before. The retry loop now counts any failure on a network that download may not use as a pause, not a try.
+- **A finished copy at home comes first** (`phoneDownloadRoutes`). The stream was asked before the Pi. A sound that had streamed here was then made
+  from YouTube's bytes even when it was being copied or moved from the Pi; and a move deletes the Pi's file only when the phone's has the same size,
+  so it never finished. The order is now the Pi, the stream, the item's own download.
 - **It needs room twice**: what the cache still lacks, and the file. Without both, the ordinary download runs, which needs it once.
 - **Unchanged after checking.** A video download never comes from the sound. Neither kind of download cuts sponsor segments today, and both are
   recorded as not cut, so the player skips them. The file is the stream byte for byte and as long as YouTube says. An ordinary itag 140

@@ -61,11 +61,10 @@ import com.dewijones92.totum.data.diagnostics.ProcessExits
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadedCaptions
-import com.dewijones92.totum.data.download.HomeCopyFirst
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.LockingDownloadManager
 import com.dewijones92.totum.data.download.SkipSegmentsOnDisk
-import com.dewijones92.totum.data.download.TeeDownloadStrategy
+import com.dewijones92.totum.data.download.phoneDownloadRoutes
 import com.dewijones92.totum.data.feed.FeedCache
 import com.dewijones92.totum.data.group.ChannelSourceItems
 import com.dewijones92.totum.data.group.GroupFeed
@@ -1520,20 +1519,18 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             downloadDir = downloadDir,
             store = downloadStore,
             // Videos resolve+merge through the engine (bundled ffmpeg); podcast enclosures are a plain HTTP fetch.
-            strategy = TeeDownloadStrategy(
-                fallback = HomeCopyFirst(
-                    atHome = { item -> homeDownloads.atHome(item) },
-                    http = HttpDownloadStrategy(transferClient),
-                    next = videoAndPodcastDownloads(
-                        engine = ytDlpEngine,
-                        preferredAudioLanguages = streamChoices::preferredAudioLanguages,
-                        resolver = videoResolver,
-                        transferClient = transferClient,
-                        sabr = AndroidSabrRoute,
-                        codecs = phoneCodecs,
-                    ),
-                ),
+            strategy = phoneDownloadRoutes(
+                atHome = { item -> homeDownloads.atHome(item) },
+                http = HttpDownloadStrategy(transferClient),
                 tee = PlaybackTee,
+                onItsOwn = videoAndPodcastDownloads(
+                    engine = ytDlpEngine,
+                    preferredAudioLanguages = streamChoices::preferredAudioLanguages,
+                    resolver = videoResolver,
+                    transferClient = transferClient,
+                    sabr = AndroidSabrRoute,
+                    codecs = phoneCodecs,
+                ),
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },

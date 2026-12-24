@@ -1994,6 +1994,7 @@ ADR 186 amended. The addresses in these tests carry an `o-…` id, as YouTube's 
 | A poorer sound is not offered and the reason is told; the offer follows what plays now | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (2 more) |
 | A cache that drops what was fetched ends the copy with at most a tenth fetched twice; one small loss does not; the copy stops when its network is not allowed and goes on from there; a whole stream needs no network | `:core:domain` `StreamTeeFillerTest` (5 new) |
 | An automatic or Wi-Fi-only copy that leaves Wi-Fi waits for it, again and again, and starts no download of its own on mobile data; one asked for by hand goes on | `:core:data` `ACopyOfAStreamKeepsToItsNetworkTest` (4) |
+| A finished copy on the Pi is copied from the Pi though the item streamed here; without one the stream is used | `:core:data` `ACopyAtHomeComesBeforeAStreamTest` (2) |
 | A Wi-Fi-only download that can never land, or has no space, gives up at once on mobile data instead of pausing | `:core:data` `ABadConnectionPausesADownloadTest` (1 new) |
 
 Not covered: YouTube's real addresses, a real phone, the real cache dropping parts, and storage running out during a copy.
