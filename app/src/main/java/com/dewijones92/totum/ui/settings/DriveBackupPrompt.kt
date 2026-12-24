@@ -1,5 +1,6 @@
 package com.dewijones92.totum.ui.settings
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -55,37 +56,41 @@ private class LaunchRun(private val scope: CoroutineScope, private val onEnded: 
     }
 }
 
+private suspend fun whatToAsk(container: AppContainer): Ask = when {
+    runningUnderInstrumentation() -> Ask.NOTHING
+    container.driveBackup.isSetUp || container.driveBackup.neverAsk -> Ask.NOTHING
+    container.playHistoryStore.observe().first().isEmpty() &&
+        container.localPlaylistStore.observeYourPlaylists().first().isEmpty() -> Ask.RESTORE
+    else -> Ask.BACK_UP
+}
+
+private fun Context.tell(ended: LaunchStep) {
+    val told = when (ended) {
+        is LaunchStep.Restored -> getString(R.string.drive_backup_restored, ended.summary.readable())
+        is LaunchStep.BackupFailed -> getString(R.string.drive_backup_first_failed, ended.why)
+        else -> return
+    }
+    Toast.makeText(this, told, Toast.LENGTH_LONG).show()
+}
+
 @Composable
 fun DriveBackupPrompt(container: AppContainer) {
     val drive = container.driveBackup
     var ask by rememberSaveable { mutableStateOf<Ask?>(null) }
     LaunchedEffect(Unit) {
         if (ask != null) return@LaunchedEffect
-        ask = when {
-            runningUnderInstrumentation() -> Ask.NOTHING
-            drive.isSetUp || drive.neverAsk -> Ask.NOTHING
-            container.playHistoryStore.observe().first().isEmpty() &&
-                container.localPlaylistStore.observeYourPlaylists().first().isEmpty() -> Ask.RESTORE
-            else -> Ask.BACK_UP
-        }
+        ask = whatToAsk(container)
         Diag.log("backup", "launch prompt: $ask (setUp=${drive.isSetUp} neverAsk=${drive.neverAsk})")
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val backingUp = stringResource(R.string.drive_backup_working)
     val restoring = stringResource(R.string.drive_backup_restoring)
-    val restored = stringResource(R.string.drive_backup_restored)
-    val notBackedUp = stringResource(R.string.drive_backup_first_failed)
     val launch = remember(drive) { LaunchBackup(drive, container.operations, backingUp, restoring) }
     val run = remember(drive) {
         LaunchRun(scope) { ended ->
             ask = Ask.NOTHING
-            val told = when (ended) {
-                is LaunchStep.Restored -> String.format(restored, ended.summary.readable())
-                is LaunchStep.BackupFailed -> String.format(notBackedUp, ended.why)
-                else -> null
-            }
-            told?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            context.tell(ended)
         }
     }
     val pickers = rememberDriveLocationPickers { location ->

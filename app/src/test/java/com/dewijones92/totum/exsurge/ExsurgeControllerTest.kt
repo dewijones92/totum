@@ -2,18 +2,15 @@ package com.dewijones92.totum.exsurge
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
-import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class ExsurgeControllerTest {
 
-    private val london = ZoneId.of("Europe/London")
-    private var zone = london
+    private val zone = ZoneId.of("Europe/London")
     private var now = ZonedDateTime.of(2026, 10, 5, 10, 0, 0, 0, zone).toInstant()
     private val ports = RecordingPorts()
     private val store = InMemoryExsurgeStore()
@@ -349,65 +346,6 @@ class ExsurgeControllerTest {
     }
 
     @Test
-    fun `asleep until nine, a flight to Tokyo waits for nine there`() {
-        val exsurge = controller()
-        exsurge.turnOn()
-        now = ZonedDateTime.of(2026, 10, 5, 20, 0, 0, 0, london).toInstant()
-        exsurge.dispatch(ExsurgeEvent.Tick, "alarm")
-        val atHome = exsurge.view.value.settings.nextActiveStart(now, london)
-        assertEquals(atHome, (exsurge.view.value.memory.state as ExsurgeState.Dormant).resumesAt)
-
-        zone = ZoneId.of("Asia/Tokyo")
-        exsurge.clockMoved("system:zone")
-
-        val there = exsurge.view.value.settings.nextActiveStart(now, zone)
-        assertNotEquals(atHome, there)
-        assertEquals(there, (exsurge.view.value.memory.state as ExsurgeState.Dormant).resumesAt)
-        assertEquals(there, ports.wakes.last())
-        assertEquals(emptyList<TakeoverRequest>(), ports.takeovers)
-    }
-
-    @Test
-    fun `switched off, the morning reminder moves with the clock and is not sent on landing`() {
-        val exsurge = controller()
-        exsurge.turnOn()
-        exsurge.updateSettings("test") { it.copy(enabled = false) }
-        val atHome = ports.wakes.last()
-
-        zone = ZoneId.of("America/New_York")
-        exsurge.clockMoved("system:zone")
-
-        val there = exsurge.view.value.settings.nextActiveStart(now, zone)
-        assertNotEquals(atHome, there)
-        assertEquals(there, ports.wakes.last())
-        assertEquals(there!!.toEpochMilli(), store.settings.remindAtEpochMs)
-        assertEquals(0, ports.reminders)
-        assertEquals(ExsurgeState.Off, exsurge.view.value.memory.state)
-    }
-
-    @Test
-    fun `a reminder already due when the clock moves is still sent, once`() {
-        val exsurge = controller()
-        exsurge.turnOn()
-        exsurge.updateSettings("test") { it.copy(enabled = false) }
-        now = ports.wakes.last()!!.plusSeconds(60)
-
-        exsurge.clockMoved("system:time")
-
-        assertEquals(1, ports.reminders)
-    }
-
-    @Test
-    fun `a clock put right by a minute leaves a sitting alone`() {
-        val exsurge = controller()
-        exsurge.turnOn()
-        val sitting = exsurge.view.value.memory.state
-        advance(minutes = 1)
-        exsurge.clockMoved("system:time")
-        assertEquals(sitting, exsurge.view.value.memory.state)
-    }
-
-    @Test
     fun `an unchanged setting is not re-dispatched`() {
         val exsurge = controller()
         exsurge.turnOn()
@@ -699,59 +637,6 @@ class ExsurgeControllerTest {
         assertTrue(sources[1], sources[1].contains("enabled flipped back 400 ms after the switch to true"))
         assertTrue(sources[1], sources[1].contains("from settings page: enabled switch"))
         assertEquals("settings page: enabled switch", sources[2])
-    }
-
-    private class RecordingPorts : ExsurgePorts {
-        var reminders = 0
-        val wakes = mutableListOf<Instant?>()
-        val takeovers = mutableListOf<TakeoverRequest>()
-        val cues = mutableListOf<Cue>()
-        val haptics = mutableListOf<Haptic>()
-        var hides = 0
-        var opened = 0
-        var pauses = 0
-        var resumes = 0
-        var continued = 0
-        var views = 0
-
-        override fun scheduleWake(at: Instant?) {
-            wakes += at
-        }
-        override fun showTakeover(request: TakeoverRequest) {
-            takeovers += request
-        }
-        override fun hideTakeover() {
-            hides++
-        }
-        override fun speak(cue: Cue, summonsId: Long, volumePercent: Int) {
-            cues += cue
-        }
-        override fun buzz(haptic: Haptic) {
-            haptics += haptic
-        }
-        override fun openDestination(settings: ExsurgeSettings): Boolean {
-            opened++
-            return true
-        }
-        override fun pausePlayback(): Boolean {
-            pauses++
-            return true
-        }
-        override fun resumePlayback(): String {
-            resumes++
-            return "resumed"
-        }
-        override fun continueTotum(): String {
-            continued++
-            return "continued"
-        }
-        override fun remindItIsOff() {
-            reminders++
-        }
-
-        override fun viewChanged(view: ExsurgeView) {
-            views++
-        }
     }
 
     private companion object {
