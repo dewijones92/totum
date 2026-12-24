@@ -180,7 +180,8 @@ class GoBackWithRealDockerTest(unittest.TestCase):
         self.assertEqual("0.1.5", self.running()[0])
 
     def test_docker_says_when_a_running_container_answers_nobody_and_when_it_may_be_working(self):
-        for health, code in ((("--health-cmd", "false", "--health-interval", "1s", "--health-retries", "1"), 0), ((), 7)):
+        failing = ("--health-cmd", "false", "--health-interval", "1s", "--health-retries", "1")
+        for health, code in ((failing, 0), ((), 7)):
             with self.subTest(health=health):
                 self.docker("rm", "-f", NAME, check=False)
                 self.docker("run", "-d", "--name", NAME, *health, "python:3.14-alpine", "sleep", "600")

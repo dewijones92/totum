@@ -104,10 +104,10 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
   (`docker logs`; the `[cast-target] configured N cast target(s)` line that `totum serve` repeats about twice an hour is not
   counted). The unit sets `TOTUM_MAX_WAIT_MINUTES=60` (180 by hand): the timer tries again 15 minutes later anyway. If it
   cannot read the targets or the logs at all (an HTTP error, JSON with no list of `targets`, or a served pattern `grep`
-  cannot use), that is not "busy": it stops at once (exit 7);
+  cannot use), that is not "busy": it stops at once (exit 7). A server that is really down is told apart, below;
 - on the timer's route only, reads `/health` again after the wait and before the pull: if the Pi is no longer older than the
   release (a newer one was deployed by hand while it waited), it deploys nothing, leaves the clone as it was and says so;
-- runs `git pull` (exit 9 if it fails), checks for quiet, runs `docker compose build` (the running container is left alone),
+- runs `git pull` (exit 9 if it fails), checks for quiet, remembers what is running (below), runs `docker compose build` (the running container is left alone),
   checks for quiet **again**, and only then `docker compose up -d`, which replaces the container (exit 8 if either compose
   step fails, whatever compose said). Busy at that last check exits 3, "built but not replaced", with the old container still
   running. A request that starts in the seconds between that check and the replacement can still be cut (ADR 250);
@@ -115,9 +115,26 @@ while the Pi was off happens at boot). The service runs `tools/pi/update-to-late
   container reports the release it was built on. The 5 minutes count the requests as well as the sleeps (seconds since boot,
   from `/proc/uptime`, or the wall clock when that is unreadable as the wait starts; chosen once, and `/proc/uptime` lost
   during the wait ends it), each capped to the time left, and an answer after the limit does not count. If it never does, it
-  exits 11, "deployed but not healthy", and when `/health` could not be read at all it writes the time to
+  goes back to the release before (below). With nothing to go back to it exits 11, "deployed but not healthy", and when `/health` could not be read at all it writes the time to
   `.git/totum-update-health-down` (unless a time is there already, which it keeps, dropping any `answered` mark), so the
   updater's 30-minute grace below counts from the failed deploy.
+
+**When a release is not healthy, the Pi goes back by itself** ([ADR 267](../docs/adr/0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md)).
+Before the build the script remembers the release that answers on `/health`, its image (also tagged `totum-fetch:previous`)
+and the compose file it came up with. If the new release does not answer in time, or `docker compose up` fails, it starts that
+image with that file, without a build or the network, and waits for its `/health`.
+
+| Exit | What happened | What happens next |
+|---|---|---|
+| 18 | It went back and the old release answers; or Latest is skipped because it was not healthy here | One more try after 6 hours, then only a newer Latest. The unit stays failed until one is deployed |
+| 19 | It went back and that failed too: the server is down | Every run tries again, and a newer Latest can replace it |
+| 20 | What is running could not be remembered (a full disk, docker not answering) | Nothing was replaced. Every run tries again |
+| 11 | Not healthy, and nothing to go back to, or something is playing through it | Every run looks again |
+
+The phone's home banner says it too. The records are in the clone's `.git`: `totum-update-pending` (a release put in and not
+yet proved), `totum-update-previous`, `totum-update-good-compose` and `totum-update-bad-release`. To have a skipped release
+tried again now, remove `totum-update-bad-release` and start the service, or deploy it by hand. Files the newer release wrote
+in `/var/lib/totum-fetch/home` are not put back (ADR 267, "Data on disk").
 
 Its numeric settings (`TOTUM_QUIET_MINUTES`, `TOTUM_POLL_SECONDS`, `TOTUM_MAX_WAIT_MINUTES`, `TOTUM_HEALTHY_MINUTES`,
 `TOTUM_HEALTHY_POLL_SECONDS`) must be whole numbers, the two poll intervals at least 1; anything else exits 2 before it does
@@ -167,8 +184,8 @@ waiting can start deploying between the two.
 
 Step 4: the unit is `Type=oneshot`, so `is-active` says `activating` while a run is going and `inactive` (or `failed`)
 once it has ended; `activating` means wait. A run that is deploying either stops at its check before `up -d` or,
-already past it, replaces the container ("totum-fetch is replaced by 0.1.N; waiting up to …") and then waits for
-`/health`: let it end before rolling back, or the roll back and that replacement race.
+already past it, replaces the container ("totum-fetch is replaced by 0.1.N") and then waits for
+`/health`, and may go back: let it end before rolling back, or the roll back and that replacement race.
 
 **The automatic hold checks apply only once the hold-aware scripts are on the Pi.** The scripts run from the Pi's clone,
 so they arrive with the timer's own pull of the first release that contains them (a deploy pulls `main` into that
@@ -198,10 +215,21 @@ passing fault (exit 0, then exit 10 after 6 hours without a successful check) an
 which the updater counts the same way. A deploy by hand never asks and is never held. `TOTUM_PI_KICK_ENABLED` only
 switches CI's kick off; a hold does not need it.
 
-**Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
-every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
-service, with the release to run (Latest's number, or the one it ran, such as `0.1.1182`, in place of `0.1.N` below) as
-`TOTUM_VERSION`. Its `up -d --build` is equivalent
+**Recovery when `totum-fetch` is down.** Mostly it recovers by itself: once `/health` has given no answer for 30 minutes, or at
+once when going back has failed, the updater asks GitHub and deploys a Latest that is newer than the release that is down. It
+does so only when `/targets` gives no HTTP answer and docker says the container is gone, not running, or failing its own health
+check. If Latest is not newer it exits 12 and a person is needed. By hand, the same thing with any release, through the lock and
+with a way back:
+
+```bash
+cd ~/code/totum
+TOTUM_SERVER_DOWN=1 TOTUM_DOCKER="sudo --preserve-env=TOTUM_VERSION docker" tools/pi/deploy-when-idle.sh 0.1.N
+```
+
+A `totum-fetch` stopped on purpose is started again by the next newer release: set a hold first (above).
+
+If that refuses too, this override needs nothing from the scripts, with the release to run (Latest's number, or the one it ran,
+such as `0.1.1182`, in place of `0.1.N`) as `TOTUM_VERSION`. Its `up -d --build` is equivalent
 to the deploy's two steps, `docker compose build` then `docker compose up -d`, without the quiet check between them:
 
 ```bash
@@ -227,7 +255,7 @@ the units.
 `systemctl --failed` shows only the latest run: a run that passes clears it, so a fault that comes and goes can be gone from
 there by the time you look. The journal keeps every run.
 
-The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11 or 1) for what needs a person: `/health` answering a 404,
+The unit fails at once (exit 4, or the deploy's 4, 7, 8, 11, 18, 19, 20 or 1) for what needs a person: `/health` answering a 404,
 something that is not JSON, or a `version` that is not a release number (none at all, or a debug build: exit 4, judged
 before GitHub is asked, and an "answered" mark on the down record is removed, keeping its time), GitHub's Latest tag
 not a release number, GitHub answering a 403 or 404, no `curl`, Latest not saying prerelease false and draft false (as
@@ -242,7 +270,7 @@ more**: then it exits 10 and the unit shows `failed`. The time of that check is 
 keeps failing for another reason (permissions on the clone, a full disk, auth, a rewritten `origin/main`) shows only through
 that 6-hour rule, so read the pull's own words in the journal. **`/health` unreachable has a shorter grace**: it passes for 30
 minutes from when it was first seen down (`TOTUM_HEALTH_GRACE_MINUTES`; the time is in
-`/home/pi/code/totum/.git/totum-update-health-down`), then the run exits 12. Runs come every 15 minutes plus a random delay of
+`/home/pi/code/totum/.git/totum-update-health-down`), then the run exits 12 unless a newer Latest can replace it (above). Runs come every 15 minutes plus a random delay of
 up to 4, so a `totum-fetch` that dies shows as failed **about 30 to 60 minutes after it dies**, given the 15-minute timer and
 its random delay (sooner when it died in a failed deploy, which starts the grace itself). The record is cleared only when
 `/health` answers with a release number on **two runs in a row**: the first answer marks it "answered" (and that run
@@ -345,7 +373,8 @@ A Pi deployed by hand ahead of Latest is left alone ("the Pi is ahead") until La
 and the phone shows a banner when its release and the Pi's are 10 or more apart (one apart until 2026-12-12,
 [ADR 240](../docs/adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
 section 8; this line said "more than one" until 2026-12-18). The tests are `python3 tools/pi/deploy_when_idle_test.py` and
-`python3 tools/pi/update_to_latest_test.py`, and for the kick `python3 tools/pi/kick_update_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep`, `python3` and deploy, plus a few
+`python3 tools/pi/update_to_latest_test.py`, with real docker `TOTUM_REAL_DOCKER=1 python3 tools/pi/go_back_docker_test.py`
+(never on the Pi: it uses the container name `totum-fetch`), and for the kick `python3 tools/pi/kick_update_test.py` (fake `curl`, `docker`, `git`, `flock`, `sleep`, `python3` and deploy, plus a few
 runs with the real `flock`; nothing on the machine is changed). The pull takes the tip of `main`, not the commit the release was built from, so the compose file and the image's
 helpers can be newer than the release they are built with (inherited from ADR 235; open in ADR 250).
 
