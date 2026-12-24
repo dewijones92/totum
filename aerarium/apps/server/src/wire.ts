@@ -55,7 +55,7 @@ export interface WireOptions {
 
 export function wire(o: WireOptions) {
   const clock = o.clock ?? (() => new Date());
-  const accounts = new AccountsStore(o.db);
+  const accounts = new AccountsStore(o.db, () => londonDay(clock()));
   const connections = new ConnectionsStore(o.db, o.secrets);
   const transactions = new TransactionsStore(o.db);
   const netWorthDays = new NetWorthDaysStore(o.db);

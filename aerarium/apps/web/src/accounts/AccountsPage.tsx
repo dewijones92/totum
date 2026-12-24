@@ -30,6 +30,10 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
       setError(strings.accounts.badAmount);
       return;
     }
+    if (asOf > today()) {
+      setError(strings.accounts.futureDate);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -107,6 +111,7 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
         <input
           required
           type="date"
+          max={today()}
           value={asOf}
           onChange={(e) => {
             setAsOf(e.target.value);
@@ -146,6 +151,10 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
     const minorValue = parseMajorToMinor(amount);
     if (minorValue === null) {
       setError(strings.accounts.badAmount);
+      return;
+    }
+    if (asOf > today()) {
+      setError(strings.accounts.futureDate);
       return;
     }
     void act(
@@ -238,6 +247,7 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
             />
             <input
               type="date"
+              max={today()}
               value={asOf}
               onChange={(e) => {
                 setAsOf(e.target.value);

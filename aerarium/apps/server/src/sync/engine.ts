@@ -4,7 +4,7 @@ import type { ConnectionRecord, ConnectionsStore } from '../store/connections.ts
 import type { TransactionsStore } from '../store/transactions.ts';
 import type { Connector } from '../connectors/types.ts';
 import type { Logger } from '../log.ts';
-import { minor } from '@aerarium/shared';
+import { londonDay, minor } from '@aerarium/shared';
 
 export interface SyncEngineDeps {
   db: Db;
@@ -136,7 +136,9 @@ export class SyncEngine {
       );
       ids.set(a.externalId, id);
       if (a.balance) {
-        accounts.recordBalance(id, a.balance.asOf, minor(a.balance.minor), a.currency, now);
+        const today = londonDay(new Date(now));
+        const asOf = a.balance.asOf > today ? today : a.balance.asOf;
+        accounts.recordBalance(id, asOf, minor(a.balance.minor), a.currency, now);
       }
     }
     const rows = result.transactions.flatMap((t) => {

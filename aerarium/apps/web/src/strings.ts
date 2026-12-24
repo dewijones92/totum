@@ -98,6 +98,7 @@ export const strings = {
     counted: '✅ Counted in net worth',
     notCounted: '🚫 Not counted',
     badAmount: '⚠️ Type an amount like 1234.56',
+    futureDate: '⚠️ Pick today or an earlier date: a balance cannot be dated in the future',
     synced: '🔌 Synced automatically',
     typedIn: '✍️ Typed in',
     joint: '👥 Joint',

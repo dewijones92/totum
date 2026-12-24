@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Account, Dashboard, HealthReport } from '@aerarium/shared';
+import { minor, type Account, type Dashboard, type HealthReport } from '@aerarium/shared';
 import { testApp } from './helpers.ts';
 
 const manual = {
@@ -125,6 +125,34 @@ describe('manual accounts', () => {
     const res = await testApp().call('POST', '/api/accounts/manual', { ...manual, kind: 'piggy' });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain('kind');
+  });
+
+  it('refuses a balance dated after today, by London’s calendar', async () => {
+    const t = testApp({ now: () => new Date('2026-07-01T23:30:00Z') });
+    const late = await t.call('POST', '/api/accounts/manual', { ...manual, asOf: '2026-07-03' });
+    expect(late.status).toBe(400);
+    expect(JSON.stringify(late.body)).toContain('after today');
+    const ok = await t.call('POST', '/api/accounts/manual', { ...manual, asOf: '2026-07-02' });
+    expect(ok.status).toBe(201);
+    const id = (ok.body as Account).id;
+    const update = { balanceMinor: 1, asOf: '2026-07-03' };
+    expect((await t.call('POST', `/api/accounts/${id}/balance`, update)).status).toBe(400);
+    expect((await t.call('GET', `/api/accounts/${id}/history`)).body).toHaveLength(1);
+  });
+
+  it('shows today’s balance even when an older version stored one dated in the future', async () => {
+    const t = testApp();
+    const id = ((await t.call('POST', '/api/accounts/manual', manual)).body as Account).id;
+    t.accounts.recordBalance(id, '2027-10-31', minor(5), 'GBP', '2026-10-31T00:00:00Z');
+    const updated = await t.call('POST', `/api/accounts/${id}/balance`, {
+      balanceMinor: 1_050_000,
+      asOf: '2026-11-01',
+    });
+    expect(updated.body).toMatchObject({
+      balance: { minor: 1_050_000 },
+      balanceAsOf: '2026-11-01',
+    });
+    expect(t.accounts.balanceHistory(id)).toHaveLength(3);
   });
 
   it('answers 404 for an unknown account', async () => {

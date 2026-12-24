@@ -32,7 +32,10 @@ const SELECT = `
   FROM accounts a
   JOIN connections c ON c.id = a.connection_id
   LEFT JOIN balances b ON b.account_id = a.id
-    AND b.as_of = (SELECT MAX(as_of) FROM balances WHERE account_id = a.id)
+    AND b.as_of = COALESCE(
+      (SELECT MAX(as_of) FROM balances WHERE account_id = a.id AND as_of <= ?),
+      (SELECT MIN(as_of) FROM balances WHERE account_id = a.id)
+    )
 `;
 
 function toAccount(r: AccountRow): Account {
@@ -60,17 +63,21 @@ export interface UpsertAccount {
 }
 
 export class AccountsStore {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly today: () => IsoDate,
+  ) {}
 
   list(): Account[] {
     const rows = this.db
       .prepare(`${SELECT} ORDER BY c.kind, a.kind, a.name`)
-      .all() as unknown as AccountRow[];
+      .all(this.today()) as unknown as AccountRow[];
     return rows.map(toAccount);
   }
 
   get(id: string): Account | null {
-    const row = this.db.prepare(`${SELECT} WHERE a.id = ?`).get(id) as AccountRow | undefined;
+    const row = this.db.prepare(`${SELECT} WHERE a.id = ?`).get(this.today(), id) as
+      AccountRow | undefined;
     return row ? toAccount(row) : null;
   }
 

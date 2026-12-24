@@ -180,6 +180,11 @@ export function createApp(deps: AppDeps): Hono {
     return a;
   };
 
+  const refuseFuture = (asOf: string) => {
+    if (asOf > londonDay(clock()))
+      throw new HttpError(400, 'A balance cannot be dated after today: pick today or earlier');
+  };
+
   app.get('/api/dashboard', (c) => {
     const list = accounts.list();
     const body: Dashboard = {
@@ -194,6 +199,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.post('/api/accounts/manual', async (c) => {
     const input = NewManualAccount.parse(await c.req.json());
+    refuseFuture(input.asOf);
     const now = clock().toISOString();
     const id = accounts.createManual(input, now);
     accounts.recordBalance(id, input.asOf, input.balanceMinor, input.currency, now);
@@ -213,6 +219,7 @@ export function createApp(deps: AppDeps): Hono {
   app.post('/api/accounts/:id/balance', async (c) => {
     const a = manualAccount(c.req.param('id'));
     const input = ManualBalance.parse(await c.req.json());
+    refuseFuture(input.asOf);
     accounts.recordBalance(a.id, input.asOf, input.balanceMinor, a.currency, clock().toISOString());
     log.info({ id: a.id, asOf: input.asOf }, 'dewidebug manual balance recorded');
     return c.json(accounts.get(a.id));
