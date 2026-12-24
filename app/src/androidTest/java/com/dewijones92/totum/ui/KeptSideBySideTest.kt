@@ -16,8 +16,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,6 +38,7 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.pins.Pin
+import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.LocalDownloadStates
@@ -47,7 +50,10 @@ import com.dewijones92.totum.ui.common.pinCardTag
 import com.dewijones92.totum.ui.common.pinChoiceTag
 import com.dewijones92.totum.ui.common.pinnedSection
 import com.dewijones92.totum.ui.music.PlaylistRow
+import com.dewijones92.totum.ui.player.ITEM_FACTS_TAG
+import com.dewijones92.totum.ui.player.ItemFactsCard
 import com.dewijones92.totum.ui.player.UpNextSection
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -224,7 +230,32 @@ class KeptSideBySideTest {
         TestShots.take("kept-feed-now")
     }
 
+    @Test
+    fun theItemPageSaysItUnderAboutThis() {
+        val playing = listOf(film, unsaved, saved).map {
+            PlaybackState(
+                itemId = it.item.id,
+                title = it.item.title,
+                artist = it.item.author,
+                artworkUrl = null,
+                isPlaying = false,
+                positionMs = 0,
+                durationMs = LENGTH_MS,
+                speed = 1f,
+            )
+        }
+        shown { Column { playing.forEach { ItemFactsCard(it) } } }
+
+        fun card(index: Int) = compose.onAllNodesWithTag(ITEM_FACTS_TAG)[index]
+        card(0).assert(hasAnyDescendant(hasText("🏠 On the Pi")))
+        card(1).assert(hasAnyDescendant(hasText(words(R.string.item_fact_kept))))
+        card(1).assert(hasAnyDescendant(hasText(words(R.string.kept_not_saved))))
+        card(2).assert(hasAnyDescendant(hasText("Video · 720p")))
+        TestShots.take("kept-item-page")
+    }
+
     private companion object {
+        const val LENGTH_MS = 600_000L
         const val FEED_TAG = "kept-feed"
         const val FEED_ROWS = 20
         val FEED_TITLES = listOf(
