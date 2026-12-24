@@ -6,6 +6,7 @@ import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.isNearlyFinished
 import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.PlaybackProgressStore
+import com.dewijones92.totum.playback.StoredPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -43,6 +44,10 @@ public class RoomPlaybackProgressStore(
 
     override suspend fun savedTimes(): Map<MediaItemId, Long> =
         dao.observeAll().first().associate { MediaItemId(it.mediaItemId) to it.updatedAtEpochMs }
+
+    override suspend fun savedPlaces(): Map<MediaItemId, StoredPlace> = dao.observeAll().first().associate {
+        MediaItemId(it.mediaItemId) to StoredPlace(it.playState(), it.updatedAtEpochMs)
+    }
 
     /**
      * Saving is a read-modify-write — it compares against what is held to spot a rewind, and reads

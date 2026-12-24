@@ -155,4 +155,21 @@ class ListenStatsTest {
         assertEquals(listOf<StatEvent>(event), decoded.events)
         assertEquals(1, decoded.unreadable)
     }
+
+    @Test
+    fun `lines of a kind nobody wants are counted and passed over without being decoded`() {
+        val lines = sequenceOf(
+            StatsCodec.line(StatEvent.PhoneScreen(1, on = true)),
+            """{"type":"phone-screen","at":"not a number"}""",
+            "",
+            "half a li",
+            StatsCodec.line(StatEvent.AppUse(2, UseKind.PIN)),
+        )
+        val taken = mutableListOf<StatEvent>()
+
+        val counted = StatsCodec.each(lines, setOf("phone-screen")) { taken += it }
+
+        assertEquals(listOf<StatEvent>(StatEvent.AppUse(2, UseKind.PIN)), taken)
+        assertEquals(StatsCodec.Counted(read = 1, passedOver = 2, unreadable = 1), counted)
+    }
 }

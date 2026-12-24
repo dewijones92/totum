@@ -391,7 +391,8 @@ contiguous allocation, before gzip made it 1.6 MB.
 - **Why it waits is a `WaitReason`:** `NO_NETWORK`, `OUT_OF_MEMORY`, `STATE_NOT_GATHERED`, `PI_NO_REPLY`, `PI_ERROR`. The
   uploader records it where the failure happens (`uploadFresh`, `tryState`/`retryState`, the no-network branch), carries it on
   `UploadOutcome.why`, `ReportFate.WillRetry.why` and `WaitingReports.why`, and logs `dewidebug <trigger>: N report(s) still
-  waiting because <reason>`. The toast, the Settings row, the Settings reason line and the crash screen use one mapping
+  waiting because <reason>`. (Since ADR 269 the words come from `ReportStatus`, below, and reasons about details are kept apart.)
+  The toast, the Settings row, the Settings reason line and the crash screen used one mapping
   (`WaitReason?.waitingText()`); only `NO_NETWORK` says "signal". With no reason recorded the text is "it will try again by
   itself". "Sending by itself is off" is unchanged and does not claim a reason. The `retry queued` log line no longer says
   "once there is signal"; it names the reason.
@@ -686,7 +687,7 @@ attempt and went before the newer reports, and one report was stored twice after
 | `SendBudget` | `:app` | the time allowed per post: 30 s plus the body at 4 KB/s, 45 s to 6 min |
 | `StateCache` | `:app` | the state dump built once and saved to `diagnostics/state-cache.gz`; reused for 3 hours; deleted when nothing waits for it |
 | `DiagnosticsStore.prune` | `:app` | caps: 50 reports, 40 MB, 14 days, oldest first, every drop logged with its reason |
-| `WaitingReports` | `:app` | what Settings shows: "📤 3 reports waiting, it will try again by itself", plus one line for the reason (`WaitReason`) |
+| `WaitingReports` | `:app` | what waits and why, for the one line Settings shows (`ReportStatus`, ADR 269) |
 | `POST /ingest/gz`, `X-Totum-Report-Key` | `tools/crashlog-server` | the gzipped route, and the key that makes a repeat post answer with the first id |
 
 What happens on a bad link: the report is written; if the send fails (or there is no network) a worker is queued; when the phone
@@ -725,7 +726,7 @@ Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `Re
 
 ### One wording, a crash queues its drain, a refusal is set aside (batch C, 2026-12-04)
 
-- **One family of words.** Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
+- **One family of words** (one line, and new words, since ADR 269, below). Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
   `report_waiting_by_itself` "📤 Report waiting, will send when there's signal", `report_waiting_by_hand` when sending by
   itself is off, `report_refused`): the toast, the Settings row after a send, the crash screen, the Settings count and the
   announcement. `ReportWordingTest` fails when a screen words it differently. The 📦 Send-my-state tile is left alone (it sends a
@@ -774,20 +775,45 @@ for the numbers and the reasons. **What a dump holds and what is redacted did no
 |---|---|---|
 | `StateDump.build`, `JsonStream`, `StateScrubber` | `:core:data` | makes, cleans and writes one row into gzip before the next |
 | `Needs`, `TextGlance` | `:lib:common` | say which redaction rules could match a text, so the others are not run on it |
-| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for memory, stops when it runs low |
-| `BuildMeter` | `:app` | time, processor time and most memory of each stage |
+| `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for room to begin |
+| `BuildRoom` | `:app` | asked before every row: when memory dips it clears the build's own rubbish (at most once in 5 s), then stands still up to 20 s, then stops the build |
+| `MemoryRule` | `:app` | how much memory the phone must have, for a person's report and for a background one ([ADR 269](../adr/0269-a-state-goes-on-a-phone-that-is-nearly-full-and-one-line-says-how-a-report-stands.md)) |
+| `BuildMeter` | `:app` | time, processor time and memory of each stage and each list read, and what the phone has left |
+| `UsageFacts` | `:app` | picks the newest usage events while they are read, so the rest are never held |
 | `SharedBuild` | `:app` | a build outlives its pass by 10 s, and is shared by whoever asks meanwhile |
 | `StateBuildJournal` | `:app` | `diagnostics/state-builds.notes`: a build began and how it ended; one the app did not live through costs its reports three of their five attempts, so after two they go without their state |
 
-In a report's state block: `stateDump.last` (how the last build went, with its numbers), `stateDump.lastUnfinished` (the stage
-and memory of the last build the app ended during) and `stateDump.sentWithout`. In the log, tag `diagnostics`: `state dump built
-in …`, `state dump not built: stopped at the stage "…"`, `Android says memory is low; the state build waits for it to pass`,
-`nobody waits for the state build any more …`, `the app ended while a state was being built …`. While the phone is low on
-memory the report row says "📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself".
+In a report's state block: `stateDump.last` (how the last build went, with its numbers), `stateDump.earlier` (the four before
+it, also the failed ones), `stateDump.notBegun` (the last time the phone had no room to begin), `stateDump.lastUnfinished` (the
+stage and memory of the last build the app ended during) and `stateDump.sentWithout`. The same lines are in the next dump, as
+its last field, `builds`. In the log, tag `diagnostics`: `state dump built in …`, `state dump not built: stopped at the stage
+"…"`, `the state build waits: …`, `the state build cleared its rubbish at …`, `the state build stood still for …`, `nobody waits for the state build any more …`, `the app
+ended while a state was being built …`.
 "📤 Send my state to Claude" and its Quick Settings tile keep nothing owed, so they say "⚠️ The phone is low on memory, so nothing
 was sent. Try again in a while."
 Tests: `LargeStateDumpTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`, `StateBuildJournalTest`,
 `DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
+
+### One line says how a report stands (2026-12-24, ADR 269)
+
+`ReportStatus.of` is the only place that words it, for Settings and the crash screen (`ReportStatusLine`); the toast is
+`ReportFate.toastText`.
+
+| What has happened | The line |
+|---|---|
+| The Pi has the report, its details are being sent | ✅ Report sent. 📤 Extra details are on their way |
+| … but the phone is short of memory | ✅ Report sent. 📤 Extra details follow by themselves when the phone has memory to spare |
+| … but there is no signal | ✅ Report sent. 📤 Extra details follow by themselves when there's signal |
+| … and part of them is there | ✅ Report sent. 📤 Extra details are 60% sent and go on from there |
+| … but sending by itself is off | ✅ Report sent. 📤 Extra details did not go. Sending by itself is off, so tap send to send them |
+| Everything is there | ✅ Report and details sent |
+| The details were given up | ✅ Report sent. ⚠️ The extra details could not be added |
+| The report itself has not gone | 📤 1 report waiting (9 KB), it will send when there's signal (or the reason that applies) |
+
+`WaitingReports.why` is about reports and `detailsWhy` about details, so a reason about details is never given for a report. The
+late notice reads "✅ 1 report reached your Pi" and "📨 It had been waiting on this phone".
+Tests: `ReportStatusTest`, `ReportWordingTest`, `DiagnosticsUploaderTest`, `UsageFactsTest`; instrumented
+`OneLineSaysHowReportsStandTest`.
 
 ## Why the last process ended, from Android's own record (2026-12-22, ADR 252)
 

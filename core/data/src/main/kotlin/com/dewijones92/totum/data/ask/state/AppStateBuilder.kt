@@ -61,6 +61,9 @@ public data class AppStateInputs(
     public val secrets: List<String> = emptyList(),
     public val hosts: List<String> = emptyList(),
     public val titleFor: (id: String, title: String, author: String?) -> String = { _, title, _ -> title },
+    /** How many there were before any were left out of [listens] and [stats]. */
+    public val listensInAll: Int = listens.size,
+    public val statsInAll: Int = stats.size,
 )
 
 public class BuiltState(
@@ -114,9 +117,9 @@ public object AppStateBuilder {
         val allOthers = inputs.stats.sortedByDescending { it.atMs }
         val others = allOthers.groupBy { it.type }.values.flatMap { it.take(MAX_OTHER_STATS_PER_TYPE) }
             .sortedByDescending { it.atMs }
-        if (listens.size > MAX_LISTENS) notes += "listens: newest $MAX_LISTENS of ${listens.size}"
-        if (others.size < allOthers.size) {
-            notes += "otherStats: newest $MAX_OTHER_STATS_PER_TYPE of each kind, ${others.size} of ${allOthers.size}"
+        if (inputs.listensInAll > MAX_LISTENS) notes += "listens: newest $MAX_LISTENS of ${inputs.listensInAll}"
+        if (others.size < inputs.statsInAll) {
+            notes += "otherStats: newest $MAX_OTHER_STATS_PER_TYPE of each kind, ${others.size} of ${inputs.statsInAll}"
         }
         if (inputs.events.size > MAX_EVENTS) notes += "events: newest $MAX_EVENTS of ${inputs.events.size}"
         if (inputs.trail.isEmpty()) notes += "trail: nothing has played since the trail began"

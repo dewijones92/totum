@@ -150,31 +150,4 @@ class ReportDrainTest {
         n.nudge.onLink(LinkQuality.GOOD)
         assertEquals(2, n.drained)
     }
-
-    @Test
-    fun `settings says reports are waiting and whether they will go by themselves`() {
-        val byItself = WaitingReports(reports = 3, statesOnly = 0, kb = 9, willSendByItself = true)
-
-        assertEquals(WaitingLine.REPORTS_BY_ITSELF, byItself.line())
-        assertEquals(WaitingLine.REPORTS_BY_HAND, byItself.copy(willSendByItself = false).line())
-        assertEquals(
-            WaitingLine.STATES_BY_ITSELF,
-            WaitingReports(reports = 0, statesOnly = 2, kb = 9, willSendByItself = true).line(),
-        )
-        assertEquals(
-            WaitingLine.STATES_BY_HAND,
-            WaitingReports(reports = 0, statesOnly = 2, kb = 9, willSendByItself = false).line(),
-        )
-        assertEquals(WaitingLine.REPORTS_PART_SENT, byItself.copy(percentSent = 60).line())
-        assertEquals(
-            WaitingLine.STATES_PART_SENT,
-            WaitingReports(reports = 0, statesOnly = 1, kb = 9, willSendByItself = true, percentSent = 60).line(),
-        )
-        assertEquals(
-            "nothing goes on by itself when sending by itself is off",
-            WaitingLine.REPORTS_BY_HAND,
-            byItself.copy(willSendByItself = false, percentSent = 60).line(),
-        )
-        assertNull(WaitingReports.NONE.line())
-    }
 }
