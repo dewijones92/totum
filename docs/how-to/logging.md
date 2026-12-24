@@ -1,12 +1,12 @@
 ---
 title: Logging and diagnostics: log generously, provable in the wild
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # Logging and diagnostics
 
-The rule itself is in `CLAUDE.md` (the two logging laws and the `dewidebug` rule), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+The rule itself is in `CLAUDE.md` ("Log every decision a user would notice"), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 - **Log generously — err on the side of far more.** Dewi's standing instruction
   (2026-07-28): *"would we benefit from FAR MORE THINGS being logged??? in this repo,

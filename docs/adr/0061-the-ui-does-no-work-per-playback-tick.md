@@ -50,7 +50,7 @@ and none with Library underneath. The 500 ms was the playback controller's posit
 - **Video draws into a `SurfaceView`** (`SURFACE_TYPE_SURFACE_VIEW`) in the player, the floating window and the Shorts
   reel, so the compositor shows frames without the app redrawing.
 - **Nothing animates unseen.** The equaliser steps at 8 fps only while playing and not covered by the full player,
-  the Shorts reel or (since 2026-12-18, [ADR 251](0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md),
+  the Shorts reel or (since 2026-12-18, [ADR 255](0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md),
   which also counts a yellow banner's 5 s only while uncovered) a page over the shell such as a channel opened from a row
   (`LocalAnimationsHidden`), and waits for a frame each step, so it stops with the app in the
   background. Over the full player and the Shorts reel the busy bar is a still line rather than an animation: it still

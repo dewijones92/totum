@@ -10,7 +10,17 @@ public interface YouTubeSubscriptions {
 }
 
 public sealed interface SubscriptionsResult {
-    public data class Success(val channels: List<SubscribedChannel>) : SubscriptionsResult
+    public data class Success(
+        val channels: List<SubscribedChannel>,
+        /**
+         * Whether [channels] is the whole list. A fetch that read some pages and then
+         * failed keeps the pages that worked — a short list serves the UI better than
+         * none — but it says so here, because a consumer handing the list onward as
+         * the account's subscriptions (the export) cannot stand over a list it knows
+         * is short, and a later reader must be able to tell the two apart.
+         */
+        val complete: Boolean = true,
+    ) : SubscriptionsResult
 
     /** No live session — the user must sign in (again). */
     public data object SignedOut : SubscriptionsResult

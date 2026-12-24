@@ -18,6 +18,22 @@ case "$*" in
 esac
 """
 
+FAKE_CURL = """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$FAKE_CURL_LOG"
+cat "$FAKE_SSH_REPLY"
+"""
+
+
+def fake_commands(folder, sink_is_near=False):
+    fakes = {
+        "ssh": FAKE_SSH,
+        "curl": FAKE_CURL,
+        "getent": f"#!/usr/bin/env bash\nexit {0 if sink_is_near else 2}\n",
+    }
+    for name, body in fakes.items():
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+
 
 def report(report_id, considered):
     return {
@@ -37,9 +53,7 @@ def report(report_id, considered):
 class TriageConsideredTest(unittest.TestCase):
     def run_considered(self, reply, *args):
         work = Path(tempfile.mkdtemp())
-        ssh = work / "ssh"
-        ssh.write_text(FAKE_SSH)
-        ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+        fake_commands(work)
         (work / "reply.json").write_text(json.dumps(reply))
         env = dict(
             os.environ,
@@ -101,6 +115,37 @@ class TriageConsideredTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
+class TriageRouteTest(unittest.TestCase):
+    def asked(self, sink_is_near):
+        work = Path(tempfile.mkdtemp())
+        reply = {"reports": [], "unconsidered": 0, "unconsidered_total": 0, "unconsidered_hidden": 0}
+        fake_commands(work, sink_is_near)
+        (work / "reply.json").write_text(json.dumps(reply))
+        env = dict(
+            os.environ,
+            PATH=f"{work}:{os.environ['PATH']}",
+            FAKE_SSH_LOG=str(work / "ssh.log"),
+            FAKE_CURL_LOG=str(work / "curl.log"),
+            FAKE_SSH_REPLY=str(work / "reply.json"),
+        )
+        subprocess.run(["bash", str(SCRIPT), "considered"], env=env, capture_output=True, text=True, check=True)
+        return [(work / log).read_text() if (work / log).exists() else "" for log in ("ssh.log", "curl.log")]
+
+    def test_a_container_that_shares_a_network_with_the_sink_asks_it_directly_and_never_uses_ssh(self):
+        ssh, curl = self.asked(sink_is_near=True)
+
+        self.assertEqual("", ssh)
+        self.assertIn("http://totum-crashlog:9140/api/considered", curl)
+
+    def test_from_anywhere_else_it_goes_over_ssh_to_the_one_address_on_the_main_network(self):
+        ssh, curl = self.asked(sink_is_near=False)
+
+        self.assertEqual("", curl)
+        self.assertIn("bin_private", ssh)
+        self.assertIn("http://10.0.0.9:9140/api/considered", ssh)
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
 class TriageStateTest(unittest.TestCase):
     REPORT = "20261203T101500-abcdef12"
     DUMP = bytes.fromhex("1f8b0800") + b"not really a dump"
@@ -111,9 +156,7 @@ class TriageStateTest(unittest.TestCase):
         self.cwd = self.work / "repo"
         self.home.mkdir()
         self.cwd.mkdir()
-        ssh = self.work / "ssh"
-        ssh.write_text(FAKE_SSH)
-        ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+        fake_commands(self.work)
         (self.work / "reply.bin").write_bytes(self.DUMP)
 
     def run_state(self, *args, state_dir=None):

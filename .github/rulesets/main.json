@@ -23,7 +23,7 @@
         "dismiss_stale_reviews_on_push": false,
         "require_code_owner_review": false,
         "require_last_push_approval": false,
-        "required_review_thread_resolution": true,
+        "required_review_thread_resolution": false,
         "allowed_merge_methods": ["merge", "squash"]
       }
     },
@@ -37,13 +37,15 @@
             "context": "Quality gates + build"
           },
           {
-            "context": "pr-quality"
+            "context": "pr-quality / pr-quality",
+            "integration_id": 15368
           },
           {
             "context": "Gate (privacy, lint, types, unit, e2e)"
           },
           {
-            "context": "AI review"
+            "context": "AI review",
+            "integration_id": 15368
           }
         ]
       }

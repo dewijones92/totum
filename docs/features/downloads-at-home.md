@@ -199,7 +199,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   contains them, and until then a run already going finishes regardless. A route the Pi did not know is held in
   `PiRouteMisses` until the Pi's version changes. The decision is logged with both versions and the routes
   (`Pi version check: phone=… pi=… routesNotKnownByPi=N -> banner|no banner (…)`). **A yellow home banner hides itself
-  after 5 seconds on screen** (2026-12-18, [ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
+  after 5 seconds on screen** (2026-12-18, [ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md);
   a Pi 31 releases behind sat across every tab for days; the 5 s pause while the player or a page covers the shell): the
   Pi version line, the disk line and the other warnings are yellow; a banner holding any `BROKEN` problem is red and stays
   while it lasts. What hid is the set of `HomeProblem.key`s it showed, not their words: a number moving inside a line (the

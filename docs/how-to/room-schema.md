@@ -1,12 +1,12 @@
 ---
 title: Room schema bumps, rollbacks and the invisible schema crash
 kind: reference
-updated: 2026-11-28
+updated: 2026-12-22
 ---
 
 # Room schema changes
 
-The rule itself is in `CLAUDE.md` ("Room schema changes"), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+`CLAUDE.md` says when to read this ("Read before you…"); the rule and the procedure are both here. It is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 **A schema bump needs the whole `:core:database` instrumented suite, not just its migration test (2026-10-16):** `VideoIdMigrationTest` and `DownloadDatesTest` write a database at the current version and roll it back by hand, so a new column breaks them with "duplicate column name"; v28 went red in CI that way while `DownloadsMigrationTest` was green locally. Add the column to `RollBack.kt` (androidTest) when you bump.
 

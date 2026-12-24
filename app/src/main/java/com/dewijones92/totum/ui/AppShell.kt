@@ -138,13 +138,28 @@ fun AppShell(
     }
 
     val openPlayer = remember { { showFullPlayer = !container.kidLock.locked.value } }
-    OpenVideoOnLandscape(shell?.hasVideo == true, shell?.itemId?.value, shortsReel == null, openPlayer)
+    // The callback, not the gate, checks search: gating on it would reopen
+    // the player when search closes (the gate flipping back on reads as a
+    // fresh request), while checking inside only suppresses the opening an
+    // external search would otherwise cause by clearing the reel.
+    OpenVideoOnLandscape(
+        shell?.hasVideo == true,
+        shell?.itemId?.value,
+        shortsReel == null,
+        onOpen = { if (!tabs.showSearch) openPlayer() },
+    )
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
-    OfferRetryForSilentCastStarts(offers)
+    AnswerCastStarts(offers)
     AnswerDownloadsRequests(consume = false) {
         Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
         selected = TopLevelDestination.Library
+        showFullPlayer = false
+        shortsReel = null
+        shellSource = null
+    }
+    ClearShellForExternalSearch(tabs) {
+        Diag.log("nav", "External search asked for: clearing the shell page/player so the search shows")
         showFullPlayer = false
         shortsReel = null
         shellSource = null
@@ -185,9 +200,7 @@ fun AppShell(
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
                 // so vertical swipes page between shorts without the app chrome in the way.
                 shortsReel?.let { ShortsReelScreen(container, it, onBack = { shortsReel = null }) }
-                if (shellCovered) {
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-                }
+                SnackbarOverTheShell(snackbar, shellCovered, Modifier.align(Alignment.BottomCenter))
                 // Last in the Box so it draws over everything, including the full player and
                 // any overlay: "is the app doing something" is a question worth answering
                 // from whatever screen the user is on.
@@ -195,6 +208,11 @@ fun AppShell(
             }
         }
     }
+}
+
+@Composable
+private fun SnackbarOverTheShell(snackbar: SnackbarHostState, shellCovered: Boolean, modifier: Modifier) {
+    if (shellCovered) SnackbarHost(snackbar, modifier.navigationBarsPadding())
 }
 
 @Composable
@@ -208,8 +226,10 @@ private fun PictureInPicture(
     FloatingVideo(hasVideo, container.playbackController.player, modifier)
 }
 
+@Suppress("LongParameterList")
+/** Offers a retry when a cast start could not make a sound (see CastTarget). */
 @Composable
-private fun OfferRetryForSilentCastStarts(offers: SnackbarOffers) {
+private fun AnswerCastStarts(offers: SnackbarOffers) {
     val castContext = LocalContext.current
     val castResources = LocalResources.current
     LaunchedEffect(Unit) {
@@ -224,7 +244,27 @@ private fun OfferRetryForSilentCastStarts(offers: SnackbarOffers) {
     }
 }
 
-@Suppress("LongParameterList")
+/**
+ * Runs [onExternalSearch] while an external search request is waiting to be
+ * applied: the search opens in the tabs' overlay, which the shell's own
+ * overlays (a channel page, the full player, the shorts reel) are drawn
+ * above — left in place they would hide the search that was asked for, so
+ * the shell clears them.
+ *
+ * Keyed on the shell's pending request rather than the transient request
+ * flow: the flow is consumed back to null by the tabs' overlay, possibly
+ * before a lifecycle-aware collector here ever sees it (an activity resume
+ * is exactly that shape), while the pending request stays put until the
+ * search screen has applied it — so this cannot miss one.
+ */
+@Composable
+private fun ClearShellForExternalSearch(tabs: TabNavigation, onExternalSearch: () -> Unit) {
+    val pending = tabs.pendingSearchRequest
+    LaunchedEffect(pending) {
+        if (pending != null) onExternalSearch()
+    }
+}
+
 @Composable
 private fun ShellScaffold(
     container: AppContainer,
@@ -430,6 +470,7 @@ private fun FullPlayerFor(
     val playing = nowPlaying ?: queueState.current?.item
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
+    val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,
@@ -472,6 +513,10 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings),
+            gestureLocked = gestureLocked,
+            onToggleGestureLock = {
+                container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner")
+            },
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )

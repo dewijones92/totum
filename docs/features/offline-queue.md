@@ -26,7 +26,7 @@ the queue is deleted 6 hours after its notification, so Undo works; music, locke
 While free space on the download volume is under **2 GB** (`DownloadRoom`), automatic downloads do not start, a download you
 tap still runs, and the shell banner says "⚠️ Automatic downloads paused: 1.4 GB free, needs 2 GB" on every tab (with the queue's
 summary line "⚠️ Paused for space: N items not downloaded yet"). The shell banner is yellow, so it **hides itself after 5
-seconds on screen** ([ADR 251](../adr/0251-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md); it
+seconds on screen** ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md); it
 stays hidden while downloads stay paused, even as the free space it quotes changes, until the pause ends and comes back or
 the app is reopened; the queue summary line stays). Space is read once a minute; when it is back over the floor
 the `FetchWindow` flow (ADR 237) opens and the pass runs by itself. A reading that fails never pauses. The refusal line and the

@@ -1,12 +1,12 @@
 ---
 title: The emulator totum-api35 and its perishable YouTube sign-in
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # The emulator
 
-The rule itself is in `CLAUDE.md` (hard stops 1 and 2, and "The emulator"), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+The rule itself is in `CLAUDE.md` (hard stops 1 and 2), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 ### The emulator: `totum-api35`, and its YouTube sign-in is perishable
 

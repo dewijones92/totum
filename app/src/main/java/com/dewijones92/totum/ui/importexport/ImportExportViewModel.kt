@@ -66,7 +66,8 @@ class ImportExportViewModel(
 
     fun busy(key: String): Boolean = operations?.isRunning(key) == true
 
-    suspend fun <T> shown(key: String, label: String, block: suspend () -> T): T = operations.showing(key, label, block)
+    suspend fun <T> shown(key: String, label: String, block: suspend () -> T): T =
+        operations.showing(key, label, block = block)
 
     /**
      * Applies a backup file and returns what to tell the user. A message rather than a

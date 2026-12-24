@@ -26,6 +26,7 @@ import com.dewijones92.totum.kidlock.KidLockWindow
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayed
 import com.dewijones92.totum.recorder.TapCircles
+import com.dewijones92.totum.subscriptions.SubscriptionsExport
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.treat.TreatRequests
 import com.dewijones92.totum.ui.AppShell
@@ -36,6 +37,7 @@ import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
 import com.dewijones92.totum.ui.common.mayAskForNotifications
 import com.dewijones92.totum.ui.common.rememberTickingNow
 import com.dewijones92.totum.ui.report.QuickReportHost
+import com.dewijones92.totum.ui.search.SearchRequests
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -101,6 +103,7 @@ class MainActivity : FragmentActivity() {
         if (!restored) handleOpenPlayer(intent, via = "onCreate")
         if (!restored) DownloadsRequests.handle(intent, via = "onCreate")
         if (!restored) AskRequests.handle(intent, via = "onCreate")
+        if (!restored) SearchRequests.handle(intent, via = "onCreate", arrival = { intent.arrival(restored) })
         if (!restored) TreatRequests.handle(intent, this, container.treat, via = "onCreate")
         handleShareIntent(intent, via = "onCreate", restored = restored)
     }
@@ -115,6 +118,7 @@ class MainActivity : FragmentActivity() {
         handleOpenPlayer(intent, via = "onNewIntent")
         DownloadsRequests.handle(intent, via = "onNewIntent")
         AskRequests.handle(intent, via = "onNewIntent")
+        SearchRequests.handle(intent, via = "onNewIntent", arrival = { intent.arrival(restored = false) })
         TreatRequests.handle(intent, this, container.treat, via = "onNewIntent")
         handleShareIntent(intent, via = "onNewIntent", restored = false)
     }
@@ -190,7 +194,38 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
-        handleAuthIntent(intent) || handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
+        handleAuthIntent(intent) ||
+            SearchRequests.handleDeepLink(intent, via, arrival = { intent.arrival(restored) }) {
+                setIntent(Intent())
+            } ||
+            SubscriptionsExport.handle(
+                intent,
+                via,
+                arrival = { intent.arrival(restored) },
+                offer = {
+                    // Kid mode confines the handset to video; an external request must not
+                    // put the share chooser over that, so the lock is checked before the
+                    // work starts and again before the chooser is offered — it can engage
+                    // during the (bounded) channel wait in between.
+                    if (container.kidLock.modeOn.value) {
+                        Diag.log("subs", "subscriptions export refused: kid mode is on")
+                    } else {
+                        container.applicationScope.launch {
+                            val json = SubscriptionsExport.buildJson(container)
+                            if (container.kidLock.modeOn.value) {
+                                Diag.log(
+                                    "subs",
+                                    "kid mode came on while the subscriptions export was being " +
+                                        "prepared — the share sheet was not offered",
+                                )
+                            } else {
+                                SubscriptionsExport.share(this@MainActivity, json)
+                            }
+                        }
+                    }
+                },
+            ) { setIntent(Intent()) } ||
+            handlePinIntent(intent, via, restored) || handleSharedFiles(intent, via, restored)
 
     private fun handleShareIntent(intent: Intent, via: String, restored: Boolean) {
         if (handledAsNotALink(intent, via, restored)) return

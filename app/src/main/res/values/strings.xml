@@ -673,6 +673,10 @@
     <string name="kid_lock_stage">Locked for a child</string>
     <string name="kid_lock_hint">🔒 Pins the app: unpin with the phone\'s PIN</string>
     <string name="kid_lock_pinning_off">📌 Not pinned yet, so only Totum is locked. If Android asked, tap Got it; if App pinning is off, turn it on in Settings for a full lock. To unlock now, hold the top-left corner for 3 seconds.</string>
+    <string name="gesture_lock">Gesture lock</string>
+    <string name="gesture_lock_on">🔒 Screen locked: taps and swipes do nothing — hold the top-left corner for 3 seconds to unlock</string>
+    <string name="gesture_lock_off">🔓 Screen unlocked: taps and swipes work again</string>
+    <string name="gesture_lock_badge">🔒 Screen locked</string>
     <string name="pin_added">📌 Pinned \"%1$s\"</string>
     <string name="pin_removed">📍 Unpinned \"%1$s\"</string>
     <string name="group_member_removed">🧹 Removed \"%1$s\" from the group</string>
@@ -1550,6 +1554,10 @@
     <plurals name="ops_done_partial">
         <item quantity="one">⚠️ %2$s: 1 shuffled in; some couldn\'t be read</item>
         <item quantity="other">⚠️ %2$s: %1$d shuffled in; some couldn\'t be read</item>
+    </plurals>
+    <plurals name="ops_export_done">
+        <item quantity="one">✅ Subscriptions export ready to share</item>
+        <item quantity="other">✅ Subscriptions export ready to share</item>
     </plurals>
     <string name="ops_nothing">📭 %1$s: nothing found to play</string>
     <string name="ops_nothing_because">📭 %1$s: nothing found to play (%2$s)</string>

@@ -58,20 +58,18 @@ Checks, cheapest first:
 16. An instrumented test in `:app` that reaches the real app (`TotumApplication` or `MainActivity`) declares the
     `LeavesTheAppAsItFound` rule, so it puts the queue, settings, history and the rest back as it found them
     (`DiagnosticsContentTest` emptied the emulator's queue on every run), or is listed with a reason.
-17. The tracked files pass the `pr-quality` file checks (`pr_quality.py files`, ADR 248): no file over 5 MB but the
-    allow-listed ffmpeg and ffprobe binaries, no secret or local-config name, valid YAML, no broken relative markdown
-    link. Two links to renamed ADRs were broken when the check was written.
-18. Every required check in `.github/rulesets/main.json` is the name of a job that runs on every pull request: no
+17. No tracked file has the name of a secret, a sign-in or a local settings file, or is over 5 MB without a line in
+    `.github/pr-quality.json`. A later commit cannot take either back out of a public history, so they must fail before
+    the push. The shared `pr-quality` check (ADR 248) makes the same checks on the PR, and those that can wait for it
+    (YAML, markdown links). It does not know `youtube_account.xml`, the emulator's sign-in: only this check does.
+18. Every required check in `.github/rulesets/main.json` comes from a job that runs on every pull request: no
     `paths`/`paths-ignore` filter and no missing event type, because a check that never reports leaves a PR waiting
-    forever (ADR 248). A required check may instead be a commit status that a workflow posts, declared as that
-    workflow's top-level `env: COMMIT_STATUS_CONTEXT` (`AI review`, posted by `ai-review.yml`); that workflow must run
-    on every pull request the same way, and no job may carry the same name, or its own green check would satisfy the
-    rule whatever the status says. Each of its jobs must be granted `statuses: write` (top-level or job-level
-    `permissions`) and have no `if:` that could skip a pull_request run: none, or one that opens
-    `github.event_name != '<another event>' ||`, the event compared without regard to case as GitHub compares strings.
+    forever (ADR 248). A job that calls a shared workflow (`uses:`) reports as `<its name> / <the called job>`, and must
+    have no `if:`, because a skipped one reports under its own name alone. `AI review` is a commit status that the
+    shared workflow posts, so the job that calls it must grant what the posting needs. What happens inside a shared
+    workflow, the called job's name included, cannot be seen from here.
 """
 import fnmatch
-import importlib.util
 import json
 import pathlib
 import re
@@ -723,6 +721,8 @@ REAL_APP_TEST_EXEMPT = {
         "opens MainActivity but plays on a fresh controller over an in-memory store",
     "app/src/androidTest/java/com/dewijones92/totum/ui/RotationOpensTheVideoFromTheShellTest.kt":
         "launches MainActivity and replaces its content with a FakeAppContainer",
+    "app/src/androidTest/java/com/dewijones92/totum/ui/ExternalSearchTakesTheStageTest.kt":
+        "launches MainActivity and replaces its content with a FakeAppContainer",
 }
 
 
@@ -969,18 +969,42 @@ def check_small_screen_script_stays_safe() -> int:
     return problems
 
 
-PR_QUALITY = ROOT / "tools/ci/pr_quality.py"
+PR_QUALITY_SETTINGS = ROOT / ".github/pr-quality.json"
+MAX_TRACKED_MB = 5
+SECRET_NAMES = (
+    "*.keystore", "*.jks", "*.p12", "*.pfx", "*.pem", "*.key",
+    "keystore.properties", "local.properties", "google-services.json",
+    ".env", ".env.*",
+    "youtube_account.xml",
+)
+NOT_SECRET = ".env.example"
 
 
-def check_tracked_files_pass_pr_quality() -> int:
-    spec = importlib.util.spec_from_file_location("pr_quality", PR_QUALITY)
-    pr_quality = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pr_quality)
-    problems, summary = pr_quality.file_problems()
+def files_that_must_not_be_pushed(sizes: dict[str, int], big_on_purpose: dict[str, float]) -> list[str]:
+    problems = []
+    for path, size in sorted(sizes.items()):
+        name = pathlib.PurePosixPath(path).name.lower()
+        if name != NOT_SECRET and any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAMES):
+            problems.append(f"{path} is a secret, a sign-in or a local settings file by its name (hard stop 5)")
+        limit = big_on_purpose.get(path, MAX_TRACKED_MB)
+        megabytes = size / (1024 * 1024)
+        if megabytes > limit:
+            problems.append(
+                f"{path} is {megabytes:.2f} MB, over its {limit} MB limit; one that is big on purpose goes in "
+                f"{PR_QUALITY_SETTINGS.relative_to(ROOT)}"
+            )
+    return problems
+
+
+def check_no_file_that_must_not_be_pushed() -> int:
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    sizes = {name: (ROOT / name).stat().st_size for name in listed.split("\0") if name and (ROOT / name).is_file()}
+    big_on_purpose = json.loads(PR_QUALITY_SETTINGS.read_text())["bigOnPurpose"]
+    problems = files_that_must_not_be_pushed(sizes, big_on_purpose)
     for problem in problems:
-        fail(f"{problem} (the pr-quality check would refuse the PR)")
+        fail(problem)
     if not problems:
-        print(f"  ok: tracked files pass pr-quality's file checks ({summary})")
+        print(f"  ok: none of {len(sizes)} tracked files is a secret by name or too big ({len(big_on_purpose)} big on purpose)")
     return len(problems)
 
 
@@ -988,8 +1012,8 @@ RULESET = ROOT / ".github/rulesets/main.json"
 WORKFLOWS = ROOT / ".github/workflows"
 PATH_FILTERS = ("paths", "paths-ignore")
 DEFAULT_PR_TYPES = {"opened", "synchronize", "reopened"}
-STATUS_CONTEXT_KEY = "COMMIT_STATUS_CONTEXT"
-STATUS_JOB_IF = re.compile(r"github\.event_name\s*!=\s*'([A-Za-z_]+)'\s*\|\|")
+STATUS_POSTERS = {"AI review": "dewijones92/semel-scriptum-ubique-valet/.github/workflows/ai-review.yml@"}
+STATUS_PERMISSIONS = {"contents": "read", "pull-requests": "read", "statuses": "write"}
 
 
 def required_contexts(ruleset: dict) -> list[str]:
@@ -1032,79 +1056,39 @@ def trigger_problems(where: str, workflow: dict) -> list[str]:
     return problems
 
 
-def status_posters(workflows: dict[str, dict], context: str) -> list[str]:
-    return [
-        file
-        for file, workflow in sorted(workflows.items())
-        if (workflow.get("env") or {}).get(STATUS_CONTEXT_KEY) == context
-    ]
+def reports(context: str, job_id: str, job: dict) -> bool:
+    if context in STATUS_POSTERS:
+        return job.get("uses", "").startswith(STATUS_POSTERS[context])
+    name = job.get("name", job_id)
+    return context.startswith(f"{name} / ") if "uses" in job else context == name
+
+
+def ungranted(permissions) -> list[str]:
+    granted = permissions if isinstance(permissions, dict) else {}
+    return [f"{scope}: {level}" for scope, level in STATUS_PERMISSIONS.items() if granted.get(scope) not in (level, "write")]
 
 
 def required_check_problems(ruleset: dict, workflows: dict[str, dict]) -> list[str]:
     problems = []
     for context in required_contexts(ruleset):
         owners = [
-            (file, job_id)
+            (file, job_id, job)
             for file, workflow in sorted(workflows.items())
             for job_id, job in (workflow.get("jobs") or {}).items()
-            if (job or {}).get("name", job_id) == context
+            if reports(context, job_id, job)
         ]
-        posters = status_posters(workflows, context)
-        if not owners and not posters:
+        if not owners:
             problems.append(
-                f"required check {context!r} is the name of no job in .github/workflows, and no workflow posts it as a "
-                f"commit status (env {STATUS_CONTEXT_KEY}), so every PR would wait for it forever"
+                f"required check {context!r} comes from no job in .github/workflows, so every PR would wait for it forever"
             )
-        if owners and posters:
-            problems.append(
-                f"required check {context!r} is both a job's name ({', '.join(f'{f}, job {j}' for f, j in owners)}) and a "
-                f"commit status posted by {', '.join(posters)}: the job's own green check would satisfy the rule "
-                "whatever the status says; rename the job"
-            )
-        for file, job_id in owners:
-            problems += trigger_problems(f"required check {context!r} ({file}, job {job_id})", workflows[file])
-        for file in posters:
-            where = f"required check {context!r} (a commit status posted by {file})"
+        for file, job_id, job in owners:
+            where = f"required check {context!r} ({file}, job {job_id})"
             problems += trigger_problems(where, workflows[file])
-            problems += poster_job_problems(where, workflows[file])
-    return problems
-
-
-def grants_statuses_write(permissions) -> bool:
-    if isinstance(permissions, str):
-        return permissions == "write-all"
-    return isinstance(permissions, dict) and permissions.get("statuses") == "write"
-
-
-def can_skip_a_pull_request(condition) -> bool:
-    """False only for no `if:`, or one that is true for every pull_request because it opens `event_name != 'X' ||`."""
-    if condition is None or condition is True:
-        return False
-    text = str(condition).strip()
-    if text.startswith("${{") and text.endswith("}}"):
-        text = text[3:-2].strip()
-    opening = STATUS_JOB_IF.match(text)
-    return not (opening and opening.group(1).lower() != "pull_request")
-
-
-def poster_job_problems(where: str, workflow: dict) -> list[str]:
-    jobs = workflow.get("jobs") or {}
-    if not jobs:
-        return [f"{where} has no job to post it"]
-    problems = []
-    for job_id, job in jobs.items():
-        job = job or {}
-        permissions = job["permissions"] if "permissions" in job else workflow.get("permissions")
-        if not grants_statuses_write(permissions):
-            problems.append(
-                f"{where}: job {job_id} is not granted `statuses: write` (top-level or job-level `permissions`), so "
-                "its POST to /statuses is refused and every PR waits for the check forever"
-            )
-        if can_skip_a_pull_request(job.get("if")):
-            problems.append(
-                f"{where}: job {job_id} has `if: {job.get('if')}`, which could skip a pull_request run and leave the "
-                "status unposted; start it with `github.event_name != '<another event>' ||` or drop it"
-            )
+            if "uses" in job and "if" in job:
+                problems.append(f"{where} calls a shared workflow under an `if:`: skipped, it never reports the check")
+            missing = ungranted(job.get("permissions", workflows[file].get("permissions")))
+            if context in STATUS_POSTERS and missing:
+                problems.append(f"{where} does not grant {', '.join(missing)}, so the shared workflow cannot post the status")
     return problems
 
 
@@ -1154,7 +1138,7 @@ def main() -> int:
     problems += check_small_screen_script_stays_safe()
     problems += check_index_statuses_agree_with_their_files()
     problems += check_architecture_names_every_module()
-    problems += check_tracked_files_pass_pr_quality()
+    problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")

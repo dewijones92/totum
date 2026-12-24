@@ -26,6 +26,7 @@ import com.dewijones92.totum.ui.ask.AskScreen
 import com.dewijones92.totum.ui.common.HeaderScrollHost
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.music.MusicPageScreen
+import com.dewijones92.totum.ui.search.SearchRequests
 import com.dewijones92.totum.ui.search.SearchScreen
 
 @Stable
@@ -37,9 +38,27 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     val pages = mutableStateListOf<MusicPage>()
     var onSearchOpened: () -> Unit = {}
 
+    /**
+     * An external search request (deep link / ACTION_SEARCH) waiting for the
+     * search screen to run it, identified by the request's own id so asking for
+     * the same words again still counts as a new request.
+     */
+    var pendingSearchRequest by mutableStateOf<SearchRequests.Request?>(null)
+        private set
+
     fun openSearch(over: TopLevelDestination) {
         Diag.log("nav", "search opened over $over (music pages open=${pages.size})")
         pages.clear()
+        showSearch = true
+        onSearchOpened()
+    }
+
+    /** Search opened by an external request, carrying the request it made. */
+    fun openSearch(request: SearchRequests.Request) {
+        Diag.log("nav", "search opened by an external request (music pages open=${pages.size})")
+        pages.clear()
+        showAsk = false
+        pendingSearchRequest = request
         showSearch = true
         onSearchOpened()
     }
@@ -48,7 +67,13 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
         Diag.log("nav", "ask opened from $from (search=$showSearch, music pages open=${pages.size})")
         pages.clear()
         showSearch = false
+        pendingSearchRequest = null
         showAsk = true
+    }
+
+    /** The search screen has run the pending request, so the shell stops holding it. */
+    fun searchRequestApplied() {
+        pendingSearchRequest = null
     }
 
     fun closeAsk() {
@@ -59,6 +84,7 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
     fun closeSearch() {
         Diag.log("nav", "search closed")
         showSearch = false
+        pendingSearchRequest = null
     }
 
     fun open(page: MusicPage) {
@@ -89,13 +115,33 @@ internal class TabNavigation(searching: Boolean = false, asking: Boolean = false
         }
         showSearch = false
         showAsk = false
+        pendingSearchRequest = null
         pages.clear()
     }
 
     companion object {
-        val Saver: Saver<TabNavigation, List<Boolean>> = Saver(
-            save = { listOf(it.showSearch, it.showAsk) },
-            restore = { TabNavigation(searching = it[0], asking = it.getOrElse(1) { false }) },
+        /*
+         * The pending external request is saved too (id and query): without it,
+         * a recreation in the gap between the request opening search and the
+         * search screen running it would restore an open search with no request
+         * to run. Once the screen applies the request it clears the shell's
+         * copy (see searchRequestApplied), so a saved request is always one
+         * that has not run yet.
+         */
+        val Saver: Saver<TabNavigation, List<Any?>> = Saver(
+            save = { listOf(it.showSearch, it.showAsk, it.pendingSearchRequest?.id, it.pendingSearchRequest?.query) },
+            restore = { saved ->
+                val parts = saved.iterator()
+                fun next(): Any? = if (parts.hasNext()) parts.next() else null
+                TabNavigation(
+                    searching = next() as Boolean,
+                    asking = next() as? Boolean ?: false,
+                ).also { nav ->
+                    val id = next() as? Long
+                    val query = next() as? String
+                    if (id != null && query != null) nav.pendingSearchRequest = SearchRequests.Request(id, query)
+                }
+            },
         )
     }
 }
@@ -112,6 +158,13 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
             AskRequests.consumed()
         }
     }
+    val searchRequested by SearchRequests.requested.collectAsState()
+    LaunchedEffect(searchRequested) {
+        searchRequested?.let { request ->
+            tabs.openSearch(request)
+            SearchRequests.consumed()
+        }
+    }
     BackHandler(enabled = tabs.showAsk && !tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeAsk() }
     if (tabs.showAsk) {
         Surface(Modifier.fillMaxSize()) {
@@ -121,7 +174,14 @@ internal fun TabOverlays(container: AppContainer, tabs: TabNavigation) {
     BackHandler(enabled = tabs.showSearch && tabs.pages.isEmpty()) { tabs.closeSearch() }
     if (tabs.showSearch) {
         Surface(Modifier.fillMaxSize()) {
-            HeaderScrollHost("search") { SearchScreen(container, onBack = tabs::closeSearch) }
+            HeaderScrollHost("search") {
+                SearchScreen(
+                    container,
+                    onBack = tabs::closeSearch,
+                    initialRequest = tabs.pendingSearchRequest,
+                    onRequestApplied = { tabs.searchRequestApplied() },
+                )
+            }
         }
     }
     BackHandler(enabled = tabs.pages.isNotEmpty()) { tabs.back() }

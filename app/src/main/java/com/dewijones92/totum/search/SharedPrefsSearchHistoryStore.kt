@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.dewijones92.totum.data.search.HistorySlot
 import com.dewijones92.totum.data.search.SearchHistoryStore
+import com.dewijones92.totum.data.search.toSingleLineQuery
 import com.dewijones92.totum.data.search.withRestored
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -13,8 +14,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * [SearchHistoryStore] backed by [android.content.SharedPreferences]. The list
- * is held in a [MutableStateFlow] so the UI observes changes; queries are single
- * line (the search field is single-line) so a newline is a safe separator.
+ * is held in a [MutableStateFlow] so the UI observes changes; queries are kept
+ * single-line ([toSingleLineQuery]) so a newline is a safe separator.
  */
 public class SharedPrefsSearchHistoryStore(
     context: Context,
@@ -30,9 +31,9 @@ public class SharedPrefsSearchHistoryStore(
     override fun recent(): Flow<List<String>> = state.asStateFlow()
 
     override suspend fun record(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return
-        save((listOf(trimmed) + state.value.filterNot { it.equals(trimmed, ignoreCase = true) }).take(limit))
+        val singleLine = query.toSingleLineQuery()
+        if (singleLine.isEmpty()) return
+        save((listOf(singleLine) + state.value.filterNot { it.equals(singleLine, ignoreCase = true) }).take(limit))
     }
 
     override suspend fun remove(query: String) {

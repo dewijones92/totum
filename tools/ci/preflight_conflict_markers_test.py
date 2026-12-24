@@ -120,7 +120,6 @@ class PythonSuiteDiscoveryTest(unittest.TestCase):
         self.assertIn("tools/handoff/hermes-audio/test_audio_ctl_contract.py", found)
         self.assertIn("tools/pi/deploy_when_idle_test.py", found)
         self.assertIn("tools/pi/update_to_latest_test.py", found)
-        self.assertIn("tools/ci/ai_review_gate_test.py", found)
         self.assertIn("tools/pi/kick_update_test.py", found)
 
 

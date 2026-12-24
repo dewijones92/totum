@@ -78,6 +78,11 @@ class HttpYouTubeSubscriptionsTest {
             listOf("UCone", "UCtwo", "UCthree"),
             (result as SubscriptionsResult.Success).channels.map { it.channelId },
         )
+        assertEquals(
+            "a walk that reached the end of the grid is complete",
+            true,
+            (result as SubscriptionsResult.Success).complete,
+        )
         assertEquals(3, server.requestCount)
     }
 
@@ -92,13 +97,38 @@ class HttpYouTubeSubscriptionsTest {
     }
 
     @Test
-    fun `keeps the pages that worked when a later one fails`() = runBlocking {
+    fun `a page that only repeats what is held stops the walk, but the list is not complete`() = runBlocking {
+        server.enqueue(page("UCone", "One", continuation = "page2"))
+        server.enqueue(page("UCone", "One", continuation = "page3"))
+
+        val result = subscriptions().list()
+
+        assertEquals(
+            listOf("UCone"),
+            (result as SubscriptionsResult.Success).channels.map { it.channelId },
+        )
+        assertEquals(
+            "the walk stopped while the grid still offered a continuation, " +
+                "so what it holds must not be presented as the whole list",
+            false,
+            (result as SubscriptionsResult.Success).complete,
+        )
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `keeps the pages that worked when a later one fails, and says the list is partial`() = runBlocking {
         server.enqueue(page("UCone", "One", continuation = "page2"))
         server.enqueue(MockResponse.Builder().code(500).body("").build())
 
         val result = subscriptions().list()
 
         assertEquals("UCone", (result as SubscriptionsResult.Success).channels.single().channelId)
+        assertEquals(
+            "the kept pages are served, but the result must not claim to be the whole list",
+            false,
+            (result as SubscriptionsResult.Success).complete,
+        )
     }
 
     private fun page(channelId: String, title: String, continuation: String?): MockResponse {

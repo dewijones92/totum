@@ -23,7 +23,10 @@ public class ArchiveBookSearchSource(private val fetcher: HttpTextFetcher) : Sea
         if (after != null) return SearchOutcome.Success(Page.empty())
         val words = ArchiveBooks.wordsOf(query.value)
         if (words.isEmpty()) {
-            Diag.log("audiobook", "\"${query.value}\" has no words to look for; not asking the Internet Archive")
+            Diag.log(
+                "audiobook",
+                "no words to look for in a ${query.value.length}-character query; not asking the Archive",
+            )
             return SearchOutcome.Success(Page.last(emptyList()))
         }
         val strict = when (val found = booksFor(ArchiveBooks.searchUrl(words, limit), query)) {
@@ -38,7 +41,7 @@ public class ArchiveBookSearchSource(private val fetcher: HttpTextFetcher) : Sea
         val books = (strict + loose).distinctBy { it.identifier }
         Diag.log(
             "audiobook",
-            "Internet Archive \"${query.value}\" -> ${books.size} book(s), " +
+            "Internet Archive search (${query.value.length} characters) -> ${books.size} book(s), " +
                 "${books.count { it.librivox }} from LibriVox " +
                 "(${strict.size} by title or author" +
                 (if (strict.size < LOOSE_BELOW) ", ${books.size - strict.size} more from a looser search)" else ")"),
@@ -55,7 +58,10 @@ public class ArchiveBookSearchSource(private val fetcher: HttpTextFetcher) : Sea
         val body = when (val fetched = fetcher.fetch(url)) {
             is FetchResult.Success -> fetched.body
             is FetchResult.Failure -> {
-                Diag.warn("audiobook", "Internet Archive search for \"${query.value}\" failed: ${fetched.detail}")
+                Diag.warn(
+                    "audiobook",
+                    "Internet Archive search (${query.value.length} characters) failed: ${fetched.detail}",
+                )
                 return Found.Failed(fetched.detail)
             }
         }

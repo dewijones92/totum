@@ -2,10 +2,10 @@
 title: A yellow banner hides itself after five seconds and a red one stays
 kind: adr
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
-# 251. A yellow banner hides itself after five seconds and a red one stays
+# 255. A yellow banner hides itself after five seconds and a red one stays
 
 - Status: Accepted
 - Date: 2026-12-18
@@ -26,7 +26,7 @@ updated: 2026-12-18
   Counting the app being in the background as
   covered, beside the full player, the Shorts reel and a page over the shell, is the builder's call (the same unseen 5 s
   in another form); so is every other shape below.
-  The ADR number is 251 because 250 is held by an unmerged branch (`feat/pi-updates-itself`).
+  It was numbered 251 until 2026-12-24, when ADR 251 (the player's padlock) had reached main first.
 
 ## Context
 
