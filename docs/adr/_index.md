@@ -69,7 +69,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 50 | [Signed in, the account answers first and yt-dlp is the backup](0050-signed-in-first-yt-dlp-as-backup.md) | Accepted |
 | 51 | [A polite YouTube client](0051-a-polite-youtube-client.md) | Accepted |
 | 52 | [Blocked videos download with picture, through the signed-in path](0052-blocked-videos-download-with-picture.md) | Accepted |
-| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) |
+| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins) |
 | 54 | [The side-quest cards sit at the top and pop down on events](0054-side-quest-cards-sit-at-the-top-and-pop-on-events.md) | Accepted |
 | 55 | [Every collection tile has a long-press menu](0055-every-collection-tile-has-a-long-press-menu.md) | Accepted |
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
@@ -269,4 +269,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
 | 258 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |
 | 261 | [A 5-second hold on a button in the fullscreen controls switches the brightness and volume swipes off and on](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) | Accepted |
+| 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
 | 267 | [The Pi goes back to its last healthy release when an update is not healthy](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) | Accepted |

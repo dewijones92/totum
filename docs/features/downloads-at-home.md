@@ -272,3 +272,7 @@ the phone, done on the Pi in 7 minutes, copied to the phone over Wi-Fi in ~70 s.
   place is still tried once only. Test: `HomeFilingTest`.
 - **A torrent server that answers a page that is not JSON** is a failed prepare, not an exception out of `post`.
   Test: `HttpHomeTorrentServerTest`.
+
+**When the Pi stops answering (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** after three failed reads the phone asks every 30 s instead of
+every 2, and while it is offline every 10 minutes; the network coming back or an answer to anything else picks the pace up at
+once. The log says each change of pace (`dewidebug asking home at a new pace`). Tests: `AVanishedPiIsAskedSlowlyTest`.

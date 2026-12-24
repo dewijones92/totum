@@ -79,7 +79,7 @@ class ImportExportViewModel(
             is BackupReadResult.Unreadable -> messages.unreadable
             is BackupReadResult.TooNew -> messages.tooNew
             is BackupReadResult.Ok -> backup.restore(read.backup).let {
-                messages.restored(it.subscriptions, it.playlists, it.progressEntries)
+                messages.restored(it)
             }
         }
 
@@ -87,7 +87,7 @@ class ImportExportViewModel(
     class Messages(
         val unreadable: String,
         val tooNew: String,
-        val restored: (Int, Int, Int) -> String,
+        val restored: (BackupService.RestoreSummary) -> String,
     )
 
     fun clearResult() {

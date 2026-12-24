@@ -175,6 +175,7 @@ public class DefaultPodcastRepository(
         val updated = mutableListOf<SourceId>()
         val failures = mutableListOf<FeedRefreshFailure>()
         var notModified = 0
+        var unsubscribed = 0
         subs.forEach { sub ->
             when (val outcome = refreshFeed(sub)) {
                 FeedRefresh.Changed -> updated += sub.source.id
@@ -182,6 +183,7 @@ public class DefaultPodcastRepository(
                     updated += sub.source.id
                     notModified++
                 }
+                FeedRefresh.Unsubscribed -> unsubscribed++
                 is FeedRefresh.Failed -> failures += outcome.failure
             }
         }
@@ -193,7 +195,7 @@ public class DefaultPodcastRepository(
         Diag.log(
             "podcast",
             "refreshed ${subs.size} feed(s): ${updated.size} updated ($notModified not modified), " +
-                "${failures.size} failed",
+                "${failures.size} failed, $unsubscribed unsubscribed meanwhile",
         )
         failures.forEach { failure ->
             // WHY, per feed, because the fix differs: a moved feed needs re-subscribing, a
@@ -238,7 +240,7 @@ public class DefaultPodcastRepository(
                 return FeedRefresh.Failed(FeedRefreshFailure.Unparseable(source.id, title, read.detail))
         }
         val (refreshed, items, sync) = loaded
-        store.saveSource(
+        val saved = store.saveIfSubscribed(
             // The source is rebuilt from THIS parse, not carried over from storage. It used to be
             // the stored one, so a refresh could never teach an existing subscription anything the
             // feed had started saying — which is how the publisher landed on every episode row and
@@ -252,12 +254,15 @@ public class DefaultPodcastRepository(
             items = items,
             sync = sync,
         )
-        return FeedRefresh.Changed
+        if (saved) return FeedRefresh.Changed
+        Diag.log("podcast", "dewidebug \"$title\" was unsubscribed while it refreshed, so its ${items.size} item(s) go")
+        return FeedRefresh.Unsubscribed
     }
 
     private sealed interface FeedRefresh {
         data object Changed : FeedRefresh
         data object NotModified : FeedRefresh
+        data object Unsubscribed : FeedRefresh
         data class Failed(val failure: FeedRefreshFailure) : FeedRefresh
     }
 
