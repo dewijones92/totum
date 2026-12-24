@@ -120,7 +120,7 @@ public class ReportRedactor(
             Regex("""ya29\.[A-Za-z0-9._-]{16,}"""),
             Regex("""1//[A-Za-z0-9._-]{20,}"""),
             Regex("""AIza[A-Za-z0-9_-]{30,}"""),
-            Regex("""sk-[A-Za-z0-9_-]{20,}"""),
+            Regex("""\bsk-[A-Za-z0-9_-]{20,}"""),
             Regex("""://[^/\s:@]+:[^/\s@]+@"""),
         )
 
