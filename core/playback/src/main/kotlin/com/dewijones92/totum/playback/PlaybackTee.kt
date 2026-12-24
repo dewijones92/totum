@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback
 
+import android.os.StatFs
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
@@ -187,7 +188,8 @@ public object PlaybackTee : StreamTee {
         store.getCachedSpans(key).filter { it.isCached }.map { ByteRange(it.position, it.position + it.length) }
 
     private fun noRoomFor(offer: Offer, store: Cache, target: File): String? {
-        val free = target.absoluteFile.parentFile?.apply { mkdirs() }?.usableSpace ?: 0L
+        val folder = target.absoluteFile.parentFile?.apply { mkdirs() }
+        val free = folder?.let { runCatching { StatFs(it.path).availableBytes }.getOrNull() } ?: 0L
         return DownloadWorth.roomRefusal(offer.length, heldRanges(store, offer.key).sumOf { it.length }, free)
     }
 
