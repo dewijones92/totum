@@ -20,6 +20,7 @@ import com.dewijones92.totum.data.radio.artistKey
 import com.dewijones92.totum.data.radio.interleaveRadios
 import com.dewijones92.totum.data.radio.mixTitle
 import com.dewijones92.totum.data.radio.seedArtists
+import com.dewijones92.totum.data.radio.songKeys
 import com.dewijones92.totum.domain.PlayReason
 import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.innertube.music.MusicResult
@@ -166,8 +167,9 @@ class MusicRadio(
             RadioPickAsk(
                 dial,
                 seedArtists,
-                opensWith = listOfNotNull(seed.videoId),
+                opensWith = listOfNotNull(seed.openingSong),
                 ownSongsStation = seed.isOwnSongsStation,
+                opensWithSeedArtist = seed.openingSong == null,
             ),
         )
         begin(
@@ -177,6 +179,7 @@ class MusicRadio(
                 opening.songs.mapTo(mutableSetOf()) { it.videoId },
                 seedArtists = seedArtists,
                 ownSongs = seed.isOwnSongsStation,
+                songs = wanted.songKeys(),
             ),
             wanted,
             where,
@@ -250,7 +253,13 @@ class MusicRadio(
             RadioPickAsk(dial, mixSeedArtists, opensWith = seeds.map { it.first }),
         )
         begin(
-            RadioStation(group, sources, mixed.mapTo(mutableSetOf()) { it.videoId }, seedArtists = mixSeedArtists),
+            RadioStation(
+                group,
+                sources,
+                mixed.mapTo(mutableSetOf()) { it.videoId },
+                seedArtists = mixSeedArtists,
+                songs = wanted.songKeys(),
+            ),
             wanted,
             where,
         )
@@ -473,6 +482,7 @@ class MusicRadio(
                 from.seedArtists,
                 afterArtist = lastQueuedArtist(from.group),
                 ownSongsStation = from.ownSongs,
+                songsTaken = from.songs,
             ),
         )
         if (station?.group?.id != from.group.id) {
@@ -487,6 +497,7 @@ class MusicRadio(
             offered = from.offered + songs.map { it.videoId },
             reachedPlayhead = station?.reachedPlayhead ?: from.reachedPlayhead,
             exhaustedLogged = added == 0 && nothingLeft,
+            songs = from.songs + wanted.songKeys(),
         )
         saved.save(station)
         Diag.log(
@@ -564,6 +575,7 @@ class MusicRadio(
                 from.seedArtists,
                 afterArtist = queue.state.value.current?.item?.item?.author,
                 ownSongsStation = from.ownSongs,
+                songsTaken = from.songsHadBy(before),
             ),
         )
         progress?.report(found = wanted.size)
@@ -572,11 +584,13 @@ class MusicRadio(
         if (wanted.isEmpty()) return notRetuned(from, "YouTube Music had nothing new for it")
         val source = MusicSources.radio(opening.sources.all.seed.playlistId)
         val stillGoing = queue.state.value.aheadIn(from.group.id).map { it.item.item.id.value }.toSet()
+        val songsHad = now.songsHadBy(queue.state.value)
         queue.replaceAhead(from.group, wanted.map { it.toPlayable(source) })
         station = now.copy(
             sources = opening.sources,
             offered = now.offered - stillGoing + opening.songs.map { it.videoId },
             exhaustedLogged = false,
+            songs = songsHad + wanted.songKeys(),
         )
         saved.save(station)
         val elsewhere = queue.destination?.elsewhere()
@@ -632,6 +646,7 @@ class MusicRadio(
             walk = walk,
             seedArtists = restoredSeedArtists(kept),
             ownSongs = kept.ownSongs,
+            songs = kept.songs ?: queue.state.value.entries.filter { it.group?.id == group.id }.queuedSongKeys(),
         )
         Diag.log("radio", "restored \"${group.title}\" after a restart: ${describe()}")
     }

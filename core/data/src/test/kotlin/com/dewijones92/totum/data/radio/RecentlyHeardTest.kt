@@ -1,5 +1,7 @@
 package com.dewijones92.totum.data.radio
 
+import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.innertube.music.MusicSong
 import com.dewijones92.totum.stats.ListenKind
 import com.dewijones92.totum.stats.StatEvent
 import org.junit.Assert.assertEquals
@@ -32,5 +34,29 @@ class RecentlyHeardTest {
         assertEquals(SongPlay(8, skipped = true), heard.lastPlay("b"))
         assertEquals(null, heard.lastPlay("never"))
         assertEquals(2, heard.size)
+    }
+
+    private fun song(id: String, title: String, artist: String) = MusicSong(
+        id,
+        title,
+        artist = artist,
+        album = null,
+        durationSeconds = null,
+        thumbnailUrl = null,
+        watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id"),
+    )
+
+    @Test
+    fun `hearing a song's track rests its video, and not another artist's cover`() {
+        val track = listen("track", at = 5, heardMs = 180_000)
+            .copy(title = "Do I Wanna Know?", author = "Arctic Monkeys")
+        val older = track.copy(at = 3, itemId = "live", title = "Do I Wanna Know? (Live)")
+        val heard = RecentlyHeard.from(listOf(older, track))
+        val rest = RadioRest(heardDays = 7, skippedDays = 14)
+
+        val video = song("video", "Do I Wanna Know? (Official Video)", "Arctic Monkeys")
+        assertEquals(SongPlay(5, skipped = false), heard.lastPlay(video))
+        assertEquals(true, heard.rests(video, rest, nowMs = 1_000))
+        assertEquals(false, heard.rests(song("cover", "Do I Wanna Know?", "Dua Lipa"), rest, nowMs = 1_000))
     }
 }

@@ -11,7 +11,8 @@ updated: 2026-12-24
 
 **24 Dec 2026:** Dewi asked again for a "temperature" and moods. Built as [ADR 256](../adr/0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md): a three-stop dial, heard songs
 rest, Discover and Deep cuts mixed in, moods, and 🎛️ Tune. Still to do: read the first reports' `dewidebug radio` lines and adjust
-the numbers; Discover's "nothing" is untouched.
+the numbers; Discover's "nothing" is untouched. The same day a probe on real radios found an artist's radio always opening with the
+same song, songs twice under different uploads, and junk uploads; all three are fixed above Familiar (ADR 256, amended).
 
 Dewi, 9 Dec 2026 (voice note on report 20261209T182953-9ae4114a): a radio or mix is "very predictable, it's just playing
 songs of it a million times", can it be less predictable ("temperature"), and "the Discover thing doesn't really work properly,
