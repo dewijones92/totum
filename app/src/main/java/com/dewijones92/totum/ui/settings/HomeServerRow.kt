@@ -26,6 +26,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.thisDevice
 import kotlinx.coroutines.launch
@@ -83,6 +84,9 @@ internal fun HomeServerRow(container: AppContainer, modifier: Modifier = Modifie
         )
     }
 }
+
+internal fun signInPage(typed: String, encodedDevice: String): String? =
+    typed.trim().takeIf { it.isNotEmpty() }?.let { "https://${HomeServerHosts.auth(it)}/?device=$encodedDevice" }
 
 /**
  * Address and key together, then straight into the browser.
@@ -142,10 +146,10 @@ private fun HomeServerDialog(
                 // "sign in again" into "break it again".
                 container.appPreferences.setHomeServer(base, key.ifBlank { initialKey })
                 onDone()
-                if (base.isNotBlank()) {
-                    val device = Uri.encode(thisDevice())
+                val page = signInPage(base, Uri.encode(thisDevice()))
+                if (page != null) {
                     Diag.log("auth", "signing in to the home server as \"${thisDevice()}\"")
-                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://totumauth.$base/?device=$device".toUri()))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri()))
                 }
             }) { Text(stringResource(R.string.settings_home_server_sign_in)) }
         },

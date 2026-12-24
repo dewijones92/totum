@@ -1908,3 +1908,6 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The recorder: a switched-off voice, face or taps stays off whatever the phone allows; what is missing is named; a face bubble that throws gives a reason | JVM unit | `:app` `RecorderPureRulesTest` (3 new) |
 | The recorder's dialog rebuilt by Android keeps what was switched off | instrumented | `:app` `TheRecorderKeepsWhatWasSwitchedOffTest` |
 | Tapping an alarm's own kind changes nothing; a day circle says its name and state | instrumented | `:app` `AlarmPageEditTest` (2 new) |
+| A content check that is stopped is not a failure and marks nothing seen | JVM unit | `:app` `NewContentCheckTest` (1 new) |
+| Check now goes on after Settings is left and cannot start twice; Send my state is busy only while sending | instrumented | `:app` `SettingsWorkOutlivesThePageTest` |
+| A space typed after the home server's address is not part of the sign-in page | JVM unit | `:app` `SignInPageTest` |

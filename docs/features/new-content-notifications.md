@@ -39,3 +39,8 @@ posted …)`). Opening still clears "🆕 N". `group` is a kept log tag. See
 **A source that could not be read (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md))** is counted in the job's outcome, and Settings → Check for new
 content says "⚠️ 1 source could not be checked, so there may be more". It used to say "nothing new". Tests:
 `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`.
+
+**Check now goes on when Settings is left (2026-12-24).** The check belonged to the page, so leaving it stopped the check
+and counted a failure. It now belongs to the app, shows in the progress strip with Cancel, and cannot be started twice.
+A stopped check (`NewContentCheck`) is no longer counted in `content.checkFailures` and marks nothing seen. The morning
+job's Run now button also carries on. Tests: `NewContentCheckTest` (1 new), `SettingsWorkOutlivesThePageTest`.
