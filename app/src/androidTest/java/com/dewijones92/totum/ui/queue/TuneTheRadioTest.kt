@@ -81,7 +81,7 @@ class TuneTheRadioTest {
         composeTestRule.onNodeWithTag(radioVarietyTag(RadioVariety.ADVENTUROUS)).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(tuneMoodTag("Sleep")).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(tuneMoodTag("Sleep")).assertIsSelected()
-        composeTestRule.onNodeWithTag(TUNE_APPLY_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(TUNE_APPLY_TAG).assertIsDisplayed().performClick()
 
         composeTestRule.waitForIdle()
         assertEquals(RadioVariety.ADVENTUROUS to "Sleep", applied)
