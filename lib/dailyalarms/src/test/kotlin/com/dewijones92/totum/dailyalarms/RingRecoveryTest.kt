@@ -3,6 +3,7 @@ package com.dewijones92.totum.dailyalarms
 import com.dewijones92.totum.dailyalarms.DayState.Asking
 import com.dewijones92.totum.dailyalarms.DayState.Done
 import com.dewijones92.totum.dailyalarms.DayState.Idle
+import com.dewijones92.totum.dailyalarms.DayState.Reminding
 import com.dewijones92.totum.dailyalarms.DayState.Ringing
 import com.dewijones92.totum.dailyalarms.DayState.Set
 import com.dewijones92.totum.dailyalarms.DayState.Snoozed
@@ -138,13 +139,18 @@ class RingRecoveryTest {
             Set(monday, halfFive),
             Ringing(monday, halfFive),
             Snoozed(monday, halfFive, at(17, 36)),
+            Reminding(monday, halfFive, nudges = 1, next = at(17, 40)),
+            Reminding(monday, halfFive, nudges = 3, next = null),
             Done(monday, Outcome.RANG),
         )
+        val kinds = AlarmKind.entries.map { alarm.copy(kind = it) }
         val times = listOf(at(7), at(17, 30), at(17, 45), at(18, 30), at(0, 5, tuesday), at(12, 0, tuesday))
-        for (state in states) {
-            for (now in times) {
-                for (sounding in listOf(false, true)) {
-                    assertNotNull("$state at $now, sounding=$sounding", tick(state, now, sounding = sounding).nextWake)
+        val moments = times.flatMap { now -> listOf(now to false, now to true) }
+        for (which in kinds) {
+            for (state in states) {
+                for ((now, sounding) in moments) {
+                    val wake = tick(state, now, which, sounding).nextWake
+                    assertNotNull("${which.kind}: $state at $now, sounding=$sounding", wake)
                 }
             }
         }
