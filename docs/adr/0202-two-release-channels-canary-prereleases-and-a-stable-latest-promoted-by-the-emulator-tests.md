@@ -33,6 +33,9 @@ device tests passed.
   **prerelease** (`gh release create --prerelease --latest=false`). Tag, title, versionName, versionCode and assets are
   unchanged. Release notes compare against the previous release of any kind (the newest by `gh release list`), not
   against Latest, so each build's `## What's new` is still that build's own changes (ADR 130).
+  *(Amended 2026-12-24: the build job builds, signs and gathers the files, and a job of its own, `publish`, creates the release
+  from them about a minute later. It and `promote` are the only jobs whose token may write to the repo, both on a push to main
+  only (preflight check 19). The signing key stays in the build job, in steps that run on a push to main only.)*
 - **Stable.** A new job, `promote` ("Promote to Latest (stable channel)"), `needs` every other job in `ci.yml`
   (`verify-sponsorblock`, `verify-mock-youtube`, `instrumented`, `build`). It runs only on a push to `main`, with
   `!cancelled()` (never `always()`, which also runs a cancelled workflow's jobs). `tools/ci/promote-release.py` decides

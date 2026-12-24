@@ -58,7 +58,7 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   never changes means an update is only ever detected via non-default
   settings. Now the tag, the release title and the installed app all agree.
 - **Two channels** ([ADR 202](../adr/0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md),
-  Dewi, 2026-11-28). The release is published as a **prerelease** (canary) the moment the build job ends
+  Dewi, 2026-11-28). The release is published as a **prerelease** (canary) by the `publish` job, about a minute after the build job ends
   (`gh release create --prerelease --latest=false`). The `promote` job in `ci.yml` makes it the repo's full, non-prerelease
   **"Latest release"** (stable) only when every job in that run has passed, both shards of the emulator job
   (`instrumented`) and the count of their tests (`instrumented-count`) included, and its number is higher than the current Latest's. Promotion PATCHes the existing release (`prerelease=false`,
@@ -87,11 +87,11 @@ The rule itself is in `CLAUDE.md` (hard stop 3, the merge rule in Build & test, 
   failed spuriously (it happens — a run can complete with zero jobs, which is a
   GitHub scheduling fault, not a test failure), just let the newer commit prove
   it: the tip is a superset. Learned 2026-07-25, at the cost of the Totum APK. A newer push cancels the older
-  run too, but the release is published as soon as the build job is done, so what gets cancelled is the later
+  run too, but the release is published a minute after the build job is done, so what gets cancelled is the later
   instrumented tests and the promotion, not the APK (2026-10-15: two "cancelled" runs had both released; since ADR 202
   such a release stays a prerelease). Check
   `gh release view <tag> --json targetCommitish` before concluding a fix did not ship. **But the build job
-  ("Quality gates + build") takes ~17-19 min and publishes only at its end, so pushes closer together than that
+  ("Quality gates + build") takes ~17-19 min and the `publish` job after it needs a minute more, so pushes closer together than that
   release nothing** (2026-10-23: four pushes ~15 min apart, three cancelled builds, no release for an hour while a
   crash fix waited). Leave ~20 min between pushes to main, which since ADR 248 means between merges, or put several commits in one PR. Release signing key lives in
   three places, never this repo: locally at `/home/dewi/code/dewiuniapp-signing/`,

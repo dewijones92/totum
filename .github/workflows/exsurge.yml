@@ -46,7 +46,7 @@ jobs:
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Run the Exsurge suite
         run: ./gradlew :lib:exsurge:test :lib:exsurge:koverVerify :app:testDebugUnitTest -Ptotum.exsurgeTests --no-daemon
@@ -74,7 +74,7 @@ jobs:
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Enable KVM
         run: |
@@ -89,7 +89,7 @@ jobs:
         run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
 
       - name: Run the Exsurge instrumented tests
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
