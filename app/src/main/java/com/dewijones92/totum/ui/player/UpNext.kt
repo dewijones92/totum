@@ -51,6 +51,13 @@ import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.lengthChipLabel
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowFace
+import com.dewijones92.totum.ui.queue.DrawnRow
+import com.dewijones92.totum.ui.queue.GroupPanelHeading
+import com.dewijones92.totum.ui.queue.GroupPlace
+import com.dewijones92.totum.ui.queue.groupPanel
+import com.dewijones92.totum.ui.queue.groupPlaces
+import com.dewijones92.totum.ui.queue.namingTheGroup
+import com.dewijones92.totum.ui.queue.saysItsGroup
 
 /** The up-next queue: a titled list, tap an entry to jump to it, long-press for its menu, X to remove it. */
 @Composable
@@ -60,6 +67,10 @@ internal fun UpNextSection(queue: QueueControls) {
     val indexed = remember(queue.upNext) { queue.upNext.mapIndexed { index, entry -> index to entry } }
     val matching = listFilter.filter(indexed, fields = { (_, entry) -> entry.item.item.searchableText })
     val rows = if (listFilter.filtering) matching else matching.take(UP_NEXT_SHOWN)
+    val panels = remember(queue.upNext) {
+        groupPlaces(queue.upNext.take(UP_NEXT_SHOWN).map { DrawnRow(it.group?.id) }, playingGroup = null)
+    }
+    val places = panels.takeUnless { listFilter.filtering }.orEmpty()
     menuFor?.let { index ->
         queue.upNext.getOrNull(index)?.let { entry ->
             ItemActionSheet(
@@ -89,14 +100,21 @@ internal fun UpNextSection(queue: QueueControls) {
         }
         FilterField(listFilter, matching.size, queue.upNext.size, inset = 0.dp, hosted = true)
         if (listFilter.filtering && matching.isEmpty()) NoFilterMatches(listFilter.query)
-        rows.forEach { (index, queued) ->
-            UpNextRow(
-                queued = queued,
-                skip = queue.skips[queued.item.item.id],
-                onPlay = { queue.onPlay(index) },
-                onMenu = { menuFor = index },
-                onRemove = { queue.onRemove(index) },
-            )
+        Column {
+            rows.forEachIndexed { at, (index, queued) ->
+                val place = places.getOrNull(at)
+                if (place?.first == true) {
+                    GroupPanelHeading(queued.group?.title.orEmpty(), place.asHeading, side = 0.dp)
+                }
+                UpNextRow(
+                    queued = queued,
+                    place = place?.underHeading,
+                    skip = queue.skips[queued.item.item.id],
+                    onPlay = { queue.onPlay(index) },
+                    onMenu = { menuFor = index },
+                    onRemove = { queue.onRemove(index) },
+                )
+            }
         }
         if (!listFilter.filtering && queue.upNext.size > UP_NEXT_SHOWN) {
             Text(
@@ -116,6 +134,7 @@ internal fun UpNextSection(queue: QueueControls) {
 @Composable
 private fun UpNextRow(
     queued: QueueEntry,
+    place: GroupPlace?,
     skip: SkipWhy?,
     onPlay: () -> Unit,
     onMenu: () -> Unit,
@@ -127,9 +146,18 @@ private fun UpNextRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .groupPanel(place, side = 0.dp)
+            .padding(horizontal = if (place == null) 0.dp else 8.dp, vertical = 3.dp)
             .alpha(if (skip == null) 1f else UP_NEXT_SKIPPED_ALPHA)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = UP_NEXT_ALPHA))
+            .background(
+                if (place == null) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = UP_NEXT_ALPHA)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+            )
+            .saysItsGroup(queued.group?.title.takeIf { place != null })
             .combinedClickable(onClick = onPlay, onLongClick = onMenu)
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
     ) {
@@ -149,6 +177,13 @@ private fun UpNextRow(
         ) {
             LiveBadge(item.id, item.contentKind, Modifier.padding(bottom = 2.dp))
             Text(text = face.title, style = MaterialTheme.typography.titleSmall)
+            emptyList<String>().namingTheGroup(queued, place).forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
             skip?.let {
                 Text(

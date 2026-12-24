@@ -1,17 +1,12 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.MaterialTheme
@@ -19,10 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -80,6 +74,7 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
     LaunchedEffect(state.entries, picks.active) {
         if (picks.active) picks.retainOnly(state.entries.mapTo(HashSet()) { it.item.itemId })
     }
+    val places = rememberPlaces(state)
     Column(modifier = modifier.fillMaxWidth()) {
         RemoteQueueHeader(
             onJump = jump.takeIf { showsJump },
@@ -101,10 +96,9 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
             } else {
                 item(key = "queue-heading") { RemoteQueueHeading(state) }
                 itemsIndexed(state.entries, key = { index, entry -> remoteRowKey(entry, index) }) { index, entry ->
-                    val previous = state.entries.getOrNull(index - 1)
-                    val group = entry.groupId
-                    if (group != null && group != previous?.groupId) {
-                        RemoteGroupHeader(entry.groupTitle ?: group, colour)
+                    val place = places.getOrNull(index)
+                    if (place?.first == true) {
+                        GroupPanelHeading(entry.groupTitle ?: place.groupId, place.asHeading, dot = colour)
                     }
                     val playing = index == state.at
                     RemoteRow(
@@ -117,6 +111,7 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                         progress = state.progressOrNull(),
                         picks = picks,
                         onPlayingAfterThis = afterThis,
+                        place = place?.underHeading,
                     )
                 }
             }
@@ -125,19 +120,8 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
 }
 
 @Composable
-private fun RemoteGroupHeader(title: String, colour: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
-    ) {
-        Box(Modifier.size(GROUP_DOT).background(colour, CircleShape))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-    }
+private fun rememberPlaces(state: TargetState): List<GroupPlace?> = remember(state.entries, state.at) {
+    groupPlaces(state.entries.map { DrawnRow(it.groupId) }, state.entries.getOrNull(state.at)?.groupId)
 }
 
 @Composable
@@ -170,13 +154,14 @@ private fun RemoteRow(
     progress: Float?,
     picks: OrderPicks,
     onPlayingAfterThis: ((MediaItem) -> Unit)?,
+    place: GroupPlace?,
 ) {
     val playable = entry.toQueueEntry()?.item ?: return
     val numbering = picks.active
     val itemId = entry.item.itemId
     val numberChoice = picks.numberChoiceFor(itemId, "row #$index")
-    Column {
-        if (playing) NowPlayingLabel(rememberUpdatedState(progress), deckPlaying)
+    Column(Modifier.groupPanel(place)) {
+        if (playing) NowPlayingLabel(rememberUpdatedState(progress), deckPlaying, place)
         MediaItemRow(
             item = playable.item,
             subtitleLines = rowFacts(playable.item, playable.pillar) +
@@ -185,7 +170,10 @@ private fun RemoteRow(
                     stringResource(R.string.target_loops).takeIf { entry.loop },
                 ),
             pillar = playable.pillar,
-            modifier = Modifier.testTag("$REMOTE_ROW_TAG-$index"),
+            modifier = Modifier
+                .testTag("$REMOTE_ROW_TAG-$index")
+                .cardOnPanel(place)
+                .saysItsGroup(place?.let { entry.groupTitle ?: it.groupId }),
             thumbnailOverlay = picks.numberOf(itemId)?.let { n -> { OrderBadge(n) } },
             onLongPress = numberChoice?.onLongPress,
             onLongPressLabel = numberChoice?.label,
@@ -219,5 +207,4 @@ const val REMOTE_CARD_TAG = "remote-card"
 const val REMOTE_HEADING_TAG = "remote-heading"
 const val REMOTE_VOLUME_TAG = "remote-volume"
 const val REMOTE_QUEUE_HEADING_TAG = "remote-queue-heading"
-private val GROUP_DOT = 10.dp
 private val EMPTY_MIN_HEIGHT = 240.dp
