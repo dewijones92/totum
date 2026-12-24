@@ -34,7 +34,7 @@ public class HttpYouTubeMusicLibrary(
         browse(YouTubeMusicLibrary.LIKED_MUSIC_BROWSE_ID) { MusicLibraryParser.songCount(it) }
 
     private fun <T> WholeList<T>.asLibrary(): LibraryResult<List<T>> = when (this) {
-        is WholeList.Read -> LibraryResult.Success(items)
+        is WholeList.Read -> LibraryResult.Success(items, complete)
         WholeList.SignedOut -> LibraryResult.SignedOut
         is WholeList.Failure -> LibraryResult.Failure(detail)
     }

@@ -21,7 +21,7 @@ public class HttpYouTubeSubscriptions(
     innerTube: InnerTubeClient,
 ) : YouTubeSubscriptions {
 
-    private val everyPage = EveryPage(account, innerTube, tag = "subs", maxPages = MAX_PAGES)
+    private val everyPage = EveryPage(account, innerTube, tag = "subs", maxPages = MAX_PAGES, mayEndEmpty = true)
 
     override suspend fun list(): SubscriptionsResult {
         val read = everyPage.of(

@@ -26,6 +26,8 @@ internal class EveryPage(
     private val innerTube: InnerTubeClient,
     private val tag: String,
     private val maxPages: Int,
+    /** Whether an empty last page is this list's known way to end, not a shape the parser cannot read. */
+    private val mayEndEmpty: Boolean = false,
 ) {
     suspend fun <T : Any> of(
         browseId: String,
@@ -67,7 +69,7 @@ internal class EveryPage(
                     "${held.size} total, " +
                     if (page.next == null) "no more pages" else "more to come",
             )
-            reachedEnd = page.next == null
+            reachedEnd = endsWith(browseId, page, pagesRead)
             // A token that returns only what we already have is a token pointing at itself.
             // Following it would spend every page allowed to learn nothing.
             target = page.next?.value
@@ -78,6 +80,12 @@ internal class EveryPage(
             Diag.warn(tag, "$browseId cut short: stopped at $maxPages pages holding ${held.size}")
         }
         return WholeList.Read(held.values.toList(), complete = reachedEnd)
+    }
+
+    private fun endsWith(browseId: String, page: ListPage<*>, pagesRead: Int): Boolean {
+        if (pagesRead == 1 || page.items.isNotEmpty()) return page.next == null
+        Diag.warn(tag, "$browseId page $pagesRead gave nothing at all: its end, or a shape we cannot read")
+        return page.next == null && mayEndEmpty
     }
 
     /**

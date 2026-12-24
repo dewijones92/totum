@@ -32,7 +32,7 @@ public class HttpYouTubePlaylists(
             parse = PlaylistsResponseParser::parsePage,
         )
         return when (read) {
-            is WholeList.Read -> PlaylistsResult.Success(read.items)
+            is WholeList.Read -> PlaylistsResult.Success(read.items, read.complete)
             WholeList.SignedOut -> PlaylistsResult.SignedOut
             is WholeList.Failure -> PlaylistsResult.Failure(read.detail)
         }

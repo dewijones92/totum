@@ -16,6 +16,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +46,7 @@ class WholeAccountListsTest {
         val read = playlists().myPlaylists() as PlaylistsResult.Success
 
         assertEquals(listOf("VLone", "VLtwo"), read.playlists.map { it.browseId })
+        assertTrue(read.complete)
         server.takeRequest()
         val second = server.takeRequest().body!!.utf8()
         assertTrue(second, "\"continuation\":\"page2\"" in second)
@@ -66,6 +68,7 @@ class WholeAccountListsTest {
         assertEquals(listOf("MPREb_one", "MPREb_two"), albums.value.map { it.browseId })
         assertEquals(listOf("VLone", "VLtwo"), playlists.value.map { it.browseId })
         assertEquals(listOf("One", "Two"), artists.value.map { it.name })
+        assertTrue(albums.complete && playlists.complete && artists.complete)
     }
 
     @Test
@@ -75,17 +78,37 @@ class WholeAccountListsTest {
         val read = playlists().myPlaylists() as PlaylistsResult.Success
 
         assertEquals(LIMIT, read.playlists.size)
+        assertFalse(read.complete)
         assertEquals(LIMIT, server.requestCount)
     }
 
     @Test
-    fun `a later page that fails keeps the ones that worked`() = runBlocking {
+    fun `a later page that fails keeps the ones that worked, and the list is partial`() = runBlocking {
         page(playlist("VLone"), next = "page2")
         server.enqueue(MockResponse.Builder().code(500).body("").build())
 
         val read = playlists().myPlaylists() as PlaylistsResult.Success
 
         assertEquals(listOf("VLone"), read.playlists.map { it.browseId })
+        assertFalse(read.complete)
+    }
+
+    @Test
+    fun `a later page we can make nothing of leaves the list partial, not complete`() = runBlocking {
+        page(album("MPREb_one"), next = "page2")
+        page("""{"someNewRenderer":{"title":"An album in a shape we do not know"}}""")
+
+        val albums = library().albums() as LibraryResult.Success
+
+        assertEquals(listOf("MPREb_one"), albums.value.map { it.browseId })
+        assertFalse(albums.complete)
+    }
+
+    @Test
+    fun `an account with none of them is a whole, empty list`() = runBlocking {
+        page("""{"messageRenderer":{}}""")
+
+        assertEquals(LibraryResult.Success(emptyList<Any>()), library().albums())
     }
 
     @Test

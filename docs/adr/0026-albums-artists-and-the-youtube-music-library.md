@@ -79,6 +79,13 @@ it too. One page at a time, through the one YouTube gate.
 
 - **At most 20 pages** (40 for subscriptions, as before). Being cut short is a warning in the log with how many it holds.
 - A later page that fails keeps the ones that worked, with a warning.
+- **A partly read list proves only what is in it.** `complete` travels with the list (`LibraryResult.Success`,
+  `PlaylistsResult.Success`). An album or artist missing from a partial one is "unknown", so a removal is read again and ends
+  as not confirmed (ADR 32), never as done. A partial read also never shrinks a shelf that held more, except for the item
+  just removed.
+- **A later page that gives nothing at all counts as partial**, with a warning, because it may be a shape the parser cannot
+  read. Not for subscriptions, where an empty last page stays a normal end as before: their second page is known to parse,
+  and a list wrongly called partial would make the subscriptions export fail.
 - **Only a "next page" token is followed** for these lists, never a "reload" one: a TV page carries reload tokens for the tabs
   beside it, and following one would bring another tab's items in.
 - **Recently played stays one page**, on purpose: it is a "lately" row, and reading years of it on each visit buys nothing.
