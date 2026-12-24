@@ -561,6 +561,37 @@ describe('several logins at one bank', () => {
     ]);
   });
 
+  it('changes nothing when Connect finds only accounts that are connected already', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'mine'), acc(2, 'joint')]);
+    const location = await signIn([acc(3, 'joint')]);
+    expect(decodeURIComponent(location)).toContain('press Reconnect');
+    expect(keys()).toEqual([['Example Bank', 'mine joint']]);
+    expect(t.accounts.list().every((a) => a.missingSince === null)).toBe(true);
+  });
+
+  it('refuses that at a bank that gives accounts no lasting id too', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, null, 'Example current'), acc(2, null, 'Example joint')]);
+    const location = await signIn([acc(3, null, 'Example joint')]);
+    expect(decodeURIComponent(location)).toContain('press Reconnect');
+    expect(keys()).toHaveLength(1);
+    expect(t.accounts.list()).toHaveLength(2);
+  });
+
+  it('never gives two logins the same name', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'a')]);
+    await signIn([acc(2, 'b')]);
+    const first = t.connections.synced().find((c) => c.label === 'Example Bank');
+    await t.call('DELETE', `/api/connections/${first!.id}`);
+    await signIn([acc(3, 'c')]);
+    expect(keys().sort()).toEqual([
+      ['Example Bank', 'c'],
+      ['Example Bank (2)', 'b'],
+    ]);
+  });
+
   it('still renews at a bank that gives accounts no lasting id', async () => {
     const { signIn, keys } = bank();
     await signIn([acc(1, null, 'Example current')]);

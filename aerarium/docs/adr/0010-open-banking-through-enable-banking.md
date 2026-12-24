@@ -28,8 +28,9 @@ route. Dewi agreed to an aggregator after the inventory (2026-10-31).
 - Reconnecting the same login updates the existing connection (new session and expiry) rather than creating a
   second one; the health tile's 🔑 Reconnect starts it.
 - **Two logins at one bank are two connections** (2026-12-24; until then a new consent replaced whatever was connected
-  at that bank). A consent renews a connection when they share an account and one list contains the other, or when
-  🔑 Reconnect asked for that connection and they share an account. Anything else is added as "Example Bank (2)", without
+  at that bank). A consent renews a connection when it lists every account that connection has, or when 🔑 Reconnect asked
+  for that connection and they share an account. One that lists only accounts already connected is refused and changes
+  nothing: it could be another login that sees just the joint account. Anything else is added as "Example Bank (2)", without
   the accounts another connection there already reads, so a joint account seen by both logins counts once. A bank that
   gives no `identification_hash` is matched by name, type and currency, so two logins there with the same account name
   cannot be told apart. A consent that shares no accounts is refused and changes nothing.

@@ -60,10 +60,15 @@ export function loginOf(
     l.accounts.filter((a) => accounts.some((b) => sameAccount(a, b))).length;
   const asked = logins.find((l) => l.id === reconnecting);
   if (asked && shared(asked) > 0) return asked;
-  const same = logins.filter(
-    (l) => shared(l) > 0 && (within(accounts, l.accounts) || within(l.accounts, accounts)),
-  );
+  const same = logins.filter((l) => shared(l) > 0 && within(l.accounts, accounts));
   return same.sort((a, b) => shared(b) - shared(a))[0] ?? null;
+}
+
+function freeLabel(bank: string, logins: readonly Login[]): string {
+  const taken = new Set(logins.map((l) => l.label));
+  let label = bank;
+  for (let n = 2; taken.has(label); n++) label = `${bank} (${String(n)})`;
+  return label;
 }
 
 export interface CallbackQuery {
@@ -188,7 +193,13 @@ export class EnableBankingFlow {
       },
       'dewidebug open banking consent matched to a login',
     );
-    if (accounts.length === 0) {
+    const nothingNew =
+      !existing &&
+      within(
+        shared,
+        logins.flatMap((l) => l.accounts),
+      );
+    if (nothingNew || accounts.length === 0) {
       return {
         kind: 'refused',
         reason:
@@ -219,10 +230,7 @@ export class EnableBankingFlow {
         accounts: accounts.length,
       };
     }
-    const label =
-      logins.length === 0
-        ? session.aspsp.name
-        : `${session.aspsp.name} (${String(logins.length + 1)})`;
+    const label = freeLabel(session.aspsp.name, logins);
     const id = this.d.connections.create(
       {
         kind: 'enable-banking',
