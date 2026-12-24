@@ -56,4 +56,12 @@ class DownloadWorthTest {
         val why = refusal(length = 10_000_001).orEmpty()
         assertTrue(why, "10000001" in why)
     }
+
+    @Test
+    fun `a copy needs room for what the cache still lacks and for the file itself`() {
+        assertNull(DownloadWorth.roomRefusal(length = 100, held = 0, free = 200))
+        assertNotNull(DownloadWorth.roomRefusal(length = 100, held = 0, free = 199))
+        assertNull(DownloadWorth.roomRefusal(length = 100, held = 100, free = 100))
+        assertNotNull(DownloadWorth.roomRefusal(length = 100, held = 100, free = 99))
+    }
 }

@@ -21,6 +21,11 @@ internal object DownloadWorth {
         }
     }
 
+    fun roomRefusal(length: Long, held: Long, free: Long): String? {
+        val needed = (length - held).coerceAtLeast(0) + length
+        return if (free >= needed) null else "the phone has $free bytes free and the cache and the copy need $needed"
+    }
+
     private fun trackRefusal(track: AudioTrackTag, wanted: String?): String? = when {
         wanted == null -> if (track.dubbed) "it is a dubbed track and no language was asked for" else null
         track.languageCode == null -> if (track.dubbed) "it is a dubbed track that names no language" else null

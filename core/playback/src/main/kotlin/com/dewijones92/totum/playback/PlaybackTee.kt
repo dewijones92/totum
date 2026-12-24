@@ -146,6 +146,9 @@ public object PlaybackTee : StreamTee {
         val offer = offers[itemId] ?: return TeeOutcome.Failed("no audio stream of $itemId has been opened")
         val store = cacheOf?.invoke() ?: return TeeOutcome.Failed("the playback cache is not open")
         val source = sourceOf ?: return TeeOutcome.Failed("no cache source is installed")
+        val free = target.absoluteFile.parentFile?.apply { mkdirs() }?.usableSpace ?: 0L
+        DownloadWorth.roomRefusal(offer.length, heldRanges(store, offer.key).sumOf { it.length }, free)
+            ?.let { return TeeOutcome.Failed(it) }
         val buffer = ByteArray(BUFFER_BYTES)
         var teeBytes = 0L
         val watch = StandstillWatch(STANDSTILL_MS, STANDSTILL_CHECK_MS) { spotOf(itemId)?.playing == true }
