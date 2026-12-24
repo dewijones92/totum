@@ -103,7 +103,8 @@ inconsistencies throughout the app? I want it more consistent."* Every list draw
   keeps the videos and songs that lack views or a date, and asks about twenty of them, picked at random. The lookup, the
   batches, the two tries and the one gate are the queue's own; the ceiling is forty requests a day.
   `SavedRows.whyNotNow` keeps the day in the periodic jobs' own `LastRuns` (`saved-rows`), so a phone that restarts the app
-  often asks no more; a start on a metered connection is skipped and does not use the day up.
+  often asks no more; a start on a metered connection is skipped and does not use the day up. The connection is looked at
+  again before every row, second tries included, so leaving Wi-Fi part-way ends that day's run (`SavedRows.mayGoOn`).
 - **At random, not in order,** because a video that has been deleted never gets views: in a fixed order the same twenty
   dead rows would be asked about every day and nothing behind them would ever be reached.
 - **Whatever any repair learns fills every saved copy** (`LocalPlaylistStore.learnFacts`, `PlayHistoryStore.learnFacts`),

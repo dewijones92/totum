@@ -67,6 +67,10 @@ internal class SavedRows(
 
     fun asking(detail: String) = runs.succeeded(SAVED_JOB, detail)
 
+    fun mayGoOn(): Boolean = !metered().also { onMobileData ->
+        if (onMobileData) Diag.log("metadata", "saved rows: stopped part-way, the connection is metered now")
+    }
+
     suspend fun all(): List<PlayableItem> = history.observe().first() +
         playlists.observePlaylists().first().flatMap { playlists.observeItems(it.id).first() }
 
@@ -130,10 +134,10 @@ internal class SharedMetadataRepair(
         rows.asking(
             "${lacking.size} starred, playlist and History row(s) lack views or a date, asking about ${asked.size}",
         )
-        if (asked.isNotEmpty()) repairAll(asked)
+        if (asked.isNotEmpty()) repairAll(asked, rows::mayGoOn)
     }
 
-    private suspend fun repairAll(candidates: List<PlayableItem>) {
+    private suspend fun repairAll(candidates: List<PlayableItem>, mayGoOn: () -> Boolean = { true }) {
         val repaired = HashSet<MediaItemId>()
         while (true) {
             val left = candidates.filter { it.item.id !in repaired && (tries[it.item.id]?.count ?: 0) < it.maxTries }
@@ -143,11 +147,16 @@ internal class SharedMetadataRepair(
                 delay(left.minOf { tries.getValue(it.item.id).nextAt } - now())
                 continue
             }
-            runPass(due, candidates.size, repaired)
+            if (!runPass(due, candidates.size, repaired, mayGoOn)) return
         }
     }
 
-    private suspend fun runPass(due: List<PlayableItem>, candidates: Int, repaired: MutableSet<MediaItemId>) {
+    private suspend fun runPass(
+        due: List<PlayableItem>,
+        candidates: Int,
+        repaired: MutableSet<MediaItemId>,
+        mayGoOn: () -> Boolean,
+    ): Boolean {
         val tally = PassTally(due.size, candidates)
         val posters = HashMap<String, Result<HttpUrl?>>()
         val started = now()
@@ -157,6 +166,7 @@ internal class SharedMetadataRepair(
                 if (index > 0) delay(batchGapMs)
                 awaitNetwork()
                 batch.forEach { item ->
+                    if (!mayGoOn()) return false
                     if (repair(item, posters, tally)) {
                         repaired += item.item.id
                         tries.remove(item.item.id)
@@ -167,6 +177,7 @@ internal class SharedMetadataRepair(
                 tally.batches++
             }
             finished = true
+            return true
         } finally {
             Diag.log("metadata", tally.summary(finished, now() - started, batchSize, batchGapMs))
         }

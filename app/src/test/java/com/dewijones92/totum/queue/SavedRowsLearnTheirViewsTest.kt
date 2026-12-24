@@ -176,6 +176,21 @@ class SavedRowsLearnTheirViewsTest {
         assertEquals(listOf("played"), asked)
     }
 
+    @Test
+    fun `leaving Wi-Fi part-way stops the asking, and the second tries with it`() = runTest {
+        val long = playlists.create("Long")
+        repeat(10) { playlists.addItem(long, video("video-$it")) }
+
+        repair {
+            metered = asked.size == 3
+            null
+        }
+        advanceTimeBy(ONE_DAY_MS)
+        runCurrent()
+
+        assertEquals(3, asked.size)
+    }
+
     private companion object {
         const val ONE_MINUTE_MS = 60_000L
         const val ONE_DAY_MS = 86_400_000L
