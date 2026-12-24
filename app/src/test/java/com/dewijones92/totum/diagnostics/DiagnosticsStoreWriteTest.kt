@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.time.Duration
 
 class DiagnosticsStoreWriteTest {
@@ -75,6 +77,58 @@ class DiagnosticsStoreWriteTest {
         assertTrue(logged.toString(), logged.any { stale.name in it && "half-written report" in it })
         assertFalse(logged.toString(), logged.any { fresh.name in it })
     }
+
+    @Test
+    fun `an exit report is not written when it would push out a report still waiting, and says why`() {
+        val waiting = (1..DiagnosticsStore.MAX_PENDING).map { waitingReport(it, bytes = 10) }
+
+        val written = DiagnosticsStore.writeWithoutDisplacing(folder.root, "{}", "the exit report", now, NAME)
+
+        assertNull(written)
+        assertEquals(waiting.map { it.name }, DiagnosticsStore.pendingIn(folder.root).map { it.name })
+        assertTrue(waiting.all { File(folder.root, "${it.name}.receipt").exists() })
+        assertTrue(logged.toString(), logged.any { "the exit report not written" in it && "50 report(s)" in it })
+    }
+
+    @Test
+    fun `an exit report is not written when it would take the waiting reports past the size cap`() {
+        val big = waitingReport(1, bytes = 0).also {
+            RandomAccessFile(it, "rw").use { file -> file.setLength(DiagnosticsStore.MAX_TOTAL_BYTES - 10) }
+            it.setLastModified(now)
+        }
+
+        val written = DiagnosticsStore.writeWithoutDisplacing(
+            folder.root,
+            "{\"note\":\"${"x".repeat(TEXT_CHARS)}\"}",
+            "the exit report",
+            now,
+            NAME,
+        )
+
+        assertNull(written)
+        assertEquals(listOf(big.name), DiagnosticsStore.pendingIn(folder.root).map { it.name })
+        assertTrue(logged.toString(), logged.any { "the exit report not written" in it && "MB" in it })
+    }
+
+    @Test
+    fun `with room an exit report is written and nothing waiting is dropped`() {
+        val waiting = (1..3).map { waitingReport(it, bytes = 10) }
+
+        val written = DiagnosticsStore.writeWithoutDisplacing(folder.root, "{}", "the exit report", now, NAME)
+
+        assertEquals(File(folder.root, NAME), written)
+        assertEquals(
+            waiting.map { it.name } + NAME,
+            DiagnosticsStore.pendingIn(folder.root).map { it.name },
+        )
+    }
+
+    private fun waitingReport(n: Int, bytes: Int): File =
+        File(folder.root, "%013d-waiting.json".format(n)).also {
+            it.writeText("x".repeat(bytes))
+            it.setLastModified(now)
+            File(folder.root, "${it.name}.receipt").writeText("sent state")
+        }
 
     private fun partial(name: String, ageMs: Long): File =
         File(folder.root, "$name.json${DiagnosticsStore.WRITING_SUFFIX}").also {

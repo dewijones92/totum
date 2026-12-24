@@ -3,7 +3,7 @@ title: Long ones: unwatched videos over 20 minutes from what you follow
 kind: feature
 area: library
 status: built 2026-11-20 (unit tests green; seen on totum-api35 with the real account, not yet on a phone)
-updated: 2026-12-12
+updated: 2026-12-22
 ---
 
 # 🧘 Long ones
@@ -67,6 +67,11 @@ most 400 channels a run, the stalest first): checked 400 of 1634 channels, stale
 before=34h (300 never checked), after=32h (0 never checked), …`. At 1,634 channels a cycle is five runs; at the 2-hourly cadence
 that is about 200 checks an hour, so each channel is checked about every 8 hours against a 6 h `maxAge` (ADR 241 makes no claim
 that the stale count reaches 0; the freshen's own line shows where it sits).
+
+**A run held after a wall of server errors says so (2026-12-22, [ADR 253](../adr/0253-the-channel-check-remembers-failures-across-restarts-stops-at-a-wall-of-server-errors-and-saves-as-it-goes.md)).**
+When the channel feeds have just answered ten server errors in a row, the check asks nothing for 30 minutes, and the freshen's
+line says `not run: the channel feeds answered a wall of server errors at …, so nothing is asked before …` instead of a
+summary. A run that meets such a wall stops early and keeps what it had finished. Test: `FreshenChannelsTest`.
 
 ## Diagnostics
 

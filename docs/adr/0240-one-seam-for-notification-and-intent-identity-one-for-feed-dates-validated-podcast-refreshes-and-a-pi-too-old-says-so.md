@@ -2,7 +2,7 @@
 title: One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-23
 ---
 
 # 240. One seam for notification and intent identity, one for feed dates, validated podcast refreshes, one state for a Pi too old, an honest morning job and a Pi banner that is not always on
@@ -222,3 +222,19 @@ agree: the first call that fails for an old Pi raises both.
   reason names the threshold), `PiVersionBannerTest` (the banner through `HomeDownloads`, a miss raising it, a version change
   clearing it, the log line with both versions). The nine-apart and missed-route tests were seen failing first.
 - ADR 235's section 1 and its consequence were updated in the same change.
+
+**Amended 2026-12-23: a Pi newer than the phone no longer raises this banner.** Dewi reported "The Pi runs Totum 0.1.1265 but
+this phone runs 0.1.1255 (10 releases apart): update the phone" as a bug. Three things were wrong:
+
+- **It was a dead end.** The yellow banner has no button. The red out-of-date banner (ADRs 29 and 130) has the button, but it
+  waits for its own check of GitHub, up to 30 minutes later. Since ADR 250 the Pi moves to each new release by itself, so
+  the yellow one can come first.
+- **It judged by the Pi, not by what the phone can install.** A Pi on a build that is not GitHub's Latest told a phone with
+  nothing to install to update.
+- **The count was not releases.** The last part of a version is the CI run number, and pull request runs use numbers too:
+  from 0.1.1255 to 0.1.1265 there was one newer stable release, not ten.
+
+Now `PiVersionCheck.judge` answers `PhoneBehind` for any newer Pi, and `HomeStatus` tells `AppUpdateCheck.newerBuildSeen` once
+per change, which asks GitHub at once unless that release is already known. Only a newer Latest release shows, on the one red
+banner, with its button. A newer Pi that lacks a route is not said to need updating either. A Pi that is behind keeps its
+yellow banner and the threshold of 10, now named `BANNER_AT_BUILD_NUMBERS_APART`, and its words no longer give a count.

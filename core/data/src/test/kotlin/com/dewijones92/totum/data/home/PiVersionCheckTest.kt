@@ -18,28 +18,34 @@ class PiVersionCheckTest {
     }
 
     @Test
-    fun `up to nine releases apart is fine either way`() {
+    fun `a Pi up to nine build numbers behind is fine`() {
         assertNull(problem("0.1.641", "0.1.640"))
-        assertNull(problem("0.1.640", "0.1.641"))
         assertNull(problem("0.1.649", "0.1.640"))
-        assertNull(problem("0.1.640", "0.1.649"))
     }
 
     @Test
-    fun `ten releases apart is a warning that starts with an emoji and names both versions`() {
+    fun `a Pi ten build numbers behind is a warning that starts with an emoji and names both versions`() {
         val found = problem("0.1.650", "0.1.640")!!
         assertEquals(PiVersionCheck.KEY, found.key)
         assertEquals(HomeSeverity.WARNING, found.severity)
         assertTrue(found.text, found.text.startsWith("⚠️"))
         assertTrue(found.text, "0.1.640" in found.text && "0.1.650" in found.text)
         assertTrue(found.text, "Pi is updated" in found.text)
+        assertTrue(found.text, "apart" !in found.text)
     }
 
     @Test
-    fun `a phone behind the Pi is told to update the phone`() {
-        val found = problem("0.1.600", "0.1.640")!!
-        assertTrue(found.text, "update the phone" in found.text)
-        assertTrue(found.text, "40 releases apart" in found.text)
+    fun `a newer Pi never raises a banner, however far ahead it is`() {
+        for (pi in listOf("0.1.1256", "0.1.1265", "0.1.2000", "0.2.1")) {
+            val verdict = PiVersionCheck.judge("0.1.1255", pi)
+            assertEquals(AppVersion.parse(pi), (verdict as PiVersionVerdict.PhoneBehind).pi)
+            assertTrue(verdict.reason, "0.1.1255" in verdict.reason && pi in verdict.reason)
+        }
+    }
+
+    @Test
+    fun `a newer Pi that lacks a route is not said to need updating`() {
+        assertNull(problem("0.1.1255", "0.1.1265", listOf("GET /inbox")))
     }
 
     @Test
@@ -63,16 +69,16 @@ class PiVersionCheckTest {
     }
 
     @Test
-    fun `different release lines are always apart`() {
+    fun `a Pi on an older release line is always apart`() {
         assertTrue(problem("0.2.1", "0.1.1") != null)
     }
 
     @Test
     fun `the reason says how far apart and the point the banner starts at`() {
         val quiet = PiVersionCheck.judge("0.1.645", "0.1.640").reason
-        assertTrue(quiet, "5 release(s) apart" in quiet && "banner starts at 10" in quiet)
+        assertTrue(quiet, "5 build number(s) apart" in quiet && "banner starts at 10" in quiet)
         val loud = PiVersionCheck.judge("0.1.650", "0.1.640").reason
-        assertTrue(loud, "10 releases apart" in loud && "0.1.650" in loud && "0.1.640" in loud)
+        assertTrue(loud, "10 build numbers apart" in loud && "0.1.650" in loud && "0.1.640" in loud)
     }
 
     @Test
@@ -101,8 +107,8 @@ class PiVersionCheckTest {
     }
 
     @Test
-    fun `releasesApart is the gap in the last number on one line`() {
-        assertEquals(3, AppVersion.parse("0.1.10")!!.releasesApart(AppVersion.parse("0.1.7")!!))
-        assertNull(AppVersion.parse("0.2.10")!!.releasesApart(AppVersion.parse("0.1.7")!!))
+    fun `buildNumbersApart is the gap in the last number on one line`() {
+        assertEquals(3, AppVersion.parse("0.1.10")!!.buildNumbersApart(AppVersion.parse("0.1.7")!!))
+        assertNull(AppVersion.parse("0.2.10")!!.buildNumbersApart(AppVersion.parse("0.1.7")!!))
     }
 }

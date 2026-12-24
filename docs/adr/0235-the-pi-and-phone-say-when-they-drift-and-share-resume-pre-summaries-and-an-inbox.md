@@ -2,7 +2,7 @@
 title: The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
 kind: adr
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # 235. The Pi and the phone say when they drift, share Jellyfin resume points, pre-summarise overnight and pass items between phones
@@ -39,7 +39,8 @@ would be hard to take back it is named in the report's 🚧 section.
   that is not redeployed for an hour or two showed the banner; if that is too noisy it is one number to raise.
   **Superseded 2026-12-12 by [ADR 240](0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
   section 8:** it was too noisy. The banner now shows at **10 or more** releases apart
-  (`PiVersionCheck.BANNER_AT_RELEASES_APART`), or as soon as a phone call got "no such route" from the Pi.
+  (`PiVersionCheck.BANNER_AT_RELEASES_APART`), or as soon as a phone call got "no such route" from the Pi. **Since 2026-12-23**
+  (that section's amendment) only a Pi that is behind shows it; a newer Pi makes the phone check GitHub for its own update.
 - **Says nothing, and says why in the log, when it cannot judge:** an older Pi that sends no version, a debug build
   (`0.1.0-dev`), a version that is not numbers. Each distinct reason is logged once
   (`Pi version check: phone=… pi=… -> banner|no banner (reason)`).

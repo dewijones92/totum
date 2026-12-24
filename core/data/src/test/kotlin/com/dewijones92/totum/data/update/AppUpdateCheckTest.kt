@@ -82,6 +82,41 @@ class AppUpdateCheckTest {
     }
 
     @Test
+    fun `a newer build seen elsewhere asks GitHub and finds the update`() = runTest {
+        var latest = release("v0.1.1255")
+        val check = AppUpdateCheck("0.1.1255", { ReleaseLookup.Found(latest) })
+        check.checkNow("at launch")
+        latest = release("v0.1.1265")
+
+        check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi")
+
+        assertEquals(UpdateStatus.OutOfDate(AppVersion.parse("0.1.1255")!!, latest), check.status.value)
+    }
+
+    @Test
+    fun `a newer build seen elsewhere is no update until it is GitHub's latest release`() = runTest {
+        val check = AppUpdateCheck("0.1.1255", { ReleaseLookup.Found(release("v0.1.1255")) })
+
+        check.newerBuildSeen(AppVersion.parse("0.1.1260")!!, "the Pi")
+
+        assertTrue(check.status.value is UpdateStatus.UpToDate)
+    }
+
+    @Test
+    fun `a build GitHub already told us about is not asked for again`() = runTest {
+        var asked = 0
+        val check = AppUpdateCheck("0.1.1255", {
+            asked++
+            ReleaseLookup.Found(release("v0.1.1265"))
+        })
+        check.checkNow("at launch")
+
+        check.newerBuildSeen(AppVersion.parse("0.1.1265")!!, "the Pi")
+
+        assertEquals(1, asked)
+    }
+
+    @Test
     fun `the report says whether the build was out of date`() = runTest {
         val check = AppUpdateCheck("0.1.602", { ReleaseLookup.Found(release("v0.1.603")) }, now = { 42L })
         check.checkNow("test")
