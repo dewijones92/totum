@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,6 +14,7 @@ class SoundDecoderWatchTest {
 
     private var itemId = "torrent:abc:7"
     private var remote = false
+    private var sound = emptyList<SoundTrackSeen>()
     private val events = mutableListOf<PlaybackEvent.CouldNotPlay>()
 
     private val player: Player =
@@ -27,9 +29,19 @@ class SoundDecoderWatchTest {
             }
         } as Player
 
-    private val watch = SoundDecoderWatch({ player }) { events += it }
+    private val watch = SoundDecoderWatch({ player }, { sound }) { events += it }
 
     private fun item(id: String) = MediaItem.Builder().setMediaId(id).build()
+
+    private fun tracksAre(vararg tracks: SoundTrackSeen) {
+        sound = tracks.toList()
+        watch.onTracksChanged(Tracks.EMPTY)
+    }
+
+    private fun moveTo(id: String, reason: Int) {
+        itemId = id
+        watch.onMediaItemTransition(item(id), reason)
+    }
 
     private val ac4 = SoundTrackSeen("AC-4", decodable = false)
     private val dts = SoundTrackSeen("DTS", decodable = false)
@@ -70,7 +82,7 @@ class SoundDecoderWatchTest {
 
     @Test
     fun `a silent file is told once, however often its tracks are announced`() {
-        repeat(3) { watch.judge(listOf(ac4)) }
+        repeat(3) { tracksAre(ac4) }
 
         val event = events.single()
         assertEquals("torrent:abc:7", event.itemId.value)
@@ -80,7 +92,7 @@ class SoundDecoderWatchTest {
 
     @Test
     fun `a file that plays its other track is told so, and still has sound`() {
-        watch.judge(listOf(ac4, aac.copy(playing = true)))
+        tracksAre(ac4, aac.copy(playing = true))
 
         val event = events.single()
         assertEquals(PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"), event.problem)
@@ -89,12 +101,30 @@ class SoundDecoderWatchTest {
 
     @Test
     fun `the same item starting again is not told twice, and the next item is judged afresh`() {
-        watch.judge(listOf(ac4))
-        watch.onMediaItemTransition(item(itemId), Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
-        watch.judge(listOf(ac4))
-        itemId = "torrent:abc:8"
-        watch.onMediaItemTransition(item(itemId), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
-        watch.judge(listOf(ac4))
+        tracksAre(ac4)
+        moveTo("torrent:abc:7", Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+        tracksAre(ac4)
+        moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        tracksAre(ac4)
+
+        assertEquals(listOf("torrent:abc:7", "torrent:abc:8"), events.map { it.itemId.value })
+    }
+
+    @Test
+    fun `an item that follows by itself with the very same tracks is told though no track change is announced`() {
+        tracksAre(ac4, aac.copy(playing = true))
+        moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+
+        assertEquals(listOf("torrent:abc:7", "torrent:abc:8"), events.map { it.itemId.value })
+    }
+
+    @Test
+    fun `an item skipped to is told once it is ready, not from the tracks of the item before it`() {
+        tracksAre(ac4)
+        moveTo("torrent:abc:8", Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        assertEquals(1, events.size)
+
+        watch.onPlaybackStateChanged(Player.STATE_READY)
 
         assertEquals(listOf("torrent:abc:7", "torrent:abc:8"), events.map { it.itemId.value })
     }
@@ -103,7 +133,7 @@ class SoundDecoderWatchTest {
     fun `a receiver decodes the sound itself, so nothing is said while casting`() {
         remote = true
 
-        watch.judge(listOf(ac4))
+        tracksAre(ac4)
 
         assertTrue(events.isEmpty())
     }

@@ -57,6 +57,7 @@ internal fun Tracks.soundTracksSeen(): List<SoundTrackSeen> =
 
 internal class SoundDecoderWatch(
     private val player: () -> Player?,
+    private val soundOf: (Player) -> List<SoundTrackSeen> = { it.currentTracks.soundTracksSeen() },
     private val report: (PlaybackEvent.CouldNotPlay) -> Unit,
 ) : Player.Listener {
 
@@ -64,14 +65,20 @@ internal class SoundDecoderWatch(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         if (mediaItem?.mediaId != toldFor) toldFor = null
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) judge()
     }
 
-    override fun onTracksChanged(tracks: Tracks) = judge(tracks.soundTracksSeen())
+    override fun onTracksChanged(tracks: Tracks) = judge()
 
-    fun judge(seen: List<SoundTrackSeen>) {
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY) judge()
+    }
+
+    private fun judge() {
         val current = player() ?: return
         val id = current.currentMediaItem?.mediaId?.ifBlank { null } ?: return
         if (toldFor == id || current.isOnAReceiver()) return
+        val seen = soundOf(current)
         val problem = when (val choice = SoundChoice.of(seen)) {
             SoundChoice.NothingToSay -> return
             is SoundChoice.Silent -> PlaybackProblem.NoDecoderForSound(choice.undecodable, instead = null)

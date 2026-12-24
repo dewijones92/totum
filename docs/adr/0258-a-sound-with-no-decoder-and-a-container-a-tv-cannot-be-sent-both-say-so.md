@@ -31,6 +31,8 @@ Rows 1a and 5b of [format-gaps](../todos/format-gaps.md) are two silences:
 - **It is told through what exists.** `SoundDecoderWatch` reports `CouldNotPlay` with `PlaybackProblem.NoDecoderForSound`, once
   per item, so the toast, the "▶️ Play on" way out and the duplicate guard are the ones a refusal uses. The words do not say
   "Couldn't play", because the picture does. The way out is offered only when the item is silent.
+- **The tracks are looked at when they change, when an item follows by itself and when an item is ready.** Media3 announces no
+  track change when the next item's tracks equal the last one's (two episodes of one encode), so the change alone would miss it.
 - **A silent item keeps a strip** under the player for as long as it is on (`PlaybackState.undecodableSound`), in the look of the
   cast strip (`PlayerStrip`). A toast alone is gone before someone wonders why there is no sound.
 - **Nothing is said while a receiver plays**: the tracks are then not decoded here.
