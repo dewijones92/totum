@@ -2,7 +2,7 @@ import { transaction, type Db } from '../store/db.ts';
 import type { AccountsStore } from '../store/accounts.ts';
 import type { ConnectionRecord, ConnectionsStore } from '../store/connections.ts';
 import type { TransactionsStore } from '../store/transactions.ts';
-import type { Connector } from '../connectors/types.ts';
+import type { Connector, SyncResult } from '../connectors/types.ts';
 import type { Logger } from '../log.ts';
 import { londonDay, minor } from '@aerarium/shared';
 
@@ -64,7 +64,10 @@ export class SyncEngine {
     try {
       const result = await connector.sync(connection, clock());
       const now = clock().toISOString();
-      const added = transaction(this.deps.db, () => this.store(connection, result, now));
+      const { home, added } = transaction(this.deps.db, () => {
+        const into = this.homeOf(connection, connector, result);
+        return { home: into, added: this.store(into, result, now) };
+      });
       connections.finishRun(
         runId,
         {
@@ -78,7 +81,7 @@ export class SyncEngine {
       );
       log.info(
         {
-          connection: connection.id,
+          connection: home.id,
           runId,
           accounts: result.accounts.length,
           transactionsFetched: result.transactions.length,
@@ -89,7 +92,7 @@ export class SyncEngine {
         'dewidebug sync finished',
       );
       try {
-        await this.deps.onRunSucceeded?.(connection.id, runStartedAt);
+        await this.deps.onRunSucceeded?.(home.id, runStartedAt);
       } catch (error) {
         log.error({ connection: connection.id, err: error }, 'dewidebug after-sync checks failed');
       }
@@ -116,9 +119,29 @@ export class SyncEngine {
     }
   }
 
+  private homeOf(
+    connection: ConnectionRecord,
+    connector: Connector,
+    result: SyncResult,
+  ): ConnectionRecord {
+    const { accounts, connections, log } = this.deps;
+    if (!connections.get(connection.id)) throw new Error('Disconnected while it was syncing');
+    const owns = (id: string) =>
+      result.accounts.some((a) => accounts.idFor(id, a.externalId) !== null);
+    if (!connector.oneConnectionPerAccount || owns(connection.id)) return connection;
+    const known = connections.list().find((c) => c.kind === connection.kind && owns(c.id));
+    if (!known) return connection;
+    connections.handOver(connection.id, known.id);
+    log.info(
+      { added: connection.id, kept: known.id },
+      'dewidebug this account was connected already: its new key moved to the old connection',
+    );
+    return known;
+  }
+
   private store(
     connection: ConnectionRecord,
-    result: Awaited<ReturnType<Connector['sync']>>,
+    result: SyncResult,
     now: string,
   ): number {
     const { accounts, connections, transactions } = this.deps;

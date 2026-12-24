@@ -1,4 +1,4 @@
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { useSearch } from 'wouter';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
@@ -288,6 +288,14 @@ function ReturnNote() {
 
 export function ConnectionsPage({ onChange }: { onChange: () => void }) {
   const { data, error, reload } = useAsync(() => api.connections(), 'connections');
+  const syncing = data?.some((c) => c.lastRun === null || c.lastRun.outcome === 'running') ?? false;
+  useEffect(() => {
+    if (!syncing) return;
+    const t = setTimeout(reload, 3000);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [data, syncing, reload]);
   const changed = () => {
     reload();
     onChange();

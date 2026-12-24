@@ -323,6 +323,8 @@ export function reasonText(r: HealthReason): string {
       return '🔑 Bank consent has expired: reconnect it';
     case 'consent-expiring':
       return `🔑 Bank consent expires in ${String(r.days)} day${r.days === 1 ? '' : 's'}`;
+    case 'counted-twice':
+      return `👯 ${r.name} is also connected under “${r.alsoUnder}”, so it is counted twice: open 🗂️ Accounts and set one of the two to 🚫 Not counted`;
     case 'manual-stale':
       return `⌛ Balance is ${String(r.days)} days old: update it`;
     case 'manual-missing':

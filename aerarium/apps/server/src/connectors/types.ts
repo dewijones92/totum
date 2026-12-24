@@ -32,5 +32,6 @@ export interface Connector {
   readonly kind: ConnectionRecord['kind'];
   readonly everyHours: number;
   readonly retryAfterHours: number;
+  readonly oneConnectionPerAccount?: true;
   sync(connection: ConnectionRecord, now: Date): Promise<SyncResult>;
 }

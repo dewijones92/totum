@@ -23,6 +23,7 @@ export interface HealthDeps {
 }
 
 export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
+  const countedTwice = d.accounts.countedTwice();
   const sources = d.connections.synced().map((c) => {
     const connector = d.engine.connectorFor(c);
     const lastRun = d.connections.lastRun(c.id);
@@ -34,6 +35,7 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
         consentExpiresAt: c.consentExpiresAt,
         createdAt: c.createdAt,
         everyHours: connector?.everyHours ?? 24,
+        countedTwice: countedTwice.filter((x) => x.connectionId === c.id),
       },
       now,
     );

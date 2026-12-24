@@ -88,6 +88,22 @@ export class AccountsStore {
     return row?.id ?? null;
   }
 
+  countedTwice(): { connectionId: string; name: string; alsoUnder: string }[] {
+    return this.db
+      .prepare(
+        `SELECT newer.connection_id AS connectionId, newer.name, first.label AS alsoUnder
+         FROM accounts newer
+         JOIN connections mine ON mine.id = newer.connection_id
+         JOIN accounts older ON older.external_id = newer.external_id AND older.id <> newer.id
+         JOIN connections first ON first.id = older.connection_id AND first.kind = mine.kind
+         WHERE mine.kind NOT IN ('manual', 'fake')
+           AND newer.include_in_net_worth = 1 AND older.include_in_net_worth = 1
+           AND (first.created_at, first.id) < (mine.created_at, mine.id)
+         GROUP BY newer.id`,
+      )
+      .all() as unknown as { connectionId: string; name: string; alsoUnder: string }[];
+  }
+
   upsert(a: UpsertAccount, now: string): string {
     const existing = this.idFor(a.connectionId, a.externalId);
     if (existing) {

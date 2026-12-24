@@ -3,6 +3,7 @@ import { pino } from 'pino';
 import { Trading212Connector, TRADING212_ALLOWED } from '../src/connectors/trading212.ts';
 import { ReadOnlyHttp, ReadOnlyViolation } from '../src/http/read-only.ts';
 import type { ConnectionRecord } from '../src/store/connections.ts';
+import type { HealthReport } from '@aerarium/shared';
 import { testApp } from './helpers.ts';
 
 const log = pino({ level: 'silent' });
@@ -184,5 +185,71 @@ describe('connecting Trading 212', () => {
     expect(conns.body).toMatchObject([
       { kind: 'trading212', label: 'Example ISA', lastRun: { outcome: 'ok' } },
     ]);
+  });
+});
+
+describe('adding Trading 212 again', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  const setUp = () => {
+    const calls: { method: string; url: string; auth: string | null }[] = [];
+    const t = testApp({ connectors: [new Trading212Connector(log, fakeT212(calls))] });
+    const add = async (keyId: string, accountName: string) => {
+      await t.call('POST', '/api/connections/trading212', { keyId, secret: 'sec', accountName });
+      await settle();
+    };
+    return { t, calls, add };
+  };
+
+  it('moves the new key to the connection that has the account, and counts it once', async () => {
+    const { t, calls, add } = setUp();
+    await add('old', 'Example ISA');
+    const [before] = t.connections.synced();
+    const [account] = t.accounts.list();
+    t.advance(24 * 3_600_000);
+    await add('new', 'Example ISA again');
+
+    expect(t.connections.synced().map((c) => [c.id, c.label, c.secrets['keyId']])).toEqual([
+      [before!.id, 'Example ISA', 'new'],
+    ]);
+    expect(t.accounts.list().map((a) => a.id)).toEqual([account!.id]);
+    expect(t.accounts.balanceHistory(account!.id).map((b) => b.asOf)).toEqual([
+      '2026-11-01',
+      '2026-11-02',
+    ]);
+    expect(t.connections.runs(before!.id, 10).map((r) => r.outcome)).toEqual(['ok', 'ok']);
+    expect(t.healthReport().sources).toMatchObject([{ state: 'ok' }]);
+
+    calls.length = 0;
+    await t.engine.run(t.connections.get(before!.id)!, 'test');
+    expect(calls[0]!.auth).toBe(`Basic ${Buffer.from('new:sec').toString('base64')}`);
+  });
+
+  it('keeps two copies an older version stored, and says what to do until one is not counted', async () => {
+    const { t } = setUp();
+    const copy = (label: string, at: string) => {
+      const id = t.connections.create(
+        { kind: 'trading212', label, secrets: { keyId: label, secret: 'sec' } },
+        at,
+      );
+      const upsert = { connectionId: id, externalId: 't212-42', name: label, currency: 'GBP' };
+      return { id, account: t.accounts.upsert({ ...upsert, kind: 'isa-stocks' }, at) };
+    };
+    const first = copy('First', '2026-10-01T00:00:00Z');
+    const second = copy('Second', '2026-10-02T00:00:00Z');
+    await t.scheduler.tick();
+    expect(t.connections.synced()).toHaveLength(2);
+    expect(t.accounts.list()).toHaveLength(2);
+
+    const health = (await t.call('GET', '/api/health')).body as HealthReport;
+    const of = (id: string, h: HealthReport) => h.sources.find((s) => s.connectionId === id);
+    expect(of(first.id, health)).toMatchObject({ state: 'ok' });
+    expect(of(second.id, health)).toMatchObject({
+      state: 'warn',
+      reasons: [{ code: 'counted-twice', name: 'Second', alsoUnder: 'First' }],
+    });
+
+    await t.call('PATCH', `/api/accounts/${first.account}`, { includeInNetWorth: false });
+    expect(of(second.id, t.healthReport())).toMatchObject({ state: 'ok' });
+    expect(t.accounts.list()).toHaveLength(2);
   });
 });

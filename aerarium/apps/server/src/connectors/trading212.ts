@@ -44,6 +44,7 @@ export class Trading212Connector implements Connector {
   readonly kind = 'trading212' as const;
   readonly everyHours = 6;
   readonly retryAfterHours = 1;
+  readonly oneConnectionPerAccount = true;
   private readonly http: ReadOnlyHttp;
 
   constructor(
