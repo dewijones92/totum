@@ -2,8 +2,10 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.data.targets.PlayOnOption
 import com.dewijones92.totum.data.targets.TargetPower
+import com.dewijones92.totum.domain.Picture
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.keptOnTheHomeServer
+import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.playback.PlaybackProblem
 import com.dewijones92.totum.playback.TrackKind
 
@@ -25,17 +27,16 @@ internal data class WayOutFacts(
 
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
     if (problem !is PlaybackProblem.CannotDecode || item == null) return null
-    return elsewhere(problem, item, facts) ?: smallerCopy(problem, item, facts)
+    return homeDeviceFor(problem, item, facts)?.let { WayOut.PlayOn(it) } ?: smallerCopy(problem, item, facts)
 }
 
-private fun elsewhere(problem: PlaybackProblem.CannotDecode, item: PlayableItem, facts: WayOutFacts): WayOut? {
+private fun homeDeviceFor(problem: PlaybackProblem, item: PlayableItem, facts: WayOutFacts): PlayOnOption? {
     if (!facts.heldAtHome && !item.item.keptOnTheHomeServer) return null
-    val needsScreen = problem.track == TrackKind.VIDEO
+    val soundAlone = !problem.isPicture && item.picture == Picture.NO
     val ready = facts.options.filter {
-        !it.isPhone && it.plays.refusal(item) == null && (!needsScreen || it.target.kind.hasPicture)
+        !it.isPhone && it.plays.refusal(item) == null && (soundAlone || it.target.kind.hasPicture)
     }
-    val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
-    return pick?.let { WayOut.PlayOn(it) }
+    return ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
 }
 
 private fun smallerCopy(problem: PlaybackProblem.CannotDecode, item: PlayableItem, facts: WayOutFacts): WayOut? {

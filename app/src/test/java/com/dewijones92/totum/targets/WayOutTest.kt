@@ -21,14 +21,14 @@ import org.junit.Test
 
 class WayOutTest {
 
-    private fun item(id: String) = PlayableItem(
+    private fun item(id: String, extension: String = "mkv") = PlayableItem(
         MediaItem(
             MediaItemId(id),
             SourceId("s"),
             id,
             publishedAt = null,
             duration = null,
-            mediaUrl = HttpUrl.of("https://pi.example/$id.mkv"),
+            mediaUrl = HttpUrl.of("https://pi.example/$id.$extension"),
         ),
         PlayHandle.Podcast(),
     )
@@ -88,12 +88,21 @@ class WayOutTest {
     }
 
     @Test
-    fun `a film whose picture failed is never offered on a speaker, though a sound that failed may be`() {
+    fun `a film is never offered on a speaker, whether its picture or its sound failed`() {
         val film = item("jellyfin:abc")
 
-        assertNull(way(tooBig, film, listOf(phone, soundbar)))
-        assertEquals(WayOut.PlayOn(lounge), way(tooBig, film, listOf(phone, soundbar, lounge)))
-        assertEquals(WayOut.PlayOn(soundbar), way(stopped, film, listOf(phone, soundbar)))
+        listOf(tooBig, stopped).forEach { problem ->
+            assertNull(way(problem, film, listOf(phone, soundbar)))
+            assertEquals(WayOut.PlayOn(lounge), way(problem, film, listOf(phone, soundbar, lounge)))
+            assertEquals(WayOut.PlayOn(asleep), way(problem, film, listOf(phone, soundbar, asleep)))
+        }
+    }
+
+    @Test
+    fun `a song or an episode whose sound failed may be offered on a speaker`() {
+        val song = item("home-file", extension = "flac")
+
+        assertEquals(WayOut.PlayOn(soundbar), way(stopped, song, listOf(phone, soundbar, lounge), heldAtHome = true))
     }
 
     @Test

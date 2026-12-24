@@ -87,8 +87,8 @@ played in hardware ten seconds later, and the only offer was 🎧 Listen. The si
   refuses: files are often labelled with a higher level than they use, and a wrong refusal is worse than a failed play.
 - **The words use the failed format's own codec string**: "HEVC 10-bit at 3840×2160 is beyond this device, which reaches
   1080p".
-- **For a picture that failed, only a device with a picture is offered** (`TargetKind.hasPicture`), and **a TV that is on
-  comes before 🎧 Listen**. A sleeping TV, or a smaller copy, comes after it. The snackbar has room for one action. Someone
+- **A film is only offered on a device with a picture** (`TargetKind.hasPicture`), whether its picture or its sound failed. A
+  speaker is offered only for an item that is sound alone. **A TV that is on comes before 🎧 Listen**. A sleeping TV, or a smaller copy, comes after it. The snackbar has room for one action. Someone
   watching a film wants the picture first; with no TV on, the sound is the best there is.
 - **A film in Jellyfin has one size**, so "Get a 1080p copy" is no longer offered for one: it fetched the same file again.
 - **A warning before it starts.** The Pi's Jellyfin listing now carries each film's codec string and size
