@@ -42,6 +42,7 @@ import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.HoldingLines
+import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -63,7 +64,7 @@ fun MusicArtistScreen(container: AppContainer, page: MusicPage.Artist, onBack: (
         SelectableSongs("artist-top-songs", topSongs, topSongs, Modifier.weight(1f), key = page.label) {
             LazyColumn(Modifier.fillMaxSize()) {
                 when (val current = state) {
-                    MusicArtistViewModel.State.Loading -> item { MusicLoading() }
+                    MusicArtistViewModel.State.Loading -> item { ListLoading() }
                     is MusicArtistViewModel.State.Failed -> item { ArtistFailed(current, page, viewModel) }
                     is MusicArtistViewModel.State.Loaded -> {
                         val artist = current.artist

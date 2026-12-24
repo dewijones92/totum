@@ -33,7 +33,6 @@ import com.dewijones92.totum.shuffle.ShuffleOutcome
 import com.dewijones92.totum.shuffle.ShuffleTarget
 import com.dewijones92.totum.stars.accountPlaylistSource
 import com.dewijones92.totum.ui.common.toMediaItem
-import kotlinx.coroutines.flow.first
 
 sealed interface PinPlayed {
     data class Started(val showsPicture: Boolean) : PinPlayed
@@ -124,7 +123,7 @@ class PinPlayer(
     }
 
     private suspend fun playShow(pin: Pin.Show, way: ChosenWay, local: Boolean): PinPlayed {
-        val stored = podcasts.observeEpisodes().first().filter { it.sourceId.value == pin.sourceId }
+        val stored = podcasts.episodesOf(SourceId(pin.sourceId))
         val episodes = stored.ifEmpty { previewed(pin) }
         val newest = episodes.sortedByDescending { it.publishedAt }
             .firstOrNull { playState(it.id) != PlayState.Played }

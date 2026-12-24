@@ -2,6 +2,7 @@ package com.dewijones92.totum.music
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -206,6 +208,55 @@ class ShuffleAllPlaysAtOnceTest {
         advanceUntilIdle()
 
         assertEquals(OperationEnd.Done(4, partial = true), ended.single().end)
+        work.cancel()
+    }
+
+    @Test
+    fun `top songs that stop half way are kept as partial, say so, and are walked again next time`() =
+        runTest(dispatcher) {
+            albumsMayAnswer.complete(Unit)
+            val whole = fake.listingPages
+            fake.listingPages = mapOf(null to Page(listOf(song("top1")), PageToken("2")))
+            val (queue, work) = queue()
+            val operations = Operations()
+            val ended = mutableListOf<Ended>()
+            work.launch { operations.ended.collect { ended += it } }
+            val shuffle =
+                ArtistShuffle(slowAlbums, queue, recent = null, kept = kept(), operations = operations, scope = work)
+
+            shuffle.shuffleAll(target)
+            advanceUntilIdle()
+
+            assertEquals(OperationEnd.Done(4, partial = true), ended.single().end)
+            val held = kept().read(listing.browseId)!!
+            assertTrue("not trusted for the day", held.partial && held.stale)
+
+            fake.listingPages = whole
+            shuffle.shuffleAll(target)
+            advanceUntilIdle()
+
+            val now = kept().read(listing.browseId)!!
+            assertEquals(setOf("top1", "top2", "n1", "n2", "e1"), now.songs.map { it.videoId }.toSet())
+            assertFalse("whole now, so it is trusted", now.partial || now.stale)
+            work.cancel()
+        }
+
+    @Test
+    fun `a quiet refresh that misses some adds what it found and stays to be refreshed`() = runTest(dispatcher) {
+        fake.albumsById = fake.albumsById - "etudes"
+        albumsMayAnswer.complete(Unit)
+        val (queue, work) = queue()
+        val shuffle = ArtistShuffle(slowAlbums, queue, recent = null, kept = kept(), scope = work)
+        shuffle.shuffleAll(target)
+        advanceUntilIdle()
+
+        fake.albumsById = mapOf("etudes" to album("etudes", "e1", "top1"))
+        shuffle.shuffleAll(target)
+        advanceUntilIdle()
+
+        val held = kept().read(listing.browseId)!!
+        assertEquals(setOf("top1", "top2", "n1", "n2", "e1"), held.songs.map { it.videoId }.toSet())
+        assertTrue(held.partial && held.stale)
         work.cancel()
     }
 

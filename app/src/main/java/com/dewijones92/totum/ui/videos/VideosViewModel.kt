@@ -31,7 +31,9 @@ import com.dewijones92.totum.innertube.feeds.FeedResult
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.subscriptions.SubscribedChannel
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.InOrder
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.SortedOnce
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.video.AccountSubscriptions
@@ -153,11 +155,13 @@ class VideosViewModel(
     /** What the feed area shows, gathered so the main combine stays inside its arity. */
     private data class FeedView(
         val feed: FeedState,
+        val videos: InOrder,
         val signedIn: Boolean,
-        val sort: MediaSort,
         val groups: List<SourceGroup>,
         val newCounts: Map<String, Int> = emptyMap(),
     )
+
+    private val sorted = SortedOnce("videos")
 
     private val feedView = combine(
         combine(feedState, notForMe.items) { feed, _ ->
@@ -168,7 +172,7 @@ class VideosViewModel(
         groups.store.observeGroups(),
         groups.news?.states ?: flowOf(emptyMap()),
     ) { feed, signedIn, sort, all, news ->
-        FeedView(feed, signedIn, sort, all, news.mapValues { it.value.fresh.size })
+        FeedView(feed, sorted.of(feed.videos, sort), signedIn, all, news.mapValues { it.value.fresh.size })
     }
 
     val uiState: StateFlow<UiState> = combine(
@@ -179,7 +183,7 @@ class VideosViewModel(
     ) { subs, downloadStates, (subscribing, resolving, refreshing), view ->
         UiState(
             subscriptions = subs,
-            videos = view.sort.apply(view.feed.videos),
+            videos = view.videos.items,
             subscribing = subscribing,
             resolving = resolving,
             downloadStates = downloadStates,
@@ -192,7 +196,7 @@ class VideosViewModel(
             refreshing = refreshing,
             canLoadMore = view.feed.next != null,
             loadingMore = view.feed.loadingMore,
-            sort = view.sort,
+            sort = view.videos.order,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState())
 

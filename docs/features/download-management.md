@@ -8,6 +8,12 @@ updated: 2026-12-24
 
 # Managing downloads
 
+> 🪶 **A running download costs one read, or no write (2026-12-24, [ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)).** The phone
+> reads its downloads table once per change for every screen and job that watches it (`SharedDownloadRows`); a look straight
+> after a write still sees it. The Pi holds a running download's bytes in memory and writes `downloads.json` for them at most
+> every 30 s; a change of state, path, item or request is written at once, before anybody is told. Tests:
+> `TheDownloadsTableIsReadOnceForEverybodyTest`, `ProgressIsNotWrittenEverySecondTest`, instrumented `RoomDownloadStoreTest`.
+
 > 💾 **The download list is written before it is published (2026-11-20).** `JsonDownloadStore` (the Pi's store; the app's is Room)
 > used to set its in-memory list and then write the file, so a failed write left the screen ahead of the disk until the next
 > restart. It now writes first, publishes only on success, logs the failure (`dewidebug the download list … could not be

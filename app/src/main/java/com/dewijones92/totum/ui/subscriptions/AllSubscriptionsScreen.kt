@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.subscriptions
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,9 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
-import com.dewijones92.totum.data.channel.ChannelCheckProgress
 import com.dewijones92.totum.data.channel.ChannelCheckSummary
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaItem
@@ -47,6 +43,7 @@ import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
+import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.LiveBadge
 import com.dewijones92.totum.ui.common.LocalItemShield
 import com.dewijones92.totum.ui.common.LocalNow
@@ -78,7 +75,7 @@ fun AllSubscriptionsScreen(container: AppContainer, onBack: () -> Unit, modifier
         sources = sources,
         onBack = onBack,
         modifier = modifier,
-        checking = checking,
+        checking = checking != null,
         held = held,
         onRefresh = viewModel::refresh,
         onUnsubscribe = viewModel::unsubscribe,
@@ -92,7 +89,7 @@ internal fun AllSubscriptionsContent(
     sources: List<SourceActivity>?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    checking: ChannelCheckProgress? = null,
+    checking: Boolean = false,
     held: ChannelCheckSummary.HeldAfterServerErrors? = null,
     onRefresh: () -> Unit = {},
     onUnsubscribe: (List<MediaSource>) -> Unit = {},
@@ -106,8 +103,7 @@ internal fun AllSubscriptionsContent(
             BackHeader(stringResource(R.string.all_subscriptions_title), onBack) {
                 FilterToggle(listFilter, sources?.size ?: 0)
             }
-            checking?.let { CheckingChannels(it) }
-            if (checking == null) held?.let { HeldChannelCheck(it) }
+            if (!checking) held?.let { HeldChannelCheck(it) }
             PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 if (sources.isNullOrEmpty()) {
                     SubscriptionsBody(sources, onOpen)
@@ -142,21 +138,6 @@ internal fun AllSubscriptionsContent(
 }
 
 @Composable
-private fun CheckingChannels(progress: ChannelCheckProgress) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            stringResource(R.string.all_subscriptions_checking, progress.checked, progress.total),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LinearProgressIndicator(
-            progress = { if (progress.total == 0) 0f else progress.checked.toFloat() / progress.total },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        )
-    }
-}
-
-@Composable
 private fun HeldChannelCheck(held: ChannelCheckSummary.HeldAfterServerErrors) {
     Text(
         stringResource(
@@ -173,9 +154,7 @@ private fun HeldChannelCheck(held: ChannelCheckSummary.HeldAfterServerErrors) {
 @Composable
 private fun SubscriptionsBody(sources: List<SourceActivity>?, onOpen: ((SourceActivity) -> Unit)?) {
     when {
-        sources == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        sources == null -> ListLoading()
         sources.isEmpty() -> EmptyState(
             icon = Icons.Outlined.Subscriptions,
             headline = stringResource(R.string.all_subscriptions_empty_headline),

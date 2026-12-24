@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -22,7 +23,9 @@ import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.playlists.YouTubePlaylists
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.stars.accountPlaylistSource
+import com.dewijones92.totum.ui.common.InOrder
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.SortedOnce
 import com.dewijones92.totum.ui.common.toMediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,23 +67,32 @@ class PlaylistViewModel(
     private val refreshing = MutableStateFlow(false)
     private val sort = MutableStateFlow(MediaSort.DEFAULT)
 
+    private val sorted = SortedOnce("playlist")
+
+    /** A page with its videos in order, made without the downloads so that their progress does not make it again. */
+    private class Listed(val page: PlaylistPages.State, val videos: InOrder, val members: List<CollectionMember>)
+
+    private val listed = combine(pages.state, sort) { page, order ->
+        Listed(page, sorted.of(page.videos, order), page.videos.map { it.asPlayable().asMember })
+    }
+
     val uiState: StateFlow<UiState> = combine(
-        pages.state,
+        listed,
         downloads.observeDownloads(),
         refreshing,
-        sort,
-    ) { f, downloadStates, refreshing, sort ->
+    ) { view, downloadStates, refreshing ->
+        val f = view.page
         UiState(
             title = title,
-            videos = sort.apply(f.videos),
+            videos = view.videos.items,
             loading = f.loading,
             error = f.error,
             downloadStates = downloadStates,
             refreshing = refreshing,
-            sort = sort,
+            sort = view.videos.order,
             canLoadMore = f.next != null,
             loadingMore = f.loadingMore,
-            offline = offlineCountOf(f.videos.map { it.asPlayable().asMember }, downloadStates),
+            offline = offlineCountOf(view.members, downloadStates),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState(title))
 

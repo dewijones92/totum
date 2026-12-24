@@ -3,7 +3,6 @@ package com.dewijones92.totum.data.group
 import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
-import kotlinx.coroutines.flow.first
 
 /**
  * The podcast pillar's members, read from what is already stored rather than re-fetched.
@@ -17,6 +16,6 @@ public class PodcastSourceItems(private val podcasts: PodcastRepository) : Sourc
 
     override suspend fun itemsFor(source: MediaSource): List<MediaItem> {
         val feed = source as? MediaSource.PodcastFeed ?: return emptyList()
-        return podcasts.observeEpisodes().first().filter { it.sourceId == feed.id }
+        return podcasts.episodesOf(feed.id)
     }
 }

@@ -3,14 +3,15 @@ title: Search history
 kind: feature
 status: shipped
 area: search
-updated: 2026-11-13
+updated: 2026-12-24
 ---
 
 # Search history
 
 Recent search queries offered again in the search screen's idle state, and (since 2026-10-23,
 [ADR 83](../adr/0083-every-search-box-offers-its-recent-searches.md)) as chips under every other search box: the
-filter on every list, a channel's search and the transcript search, each kind with its own list.
+filter on every list, a channel's search, the transcript search, a group's "add a channel", 📱 On this phone and the
+work-apps picker, each kind with its own list. All of them are the one `SearchBox` (`ui/common/SearchBox.kt`).
 
 ## Seam
 
@@ -46,7 +47,9 @@ case-insensitively, capped at 10.
 
 `SearchHistoryStoreTest` (order / dedup / cap / remove / clear); `SearchViewModelTest` (clear all hands back every slot,
 restoring them keeps the old order, an empty history offers nothing); `RecentSearchesTest` (instrumented: the other
-boxes keep a settled query, offer it again, ignore half-typed ones, and keep one list per kind).
+boxes keep a settled query, offer it again, ignore half-typed ones, and keep one list per kind); `GroupEditSheetTest`,
+`ChannelSearchBoxTest`, `TranscriptSearchBoxTest`, `WorkAppsPickerSearchTest` (instrumented: each box offers a recent
+search and a tap runs it); `SearchFieldArchitectureTest` (only `SearchBox.kt` draws a search field).
 
 Logs: `[recent] <scope>: kept "<q>" (<why>)`, `picked "<q>" from N recent`, `forgot "<q>"`. Verified
 on-device: submit → clear box → query appears under Recent searches.

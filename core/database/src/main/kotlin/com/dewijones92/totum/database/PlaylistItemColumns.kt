@@ -9,6 +9,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.domain.fillingSilenceFrom
 import com.dewijones92.totum.domain.persisted
 import com.dewijones92.totum.domain.playHandleFrom
 import java.time.Instant
@@ -99,6 +100,9 @@ internal fun playlistItemFrom(columns: PlaylistItemColumns): PlayableItem? {
     )
     return PlayableItem(item, playback)
 }
+
+internal fun PlayableItem.learning(resolved: MediaItem): PlayableItem? =
+    item.fillingSilenceFrom(resolved).takeIf { it !== item }?.let { copy(item = it) }
 
 /** The persisted `playbackType` + `handle`; the vocabulary itself lives in the domain. */
 internal fun PlayHandle.typeAndHandle(): Pair<String, String?> =

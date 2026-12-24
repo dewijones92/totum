@@ -95,9 +95,8 @@ Tests: `BackupPlaceTest` (each provider's words, nothing logged holds the addres
 secrets and SABR are never exported, every setting is decided), `BackupExtraTest` (`withExtra`: exported, restored and
 logged, an unreadable value logged not thrown, the log lines read whatever the extra is called).
 
-Tests owed (2026-11-06): `mergedWorkApps` (adds a missing group, replaces a factory-default one, keeps a changed one and its pause, switch is
-OR) and `mergedAlarms` (adds missing, skips a past one-off, replaces a factory pickup or fridge, keeps the phone's);
-`encodeChoices` and `decodeChoices` round trip; a restore through `DailyAlarmController` re-schedules.
+`AlarmsAndQuietHoursMergeOnARestoreTest` (2026-12-24): what `mergedWorkApps` and `mergedAlarms` take from a backup and what they
+leave alone. Not tested: the recorder's three switches, and the alarm service re-scheduling after a restore.
 
 ## Links carry no token
 

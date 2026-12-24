@@ -2,7 +2,7 @@
 title: A group or a channel page asks the account how far each of its videos was watched
 kind: adr
 status: accepted
-updated: 2026-11-13
+updated: 2026-12-24
 ---
 
 # 96. A group or a channel page asks the account how far each of its videos was watched
@@ -48,5 +48,12 @@ Backpacker Ben gave 28 tiles (15 of them watched), Carry On Cat 24 (12) and Bald
 - Tests: `HttpYouTubeFeedsTest` (a channel browsed as the account, its progress seen), `GroupFeedTest` (every
   member asked, a failure loses no items) and `ChannelAccountProgressTest` (a channel page asks on opening and on a
   stale refresh, not on a fresh reuse, and a failed read loses only the marks).
-- Only the Videos tab's first TV page is asked: a channel's Shorts tab, its later pages and a handle-only channel
-  (no `UC…` id until yt-dlp resolves one) still show local marks plus whatever history knows.
+- Until 2026-12-24 only the Videos tab's first TV page was asked. **Extended that day**
+  ([consistency leftovers](../todos/consistency-leftovers.md)): the Shorts tab asks once when it loads
+  (`YouTubeFeeds.channelShorts`, the same TV browse with the Shorts tab's params), each later page of Videos or Shorts
+  follows the account's own continuation once, and a handle-only channel is asked under the id its page resolved, on its
+  own page and in a group. That is at most one signed-in request beside each page the reader asks for, and none once
+  the account has no more.
+- **Not proven against a signed-in account yet**, because this was written away from one. The account's pages need not
+  line up with the page on screen, and a mark needs a length beside the percentage, which a TV Shorts tile may lack. The
+  `account-progress` line of each page (`tiles`, `progressKnown`, `more`) in the next report settles both.

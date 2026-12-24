@@ -172,7 +172,7 @@ class HomeDownloads(
     private val wake = Channel<String>(Channel.CONFLATED)
     private val pace = HomePace(pacing, phone.online, TAG)
     private val notReadLog = LogOnChange(TAG)
-    private val moves = HomeMoves(phone.moving) { deleteOnPhoneOnly(it) }
+    private val moves = HomeMoves(phone.moving, notices, downloads) { deleteOnPhoneOnly(it) }
     private val uploader = PhoneUploads(client, operations, notices, moves) { refresh(it) }
     private val phoneMoves = PhoneMoves(phone.movingToPhone, { cancel(it) })
 
@@ -628,8 +628,9 @@ class HomeDownloads(
                 shownRead.value = oneRowPerFile
                 uploadLimitBytes = answer.value.uploadLimitBytes
                 status.read(answer.value.copy(jobs = oneRowPerFile))
-                moves.finish(now)
-                phoneMoves.settle(now, phoneDownloads.observeDownloads().first())
+                val onPhone = phoneDownloads.observeDownloads().first()
+                moves.finish(now, onPhone)
+                phoneMoves.settle(now, onPhone)
                 settleHandOffs(now)
                 follower.followAll(now.values, oneRowPerFile)
                 drainOutbox("home answered ($why)")

@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # The mini player shows every mode that is on
@@ -25,3 +25,7 @@ See [active-modes](../features/active-modes.md) and [ADR 125](../adr/0125-active
 ## Tests written 2026-11-14
 
 `ActiveModesTest` (`activeModesOf` per input, the fixed order, Explore hidden under the kid lock, the speed tolerance, the diagnostic names), instrumented `ActiveModesRowTest` (no row when nothing is on or there is no source, a chip per mode, the row following the flow, a tap opening the player). Owed: `activeModesFor` against fakes (it takes the whole `AppContainer`), the quiet-hours chip tap, the `PlaybackContext` bundle round trip (needs a `Bundle`), and the notification flipping within a second on a device.
+
+## Test status check (2026-12-24)
+
+Left without a test on purpose: `activeModesFor` only joins flows into `activeModesOf` (tested), and faking the whole `AppContainer` for it would test the fake.

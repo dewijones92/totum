@@ -8,6 +8,7 @@ import com.dewijones92.totum.innertube.browse.BrowseTarget
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
 import com.dewijones92.totum.innertube.browse.InnerTubeResponse
 import com.dewijones92.totum.innertube.browse.parsed
+import com.dewijones92.totum.innertube.channel.ChannelTabParams
 
 /**
  * Fetches account video feeds by browsing the matching InnerTube id with a live token
@@ -25,14 +26,20 @@ public class HttpYouTubeFeeds(
         fetch(AccountFeed.SUBSCRIPTIONS, after, leaveOutShelves = setOf(MOST_RELEVANT))
     override suspend fun watchLater(after: PageToken?): FeedResult = fetch(AccountFeed.WATCH_LATER, after)
     override suspend fun history(after: PageToken?): FeedResult = fetch(AccountFeed.HISTORY, after)
-    override suspend fun channel(channelId: String): FeedResult = browse(BrowseTarget.Id(channelId))
+    override suspend fun channel(channelId: String, after: PageToken?): FeedResult =
+        browse(after.orFirst(BrowseTarget.Id(channelId)))
+    override suspend fun channelShorts(channelId: String, after: PageToken?): FeedResult =
+        browse(after.orFirst(BrowseTarget.Id(channelId, ChannelTabParams.SHORTS)))
 
     private suspend fun fetch(
         feed: AccountFeed,
         after: PageToken?,
         leaveOutShelves: Set<String> = emptySet(),
     ): FeedResult =
-        browse(after?.let { BrowseTarget.Continuation(it.value) } ?: BrowseTarget.Id(feed.browseId), leaveOutShelves)
+        browse(after.orFirst(BrowseTarget.Id(feed.browseId)), leaveOutShelves)
+
+    private fun PageToken?.orFirst(first: BrowseTarget.Id): BrowseTarget =
+        this?.let { BrowseTarget.Continuation(it.value) } ?: first
 
     private suspend fun browse(target: BrowseTarget, leaveOutShelves: Set<String> = emptySet()): FeedResult {
         val token = when (val result = account.accessToken()) {
