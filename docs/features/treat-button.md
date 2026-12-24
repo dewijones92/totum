@@ -35,7 +35,9 @@ Decision: [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-whi
   treat again and shows it.
 - **A lost message does not leave the TV running.** The timer goes in the same request as the film, so the home server holds it before
   anything plays, and the treat is saved on the phone first. If the answer is lost the tile says "⚠️ No clear answer … Still
-  looking" and the phone keeps looking, also after a restart; a treat it finds playing gets its timer.
+  looking" and the phone keeps looking, also after a restart; a treat it finds playing gets its timer. The progress strip shows it as
+  "🔎 Checking whether it is playing" and the same entry counts down once the treat is found; **Stop** there tries once to stop
+  the treat and then stops looking.
 - Failures are said in the tile and a toast: ❌ no longer pinned, ❌ the TV isn't listed (with what is), ❌ the TV wouldn't play
   it, ❌ nothing to play, ❌ the timer couldn't be set so it was stopped.
 

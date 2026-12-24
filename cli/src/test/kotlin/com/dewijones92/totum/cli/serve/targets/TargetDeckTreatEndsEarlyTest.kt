@@ -26,10 +26,15 @@ class TargetDeckTreatEndsEarlyTest {
     private val events = mutableListOf<String>()
     private val player = RecordingPlayer()
     private val dir = Files.createTempDirectory("deck-treat-early").toFile()
-    private val sounds = TargetSounds { item, _ -> "https://sound/${item.item.id.value}" }
+    private var sink: String? = "tv"
+    private var lookUpFails = false
+    private val sounds = TargetSounds { item, _ ->
+        check(!lookUpFails) { "the look-up blew up" }
+        "https://sound/${item.item.id.value}"
+    }
 
     private inner class PowerLink(override val canSwitchOff: Boolean = true) : TargetLink {
-        override suspend fun connect(): String? = "tv"
+        override suspend fun connect(): String? = sink
 
         override suspend fun release() {
             events += "release"
@@ -165,6 +170,63 @@ class TargetDeckTreatEndsEarlyTest {
             assertFalse(deck.state().playing)
             assertTrue("switched off: $events", "switch off" in events)
         }
+
+    private suspend fun TargetDeck.sentWithATimer() = enqueue(
+        TargetQueueRequest(listOf(podcastItem("film")), QueueMode.REPLACE, sleep = after(900, switchOff = true).sleep),
+    )
+
+    private suspend fun TestScope.theTimerStillEnds(deck: TargetDeck) {
+        assertTrue(deck.state().playing)
+        assertEquals("the time already gone still counts", 840_000L, deck.state().sleep?.remainingMs)
+        events.clear()
+
+        advanceTimeBy(842_000)
+        runCurrent()
+
+        assertFalse(deck.state().playing)
+        assertTrue("switched off: $events", "switch off" in events)
+    }
+
+    @Test
+    fun `the timer outlives a start that could not reach the TV and ends the start that did`() = runTest {
+        val deck = deck()
+        sink = null
+        deck.sentWithATimer()
+        assertFalse(deck.state().playing)
+        advanceTimeBy(60_000)
+
+        sink = "tv"
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        theTimerStillEnds(deck)
+    }
+
+    @Test
+    fun `the timer outlives a start that threw and ends the one that followed`() = runTest {
+        val deck = deck()
+        lookUpFails = true
+        deck.sentWithATimer()
+        assertFalse(deck.state().playing)
+        advanceTimeBy(60_000)
+
+        lookUpFails = false
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        theTimerStillEnds(deck)
+    }
+
+    @Test
+    fun `the timer outlives the second try after the audio output failed`() = runTest {
+        val deck = deck()
+        deck.sentWithATimer()
+        player.audioOutputFailed = true
+
+        deck.ended(failed = true)
+        advanceTimeBy(60_000)
+
+        assertEquals("started twice", 2, player.requests.size)
+        theTimerStillEnds(deck)
+    }
 
     @Test
     fun `a queue with nothing playable in it sets no timer`() = runTest {

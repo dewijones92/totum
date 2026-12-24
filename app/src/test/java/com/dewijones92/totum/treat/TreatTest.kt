@@ -15,12 +15,14 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.pins.Pin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -114,6 +116,7 @@ class TreatTest {
             },
             subject = { title, tv -> "$title on $tv" },
             detail = { minutes, end -> "$minutes min left, then $end" },
+            checking = { "checking" },
             notice = object : TreatNotice {
                 override fun on(title: String, tv: String, endsAtMs: Long) {
                     notices += "on $title $tv $endsAtMs"
@@ -566,6 +569,101 @@ class TreatTest {
 
         assertEquals(listOf("lg"), h.stopped)
         assertTrue(store.readRunning().stopAsked)
+    }
+
+    private fun TestScope.lostAndLookedFor(h: Harness, store: TreatStore = savedStore()): Treat {
+        h.playAnswer = lost
+        val treat = treat(h, store)
+        treat.tap("a test")
+        runCurrent()
+        ticks(10_000)
+        return treat
+    }
+
+    private fun TestScope.endsOf(h: Harness): List<OperationEnd> {
+        val ends = mutableListOf<OperationEnd>()
+        backgroundScope.launch { h.operations.ended.collect { ends += it.end } }
+        runCurrent()
+        return ends
+    }
+
+    @Test
+    fun `the looking is on the strip, and the same row becomes the treat's when it is found`() = runTest {
+        val h = harness()
+        val treat = lostAndLookedFor(h)
+        val ends = endsOf(h)
+
+        val looking = h.operations.running.value.single()
+        assertEquals(OperationKind.TREAT, looking.kind)
+        assertEquals("Toy Story on LG TV", looking.subject)
+        assertEquals("checking", looking.detail)
+
+        h.looks += ours()
+        ticks(30_000)
+
+        val watching = h.operations.running.value.single()
+        assertEquals("one row all along", looking.id, watching.id)
+        assertEquals("15 min left, then SWITCH_OFF", watching.detail)
+        assertTrue(ends.isEmpty())
+        assertTrue(treat.status.value is TreatStatus.On)
+
+        h.operations.cancel(watching.id)
+        runCurrent()
+
+        assertEquals(listOf("lg"), h.stopped)
+        assertTrue(h.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `stopping the looking from the strip stops the treat once and looks no more`() = runTest {
+        val h = harness()
+        val store = savedStore()
+        val treat = lostAndLookedFor(h, store)
+        val before = h.looked
+        h.looks += ours()
+
+        h.operations.cancel(h.operations.running.value.single().id)
+        runCurrent()
+        ticks(120_000)
+
+        assertEquals(listOf("lg"), h.stopped)
+        assertEquals(before + 1, h.looked)
+        assertTrue(h.armed.isEmpty() && h.operations.running.value.isEmpty())
+        assertFalse(store.readRunning().on)
+        assertEquals(TreatStatus.Ready, treat.status.value)
+    }
+
+    @Test
+    fun `stopping the looking while the home server is out of reach tries once and gives up`() = runTest {
+        val h = harness()
+        val store = savedStore()
+        lostAndLookedFor(h, store)
+        val before = h.looked
+
+        h.operations.cancel(h.operations.running.value.single().id)
+        runCurrent()
+        ticks(120_000)
+
+        assertEquals(before + 1, h.looked)
+        assertTrue("not known to be ours", h.stopped.isEmpty())
+        assertFalse(store.readRunning().on)
+        assertTrue(h.operations.running.value.isEmpty())
+    }
+
+    @Test
+    fun `a new start takes over from the looking without stopping the TV or leaving a second row`() = runTest {
+        val h = harness()
+        val treat = lostAndLookedFor(h)
+        val ends = endsOf(h)
+        h.playAnswer = HomeAnswer.Ok(state(playing = true))
+
+        treat.tap("a second try")
+        runCurrent()
+
+        assertEquals(listOf(OperationEnd.Replaced), ends)
+        assertEquals("15 min left, then SWITCH_OFF", h.operations.running.value.single().detail)
+        assertTrue(h.stopped.isEmpty())
+        assertTrue(treat.status.value is TreatStatus.On)
     }
 
     private val unsure = TreatRunning(

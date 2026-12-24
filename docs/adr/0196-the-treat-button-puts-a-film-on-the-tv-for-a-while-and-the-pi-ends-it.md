@@ -99,6 +99,13 @@ was no safer: it cancelled the timer first and stopped second, so a stop lost ha
   believes the Pi's timer, or sets one for the time left (one second if the time is over), or stops it if that is refused. The same
   looking covers a timer that could not be set on a TV that could not be stopped, and a start called off before the TV was
   known to have taken it, which is then stopped rather than timed, and only if it is the treat that is playing.
+- **The looking is on the progress strip**, as every wait is: the treat's own row with "🔎 Checking whether it is playing" and **Stop**. When the treat
+  is found the same row counts down its minutes, so there is never a second one. Stop looks once more, stops the TV if it is the treat that is
+  playing, and then gives up; if the home server does not answer that one look, nothing is sent, because the TV may be playing
+  somebody else's film. Starting the treat again takes over: the looking ends first, and its row says "🔁 starting it again"
+  (`OperationEnd.Replaced`), not that something was stopped.
+- **Nothing in a start clears the timer that came with the play.** A start that could not reach the TV, one that threw, and the second try
+  after the audio output failed all keep it, and it ends whichever start plays.
 - **"Playing" means an item that was sent is the current one, or is about to start.** Anything else on the TV is left alone.
 - **Stop comes before cancelling the timer** (`TargetsRepository.endPlayback`). Stopping releases the timer on the Pi anyway, and if
   the stop is lost the timer is still there to end it.
@@ -110,6 +117,6 @@ not act on one long after the treat's end.
 **Tests.** `TreatTest` (the timer goes with the play and the treat is saved first; a lost answer; found later with the time that is
 left; something else playing; a timer already held; a longer one that is not the treat's; neither timer nor stop getting
 through; a start called off out of reach; a restart before the timer was set, with and without the Pi's timer, after its time and
-an hour after it; an older saved record), `TargetDeckTreatEndsEarlyTest` (the timer is set before anything plays and ends it with no
-word from the phone; a refused queue sets none), `TargetQueueRequestWireTest` (the field, and its absence), `TargetsRepositoryTest` (it is sent; a
+an hour after it; an older saved record; the looking's row becoming the treat's, stopped from the strip, and taken over by a new start), `TargetDeckTreatEndsEarlyTest` (the timer is set before anything plays and ends it with no
+word from the phone; a refused queue sets none; it outlives a failed start and a retry), `TargetQueueRequestWireTest` (the field, and its absence), `TargetsRepositoryTest` (it is sent; a
 lost stop cancels no timer).

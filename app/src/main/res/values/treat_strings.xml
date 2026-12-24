@@ -25,6 +25,8 @@
     <string name="treat_detail_pause">⏳ %1$d min left, then it pauses</string>
     <string name="treat_detail_stop">⏳ %1$d min left, then it stops</string>
 
+    <string name="treat_detail_checking">🔎 Checking whether it is playing</string>
+
     <string name="treat_channel_name">Treat button</string>
     <string name="treat_notice_text">⏳ The timer runs on the home server, so it carries on if the phone is locked</string>
 

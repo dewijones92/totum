@@ -96,6 +96,7 @@ class TreatPorts(
     val stopNow: suspend (targetId: String) -> HomeAnswer<TargetState>,
     val subject: (title: String, tv: String) -> String,
     val detail: (minutesLeft: Int, end: TreatEnd) -> String,
+    val checking: () -> String,
     val notice: TreatNotice = TreatNotice.NONE,
 )
 
@@ -150,25 +151,54 @@ class Treat(
             TAG,
             "dewidebug treat \"$title\" on $tv still has ${left / MS_PER_S}s to run; watching the Pi's timer again",
         )
-        job = scope.launch { watchAgain(id, running) }
+        job = scope.launch { follow(id, running) }
     }
 
-    private suspend fun watchAgain(id: String, running: TreatRunning) {
+    private suspend fun follow(id: String, record: TreatRunning) {
         val mine = currentCoroutineContext()[Job]
-        val tv = running.targetLabel ?: id
-        val title = running.title.orEmpty()
-        state.value = TreatStatus.On(title, tv, running.endsAtMs, running.end, fellBack = false)
+        val tv = record.targetLabel ?: id
+        val title = record.title.orEmpty()
+        var ended: Settled.Over? = null
         var finished = false
         try {
             operations.tracking(KEY, OperationKind.TREAT, ports.subject(title, tv)) { progress ->
-                watching(id, title, tv, running.endsAtMs, running.end, clock(), restored = true) {
-                    progress?.detail(it)
+                val settled = if (record.timerSet) {
+                    Settled.On(record)
+                } else {
+                    progress?.detail(ports.checking())
+                    looking(id, record)
+                }
+                when (settled) {
+                    is Settled.On -> watchingFound(id, title, tv, settled.running, progress)
+                    is Settled.Over -> {
+                        currentCoroutineContext().ensureActive()
+                        ended = settled
+                        if (settled.stopped) {
+                            OperationEnd.Cancelled(playing = false)
+                        } else {
+                            OperationEnd.Failed(settled.why)
+                        }
+                    }
+                    Settled.Replaced -> OperationEnd.Replaced
                 }.also { finished = true }
             }
         } finally {
             if (!finished) cancelled(mine, title, tv)
         }
-        if (finished) over(title, tv)
+        ended?.let { settledAsOver(record, it.why) } ?: over(title, tv)
+    }
+
+    private suspend fun watchingFound(
+        id: String,
+        title: String,
+        tv: String,
+        running: TreatRunning,
+        progress: Operations.Progress?,
+    ): OperationEnd {
+        state.value = TreatStatus.On(title, tv, running.endsAtMs, running.end, fellBack = false)
+        return watching(id, title, tv, running.endsAtMs, running.end, clock(), restored = true) {
+            progress?.detail(it)
+        }
     }
 
     fun choose(next: TreatChoice, why: String) {
@@ -217,8 +247,12 @@ class Treat(
                 "fade=${now.fade} (${if (override != null) "this time only, defaults kept" else "saved defaults"})",
         )
         state.value = TreatStatus.Starting(pin.title, label)
-        job?.cancel()
-        job = scope.launch { run(Attempt(pin, targetId, label, now), why) }
+        val before = job
+        before?.cancel()
+        job = scope.launch {
+            before?.join()
+            run(Attempt(pin, targetId, label, now), why)
+        }
     }
 
     fun stop(why: String) {
@@ -444,39 +478,56 @@ class Treat(
 
     private sealed interface Settled {
         data class On(val running: TreatRunning) : Settled
-        data class Over(val why: String) : Settled
-        data object Unknown : Settled
+        data class Over(val why: String, val stopped: Boolean = false) : Settled
+        data object Replaced : Settled
     }
 
     private fun checkLater(record: TreatRunning) {
         val id = record.targetId ?: return
+        if (clock() >= record.endsAtMs + GIVE_UP_AFTER_MS) {
+            return settledAsOver(record, "its time was over more than an hour ago")
+        }
         store.writeRunning(record)
-        job = scope.launch { chase(id, record) }
+        job = scope.launch { follow(id, record) }
     }
 
-    private suspend fun chase(id: String, record: TreatRunning) {
+    private suspend fun looking(id: String, record: TreatRunning): Settled {
+        val mine = currentCoroutineContext()[Job]
         val giveUpAt = record.endsAtMs + GIVE_UP_AFTER_MS
         Diag.log(
             TAG,
             "dewidebug treat \"${record.title}\" on $id may be playing with no end known here; looking every " +
                 "${LOOK_AGAIN_MS / MS_PER_S}s until $giveUpAt [stopAsked=${record.stopAsked}]",
         )
-        while (clock() < giveUpAt) {
-            when (val found = settle(id, record)) {
-                Settled.Unknown -> delay(LOOK_AGAIN_MS)
-                is Settled.Over -> return settledAsOver(record, found.why)
-                is Settled.On -> {
-                    store.writeRunning(found.running)
-                    ports.notice.on(record.title.orEmpty(), record.targetLabel ?: id, found.running.endsAtMs)
-                    return watchAgain(id, found.running)
-                }
+        try {
+            while (clock() < giveUpAt) {
+                val settled = settle(id, record)
+                if (settled != null) return settled
+                delay(LOOK_AGAIN_MS)
             }
+        } catch (cancelled: CancellationException) {
+            if (job != null && job !== mine) {
+                Diag.log(TAG, "dewidebug treat on $id is no longer looked for: another start took over")
+                return Settled.Replaced
+            }
+            val asked = record.copy(stopAsked = true)
+            if (job === mine) store.writeRunning(asked)
+            stopOnce(id, asked)
+            throw cancelled
         }
-        settledAsOver(record, "the home server never answered")
+        return Settled.Over("the home server never answered")
     }
 
-    private suspend fun settledAsOver(record: TreatRunning, why: String) {
-        currentCoroutineContext().ensureActive()
+    private suspend fun stopOnce(id: String, asked: TreatRunning) = withContext(NonCancellable) {
+        val settled = settle(id, asked)
+        Diag.log(
+            TAG,
+            "dewidebug treat on $id: the person called the looking off; tried once to stop it -> " +
+                "${settled ?: "no clear answer"}; not looking again",
+        )
+    }
+
+    private fun settledAsOver(record: TreatRunning, why: String) {
         Diag.log(TAG, "dewidebug treat \"${record.title}\" on ${record.targetId} is no longer looked for: $why")
         store.writeRunning(TreatRunning())
         val failure = (state.value as? TreatStatus.Failed)?.failure
@@ -485,9 +536,9 @@ class Treat(
         }
     }
 
-    private suspend fun settle(id: String, record: TreatRunning): Settled {
+    private suspend fun settle(id: String, record: TreatRunning): Settled? {
         val look = ports.look(id)
-        if (!look.answered) return Settled.Unknown
+        if (!look.answered) return null
         val now = look.state?.takeIf { TreatRules.holds(it, record.itemIds) }
             ?: return Settled.Over("it did not start")
         if (record.stopAsked) return stoppedOrUnknown(id, "a stop asked for earlier did not reach it")
@@ -499,11 +550,14 @@ class Treat(
             val armed = ports.arm(id, ask.copy(seconds = (leftMs / MS_PER_S).toInt()))
             if (armed is HomeAnswer.No) return stoppedOrUnknown(id, "its timer could not be set: ${armed.reason}")
         }
-        return Settled.On(record.copy(endsAtMs = clock() + leftMs, timerSet = true))
+        val running = record.copy(endsAtMs = clock() + leftMs, timerSet = true)
+        store.writeRunning(running)
+        ports.notice.on(running.title.orEmpty(), running.targetLabel ?: id, running.endsAtMs)
+        return Settled.On(running)
     }
 
-    private suspend fun stoppedOrUnknown(id: String, why: String): Settled =
-        if (stopQuietly(id, why)) Settled.Over("it was stopped, $why") else Settled.Unknown
+    private suspend fun stoppedOrUnknown(id: String, why: String): Settled? =
+        if (stopQuietly(id, why)) Settled.Over("it was stopped, $why", stopped = true) else null
 
     @Suppress("LongParameterList")
     private suspend fun watching(

@@ -38,6 +38,7 @@ internal fun treatFor(c: AppContainer, context: Context): Treat = Treat(
         stopNow = c.targets::endPlayback,
         subject = { title, tv -> context.getString(R.string.treat_subject, title, tv) },
         detail = { minutes, end -> context.getString(treatDetailRes(end), minutes) },
+        checking = { context.getString(R.string.treat_detail_checking) },
         notice = TreatNotifier(context),
     ),
     operations = c.operations,
