@@ -286,7 +286,7 @@ with the file, and no copy is written.
 
 The cast strip now says what is happening: ⏳ Getting it ready for <TV>… (session made), 📦 Repackaging it for <TV>:
 N% (the ffmpeg fallback, from ffmpeg's `-progress` file), ⏳ <TV> is starting it… (manifest served), and nothing once
-the TV fetches its first segment (`CastStage`, through `CastStatus` session extras; logged `stage …`).
+the TV fetches its first segment (`CastStage`, through `CastStatus`, told only to the app's own screens, ADR 276; logged `stage …`).
 
 Judder: on the stand-in the stream's frames step 42/41 ms (millisecond MKV timestamps, under 1 ms off 41.7 ms, the
 same before and after), so the stream is even; the stand-in itself dropped frames even for a light 720p AVC control on
@@ -499,6 +499,13 @@ segment <n>, <ms>ms into the track, after segment <m> [kept=… producingFrom=�
 
 Not seen on the Pi or the LG after the change; before-numbers on the Pi are in the ADR. Tests: `ProcessedAudioKeepTest` (`:core:cast`),
 `SegmentCacheTest` and `CastSeekFromCacheTest` (`:cli`, a real ffmpeg on a generated tone).
+
+## Only the last device chosen takes over (2026-12-24, [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) amended)
+
+A DLNA or AirPlay device that answers after another was chosen, or after a disconnect, changes nothing and is let go. In a
+report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
+`ConnectAttemptsTest`, `NearbyDeviceControllerTest`. Not covered: a Chromecast chosen from the system's Cast button, and "This
+phone" or a home device chosen under **Play on…**, while the first is still connecting. Not tried on a real slow TV.
 
 ## SponsorBlock on the TV and the speakers (2026-12-24)
 

@@ -2,7 +2,7 @@
 title: Phone files and photos go to the Pi's targets over the home Wi-Fi, fetched from a keyed address on the phone
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 215. Phone files and photos go to the Pi's targets over the home Wi-Fi, fetched from a keyed address on the phone
@@ -46,7 +46,8 @@ Chromecast player refuses an address carrying a key. The same file shared twice 
 
 - **Expiry:** a link lives 6 hours after its last use (the ADR 182 link precedent); every request renews it.
 - **Limits:** 512 media links (least recently used evicted), 16 picture links as before; only file types a TV or speaker can
-  play are served, anything else is a 404.
+  play are served, anything else is a 404. (The folders they are shared from, and the
+  types: [ADR 276](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md).)
 - **Alive while used:** the phone holds its wake and Wi-Fi locks while a target fetches a shared file, and releases them after
   10 minutes with no request (and not while a cast session is open); the next request takes them again.
 - **Bug fixed on the way:** `sharePicture` advertised the constant default port, not the port the server bound when the default
