@@ -70,6 +70,17 @@ class WayOutTest {
     }
 
     @Test
+    fun `a torrent that plays without sound is offered on a Pi device, and one playing another track is not`() {
+        val torrent = item("torrent:abc")
+        val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
+        val options = listOf(phone, lounge)
+
+        assertEquals(WayOut.PlayOn(lounge), way(silent, torrent, options))
+        assertNull(way(silent.copy(instead = "AAC"), torrent, options))
+        assertNull(way(silent, item("plain"), options, reach = 1080, downloaded = true))
+    }
+
+    @Test
     fun `a file the Pi holds is offered even when its id is not a torrent's`() {
         val way = way(stopped, item("home-file"), listOf(phone, lounge), heldAtHome = true)
 

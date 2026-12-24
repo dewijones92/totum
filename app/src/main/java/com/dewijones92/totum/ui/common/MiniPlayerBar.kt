@@ -84,6 +84,7 @@ fun MiniPlayerBar(
                 DestinationBadge(destination, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
             } else {
                 CastStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                NoSoundStrip(state, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
             }
             PictureOfferStrip(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
         },

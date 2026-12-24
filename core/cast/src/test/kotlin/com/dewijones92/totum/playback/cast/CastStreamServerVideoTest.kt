@@ -126,6 +126,40 @@ class CastStreamServerVideoTest {
     }
 
     @Test
+    fun `a video in a container that cannot be sent is refused by the container's name, as a file and at an address`() {
+        val containers = mapOf(
+            "picture.ts" to "MPEG-TS",
+            "picture.m2ts" to "M2TS",
+            "picture.flv" to "FLV",
+            "picture.mpg" to "MPEG-PS",
+            "picture.wmv" to "WMV",
+            "picture.avi" to "AVI",
+        )
+        val origin = RangeOrigin(containers.keys.associateWith { resource(it) }).also { origins += it }
+
+        containers.forEach { (name, container) ->
+            val (_, here) = manifestOf(CastItem("file $name", File(dir, name).path, durationMs = 1_000))
+            val (_, there) = manifestOf(CastItem("address $name", origin.url(name), durationMs = 1_000))
+
+            listOf("file $name" to here, "address $name" to there).forEach { (id, manifest) ->
+                assertFalse(manifest, manifest.contains("contentType=\"video\""))
+                assertTrue(manifest, manifest.contains("contentType=\"audio\""))
+                assertTrue("$id: ${tv.refused[id]}", tv.refused[id].orEmpty().contains(" $container "))
+            }
+        }
+    }
+
+    @Test
+    fun `a sound file is sound only and nothing is refused, even in a container that often holds a video`() {
+        listOf("radio.ts", "song.wma", "song.mp3").forEach { name ->
+            val (_, manifest) = manifestOf(CastItem(name, resource(name).path, durationMs = 1_000))
+
+            assertTrue(manifest, manifest.contains("contentType=\"audio\""))
+            assertTrue("$name: ${tv.refused}", tv.refused.isEmpty())
+        }
+    }
+
+    @Test
     fun `a SubRip sidecar at an address is offered to the TV and served as WebVTT`() {
         val srt = File(dir, "film.en.srt").apply { writeText("1\n00:00:01,000 --> 00:00:02,500\nHello\n") }
         val origin = RangeOrigin(mapOf("film.en.srt" to srt)).also { origins += it }

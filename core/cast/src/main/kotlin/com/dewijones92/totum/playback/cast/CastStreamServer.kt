@@ -392,10 +392,14 @@ public class CastStreamServer(
             videoReader = RangeReader { span -> LocalRanges.bytes(source, span) }
             try {
                 use(VideoProbe.of(videoReader, item.mediaId), file = source)
+                val answer = if (remuxed == null && layout == null) {
+                    "the downloaded file gives the TV no picture"
+                } else {
+                    "the downloaded file is cut for the TV as it asks, no repackaging first"
+                }
                 Diag.log(
                     "cast",
-                    "${item.mediaId}: the downloaded file is cut for the TV as it asks, no repackaging first " +
-                        "(read in ${System.currentTimeMillis() - started}ms)",
+                    "${item.mediaId}: $answer (read in ${System.currentTimeMillis() - started}ms)",
                 )
             } catch (e: UnreadableLayout) {
                 Diag.warn(
@@ -431,6 +435,10 @@ public class CastStreamServer(
                     layout = found.layout
                         .takeIf { shows(it.codecs, it.height, it.container, forFile = true) }
                         ?.also { videoFile = file }
+                is FoundVideo.Unsendable -> refuse(
+                    "in the ${found.container} container, which Totum can't send",
+                    "its bytes say ${found.container} with a video track; only a WebM, MP4 or MKV can be cut",
+                )
                 is FoundVideo.NoPicture -> noteNoPicture(found.why)
             }
         }
