@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
 
 class PublicRouteReleasesPhoneServingTest {
 
@@ -22,7 +23,9 @@ class PublicRouteReleasesPhoneServingTest {
         tools = null,
         port = port,
     )
-    private val lines = mutableListOf<String>()
+
+    // The server's own threads log here while a test reads it.
+    private val lines = CopyOnWriteArrayList<String>()
     private val before = Diag.sink
 
     init {
