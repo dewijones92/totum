@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_rearrange">↕️ Rearrange pins</string>
+    <string name="pin_rearrange_short">↕️ Rearrange</string>
+    <string name="pin_rearrange_hint">👆 Hold a handle and drag. The top one comes first in the Pinned row.</string>
+    <string name="pin_move_up">Move up</string>
+    <string name="pin_move_down">Move down</string>
+    <plurals name="pin_unplayed">
+        <item quantity="one">🆕 1 unplayed</item>
+        <item quantity="other">🆕 %1$d unplayed</item>
+    </plurals>
+    <string name="pin_all_played">✅ All played</string>
+    <plurals name="pin_songs_here">
+        <item quantity="one">📱 1 song on this phone</item>
+        <item quantity="other">📱 %1$d songs on this phone</item>
+    </plurals>
+</resources>

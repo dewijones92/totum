@@ -20,6 +20,7 @@ public object FirstUses {
         SEGMENT_SKIPPED_ON_A_DEVICE("the Pi skipped a SponsorBlock segment on a TV or speaker"),
         RADIO_VARIETY("a radio picked with the variety dial above Familiar"),
         RADIO_RETUNED("a playing radio re-tuned from the queue"),
+        UPLOAD_RESUMED("a report or state that went on from where an earlier try stopped"),
         SWIPES_SWITCHED("the brightness and volume swipes switched off or on in the fullscreen player"),
     }
 

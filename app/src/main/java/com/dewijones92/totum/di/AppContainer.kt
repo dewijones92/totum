@@ -1947,7 +1947,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics() + processExits.diagnostics() + gestureLock.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics() +
+                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics()
                 },
             ),
         )
@@ -1974,6 +1975,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             dump = { stateDumps.gzipped() },
             hasNetwork = networkStatus::isOnline,
             stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
+            partSentFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.PART_SENT_NAME),
+            weakLink = { networkHealth.now().weak },
             scheduler = WorkManagerReportRetry(context),
             announceDelivery = { count -> announceDeliveredReports(context, count) },
         )
@@ -1988,8 +1991,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             now = System::currentTimeMillis,
             drain = { diagnosticsUploader.drainNow(DrainTrigger.NETWORK_BACK) },
         )
-        networkStatus.onlineChanges()
-            .onEach { online -> kotlinx.coroutines.withContext(Dispatchers.IO) { nudge.onOnline(online) } }
+        networkHealth.changes().map { it.quality }.distinctUntilChanged()
+            .onEach { quality -> kotlinx.coroutines.withContext(Dispatchers.IO) { nudge.onLink(quality) } }
             .launchIn(applicationScope)
     }
 
@@ -2013,6 +2016,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations = operations,
             subject = context.getString(R.string.send_report_working),
             announce = { fate -> announceReport(context, fate) },
+            howFar = homeReports.waiting.map { waiting ->
+                waiting.percentSent?.takeIf { waiting.reports > 0 }
+                    ?.let { context.getString(R.string.report_sending_percent, it) }
+            }.distinctUntilChanged(),
+            stillWaiting = homeReports::stillWaiting,
         )
     }
 
@@ -2995,7 +3003,8 @@ private fun sendDiagnostics(
     screenshots: List<EncodedScreenshot>,
     onDone: (ReportFate) -> Unit,
 ) {
-    if (reporter.reportDiagnostics(note, screenshots) == null) {
+    val report = reporter.reportDiagnostics(note, screenshots)
+    if (report == null) {
         Diag.warn("diagnostics", "dewidebug the report could not be written, so there is nothing to send")
         return onDone(ReportFate.NotWritten)
     }
@@ -3003,7 +3012,7 @@ private fun sendDiagnostics(
     // suppression does not apply — an emulator is where this app gets debugged, and a button
     // that silently did nothing while the UI said so would be worse than the noise it avoided.
     // A test run is still suppressed either way; the flood came through this exact path.
-    uploader.sendDiagnosticsNow { outcome -> onDone(outcome.fate(byItself = uploader.retriesByItself())) }
+    uploader.sendDiagnosticsNow(report) { outcome -> onDone(outcome.fate(byItself = uploader.retriesByItself())) }
 }
 
 private const val TEST_HOLDS_PREFS = "totum_test_holds"

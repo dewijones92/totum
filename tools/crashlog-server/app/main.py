@@ -19,25 +19,29 @@ import ipaddress
 import html
 import re
 import json
+import hashlib
 import os
 import sqlite3
+import time
 import uuid
 import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 import attachments
+import parts
 import states
 
 DATA_DIR = Path(os.environ.get("CRASHLOG_DATA", "/data"))
 REPORTS_DIR = DATA_DIR / "reports"
 STATES_DIR = DATA_DIR / "states"
+PARTS_DIR = DATA_DIR / "parts"
 DB_PATH = DATA_DIR / "index.db"
 
 # Generous: a verbose report with a few hundred events is still tens of KB, and the
@@ -58,6 +62,13 @@ POST_KEY = re.compile(r"[A-Za-z0-9._-]{1,128}")
 POST_KEY_KEEP_DAYS = 30
 IN_FLIGHT_SECONDS = 60
 STATE_BUDGET_BYTES = states.BUDGET_BYTES
+
+# An upload in parts (ADR 263) comes to the same addresses as a whole one, because nginx has an entry per exact path.
+# Only a reply that carries PART_REPLY_HEADER tells the phone that this server understood it as a part.
+PART_HEADER = "x-totum-part"
+PART_SHA_HEADER = "x-totum-part-sha256"
+PART_REPLY_HEADER = "X-Totum-Part-Reply"
+PART_FINAL = "final"
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
@@ -459,8 +470,15 @@ async def ingest(request: Request) -> JSONResponse:
 
 @app.post("/ingest/gz")
 async def ingest_gz(request: Request) -> JSONResponse:
-    """The same as /ingest for a gzipped body, which is a tenth of the size on a weak link."""
-    packed = await request.body()
+    """The same as /ingest for a gzipped body, which is a tenth of the size on a weak link. Takes one in parts too."""
+    key = _post_key(request)
+    part = _part_of(request, MAX_BODY_BYTES)
+    if part is None:
+        return _store_packed(await request.body(), key)
+    return await _take_part(request, "report", part, key, lambda packed: _store_packed(packed, key))
+
+
+def _store_packed(packed: bytes, key: str | None) -> JSONResponse:
     unpacker = zlib.decompressobj(wbits=31)
     try:
         body = unpacker.decompress(packed, MAX_BODY_BYTES)
@@ -477,7 +495,133 @@ async def ingest_gz(request: Request) -> JSONResponse:
         f"{', cut at the limit: stored as partial' if partial else ''}",
         flush=True,
     )
-    return _store_report(body, _post_key(request), partial=partial)
+    return _store_report(body, key, partial=partial)
+
+
+def _part_of(request: Request, max_total: int) -> parts.Part | None:
+    place = request.headers.get(PART_HEADER)
+    if place is None:
+        return None
+    part = parts.read(place, request.headers.get(PART_SHA_HEADER), max_total)
+    if part is None:
+        print(f"dewidebug ingest: {place[:40]!r} is not a part this server takes; treating it as a whole post", flush=True)
+    return part
+
+
+async def _take_part(
+    request: Request,
+    kind: str,
+    part: parts.Part,
+    target: str | None,
+    store: Callable[[bytes], JSONResponse],
+    unwanted: Callable[[], JSONResponse | None] = lambda: None,
+) -> JSONResponse:
+    """One slice of an upload. An empty slice asks how much is held. The last one is answered as a whole post is."""
+    slice_ = await _read_at_most(request, parts.MAX_PART_BYTES)
+    settled = _finished_part(kind, part, target) or unwanted()
+    if settled is not None:
+        return _final(settled)
+    if slice_ is None:
+        print(f"dewidebug ingest: a part of {kind} {part.sha[:12]} is over {parts.MAX_PART_BYTES} bytes", flush=True)
+        return _so_far(parts.held(PARTS_DIR, kind, part), part, status=413)
+    _prune_parts("a part arrived")
+    for name, size in parts.make_room(PARTS_DIR, kind, part, len(slice_)):
+        print(f"dewidebug ingest: forgot unfinished upload {name} ({size} bytes) to make room for another", flush=True)
+    before = parts.held(PARTS_DIR, kind, part)
+    have, fits = parts.append(PARTS_DIR, kind, part, slice_)
+    body = _same_dump(part) if kind == "state" else None
+    if body is None and have < part.total:
+        if before == 0 and have > 0:
+            print(f"dewidebug ingest: {kind} {part.sha[:12]} of {part.total} bytes has begun to arrive in parts", flush=True)
+        if not fits:
+            print(
+                f"dewidebug ingest: {kind} {part.sha[:12]}: a part at {part.offset} does not follow the {have} bytes held",
+                flush=True,
+            )
+        return _so_far(have, part, status=200 if fits else 409)
+    if body is None:
+        body = parts.whole(PARTS_DIR, kind, part)
+    if body is None:
+        print(f"dewidebug ingest: {kind} {part.sha[:12]} is whole but its hash is wrong; it starts again", flush=True)
+        return _so_far(0, part, status=409)
+    print(f"dewidebug ingest: {kind} {part.sha[:12]} is whole, {part.total} bytes that came in parts", flush=True)
+    reply = store(body)
+    if reply.status_code >= 500:
+        reply.headers[PART_REPLY_HEADER] = f"have={part.total}"
+        return reply
+    _remember_part(kind, part, target, reply)
+    parts.drop(PARTS_DIR, kind, part)
+    return _final(reply)
+
+
+async def _read_at_most(request: Request, limit: int) -> bytes | None:
+    held = bytearray()
+    async for chunk in request.stream():
+        held += chunk
+        if len(held) > limit:
+            return None
+    return bytes(held)
+
+
+def _so_far(have: int, part: parts.Part, status: int) -> JSONResponse:
+    return JSONResponse(
+        {"have": have, "total": part.total}, status_code=status, headers={PART_REPLY_HEADER: f"have={have}"}
+    )
+
+
+def _final(reply: JSONResponse) -> JSONResponse:
+    reply.headers[PART_REPLY_HEADER] = PART_FINAL
+    return reply
+
+
+def _part_key(kind: str, part: parts.Part, target: str | None) -> str:
+    return f"{kind}:{part.sha}:{target or ''}"
+
+
+def _remember_part(kind: str, part: parts.Part, target: str | None, reply: JSONResponse) -> None:
+    """The last reply of an upload can be lost too; asking again must get it, not start the upload again."""
+    kept = json.dumps({"status": reply.status_code, "body": json.loads(bytes(reply.body))})
+    with closing(_connect()) as connection:
+        connection.execute(
+            "INSERT OR REPLACE INTO post_keys (scope, key, result, created_at) VALUES ('parts',?,?,?)",
+            (_part_key(kind, part, target), kept, datetime.now(timezone.utc).isoformat()),
+        )
+        connection.commit()
+
+
+def _finished_part(kind: str, part: parts.Part, target: str | None) -> JSONResponse | None:
+    with closing(_connect()) as connection:
+        row = connection.execute(
+            "SELECT result FROM post_keys WHERE scope = 'parts' AND key = ?", (_part_key(kind, part, target),)
+        ).fetchone()
+    if row is None:
+        return None
+    print(f"dewidebug ingest: {kind} {part.sha[:12]} was already finished; giving the same answer again", flush=True)
+    kept = json.loads(row["result"])
+    return JSONResponse(kept["body"], status_code=kept["status"])
+
+
+def _same_dump(part: parts.Part) -> bytes | None:
+    """Reports sent together share one dump: when another report's held copy is the same bytes, nothing need be sent."""
+    with closing(_connect()) as connection:
+        rows = connection.execute(
+            "SELECT key FROM post_keys WHERE scope = 'parts' AND key LIKE ?", (f"state:{part.sha}:%",)
+        ).fetchall()
+    for row in rows:
+        report_id = row["key"].rsplit(":", 1)[1]
+        path = states.linked_path(STATES_DIR, report_id)
+        if path is None or path.stat().st_size != part.total:
+            continue
+        body = path.read_bytes()
+        if hashlib.sha256(body).hexdigest() == part.sha:
+            print(f"dewidebug state: {part.sha[:12]} is the dump already held for {report_id}; it is used again", flush=True)
+            return body
+    return None
+
+
+def _prune_parts(why: str) -> None:
+    for name, size in parts.prune(PARTS_DIR, time.time()):
+        print(f"dewidebug ingest: forgot unfinished upload {name} ({size} bytes), nothing came for too long [{why}]", flush=True)
 
 
 def _store_report(body: bytes, key: str | None, partial: bool = False) -> JSONResponse:
@@ -552,6 +696,7 @@ def _write_report(body: bytes, report_id: str, now: datetime, partial: bool) -> 
         )
         connection.commit()
     _prune()
+    _prune_parts("a report arrived")
     _sweep_states("a report arrived")
     # The app must never block or retry on our response body; a bare id is plenty.
     return JSONResponse({"id": report_id}, status_code=202)
@@ -560,12 +705,38 @@ def _write_report(body: bytes, report_id: str, now: datetime, partial: bool) -> 
 @app.post("/ingest/state")
 async def ingest_state(request: Request, report: str | None = Query(default=None)) -> JSONResponse:
     """Accept a whole-app state dump: linked to its report when it carries a report id, else the newest few are kept."""
-    body = await request.body()
     report_id = (request.headers.get(STATE_REPORT_HEADER) or report or "").strip() or None
-    if report_id is not None:
-        age = (request.headers.get(STATE_AGE_HEADER) or "").strip()[:STATE_AGE_MAX_CHARS] or None
-        return _ingest_linked_state(report_id, body, age)
+    age = (request.headers.get(STATE_AGE_HEADER) or "").strip()[:STATE_AGE_MAX_CHARS] or None
     key = _post_key(request)
+
+    def store(body: bytes) -> JSONResponse:
+        if report_id is not None:
+            return _ingest_linked_state(report_id, body, age)
+        return _ingest_unlinked_state(body, key)
+
+    part = _part_of(request, states.MAX_BYTES)
+    if part is None:
+        return store(await request.body())
+    return await _take_part(
+        request, "state", part, report_id or key, store, unwanted=lambda: _state_not_needed(report_id, part.total)
+    )
+
+
+def _state_not_needed(report_id: str | None, size: int) -> JSONResponse | None:
+    """Said before the bytes are sent rather than after, which on a weak link is most of the point."""
+    if report_id is None:
+        return None
+    unwanted = _linked_state_unwanted(report_id, size)
+    if unwanted is not None:
+        return unwanted
+    path = states.linked_path(STATES_DIR, report_id)
+    if path is None:
+        return None
+    print(f"dewidebug state: {report_id} already has its dump; no more of this {size} byte upload is needed", flush=True)
+    return JSONResponse({"state": path.name, "report": report_id, "duplicate": True}, status_code=200)
+
+
+def _ingest_unlinked_state(body: bytes, key: str | None) -> JSONResponse:
     mine = uuid.uuid4().hex
     verdict, earlier = _claim("state", key, mine)
     if verdict == "busy":
@@ -591,25 +762,32 @@ async def ingest_state(request: Request, report: str | None = Query(default=None
     return JSONResponse({"state": saved.name}, status_code=202)
 
 
-def _ingest_linked_state(report_id: str, body: bytes, age: str | None = None) -> JSONResponse:
+def _linked_state_unwanted(report_id: str, size: int) -> JSONResponse | None:
     if not states.valid_report_id(report_id):
-        print(f"dewidebug state: refused {len(body)} bytes: {report_id[:40]!r} is not a report id", flush=True)
+        print(f"dewidebug state: refused {size} bytes: {report_id[:40]!r} is not a report id", flush=True)
         return JSONResponse({"refused": "not a report id"}, status_code=400)
     with closing(_connect()) as connection:
         row = connection.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
         if row is None:
-            print(f"dewidebug state: refused {len(body)} bytes for {report_id}: no such report", flush=True)
+            print(f"dewidebug state: refused {size} bytes for {report_id}: no such report", flush=True)
             return JSONResponse({"refused": "no such report"}, status_code=404)
         findings = _findings(connection, report_id)
         if _considered(row, findings):
             print(
-                f"dewidebug state: discarded {len(body)} bytes for {report_id}: the report is already considered "
+                f"dewidebug state: discarded {size} bytes for {report_id}: the report is already considered "
                 f"({row['state']}, {len(findings)} finding(s)), so its dump is not kept",
                 flush=True,
             )
             return JSONResponse(
                 {"report": report_id, "kept": False, "discarded": "report already considered"}, status_code=202
             )
+    return None
+
+
+def _ingest_linked_state(report_id: str, body: bytes, age: str | None = None) -> JSONResponse:
+    unwanted = _linked_state_unwanted(report_id, len(body))
+    if unwanted is not None:
+        return unwanted
     try:
         saved, created = states.save_linked(STATES_DIR, report_id, body)
     except states.Refused as refusal:
@@ -1157,4 +1335,5 @@ def latest() -> PlainTextResponse:
 
 
 _backfill_report_facts()
+_prune_parts("start-up")
 _sweep_states("start-up")

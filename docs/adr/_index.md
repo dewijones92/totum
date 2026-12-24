@@ -271,3 +271,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 259 | [One decider skips SponsorBlock segments, with two callers, the phone's player and the Pi's deck](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md) | Accepted |
 | 261 | [A 5-second hold on a button in the fullscreen controls switches the brightness and volume swipes off and on](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) | Accepted |
 | 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
+| 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
+| 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |

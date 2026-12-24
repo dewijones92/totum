@@ -12,6 +12,10 @@ interface HomeReports {
 
     val waiting: StateFlow<WaitingReports>
 
+    /** How a report just handed over stands, for when the wait for an answer is over and there is none yet. */
+    fun stillWaiting(): ReportFate =
+        ReportFate.WillRetry(waiting.value.reports.coerceAtLeast(1), retriesByItself(), waiting.value.why)
+
     fun refreshWaiting()
 
     fun retriesByItself(): Boolean
@@ -23,7 +27,7 @@ internal class UploaderHomeReports(
     private val uploader: DiagnosticsUploader,
     private val dumps: StateDumpSource,
 ) : HomeReports {
-    override fun sendPending(onDone: (UploadOutcome) -> Unit) = uploader.sendDiagnosticsNow(onDone)
+    override fun sendPending(onDone: (UploadOutcome) -> Unit) = uploader.sendDiagnosticsNow(onDone = onDone)
 
     override fun sendState(onDone: (StateSend) -> Unit) = uploader.sendStateNow(onDone)
 
