@@ -60,7 +60,7 @@ public sealed interface SongOrigin {
         public fun of(musicVideoType: String?): SongOrigin = when (musicVideoType) {
             null -> Unlabelled
             "${PREFIX}ATV" -> Track
-            "${PREFIX}OMV" -> OfficialVideo
+            "${PREFIX}OMV", "${PREFIX}OFFICIAL_SOURCE_MUSIC" -> OfficialVideo
             else -> Other(musicVideoType.removePrefix(PREFIX))
         }
     }

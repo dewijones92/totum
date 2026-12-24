@@ -36,9 +36,34 @@ class SongVersionsTest {
             "You And I - Live at the Village",
             "You And I Official Lyric Video",
         )
+        assertSameSong(
+            "Mi Chico",
+            "DJ Goja",
+            "Mi Chico - Radio Edit",
+            "Mi Chico - Josh Fawaz Remix",
+            "Mi Chico - 10th Anniversary Remaster",
+            "DJ Goja - Mi Chico - Extended Version",
+        )
         assertEquals(songKey("Dai Dai", "Shakira"), songKey("Dai Dai", "Shakira & Burna Boy"))
         assertEquals(songKey("Don't Stop", "Band"), songKey("Don\u2019t Stop", "Band"))
         assertEquals(songKey("Gymnop\u00e9die No. 1", "Erik Satie"), songKey("Gymnopedie No.1", "Erik Satie"))
+    }
+
+    @Test
+    fun `a song named after its artist is one song with its remaster`() {
+        assertSameSong("Bad Company", "Bad Company", "Bad Company - 2015 Remaster", "Bad Company - Bad Company")
+        assertSameSong("Black Sabbath", "Black Sabbath", "Black Sabbath - Remastered 2009")
+    }
+
+    @Test
+    fun `a song's name after a dash stays, even when a version follows it`() {
+        assertAllDifferent(
+            "Someone",
+            "Interstellar - Main Theme Piano Version",
+            "Interstellar - Day One Extended",
+            "Interstellar",
+        )
+        assertAllDifferent("Sing King", "Adele - Hello Karaoke", "Adele - Someone Like You Karaoke")
     }
 
     @Test

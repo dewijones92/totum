@@ -171,10 +171,13 @@ class MusicPageParserTest {
         val batches = listOf("radio.json", "radio-continuation.json").map { MusicPageParser.radio(fixture(it)) }
 
         assertEquals(List(8) { SongOrigin.Track }, batches.flatMap { it.songs }.map { it.origin })
-        assertEquals(
-            List(4) { SongOrigin.OfficialVideo },
-            originsWith { it.replace("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV") },
-        )
+        listOf("OMV", "OFFICIAL_SOURCE_MUSIC").forEach { label ->
+            assertEquals(
+                label,
+                List(4) { SongOrigin.OfficialVideo },
+                originsWith { it.replace("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_$label") },
+            )
+        }
     }
 
     @Test

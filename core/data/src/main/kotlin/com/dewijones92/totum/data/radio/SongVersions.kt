@@ -41,14 +41,18 @@ private fun namesAVersion(title: String): Boolean = folded(title).let { words(it
 internal fun titleKey(title: String, lead: String?): String {
     val text = folded(title)
     val parts = withoutVersionNotes(text).split(BETWEEN_PARTS).map { it.trim() }.filter { it.isNotEmpty() }
-    val named = if (parts.size > 1 && lead != null && isCredit(parts.first(), lead)) parts.drop(1) else parts
-    val kept = named.filterIndexed { at, part ->
-        at == 0 || !(ENDS_AS_VERSION.containsMatchIn(part) || LIVE.containsMatchIn(part))
-    }
+    val later = parts.drop(1)
+    val credited = lead != null && !later.all(::isVersionNote) && isCredit(parts.first(), lead)
+    val named = if (credited) later else parts
+    val kept = named.filterIndexed { at, part -> at == 0 || !isVersionNote(part) }
     return words(kept.joinToString(" ", transform = ::withoutTrailingVersion))
         .ifEmpty { words(text) }
         .ifEmpty { title.trim().lowercase().replace(SPACES, " ") }
 }
+
+/** Nothing but a version, or a remixer's name before "remix": a part that also holds a song's name is not one. */
+private fun isVersionNote(part: String): Boolean =
+    ONLY_A_VERSION.matches(part) || SOMEONES_REMIX.containsMatchIn(part) || LIVE.containsMatchIn(part)
 
 private fun isCredit(part: String, lead: String): Boolean = leadArtistKey(part) == leadArtistKey(folded(lead))
 
@@ -88,12 +92,18 @@ private const val VERSION_WORDS =
         "sped up|slowed|reverb|nightcore|acoustic|instrumental|karaoke|demo|unplugged|re-?record(?:ed|ing)|extended|" +
         "tutorial|hd|hq|4k"
 
+/** Words that say which version it is, but are no version on their own. */
+private const val BESIDE_A_VERSION =
+    "\\d+(?:st|nd|rd|th)?|anniversary|deluxe|original|single|album|radio|club|dance|music|piano|live|full|new|and|the"
+
 private const val PHRASES =
     "(?:(?:official|music|lyrics?|hd|hq|4k)\\s+)+(?:video|audio|visuali[sz]er)|sped up|" +
         "slowed(?:\\s*(?:\\+|and|n)?\\s*reverb)?|(?:\\d{4}\\s+)?remaster(?:ed)?(?:\\s+\\d{4})?"
 
 private val NOTE_OF_VERSION = Regex("\\b(?:$VERSION_WORDS)\\b|\\slive$|^(?:feat|ft|featuring|with)\\b")
-private val ENDS_AS_VERSION = Regex("\\b(?:$VERSION_WORDS)(?:\\s+\\d{4})?$")
+private val ONLY_A_VERSION =
+    Regex("(?:(?:$VERSION_WORDS|$BESIDE_A_VERSION)[\\s+&/,.]+)*(?:$VERSION_WORDS)(?:\\s+\\d{4})?")
+private val SOMEONES_REMIX = Regex("\\bremix(?:ed)?(?:\\s+\\d{4})?$")
 private val LIVE = Regex("^live$|^live\\s+(?:at|in|from|on|version|sessions?|performance|recording|\\d)")
 private val VERSION_PHRASE = Regex(PHRASES)
 private val TRAILING_VERSION = Regex("\\s+(?:$PHRASES)$")
