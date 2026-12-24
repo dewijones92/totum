@@ -1954,7 +1954,7 @@ Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real
 
 | What | Kind | Where |
 |---|---|---|
-| Short IPv6 addresses go and `Queue::add` stays; a short value in quotes goes, in text, in JSON and in JSON inside a string, and a very long one whole | JVM unit | `:lib:common` `ReportRedactorTest` (4 new); on Android's own regex engine `:app` `RedactionOnThePhoneTest` (2 new, 200 KB values among them) |
+| Short IPv6 addresses go and `Queue::add` stays; a short value in quotes goes, in text, in JSON and in JSON inside a string, and a very long one whole | JVM unit | `:lib:common` `ReportRedactorTest` (4 new); on Android's own regex engine `:app` `RedactionOnThePhoneTest` (3 new: 200 KB values, one of nothing but escapes among them, which Android's engine once passed over in silence, seen red; and an address with very many parts) |
 | A cleaned report keeps every field, a picture's bytes and its ids; cleaning twice changes nothing; what is not JSON is cleaned as text; what the redactor fails on is left out and said, and the rest goes | JVM unit | `:core:data` `ReportCleanerTest` (6) |
 | A report is cleaned on its way out and the log counts it; one the redactor fails on still arrives | JVM unit | `:app` `DiagnosticsUploaderTest` (2 new) |
 | A preference file on no list is left out of a dump and named; every file the source opens is on one | JVM unit | `:core:data` `StateDumpTest` (2 new), `:app` `EveryPreferenceFileIsClassifiedTest` (2) |

@@ -37,16 +37,24 @@ class RedactionOnThePhoneTest {
         }
     }
 
-    /** Whether Android's engine manages this one or gives up on it, the report arrives and the value does not. */
     @Test
-    fun aLongValueOfNothingButEscapesNeverStopsTheReport() {
+    fun aLongValueOfNothingButEscapesIsTakenOutAndTheReportGoes() {
         val value = "Zq\\\\\\\"".repeat(LONG_PIECES)
 
         val cleaned = ReportCleaner(ReportRedactor(keepIdentifiers = true))
             .clean("""{"kind":"crash","trail":"token=\"$value\"","title":"ok"}""").text
 
-        assertTrue(cleaned.take(SHOWN_CHARS), cleaned.startsWith("""{"kind":"crash","trail":""") && "Zq" !in cleaned)
-        assertTrue(cleaned.takeLast(SHOWN_CHARS), cleaned.endsWith(""","title":"ok"}"""))
+        val expected = """{"kind":"crash","trail":"token=\"<redacted>\"","title":"ok"}"""
+        assertTrue(cleaned.take(SHOWN_CHARS), cleaned == expected)
+    }
+
+    @Test
+    fun anAddressWithVeryManyPartsHidesNoOtherAddressFromTheRules() {
+        val text = "a@b" + ".c".repeat(LONG_PIECES * 2) + " and someone@example.org"
+
+        val cleaned = ReportRedactor().redact(text)
+
+        assertTrue(cleaned.takeLast(SHOWN_CHARS), cleaned.endsWith(" and <email>"))
     }
 
     private companion object {

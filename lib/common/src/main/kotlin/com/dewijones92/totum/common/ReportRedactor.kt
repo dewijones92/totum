@@ -23,7 +23,7 @@ public class ReportRedactor(
         var glance = TextGlance(out)
         rules.forEach { rule ->
             if (glance.mayHold(rule.needs)) {
-                val cleaned = rule.regex.replace(out, rule.transform)
+                val cleaned = rule.clean(out)
                 if (cleaned != out) {
                     out = cleaned
                     glance = TextGlance(out)
@@ -33,7 +33,11 @@ public class ReportRedactor(
         return out
     }
 
-    private class Rule(val regex: Regex, val needs: Needs, val transform: (MatchResult) -> String) {
+    /** No rule repeats a group without a limit: on a long text Android's engine then finds nothing and says nothing. */
+    private class Rule(val needs: Needs, val clean: (String) -> String) {
+        constructor(regex: Regex, needs: Needs, transform: (MatchResult) -> String) :
+            this(needs, { text -> regex.replace(text, transform) })
+
         constructor(regex: Regex, needs: Needs, replacement: String) :
             this(regex, needs, { match -> expand(match, replacement) })
     }
@@ -53,6 +57,9 @@ public class ReportRedactor(
         private const val OCTETS = 4
         private const val IPV6_COLONS = 7
         private const val TWO_GROUPS = 2
+
+        /** The most parts a real host's name can have. */
+        private const val MOST_LABELS = 127
         private const val LONG_TOKEN = 32
         private const val HEX_ID = 40
         private const val SCHEME = 1
@@ -61,13 +68,7 @@ public class ReportRedactor(
 
         private const val NAMES_A_SECRET = "token|secret|password|passwd|api[_-]?key|authorization|cookie"
 
-        /**
-         * A value in quotes under such a name, also in JSON and in JSON written inside a string. Taken a run at a time:
-         * Android's engine keeps a note for each step it takes, and a step for each letter fills its memory.
-         */
-        private const val QUOTED_SECRET =
-            """(?i)\b([\w-]*(?:$NAMES_A_SECRET)[\w-]*(?:\\*["'])?\s*[:=]\s*(\\*["']))(?!<redacted>)""" +
-                """(?:[^\\"'\r\n]+|(?!\2)(?:\\.|["']))++"""
+        private val QUOTED = QuotedSecrets(NAMES_A_SECRET, REDACTED)
 
         private const val SHORT_IPV6 =
             """(?i)(?<!\w)(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::""" +
@@ -185,7 +186,7 @@ public class ReportRedactor(
             ),
             Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), Needs(words = listOf("aiza")), REDACTED),
             Rule(Regex("""\bsk-[A-Za-z0-9_-]{20,}"""), Needs(words = listOf("sk-")), REDACTED),
-            Rule(Regex(QUOTED_SECRET), Needs(colonOrEquals = true, words = SECRET_WORDS), "$1$REDACTED"),
+            Rule(Needs(colonOrEquals = true, words = SECRET_WORDS), QUOTED::takenOutOf),
             Rule(
                 Regex(
                     """(?i)\b((?:[\w-]*(?:$NAMES_A_SECRET)[\w-]*)\s*[:=]\s*)""" +
@@ -197,7 +198,11 @@ public class ReportRedactor(
         )
 
         private val CONTACT_RULES: List<Rule> = listOf(
-            Rule(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"""), Needs("@."), EMAIL),
+            Rule(
+                Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+){0,$MOST_LABELS}\.[A-Za-z]{2,}"""),
+                Needs("@."),
+                EMAIL,
+            ),
             Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%\w+)?"""), Needs(":", words = listOf("fe80::")), ADDRESS),
             Rule(
                 Regex("""(?i)\b(?:[0-9a-f]{1,4}:){$IPV6_COLONS}[0-9a-f]{1,4}\b"""),

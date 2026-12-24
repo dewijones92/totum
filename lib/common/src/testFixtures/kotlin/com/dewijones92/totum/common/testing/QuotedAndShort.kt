@@ -21,11 +21,12 @@ public object QuotedAndShort {
         "Queue::add and a::b and std::__1::vector and ::" to "Queue::add and a::b and std::__1::vector and ::",
     )
 
-    /** About 200 KB in quotes: words, one unbroken run, and with an escaped quote every so often. */
+    /** About 200 KB in quotes: words, one unbroken run, an escaped quote every so often, and hardly anything else. */
     public val LONG: Map<String, String> = listOf(
         "ab ".repeat(LONG_CHARS / 3),
         "x".repeat(LONG_CHARS),
         ("x".repeat(98) + "\\\"").repeat(LONG_CHARS / 100),
+        "Zq\\\"".repeat(LONG_CHARS / 4),
     ).associate { """{"token":"$it","title":"ok"}""" to """{"token":"<redacted>","title":"ok"}""" }
 
     private const val LONG_CHARS = 200_000

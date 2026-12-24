@@ -144,8 +144,9 @@ state as a lens (`docs/how-to/batch-process.md`).
   written: the crash handler has no memory to spare, so nothing is cleaned there. The log says how many values changed.
 - **The redactor never holds a report back.** A value it fails on is replaced by "⚠️ left out: it could not be checked", with
   its length and the kind of failure, and the rest goes; text that is not JSON is then replaced by a small report saying the
-  same. No value goes unchecked. The log names the fields. The rule for a value in quotes takes a run of text at a time,
-  because Android's regex engine keeps a note for each step.
+  same. The log names the fields. Android's regex engine does not fail on a text that is too much for it: it says "no
+  match" (seen on the emulator, 24 December). So no rule repeats a group without a limit, and the end of a value in quotes
+  is found by code (`QuotedSecrets`).
 - **What it costs.** A phone's or a TV's network address in a report now reads `<address>`, so a casting report says which
   device by its name only.
 - **Two rules more, everywhere the redactor runs:** an IPv6 address in its short form, and a value in quotes under a
