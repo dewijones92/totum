@@ -104,7 +104,7 @@ class StateDumpMemoryTest {
     }
 
     private class RoomyMemory(android: BuildMemory) : BuildMemory by android {
-        override fun isLow(): Boolean = false
+        override fun phone(): PhoneMemory = PhoneMemory(ROOMY_MB * MB, lineBytes = 0)
     }
 
     private fun settle() = repeat(2) {
@@ -138,6 +138,7 @@ class StateDumpMemoryTest {
         const val SAMPLE_MS = 20L
         const val SETTLE_MS = 500L
         const val SMALL = 0.02
+        const val ROOMY_MB = 4_096L
         const val ADDED_SINCE = ",\"updatedAtEpochMs\":null"
         const val OTHER_LIBRARIES = 3
         const val MOST_MORE_NATIVE_MB = 50L

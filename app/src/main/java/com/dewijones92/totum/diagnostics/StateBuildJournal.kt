@@ -11,7 +11,8 @@ import java.time.Instant
 internal data class StateBuildRecord(
     val begun: BegunBuild? = null,
     val unfinishedFor: List<String> = emptyList(),
-    val last: String? = null,
+    val recent: List<String> = emptyList(),
+    val notBegun: String? = null,
     val lastUnfinished: String? = null,
     val sentWithout: List<String> = emptyList(),
 )
@@ -39,10 +40,20 @@ internal class StateBuildJournal(private val file: File?, private val now: () ->
     }
 
     @Synchronized
-    fun finished(words: String) = save(record.copy(begun = null, last = "✅ ${at(now())}: $words"))
+    fun finished(words: String) = ended("✅ ${at(now())}: $words")
 
     @Synchronized
-    fun stopped(words: String) = save(record.copy(begun = null, last = "⏹️ ${at(now())}: $words"))
+    fun stopped(words: String) = ended("⏹️ ${at(now())}: $words")
+
+    @Synchronized
+    fun notBegun(words: String) = save(record.copy(notBegun = "⏳ ${at(now())}: not begun $words"))
+
+    private fun ended(line: String) =
+        save(record.copy(begun = null, recent = (record.recent + line).takeLast(KEPT)))
+
+    /** What a dump says about the builds before it, oldest first, also those that never got to their end. */
+    @Synchronized
+    fun earlier(): List<String> = record.recent + listOfNotNull(record.notBegun, record.lastUnfinished)
 
     @Synchronized
     fun takeUnfinished(): List<String> = record.unfinishedFor.also {
@@ -55,7 +66,9 @@ internal class StateBuildJournal(private val file: File?, private val now: () ->
 
     @Synchronized
     fun diagnostics(): Map<String, String> = mapOf(
-        "stateDump.last" to (record.last ?: "▫️ none built yet"),
+        "stateDump.last" to (record.recent.lastOrNull() ?: "▫️ none built yet"),
+        "stateDump.earlier" to record.recent.dropLast(1).joinToString(" | ").ifEmpty { "▫️ none" },
+        "stateDump.notBegun" to (record.notBegun ?: "▫️ none"),
         "stateDump.lastUnfinished" to (record.lastUnfinished ?: "▫️ none"),
         "stateDump.sentWithout" to record.sentWithout.joinToString("; ").ifEmpty { "▫️ none" },
     )
@@ -86,9 +99,9 @@ internal class StateBuildJournal(private val file: File?, private val now: () ->
             .onFailure { Diag.warn("diagnostics", "dewidebug the notes on state builds could not be saved", it) }
     }
 
-    private fun at(ms: Long): String = Instant.ofEpochMilli(ms).toString()
-
     private companion object {
         const val KEPT = 5
     }
 }
+
+private fun at(ms: Long): String = Instant.ofEpochMilli(ms).toString()

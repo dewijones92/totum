@@ -19,9 +19,9 @@ import java.io.File
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Builds one state dump at a time, behind everything the person is doing (ADR 266): on a quiet thread, only while
- * Android has memory to spare, and stopped at the next row when nobody wants it or memory runs low. A build that
- * got to its end is always returned.
+ * Builds one state dump at a time, behind everything the person is doing (ADR 266): on a quiet thread, begun only when
+ * the phone has room for a whole one, held at a row while the phone runs low, and stopped when that lasts or when
+ * nobody wants it (ADR 269). A build that got to its end is always returned.
  */
 internal class StateDumpSource(
     private val inputs: suspend (reading: (String) -> Unit) -> AppStateInputs,
@@ -33,23 +33,32 @@ internal class StateDumpSource(
     private val work: CoroutineDispatcher = quietWork,
     private val sampling: CoroutineDispatcher = Dispatchers.Default,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val hold: (Long) -> Unit = Thread::sleep,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val oneAtATime = Mutex()
+    private var stoppedAtMs: Long? = null
 
-    suspend fun gzipped(): ByteArray = oneAtATime.withLock {
-        waitForMemory()
+    suspend fun gzipped(who: BuildFor = BuildFor.A_TAP): ByteArray = oneAtATime.withLock {
+        waitForMemory(who)
         val asker = currentCoroutineContext()
-        withContext(NonCancellable) { measured { meter -> build(asker, meter) } }
+        withContext(NonCancellable) { measured { meter -> build(who, asker, meter) } }
     }
 
-    private suspend fun waitForMemory() {
+    private fun oneStoppedLately(): Boolean = stoppedAtMs?.let { now() - it in 0L until AFTER_A_STOP_MS } == true
+
+    private suspend fun waitForMemory(who: BuildFor) {
         var waitedMs = 0L
-        while (memory.isLow()) {
-            if (waitedMs == 0L) {
-                Diag.log("diagnostics", "dewidebug Android says memory is low; the state build waits for it to pass")
-            }
+        while (true) {
+            val phone = memory.phone()
+            val needed = MemoryRule.toBegin(who, phone, oneStoppedLately())
+            if (phone.availableBytes >= needed) return
+            val numbers = "for $who with ${mb(phone.availableBytes)} MB available of the ${mb(needed)} MB it takes " +
+                "to begin (Android's line is ${mb(phone.lineBytes)} MB, one stopped lately=${oneStoppedLately()})"
+            if (waitedMs == 0L) Diag.log("diagnostics", "dewidebug the state build waits: $numbers")
             if (waitedMs >= MOST_WAIT_MS) {
-                throw MemoryIsLow("Android still said memory is low after $waitedMs ms, so no state build was begun")
+                journal.notBegun(numbers)
+                throw MemoryIsLow("no state build was begun after $waitedMs ms, $numbers")
             }
             pause(LOOK_AGAIN_MS)
             waitedMs += LOOK_AGAIN_MS
@@ -82,7 +91,7 @@ internal class StateDumpSource(
         }
     }
 
-    private suspend fun build(asker: CoroutineContext, meter: BuildMeter): StateDump.Built {
+    private suspend fun build(who: BuildFor, asker: CoroutineContext, meter: BuildMeter): StateDump.Built {
         val watch = object : StateDump.Watch {
             override fun stage(name: String) {
                 meter.stage(name)
@@ -92,13 +101,43 @@ internal class StateDumpSource(
 
             override fun everyRow() {
                 asker.ensureActive()
-                if (meter.memoryLow) throw MemoryIsLow("Android said memory is low during the state build")
+                if (meter.grownBytes > MemoryRule.MOST_OF_OUR_OWN) {
+                    throw BuildGrewTooBig("the state build had taken ${mb(meter.grownBytes)} MB of its own")
+                }
+                if (isTooLow(who, meter)) holdStill(who, asker, meter)
             }
         }
         val given = inputs { part -> watch.stage("reading $part") }
         watch.stage("reading preferences")
         val files = preferences()
-        return StateDump.build(given, files, installId(), watch)
+        return StateDump.build(given, files, installId(), watch) {
+            journal.earlier() + "🔨 this one, while its last lines are written: ${meter.words()}"
+        }
+    }
+
+    private fun isTooLow(who: BuildFor, meter: BuildMeter): Boolean =
+        meter.phone.availableBytes < MemoryRule.floor(who, meter.phone)
+
+    /** Keeps what has been read, because reading it all again would cost the phone more than waiting does. */
+    private fun holdStill(who: BuildFor, asker: CoroutineContext, meter: BuildMeter) {
+        var heldMs = 0L
+        while (isTooLow(who, meter)) {
+            asker.ensureActive()
+            if (heldMs >= MOST_HOLD_MS) {
+                stoppedAtMs = now()
+                throw MemoryIsLow(
+                    "the phone had ${mb(meter.phone.availableBytes)} MB available, still under the " +
+                        "${mb(MemoryRule.floor(who, meter.phone))} MB a build for $who gives way at, after $heldMs ms",
+                )
+            }
+            hold(SAMPLE_MS)
+            heldMs += SAMPLE_MS
+            meter.sample()
+        }
+        Diag.log(
+            "diagnostics",
+            "dewidebug the state build stood still for $heldMs ms at \"${meter.reached()}\" and goes on",
+        )
     }
 
     private fun told(built: StateDump.Built?, meter: BuildMeter) {
@@ -108,6 +147,7 @@ internal class StateDumpSource(
             Diag.log("diagnostics", "dewidebug state dump not built: $words")
             return
         }
+        stoppedAtMs = null
         val words = "built in ${meter.tookMs()}ms: ${built.gzipped.size} bytes gzipped; ${meter.words()}"
         journal.finished(words)
         Diag.log(
@@ -118,9 +158,13 @@ internal class StateDumpSource(
         )
     }
 
+    private fun mb(bytes: Long): Long = bytes / MemoryRule.BYTES_PER_MB
+
     private companion object {
         const val LOOK_AGAIN_MS = 5_000L
         const val MOST_WAIT_MS = 30_000L
+        const val MOST_HOLD_MS = 20_000L
+        const val AFTER_A_STOP_MS = 10L * 60 * 1000
         const val SAMPLE_MS = 100L
     }
 }
