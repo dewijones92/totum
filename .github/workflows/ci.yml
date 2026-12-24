@@ -220,12 +220,12 @@ jobs:
             **/build/outputs/androidTest-results/**
             build/ci-logs/**
 
-      - name: Collect the screenshots the tests took
+      - name: Collect the screenshots and measurements the tests took
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           mkdir -p evidence
-          find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
-          echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
+          find . -path '*/build/outputs/connected_android_test_additional_output/*' \( -name '*.png' -o -name '*.txt' \) -exec cp -t evidence {} +
+          echo "dewidebug $(ls evidence | wc -l) screenshot(s) and measurement(s):" evidence/*
 
       - name: Keep them as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
