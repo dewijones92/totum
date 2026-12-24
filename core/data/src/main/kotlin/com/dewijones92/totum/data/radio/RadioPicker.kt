@@ -31,6 +31,8 @@ public data class RadioPicked(
     public val putBack: Int = 0,
     public val opener: RadioOpener = RadioOpener.YOUTUBES_ORDER,
     public val doubles: Int = 0,
+    public val uploadsLeftOut: Int = 0,
+    public val uploadsPutBack: Int = 0,
 )
 
 public class RadioPicker(
@@ -46,22 +48,24 @@ public class RadioPicker(
         val openingIds = opening.mapTo(HashSet()) { it.videoId }
         val others = candidates.filterNot { it.videoId in openingIds }
         val songs = others.oneVersionEach(taken = ask.songsTaken + opening.songKeys())
-        val (resting, fresh) = songs.partition { ask.heard.rests(it, rest, now) }
+        val (official, uploads) = songs.partition { it.origin.isOfficial }
+        val (resting, fresh) = official.partition { ask.heard.rests(it, rest, now) }
 
         val capped = cap(opening + sampled(fresh, ask.variety.temperature), openingIds, ask)
         val room = (ENOUGH_SONGS - capped.kept.size).coerceAtLeast(0)
-        val waiting = longestUnheardFirst(resting, ask.heard)
+        val waiting = longestUnheardFirst(resting, ask.heard) + longestUnheardFirst(uploads, ask.heard)
         val keptIds = capped.kept.mapTo(HashSet()) { it.videoId }
-        val putBack = if (room == 0) {
+        val back = if (room == 0) {
             emptyList()
         } else {
             cap(capped.kept + waiting, keptIds, ask).kept.filterNot { it.videoId in keptIds }.take(room)
         }
 
+        val (putBack, uploadsBack) = back.partition { it.origin.isOfficial }
         val rested = resting - putBack.toSet()
         val fresher = capped.kept.drop(opening.size)
         val first = opening.ifEmpty { listOfNotNull(freshBySeedArtist(fresher, ask)) }
-        val following = (fresher + putBack).filterNot { it in first }
+        val following = (fresher + back).filterNot { it in first }
         val before = first.lastOrNull()?.let { leadArtistKey(it.artist) } ?: leadArtistKey(ask.afterArtist)
         return RadioPicked(
             kept = first + spreadArtists(following, before),
@@ -69,14 +73,18 @@ public class RadioPicker(
             rested = rested.size,
             restedAfterSkip = rested.count { ask.heard.lastPlay(it)?.skipped == true },
             putBack = putBack.size,
-            opener = when {
-                opening.isNotEmpty() -> RadioOpener.CHOSEN
-                first.isNotEmpty() -> RadioOpener.SEED_ARTIST
-                ask.opensWithSeedArtist || ask.opensWith.isNotEmpty() -> RadioOpener.FIRST_LEFT
-                else -> RadioOpener.CARRIES_ON
-            },
+            opener = openerOf(opening, first, ask),
             doubles = others.size - songs.size,
+            uploadsLeftOut = uploads.size - uploadsBack.size,
+            uploadsPutBack = uploadsBack.size,
         )
+    }
+
+    private fun openerOf(chosen: List<MusicSong>, first: List<MusicSong>, ask: RadioPickAsk): RadioOpener = when {
+        chosen.isNotEmpty() -> RadioOpener.CHOSEN
+        first.isNotEmpty() -> RadioOpener.SEED_ARTIST
+        ask.opensWithSeedArtist || ask.opensWith.isNotEmpty() -> RadioOpener.FIRST_LEFT
+        else -> RadioOpener.CARRIES_ON
     }
 
     private fun longestUnheardFirst(songs: List<MusicSong>, heard: RecentlyHeard): List<MusicSong> =

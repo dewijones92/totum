@@ -111,6 +111,8 @@ internal class RadioBatches(
                 "notForMe=$notForMe " +
                 "rested=${picked.rested} (${picked.restedAfterSkip} skipped early) putBack=${picked.putBack} " +
                 "doubles=${picked.doubles} " +
+                "uploads=${picked.uploadsLeftOut} left out, ${picked.uploadsPutBack} put back " +
+                "labels=[${labelsOf(from.candidates)}] " +
                 "capped=$cut ($names) opener=${openerOf(picked)} -> ${picked.kept.size} song(s) " +
                 "[cap=${dial.perArtist} seedArtistCap=$seedCap " +
                 "seedArtists=${ask.seedArtists.ifEmpty { setOf("none") }} restDays=${dial.rest?.heardDays ?: "none"} " +
@@ -124,6 +126,9 @@ internal class RadioBatches(
             )
         }
     }
+
+    private fun labelsOf(songs: List<MusicSong>): String =
+        songs.groupingBy { it.origin.diagName }.eachCount().entries.joinToString { (label, count) -> "$label $count" }
 
     private fun openerOf(picked: RadioPicked): String =
         "${picked.kept.firstOrNull()?.videoId ?: "nothing"} (${picked.opener.diagName})"

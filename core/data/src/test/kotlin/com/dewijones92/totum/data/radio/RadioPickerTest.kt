@@ -271,6 +271,49 @@ class RadioPickerTest {
         assertEquals(batch, picker.pick(batch, ask).kept)
     }
 
+    private fun uploads(count: Int) = songs(count, "u").map { it.copy(origin = SongOrigin.Other("UGC")) }
+
+    @Test
+    fun `users' uploads are left out while enough other songs remain, and a song with no label stays`() {
+        val batch = uploads(5) + songs(10)
+
+        val picked = picker.pick(batch, RadioPickAsk(RadioVariety.ADVENTUROUS))
+
+        assertEquals(songs(10).map { it.videoId }.toSet(), picked.ids().toSet())
+        assertEquals(5, picked.uploadsLeftOut)
+        assertEquals(0, picked.uploadsPutBack)
+    }
+
+    @Test
+    fun `users' uploads come back when songs are short, after the official songs that were resting`() {
+        val batch = uploads(9) + songs(6)
+        val ask = RadioPickAsk(RadioVariety.BALANCED, heard = heard("s1" to daysAgo(1), "s2" to daysAgo(2)))
+
+        val picked = picker.pick(batch, ask)
+
+        assertEquals(listOf("s2", "s1", "u1", "u2", "u3", "u4"), picked.ids().drop(4))
+        assertEquals(2, picked.putBack)
+        assertEquals(5, picked.uploadsLeftOut)
+        assertEquals(4, picked.uploadsPutBack)
+    }
+
+    @Test
+    fun `a radio of nothing but users' uploads still plays, and a seed that is one still opens`() {
+        assertEquals(3, picker.pick(uploads(3), RadioPickAsk(RadioVariety.BALANCED)).kept.size)
+
+        val picked = picker.pick(songs(12) + uploads(2), RadioPickAsk(RadioVariety.BALANCED, opensWith = listOf("u2")))
+
+        assertEquals("u2", picked.ids().first())
+        assertFalse("u1" in picked.ids())
+    }
+
+    @Test
+    fun `familiar keeps users' uploads where YouTube put them`() {
+        val batch = uploads(3) + songs(12)
+
+        assertEquals(batch, picker.pick(batch, RadioPickAsk(RadioVariety.FAMILIAR)).kept)
+    }
+
     private companion object {
         const val HOUR = 60L * 60 * 1000
         const val DAY = 24 * HOUR
