@@ -10,9 +10,13 @@ internal enum class StoppedItself(@StringRes val said: Int) {
 }
 
 internal fun stoppedItselfAt(info: Int): StoppedItself? =
-    StoppedItself.NO_ROOM.takeIf { info == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED }
+    StoppedItself.COULD_NOT_GO_ON.takeIf { info == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED }
 
-internal fun mostBytesFor(freeBytes: Long): Long = (freeBytes - KEPT_FREE_BYTES).coerceAtLeast(LEAST_BYTES)
+internal fun leftFreeFrom(freeAtStart: Long): Long =
+    (freeAtStart - LEAST_BYTES).coerceIn(0, KEPT_FREE_BYTES)
+
+internal fun isOutOfRoom(freeNow: Long?, leftFree: Long?): Boolean =
+    freeNow != null && leftFree != null && freeNow <= leftFree
 
 internal sealed interface RecordingResult {
     data class Saved(val bytes: Long) : RecordingResult
@@ -24,12 +28,19 @@ internal sealed interface RecordingResult {
     data class NotInTheGalleryYet(val why: String) : RecordingResult
 }
 
-internal fun recordingResult(stoppedWell: Boolean, bytes: Long, playableMs: Long?, tookMs: Long): RecordingResult {
+internal fun recordingResult(
+    stoppedWell: Boolean,
+    bytes: Long,
+    playableMs: Long?,
+    tookMs: Long,
+    stoppedItself: StoppedItself? = null,
+): RecordingResult {
+    val tooShort = tookMs < TOO_SHORT_MS && stoppedItself == null
     if (stoppedWell && bytes > 0) return RecordingResult.Saved(bytes)
     return when (val verdict = orphanVerdict(bytes, playableMs)) {
         OrphanVerdict.Publish -> RecordingResult.Saved(bytes)
         is OrphanVerdict.Delete ->
-            if (tookMs < TOO_SHORT_MS) RecordingResult.TooShort else RecordingResult.Lost(verdict.why)
+            if (tooShort) RecordingResult.TooShort else RecordingResult.Lost(verdict.why)
     }
 }
 

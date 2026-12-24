@@ -83,7 +83,9 @@ and a pointer layer in the app's own window.
 ## Amendment 2026-12-24: a recording that ends badly says so
 
 `MediaRecorder` had no listeners, so a full phone or an encoder error left "🔴 Recording" up with nothing being recorded, and Stop
-then discarded the file as too short. The file is now limited to the free space less 200 MB (10 MB at least), and reaching the
-limit or an encoder error ends the recording through the same `finish` as Stop, with the reason first in the notification. A file
-whose encoder did not stop well is judged by `orphanVerdict`, as after a killed process: playable is kept. "Too short" is only for
-under 2 seconds; anything longer is told as lost, with the reason. The 200 MB, the 10 MB and the 2 seconds are Claude's call.
+then discarded the file as too short. The free space is now looked at every 5 seconds while recording, because
+anything on the phone may be filling it, not only this file (`setMaxFileSize` would limit the file alone). At 200 MB left, or on an
+encoder error, the recording ends through the same `finish` as Stop, with the reason first in the notification, also when nothing
+could be kept. One that starts with less than 210 MB free still gets 10 MB. A file whose encoder did not stop well is judged by
+`orphanVerdict`, as after a killed process: playable is kept. "Too short" is only for under 2 seconds, and never for one that stopped
+by itself; anything else is told as lost, with the reason. The 200 MB, the 10 MB, the 2 and the 5 seconds are Claude's call.

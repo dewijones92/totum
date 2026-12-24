@@ -44,7 +44,6 @@ internal class ScreenRecording private constructor(
             projection: MediaProjection,
             output: FileDescriptor,
             withMic: Boolean,
-            mostBytes: Long?,
             handler: Handler,
             onProjectionStopped: () -> Unit,
             onStoppedItself: (StoppedItself, String) -> Unit,
@@ -61,7 +60,7 @@ internal class ScreenRecording private constructor(
             val density = context.resources.displayMetrics.densityDpi
             val recorder = MediaRecorder(context)
             try {
-                recorder.setUp(size, withMic, mostBytes)
+                recorder.setUp(size, withMic)
                 recorder.tellWhenItStopsItself(onStoppedItself)
                 recorder.setOutputFile(output)
                 recorder.prepare()
@@ -81,7 +80,7 @@ internal class ScreenRecording private constructor(
                 Diag.log(
                     TAG,
                     "dewidebug recorder encoder=H264 ${size.width}x${size.height} dpi=$density fps=$FRAME_RATE " +
-                        "videoBitrate=$VIDEO_BITS_PER_SECOND mic=$withMic mostBytes=$mostBytes " +
+                        "videoBitrate=$VIDEO_BITS_PER_SECOND mic=$withMic " +
                         "audio=${if (withMic) "AAC ${AUDIO_SAMPLE_RATE}Hz $AUDIO_BITS_PER_SECOND" else "none"} " +
                         "screen=${bounds.width()}x${bounds.height()}",
                 )
@@ -93,7 +92,7 @@ internal class ScreenRecording private constructor(
             }
         }
 
-        private fun MediaRecorder.setUp(size: CaptureSize, withMic: Boolean, mostBytes: Long?) {
+        private fun MediaRecorder.setUp(size: CaptureSize, withMic: Boolean) {
             if (withMic) setAudioSource(MediaRecorder.AudioSource.MIC)
             setVideoSource(MediaRecorder.VideoSource.SURFACE)
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -106,16 +105,12 @@ internal class ScreenRecording private constructor(
                 setAudioEncodingBitRate(AUDIO_BITS_PER_SECOND)
                 setAudioSamplingRate(AUDIO_SAMPLE_RATE)
             }
-            if (mostBytes == null) return
-            runCatching { setMaxFileSize(mostBytes) }.onFailure {
-                Diag.warn(TAG, "dewidebug recorder the file could not be limited to $mostBytes bytes", it)
-            }
         }
 
         private fun MediaRecorder.tellWhenItStopsItself(onStoppedItself: (StoppedItself, String) -> Unit) {
             setOnInfoListener { _, what, extra ->
                 Diag.log(TAG, "dewidebug recorder encoder said info=$what extra=$extra")
-                stoppedItselfAt(what)?.let { onStoppedItself(it, "the file is as big as the free space allows") }
+                stoppedItselfAt(what)?.let { onStoppedItself(it, "the encoder says the file cannot grow (info $what)") }
             }
             setOnErrorListener { _, what, extra ->
                 Diag.warn(TAG, "dewidebug recorder encoder error=$what extra=$extra")

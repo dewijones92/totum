@@ -127,14 +127,31 @@ class RecorderPureRulesTest {
     @Test
     fun `a recording leaves room on the phone, and a nearly full one still gets a little`() {
         val mb = 1024L * 1024
-        assertEquals(800 * mb, mostBytesFor(1_000 * mb))
-        assertEquals(10 * mb, mostBytesFor(150 * mb))
+        assertEquals(200 * mb, leftFreeFrom(1_000 * mb))
+        assertEquals(140 * mb, leftFreeFrom(150 * mb))
+        assertEquals(0L, leftFreeFrom(5 * mb))
+    }
+
+    @Test
+    fun `whatever fills the phone, the recording stops when the room to leave free is reached`() {
+        assertEquals(false, isOutOfRoom(freeNow = 201, leftFree = 200))
+        assertEquals(true, isOutOfRoom(freeNow = 200, leftFree = 200))
+        assertEquals("a size Android will not tell stops nothing", false, isOutOfRoom(freeNow = null, leftFree = 200))
+        assertEquals(false, isOutOfRoom(freeNow = 5, leftFree = null))
+    }
+
+    @Test
+    fun `one that stopped by itself straight away is lost, not too short`() {
+        assertEquals(
+            RecordingResult.Lost("the file is empty"),
+            recordingResult(false, 0, playableMs = null, tookMs = 1_000, StoppedItself.COULD_NOT_GO_ON),
+        )
     }
 
     @Test
     fun `only the size limit means the encoder stopped itself, other notes from it do not`() {
         assertEquals(
-            StoppedItself.NO_ROOM,
+            StoppedItself.COULD_NOT_GO_ON,
             stoppedItselfAt(MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED),
         )
         assertNull(stoppedItselfAt(MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING))

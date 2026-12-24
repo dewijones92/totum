@@ -95,25 +95,29 @@ internal class RecorderNotifications(private val context: Context) {
         )
     }
 
-    fun failed(why: String) {
+    fun failed(why: String, stoppedItself: StoppedItself? = null) {
+        val early = stoppedItself?.let { context.getString(it.said) }
+        val what = context.getString(R.string.recorder_failed_text, why)
         post(
             RESULT_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_screen)
                 .setContentTitle(context.getString(R.string.recorder_failed_title))
-                .setContentText(context.getString(R.string.recorder_failed_text, why))
+                .setContentText(early ?: what)
                 .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(context.getString(R.string.recorder_failed_text, why))
+                    NotificationCompat.BigTextStyle().bigText(listOfNotNull(early, what).joinToString("\n")),
                 )
                 .setAutoCancel(true),
         )
     }
 
-    fun lost(durationMs: Long, why: String) = failed(
+    fun lost(durationMs: Long, why: String, stoppedItself: StoppedItself? = null) = failed(
         context.getString(R.string.recorder_lost, DateUtils.formatElapsedTime(durationMs / MILLIS_PER_SECOND), why),
+        stoppedItself,
     )
 
-    fun notInTheGalleryYet() = failed(context.getString(R.string.recorder_not_in_gallery_yet))
+    fun notInTheGalleryYet(stoppedItself: StoppedItself?) =
+        failed(context.getString(R.string.recorder_not_in_gallery_yet), stoppedItself)
 
     fun empty() {
         post(

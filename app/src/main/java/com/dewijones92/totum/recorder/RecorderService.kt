@@ -29,12 +29,24 @@ class RecorderService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val notifications by lazy { RecorderNotifications(this) }
     private var live: Live? = null
+    private val roomCheck = object : Runnable {
+        override fun run() {
+            val current = live ?: return
+            val free = freeBytes()
+            if (isOutOfRoom(free, current.leftFree)) {
+                finish("$free bytes are free, and ${current.leftFree} are to stay free", StoppedItself.NO_ROOM)
+            } else {
+                handler.postDelayed(this, ROOM_CHECK_MS)
+            }
+        }
+    }
 
     private class Live(
         val capture: ScreenRecording,
         val file: RecordingFile,
         val bubble: FaceBubble?,
         val sinceClock: Long,
+        val leftFree: Long?,
     )
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -122,6 +134,7 @@ class RecorderService : Service() {
         val opened = Opened()
         try {
             live = startCapture(intent, plan, taps, opened)
+            handler.postDelayed(roomCheck, ROOM_CHECK_MS)
         } catch (failure: Exception) {
             fail(failure.message ?: failure.javaClass.simpleName, failure, opened.file, opened.projection)
         }
@@ -148,7 +161,6 @@ class RecorderService : Service() {
             projection = projection,
             output = file.descriptor.fileDescriptor,
             withMic = plan.mic,
-            mostBytes = (application as TotumApplication).container.freeDownloadSpaceBytes()?.let(::mostBytesFor),
             handler = handler,
             onProjectionStopped = { finish("the system ended the screen capture") },
             onStoppedItself = { itself, why -> finish(why, itself) },
@@ -160,9 +172,17 @@ class RecorderService : Service() {
         val running = plan.status(shown).let { if (noFace == null) it else it.copy(face = false, faceLost = noFace) }
         RecorderState.set(running)
         RecorderTileService.refresh(this)
-        Diag.log(TAG, "dewidebug recorder recording file=${file.name} size=${capture.size} status=$running")
-        return Live(capture, file, bubble?.takeIf { noFace == null }, SystemClock.elapsedRealtime())
+        val free = freeBytes()
+        val leftFree = free?.let(::leftFreeFrom)
+        Diag.log(
+            TAG,
+            "dewidebug recorder recording file=${file.name} size=${capture.size} status=$running free=$free " +
+                "leftFree=$leftFree",
+        )
+        return Live(capture, file, bubble?.takeIf { noFace == null }, SystemClock.elapsedRealtime(), leftFree)
     }
+
+    private fun freeBytes(): Long? = (application as TotumApplication).container.freeDownloadSpaceBytes()
 
     private fun faceLost(why: String) {
         val running = RecorderState.status.value as? RecorderStatus.Recording
@@ -179,6 +199,7 @@ class RecorderService : Service() {
     private fun finish(why: String, stoppedItself: StoppedItself? = null) {
         val current = live ?: return
         live = null
+        handler.removeCallbacks(roomCheck)
         val tookMs = SystemClock.elapsedRealtime() - current.sinceClock
         Diag.log(TAG, "dewidebug recorder stopping why=\"$why\" afterMs=$tookMs stoppedItself=$stoppedItself")
         current.bubble?.hide()
@@ -193,7 +214,7 @@ class RecorderService : Service() {
                 OperationKind.TASK,
                 getString(R.string.recorder_saving),
             ) {
-                val result = withContext(Dispatchers.IO) { settle(current.file, stoppedWell, tookMs) }
+                val result = withContext(Dispatchers.IO) { settle(current.file, stoppedWell, tookMs, stoppedItself) }
                 RecorderDiagnostics.lastResult = "$result ${current.file.name} after ${tookMs}ms ($why)"
                 tell(result, current.file, tookMs, stoppedItself)
             }
@@ -217,19 +238,24 @@ class RecorderService : Service() {
             OperationEnd.Nothing
         }
         is RecordingResult.Lost -> {
-            notifications.lost(tookMs, result.why)
+            notifications.lost(tookMs, result.why, stoppedItself)
             OperationEnd.Failed(result.why)
         }
         is RecordingResult.NotInTheGalleryYet -> {
-            notifications.notInTheGalleryYet()
+            notifications.notInTheGalleryYet(stoppedItself)
             OperationEnd.Failed(result.why)
         }
     }
 
-    private fun settle(file: RecordingFile, stoppedWell: Boolean, tookMs: Long): RecordingResult {
+    private fun settle(
+        file: RecordingFile,
+        stoppedWell: Boolean,
+        tookMs: Long,
+        stoppedItself: StoppedItself?,
+    ): RecordingResult {
         val bytes = file.close()
         val playableMs = if (stoppedWell || bytes <= 0) null else playableMsOf(this, file.uri)
-        val result = recordingResult(stoppedWell, bytes, playableMs, tookMs)
+        val result = recordingResult(stoppedWell, bytes, playableMs, tookMs, stoppedItself)
         Diag.log(
             TAG,
             "dewidebug recorder settling ${file.name}: stoppedWell=$stoppedWell bytes=$bytes playableMs=$playableMs " +
@@ -272,6 +298,7 @@ class RecorderService : Service() {
     companion object {
         private const val TAG = "recorder"
         private const val SAVE_KEY = "recorder-save"
+        private const val ROOM_CHECK_MS = 5_000L
         private const val ACTION_START = "com.dewijones92.totum.recorder.START"
         private const val ACTION_STOP = "com.dewijones92.totum.recorder.STOP"
         private const val EXTRA_RESULT = "totum.recorder.result"

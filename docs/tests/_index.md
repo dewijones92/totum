@@ -2077,8 +2077,8 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| A recording whose encoder did not stop well is kept when it plays; ten lost minutes are never called too short; the size limit from the free space; which of the encoder's notes mean it stopped | JVM unit | `:app` `RecorderPureRulesTest` (5 new) |
-| The notification for a recording that filled the phone, and for one that was lost. Not covered: a phone that is really full, and a real encoder error | instrumented | `:app` `ARecordingThatEndsBadlySaysSoTest` |
+| A recording whose encoder did not stop well is kept when it plays; ten lost minutes are never called too short; one that stopped by itself is never too short; the room left free and when it is reached; which of the encoder's notes mean it stopped | JVM unit | `:app` `RecorderPureRulesTest` (7 new) |
+| The notification for a recording that filled the phone, and for one that was lost, after a Stop or by itself. Not covered: a phone that is really full, and a real encoder error | instrumented | `:app` `ARecordingThatEndsBadlySaysSoTest` |
 | The queue changing while the trip's departure notice is worked out: the notice still comes, once; a trip stopped by hand at that moment says nothing | JVM unit | `:app` `TripModeTest` (2 new) |
 | The calendar offers today and later only, and a day survives the trip through its milliseconds | JVM unit | `:app` `DaysFromTest` |
 | A chosen time that has gone, to the minute | JVM unit | `:app` `ATimeThatHasGoneTest` |

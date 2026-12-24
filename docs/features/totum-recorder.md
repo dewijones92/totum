@@ -94,12 +94,13 @@ Found by reading; not met on the phone. Nothing listened to the encoder, so when
 notification went on saying "🔴 Recording" with nothing being recorded. On Stop the whole file was then thrown away as "too short
 to keep", however long it was.
 
-- The file may grow to the free space less 200 MB (10 MB at least). At that size, or on an encoder error, the recording stops,
-  is saved, and the notification says first why it stopped.
+- The free space is looked at every 5 seconds, whatever is filling it. At 200 MB left (less when it started nearly full, so that it
+  always gets 10 MB), or on an encoder error, the recording stops, is saved, and the notification says first why it stopped.
 - A file whose encoder did not stop well is kept if it can be played (`recordingResult`, the same `orphanVerdict` as after a
   killed process).
-- "Too short" is said only under 2 seconds. Longer than that, the notification says how much was lost and why.
+- "Too short" is said only under 2 seconds, and never for one that stopped by itself. Otherwise the notification says why it stopped,
+  how much was lost and why.
 - A recording that could not be put in the gallery says so, and the next start of Totum tries again.
 
 Logged: `encoder said info=…`, `encoder error=…`, `settling <file>: stoppedWell=… bytes=… playableMs=… -> …`. Tests:
-`RecorderPureRulesTest` (5 new), `ARecordingThatEndsBadlySaysSoTest` (instrumented).
+`RecorderPureRulesTest` (7 new), `ARecordingThatEndsBadlySaysSoTest` (instrumented).

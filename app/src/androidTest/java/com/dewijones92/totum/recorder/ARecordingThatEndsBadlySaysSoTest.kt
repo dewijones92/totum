@@ -59,6 +59,16 @@ class ARecordingThatEndsBadlySaysSoTest {
         assertTrue(said, "10:00" in said && "the file is empty" in said)
     }
 
+    @Test
+    fun oneThatStoppedByItselfAndWasLostSaysBoth() {
+        notifications.lost(durationMs = 600_000, why = "the file is empty", StoppedItself.COULD_NOT_GO_ON)
+
+        val lines = posted(R.string.recorder_failed_title).whole().lines()
+
+        assertEquals(context.getString(R.string.recorder_stopped_could_not_go_on), lines.first())
+        assertTrue(lines.last(), "10:00" in lines.last())
+    }
+
     private companion object {
         const val WAIT_MS = 5_000L
         const val POLL_MS = 50L
