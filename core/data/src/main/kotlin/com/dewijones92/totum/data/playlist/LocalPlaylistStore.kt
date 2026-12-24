@@ -1,5 +1,6 @@
 package com.dewijones92.totum.data.playlist
 
+import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
@@ -19,6 +20,8 @@ public interface LocalPlaylistStore {
     /** The items of one playlist, in order. */
     public fun observeItems(id: PlaylistId): Flow<List<PlayableItem>>
 
+    public fun observeMembers(): Flow<Map<PlaylistId, List<CollectionMember>>>
+
     /** Creates an empty playlist, returning its id. */
     public suspend fun create(name: String): PlaylistId
 
@@ -30,8 +33,8 @@ public interface LocalPlaylistStore {
 
     public suspend fun restore(removed: RemovedPlaylist)
 
-    /** Appends [item] to the end of the playlist (idempotent per item id). */
-    public suspend fun addItem(id: PlaylistId, item: PlayableItem)
+    /** Appends [item] to the end of the playlist (idempotent per item id); true when it was not there before. */
+    public suspend fun addItem(id: PlaylistId, item: PlayableItem): Boolean
 
     /** Puts [item] at index [at] (clamped to the list), pushing what is there and after it down; no-op if present. */
     public suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int)

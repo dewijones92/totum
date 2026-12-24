@@ -63,3 +63,10 @@ public data class PlaylistCountRow(
     public val name: String,
     public val itemCount: Int,
 )
+
+public data class PlaylistMemberRow(
+    public val playlistId: String,
+    public val itemId: String,
+    public val playbackType: String,
+    public val hasMediaUrl: Boolean,
+)
