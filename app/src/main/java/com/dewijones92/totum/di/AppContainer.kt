@@ -1940,7 +1940,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics() + processExits.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics() + gestureLock.diagnostics()
                 },
             ),
         )
