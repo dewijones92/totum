@@ -27,12 +27,13 @@ list in memory only, so every launch started empty.
 Not done: a deleted group's list stays in the file (it is never shown); the file is not in the Drive backup, being a
 cache.
 
-## Tests still to write (written in part 2026-11-14: see [the tests index](../tests/_index.md))
+## Tests (written 2026-11-14 and 2026-12-24, all but the device check: see [the tests index](../tests/_index.md))
 
 `GroupFeed` with a file: a list survives a new instance; a member removed from the group is not shown from the kept
 list; a corrupt file starts empty and is logged; a failed member's items are carried over and a member that returns
-nothing is not; two groups finishing together leave both in the file. `FileGroupNewsStore` round trip. A device check
-that a cold start shows the list at once.
+nothing is not; two groups finishing together leave both in the file. `FileGroupNewsStore` round trip. The last list stays
+under the "Refreshing" line until the new one arrives (`AGroupPageKeepsItsLastListWhileRefreshingTest`). Still owed: a device
+check that a cold start shows the list at once.
 
 ## Tests owed (2026-11-06 consistency sweep)
 

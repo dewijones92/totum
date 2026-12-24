@@ -1,10 +1,10 @@
 ---
 title: Queued tracks keep their artist
 kind: todo
-status: built; tests written in part (lookup only)
+status: built; tests written
 batch: A (2026-11)
 priority: medium
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Queued tracks keep their artist
@@ -44,3 +44,8 @@ the album does not list takes the album artist, a failed lookup retries twice th
 ## Tests written 2026-11-14
 
 `ArtistLookupTest` (the track, then the album, then the artist page; the album from the row or the source; one read per album, 300 albums of 19 tracks cost 300 reads; a failed read is asked again). Still owed: `MusicPageParserTest` for an album track with no artist text and the artist page top songs, and `SharedMetadataRepairTest` for the artist need (two tries then stop).
+
+## Tests written 2026-12-24
+
+`MusicPageParserTest` (an album track, and an artist's top song, whose row names nobody) and `AlbumTracksLearnTheirArtistTest` (a queued
+and a downloaded track learn their artist; one nobody can name is asked for twice, then left alone). Nothing is owed.

@@ -1971,3 +1971,34 @@ by the builder (no Gradle, no emulator): CI runs them.
 | A thousand asks sort once; a long list off the asking thread; a download's progress leaves the shown list as it was | JVM unit | `:app` `SortedOnceTest`, `PodcastsViewModelTest`, `VideosPagingTest`, `PlaylistPagingTest` |
 
 Not covered: a real phone or Pi under load, and `AppShell`'s own use of the badge's flow.
+
+## Tests that were owed (24 Dec 2026)
+
+The rows of [the todo index](../todos/_index.md) that said "tests owed" were checked against the code. Not run by the builder (no
+Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| A phone's download moved or copied to the Pi: the phone's copy goes only when the Pi has one as full; a refusal, too big, stopped, asked twice, the app closed half way | JVM unit | `:app` `MovingAPhoneDownloadToThePiTest` |
+| The Pi storing a file sent to it, and every way it says no; a broken connection leaves nothing, and never takes the file of its own resend | JVM unit (real HTTP on loopback) | `:cli` `AFileSentFromThePhoneIsStoredOnThePiTest` |
+| The upload's framing; the Pi taking a sent file in as a finished download | JVM unit | `:core:data` `HomeUploadFrameTest`, `AdoptingAFileSentInTest` |
+| Which item a TV that names nothing is playing; one end heard twice; a cast with its silences cut | JVM unit | `:core:playback` `NamedByTotumTest`, `EndsCountedTest`, `TimeMappedCastPlayerTest` |
+| Who paused, in the trail and the report; a resume asking where else the item was watched | JVM unit | `:core:playback` `WhoPausedIsInTheTrailTest`, `AResumeAsksWhereElseItWasWatchedTest` |
+| A live manifest on the loopback is not called the torrent server | JVM unit | `:core:playback` `PlaybackRouteTest` |
+| Shuffling from the album page and the artist page ends repeat one | JVM unit | `:app` `ShufflingMusicEndsRepeatOneTest` |
+| A music row that names nobody takes the page's artist; a stored one is repaired, or asked for twice | JVM unit | `:lib:innertube` `MusicPageParserTest`; `:app` `AlbumTracksLearnTheirArtistTest` |
+| Subtitles off: through a backup, and through a restart | JVM unit + instrumented | `:app` `PreferenceBackupTest`, `SubtitlesOffSurvivesARestartTest` |
+| A restore merging alarms and quiet hours | JVM unit | `:app` `AlarmsAndQuietHoursMergeOnARestoreTest` |
+| What the backup row says of its last check | instrumented | `:app` `TheBackupRowSaysHowTheLastCheckWentTest` |
+| Ask: a new or another chat while the last is still searched; three earlier chats until all are asked for | JVM unit + instrumented | `:app` `AskViewModelTest`, `AskInputStaysVisibleTest` |
+| The search tabs: which exist, their counts, which opens first | JVM unit | `:app` `SearchTabsTest` |
+| The volume of the TV being cast to, and when there is none to show | JVM unit | `:core:playback` `ReceiverVolumeTest` |
+| A settings search pick scrolls to its row far down the page and marks it for a moment | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
+| A group page keeps its last list under the "Refreshing" line | instrumented | `:app` `AGroupPageKeepsItsLastListWhileRefreshingTest` |
+
+Four faults came out of it, each fixed in its own commit: a move to the Pi could delete the phone's video when the Pi had only its
+sound; such a move, interrupted by closing the app, would have waited for ever; a broken upload left half a file on the Pi; a cast item with its silences cut was not moved on at its end the second
+time. They were found by reading, so none of these tests was seen red.
+
+Not covered, on purpose: the thin Android pieces named in each todo file. Still owed: installing a re-signed APK (it must be
+refused), the controller's own seek on a resume, and everything that needs a real TV, a real Drive folder or a phone.
