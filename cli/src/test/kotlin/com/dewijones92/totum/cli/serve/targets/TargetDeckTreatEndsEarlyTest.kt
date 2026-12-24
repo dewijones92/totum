@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,10 +26,15 @@ class TargetDeckTreatEndsEarlyTest {
     private val events = mutableListOf<String>()
     private val player = RecordingPlayer()
     private val dir = Files.createTempDirectory("deck-treat-early").toFile()
-    private val sounds = TargetSounds { item, _ -> "https://sound/${item.item.id.value}" }
+    private var sink: String? = "tv"
+    private var lookUpFails = false
+    private val sounds = TargetSounds { item, _ ->
+        check(!lookUpFails) { "the look-up blew up" }
+        "https://sound/${item.item.id.value}"
+    }
 
     private inner class PowerLink(override val canSwitchOff: Boolean = true) : TargetLink {
-        override suspend fun connect(): String? = "tv"
+        override suspend fun connect(): String? = sink
 
         override suspend fun release() {
             events += "release"
@@ -138,5 +144,139 @@ class TargetDeckTreatEndsEarlyTest {
         assertTrue("still playing the second part: $events", events.isEmpty())
         assertTrue(deck.state().playing)
         assertEquals(true, deck.state().sleep?.switchesOff)
+    }
+
+    @Test
+    fun `a timer that comes with the queue is set before anything plays and ends it with no word from the phone`() =
+        runTest {
+            val deck = deck()
+            val ask = after(900, switchOff = true).sleep
+
+            val accepted = deck.accept(
+                TargetQueueRequest(listOf(podcastItem("film")), QueueMode.REPLACE, sleep = ask),
+            ) as EnqueueResult.Accepted
+
+            assertTrue("not playing yet", accepted.state.starting)
+            assertEquals(900_000L, accepted.state.sleep?.remainingMs)
+
+            deck.startPending()
+            assertTrue(deck.state().playing)
+            assertEquals(SleepKind.AFTER_TIME, deck.state().sleep?.kind)
+            events.clear()
+
+            advanceTimeBy(902_000)
+            runCurrent()
+
+            assertFalse(deck.state().playing)
+            assertTrue("switched off: $events", "switch off" in events)
+        }
+
+    private suspend fun TargetDeck.sentWithATimer() = enqueue(
+        TargetQueueRequest(listOf(podcastItem("film")), QueueMode.REPLACE, sleep = after(900, switchOff = true).sleep),
+    )
+
+    private suspend fun TestScope.theTimerStillEnds(deck: TargetDeck) {
+        assertTrue(deck.state().playing)
+        assertEquals("the time already gone still counts", 840_000L, deck.state().sleep?.remainingMs)
+        events.clear()
+
+        advanceTimeBy(842_000)
+        runCurrent()
+
+        assertFalse(deck.state().playing)
+        assertTrue("switched off: $events", "switch off" in events)
+    }
+
+    @Test
+    fun `the timer outlives a start that could not reach the TV and ends the start that did`() = runTest {
+        val deck = deck()
+        sink = null
+        deck.sentWithATimer()
+        assertFalse(deck.state().playing)
+        advanceTimeBy(60_000)
+
+        sink = "tv"
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        theTimerStillEnds(deck)
+    }
+
+    @Test
+    fun `the timer outlives a start that threw and ends the one that followed`() = runTest {
+        val deck = deck()
+        lookUpFails = true
+        deck.sentWithATimer()
+        assertFalse(deck.state().playing)
+        advanceTimeBy(60_000)
+
+        lookUpFails = false
+        deck.control(TargetControl(TargetAction.PLAY))
+
+        theTimerStillEnds(deck)
+    }
+
+    @Test
+    fun `the timer outlives the second try after the audio output failed`() = runTest {
+        val deck = deck()
+        deck.sentWithATimer()
+        player.audioOutputFailed = true
+
+        deck.ended(failed = true)
+        advanceTimeBy(60_000)
+
+        assertEquals("started twice", 2, player.requests.size)
+        theTimerStillEnds(deck)
+    }
+
+    private suspend fun TestScope.aPausedTreatStillEnds(pause: suspend (TargetDeck) -> Unit) {
+        val deck = deck()
+        deck.sentWithATimer()
+        advanceTimeBy(60_000)
+        player.positionMs = 20_000
+        player.playsNow = true
+        deck.deviceSays(true)
+        events.clear()
+
+        player.playsNow = false
+        pause(deck)
+        assertFalse(deck.state().playing)
+        assertEquals("a pause does not stop the clock", 840_000L, deck.state().sleep?.remainingMs)
+
+        repeat(13) {
+            advanceTimeBy(60_000)
+            deck.watch()
+        }
+        advanceTimeBy(59_000)
+        assertEquals("only paused until its time", emptyList<String>(), events)
+        assertTrue(deck.state().linked)
+
+        advanceTimeBy(3_000)
+        runCurrent()
+
+        assertEquals("handed back, then off, once", listOf("release", "switch off"), events)
+        assertNull("the timer is spent", deck.state().sleep)
+        assertFalse(deck.state().linked)
+    }
+
+    @Test
+    fun `a treat paused from Totum is still ended by its timer`() = runTest {
+        aPausedTreatStillEnds { it.control(TargetControl(TargetAction.PAUSE)) }
+    }
+
+    @Test
+    fun `a treat paused with the TV's own remote is still ended by its timer`() = runTest {
+        aPausedTreatStillEnds { it.deviceSays(false) }
+    }
+
+    @Test
+    fun `a queue with nothing playable in it sets no timer`() = runTest {
+        val deck = deck()
+
+        val answer = deck.accept(
+            TargetQueueRequest(emptyList(), QueueMode.REPLACE, sleep = after(900).sleep),
+        )
+
+        assertTrue(answer is EnqueueResult.Refused)
+        assertNull(deck.state().sleep)
     }
 }

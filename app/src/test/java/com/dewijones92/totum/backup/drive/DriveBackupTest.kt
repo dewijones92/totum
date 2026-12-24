@@ -95,8 +95,8 @@ class DriveBackupTest {
     fun `a copy can be restored`() = runTest {
         val (backup, drive, _) = backup(folder = true)
         backup.backUpNow("test")
-        val (copy, from) = backup.copies().first()
-        assertTrue(backup.restore(copy, from) != null)
+        val (copy, from) = backup.copies().usable.first()
+        assertTrue(backup.restore(copy, from) is RestoreResult.Restored)
         assertEquals(drive.where, from.where)
     }
 }

@@ -130,6 +130,53 @@ describe('outgoings', () => {
     expect(o.dueSoon.map((x) => x.payee)).toEqual(['Example Energy']);
   });
 
+  const energyOn = (today: string, paid: string[] = months(6, 10)) =>
+    outgoings(
+      paid.map((d) => tx('cur', d, -15_000, 'EXAMPLE ENERGY DD', 'Example Energy')),
+      today,
+    );
+
+  it('keeps a monthly bill listed on the day it is due', () => {
+    expect(energyOn('2026-11-05').dueSoon).toMatchObject([
+      { nextDue: '2026-11-05', late: false, lapsed: false },
+    ]);
+  });
+
+  it('keeps a late bill listed as expected until it is paid', () => {
+    expect(energyOn('2026-11-12').dueSoon).toMatchObject([
+      { nextDue: '2026-11-05', late: true, lapsed: false },
+    ]);
+    expect(energyOn('2026-11-12', months(6, 11)).dueSoon).toEqual([]);
+  });
+
+  it('drops a late bill once it has clearly stopped', () => {
+    const stopped = energyOn('2026-11-20');
+    expect(stopped.dueSoon).toEqual([]);
+    expect(stopped.recurring).toMatchObject([{ late: false, lapsed: true }]);
+  });
+
+  it('expects a bill paid on the last day of the month on the last day of the next', () => {
+    const next = (paid: string[], today: string) =>
+      energyOn(today, paid).recurring.map((r) => r.nextDue);
+    const autumn = ['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30'];
+    expect(next(autumn, '2026-12-01')).toEqual(['2026-12-31']);
+    const winter = ['2026-11-30', '2026-12-31', '2027-01-31'];
+    expect(next(winter, '2027-02-01')).toEqual(['2027-02-28']);
+    expect(next([...winter, '2027-02-28'], '2027-03-01')).toEqual(['2027-03-31']);
+  });
+
+  it('expects weekly, quarterly and yearly payments on their own calendar', () => {
+    const next = (paid: string[], today: string) =>
+      energyOn(today, paid).recurring.map((r) => [r.cadence, r.nextDue]);
+    expect(next(['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'], '2026-10-27')).toEqual([
+      ['weekly', '2026-11-02'],
+    ]);
+    expect(next(['2026-03-15', '2026-06-15', '2026-09-15'], '2026-10-01')).toEqual([
+      ['quarterly', '2026-12-15'],
+    ]);
+    expect(next(['2024-03-01', '2025-03-01'], '2025-04-01')).toEqual([['yearly', '2026-03-01']]);
+  });
+
   it('normalises payee names', () => {
     expect(payeeKey({ description: 'DD EXAMPLE ENERGY REF123456', counterparty: null })).toBe(
       'example energy',

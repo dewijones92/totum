@@ -11,6 +11,7 @@ import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
+import java.time.Instant
 
 sealed interface JobOutcome {
     data class Done(val detail: String = "") : JobOutcome
@@ -38,15 +39,16 @@ class PeriodicJob(
     }
 
     fun rearm(context: Context, worker: Class<out ListenableWorker>, nextRunIn: Duration) {
+        val at = Instant.now().plus(nextRunIn)
         val request = PeriodicWorkRequest.Builder(worker, interval)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
-            .setInitialDelay(nextRunIn)
+            .setNextScheduleTimeOverride(at.toEpochMilli())
             .build()
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
         Diag.log(
             "jobs",
-            "$name re-armed so its next run is in ${nextRunIn.toMinutes()} min, not a whole period from now"
+            "$name re-armed so its next run is in ${nextRunIn.toMinutes()} min, at $at, not a whole period from now"
         )
     }
 

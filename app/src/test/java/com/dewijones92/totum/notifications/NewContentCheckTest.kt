@@ -9,8 +9,15 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.operations.OperationEnd
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -25,6 +32,7 @@ import java.io.IOException
  * The seen-state assertions matter as much as the outcomes: marking items seen when they were
  * never shown loses them permanently, and that failure is invisible at the time it happens.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class NewContentCheckTest {
 
     private val tracker = InMemorySeenItemsTracker()
@@ -125,5 +133,47 @@ class NewContentCheckTest {
         val outcome = NewContentCheck(ContentRefresher(listOf(unreachable, more), tracker)) { true }.run()
 
         assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1, failedSources = 1), outcome)
+    }
+
+    @Test
+    fun `a check that failed or could not tell anyone is not recorded as done`() {
+        val said = "what the person is told"
+        val ends = listOf(
+            NewContentCheck.Outcome.NothingNew(),
+            NewContentCheck.Outcome.NothingNew(failedSources = 1),
+            NewContentCheck.Outcome.Notified(items = 3, sources = 1),
+            NewContentCheck.Outcome.Undelivered(items = 3),
+            NewContentCheck.Outcome.Failed(IOException("no network")),
+        ).map { it.end(said) }
+
+        assertEquals(
+            listOf(
+                OperationEnd.Nothing,
+                OperationEnd.NothingBecause(said),
+                OperationEnd.Done(3),
+                OperationEnd.Failed(said),
+                OperationEnd.Failed(said),
+            ),
+            ends,
+        )
+    }
+
+    @Test
+    fun `a check that is stopped part way is not a failure and marks nothing seen`() = runTest {
+        refresher(*oneNewItem).findNewContent().markDelivered()
+        val answer = CompletableDeferred<List<SourceUpdate>>()
+        val slow = ContentRefresher(listOf(SubscriptionItemsSource { answer.await() }), tracker)
+        var outcome: NewContentCheck.Outcome? = null
+        val running = launch { outcome = NewContentCheck(slow) { true }.run() }
+        runCurrent()
+
+        running.cancelAndJoin()
+
+        assertNull(outcome)
+        val item2 = SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a")))
+        assertEquals(
+            NewContentCheck.Outcome.Notified(items = 1, sources = 1),
+            NewContentCheck(refresher(item2)) { true }.run(),
+        )
     }
 }

@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -50,6 +51,7 @@ class BedtimeHubTest {
         settings: BedtimeSettings = BedtimeSettings(enabled = true),
         store: InMemoryBedtimeStore = InMemoryBedtimeStore(settings),
         timer: SleepTimer = SleepTimer(controller, backgroundScope) { 20.seconds },
+        asleepFor: () -> Duration = { Duration.ZERO },
     ): Rig {
         val origin = Instant.parse(startsAt)
         val bedtime = Bedtime(
@@ -58,7 +60,7 @@ class BedtimeHubTest {
             playback = controller.state,
             kidLocked = { kidLocked },
             scope = backgroundScope,
-            clock = { origin.plusMillis(currentTime) },
+            clock = { origin.plusMillis(currentTime + asleepFor().inWholeMilliseconds) },
             zone = { ZoneOffset.UTC },
         )
         bedtime.start()
@@ -127,6 +129,23 @@ class BedtimeHubTest {
         assertEquals(SleepTimerState.Off, rig.timer.state.value)
 
         advanceTimeBy(1.hours.inWholeMilliseconds + 2_000)
+        runCurrent()
+
+        assertEquals(SleepTimerState.AfterCurrentItem, rig.timer.state.value)
+    }
+
+    @Test
+    fun `a phone that slept all afternoon still notices bedtime once something plays`() = runTest {
+        var asleep = Duration.ZERO
+        val rig = rig("2026-11-06T14:00:00Z", asleepFor = { asleep })
+        runCurrent()
+
+        asleep = 7.hours + 40.minutes
+        controller.emitState(playing("a long one"))
+        runCurrent()
+        assertEquals("21:40: not bedtime yet", SleepTimerState.Off, rig.timer.state.value)
+
+        advanceTimeBy(20.minutes.inWholeMilliseconds + 2_000)
         runCurrent()
 
         assertEquals(SleepTimerState.AfterCurrentItem, rig.timer.state.value)

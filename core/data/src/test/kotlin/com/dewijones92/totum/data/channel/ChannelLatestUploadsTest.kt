@@ -201,4 +201,27 @@ class ChannelLatestUploadsTest {
         assertEquals(ChannelCheckSummary.AlreadyRunning, uploads.refresh(listOf("UCb")))
         first.join()
     }
+
+    @Test
+    fun `a running check told to stop keeps what it finished and asks no more`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val uploads = uploads(concurrency = 1, answer = {
+            gate.await()
+            FetchResult.Success(realFeed)
+        })
+        var summary: ChannelCheckSummary? = null
+        launch { summary = uploads.refresh(listOf("UCa", "UCb", "UCc")) }
+        uploads.progress.first { it != null }
+        while (asked.isEmpty()) yield()
+
+        uploads.stopRunning("a test")
+        gate.complete(Unit)
+        uploads.awaitRunning()
+        yield()
+
+        assertEquals(1, asked.size)
+        assertEquals(asked.toSet(), store.checkedAt().keys)
+        val done = summary as ChannelCheckSummary.Done
+        assertEquals("a test" to 2, done.stoppedEarly to done.notAsked)
+    }
 }

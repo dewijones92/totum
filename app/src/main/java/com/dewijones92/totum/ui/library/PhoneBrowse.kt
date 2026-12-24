@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.ui.common.SearchBox
 import kotlinx.coroutines.delay
 
 internal class PhoneControlsState(
@@ -99,13 +99,17 @@ internal fun rememberPhoneBrowse(
 @Composable
 internal fun PhoneControls(kind: PhoneMediaKind, browse: PhoneBrowse, modifier: Modifier = Modifier) {
     val controls = browse.controls
+    val state = browse.state
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(
-            value = controls.search,
-            onValueChange = { controls.search = it },
-            label = { Text(stringResource(R.string.phone_search_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag(PHONE_SEARCH_TAG),
+        SearchBox(
+            query = controls.search,
+            onQueryChange = { controls.search = it },
+            hint = stringResource(R.string.phone_search_hint),
+            recentsScope = "phone-media",
+            worthKeeping = !state.loading && state.entries.isNotEmpty() && state.query?.search == controls.search,
+            why = "${state.entries.size} listed",
+            modifier = Modifier.testTag(PHONE_SEARCH_TAG),
+            inset = 0.dp,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(sortsFor(kind), key = { it.name }) { sort ->

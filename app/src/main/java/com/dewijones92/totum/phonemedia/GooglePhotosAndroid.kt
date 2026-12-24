@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.Pkce
 import com.dewijones92.totum.data.phone.google.AuthRedirect
 import com.dewijones92.totum.data.phone.google.BrowserOpener
 import com.dewijones92.totum.data.phone.google.GoogleAuthRequest
@@ -16,7 +17,6 @@ import com.dewijones92.totum.data.phone.google.GoogleSignInPort
 import com.dewijones92.totum.data.phone.google.GoogleTokenStore
 import com.dewijones92.totum.data.phone.google.GoogleTokens
 import com.dewijones92.totum.data.phone.google.LoopbackRedirect
-import com.dewijones92.totum.data.phone.google.Pkce
 
 class SharedPrefsGoogleTokenStore(context: Context) : GoogleTokenStore {
 

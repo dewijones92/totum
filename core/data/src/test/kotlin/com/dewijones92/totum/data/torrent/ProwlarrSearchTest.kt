@@ -112,6 +112,22 @@ class ProwlarrSearchTest {
     }
 
     @Test
+    fun `a search with signs in it reaches the home server as it was typed`() = runTest {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String?>())
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.target.startsWith("/api/v1/indexer") -> ok("[]")
+                else -> ok("[]").also { asked += request.url.queryParameter("query") }
+            }
+        }
+        val typed = listOf("Law & Order", "C#", "50% off", "a+b", "Amélie")
+
+        withContext(Dispatchers.Default) { typed.forEach { search().updates(it).toList() } }
+
+        assertEquals(typed, asked.toList())
+    }
+
+    @Test
     fun `an indexer Prowlarr has paused is left out quietly, once, and not asked again straight away`() = runTest {
         val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
         server.dispatcher = object : Dispatcher() {

@@ -40,6 +40,8 @@ public sealed interface HttpReply {
 public class CastHttpServer(
     private val handle: (HttpRequest) -> HttpReply,
     private val address: java.net.InetAddress? = null,
+    /** Paths only a page served from here may read. Every other reply may be read from any origin: a TV needs that. */
+    private val ownPageOnly: (HttpRequest) -> Boolean = { false },
 ) {
 
     private var socket: ServerSocket? = null
@@ -153,10 +155,7 @@ public class CastHttpServer(
             head.append("HTTP/1.1 $status ${reason(status)}\r\n")
             head.append("Content-Type: $type\r\n")
             length?.let { head.append("Content-Length: $it\r\n") }
-            head.append("Access-Control-Allow-Origin: *\r\n")
-            head.append("Access-Control-Allow-Headers: *\r\n")
-            head.append("Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n")
-            head.append("Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n")
+            if (!ownPageOnly(request)) head.append(ANY_ORIGIN)
             head.append("Cache-Control: no-store\r\nConnection: close\r\n")
             extra.forEach { (k, v) -> head.append("$k: $v\r\n") }
             head.append("\r\n")
@@ -188,6 +187,10 @@ public class CastHttpServer(
         const val READ_TIMEOUT_MS = 30_000
         const val MAX_LINE = 16 * 1024
         const val COPY_BUFFER = 64 * 1024
+        const val ANY_ORIGIN = "Access-Control-Allow-Origin: *\r\n" +
+            "Access-Control-Allow-Headers: *\r\n" +
+            "Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n" +
+            "Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n"
     }
 }
 
@@ -196,6 +199,7 @@ public object Http {
     internal const val NO_CONTENT: Int = 204
     public const val PARTIAL: Int = 206
     internal const val CLIENT_ERROR: Int = 400
+    public const val FORBIDDEN: Int = 403
     internal const val CONFLICT: Int = 409
     public const val NOT_FOUND: Int = 404
     internal const val BAD_GATEWAY: Int = 502

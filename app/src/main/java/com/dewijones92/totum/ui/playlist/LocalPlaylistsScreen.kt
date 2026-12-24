@@ -43,8 +43,11 @@ import com.dewijones92.totum.ui.common.BulkAction
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
 import com.dewijones92.totum.ui.common.ListFilter
+import com.dewijones92.totum.ui.common.NoteKept
 import com.dewijones92.totum.ui.common.SelectableList
 import com.dewijones92.totum.ui.common.SelectionCheckbox
+import com.dewijones92.totum.ui.common.ShownOn
+import com.dewijones92.totum.ui.common.answer
 import com.dewijones92.totum.ui.common.isSelecting
 import com.dewijones92.totum.ui.common.offlineText
 import com.dewijones92.totum.ui.common.orSelected
@@ -136,6 +139,7 @@ private fun PlaylistRow(playlist: LocalPlaylist, offline: OfflineCount?, onClick
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (offline != null && offline.total > 0) {
+                NoteKept(ShownOn.COLLECTION, playlist.id.value, offline.answer())
                 Text(
                     text = offlineText(LocalResources.current, offline),
                     style = MaterialTheme.typography.bodySmall,

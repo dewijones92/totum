@@ -2,8 +2,8 @@
 
 A dump that arrives with a report id is LINKED to that report (`<states>/linked/<report id>.json.gz`) and
 kept for as long as the report is unconsidered; the caller deletes it with `release` the moment the report
-is considered, and `enforce_budget` is the safety cap on what unconsidered reports may hold in total
-(CRASHLOG_MAX_UNCONSIDERED_STATE_MB, default 1024). A dump with no report id (an older phone, or "Send my
+is considered. `has_room` is the cap on what unconsidered reports may hold in total
+(CRASHLOG_MAX_UNCONSIDERED_STATE_MB, default 1024): past it a new dump is refused and none held is dropped. A dump with no report id (an older phone, or "Send my
 state" on its own) is UNLINKED: a photograph with nothing to be judged against, so only the newest few are
 kept (CRASHLOG_KEEP_STATES, default 5). Nothing here imports the web framework, so the rules can be tested
 without it, and nothing here knows what "considered" means: that lives next to the findings.
@@ -23,7 +23,7 @@ from typing import Any
 KIND = "totum-state-dump"
 KEEP = int(os.environ.get("CRASHLOG_KEEP_STATES", "5"))
 MAX_BYTES = int(os.environ.get("CRASHLOG_MAX_STATE_MB", "32")) * 1024 * 1024
-MAX_UNPACKED = 8 * MAX_BYTES
+MAX_UNPACKED = int(os.environ.get("CRASHLOG_MAX_STATE_UNPACKED_MB", "48")) * 1024 * 1024
 BUDGET_BYTES = int(os.environ.get("CRASHLOG_MAX_UNCONSIDERED_STATE_MB", "1024")) * 1024 * 1024
 SUFFIX = ".json.gz"
 LINKED = "linked"
@@ -157,16 +157,8 @@ def linked_bytes(directory: Path) -> int:
     return sum(path.stat().st_size for path in linked_files(directory))
 
 
-def enforce_budget(directory: Path, budget_bytes: int) -> list[Path]:
-    files = linked_files(directory)
-    held = sum(path.stat().st_size for path in files)
-    dropped = []
-    while held > budget_bytes and len(files) > 1:
-        oldest = files.pop(0)
-        held -= oldest.stat().st_size
-        oldest.unlink(missing_ok=True)
-        dropped.append(oldest)
-    return dropped
+def has_room(directory: Path, incoming: int, budget_bytes: int) -> bool:
+    return linked_bytes(directory) + incoming <= budget_bytes
 
 
 def _received(path: Path) -> float:

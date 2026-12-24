@@ -11,6 +11,10 @@ services:
     image: totum-crashlog:local
     container_name: totum-crashlog
     restart: unless-stopped
+    # The biggest dump taken (CRASHLOG_MAX_STATE_UNPACKED_MB) is read well inside this. The same number for both
+    # means no swap. It needs the memory cgroup, which `docker info` warns about when the Pi has it off.
+    mem_limit: 512m
+    memswap_limit: 512m
     # No published host port at all. The container joins nginx's own docker network,
     # so nginx reaches it by container name and nothing is exposed to the LAN. (A
     # loopback-published port would NOT work: nginx resolves host.docker.internal to

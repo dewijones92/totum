@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.cast.CastTarget
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaKind
@@ -304,8 +305,8 @@ private fun rememberNewEpisodes(container: AppContainer, selected: TopLevelDesti
     val context = LocalContext.current
     val store = remember { TabSeenStore(context.applicationContext) }
     val seen by store.seen.collectAsStateWithLifecycle()
-    val loaded by remember(container) { container.podcastRepository.observeEpisodes() }
-        .collectAsStateWithLifecycle<List<com.dewijones92.totum.domain.MediaItem>?>(initialValue = null)
+    val loaded by remember(container) { TabNews.recent(container.podcastRepository) }
+        .collectAsStateWithLifecycle<List<PublishedItem>?>(initialValue = null)
     val episodes = loaded
     val current by rememberUpdatedState(episodes)
     val podcastsSeen = seen[TopLevelDestination.Podcasts]

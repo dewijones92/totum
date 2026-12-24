@@ -15,6 +15,7 @@ PLAYING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":true,"sta
 STARTING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":false,"starting":true}]}'
 HELD = 75
 PULL = "git pull --ff-only -q origin main"
+NO_RELEASE = '{"ok":true}'
 
 
 def health(version):
@@ -48,6 +49,13 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.fake("flock", f'echo "flock $@" >> "{self.calls}"\nexit ${{FAKE_FLOCK_EXIT:-0}}\n')
         self.fake("systemctl", self.systemctl_body())
         (self.dir / "deploy").mkdir()
+        self.compose = self.dir / "deploy" / "docker-compose.yml"
+        self.compose.write_text("old compose\n")
+        self.previous = self.dir / "totum-update-previous"
+        self.good = self.dir / "totum-update-good-compose"
+        self.pending = self.dir / "totum-update-pending"
+        self.bad = self.dir / "totum-update-bad-release"
+        self.note = self.dir / "went-back.txt"
 
     def fake(self, name, body):
         path = self.dir / name
@@ -80,15 +88,17 @@ class DeployWhenIdleTest(unittest.TestCase):
             + 'fail_on_http=\n'
             + 'for a in "$@"; do case $a in -f*) fail_on_http=1 ;; esac; done\n'
             + f'if [ "$kind" = health ] && [ -f "{self.dir}/composed" ]; then\n'
-            + f'  echo "curl health-built" >> "{self.calls}"\n'
+            + '  built=built\n'
+            + f'  [ -f "{self.dir}/backed" ] && built=back\n'
+            + f'  echo "curl health-$built" >> "{self.calls}"\n'
             + '  prev=\n'
             + f'  for a in "$@"; do [ "$prev" = --max-time ] && echo "$a" >> "{self.max_times}"; prev=$a; done\n'
             + '  if [ -n "${FAKE_BUILT_SECONDS:-}" ]; then '
             + self.advance("FAKE_BUILT_SECONDS")
             + "  fi\n"
-            + self.counter("curl-built")
-            + f'  f="{self.answers}/built.$n"\n'
-            + '  [ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/built.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
+            + self.counter("curl-$built")
+            + f'  f="{self.answers}/$built.$n"\n'
+            + '  [ -f "$f" ] || f=$(ls "' + str(self.answers) + '"/$built.[0-9]* 2>/dev/null | sort | tail -n 1)\n'
             + "else\n"
             + f'  echo "curl $kind" >> "{self.calls}"\n'
             + self.counter("curl-$kind")
@@ -130,12 +140,37 @@ class DeployWhenIdleTest(unittest.TestCase):
             + '  cat "$f"\n'
             + "  exit 0\n"
             + "fi\n"
+            + 'case "$1" in\n'
+            + '  ps) echo "${FAKE_PS-totum-fetch}"; exit "${FAKE_PS_EXIT:-0}" ;;\n'
+            + "  inspect)\n"
+            + '    if [ -n "${FAKE_INSPECT_EXIT:-}" ]; then\n'
+            + '      echo "no answer from dockerd"; exit "$FAKE_INSPECT_EXIT"\n'
+            + "    fi\n"
+            + '    case "$3" in\n'
+            + '      *State.Status*) echo "${FAKE_STATE:-running healthy}" ;;\n'
+            + '      *) echo "${FAKE_IMAGE:-sha256:0ld}" ;;\n'
+            + "    esac\n"
+            + "    exit 0 ;;\n"
+            + "  tag)\n"
+            + '    [ -n "${FAKE_TAG_EXIT:-}" ] && echo "no space left on device" >&2\n'
+            + '    exit "${FAKE_TAG_EXIT:-0}" ;;\n'
+            + "esac\n"
             + f'echo "TOTUM_VERSION=${{TOTUM_VERSION:-}}" >> "{self.calls}"\n'
             + 'if [ -z "${TOTUM_VERSION:-}" ]; then\n'
             + '  echo "required variable TOTUM_VERSION is missing a value" >&2; exit 1\n'
             + "fi\n"
             + '[ "$2" = build ] && exit "${FAKE_BUILD_EXIT:-0}"\n'
+            + 'if [ "$2" = -f ]; then\n'
+            + f'  cp "$3" "{self.dir}/compose-gone-back-with"\n'
+            + '  if [ -n "${FAKE_KILL_AT_BACK:-}" ]; then kill -9 $PPID; exit 1; fi\n'
+            + f'  : > "{self.dir}/composed"; : > "{self.dir}/backed"\n'
+            + f'  ls "{self.answers}"/back.[0-9]* >/dev/null 2>&1 || '
+            + f'printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/back.0"\n'
+            + '  exit "${FAKE_BACK_EXIT:-0}"\n'
+            + "fi\n"
+            + f'rm -f "{self.dir}/backed"\n'
             + f': > "{self.dir}/composed"\n'
+            + 'if [ -n "${FAKE_KILL_AT_UP:-}" ]; then kill -9 $PPID; exit 1; fi\n'
             + f'ls "{self.answers}"/built.[0-9]* >/dev/null 2>&1 || '
             + f'printf \'{{"ok":true,"version":"%s"}}\' "$TOTUM_VERSION" > "{self.answers}/built.0"\n'
             + "exit ${FAKE_UP_EXIT:-0}\n"
@@ -173,13 +208,16 @@ class DeployWhenIdleTest(unittest.TestCase):
             + '    printf "%s" "$dirty" ;;\n'
             + '  fetch) failing=${FAKE_FETCH_EXIT:-} ;;\n'
             + '  rev-list) echo "${FAKE_AHEAD:-0}" ;;\n'
-            + '  pull) failing=${FAKE_PULL_EXIT:-} ;;\n'
+            + '  pull)\n'
+            + '    failing=${FAKE_PULL_EXIT:-}\n'
+            + '    [ -n "${FAKE_PULL_COMPOSE:-}" ] && echo "$FAKE_PULL_COMPOSE" > docker-compose.yml\n'
+            + '    [ -n "${FAKE_PULL_OVERWRITES:-}" ] && echo "exit 99" > "$FAKE_PULL_OVERWRITES" ;;\n'
             + "esac\n"
             + 'if [ -n "${failing:-}" ]; then echo "fatal: unable to access" >&2; exit "$failing"; fi\n'
             + "exit 0\n"
         )
 
-    def run_script(self, *args, **extra):
+    def run_script(self, *args, script=SCRIPT, **extra):
         env = {
             **{k: v for k, v in os.environ.items() if not k.startswith("TOTUM_")},
             "TOTUM_DEPLOY_DIR": str(self.dir / "deploy"),
@@ -195,10 +233,11 @@ class DeployWhenIdleTest(unittest.TestCase):
             "TOTUM_POLL_SECONDS": "60",
             "TOTUM_MAX_WAIT_MINUTES": "5",
             "TOTUM_UPTIME_FILE": str(self.clock),
+            "TOTUM_WENT_BACK_NOTE": str(self.note),
             **extra,
         }
         env = {k: v for k, v in env.items() if v is not None}
-        done = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(["sh", str(script), *args], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return done, calls
 
@@ -614,13 +653,15 @@ class DeployWhenIdleTest(unittest.TestCase):
                 self.assertIn("(fatal: unable to access)", done.stdout)
                 self.assertFalse(self.deployed(calls))
 
-    def test_a_plain_deploy_by_hand_never_reads_the_pis_release(self):
+    def test_a_plain_deploy_by_hand_reads_the_pis_release_only_to_remember_it_never_to_compare_it(self):
         self.quiet()
+        self.sequence("health", [health("0.1.1135")])
 
         done, calls = self.run_script("0.1.912")
 
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertNotIn("curl health", calls)
+        self.assertLess(calls.index(PULL), calls.index("curl health"))
+        self.assertIn("remembered 0.1.1135 to go back to", done.stdout)
         self.assertTrue(self.deployed(calls))
 
     def test_asked_to_deploy_only_onto_an_older_pi_it_builds_when_the_pi_is_still_older(self):
@@ -983,6 +1024,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_each_health_request_and_sleep_is_capped_to_the_time_left(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
 
         done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", TOTUM_HEALTHY_POLL_SECONDS="25")
@@ -1007,6 +1049,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_with_no_uptime_the_health_wait_is_timed_by_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         missing = self.dir / "no-uptime-here"
 
@@ -1025,6 +1068,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_uptime_that_appears_during_the_wait_is_not_mixed_with_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         late = self.dir / "uptime-later"
         self.fake(
@@ -1046,6 +1090,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_uptime_lost_during_the_wait_ends_it_rather_than_switching_to_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nrm -f "{self.clock}"\nexit 0\n')
 
@@ -1094,6 +1139,402 @@ class DeployWhenIdleTest(unittest.TestCase):
                 )
                 self.assertNotIn(PULL, calls)
                 self.assertFalse(self.deployed(calls))
+
+    def older_pi(self):
+        self.quiet()
+        self.sequence("health", [health("0.1.1076")])
+
+    def answer_afresh(self, name, values):
+        for old in self.answers.glob(f"{name}.[0-9]*"):
+            old.unlink()
+        (self.dir / f"curl-{name}.n").unlink(missing_ok=True)
+        self.sequence(name, values)
+
+    def update(self, *args, **extra):
+        self.calls.unlink(missing_ok=True)
+        return self.run_script(*(args or ("0.1.1130",)), TOTUM_HEALTHY_MINUTES="1", **extra)
+
+    def went_back(self, calls):
+        return [c for c in calls if c.startswith("docker compose -f ")]
+
+    def bad_line(self):
+        return self.bad.read_text().split()[:2]
+
+    def test_before_the_build_it_remembers_the_healthy_release_its_image_and_the_compose_file_it_ran_with(self):
+        self.older_pi()
+
+        done, calls = self.update(FAKE_PULL_COMPOSE="new compose", FAKE_IMAGE="sha256:abc")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual("# 0.1.1076 sha256:abc\nold compose\n", self.previous.read_text())
+        tagged = calls.index("docker tag sha256:abc totum-fetch:previous")
+        self.assertLess(tagged, calls.index("docker compose build"))
+        self.assertEqual("# 0.1.1130\nnew compose\n", self.good.read_text())
+        self.assertEqual([], self.went_back(calls))
+        for record in (self.pending, self.bad, self.note):
+            self.assertFalse(record.exists(), record)
+
+    def test_a_release_that_is_not_healthy_goes_back_to_the_remembered_image_and_compose_file(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update(FAKE_PULL_COMPOSE="new compose")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("deployed but not healthy: totum-fetch was rebuilt on 0.1.1130", done.stdout)
+        self.assertIn("went back: 0.1.1130 was not healthy, and totum-fetch answers on", done.stdout)
+        back = (
+            f"docker compose -f {self.previous} --project-directory {self.dir}/deploy "
+            "up -d --no-build --force-recreate"
+        )
+        self.assertEqual([back], self.went_back(calls))
+        after = calls[calls.index("docker compose up -d"):]
+        self.assertIn("docker tag sha256:0ld totum-fetch:0.1.1076", after)
+        self.assertEqual("TOTUM_VERSION=0.1.1076", after[after.index(back) + 1])
+        self.assertFalse(any(c.startswith("git ") for c in after), "no network")
+        self.assertNotIn("docker compose build", after)
+        self.assertIn("old compose", (self.dir / "compose-gone-back-with").read_text())
+        self.assertEqual(["0.1.1130", "1"], self.bad_line())
+        self.assertEqual("0.1.1130 0.1.1076\n", self.note.read_text())
+        self.assertEqual("# 0.1.1076\nold compose\n", self.good.read_text())
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.down.exists(), "the server answers again, so it is not down")
+
+    def test_it_goes_back_with_the_compose_file_the_release_came_up_with_not_one_a_later_pull_brought(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+        self.good.write_text("# 0.1.1076\ncame up with this\n")
+
+        done, calls = self.update()
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("came up with this", (self.dir / "compose-gone-back-with").read_text())
+        self.assertNotIn("old compose", (self.dir / "compose-gone-back-with").read_text())
+
+    def test_a_compose_up_that_fails_goes_back_unless_the_old_container_still_answers(self):
+        for built, replaced in (("FAIL", 1), (health("0.1.1076"), 0)):
+            with self.subTest(built=built):
+                self.setUp()
+                self.older_pi()
+                self.sequence("built", [built])
+
+                done, calls = self.update(FAKE_UP_EXIT="1")
+
+                self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(replaced, len(self.went_back(calls)))
+                self.assertEqual(["0.1.1130", "1"], self.bad_line())
+                self.assertFalse(self.pending.exists())
+
+    def test_going_back_that_fails_too_has_its_own_exit_and_the_next_run_tries_again(self):
+        for name, extra in (("up", {"FAKE_BACK_EXIT": "1"}), ("health", {})):
+            with self.subTest(name=name):
+                self.setUp()
+                self.older_pi()
+                self.sequence("built", ["FAIL"])
+                self.sequence("back", ["FAIL"])
+
+                done, calls = self.update(**extra)
+
+                self.assertEqual(19, done.returncode, done.stdout + done.stderr)
+                self.assertIn("going back failed too", done.stdout)
+                self.assertEqual("0.1.1130 going-back\n", self.pending.read_text())
+                self.assertTrue(self.down.exists(), "the updater's grace starts here")
+
+                self.answer_afresh("back", ["FAIL", "FAIL", health("0.1.1076")])
+                done, calls = self.update("--finish")
+
+                self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(1, len(self.went_back(calls)))
+                self.assertEqual(["0.1.1130", "1"], self.bad_line(), "one failure is counted once")
+                self.assertFalse(self.pending.exists())
+
+    def test_killed_half_way_through_going_back_the_next_run_goes_back(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update(FAKE_KILL_AT_BACK="1")
+
+        self.assertEqual(-9, done.returncode, done.stdout + done.stderr)
+        self.assertEqual("0.1.1130 going-back\n", self.pending.read_text())
+
+        done, calls = self.update("--finish")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(it was going-back); finishing that first", done.stdout)
+        self.assertEqual(1, len(self.went_back(calls)))
+        self.assertFalse(any(c.startswith("sleep ") for c in calls), "it does not wait for the bad release again")
+        self.assertFalse(any(c.startswith("git ") for c in calls))
+        self.assertEqual(["0.1.1130", "1"], self.bad_line())
+        self.assertFalse(self.pending.exists())
+
+    def test_killed_just_after_the_old_image_came_back_the_next_run_only_notes_it(self):
+        self.older_pi()
+        self.sequence("built", [health("0.1.1076")])
+        (self.dir / "composed").touch()
+        self.previous.write_text("# 0.1.1076 sha256:0ld\nold compose\n")
+        self.pending.write_text("0.1.1130 starting\n")
+
+        done, calls = self.update("--finish")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], self.went_back(calls))
+        self.assertEqual(["0.1.1130", "1"], self.bad_line())
+        self.assertFalse(self.pending.exists())
+
+    def test_killed_while_the_new_release_was_starting_the_next_run_waits_for_it_before_it_goes_back(self):
+        for built, code, backs in ((["FAIL", health("0.1.1130")], 0, 0), (["FAIL"], 18, 1)):
+            with self.subTest(code=code):
+                self.setUp()
+                self.older_pi()
+
+                done, calls = self.update(FAKE_KILL_AT_UP="1")
+
+                self.assertEqual(-9, done.returncode, done.stdout + done.stderr)
+                self.assertEqual("0.1.1130 starting\n", self.pending.read_text())
+
+                self.answer_afresh("built", built)
+                done, calls = self.update("--finish")
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertEqual(backs, len(self.went_back(calls)))
+                self.assertFalse(self.pending.exists())
+                self.assertEqual(bool(backs), self.bad.exists())
+
+    def test_finish_takes_the_lock_and_does_nothing_when_nothing_is_unfinished_or_another_release_runs(self):
+        for pending, said in ((None, "no deploy was left unfinished"), ("0.1.1130 starting\n", "left alone")):
+            with self.subTest(pending=pending):
+                self.setUp()
+                self.sequence("health", [health("0.1.1140")])
+                if pending:
+                    self.pending.write_text(pending)
+
+                done, calls = self.update("--finish")
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertIn(f"flock -n -E {HELD} 9", calls)
+                self.assertFalse(any(c.startswith("docker ") for c in calls), calls)
+                self.assertFalse(self.pending.exists())
+
+    def test_the_first_run_ever_with_nothing_healthy_to_remember_has_nothing_to_go_back_to(self):
+        self.quiet()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update()
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("nothing was remembered earlier, so if 0.1.1130 is not healthy there is no way back", done.stdout)
+        self.assertEqual(3, calls.count("curl health"), "a deploy by hand asks three times, then goes on")
+        self.assertIn("there is nothing to go back to", done.stdout)
+        self.assertEqual([], self.went_back(calls))
+        self.assertEqual(["0.1.1130", "1"], self.bad_line())
+
+        done, calls = self.update("--finish")
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertEqual("", done.stderr)
+
+        self.answer_afresh("built", [health("0.1.1130")])
+        done, calls = self.update("--finish")
+
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.bad.exists(), "it was only slow, so it is not bad after all")
+
+    def test_a_live_server_whose_health_fails_once_is_still_remembered(self):
+        self.quiet()
+        self.sequence("health", [health("0.1.1076"), "FAIL", health("0.1.1076")])
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update(TOTUM_ONLY_IF_PI_OLDER="1")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(try 1 of 3: curl: (7) Failed to connect)", done.stdout)
+        self.assertEqual(1, calls.count("sleep 5"))
+        self.assertEqual("0.1.1130 0.1.1076\n", self.note.read_text())
+
+    def test_on_the_timers_route_a_live_server_whose_release_stays_unread_is_never_replaced(self):
+        for later, reads in (("FAIL", 4), ("STATUS 500\nbroken", 4), (NO_RELEASE, 2)):
+            for down in ("0", "1"):
+                with self.subTest(later=later, down=down):
+                    self.setUp()
+                    self.quiet()
+                    self.sequence("health", [health("0.1.1076"), later])
+                    self.previous.write_text("# 0.1.1070 sha256:older\nolder compose\n")
+
+                    done, calls = self.update(TOTUM_ONLY_IF_PI_OLDER="1", TOTUM_SERVER_DOWN=down)
+
+                    self.assertEqual(20, done.returncode, done.stdout + done.stderr)
+                    self.assertIn("/targets answers, but http://127.0.0.1:8772/health gave no release", done.stdout)
+                    self.assertIn("Nothing was built or replaced, totum-fetch still runs what it ran", done.stdout)
+                    self.assertEqual(reads, calls.count("curl health"))
+                    self.assertFalse(self.deployed(calls))
+                    self.assertFalse(self.pending.exists())
+
+    def test_what_is_running_that_cannot_be_remembered_is_never_replaced(self):
+        def folder(record):
+            record.mkdir()
+
+        for name, extra, prepare, said in (
+            ("disk full at the tag", {"FAKE_TAG_EXIT": "1"}, None, "as totum-fetch:previous (no space left on device"),
+            ("docker silent", {"FAKE_INSPECT_EXIT": "1"}, None, "could not say which image totum-fetch runs"),
+            ("an odd image", {"FAKE_IMAGE": "totum-fetch"}, None, "docker gave 'totum-fetch' as the image"),
+            ("record unwritable", {}, lambda: folder(self.previous), "totum-update-previous could not be written"),
+            ("no compose file", {}, lambda: self.compose.unlink(), "its compose file is empty or unreadable"),
+        ):
+            with self.subTest(name=name):
+                self.setUp()
+                self.older_pi()
+                if prepare:
+                    prepare()
+
+                done, calls = self.update(**extra)
+
+                self.assertEqual(20, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertIn("Nothing was built or replaced, totum-fetch still runs 0.1.1076", done.stdout)
+                self.assertFalse(self.deployed(calls))
+
+    def test_a_deploy_that_could_not_be_finished_after_a_kill_is_not_started(self):
+        self.older_pi()
+        self.pending.mkdir()
+
+        done, calls = self.update()
+
+        self.assertEqual(20, done.returncode, done.stdout + done.stderr)
+        self.assertIn("docker compose build", calls)
+        self.assertNotIn("docker compose up -d", calls)
+
+    def test_a_bad_release_that_cannot_be_noted_stays_pending_until_it_can(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+        self.bad.mkdir()
+
+        done, calls = self.update()
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("could not be noted as bad", done.stdout)
+        self.assertEqual("0.1.1130 starting\n", self.pending.read_text())
+
+        self.bad.rmdir()
+        done, calls = self.update("--finish")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], self.went_back(calls))
+        self.assertEqual(["0.1.1130", "1"], self.bad_line())
+        self.assertFalse(self.pending.exists())
+
+    def test_a_second_failure_is_counted_and_a_newer_release_that_works_clears_it_but_an_older_one_does_not(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+        self.bad.write_text("0.1.1130 1 1000000000\n")
+
+        done, calls = self.update()
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["0.1.1130", "2"], self.bad_line())
+
+        for release, kept in (("0.1.1100", True), ("0.1.1131", False)):
+            (self.dir / "composed").unlink()
+            self.answer_afresh("built", [health(release)])
+            done, calls = self.update(release)
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            self.assertEqual(kept, self.bad.exists(), release)
+            self.assertFalse(self.note.exists())
+
+    def test_it_does_not_go_back_while_a_target_plays_through_the_release_that_is_not_healthy(self):
+        self.sequence("targets", [IDLE, IDLE, IDLE, PLAYING])
+        self.sequence("logs", [""])
+        self.sequence("health", [health("0.1.1076")])
+        self.sequence("built", ["STATUS 500\nbroken"])
+
+        done, calls = self.update()
+
+        self.assertEqual(11, done.returncode, done.stdout + done.stderr)
+        self.assertIn("not going back to 0.1.1076 yet: 0.1.1130 is not healthy but it is in use", done.stdout)
+        self.assertEqual([], self.went_back(calls))
+        self.assertTrue(self.pending.exists())
+
+    def test_a_server_that_is_down_is_replaced_only_when_asked_for_and_docker_agrees(self):
+        gone = {"FAKE_PS": ""}
+        for name, targets, extra, code, said in (
+            ("no container", "FAIL", gone, 0, "there is no container totum-fetch"),
+            ("exited", "FAIL", {"FAKE_STATE": "exited unhealthy"}, 0, "'exited unhealthy'"),
+            ("crash loop", "FAIL", {"FAKE_STATE": "restarting unhealthy"}, 0, "'restarting unhealthy'"),
+            ("runs but answers nobody", "FAIL", {"FAKE_STATE": "running unhealthy"}, 0, "'running unhealthy'"),
+            ("never got up", "FAIL", {"FAKE_STATE": "running starting"}, 0, "'running starting'"),
+            ("docker calls it healthy", "FAIL", {"FAKE_STATE": "running healthy"}, 7, "'running healthy'"),
+            ("no health check", "FAIL", {"FAKE_STATE": "running none"}, 7, "'running none'"),
+            ("paused", "FAIL", {"FAKE_STATE": "paused unhealthy"}, 7, "'paused unhealthy'"),
+            ("docker silent", "FAIL", {"FAKE_PS_EXIT": "1"}, 7, "docker could not say whether totum-fetch is there"),
+            ("no state", "FAIL", {"FAKE_INSPECT_EXIT": "1"}, 7, "docker could not say what state totum-fetch is in"),
+            ("an HTTP error", "STATUS 500\nbroken", gone, 7, "something answers there (curl exit 22)"),
+            ("no list of targets", "{}", gone, 7, "was not readable JSON with a list of targets"),
+            ("not asked for", "FAIL", {**gone, "TOTUM_SERVER_DOWN": "0"}, 7, "cannot read"),
+        ):
+            with self.subTest(name=name):
+                self.setUp()
+                self.sequence("targets", [targets])
+                self.sequence("logs", [""])
+
+                done, calls = self.update(**{"TOTUM_SERVER_DOWN": "1", "TOTUM_ONLY_IF_PI_OLDER": "1", **extra})
+
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
+                self.assertIn(said, done.stdout)
+                self.assertEqual(code == 0, "docker compose up -d" in calls)
+
+    def test_a_server_that_stopped_answering_but_served_something_just_now_is_still_busy(self):
+        self.sequence("targets", ["FAIL"])
+        self.sequence("logs", ["[home] serving film.mkv bytes 0-99 of 100\n"])
+
+        done, calls = self.update(TOTUM_SERVER_DOWN="1", FAKE_STATE="running unhealthy")
+
+        self.assertEqual(3, done.returncode, done.stdout + done.stderr)
+        self.assertFalse(self.deployed(calls))
+
+    def test_from_a_server_that_was_down_a_bad_release_goes_back_to_the_one_remembered_earlier(self):
+        self.sequence("targets", ["FAIL"])
+        self.sequence("logs", [""])
+        self.sequence("built", ["FAIL"])
+        self.previous.write_text("# 0.1.1070 sha256:older\nolder compose\n")
+
+        done, calls = self.update(TOTUM_SERVER_DOWN="1", FAKE_STATE="exited none")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("0.1.1070, remembered earlier, stays the one to go back to", done.stdout)
+        self.assertIn("docker tag sha256:older totum-fetch:0.1.1070", calls)
+        self.assertEqual("0.1.1130 0.1.1070\n", self.note.read_text())
+
+    def test_going_back_leaves_no_child_holding_the_lock(self):
+        self.older_pi()
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update()
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        for child in ("docker tag", "docker inspect", "docker compose -f"):
+            self.assertTrue(any(c.startswith(child) for c in calls), child)
+        self.assertEqual("", self.fds.read_text() if self.fds.exists() else "", done.stdout)
+
+    def test_a_pull_that_rewrites_the_script_in_place_does_not_change_the_run_going_on(self):
+        for exit_code, built in ((0, None), (18, ["FAIL"])):
+            with self.subTest(exit_code=exit_code):
+                self.setUp()
+                copy = self.dir / "tools" / "pi"
+                copy.mkdir(parents=True)
+                for name in ("deploy-when-idle.sh", "releases.sh"):
+                    shutil.copy(SCRIPT.with_name(name), copy / name)
+                self.older_pi()
+                if built:
+                    self.sequence("built", built)
+                script = copy / "deploy-when-idle.sh"
+
+                done, calls = self.update(
+                    script=script, FAKE_PULL_OVERWRITES=str(script), TOTUM_SCRATCH_DIR=str(self.dir)
+                )
+
+                self.assertEqual("exit 99\n", script.read_text(), "the pull really rewrote it")
+                self.assertEqual(exit_code, done.returncode, done.stdout + done.stderr)
 
 
 if __name__ == "__main__":

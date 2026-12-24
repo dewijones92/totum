@@ -95,14 +95,14 @@ readily as on Drive, so a backup that would be lost with the phone could look sa
   Android quote it, so they pass through `BackupPlace.withoutAddresses`.
 - **Android's own cloud backup and move to a new phone** (`data_extraction_rules.xml`) were on with the empty sample rules, so
   they could carry what this ADR keeps out of a backup. Every credential store is now left out of both: the files of
-  `StateDump.CREDENTIAL_FILES` (the one list, which now has the AirPlay pairing too) and `totum_settings`, which holds the
+  `PreferenceFiles.CREDENTIALS` (the one list, which now has the AirPlay pairing too) and `totum_settings`, which holds the
   home server's token and the Prowlarr key beside the ordinary settings. The phone's identity and the picked backup address are
   left out as well, since both belong to one phone.
 - **What that costs:** a phone set up from Android's own backup starts with default settings and signed out. The backup of
   this ADR carries the settings.
 - **A test pins it:** `CredentialsStayOutOfAndroidsOwnBackupTest` fails when a listed store is not excluded, and when a class
   that opens a preferences file and speaks of tokens, credentials, secrets, passwords, API keys or visitor ids has no excluded
-  file. A store that uses none of those words is not caught, so it must be added to `CREDENTIAL_FILES` by hand.
+  file. A store that uses none of those words is not caught, so it must be added to `CREDENTIALS` by hand.
 
 ## Amendment 2026-12-24: the newest place wins
 
@@ -120,3 +120,9 @@ an episode played yesterday back to last week. The rule is now **newest wins** (
   back.
 
 Part of [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md).
+
+## Amendment 2026-12-24: a failed restore writes nothing
+
+A place is set up only after its restore succeeds or it is known to be empty, and a backup this phone never restored or wrote is kept
+before the first write there. See
+[ADR 277](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md).

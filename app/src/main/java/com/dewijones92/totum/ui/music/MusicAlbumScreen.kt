@@ -41,6 +41,7 @@ import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
+import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListToolsActions
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
@@ -75,7 +76,7 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
         SelectableSongs("album", everyTrack, tracks, Modifier.weight(1f), key = page.label) {
             LazyColumn(Modifier.fillMaxSize()) {
                 when (val current = state) {
-                    MusicAlbumViewModel.State.Loading -> item { MusicLoading() }
+                    MusicAlbumViewModel.State.Loading -> item { ListLoading() }
                     is MusicAlbumViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                     is MusicAlbumViewModel.State.Loaded -> {
                         item { AlbumHeader(current.album) }

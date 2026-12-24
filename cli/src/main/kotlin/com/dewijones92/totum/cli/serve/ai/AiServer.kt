@@ -125,14 +125,14 @@ internal class AiServer(
     }
 
     private fun health(): String {
-        val day = usage.summary(1, clock()).days.single()
+        val today = usage.today(clock())
         return buildJsonObject {
             put("ok", true)
             put("model", model)
             put("effort", EFFORT)
             put("signedIn", signedIn?.let(::JsonPrimitive) ?: JsonPrimitive(null as String?))
-            put("callsToday", day.calls)
-            put("failuresToday", day.failures)
+            put("callsToday", today.calls)
+            put("failuresToday", today.failures)
         }.toString()
     }
 

@@ -3,8 +3,6 @@ package com.dewijones92.totum.data.diagnostics
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.data.ask.state.StateTestData
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -12,7 +10,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
-import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 
 class StateDumpTest {
@@ -63,39 +60,6 @@ class StateDumpTest {
     private fun gunzip(bytes: ByteArray): String =
         GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes().toString(Charsets.UTF_8) }
 
-    private class WriteSizes : OutputStream() {
-        var largest = 0
-        var total = 0L
-        override fun write(b: Int) {
-            total += 1
-            largest = maxOf(largest, 1)
-        }
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            total += len
-            largest = maxOf(largest, len)
-        }
-    }
-
-    @Test
-    fun `a dump of tens of megabytes is written in small pieces, never as one allocation`() {
-        val rows = (0 until BIG_ROWS).associate { "item-$it" to JsonPrimitive("x".repeat(BIG_ROW_CHARS) + it) }
-        val json = JsonObject(mapOf("queue" to JsonObject(rows)))
-        val sizes = WriteSizes()
-
-        StateDump.writeJson(json, sizes)
-
-        assertTrue("only ${sizes.total} bytes were written", sizes.total > MIB * 10)
-        assertTrue("one write of ${sizes.largest} bytes", sizes.largest <= MIB)
-    }
-
-    @Test
-    fun `a streamed dump unpacks to exactly the json that was built`() {
-        val dump = built()
-
-        assertEquals(dump.json, StateDump.unpack(dump.gzipped))
-    }
-
     @Test
     fun `the dump is gzip and holds the backup, the ask state and the preferences`() {
         val dump = built()
@@ -106,7 +70,7 @@ class StateDumpTest {
         listOf("\"format\"", "\"backup\"", "\"state\"", "\"preferences\"").forEach {
             assertTrue("$it missing", text.contains(it))
         }
-        assertEquals(StateDump.FORMAT, dump.json["format"].toString().toInt())
+        assertEquals(StateDump.FORMAT, StateDump.unpack(dump.gzipped)["format"].toString().toInt())
     }
 
     @Test
@@ -150,7 +114,7 @@ class StateDumpTest {
 
     @Test
     fun `preferences keep their types and a stored JSON value is read as JSON`() {
-        val prefs = built().json["preferences"].toString()
+        val prefs = StateDump.unpack(built().gzipped)["preferences"].toString()
 
         assertTrue(prefs, prefs.contains("\"gapless_queue\":true"))
         assertTrue(prefs, prefs.contains("\"wifi_max_height\":1080"))
@@ -174,13 +138,31 @@ class StateDumpTest {
     }
 
     @Test
-    fun `something that is not a dump has no backup`() {
-        assertNull(StateDump.backupOf(StateDump.unpack(StateDump.packText("""{"hello":1}"""))))
+    fun `a preference file nobody has classified is left out and named`() {
+        val dump = StateDump.build(
+            StateTestData.inputs(),
+            preferences + mapOf(
+                "somebody_elses_file" to mapOf("made-up-name" to "made-up-value"),
+                "totum_seen_bell" to mapOf("seen" to setOf("made-up-item")),
+            ),
+        )
+
+        val text = gunzip(dump.gzipped)
+        assertEquals(listOf("somebody_elses_file"), dump.leftOut.unclassifiedFiles)
+        listOf("somebody_elses_file", "made-up-name", "made-up-value").forEach {
+            assertFalse("\"$it\" is in the dump", text.contains(it))
+        }
+        assertTrue(text.contains("totum_seen_bell"))
+        assertTrue(text.contains("made-up-item"))
     }
 
-    private companion object {
-        const val MIB = 1024 * 1024
-        const val BIG_ROWS = 20_000
-        const val BIG_ROW_CHARS = 700
+    @Test
+    fun `no file is both kept and a credential file`() {
+        assertEquals(emptyList<String>(), PreferenceFiles.CREDENTIALS.filter { it in PreferenceFiles.KEPT })
+    }
+
+    @Test
+    fun `something that is not a dump has no backup`() {
+        assertNull(StateDump.backupOf(StateDump.unpack(StateDump.packText("""{"hello":1}"""))))
     }
 }

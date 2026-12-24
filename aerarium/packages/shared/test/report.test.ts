@@ -24,9 +24,10 @@ const balances: Record<string, Record<string, number>> = {
   isa: { '2026-10-25': 1_000_000, '2026-11-01': 1_060_000 },
   sav: { '2026-10-25': 500_000, '2026-11-01': 501_000 },
 };
-const account = (id: string, kind: ReportAccount['kind']): ReportAccount => ({
+const account = (id: string, kind: ReportAccount['kind'], counted = true): ReportAccount => ({
   id,
   kind,
+  counted,
   balanceAt: (day) => balances[id]?.[day] ?? null,
 });
 
@@ -112,6 +113,29 @@ describe('weeklyReport', () => {
   it('counts only interest outside ISAs since 6 April toward the allowance', () => {
     expect(r.taxYearStart).toBe('2026-04-06');
     expect(r.interestOutsideIsaThisTaxYear).toBe(3_000);
+  });
+});
+
+describe('accounts net worth leaves out', () => {
+  const base = input();
+  const without = (left: string[]) =>
+    weeklyReport({
+      ...base,
+      accounts: base.accounts.map((a) => ({ ...a, counted: !left.includes(a.id) })),
+    });
+
+  it('are left out of markets and debt too', () => {
+    expect(without(['isa', 'card'])).toMatchObject({ markets: 0, debtPaidDown: 0 });
+    expect(without(['card'])).toMatchObject({ markets: 10_000, debtPaidDown: 0 });
+  });
+
+  it('still count for spending, income and interest, as before', () => {
+    expect(without(['isa', 'card', 'sav', 'cur'])).toMatchObject({
+      income: 200_000,
+      spending: 25_000,
+      interest: 1_000,
+      interestOutsideIsaThisTaxYear: 3_000,
+    });
   });
 });
 

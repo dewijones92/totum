@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.ask.AskOutcome
 import com.dewijones92.totum.data.ask.AskRequest
 import com.dewijones92.totum.data.ask.AskService
 import com.dewijones92.totum.data.ask.InMemoryAskChats
+import com.dewijones92.totum.data.ask.SavedChat
+import com.dewijones92.totum.data.ask.SavedTurn
 import com.dewijones92.totum.data.ask.Suggestion
 import com.dewijones92.totum.data.ask.Taste
 import com.dewijones92.totum.data.ask.Verdict
@@ -23,6 +25,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.Operations
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -30,6 +33,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -186,6 +190,55 @@ class AskViewModelTest {
             assertEquals("a dragon film", reopened.uiState.value.turns.single().request)
         }
 
+    private fun savedChat(id: String, vararg requests: String) =
+        SavedChat(id, 1L, requests.map { SavedTurn(it, suggestions = listOf(zog)) })
+
+    /** Two crash reports: the search for a reopened chat's second turn ran on after New chat had cleared the turns. */
+    @Test
+    fun `a new chat started while the last one is still being searched stops that search`() = runTest(dispatcher) {
+        val chats = InMemoryAskChats().apply { save(listOf(savedChat("chat-old", "first", "second"))) }
+        val firstMayAnswer = CompletableDeferred<Unit>()
+        val searched = mutableListOf<String>()
+        val slow = SearchSource { query, limit, after ->
+            searched += query.value
+            firstMayAnswer.await()
+            torrents.search(query, limit, after)
+        }
+        val vm = AskViewModel(service, AskCopies({ listOf(slow) }), { emptyList() }, operations, chats = chats)
+        runCurrent()
+        assertEquals("the first turn's search is under way", 1, searched.size)
+
+        vm.startOver()
+        firstMayAnswer.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("the old chat came back: ${vm.uiState.value.turns}", vm.uiState.value.turns.isEmpty())
+        assertEquals("the second turn was searched for a chat that is gone", 1, searched.size)
+    }
+
+    @Test
+    fun `opening another chat while one is still being searched leaves only the other's turns`() =
+        runTest(dispatcher) {
+            val chats = InMemoryAskChats().apply {
+                save(listOf(savedChat("chat-long", "first", "second"), savedChat("chat-short", "only")))
+            }
+            val mayAnswer = CompletableDeferred<Unit>()
+            val slow = SearchSource { query, limit, after ->
+                mayAnswer.await()
+                torrents.search(query, limit, after)
+            }
+            val vm = AskViewModel(service, AskCopies({ listOf(slow) }), { emptyList() }, operations, chats = chats)
+            runCurrent()
+
+            vm.open("chat-short")
+            mayAnswer.complete(Unit)
+            advanceUntilIdle()
+
+            val turn = vm.uiState.value.turns.single()
+            assertEquals("only", turn.request)
+            assertEquals("its own copies are looked up", "Zog 2 2020", turn.cards.single().best?.title)
+        }
+
     @Test
     fun `a failed ask says why and a failed check keeps the app's order`() = runTest(dispatcher) {
         service.answer = AskOutcome.Failed("❌ The home server took too long")
@@ -220,7 +273,7 @@ class AskViewModelTest {
 
     @Test
     fun `cancelling from the strip ends the ask, so the next one is not refused`() = runTest(dispatcher) {
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
         val slow = object : AskService by service {
             override suspend fun ask(request: AskRequest, progress: (Long) -> Unit): AskOutcome<AskAnswer> {
                 gate.await()

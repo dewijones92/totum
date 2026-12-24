@@ -1,5 +1,6 @@
 package com.dewijones92.totum.innertube.feeds
 
+import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
@@ -69,6 +70,21 @@ class HttpYouTubeFeedsTest {
         assertEquals(276_000L, SeenProgress.positions.value.getValue("vvvvvvvvvvv").positionMs)
         SeenProgress.reset()
     }
+
+    @Test
+    fun `a channel's Shorts are browsed as the account with the Shorts tab, and a later page by its token`() =
+        runBlocking {
+            repeat(2) { server.enqueue(MockResponse.Builder().code(200).body("""{"contents":{}}""").build()) }
+
+            feeds().channelShorts("UCben0000000000000000000")
+            feeds().channel("UCben0000000000000000000", after = PageToken("NEXT"))
+
+            val shorts = server.takeRequest().body?.utf8().orEmpty()
+            assertTrue(shorts, shorts.contains("UCben0000000000000000000"))
+            assertTrue(shorts, shorts.contains("EgZzaG9ydHPyBgUKA5oBAA=="))
+            val later = server.takeRequest().body?.utf8().orEmpty()
+            assertTrue(later, later.contains(""""continuation":"NEXT"""") && !later.contains("browseId"))
+        }
 
     @Test
     fun `the subscriptions feed is the date-ordered grid, without the Most relevant shelf`() = runBlocking {

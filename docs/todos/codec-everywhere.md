@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written in part
 batch: A (2026-11)
 priority: high
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # The codec beside every quality; AV1 first when the hardware decodes it
@@ -45,3 +45,7 @@ ladder for one of the first five items, else the bare height (codec unknown).
 ## Tests written 2026-11-14
 
 `TheQualityMenuNamesTheCodecTest` (both ladders name the winning codec at each height, an unknown or missing codec is the bare height, the id stays the height, live keeps its label), `QualityLabelTest`, `DownloadChooserQualityForTest` (cap, no ladder), `ADownloadSkipsCodecsThePhoneCannotPlayTest` (the yt-dlp selector for every mix of avoid list, cap, language and sound-only; the avoid list is asked for the capped height and never for sound). `CodecsToAvoidTest` already covered the avoid list itself. Owed: `videoChoiceText` (a composable) and a download on a phone without hardware AV1 read from the `[download] ... yt-dlp selector` line.
+
+## Test status check (2026-12-24)
+
+Left without a test on purpose: `videoChoiceText` only puts `QualityLabel` (tested) into a string.

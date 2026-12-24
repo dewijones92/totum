@@ -38,9 +38,10 @@ class ExsurgeActionReceiver : BroadcastReceiver() {
             REPOST -> exsurge.refresh()
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> exsurge.dispatch(ExsurgeEvent.Tick, "system:$action")
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            -> exsurge.dispatch(ExsurgeEvent.Tick, "system:$action")
+            -> exsurge.clockMoved("system:$action")
             else -> Diag.warn(ExsurgeController.TAG, "dewidebug exsurge receiver ignored unknown action=$action")
         }
     }

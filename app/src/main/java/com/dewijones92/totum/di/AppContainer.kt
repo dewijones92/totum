@@ -79,6 +79,8 @@ import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsClient
+import com.dewijones92.totum.data.home.HomeSignIn
+import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.JellyfinApi
 import com.dewijones92.totum.data.home.JellyfinClient
 import com.dewijones92.totum.data.home.TargetsClient
@@ -153,6 +155,7 @@ import com.dewijones92.totum.database.RoomSubscriptionStore
 import com.dewijones92.totum.database.TotumDatabase
 import com.dewijones92.totum.diagnostics.AccountReportValues
 import com.dewijones92.totum.diagnostics.ActivitySnapshotter
+import com.dewijones92.totum.diagnostics.AndroidBuildMemory
 import com.dewijones92.totum.diagnostics.CrashReporter
 import com.dewijones92.totum.diagnostics.DiagnosticSnapshot
 import com.dewijones92.totum.diagnostics.DiagnosticsStore
@@ -165,6 +168,7 @@ import com.dewijones92.totum.diagnostics.NetworkReturnNudge
 import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.ReportSink
 import com.dewijones92.totum.diagnostics.ReportSubmitter
+import com.dewijones92.totum.diagnostics.StateBuildJournal
 import com.dewijones92.totum.diagnostics.StateDumpSource
 import com.dewijones92.totum.diagnostics.UploaderHomeReports
 import com.dewijones92.totum.diagnostics.WorkManagerReportRetry
@@ -180,6 +184,7 @@ import com.dewijones92.totum.diagnostics.preferencesOf
 import com.dewijones92.totum.diagnostics.readProcessExits
 import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
+import com.dewijones92.totum.diagnostics.reportsOwedAState
 import com.dewijones92.totum.diagnostics.runningOnAnEmulator
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.diagnostics.thisDevice
@@ -240,6 +245,8 @@ import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
+import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.PrefsHomeSignInStore
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
@@ -317,6 +324,8 @@ import com.dewijones92.totum.phoneuse.PhoneUse
 import com.dewijones92.totum.phoneuse.PhoneUseContext
 import com.dewijones92.totum.phoneuse.SharedPrefsPhoneUseStore
 import com.dewijones92.totum.phoneuse.withPhoneUse
+import com.dewijones92.totum.pictures.PicturesOnThisPhone
+import com.dewijones92.totum.pictures.picturesOnThisPhone
 import com.dewijones92.totum.pins.HomeScreenShortcuts
 import com.dewijones92.totum.pins.PinPlayer
 import com.dewijones92.totum.pins.PinStore
@@ -331,6 +340,7 @@ import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
+import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
@@ -369,6 +379,7 @@ import com.dewijones92.totum.queue.QueueSkips
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.RepeatOneRule
+import com.dewijones92.totum.queue.SavedRows
 import com.dewijones92.totum.queue.TidyUndoStore
 import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.queue.keepTheQueuesPlace
@@ -424,6 +435,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
@@ -460,6 +472,7 @@ import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
+import com.dewijones92.totum.video.UnsentPositions
 import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -559,6 +572,9 @@ interface AppContainer {
 
     /** Adds a torrent to the home server and turns it into queue items; null when unconfigured. */
     val homeTorrentServer: HomeTorrentServer?
+
+    /** Signs this phone in to the home server. */
+    val homeServerSignIn: HomeServerSignIn
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -591,6 +607,7 @@ interface AppContainer {
     val longOnes: LongOnes? get() = null
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
+    val pictures: PicturesOnThisPhone? get() = null
     val downloadChooser: DownloadChooser
     val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
@@ -982,12 +999,15 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore by lazy {
+    private val accountProgressStore: PlaybackProgressStore get() = jellyfinResumeStore
+
+    private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
             inner = AccountPlaybackProgressStore(playbackProgressStore, accountResumePositions, playedByHand),
             api = { jellyfin },
             offline = ::isOffline,
             scope = applicationScope,
+            unsent = UnsentPositions.saved(context),
         )
     }
 
@@ -1119,6 +1139,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * therefore a property of the HTTP client rather than something this class knows about.
      */
     override val homeTorrentServer: HomeTorrentServer? by lazy { homeTorrentServerOf(appPreferences, httpClient) }
+
+    override val homeServerSignIn: HomeServerSignIn by lazy {
+        HomeServerSignIn(
+            HomeSignIn(PrefsHomeSignInStore(context)),
+            HomeSignInClient(httpClient),
+            appPreferences,
+            operations,
+            applicationScope,
+            context.getString(R.string.home_server_signing_in),
+        )
+    }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
     override val torrentSubtitles: TorrentSidecarSubtitles? by lazy {
@@ -1356,9 +1387,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val skipSegmentSource: SkipSegmentSource get() = sponsorBlock
 
-    private val skipSegmentsOnDisk by lazy {
-        SkipSegmentsOnDisk(sponsorBlock, RoomDownloadStore(database.downloadDao()))
-    }
+    private val downloadStore by lazy { RoomDownloadStore(database.downloadDao()) }
+
+    private val skipSegmentsOnDisk by lazy { SkipSegmentsOnDisk(sponsorBlock, downloadStore) }
 
     private val downloadedCaptions: DownloadedCaptions by lazy {
         DownloadedCaptions(
@@ -1378,7 +1409,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override fun freeDownloadSpaceBytes(): Long? =
         runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
 
-    private val downloadDir = File(context.filesDir, "downloads")
+    private val downloadDir = PhoneFolders.downloads(context)
 
     override val driveBackup: DriveBackup by lazy { driveBackupFor(context, backupService) }
 
@@ -1447,6 +1478,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         lengthBackfillOf(this, context.filesDir, unmetered = { !networkHealth.now().metered }, scope = applicationScope)
     }
 
+    override val pictures: PicturesOnThisPhone by lazy { picturesOnThisPhone(this, context, applicationScope) }
+
     override val downloadChooser: DownloadChooser by lazy {
         DownloadChooser(
             appPreferences,
@@ -1485,7 +1518,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val plainDownloads: DownloadManager by lazy {
         DefaultDownloadManager(
             downloadDir = downloadDir,
-            store = RoomDownloadStore(database.downloadDao()),
+            store = downloadStore,
             // Videos resolve+merge through the engine (bundled ffmpeg); podcast enclosures are a plain HTTP fetch.
             strategy = TeeDownloadStrategy(
                 fallback = HomeCopyFirst(
@@ -1948,7 +1981,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
-                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics()
+                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
+                        stateBuilds.diagnostics() + pictures.diagnostics() + KeptTally.shared.diagnostics()
                 },
             ),
         )
@@ -1973,12 +2007,23 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
             dump = { stateDumps.gzipped() },
+            unfinishedBuildFor = { stateBuilds.takeUnfinished() },
+            wentWithoutState = { report -> stateBuilds.wentWithout(report) },
             hasNetwork = networkStatus::isOnline,
             stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
             partSentFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.PART_SENT_NAME),
             weakLink = { networkHealth.now().weak },
             scheduler = WorkManagerReportRetry(context),
             announceDelivery = { count -> announceDeliveredReports(context, count) },
+            redactor = {
+                val settings = appPreferences.settings.value
+                reportRedactorFor(
+                    settings.homeServerBase,
+                    settings.homeServerToken,
+                    settings.prowlarrApiKey,
+                    keepIdentifiers = true,
+                )
+            },
         )
     }
 
@@ -2001,7 +2046,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             inputs = { checkNotNull(askStateSource) { "no Ask state source" }.inputs() },
             preferences = { preferencesOf(context) },
             installId = { InstallId.get(context) },
+            memory = AndroidBuildMemory(context),
+            journal = stateBuilds,
+            owed = { reportsOwedAState(context) },
         )
+    }
+
+    private val stateBuilds by lazy {
+        StateBuildJournal(File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_BUILDS_NAME))
     }
 
     override val homeReports: HomeReports by lazy { UploaderHomeReports(diagnosticsUploader, stateDumps) }
@@ -2045,17 +2097,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         liveRefresher.start()
         screenReadiness = startScreenReady(context) { playbackController.refreshScreenPage() }
         startDriveBackups(this)
-        startSharedMetadataRepair(
+        applicationScope.startSharedMetadataRepair(
             playbackQueue,
             downloadManager,
             networkStatus,
-            applicationScope,
             MetadataLookups(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
                 lengthBackfill
             ) { homeTorrentServer },
+            SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)
@@ -2451,6 +2503,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // subscribed because NetworkStatus.awaitOnline returns at once while online, and a kick costs
         // a network round trip per held item, so only a genuine offline-to-online edge earns one.
         progressOutboxDrain.kick()
+        applicationScope.launch { jellyfinResumeStore.sendUnsent("the app started") }
         applicationScope.launch {
             var wasOnline = networkHealth.now().online
             while (true) {
@@ -2459,6 +2512,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 if (online && !wasOnline) {
                     Diag.log("yt-sync", "network is back — trying to send held progress")
                     progressOutboxDrain.kick()
+                    launch { jellyfinResumeStore.sendUnsent("the network is back") }
                 }
                 wasOnline = online
             }

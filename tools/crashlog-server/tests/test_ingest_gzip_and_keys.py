@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -63,6 +64,18 @@ class GzipIngestTest(unittest.TestCase):
         listed = self.client.get("/api/reports").json()
         self.assertEqual(1, len(listed))
 
+    def test_a_pc_screen_address_is_answered_in_the_words_the_phone_looks_for(self):
+        def announce(url: str):
+            address = json.dumps({"kind": "screen", "url": url}).encode()
+            return self.client.post("/ingest/gz", content=gzip.compress(address))
+
+        kept = announce("http://192.168.0.42:8765/screen#key=abc12345")
+        refused = announce("https://evil.example/screen")
+
+        self.assertEqual((202, {"screen": "kept"}), (kept.status_code, kept.json()))
+        self.assertEqual((400, {"screen": "refused"}), (refused.status_code, refused.json()))
+        self.assertEqual([], self.client.get("/api/reports").json())
+
     def test_a_plain_report_still_goes_to_ingest_and_is_stored_as_it_came(self):
         body = report("plain")
 
@@ -70,6 +83,31 @@ class GzipIngestTest(unittest.TestCase):
 
         self.assertEqual(202, posted.status_code)
         self.assertEqual(body, self.stored_bytes(posted.json()["id"]))
+
+    def test_a_full_store_refuses_a_new_report_keeps_the_old_one_and_takes_the_new_one_later(self):
+        first = self.client.post("/ingest", content=report("first"), headers={KEY: "one.json"}).json()["id"]
+        with mock.patch.object(main, "_reports_limit", lambda: len(report("first"))):
+            refused = self.client.post("/ingest", content=report("second"), headers={KEY: "two.json"})
+            repeat = self.client.post("/ingest", content=report("first"), headers={KEY: "one.json"})
+
+        self.assertEqual((507, "full"), (refused.status_code, refused.json()["refused"]))
+        self.assertNotIn("id", refused.json())
+        self.assertEqual((202, first), (repeat.status_code, repeat.json()["id"]))
+        self.assertEqual(report("first"), self.stored_bytes(first))
+        self.assertEqual(1, stored_count())
+        self.assertEqual(
+            202, self.client.post("/ingest", content=report("second"), headers={KEY: "two.json"}).status_code
+        )
+
+    def test_a_judged_report_makes_way_for_a_new_one(self):
+        first = self.client.post("/ingest", content=report("first")).json()["id"]
+        main.api_triage(first, state="noise", fixed_in=None, note=None)
+        with mock.patch.object(main, "_reports_limit", lambda: len(report("second"))):
+            second = self.client.post("/ingest", content=report("second"))
+
+        self.assertEqual(202, second.status_code)
+        self.assertEqual([], list(Path(main.REPORTS_DIR).rglob(f"{first}.json")))
+        self.assertEqual(report("second"), self.stored_bytes(second.json()["id"]))
 
     def test_something_that_is_not_gzip_is_a_400_and_stores_nothing(self):
         refused = self.client.post("/ingest/gz", content=report())

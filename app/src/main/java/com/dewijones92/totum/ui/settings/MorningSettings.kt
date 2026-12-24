@@ -6,7 +6,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -35,7 +34,6 @@ internal fun MorningSettings(container: AppContainer) {
     val last by container.lastRuns.observe(MorningWorker.JOB_NAME).collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     val now = LocalNow.current.toEpochMilli()
-    val scope = rememberCoroutineScope()
     val label = stringResource(R.string.morning_op_label)
     val lastLine = when {
         last == null -> stringResource(R.string.settings_morning_never)
@@ -67,16 +65,17 @@ internal fun MorningSettings(container: AppContainer) {
             checked = state.overnightSummaries,
             onCheckedChange = {
                 store.setOvernightSummaries(it)
-                scope.launch { container.aiFeatures.preSummaries?.sync() }
+                container.applicationScope.launch { container.aiFeatures.preSummaries?.sync() }
             },
         )
     }
     Button(
         onClick = {
             if (container.operations.isRunning(MORNING_KEY)) return@Button
-            scope.launch {
+            container.applicationScope.launch {
                 container.operations.tracking(MORNING_KEY, OperationKind.TASK, label) {
-                    val job = container.aiFeatures.morningJob ?: return@tracking OperationEnd.Failed("❌ No morning job")
+                    val job = container.aiFeatures.morningJob
+                        ?: return@tracking OperationEnd.Failed("❌ No morning job")
                     val result = job.runAndTell("settings")
                     container.lastRuns.succeeded(MorningWorker.JOB_NAME, job.detail(result))
                     OperationEnd.Done(result.picks ?: 0, note = result.digestLines?.firstOrNull())

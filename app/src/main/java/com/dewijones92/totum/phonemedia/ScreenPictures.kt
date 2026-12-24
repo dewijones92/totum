@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import androidx.core.net.toUri
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.PhoneMediaEntry
+import com.dewijones92.totum.playback.PhoneFolders
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -22,7 +23,7 @@ fun interface ScreenPictures {
 
 class AndroidScreenPictures(private val context: Context) : ScreenPictures {
 
-    private val dir = File(context.cacheDir, "screen-pictures")
+    private val dir = PhoneFolders.screenPictures(context)
 
     override fun forScreen(entry: PhoneMediaEntry): File? {
         dir.mkdirs()

@@ -1,6 +1,6 @@
 package com.dewijones92.totum.backup
 
-import com.dewijones92.totum.data.diagnostics.StateDump
+import com.dewijones92.totum.data.diagnostics.PreferenceFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,7 +23,7 @@ class CredentialsStayOutOfAndroidsOwnBackupTest {
 
     @Test
     fun `every credential store is left out of cloud backup and of a move to a new phone`() {
-        val stores = StateDump.CREDENTIAL_FILES + SETTINGS
+        val stores = PreferenceFiles.CREDENTIALS + SETTINGS
 
         listOf("cloud-backup", "device-transfer").forEach { section ->
             assertEquals("missing from $section", emptyList<String>(), stores - leftOut(section))

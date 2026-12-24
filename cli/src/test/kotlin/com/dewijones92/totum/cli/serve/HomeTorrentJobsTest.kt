@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -72,6 +73,7 @@ class HomeTorrentJobsTest {
         readTimeoutS: Long = 60,
         torrentReadTimeoutS: Long = 600,
         intercept: Boolean = true,
+        mayReach: (InetAddress) -> Boolean = ::isOutside,
     ) = HomeDownloads(
         dataDir = tmp.newFolder("data"),
         downloadDir = tmp.newFolder("downloads"),
@@ -82,6 +84,7 @@ class HomeTorrentJobsTest {
         transport = transport.takeIf { intercept },
         readTimeoutS = readTimeoutS,
         torrentReadTimeoutS = torrentReadTimeoutS,
+        mayReach = mayReach,
     )
 
     private fun torrent(url: String, id: String = "torrent:abc123:1") = PlayableItem(
@@ -186,7 +189,7 @@ class HomeTorrentJobsTest {
     @Test
     fun `a stalled torrent stream gets the long read timeout, a podcast the short one`() {
         val server = stallingServer(stallMs = 2_500)
-        val home = home(readTimeoutS = 1, torrentReadTimeoutS = 8, intercept = false)
+        val home = home(readTimeoutS = 1, torrentReadTimeoutS = 8, intercept = false, mayReach = { true })
 
         runBlocking { home.start(request(torrent("http://127.0.0.1:${server.address.port}/stream/film.mkv"))) }
         until("the stalled torrent to land") { home.job("torrent:abc123:1")?.state == HomeJobState.DONE }

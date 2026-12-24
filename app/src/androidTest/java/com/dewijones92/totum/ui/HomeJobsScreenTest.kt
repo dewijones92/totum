@@ -16,6 +16,7 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeRetry
+import com.dewijones92.totum.data.home.PiKnowledge
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -25,6 +26,7 @@ import com.dewijones92.totum.domain.StorageUsage
 import com.dewijones92.totum.downloads.DownloadsSection
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.LocalHomeJobs
+import com.dewijones92.totum.ui.common.LocalPiKnowledge
 import com.dewijones92.totum.ui.library.DownloadSort
 import com.dewijones92.totum.ui.library.DownloadsContent
 import com.dewijones92.totum.ui.library.HOME_MOVE_TAG
@@ -76,9 +78,13 @@ class HomeJobsScreenTest {
             job("torrent:ccc:1", "Spinal Tap II: The End Continues (2025)", HomeJobState.DONE),
         )
         val known = androidx.compose.runtime.mutableStateOf(jobs.associateBy { MediaItemId(it.id) })
+        val knowing = androidx.compose.runtime.mutableStateOf(PiKnowledge.Heard(known.value, fromDisk = false))
         rule.setContent {
             TotumTheme {
-                androidx.compose.runtime.CompositionLocalProvider(LocalHomeJobs provides known) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalHomeJobs provides known,
+                    LocalPiKnowledge provides knowing,
+                ) {
                     DownloadsContent(
                         downloaded = emptyList(),
                         inProgress = emptyList(),
@@ -126,9 +132,13 @@ class HomeJobsScreenTest {
             job("torrent:bbb:1", "Frankenstein (2025)", HomeJobState.DOWNLOADING),
         )
         val known = androidx.compose.runtime.mutableStateOf(jobs.associateBy { MediaItemId(it.id) })
+        val knowing = androidx.compose.runtime.mutableStateOf(PiKnowledge.Heard(known.value, fromDisk = false))
         rule.setContent {
             TotumTheme {
-                androidx.compose.runtime.CompositionLocalProvider(LocalHomeJobs provides known) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalHomeJobs provides known,
+                    LocalPiKnowledge provides knowing,
+                ) {
                     DownloadsContent(
                         downloaded = emptyList(),
                         inProgress = emptyList(),

@@ -1,6 +1,7 @@
 #!/bin/sh
 set -u
 set -f
+{
 
 # Run on the Pi by the totum-update timer every 15 minutes (ADR 250), or by hand. It compares the release the
 # Pi's totum-fetch says it runs (GET /health, "version") with the repo's newest Latest release on GitHub (the
@@ -34,7 +35,8 @@ set -f
 # out of grace (one up for two runs in a row between falls is not caught; the restart count below is the backstop).
 # The Pi
 # busy counts as a good check, but busy on every run for 48 hours (TOTUM_BUSY_LIMIT_HOURS) since it was first seen
-# busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check) needs a person. A record that is
+# busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check and by a deploy that replaced the
+# container, healthy or not) needs a person. A record that is
 # not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
 # be written, or does not hold what was written when read back, fails the run.
 #
@@ -66,6 +68,19 @@ set -f
 # systemctl daemon-reload" with the units named. It never runs that itself, and a query that fails, times out or
 # answers a different number of values is said and the run carries on.
 #
+# Going back (ADR 267). When deploy-when-idle.sh left a pending record (.git/totum-update-pending: a run killed between
+# starting a release and proving it), the run first calls it with --finish, before it reads /health. A release noted in
+# .git/totum-update-bad-release (it was not healthy here) is not handed over again: the run says "skipping" and exits
+# 18, so the unit stays failed while the Pi is held back, until Latest is a newer release. It gets one more try,
+# 6 hours after its first failure, since the cause can pass (a full disk, a slow start); after a second failure, none.
+# Once /health has given no HTTP answer for its grace, or going back has failed, the run asks GitHub all the same, and
+# when Latest is newer than the release of the container that is down it hands it over with TOTUM_SERVER_DOWN=1;
+# deploy-when-idle.sh then checks for itself that the server is down. Otherwise it exits 12 (or 11 or 19) as the
+# server is still down; so does any fault on that route, however passing. A /health that answers an HTTP error is
+# never taken as down: GitHub is not asked, and it is exit 12 past its grace, or 11 or 19 at once when going back failed.
+#
+# The whole script is one { ... } group, so the shell has read all of it before a pull can replace this file.
+#
 # Exit 0: a successful check, a passing fault within 6 hours of the last one, the clock not synced yet for less
 # than its limit, or updates held (here, or found by deploy-when-idle.sh, its exit 16; nothing recorded).
 # TOTUM_STALE_HOURS=0 fails the first passing fault at once (exit 10), as a grace or busy limit of 0 does.
@@ -83,13 +98,16 @@ set -f
 # removed, keeping its time), Latest's tag not a release number (checked before $(...) can strip a trailing newline
 # or drop a NUL), Latest not saying prerelease false and draft false as JSON booleans.
 # Exit 10: passing faults for more than 6 hours with no successful check.
-# Exit 11: deploy-when-idle.sh rebuilt the release but /health did not report it in time (deployed but not healthy).
+# Exit 11: deploy-when-idle.sh rebuilt the release but /health did not report it in time (deployed but not healthy) and
+# it did not go back.
 # Exit 12: /health unreachable for longer than its grace.
 # Exit 13: a record could not be written or cleared.
 # Exit 14: busy on every run for longer than its limit, with no deploy.
 # Exit 15: the clock has not synced for longer than its limit (counted in uptime), so nothing can be judged.
+# Exit 18: the Pi went back to the release before Latest, or is still on it because Latest was not healthy here.
+# Exit 19: Latest was not healthy, and going back failed too.
 # Any other exit is deploy-when-idle.sh's own, passed on (4 the clone, 7 cannot read the targets or the logs,
-# 8 docker compose failed, 1 a step failed).
+# 8 docker compose failed, 20 what is running could not be remembered, 1 a step failed).
 
 tag=update-to-latest
 here=$(cd "$(dirname "$0")" && pwd)
@@ -130,7 +148,12 @@ fi
 scratch_dir=$(dirname "$unsynced_file")
 deploy_cmd=${TOTUM_DEPLOY:-$here/deploy-when-idle.sh}
 timer=$(update_timer)
+pending_file=$(update_record pending)
+bad_file=$(update_record bad-release)
+previous_file=$(update_record previous)
 just_recovered=0
+server_down=0
+down_exit=12
 
 say() { printf '%s %s: %s\n' "$(date '+%H:%M:%S')" "$tag" "$*"; }
 
@@ -233,9 +256,13 @@ clear_record() {
     fi
 }
 
+not_held_back_by_use() {
+    clear_record "$busy_file" "a stale busy record would count a later busy spell from too early" "$1, so the Pi is no longer held back by being in use"
+}
+
 checked_ok() {
     if [ "${1:-}" != busy ]; then
-        clear_record "$busy_file" "a stale busy record would count a later busy spell from too early" "the Pi is no longer held back by being in use"
+        not_held_back_by_use "a good check found it not busy"
     fi
     if [ "$just_recovered" = 1 ]; then
         say "not recording a successful check in $state_file: $health_url answered on this run only, after being down; the next run that finds it answering records one"
@@ -283,6 +310,15 @@ health_down() {
             ;;
     esac
     down_minutes=$((rec_age / 60))
+    if [ "$got_exit" -ne 0 ] && { [ "$down_exit" -ne 12 ] || [ "$down_minutes" -ge "$grace_minutes" ]; }; then
+        server_down=1
+        say "$health_url has given no answer for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is down, so a newer release may replace it; asking GitHub"
+        return
+    fi
+    if [ "$down_exit" -ne 12 ]; then
+        say "$health_url answers with an error and going back did not get a healthy server ($deploy_cmd --finish exited $down_exit), so this is no passing fault; look at: docker logs totum-fetch. Nothing was deployed, the next run tries again"
+        exit "$down_exit"
+    fi
     if [ "$down_minutes" -ge "$grace_minutes" ]; then
         say "$health_url has been unreachable for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is not answering, which does not pass by itself; look at: docker logs totum-fetch. Nothing was deployed."
         exit 12
@@ -290,7 +326,16 @@ health_down() {
     passing_fault "$health_url unreachable for $down_minutes min of the $grace_minutes min allowed (totum-fetch starting or rebuilding?), so the Pi's release is not known; nothing was deployed"
 }
 
+still_down() {
+    say "$1"
+    say "$health_url has been unreachable for $down_minutes min (limit $grace_minutes min): totum-fetch is not answering, which does not pass by itself; look at: docker logs totum-fetch"
+    exit "$down_exit"
+}
+
 passing_fault() {
+    if [ "$server_down" = 1 ]; then
+        still_down "$1"
+    fi
     say "$1"
     record_age "$state_file"
     if [ "$rec_state" = none ]; then
@@ -309,7 +354,7 @@ passing_fault() {
     exit 0
 }
 
-say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s systemd-timeout=${systemd_timeout}s kill-after=${kill_after}s units=$unit_dir hold-timer=$timer"
+say "pi-health=$health_url latest=$latest_url deploy=$deploy_cmd state=$state_file stale-after=${stale_hours}h health-down=$down_file health-grace=${grace_minutes}min busy-since=$busy_file busy-limit=${busy_hours}h unsynced-since=$unsynced_file unsynced-limit=${unsynced_hours}h docker-timeout=${docker_timeout}s systemd-timeout=${systemd_timeout}s kill-after=${kill_after}s units=$unit_dir pending=$pending_file bad-release=$bad_file hold-timer=$timer"
 
 boot_at=
 if read_uptime "$uptime_file"; then
@@ -369,6 +414,78 @@ clock_unsynced() {
     exit 0
 }
 
+inspect_container() {
+    inspect_out=
+    inspect_exit=
+    inspect_file=$(scratch_file restarts) || return 1
+    $timeout_cmd -k "$kill_after" "$docker_timeout" $docker_cmd inspect -f "$1" "$container" >"$inspect_file" 2>&1 </dev/null
+    inspect_exit=$?
+    inspect_out=$(cat "$inspect_file" 2>/dev/null)
+    rm -f "$inspect_file" 2>/dev/null
+}
+
+release_that_is_down() {
+    pi_release=
+    if inspect_container '{{.Config.Image}}' && [ "$inspect_exit" -eq 0 ] && is_release "${inspect_out##*:}"; then
+        pi_release=${inspect_out##*:}
+        say "the container that is down is on $pi_release (docker's image name '$(one_line "$inspect_out" 80)')"
+    elif pi_release=$(record_release "$previous_file"); then
+        say "docker did not say which release $container is on ($(one_line "$inspect_out" 120)); taking $pi_release, the one remembered in $previous_file"
+    else
+        say "docker did not say which release $container is on ($(one_line "$inspect_out" 120)) and none is remembered in $previous_file; any Latest may replace it"
+    fi
+}
+
+finish_pending() {
+    say "$pending_file is there, so an earlier deploy was not finished; handing that to $deploy_cmd --finish before anything else"
+    $deploy_cmd --finish
+    status=$?
+    case $status in
+        0) say "deploy-when-idle finished it: nothing is left half done" ;;
+        11 | 19)
+            say "deploy-when-idle could not get a healthy server back (exit $status); looking for a newer release that can replace it"
+            down_exit=$status
+            not_held_back_by_use "the earlier run replaced the container"
+            ;;
+        18)
+            say "deploy-when-idle finished it by going back to the release before; the next run looks for a newer one"
+            not_held_back_by_use "the container was replaced"
+            exit 18
+            ;;
+        75) passing_fault "another deploy holds the deploy lock, so it is the one to finish that; leaving it to it" ;;
+        *)
+            say "deploy-when-idle --finish exited $status; read its lines above. Nothing else was tried"
+            exit "$status"
+            ;;
+    esac
+}
+
+skip_bad_release() {
+    if read_bad_release "$bad_file" && [ "$bad_release" = "$latest" ]; then
+        bad_age=$(($(date +%s) - bad_since))
+        bad_said="$latest was not healthy on this Pi (failure $bad_tries, $((bad_age / 60)) min ago, in $bad_file)"
+        if [ "$bad_tries" -lt 2 ] && [ "$bad_age" -ge $((bad_retry_hours * 3600)) ]; then
+            say "$bad_said; $bad_retry_hours h have passed, so it gets its one more try, in case the cause has passed"
+            return
+        fi
+        if [ "$bad_tries" -lt 2 ]; then
+            bad_next="one more try once $bad_retry_hours h have passed"
+        else
+            bad_next="no more tries"
+        fi
+    elif read_pending "$pending_file" && [ "$pending_release" = "$latest" ]; then
+        bad_said="$latest was put in by a run that never finished ($pending_file)"
+        bad_next="that is finished first"
+    else
+        return
+    fi
+    say "skipping $latest: $bad_said; $bad_next, or as soon as Latest is a newer release. Nothing was deployed, the Pi stays on ${pi_release:-what it has}. Failing so systemctl --failed shows it"
+    if [ "$server_down" = 1 ]; then
+        still_down "the server is down and Latest cannot help"
+    fi
+    exit 18
+}
+
 unit_files_check() {
     units=
     set +f
@@ -424,23 +541,23 @@ fi
 
 hold_check "at the start, before the Pi, docker or GitHub is asked"
 
+if [ -e "$pending_file" ]; then
+    finish_pending
+fi
+
 http_get "$health_url" 10
 health=$got_body
 
-if restarts_file=$(scratch_file restarts); then
-    $timeout_cmd -k "$kill_after" "$docker_timeout" $docker_cmd inspect -f '{{.RestartCount}}' "$container" >"$restarts_file" 2>&1 </dev/null
-    restarts_exit=$?
-    restarts=$(cat "$restarts_file" 2>/dev/null)
-    rm -f "$restarts_file" 2>/dev/null
-    case $restarts_exit in
+if inspect_container '{{.RestartCount}}'; then
+    case $inspect_exit in
         0)
-            say "$container restart-count=$(one_line "$restarts" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
+            say "$container restart-count=$(one_line "$inspect_out" 20) (docker's count since the container was created; climbing between runs means it keeps falling over)"
             ;;
         124 | 137)
-            say "$container restart count unreadable ($(timed_out_said "$restarts_exit" "$docker_timeout"); dockerd may be wedged); carrying on"
+            say "$container restart count unreadable ($(timed_out_said "$inspect_exit" "$docker_timeout"); dockerd may be wedged); carrying on"
             ;;
         *)
-            say "could not read $container's restart count (exit $restarts_exit: $(one_line "$restarts" 120)); carrying on"
+            say "could not read $container's restart count (exit $inspect_exit: $(one_line "$inspect_out" 120)); carrying on"
             ;;
     esac
 else
@@ -458,20 +575,24 @@ case $got_kind in
         exit 4
         ;;
 esac
-pi_release=$(printf '%s' "$health" | release_number_json version)
-pi_release_read=$?
-if [ "$pi_release_read" -ne 0 ]; then
-    if drop_answered_mark "$down_file"; then
-        say "removed the answered mark from $down_file and kept its first-seen-down time: $health_url answered without a release on this run, so it has not answered on two runs in a row"
+if [ "$server_down" = 1 ]; then
+    release_that_is_down
+else
+    pi_release=$(printf '%s' "$health" | release_number_json version)
+    pi_release_read=$?
+    if [ "$pi_release_read" -ne 0 ]; then
+        if drop_answered_mark "$down_file"; then
+            say "removed the answered mark from $down_file and kept its first-seen-down time: $health_url answered without a release on this run, so it has not answered on two runs in a row"
+        fi
+        if [ "$pi_release_read" -eq 3 ]; then
+            say "the Pi's release '$(one_line "$pi_release" 40)' from $health_url is not a release number like 0.1.1130 (an older build with no version, or a debug build), so it cannot be compared; GitHub was not asked and nothing was deployed"
+        else
+            say "the answer from $health_url was not readable JSON ($(one_line "$health" 80)); GitHub was not asked and nothing was deployed, look at what answers on that port"
+        fi
+        exit 4
     fi
-    if [ "$pi_release_read" -eq 3 ]; then
-        say "the Pi's release '$(one_line "$pi_release" 40)' from $health_url is not a release number like 0.1.1130 (an older build with no version, or a debug build), so it cannot be compared; GitHub was not asked and nothing was deployed"
-    else
-        say "the answer from $health_url was not readable JSON ($(one_line "$health" 80)); GitHub was not asked and nothing was deployed, look at what answers on that port"
-    fi
-    exit 4
+    health_answered
 fi
-health_answered
 
 http_get "$latest_url" 20 -A "$user_agent" -H 'Accept: application/vnd.github+json'
 latest_json=$got_body
@@ -503,7 +624,15 @@ if ! is_release "$latest"; then
     exit 4
 fi
 
-case $(release_order "$latest" "$pi_release") in
+if [ -z "$pi_release" ]; then
+    order=newer
+else
+    order=$(release_order "$latest" "$pi_release")
+fi
+if [ "$server_down" = 1 ] && [ "$order" != newer ]; then
+    still_down "Latest $latest is not newer than $pi_release, the release that is down, so no release can replace it; nothing was deployed"
+fi
+case $order in
     same)
         say "up to date: the Pi already runs Latest $latest; nothing to deploy"
         checked_ok
@@ -514,14 +643,15 @@ case $(release_order "$latest" "$pi_release") in
         ;;
 esac
 
+skip_bad_release
 hold_check "just before handing $latest to $deploy_cmd"
-say "Latest $latest is newer than the Pi's $pi_release; handing it to $deploy_cmd, which waits until nothing plays and checks the Pi and the hold again before the pull"
-TOTUM_ONLY_IF_PI_OLDER=1 $deploy_cmd "$latest"
+say "Latest $latest is newer than the Pi's ${pi_release:-unknown release}; server-down=$server_down; handing it to $deploy_cmd, which waits until nothing plays and checks the Pi and the hold again before the pull"
+TOTUM_SERVER_DOWN=$server_down TOTUM_ONLY_IF_PI_OLDER=1 $deploy_cmd "$latest"
 status=$?
 unit_files_check
 case $status in
     0)
-        say "done: deploy-when-idle deployed $latest (the Pi was on $pi_release)"
+        say "done: deploy-when-idle deployed $latest (the Pi was on ${pi_release:-an unknown release})"
         checked_ok
         ;;
     5)
@@ -536,6 +666,9 @@ case $status in
         passing_fault "deploy-when-idle could not read whether updates are held, so it refused; $latest was not deployed and the Pi stays on $pi_release"
         ;;
     3)
+        if [ "$server_down" = 1 ]; then
+            still_down "deploy-when-idle found the server in use or serving a moment ago, so $latest waits for the next run"
+        fi
         record_age "$busy_file"
         if [ "$rec_state" = none ]; then
             write_record "$busy_file"
@@ -560,10 +693,22 @@ case $status in
         ;;
     11)
         say "deploy-when-idle rebuilt $latest but the container did not report it on $health_url in time (deployed but not healthy; if /health was unreadable it recorded it as first seen down in $down_file); this does not pass by itself, look at: docker logs totum-fetch"
+        not_held_back_by_use "the container was replaced"
         exit 11
+        ;;
+    18)
+        say "$latest was not healthy, so deploy-when-idle went back and the release before it answers again; it is not tried again before $bad_retry_hours h have passed, and a newer Latest is taken at once. Failing so systemctl --failed shows it"
+        not_held_back_by_use "the container was replaced"
+        exit 18
+        ;;
+    19)
+        say "$latest was not healthy and going back failed too, so totum-fetch is down; the next run tries again to go back, and a newer Latest can replace it. Look at: docker logs totum-fetch"
+        not_held_back_by_use "the container was replaced"
+        exit 19
         ;;
     *)
         say "deploy-when-idle exited $status, so $latest may not be running; read its lines above"
         exit "$status"
         ;;
 esac
+}

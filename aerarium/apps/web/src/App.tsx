@@ -6,7 +6,7 @@ import { ReportsPage } from './reports/ReportsPage.tsx';
 import { RemindersPage } from './reminders/RemindersPage.tsx';
 import { TransactionsPage } from './transactions/TransactionsPage.tsx';
 import { DashboardPage } from './dashboard/DashboardPage.tsx';
-import { HealthBar } from './health/HealthBar.tsx';
+import { HealthBar, UnreachableBar } from './health/HealthBar.tsx';
 import { HealthPage } from './health/HealthPage.tsx';
 import { useHealth } from './health/use-health.ts';
 import { names, strings, tips } from './strings.ts';
@@ -44,11 +44,15 @@ export function App() {
           ))}
         </nav>
       </header>
-      <HealthBar report={health.data} />
+      {health.error ? (
+        <UnreachableBar error={health.error} onRetry={health.reload} />
+      ) : (
+        <HealthBar report={health.data} />
+      )}
       <main className="shell">
         <Switch>
           <Route path="/">
-            <DashboardPage />
+            <DashboardPage health={health.data} />
           </Route>
           <Route path="/accounts">
             <AccountsPage onChange={health.reload} />

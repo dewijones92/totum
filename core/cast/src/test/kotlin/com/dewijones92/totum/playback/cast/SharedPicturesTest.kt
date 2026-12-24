@@ -23,6 +23,7 @@ class SharedPicturesTest {
         tvs = FakeCastTv(),
         tools = null,
         port = port,
+        sharesFrom = listOf(dir),
     )
 
     @After

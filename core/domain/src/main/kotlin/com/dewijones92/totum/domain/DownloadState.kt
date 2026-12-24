@@ -197,6 +197,8 @@ private val PERMANENT_MARKERS = listOf(
     // times per session with unpersisted attempts, i.e. every launch forever, while OfflineReadiness
     // counts it "waiting" and the queue banner reads "N downloading..." indefinitely.
     "which is not media",
+    // The Pi's own words (ADR 110): a feed's address that leads into the home network leads there again.
+    "is on the home network, so it is not fetched",
 )
 
 /**

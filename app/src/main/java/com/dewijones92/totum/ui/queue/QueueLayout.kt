@@ -26,7 +26,11 @@ internal data class QueueLayout(
     val rows: List<QueueRowSpec>,
     val blockCount: Int,
     val timesLeft: Map<String, TimeLeft> = emptyMap(),
-)
+    val playingAt: Int = -1,
+) {
+    val places: Map<String, GroupPlace> by lazy { placesByRow(rows, entries, playingAt) }
+    val hidden: Map<String, Int> by lazy { hiddenByGroup(rows, entries) }
+}
 
 internal fun queueRows(
     entries: List<QueueEntry>,

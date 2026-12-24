@@ -4,7 +4,7 @@ import type { FetchLike } from '../http/read-only.ts';
 
 export interface Notifier {
   readonly kind: 'matrix' | 'log-only';
-  send(text: string): Promise<boolean>;
+  send(text: string, key?: string): Promise<boolean>;
 }
 
 export class LogOnlyNotifier implements Notifier {
@@ -42,7 +42,7 @@ export class MatrixNotifier implements Notifier {
     this.doFetch = o.fetch ?? ((url, init) => fetch(url, init));
   }
 
-  async send(text: string): Promise<boolean> {
+  async send(text: string, key?: string): Promise<boolean> {
     const token = readAccessToken(this.o.credsFile);
     if (!token) {
       this.o.log.warn(
@@ -51,7 +51,8 @@ export class MatrixNotifier implements Notifier {
       );
       return false;
     }
-    const url = `${this.o.homeserver.replace(/\/$/, '')}/_matrix/client/v3/rooms/${encodeURIComponent(this.o.room)}/send/m.room.message/aerarium-${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+    const id = key ?? `${String(Date.now())}-${String(Math.random()).slice(2, 8)}`;
+    const url = `${this.o.homeserver.replace(/\/$/, '')}/_matrix/client/v3/rooms/${encodeURIComponent(this.o.room)}/send/m.room.message/${encodeURIComponent(`aerarium-${id}`)}`;
     try {
       const res = await this.doFetch(url, {
         method: 'PUT',

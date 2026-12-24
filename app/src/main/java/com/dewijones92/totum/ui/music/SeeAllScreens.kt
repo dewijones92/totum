@@ -23,6 +23,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.ui.common.BackHeader
+import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListToolsActions
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
@@ -53,7 +54,7 @@ fun ArtistSongsScreen(container: AppContainer, page: MusicPage.ArtistSongs, onBa
         SelectableSongs("artist-songs", everySong, songs, Modifier.weight(1f), key = page.label) {
             LazyColumn(Modifier.fillMaxSize()) {
                 when (val current = state) {
-                    ArtistSongsViewModel.State.Loading -> item { MusicLoading() }
+                    ArtistSongsViewModel.State.Loading -> item { ListLoading() }
                     is ArtistSongsViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                     is ArtistSongsViewModel.State.Loaded -> {
                         item {
@@ -124,7 +125,7 @@ fun ArtistReleasesScreen(container: AppContainer, page: MusicPage.ArtistReleases
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             when (val current = state) {
-                ArtistReleasesViewModel.State.Loading -> item { MusicLoading() }
+                ArtistReleasesViewModel.State.Loading -> item { ListLoading() }
                 is ArtistReleasesViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
                 is ArtistReleasesViewModel.State.Loaded -> {
                     namedListToolsField(tools, releases.size, current.releases.size)
