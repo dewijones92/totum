@@ -21,6 +21,7 @@ class MeteredAudioSwitchTest {
     private val item = MediaItemId("a-film")
     private var metered = false
     private var playing: MediaItemId? = item
+    private val onThisPhone = mutableSetOf<MediaItemId>()
     private var switchSucceeds = true
     private var switches = 0
     private val announced = mutableListOf<MediaItemId>()
@@ -28,6 +29,7 @@ class MeteredAudioSwitchTest {
     private fun TestScope.switcher() = MeteredAudioSwitch(
         metered = { metered },
         playingVideoId = { playing },
+        playsFromThisPhone = { it in onThisPhone },
         switchToAudio = {
             switches++
             switchSucceeds
@@ -141,6 +143,32 @@ class MeteredAudioSwitchTest {
         advanceTimeBy(600_000)
 
         assertEquals("only the downgrade, never an upgrade", 1, switches)
+    }
+
+    /** Report 20261224T094124: a downloaded video lost its picture on mobile data, to save data it was not using. */
+    @Test
+    fun `a video playing from a file on the phone keeps its picture on mobile data`() = runTest {
+        onThisPhone += item
+        switcher()
+        metered = true
+        advanceTimeBy(600_000)
+
+        assertEquals(0, switches)
+        assertEquals(emptyList<MediaItemId>(), announced)
+    }
+
+    @Test
+    fun `a downloaded video does not use up the switch, so the streamed one after it still goes to sound`() = runTest {
+        val streamed = MediaItemId("a-streamed-video")
+        onThisPhone += item
+        switcher()
+        metered = true
+        advanceTimeBy(60_000)
+        playing = streamed
+        advanceTimeBy(10_000)
+
+        assertEquals(1, switches)
+        assertEquals(listOf(streamed), announced)
     }
 
     /** A failed switch must not be announced — video is still running, and saying otherwise lies. */
