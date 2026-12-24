@@ -226,29 +226,21 @@ jobs:
             build/ci-logs/**
 
       # The evidence step below refuses more than 50 files, and every pull request takes every test's pictures. Past 50,
-      # pictures no claim names are left out, so one more picture anywhere cannot fail a run whose tests all passed.
+      # pictures the description does not name are left out, so one more picture anywhere cannot fail a run whose tests
+      # all passed. The description is read as it is now and as it was when this run began: a claim in either counts.
       - name: Collect the screenshots the tests took
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
           CLAIMS: ${{ github.event.pull_request.body }}
-          MOST: 50
         run: |
           mkdir -p evidence
           find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
-          echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
-          over=$(( $(ls evidence | wc -l) - MOST ))
-          for shot in evidence/*.png; do
-            if [ "$over" -le 0 ]; then break; fi
-            name=$(basename "$shot" .png)
-            case "$CLAIMS" in
-              *"- $name (screenshot)"*) ;;
-              *)
-                rm "$shot"
-                over=$(( over - 1 ))
-                echo "dewidebug left out $name: no claim names it, and evidence holds $MOST files"
-                ;;
-            esac
-          done
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.body // ""' > "${RUNNER_TEMP}/description.md" \
+            || echo "dewidebug could not read the description as it is now, so only the one this run began with counts"
+          printf '\n%s\n' "${CLAIMS}" >> "${RUNNER_TEMP}/description.md"
+          python3 tools/ci/pick-evidence.py --folder evidence --most 50 --description "${RUNNER_TEMP}/description.md"
 
       - name: Keep them as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
