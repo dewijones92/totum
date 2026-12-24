@@ -18,6 +18,8 @@ internal class ScreenRecording private constructor(
     val size: CaptureSize,
 ) {
     fun finish(): Boolean {
+        recorder.setOnInfoListener(null)
+        recorder.setOnErrorListener(null)
         val wrote = runCatching { recorder.stop() }
             .onFailure { Diag.warn(TAG, "dewidebug recorder encoder stop failed; the file may be empty", it) }
             .isSuccess
@@ -42,8 +44,10 @@ internal class ScreenRecording private constructor(
             projection: MediaProjection,
             output: FileDescriptor,
             withMic: Boolean,
+            mostBytes: Long?,
             handler: Handler,
             onProjectionStopped: () -> Unit,
+            onStoppedItself: (StoppedItself, String) -> Unit,
         ): ScreenRecording {
             val callback = object : MediaProjection.Callback() {
                 override fun onStop() {
@@ -57,18 +61,8 @@ internal class ScreenRecording private constructor(
             val density = context.resources.displayMetrics.densityDpi
             val recorder = MediaRecorder(context)
             try {
-                if (withMic) recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-                recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-                recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                recorder.setVideoSize(size.width, size.height)
-                recorder.setVideoFrameRate(FRAME_RATE)
-                recorder.setVideoEncodingBitRate(VIDEO_BITS_PER_SECOND)
-                if (withMic) {
-                    recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                    recorder.setAudioEncodingBitRate(AUDIO_BITS_PER_SECOND)
-                    recorder.setAudioSamplingRate(AUDIO_SAMPLE_RATE)
-                }
+                recorder.setUp(size, withMic, mostBytes)
+                recorder.tellWhenItStopsItself(onStoppedItself)
                 recorder.setOutputFile(output)
                 recorder.prepare()
                 val display = checkNotNull(
@@ -87,7 +81,7 @@ internal class ScreenRecording private constructor(
                 Diag.log(
                     TAG,
                     "dewidebug recorder encoder=H264 ${size.width}x${size.height} dpi=$density fps=$FRAME_RATE " +
-                        "videoBitrate=$VIDEO_BITS_PER_SECOND mic=$withMic " +
+                        "videoBitrate=$VIDEO_BITS_PER_SECOND mic=$withMic mostBytes=$mostBytes " +
                         "audio=${if (withMic) "AAC ${AUDIO_SAMPLE_RATE}Hz $AUDIO_BITS_PER_SECOND" else "none"} " +
                         "screen=${bounds.width()}x${bounds.height()}",
                 )
@@ -96,6 +90,36 @@ internal class ScreenRecording private constructor(
                 runCatching { recorder.release() }
                 runCatching { projection.unregisterCallback(callback) }
                 throw failure
+            }
+        }
+
+        private fun MediaRecorder.setUp(size: CaptureSize, withMic: Boolean, mostBytes: Long?) {
+            if (withMic) setAudioSource(MediaRecorder.AudioSource.MIC)
+            setVideoSource(MediaRecorder.VideoSource.SURFACE)
+            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            setVideoSize(size.width, size.height)
+            setVideoFrameRate(FRAME_RATE)
+            setVideoEncodingBitRate(VIDEO_BITS_PER_SECOND)
+            if (withMic) {
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(AUDIO_BITS_PER_SECOND)
+                setAudioSamplingRate(AUDIO_SAMPLE_RATE)
+            }
+            if (mostBytes == null) return
+            runCatching { setMaxFileSize(mostBytes) }.onFailure {
+                Diag.warn(TAG, "dewidebug recorder the file could not be limited to $mostBytes bytes", it)
+            }
+        }
+
+        private fun MediaRecorder.tellWhenItStopsItself(onStoppedItself: (StoppedItself, String) -> Unit) {
+            setOnInfoListener { _, what, extra ->
+                Diag.log(TAG, "dewidebug recorder encoder said info=$what extra=$extra")
+                stoppedItselfAt(what)?.let { onStoppedItself(it, "the file is as big as the free space allows") }
+            }
+            setOnErrorListener { _, what, extra ->
+                Diag.warn(TAG, "dewidebug recorder encoder error=$what extra=$extra")
+                onStoppedItself(StoppedItself.COULD_NOT_GO_ON, "encoder error $what ($extra)")
             }
         }
     }

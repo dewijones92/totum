@@ -2,7 +2,7 @@
 title: Totum records the screen, with voice, a face bubble and shown taps
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 135. Totum records the screen, with voice, a face bubble and shown taps
@@ -79,3 +79,11 @@ and a pointer layer in the app's own window.
   that never showed (no front camera) is reported the same way from the first notification.
 - `recorder_saving` starts with an emoji (ADR 43). Reports carry a `recorder.*` block (status, choices, whether the
   system taps grant is held and whether the taps are left on, the last result, the last clean-up).
+
+## Amendment 2026-12-24: a recording that ends badly says so
+
+`MediaRecorder` had no listeners, so a full phone or an encoder error left "🔴 Recording" up with nothing being recorded, and Stop
+then discarded the file as too short. The file is now limited to the free space less 200 MB (10 MB at least), and reaching the
+limit or an encoder error ends the recording through the same `finish` as Stop, with the reason first in the notification. A file
+whose encoder did not stop well is judged by `orphanVerdict`, as after a killed process: playable is kept. "Too short" is only for
+under 2 seconds; anything longer is told as lost, with the reason. The 200 MB, the 10 MB and the 2 seconds are Claude's call.

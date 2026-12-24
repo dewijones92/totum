@@ -143,9 +143,16 @@ class RecorderService : Service() {
         opened.projection = projection
         val file = RecordingFile.create(this)
         opened.file = file
-        val capture = ScreenRecording.begin(this, projection, file.descriptor.fileDescriptor, plan.mic, handler) {
-            finish("the system ended the screen capture")
-        }
+        val capture = ScreenRecording.begin(
+            context = this,
+            projection = projection,
+            output = file.descriptor.fileDescriptor,
+            withMic = plan.mic,
+            mostBytes = (application as TotumApplication).container.freeDownloadSpaceBytes()?.let(::mostBytesFor),
+            handler = handler,
+            onProjectionStopped = { finish("the system ended the screen capture") },
+            onStoppedItself = { itself, why -> finish(why, itself) },
+        )
         val bubble = if (plan.face) FaceBubble(this, ::faceLost) else null
         val noFace = bubble?.let { whyNoFace(it::show, it::hide) }
         if (noFace != null) Diag.log(TAG, "dewidebug recorder recording without the face bubble: $noFace")
@@ -169,14 +176,14 @@ class RecorderService : Service() {
         Diag.log(TAG, "dewidebug recorder the face is off for the rest of the recording: $why status=$next")
     }
 
-    private fun finish(why: String) {
+    private fun finish(why: String, stoppedItself: StoppedItself? = null) {
         val current = live ?: return
         live = null
         val tookMs = SystemClock.elapsedRealtime() - current.sinceClock
-        Diag.log(TAG, "dewidebug recorder stopping why=\"$why\" afterMs=$tookMs")
+        Diag.log(TAG, "dewidebug recorder stopping why=\"$why\" afterMs=$tookMs stoppedItself=$stoppedItself")
         current.bubble?.hide()
         SystemTaps(this).restore()
-        val wrote = current.capture.finish()
+        val stoppedWell = current.capture.finish()
         RecorderState.set(RecorderStatus.Idle)
         RecorderTileService.refresh(this)
         val app = application as TotumApplication
@@ -186,30 +193,59 @@ class RecorderService : Service() {
                 OperationKind.TASK,
                 getString(R.string.recorder_saving),
             ) {
-                val bytes = withContext(Dispatchers.IO) { settle(current, wrote) }
-                if (bytes > 0) {
-                    RecorderDiagnostics.lastResult = "saved ${current.file.name} $bytes bytes after ${tookMs}ms ($why)"
-                    notifications.saved(current.file.uri, current.file.name, tookMs, bytes)
-                    OperationEnd.Done(1)
-                } else {
-                    RecorderDiagnostics.lastResult = "nothing kept from ${current.file.name} after ${tookMs}ms ($why)"
-                    notifications.empty()
-                    OperationEnd.Nothing
-                }
+                val result = withContext(Dispatchers.IO) { settle(current.file, stoppedWell, tookMs) }
+                RecorderDiagnostics.lastResult = "$result ${current.file.name} after ${tookMs}ms ($why)"
+                tell(result, current.file, tookMs, stoppedItself)
             }
             Diag.log(TAG, "dewidebug recorder save ended -> $saved")
             if (live == null) leave("the recording is saved or dropped")
         }
     }
 
-    private fun settle(current: Live, wrote: Boolean): Long {
-        if (!wrote) {
-            current.file.discard("the encoder produced nothing")
-            return 0
+    private fun tell(
+        result: RecordingResult,
+        file: RecordingFile,
+        tookMs: Long,
+        stoppedItself: StoppedItself?,
+    ): OperationEnd = when (result) {
+        is RecordingResult.Saved -> {
+            notifications.saved(file.uri, file.name, tookMs, result.bytes, stoppedItself)
+            OperationEnd.Done(1)
         }
-        val bytes = current.file.publish()
-        if (bytes <= 0) current.file.discard("the file is empty")
-        return bytes
+        RecordingResult.TooShort -> {
+            notifications.empty()
+            OperationEnd.Nothing
+        }
+        is RecordingResult.Lost -> {
+            notifications.lost(tookMs, result.why)
+            OperationEnd.Failed(result.why)
+        }
+        is RecordingResult.NotInTheGalleryYet -> {
+            notifications.notInTheGalleryYet()
+            OperationEnd.Failed(result.why)
+        }
+    }
+
+    private fun settle(file: RecordingFile, stoppedWell: Boolean, tookMs: Long): RecordingResult {
+        val bytes = file.close()
+        val playableMs = if (stoppedWell || bytes <= 0) null else playableMsOf(this, file.uri)
+        val result = recordingResult(stoppedWell, bytes, playableMs, tookMs)
+        Diag.log(
+            TAG,
+            "dewidebug recorder settling ${file.name}: stoppedWell=$stoppedWell bytes=$bytes playableMs=$playableMs " +
+                "tookMs=$tookMs -> $result",
+        )
+        if (result !is RecordingResult.Saved) {
+            file.discard(result.toString())
+            return result
+        }
+        return runCatching { file.publish() }.fold(
+            onSuccess = { result },
+            onFailure = {
+                Diag.warn(TAG, "dewidebug recorder ${file.name} could not be published; the next start tries again", it)
+                RecordingResult.NotInTheGalleryYet(it.message ?: it.javaClass.simpleName)
+            },
+        )
     }
 
     private fun fail(why: String, failure: Throwable?, file: RecordingFile?, projection: MediaProjection?) {

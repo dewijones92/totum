@@ -1,5 +1,6 @@
 package com.dewijones92.totum.recorder
 
+import android.media.MediaRecorder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -98,6 +99,46 @@ class RecorderPureRulesTest {
     fun `one with a playable length is published into the gallery`() {
         assertEquals(OrphanVerdict.Publish, orphanVerdict(1_000_000, 10_000))
         assertEquals(OrphanVerdict.Publish, orphanVerdict(1, 1))
+    }
+
+    @Test
+    fun `a recording whose encoder did not stop well is kept when it can be played`() {
+        assertEquals(RecordingResult.Saved(4_096), recordingResult(false, 4_096, playableMs = 9_000, tookMs = 600_000))
+        assertEquals(RecordingResult.Saved(4_096), recordingResult(true, 4_096, playableMs = null, tookMs = 600_000))
+    }
+
+    @Test
+    fun `ten minutes that could not be kept are called lost, never too short`() {
+        assertEquals(
+            RecordingResult.Lost("4096 bytes but no playable video in them"),
+            recordingResult(false, 4_096, playableMs = null, tookMs = 600_000),
+        )
+        assertEquals(
+            RecordingResult.Lost("the file is empty"),
+            recordingResult(true, 0, playableMs = null, tookMs = 600_000),
+        )
+    }
+
+    @Test
+    fun `a stop straight after the start is still called too short`() {
+        assertEquals(RecordingResult.TooShort, recordingResult(false, 0, playableMs = null, tookMs = 300))
+    }
+
+    @Test
+    fun `a recording leaves room on the phone, and a nearly full one still gets a little`() {
+        val mb = 1024L * 1024
+        assertEquals(800 * mb, mostBytesFor(1_000 * mb))
+        assertEquals(10 * mb, mostBytesFor(150 * mb))
+    }
+
+    @Test
+    fun `only the size limit means the encoder stopped itself, other notes from it do not`() {
+        assertEquals(
+            StoppedItself.NO_ROOM,
+            stoppedItselfAt(MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED),
+        )
+        assertNull(stoppedItselfAt(MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING))
+        assertNull(stoppedItselfAt(MediaRecorder.MEDIA_RECORDER_INFO_UNKNOWN))
     }
 
     @Test

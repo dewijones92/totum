@@ -2070,3 +2070,12 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A content check that is stopped is not a failure and marks nothing seen; one that failed or could not notify is not recorded as done | JVM unit | `:app` `NewContentCheckTest` (2 new) |
 | Check now goes on after Settings is left and cannot start twice; one that fails after the page is left is still told; Send my state is busy only while sending | instrumented | `:app` `SettingsWorkOutlivesThePageTest` |
 | A space typed after the home server's address is not part of the sign-in page | JVM unit | `:app` `SignInPageTest` |
+
+## What bug hunt 5 left over (24 Dec 2026)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| A recording whose encoder did not stop well is kept when it plays; ten lost minutes are never called too short; the size limit from the free space; which of the encoder's notes mean it stopped | JVM unit | `:app` `RecorderPureRulesTest` (5 new) |
+| The notification for a recording that filled the phone, and for one that was lost. Not covered: a phone that is really full, and a real encoder error | instrumented | `:app` `ARecordingThatEndsBadlySaysSoTest` |

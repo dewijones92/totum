@@ -26,6 +26,13 @@ internal fun orphanVerdict(bytes: Long, durationMs: Long?): OrphanVerdict = when
     else -> OrphanVerdict.Publish
 }
 
+internal fun playableMsOf(context: Context, uri: Uri): Long? = runCatching {
+    MediaMetadataRetriever().use { retriever ->
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+    }
+}.getOrNull()
+
 internal object RecorderDiagnostics {
     @Volatile
     var lastResult: String = "none yet"
@@ -85,7 +92,7 @@ internal class OrphanedRecordings(
 
     private fun settle(orphan: Orphan): Boolean {
         val bytes = runCatching { resolver.openFileDescriptor(orphan.uri, "r")?.use { it.statSize } }.getOrNull() ?: 0L
-        val duration = durationOf(orphan.uri)
+        val duration = playableMsOf(context, orphan.uri)
         val verdict = orphanVerdict(bytes, duration)
         Diag.log(
             TAG,
@@ -110,13 +117,6 @@ internal class OrphanedRecordings(
             }
         }
     }
-
-    private fun durationOf(uri: Uri): Long? = runCatching {
-        MediaMetadataRetriever().use { retriever ->
-            retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-        }
-    }.getOrNull()
 
     private fun find(cutoffSeconds: Long): List<Orphan> {
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
