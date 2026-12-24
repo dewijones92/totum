@@ -192,7 +192,7 @@ after this build (search it for `sign-in listener`).
 ### Credentials never leave in a state dump
 
 `google_photos_auth` (the access and refresh tokens, `SharedPrefsGoogleTokenStore`) is a credential file: it is in
-`StateDump.CREDENTIAL_FILES`, so a diagnostics report or "send my state" never carries it. It was missing in the first build;
+`PreferenceFiles.CREDENTIALS`, so a diagnostics report or "send my state" never carries it. It was missing in the first build;
 `StateDumpTest` ("credential files are left out whole") failed with `"google_photos_auth" is in the dump` before it was added.
 
 ## Not built, and why

@@ -86,6 +86,20 @@ class SharedMediaTest {
     }
 
     @Test
+    fun `an address this phone makes is known for one, and no other is`() {
+        assertTrue(SharedAddress.isOne(server.shareMedia(media("track.MP3"))!!))
+        assertTrue(SharedAddress.isOne(server.sharePicture(media("beach.jpg"))!!))
+        listOf(
+            "http://phone:1/p/0123456789abcdef/media.mp4?a=1",
+            "http://phone:1/p/0123456789abcdef/../media.mp4",
+            "http://phone:1/p/short/media.mp4",
+            "http://phone:1/x/p/0123456789abcdef/media.mp4",
+            "http://a@phone:1/p/0123456789abcdef/media.mp4",
+            "http://phone:1/files?/p/0123456789abcdef/media.mp4",
+        ).forEach { assertFalse(it, SharedAddress.isOne(it)) }
+    }
+
+    @Test
     fun `only a file of a known media type is shared`() {
         assertNull(server.shareMedia(media("recording")))
         assertNull(server.shareMedia(media("notes.txt")))

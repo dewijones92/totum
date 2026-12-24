@@ -84,6 +84,7 @@ public class CastStreamServer(
             alsoServes(request) ?: live.replyTo(request) ?: relayedHls(request) ?: sharedFile(request)
                 ?: screens?.replyTo(request) ?: handle(request)
         },
+        ownPageOnly = { request -> screens?.owns(request.path) == true },
     )
 
     public fun start(): Int = server.start(port)

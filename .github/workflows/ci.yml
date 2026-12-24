@@ -26,6 +26,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'main' }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     name: What changed (Totum)
@@ -153,7 +156,7 @@ jobs:
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Without KVM the emulator falls back to software rendering and is far too slow to finish.
       - name: Enable KVM
@@ -169,13 +172,14 @@ jobs:
         run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
 
       - name: Run instrumented tests
+        # The way home is for the live phase below, so only the runs that have one are given it.
         env:
-          WG_CI_CONF: ${{ secrets.WG_CI_CONF }}
-          WG_EXPECTED_EGRESS_IP: ${{ secrets.WG_EXPECTED_EGRESS_IP }}
-          TOTUM_HOME_SERVER: ${{ secrets.TOTUM_HOME_SERVER }}
+          WG_CI_CONF: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && secrets.WG_CI_CONF || '' }}
+          WG_EXPECTED_EGRESS_IP: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && secrets.WG_EXPECTED_EGRESS_IP || '' }}
+          TOTUM_HOME_SERVER: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && secrets.TOTUM_HOME_SERVER || '' }}
           SHARD_INDEX: ${{ strategy.job-index }}
           SHARD_COUNT: ${{ strategy.job-total }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
@@ -269,8 +273,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.totum != 'false' }}
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write # rolling 'latest' release
     steps:
       - uses: actions/checkout@v7
 
@@ -281,7 +283,7 @@ jobs:
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Before the slow gates: it costs milliseconds and catches the mistake that turned main red on
       # 2026-08-18 — a live test added to neither CI list, so it ran against a datacentre IP.
@@ -354,7 +356,9 @@ jobs:
 
       - name: Decode signing keystore
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/totum-release.jks"
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/totum-release.jks"
 
       - name: Assemble signed release APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -389,21 +393,20 @@ jobs:
           sha256sum totum-cli.tar.gz > totum-cli.tar.gz.sha256
           cp tools/cli/install.sh install.sh
 
-      # A real tag per build, not a rolling one. Obtainium's default version string for a
-      # GitHub source is the release TAG, so a permanently-fixed `latest` meant the
-      # version never appeared to change and an update was only ever detected by
-      # non-default settings. v0.1.<run> matches versionName exactly, so the tag, the
-      # release title and the installed app all agree.
-      - name: Publish versioned release
+      # Gathered here and published by the next job, whose token may write releases; this one may only read.
+      - name: Gather the release and its notes
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk totum.apk
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
+          cp app/build/outputs/apk/release/app-release.apk "$out/totum.apk"
           # Ship the R8 mapping with the build it belongs to: without it, a crash report
           # from this APK is a wall of one-letter class names (the trace carries a map id
           # to match against). Costs nothing and is useless if fetched later.
-          cp app/build/outputs/mapping/release/mapping.txt totum-mapping.txt || true
+          cp app/build/outputs/mapping/release/mapping.txt "$out/totum-mapping.txt" || true
+          cp totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh "$out/"
           previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)"
           echo "release notes compare against the previous release of any kind: '${previous:-none}'"
           changes=""
@@ -439,15 +442,16 @@ jobs:
               echo
               echo "${changes}"
             fi
-          } > release-notes.md
-          gh release create "v0.1.${GITHUB_RUN_NUMBER}" \
-            totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh \
-            --target "${GITHUB_SHA}" \
-            --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
-            --notes-file release-notes.md \
-            --prerelease \
-            --latest=false
-          echo "published v0.1.${GITHUB_RUN_NUMBER} as a prerelease (canary); the promote job decides on Latest"
+          } > "$out/release-notes.md"
+
+      - name: Hand the release to the job that publishes it
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          retention-days: 7
+          if-no-files-found: error
 
       # Always, not only on failure: a passing run's HTML report is what answers "how long does
       # this take now" and "did that flaky one skip", and downloading it later is impossible.
@@ -471,9 +475,44 @@ jobs:
             app/build/reports/
             build/reports/
 
+  publish:
+    name: Publish the release (canary channel)
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch what the build gathered
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      # A real tag per build, not a rolling one. Obtainium's default version string for a
+      # GitHub source is the release TAG, so a permanently-fixed `latest` meant the
+      # version never appeared to change and an update was only ever detected by
+      # non-default settings. v0.1.<run> matches versionName exactly, so the tag, the
+      # release title and the installed app all agree.
+      - name: Publish versioned release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "v0.1.${GITHUB_RUN_NUMBER}" \
+            totum.apk totum-mapping.txt totum-cli.tar.gz totum-cli.tar.gz.sha256 install.sh \
+            --target "${GITHUB_SHA}" \
+            --title "Totum main tip (0.1.${GITHUB_RUN_NUMBER})" \
+            --notes-file release-notes.md \
+            --prerelease \
+            --latest=false
+          echo "published v0.1.${GITHUB_RUN_NUMBER} as a prerelease (canary); the promote job decides on Latest"
+
   promote:
     name: Promote to Latest (stable channel)
-    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build]
+    needs: [changes, verify-sponsorblock, verify-mock-youtube, screen-page, instrumented, instrumented-count, build, publish]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:

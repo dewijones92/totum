@@ -815,6 +815,7 @@
     <string name="settings_home_server_ready">✅ %1$s · signed in</string>
     <string name="settings_home_server_domain">Domain (e.g. example.com)</string>
     <string name="settings_home_server_key">Prowlarr API key (fetched automatically)</string>
+    <string name="home_server_signing_in">Signing in to the home server</string>
     <string name="settings_home_server_sign_in">Save and sign in</string>
     <string name="settings_home_server_sign_out">🚪 Sign this phone out of the home server</string>
     <!-- Queue offline readiness. Wording is deliberately plain: these answer "can I listen to

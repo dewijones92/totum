@@ -57,7 +57,7 @@ internal class RecorderNotifications(private val context: Context) {
         notify(RECORDING_ID, recording(status), "notification refresh")
     }
 
-    fun saved(uri: Uri, name: String, durationMs: Long, bytes: Long) {
+    fun saved(uri: Uri, name: String, durationMs: Long, bytes: Long, stoppedItself: StoppedItself? = null) {
         val share = Intent.createChooser(
             Intent(Intent.ACTION_SEND)
                 .setType(MIME)
@@ -69,39 +69,55 @@ internal class RecorderNotifications(private val context: Context) {
             .setDataAndType(uri, MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val openView = open(view, VIEW_REQUEST)
+        val where = context.getString(
+            R.string.recorder_saved_text,
+            DateUtils.formatElapsedTime(durationMs / MILLIS_PER_SECOND),
+            Formatter.formatShortFileSize(context, bytes),
+        )
+        val early = stoppedItself?.let { context.getString(it.said) }
         post(
             RESULT_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_screen)
                 .setContentTitle(context.getString(R.string.recorder_saved_title))
-                .setContentText(
-                    context.getString(
-                        R.string.recorder_saved_text,
-                        DateUtils.formatElapsedTime(durationMs / MILLIS_PER_SECOND),
-                        Formatter.formatShortFileSize(context, bytes),
-                    ),
+                .setContentText(early ?: where)
+                .setStyle(
+                    NotificationCompat.BigTextStyle().bigText(listOfNotNull(early, where).joinToString("\n")),
                 )
                 .setAutoCancel(true)
                 .setContentIntent(openView)
                 .addAction(0, context.getString(R.string.recorder_saved_share), open(share, SHARE_REQUEST))
                 .addAction(0, context.getString(R.string.recorder_saved_open), openView),
         )
-        Diag.log(TAG, "dewidebug recorder saved notification posted name=$name bytes=$bytes")
+        Diag.log(
+            TAG,
+            "dewidebug recorder saved notification posted name=$name bytes=$bytes stoppedItself=$stoppedItself",
+        )
     }
 
-    fun failed(why: String) {
+    fun failed(why: String, stoppedItself: StoppedItself? = null) {
+        val early = stoppedItself?.let { context.getString(it.said) }
+        val what = context.getString(R.string.recorder_failed_text, why)
         post(
             RESULT_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_screen)
                 .setContentTitle(context.getString(R.string.recorder_failed_title))
-                .setContentText(context.getString(R.string.recorder_failed_text, why))
+                .setContentText(early ?: what)
                 .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(context.getString(R.string.recorder_failed_text, why))
+                    NotificationCompat.BigTextStyle().bigText(listOfNotNull(early, what).joinToString("\n")),
                 )
                 .setAutoCancel(true),
         )
     }
+
+    fun lost(durationMs: Long, why: String, stoppedItself: StoppedItself? = null) = failed(
+        context.getString(R.string.recorder_lost, DateUtils.formatElapsedTime(durationMs / MILLIS_PER_SECOND), why),
+        stoppedItself,
+    )
+
+    fun notInTheGalleryYet(stoppedItself: StoppedItself?) =
+        failed(context.getString(R.string.recorder_not_in_gallery_yet), stoppedItself)
 
     fun empty() {
         post(

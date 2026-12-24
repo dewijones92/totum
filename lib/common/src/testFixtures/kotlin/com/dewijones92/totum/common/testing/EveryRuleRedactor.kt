@@ -39,11 +39,23 @@ public class EveryRuleRedactor(
         private const val MIN_HOST = 4
         private const val OCTET_MAX = 255
         private const val OCTETS = 4
+        private const val TWO_GROUPS = 2
         private const val LONG_TOKEN = 32
         private const val HEX_ID = 40
         private const val SCHEME = 1
         private const val HOST = 2
         private const val REST = 3
+
+        private const val NAMES_A_SECRET = "token|secret|password|passwd|api[_-]?key|authorization|cookie"
+
+        /** A value in quotes under such a name, also in JSON and in JSON written inside a string. */
+        private const val QUOTED_SECRET =
+            """(?i)\b([\w-]*(?:$NAMES_A_SECRET)[\w-]*(?:\\*["'])?\s*[:=]\s*(\\*["']))(?!<redacted>)""" +
+                """(?:[^\\"'\r\n]+|(?!\2)(?:\\.|["']))++"""
+
+        private const val SHORT_IPV6 =
+            """(?i)(?<!\w)(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::""" +
+                """(?:(?:[0-9a-f]{1,4}:){0,6}(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9a-f]{1,4}))?(?:%\w+)?(?!\w)"""
 
         private val VIDEO_HOSTS = listOf("youtube.com", "youtu.be", "youtube-nocookie.com")
         private val SAFE_PARAMS = setOf("v", "list", "t", "index")
@@ -59,6 +71,12 @@ public class EveryRuleRedactor(
 
         private fun address(match: MatchResult): String =
             if (match.groupValues.drop(1).take(OCTETS).all { it.toInt() <= OCTET_MAX }) ADDRESS else match.value
+
+        /** `a::b` can be code; with a digit in it, or a third group, it is an address. */
+        private fun shortAddress(match: MatchResult): String {
+            val groups = match.value.substringBefore('%').split(':').count { it.isNotEmpty() }
+            return if (groups > TWO_GROUPS || match.value.any { it in '0'..'9' }) ADDRESS else match.value
+        }
 
         private fun isVideoHost(host: String): Boolean {
             val bare = host.substringBefore(':').lowercase()
@@ -106,7 +124,7 @@ public class EveryRuleRedactor(
 
         private const val SK_KEY =
             """(?:(?<![A-Za-z0-9])|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2}))""" +
-                """sk-[A-Za-z0-9_-]{20,}"""
+                """sk-[A-Za-z0-9_-]{20}[A-Za-z0-9_-]*"""
 
         private val SHARED_RULES: List<Rule> = listOf(
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), "$1://"),
@@ -122,10 +140,11 @@ public class EveryRuleRedactor(
             Rule(Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""), REDACTED),
             Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), REDACTED),
             Rule(Regex(SK_KEY), REDACTED),
+            Rule(Regex(QUOTED_SECRET), "$1$REDACTED"),
             Rule(
                 Regex(
-                    """(?i)\b((?:[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)[\w-]*)""" +
-                        """\s*[:=]\s*)(?!<redacted>)[^\s,;"'&<]+"""
+                    """(?i)\b((?:[\w-]*(?:$NAMES_A_SECRET)[\w-]*)\s*[:=]\s*)""" +
+                        """(?!<redacted>|\\+["'])[^\s,;"'&<]+"""
                 ),
                 "$1$REDACTED",
             ),
@@ -135,6 +154,7 @@ public class EveryRuleRedactor(
             Rule(Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"""), EMAIL),
             Rule(Regex("""(?i)\bfe80::[0-9a-f:]+(%\w+)?"""), ADDRESS),
             Rule(Regex("""(?i)\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b"""), ADDRESS),
+            Rule(Regex(SHORT_IPV6), ::shortAddress),
             Rule(
                 Regex("""(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.]*\d)(?::\d{1,5})?"""),
                 ::address,

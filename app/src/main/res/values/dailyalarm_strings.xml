@@ -99,7 +99,6 @@
     <string name="oneoff_row_missed">⚠️ Missed: the phone was off or asleep when it was due</string>
     <string name="oneoff_cancel">Cancel</string>
     <string name="oneoff_none">📭 No one-off alarms. ➕ New alarm sets one.</string>
-    <string name="oneoff_ok">OK</string>
     <string name="alarms_tile">Alarms</string>
     <string name="alarms_tile_next">⏰ Next: %1$s %2$s</string>
     <string name="alarms_tile_none">📭 None set</string>

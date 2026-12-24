@@ -1,7 +1,6 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.common.HomeServerHosts
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.thisDevice
 import kotlinx.coroutines.launch
@@ -36,8 +34,8 @@ import kotlinx.coroutines.launch
  *
  * Sign-in opens a real browser rather than anything embedded, and that is forced rather than
  * chosen: Google refuses OAuth inside a WebView, and a Custom Tab's cookies live in Chrome where
- * the app cannot read them. So the server's gated page hands the token back by deep link
- * (`totum://auth`), and the app stores that.
+ * the app cannot read them. So the server's gated page hands a one-time code back by deep link
+ * (`totum://auth`), and the app swaps that for its token (ADR 90).
  *
  * The row states whether it is signed in, because "the home server section is empty" has two very
  * different causes — never signed in, or signed in and simply nothing found.
@@ -84,9 +82,6 @@ internal fun HomeServerRow(container: AppContainer, modifier: Modifier = Modifie
         )
     }
 }
-
-internal fun signInPage(typed: String, encodedDevice: String): String? =
-    typed.trim().takeIf { it.isNotEmpty() }?.let { "https://${HomeServerHosts.auth(it)}/?device=$encodedDevice" }
 
 /**
  * Address and key together, then straight into the browser.
@@ -146,9 +141,9 @@ private fun HomeServerDialog(
                 // "sign in again" into "break it again".
                 container.appPreferences.setHomeServer(base, key.ifBlank { initialKey })
                 onDone()
-                val page = signInPage(base, Uri.encode(thisDevice()))
-                if (page != null) {
+                if (base.isNotBlank()) {
                     Diag.log("auth", "signing in to the home server as \"${thisDevice()}\"")
+                    val page = container.homeServerSignIn.begin(base, thisDevice())
                     context.startActivity(Intent(Intent.ACTION_VIEW, page.toUri()))
                 }
             }) { Text(stringResource(R.string.settings_home_server_sign_in)) }

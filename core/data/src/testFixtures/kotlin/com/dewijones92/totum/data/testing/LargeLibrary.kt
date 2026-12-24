@@ -69,10 +69,53 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "\uD83C\uDFBE set point \uD83D\uDD25 3:2 | 12.5.2026",
         "half a pair \uD83C alone",
         "quote \" slash \\ tab\t null\u0001 end",
-        "client_secret=\"quoted\" api-key:'single'",
+        "client_secret=\"in double quotes\" api-key:'in single quotes'",
         "S02E03 at 21:03:48.123 build 1.2.3.4.5",
         "http://[2001:db8::1]:8080/path?key=1",
     )
+
+    /** Part of every secret or address planted in [awkward] that the rules are meant to take out. */
+    public val planted: List<String> = secrets + listOf(
+        "abcdef123456",
+        "abcdefgh12345678",
+        "someothervalue",
+        "SID=abcdef",
+        "eyJhbGciOiJI",
+        "a0AfH6SMBxyz",
+        "0gAbCdEfGhIjKlMnOpQrStUvWx",
+        "SyA-1234567890abcdefghijklmnopqrstuv",
+        "sk-ant-api03",
+        "someone.name",
+        "tag@mail",
+        "203.0.113.9",
+        "10.0.2.2",
+        "fe23:4567:890a",
+        "2001:db8:0:0:0:0:0:1",
+        "hunter2",
+        "id 0123456789abcdef",
+        "abc123XYZ",
+        "auth=q1",
+        "sig=zz",
+        "retired-1",
+        "retired-2",
+        "retired-3",
+        "retired-4",
+        "path?key=1",
+        "2001:db8::1",
+        "in double quotes",
+        "in single quotes",
+        "dropped by its name",
+        "made-up-access-value",
+    )
+
+    /** Taken out on Android only, where the rules also match letters that fold to `k` and `s`. */
+    public val plantedInOtherLetters: List<String> = listOf("kelvin-sign-secret", "long-s-secret")
+
+    public fun keysInAddresses(inputs: AppStateInputs): Set<String> {
+        val texts = inputs.backup.subscriptions.map { it.url } + inputs.events.map { it.message } +
+            inputs.stats.map { it.detail }
+        return texts.flatMap { text -> KEY_IN_ADDRESS.findAll(text).map { it.groupValues[1] } }.toSet()
+    }
 
     private fun size(full: Int): Int = (full * scale).toInt().coerceAtLeast(awkward.size)
 
@@ -251,7 +294,7 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "totum_settings" to settings() + mapOf("gapless" to true, "height" to 1080, "speed" to 1.5f, "none" to null),
         "exsurge" to mapOf("state.v1" to """{"phase":"IDLE","authToken":"${secrets[0]}","note":"${words(9)}"}"""),
         "totum_pins" to mapOf("tags" to setOf("b", "a", awkward[0]), "pins" to pinsJson()),
-        "seen" to List(size(3_000)) { "seen-$it" to chars(ID, 11) }.toMap(),
+        "totum_seen_bell" to List(size(3_000)) { "seen-$it" to chars(ID, 11) }.toMap(),
         "youtube_account" to mapOf("access" to "made-up-access-value-1", "expires" to 5L),
         "youtube_account_2" to mapOf("access" to "made-up-access-value-2"),
         "totum_diagnostics" to mapOf("install_id" to INSTALL_ID),
@@ -267,6 +310,7 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         public fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
             .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
+        private val KEY_IN_ADDRESS = Regex("""[?&](?:key|sig)=([A-Za-z0-9_-]{16,})""")
         private const val STARRED = "\u2B50 Starred"
         private const val MINUTE_MS = 60_000L
         private const val HOUR_MS = 3_600_000L

@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.settings.DownloadChoice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -73,6 +74,7 @@ class TripModeTest {
         var unmetered = true
         var batchRunning = false
         var states: Map<MediaItemId, DownloadState> = emptyMap()
+        var statesWait: CompletableDeferred<Unit>? = null
         var piFiles: List<PiFile> = emptyList()
         var home: Set<String> = emptySet()
         var cancelledByYou: Set<String> = emptySet()
@@ -86,7 +88,10 @@ class TripModeTest {
                 queue = queueState,
                 queueLoaded = queueLoaded,
                 changes = changes,
-                states = { states },
+                states = {
+                    statesWait?.await()
+                    states
+                },
                 unmetered = { unmetered },
                 finished = { false },
                 fetchesAudioOnly = { true },
@@ -261,6 +266,44 @@ class TripModeTest {
         assertEquals(1, verdict.ready)
         assertEquals(2, verdict.stillToCome)
         assertFalse(verdict.allReady)
+    }
+
+    @Test
+    fun `a change in the queue at the moment of departure does not lose the notice`() = tripTest {
+        val rig = rig("a", "b")
+        rig.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        rig.now.value = START + HOUR
+        rig.statesWait = CompletableDeferred()
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+        assertTrue("still working it out", rig.announced.isEmpty())
+
+        rig.statesWait = null
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+
+        assertEquals(2, rig.announced.single().wanted)
+        assertEquals(TripStatus.Off, rig.trip.status.value)
+    }
+
+    @Test
+    fun `stopping the trip while its notice is worked out says nothing`() = tripTest {
+        val rig = rig("a")
+        rig.trip.arm(START + HOUR, perGroup = 2, why = "test")
+        runCurrent()
+        rig.now.value = START + HOUR
+        val waiting = CompletableDeferred<Unit>()
+        rig.statesWait = waiting
+        rig.changes.tryEmit(Unit)
+        runCurrent()
+
+        rig.trip.disarm("by hand")
+        waiting.complete(Unit)
+        runCurrent()
+
+        assertTrue(rig.announced.isEmpty())
+        assertEquals(TripStatus.Off, rig.trip.status.value)
     }
 
     @Test

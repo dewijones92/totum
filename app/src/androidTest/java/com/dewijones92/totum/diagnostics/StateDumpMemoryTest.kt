@@ -11,6 +11,7 @@ import com.dewijones92.totum.data.testing.LargeLibrary
 import com.dewijones92.totum.data.testing.WholeTreeDump
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -137,6 +138,18 @@ class StateDumpMemoryTest {
             val whole = WholeTreeDump(inputs, preferences, LargeLibrary.INSTALL_ID)
             assertEquals("library $seed", whole.text, LargeLibrary.textOf(dump.gzipped))
         }
+    }
+
+    @Test
+    fun onAndroidNoPlantedSecretIsInADumpInWhateverLettersItsNameIsWritten() {
+        val library = LargeLibrary(scale = SMALL)
+        val inputs = library.inputs()
+
+        val dump = StateDump.build(inputs, library.preferences(), LargeLibrary.INSTALL_ID)
+
+        val text = LargeLibrary.textOf(dump.gzipped)
+        val secrets = library.planted + library.plantedInOtherLetters + library.hosts + library.keysInAddresses(inputs)
+        secrets.forEach { assertFalse("\"$it\" is in the dump", text.contains(it, ignoreCase = true)) }
     }
 
     private fun keep(name: String, text: String) {

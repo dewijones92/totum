@@ -3,6 +3,9 @@ package com.dewijones92.totum.diagnostics
 import android.os.Build
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import com.dewijones92.totum.common.ReportRedactor
+import com.dewijones92.totum.data.ask.state.StateScrub
+import com.dewijones92.totum.data.diagnostics.ReportCleaner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,7 @@ public class DiagnosticsUploader(
     partSentFile: File? = null,
     weakLink: () -> Boolean = { false },
     pause: suspend (Long) -> Unit = { delay(it) },
+    private val redactor: () -> ReportRedactor = { StateScrub.IDENTIFIERS },
 ) {
     private val partSent = PartSentLog(partSentFile, now)
     private val sink = ReportSink(client, endpoint, sendBudget, now, partSent, weakLink = weakLink, pause = pause)
@@ -396,12 +400,23 @@ public class DiagnosticsUploader(
         announceNew(pass)
     }
 
+    private fun cleaned(file: File): String {
+        val rules = runCatching { redactor() }
+        val report = ReportCleaner { text -> rules.getOrThrow().redact(text) }.clean(file.readText())
+        Diag.log(
+            "diagnostics",
+            "report ${file.name}: ${report.changedValues} value(s) redacted on the way out, " +
+                "${report.uncheckedValues} left out because they could not be checked",
+        )
+        return report.text
+    }
+
     private suspend fun uploadFresh(file: File, pass: Pass): Boolean {
         val kind = reportKind(file)
         val bytes = file.length()
         pass.attempted++
         val reply = replyOr("upload failed, keeping ${file.name}") {
-            sink.postReport(file.readText(), "report", key = file.name, trip = trip(pass))
+            sink.postReport(cleaned(file), "report", key = file.name, trip = trip(pass))
         }
         if (reply.code != null) pass.answered++
         Diag.log(

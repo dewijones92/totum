@@ -75,11 +75,13 @@ class TreatTest {
         var savedNow: () -> TreatRunning = { TreatRunning() }
         val looks = ArrayDeque<TreatLook>()
         var looked = 0
+        var shownAs: String? = null
         var awaitForever = false
         var contentWaits = false
         var stopAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(TargetState(Target("lg", "LG TV", TargetKind.TV)))
         val armed = mutableListOf<Pair<String, TargetSleepAsk>>()
         val stopped = mutableListOf<String>()
+        val inOrder = mutableListOf<String>()
         val notices = mutableListOf<String>()
         var playAnswer: HomeAnswer<TargetState> = HomeAnswer.Ok(
             TargetState(Target("lg", "LG TV", TargetKind.TV), playing = true, canSwitchOff = canSwitchOff),
@@ -101,6 +103,7 @@ class TreatTest {
             },
             play = { id, content, ask ->
                 played += id to content
+                inOrder += "play $id"
                 sentWith += ask
                 savedWhenSent += savedNow()
                 playAnswer
@@ -115,6 +118,7 @@ class TreatTest {
             },
             arm = { id, ask ->
                 armed += id to ask
+                inOrder += "timer $id"
                 armAnswer
             },
             stopNow = { id ->
@@ -124,6 +128,7 @@ class TreatTest {
             subject = { title, tv -> "$title on $tv" },
             detail = { minutes, end -> "$minutes min left, then $end" },
             checking = { "checking" },
+            shown = { shownAs ?: it.title },
             notice = object : TreatNotice {
                 override fun on(title: String, tv: String, endsAtMs: Long) {
                     notices += "on $title $tv $endsAtMs"
@@ -189,6 +194,44 @@ class TreatTest {
         assertEquals(15 * 60_000L, on.endsAtMs)
         assertFalse(on.fellBack)
         assertEquals(listOf("on Toy Story LG TV 900000"), h.notices)
+    }
+
+    @Test
+    fun `a title the shield hides is hidden in the tile, the strip and the notification, after a restart too`() =
+        runTest {
+            val h = harness().apply { shownAs = "A match" }
+            val store = InMemoryTreatStore(TreatChoice(pinKey = pin.key, targetId = "lg", targetLabel = "LG TV"))
+            val treat = treat(h, store)
+
+            treat.tap("a test")
+            assertEquals(TreatStatus.Starting("A match", "LG TV"), treat.status.value)
+            runCurrent()
+
+            assertEquals("A match", (treat.status.value as TreatStatus.On).title)
+            assertEquals("A match on LG TV", h.operations.running.value.single().subject)
+            assertEquals(listOf("on A match LG TV 900000"), h.notices)
+            assertEquals("the log and the record keep the real one", "Toy Story", store.readRunning().title)
+
+            val reopened = harness()
+            val again = treat(reopened, store)
+            again.resume()
+            runCurrent()
+            assertEquals("A match", (again.status.value as TreatStatus.On).title)
+            assertEquals("A match on LG TV", reopened.operations.running.value.single().subject)
+        }
+
+    @Test
+    fun `a treat with nothing to play does not name the hidden title`() = runTest {
+        val h = harness().apply {
+            shownAs = "A match"
+            contentAnswer = TreatContentResult.Failed("gone")
+        }
+        val treat = treat(h)
+
+        treat.tap("a test")
+        runCurrent()
+
+        assertEquals(TreatStatus.Failed(TreatFailure.NothingToPlay("A match", "gone")), treat.status.value)
     }
 
     @Test
@@ -718,8 +761,7 @@ class TreatTest {
         treat.start("a test", onTheDen)
         runCurrent()
 
-        assertEquals(listOf("lg", "den"), h.armed.map { it.first })
-        assertEquals("den", h.played.last().first)
+        assertEquals(listOf("play lg", "timer lg", "play den", "timer den"), h.inOrder)
         assertEquals("den", store.readRunning().targetId)
         assertTrue(h.stopped.isEmpty())
         assertEquals("Den TV", (treat.status.value as TreatStatus.On).tv)

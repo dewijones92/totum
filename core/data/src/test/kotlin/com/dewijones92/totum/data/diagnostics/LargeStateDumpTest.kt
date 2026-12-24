@@ -67,14 +67,20 @@ class LargeStateDumpTest {
     }
 
     @Test
-    fun `none of the secrets in awkward places is in the dump`() {
+    fun `no secret planted in the library is in the dump`() {
         val library = LargeLibrary(scale = SMALL)
+        val inputs = library.inputs()
+        val preferences = library.preferences()
+        val given = "${inputs.backup.settings.values} $preferences"
+        val keys = library.keysInAddresses(inputs)
+        library.planted.forEach { assertTrue("\"$it\" was never planted", it in given) }
+        assertTrue("only ${keys.size} keys in addresses", keys.size > inputs.backup.subscriptions.size)
 
-        val text = textOf(StateDump.build(library.inputs(), library.preferences(), LargeLibrary.INSTALL_ID))
+        val text = textOf(StateDump.build(inputs, preferences, LargeLibrary.INSTALL_ID))
 
-        val secrets = library.secrets + library.hosts +
-            listOf("hunter2", "someone.name", "203.0.113.9", "retired-", "made-up-access-value", "abc123XYZ", "a0AfH6")
-        secrets.forEach { assertFalse("\"$it\" is in the dump", text.contains(it, ignoreCase = true)) }
+        (library.planted + library.hosts + keys).forEach {
+            assertFalse("\"$it\" is in the dump", text.contains(it, ignoreCase = true))
+        }
     }
 
     @Test

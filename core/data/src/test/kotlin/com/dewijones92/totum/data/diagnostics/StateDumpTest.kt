@@ -93,6 +93,23 @@ class StateDumpTest {
     }
 
     @Test
+    fun `what a dump says of its builds goes through the redactor like the rest`() {
+        val dump = StateDump.build(
+            StateTestData.inputs(secrets = listOf(prowlarrKey), hosts = HomeServerHosts.allFor(listOf(homeHost))),
+            preferences,
+            builds = {
+                listOf("stopped at totum.$homeHost with $prowlarrKey", "password=\"made-up-value\" after 12 ms")
+            },
+        )
+
+        val told = StateDump.unpack(dump.gzipped)["builds"].toString()
+        listOf(homeHost, prowlarrKey, "made-up-value").forEach {
+            assertFalse("\"$it\" is in $told", told.contains(it))
+        }
+        listOf("stopped at ", "after 12 ms").forEach { assertTrue(told, told.contains(it)) }
+    }
+
+    @Test
     fun `credential files are left out whole, not just scrubbed`() {
         val text = gunzip(built().gzipped)
 
@@ -135,6 +152,30 @@ class StateDumpTest {
         assertEquals(StateTestData.backup.groups.map { it.name }, backup.groups.map { it.name })
         assertFalse(backup.settings.containsKey("homeServerToken"))
         assertEquals("true", backup.settings["autoPlayNext"])
+    }
+
+    @Test
+    fun `a preference file nobody has classified is left out and named`() {
+        val dump = StateDump.build(
+            StateTestData.inputs(),
+            preferences + mapOf(
+                "somebody_elses_file" to mapOf("made-up-name" to "made-up-value"),
+                "totum_seen_bell" to mapOf("seen" to setOf("made-up-item")),
+            ),
+        )
+
+        val text = gunzip(dump.gzipped)
+        assertEquals(listOf("somebody_elses_file"), dump.leftOut.unclassifiedFiles)
+        listOf("somebody_elses_file", "made-up-name", "made-up-value").forEach {
+            assertFalse("\"$it\" is in the dump", text.contains(it))
+        }
+        assertTrue(text.contains("totum_seen_bell"))
+        assertTrue(text.contains("made-up-item"))
+    }
+
+    @Test
+    fun `no file is both kept and a credential file`() {
+        assertEquals(emptyList<String>(), PreferenceFiles.CREDENTIALS.filter { it in PreferenceFiles.KEPT })
     }
 
     @Test

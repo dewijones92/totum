@@ -92,7 +92,9 @@ class ReportsGetThroughABadLinkTest {
     )
 
     private fun report(name: String, kind: String = "diagnostics", kb: Int = 1): File {
+        // In words, because one long run would look like a key and be taken out on its way.
         val noise = Random(name.hashCode()).nextBytes(kb * 512).joinToString("") { "%02x".format(it) }
+            .chunked(16).joinToString("") { it.dropLast(1) + " " }
         return folder.newFile("$name.json").also {
             it.writeText("""{"kind":"$kind","note":"$noise"}""")
             onPhone += it

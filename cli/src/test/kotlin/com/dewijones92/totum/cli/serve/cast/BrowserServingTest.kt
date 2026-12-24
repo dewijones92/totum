@@ -5,6 +5,7 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.cli.serve.targets.TargetDecks
 import com.dewijones92.totum.cli.serve.targets.TargetSounds
 import com.dewijones92.totum.data.targets.TargetKind
+import com.dewijones92.totum.playback.cast.ScreenCaller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,9 +44,14 @@ class BrowserServingTest {
     @After
     fun stop() = scope.cancel()
 
+    private fun ask(path: String, vararg headers: Pair<String, String>, method: String = "GET"): Response {
+        val request = Request.Builder().url("http://127.0.0.1:$port$path").method(method, null)
+        headers.forEach { (name, value) -> request.header(name, value) }
+        return http.newCall(request.build()).execute()
+    }
+
     private fun get(path: String): Pair<Int, String> =
-        http.newCall(Request.Builder().url("http://127.0.0.1:$port$path").build()).execute()
-            .use { it.code to it.body.string() }
+        ask(path, ScreenCaller.HEADER to "1").use { it.code to it.body.string() }
 
     @Test
     fun `the page is served on the cast port at the bare address, the real page, as the Pi's`() {
@@ -78,6 +85,23 @@ class BrowserServingTest {
 
         assertEquals(first.target.id, second.target.id)
         assertEquals("Dave's TV", second.target.label)
+    }
+
+    @Test
+    fun `the page and its calls are for the page served here, while a stream may be read from any origin`() {
+        val anyOrigin = "Access-Control-Allow-Origin"
+        val elsewhere = "Origin" to "https://elsewhere.example"
+
+        listOf("/", "/screen", "/screen/hello?name=Silk&id=fire1").forEach { path ->
+            ask(path, ScreenCaller.HEADER to "1").use { assertNull(path, it.header(anyOrigin)) }
+            ask(path, elsewhere, method = "OPTIONS").use { assertNull(path, it.header(anyOrigin)) }
+        }
+        ask("/screen/hello?name=Else&id=else1", elsewhere).use { assertEquals(403, it.code) }
+        ask("/c/0123456789abcdef/manifest.mpd", elsewhere).use { assertEquals("*", it.header(anyOrigin)) }
+        ask("/c/0123456789abcdef/manifest.mpd", elsewhere, method = "OPTIONS").use {
+            assertEquals("*", it.header(anyOrigin))
+        }
+        assertEquals(listOf("fire1"), screens.link.present().map { it.id })
     }
 
     @Test

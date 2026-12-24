@@ -48,7 +48,8 @@ DB_PATH = DATA_DIR / "index.db"
 # instruction is to prioritise collecting data. This only stops a runaway upload.
 MAX_BODY_BYTES = 8 * 1024 * 1024
 
-# Oldest reports are pruned past this so the Pi's disk can't fill.
+# What the reports may take on the Pi's disk. Judged ones make room, oldest first; one nobody has judged is never
+# deleted, so when only those are left a new report is refused and the phone keeps it.
 MAX_TOTAL_MB = int(os.environ.get("CRASHLOG_MAX_TOTAL_MB", "512"))
 
 STATE_REPORT_HEADER = "x-totum-report-id"
@@ -256,21 +257,49 @@ def _dig(payload: Any, *keys: str) -> str | None:
     return None
 
 
-def _prune() -> None:
-    files = sorted(REPORTS_DIR.rglob("*.json"), key=lambda p: p.stat().st_mtime)
-    total = sum(f.stat().st_size for f in files)
-    limit = MAX_TOTAL_MB * 1024 * 1024
-    while files and total > limit:
-        oldest = files.pop(0)
-        total -= oldest.stat().st_size
-        oldest.unlink(missing_ok=True)
-        with closing(_connect()) as connection:
-            connection.execute(
-                "DELETE FROM findings WHERE report_id IN (SELECT id FROM reports WHERE path = ?)",
-                (str(oldest),),
+def _reports_limit() -> int:
+    return MAX_TOTAL_MB * 1024 * 1024
+
+
+def _reports_bytes() -> int:
+    return sum(f.stat().st_size for f in REPORTS_DIR.rglob("*.json"))
+
+
+def _make_room(incoming: int) -> bool:
+    """Whether a report of this size fits, once the oldest judged reports have made way for it if they must."""
+    held = _reports_bytes()
+    over = held + incoming - _reports_limit()
+    if over <= 0:
+        return True
+    with closing(_connect()) as connection:
+        judged = []
+        for row in connection.execute("SELECT * FROM reports ORDER BY received_at").fetchall():
+            path = Path(row["path"])
+            if path.is_file() and _considered(row, _findings(connection, row["id"])):
+                judged.append((row["id"], path, path.stat().st_size))
+        if sum(size for _, _, size in judged) < over:
+            print(
+                f"dewidebug ingest: FULL: {held} bytes of reports against a limit of {_reports_limit()}, and the judged "
+                f"ones do not free enough; refused {incoming} bytes. Consider the reports (triage.sh) or raise "
+                f"CRASHLOG_MAX_TOTAL_MB",
+                flush=True,
             )
-            connection.execute("DELETE FROM reports WHERE path = ?", (str(oldest),))
+            return False
+        for report_id, path, size in judged:
+            if over <= 0:
+                break
+            path.unlink(missing_ok=True)
+            connection.execute("DELETE FROM findings WHERE report_id = ?", (report_id,))
+            connection.execute("DELETE FROM reports WHERE id = ?", (report_id,))
             connection.commit()
+            over -= size
+            print(f"dewidebug ingest: deleted judged report {report_id} ({size} bytes) to make room", flush=True)
+    return True
+
+
+def _full(**about: str) -> JSONResponse:
+    """507: a phone keeps what it has on any 5xx and tries again later."""
+    return JSONResponse({"refused": "full", **about}, status_code=507, headers={"Retry-After": "3600"})
 
 
 SCREEN_FILE = DATA_DIR / "screen.json"
@@ -645,6 +674,9 @@ def _store_report(body: bytes, key: str | None, partial: bool = False) -> JSONRe
         )
         return JSONResponse({"id": earlier, "duplicate": True}, status_code=202)
     try:
+        if not _make_room(len(body)):
+            _release("report", key, report_id)
+            return _full()
         stored = _write_report(body, report_id, now, partial)
     except Exception:
         _release("report", key, report_id)
@@ -695,7 +727,6 @@ def _write_report(body: bytes, report_id: str, now: datetime, partial: bool) -> 
             ),
         )
         connection.commit()
-    _prune()
     _prune_parts("a report arrived")
     _sweep_states("a report arrived")
     # The app must never block or retry on our response body; a bare id is plenty.
@@ -781,6 +812,14 @@ def _linked_state_unwanted(report_id: str, size: int) -> JSONResponse | None:
             return JSONResponse(
                 {"report": report_id, "kept": False, "discarded": "report already considered"}, status_code=202
             )
+    if states.linked_path(STATES_DIR, report_id) is None and not states.has_room(STATES_DIR, size, STATE_BUDGET_BYTES):
+        print(
+            f"dewidebug state: FULL: {states.linked_bytes(STATES_DIR)} bytes of dumps for unconsidered reports against a "
+            f"budget of {STATE_BUDGET_BYTES}; refused {size} bytes for {report_id}. Consider the reports (triage.sh) or "
+            f"raise CRASHLOG_MAX_UNCONSIDERED_STATE_MB",
+            flush=True,
+        )
+        return _full(report=report_id)
     return None
 
 
@@ -808,19 +847,7 @@ def _ingest_linked_state(report_id: str, body: bytes, age: str | None = None) ->
         f"{len(states.linked_files(STATES_DIR))} linked dump(s), {states.linked_bytes(STATES_DIR)} bytes held",
         flush=True,
     )
-    _enforce_state_budget()
     return JSONResponse({"state": saved.name, "report": report_id}, status_code=202)
-
-
-def _enforce_state_budget() -> None:
-    held = states.linked_bytes(STATES_DIR)
-    for path in states.enforce_budget(STATES_DIR, STATE_BUDGET_BYTES):
-        print(
-            f"dewidebug state: BUDGET EXCEEDED: {held} bytes of dumps for unconsidered reports against a budget of "
-            f"{STATE_BUDGET_BYTES}; dropped the oldest, {path.name}, whose report is still unconsidered. "
-            f"Consider the reports (triage.sh) or raise CRASHLOG_MAX_UNCONSIDERED_STATE_MB",
-            flush=True,
-        )
 
 
 def _state_verdict(connection: sqlite3.Connection, report_id: str) -> str | None:
@@ -881,7 +908,7 @@ def api_report_state(report_id: str) -> Response:
     why = (
         "the report is considered, so its dump was deleted (or it never had one)"
         if considered
-        else "none held: it never arrived, or was dropped for the size budget"
+        else "none held: it never arrived, or was refused because the dumps were full"
     )
     return JSONResponse({"error": f"no state dump for this report: {why}", "considered": considered}, status_code=404)
 
@@ -1118,6 +1145,8 @@ def api_considered(
             "unconsidered": listed_unconsidered,
             "unconsidered_total": total_unconsidered,
             "unconsidered_hidden": total_unconsidered - listed_unconsidered,
+            "reports_bytes": _reports_bytes(),
+            "reports_limit_bytes": _reports_limit(),
         }
     )
 
@@ -1187,7 +1216,8 @@ def api_report_screenshot(report_id: str, number: int) -> Response:
     found = attachments.of(_read_payload(row["path"]))
     if not 1 <= number <= len(found):
         return JSONResponse({"error": f"this report has {len(found)} screenshot(s)"}, status_code=404)
-    return Response(found[number - 1]["data"], media_type="image/jpeg")
+    shot = found[number - 1]
+    return Response(shot["data"], media_type=shot["type"], headers={"X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/unread")

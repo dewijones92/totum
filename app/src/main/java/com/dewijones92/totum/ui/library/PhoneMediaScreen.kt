@@ -1,8 +1,5 @@
 package com.dewijones92.totum.ui.library
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +33,7 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.WrappingTabs
+import com.dewijones92.totum.ui.common.openTotumsSettings
 
 @Composable
 fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -82,9 +80,7 @@ fun PhoneMediaScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
     }
     val openSettings = {
         Diag.log("phone-media", "opening Totum's settings page so media permissions can be changed")
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-        )
+        context.openTotumsSettings()
     }
     BackHandler(enabled = viewing != null) { viewing = null }
     Box(modifier.fillMaxSize()) {

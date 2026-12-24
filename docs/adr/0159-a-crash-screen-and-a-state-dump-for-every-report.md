@@ -2,7 +2,7 @@
 title: A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
 kind: adr
 status: accepted
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # 159. A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
@@ -133,6 +133,36 @@ state as a lens (`docs/how-to/batch-process.md`).
   time on the Pi.
 - Not changed: the redactor, the allow-list, the server's retention and the 32 MB cap. The tile is the person's tap, so
   "send diagnostics and crash reports to my home server" being off does not stop it, as for Settings' button.
+
+## Amendment, 2026-12-24: the redactor goes over the report itself, and a dump names the files it may hold
+
+- **A report goes through the one redactor on its way out.** `DiagnosticsUploader` hands the file to `ReportCleaner`
+  (`:core:data`), which cleans every text in the JSON and drops no field, so the exception, the commit, the state, the event
+  trail and the logcat are all still there. It is the identifier kind of redactor, seeded with the home server's
+  hosts and keys: titles, addresses' paths and ids stay; keys, sign-ins, email addresses, network addresses and an address's
+  query go. A picture's bytes are not touched. A report that is not JSON is cleaned as plain text. The copy on the phone stays as
+  written: the crash handler has no memory to spare, so nothing is cleaned there. The log says how many values changed.
+- **The redactor never holds a report back.** A value it fails on is replaced by "⚠️ left out: it could not be checked", with
+  its length and the kind of failure, and the rest goes; text that is not JSON is then replaced by a small report saying the
+  same. The log names the fields. Android's regex engine does not fail on a text that is too much for it: it says "no
+  match" (seen on the emulator, 24 December). So a rule repeats only a class in brackets without a limit, and only with
+  `*` or `+` (not `\s*`, not a group, and not `{20,}`, which is written `{20}` and then `*`). A value in quotes
+  (`QuotedSecrets`), a sign-in token in three parts and an email address (`LongShapes`) are read by code. `LongRuns` holds
+  every rule to it with runs of 600 KB, because at 240 KB a rule could pass by a little.
+- **What it costs.** A phone's or a TV's network address in a report now reads `<address>`, so a casting report says which
+  device by its name only.
+- **Two rules more, everywhere the redactor runs:** an IPv6 address in its short form, and a value in quotes under a
+  name such as `token` or `password`, of any length, also in JSON and in JSON inside a string.
+- **The server never deletes what nobody has considered to make room.** At the size cap the oldest considered reports go; when
+  only unconsidered ones are left, a new report gets `507`, and so does a new linked dump past its own cap (this replaces "the
+  oldest is dropped" above). Every phone version keeps a report on a `5xx` and tries again. The newest five unlinked dumps
+  still replace each other: they belong to no report, so there is nothing to consider. A dump may unpack to 48 MB (it
+  was 256), counted before it is parsed, and the container has 512 MB of memory.
+- **A screenshot is `screenshot-<n>` with the type its own bytes show**, on the server and in the scripts, which save to a
+  private folder outside any repo unless told otherwise.
+- **A dump holds only preference files on a list.** `PreferenceFiles.KEPT` names them, beside `CREDENTIALS`. A file in
+  neither (a library's, or a new one of ours) is left out, and the log names it. `EveryPreferenceFileIsClassifiedTest` reads
+  the source for every file the app opens and fails until a new one is put in a list.
 
 ## Consequences
 
