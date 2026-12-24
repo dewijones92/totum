@@ -59,3 +59,7 @@ Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-mai
 
 Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the 2 s poll holds only while the Pi answers. It used to go on without end when the Pi
 vanished with a job running, because the last list heard still said "busy".
+
+Amended 2026-12-24, two faults found by writing the owed tests. "Deletes its copy only after the Pi's job list shows the file" means
+a copy at least as full: a sound-only copy on the Pi no longer lets a move delete the phone's video, which waits and says so in
+the log. And a half-sent upload is deleted from the Pi's disk when its connection breaks, not only at the next start.
