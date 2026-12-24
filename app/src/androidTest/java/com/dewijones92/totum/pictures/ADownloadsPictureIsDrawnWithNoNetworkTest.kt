@@ -17,7 +17,6 @@ import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.support.DeviceRadios.goOffline
 import com.dewijones92.totum.support.DeviceRadios.goOnline
-import com.dewijones92.totum.support.DeviceRadios.goUnmetered
 import com.dewijones92.totum.support.DeviceRadios.hasNetwork
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.RangedMediaServer
@@ -70,7 +69,7 @@ class ADownloadsPictureIsDrawnWithNoNetworkTest {
 
     @Test
     fun aDownloadedItemsPictureIsDrawnInTheQueueWithTheNetworkOffAndTheImageCacheEmpty() {
-        assertTrue("no unmetered network to save the picture on", goUnmetered())
+        goOnline()
         val saved = runBlocking {
             container.downloadManager.download(item, audioOnly = true)
             withTimeoutOrNull(SAVED_WITHIN_MS) {

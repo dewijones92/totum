@@ -42,6 +42,21 @@ export function problemsOf(report: HealthReport): Problem[] {
   return out.sort((a, b) => (a.state === b.state ? 0 : a.state === 'fail' ? -1 : 1));
 }
 
+export function UnreachableBar({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="health-bar health-bar-fail" role="alert">
+      <strong>{strings.health.unreachable}</strong>
+      <ul>
+        <li>{strings.common.error(error)}</li>
+        <li>{strings.health.unreachableHint}</li>
+      </ul>
+      <button type="button" onClick={onRetry}>
+        {strings.common.retry}
+      </button>
+    </div>
+  );
+}
+
 export function HealthBar({ report }: { report: HealthReport | undefined }) {
   if (!report || report.overall === 'ok') return null;
   const problems = problemsOf(report);

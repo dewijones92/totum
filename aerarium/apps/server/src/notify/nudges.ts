@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  addDays,
   formatMoney,
   IsaSubscription,
   isaAllowance,
   KeyDate,
+  londonDay,
   money,
   reminders,
   type NewIsaSubscription,
@@ -76,23 +78,27 @@ export class Nudges {
   }
 
   compute(now: Date) {
-    const today = now.toISOString().slice(0, 10);
+    const today = londonDay(now);
     const accounts = this.d.accounts.list();
-    const since = new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10);
-    const transactions = this.d.transactions.list({ since, limit: 50_000 });
+    const transactions = this.d.transactions.list({ since: addDays(today, -400), limit: 50_000 });
     return {
-      reminders: reminders({
-        today,
-        keyDates: this.keyDates(),
-        connections: this.d.connections.synced(),
-        currentAccounts: accounts
-          .filter((a) => a.kind === 'current' && a.includeInNetWorth)
-          .map((a) => ({ id: a.id, name: a.name, history: this.d.accounts.balanceHistory(a.id) })),
-        idleThresholdMinor: this.d.idleThresholdMinor,
-        idleDays: 30,
-      }),
+      reminders: this.due(now),
       isa: isaAllowance({ today, accounts, transactions, manual: this.isaManual() }),
     };
+  }
+
+  private due(now: Date): Reminder[] {
+    return reminders({
+      today: londonDay(now),
+      keyDates: this.keyDates(),
+      connections: this.d.connections.synced(),
+      currentAccounts: this.d.accounts
+        .list()
+        .filter((a) => a.kind === 'current' && a.includeInNetWorth && !a.missingSince)
+        .map((a) => ({ id: a.id, name: a.name, history: this.d.accounts.balanceHistory(a.id) })),
+      idleThresholdMinor: this.d.idleThresholdMinor,
+      idleDays: 30,
+    });
   }
 
   private remindKey(r: Reminder, now: Date): string {
@@ -102,7 +108,7 @@ export class Nudges {
       case 'consent':
         return `consent:${r.connectionId}:${r.date}`;
       case 'idle-cash':
-        return `idle:${r.accountId}:${now.toISOString().slice(0, 7)}`;
+        return `idle:${r.accountId}:${londonDay(now).slice(0, 7)}`;
     }
   }
 
@@ -120,7 +126,7 @@ export class Nudges {
   async notifyNew(now: Date): Promise<number> {
     const done = new Set(z.array(z.string()).catch([]).parse(this.d.settings.get(REMINDED)));
     let sent = 0;
-    for (const r of this.compute(now).reminders) {
+    for (const r of this.due(now)) {
       const key = this.remindKey(r, now);
       if (done.has(key)) continue;
       if (await this.d.notifier.send(this.describe(r))) {

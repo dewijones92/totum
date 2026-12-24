@@ -41,20 +41,18 @@ export class TransactionsStore {
     return added;
   }
 
-  addedSince(
-    accountIds: readonly string[],
-    createdFrom: string,
-    bookedFrom: string,
-  ): StoredTransaction[] {
-    if (accountIds.length === 0) return [];
-    const marks = accountIds.map(() => '?').join(',');
+  storedBetween(
+    from: string,
+    to: string,
+    atLeastMinor: number,
+  ): (StoredTransaction & { createdAt: string })[] {
     return this.db
       .prepare(
         `SELECT id, account_id AS accountId, external_id AS externalId, booked_on AS bookedOn, minor, currency,
-         description, counterparty FROM transactions
-         WHERE account_id IN (${marks}) AND created_at >= ? AND booked_on >= ? ORDER BY booked_on`,
+         description, counterparty, created_at AS createdAt FROM transactions
+         WHERE created_at >= ? AND created_at < ? AND ABS(minor) >= ? ORDER BY booked_on`,
       )
-      .all(...accountIds, createdFrom, bookedFrom) as unknown as StoredTransaction[];
+      .all(from, to, atLeastMinor) as unknown as (StoredTransaction & { createdAt: string })[];
   }
 
   list(filter: { accountId?: string; since?: string; limit: number }): StoredTransaction[] {

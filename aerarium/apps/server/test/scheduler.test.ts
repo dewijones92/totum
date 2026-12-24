@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Connector } from '../src/connectors/types.ts';
 import { testApp } from './helpers.ts';
 
 const HOUR = 3_600_000;
@@ -38,6 +39,31 @@ describe('scheduler', () => {
       outcome: 'failed',
       error: 'interrupted by a restart',
     });
+  });
+
+  it('files a balance the bank dates ahead under today, so the next one can replace it', async () => {
+    const ahead: Connector = {
+      kind: 'enable-banking',
+      everyHours: 6,
+      retryAfterHours: 6,
+      sync: () =>
+        Promise.resolve({
+          accounts: [
+            {
+              externalId: 'a',
+              name: 'Example current',
+              kind: 'current',
+              currency: 'GBP',
+              balance: { minor: 5, asOf: '2026-11-03' },
+            },
+          ],
+          transactions: [],
+        }),
+    };
+    const t = testApp({ connectors: [ahead] });
+    t.connections.create({ kind: 'enable-banking', label: 'x' }, '2026-11-01T00:00:00Z');
+    await t.scheduler.tick();
+    expect(t.accounts.list()).toMatchObject([{ balance: { minor: 5 }, balanceAsOf: '2026-11-01' }]);
   });
 
   it('skips a connection kind with no connector', async () => {

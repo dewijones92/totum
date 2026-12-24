@@ -3,7 +3,7 @@ title: 📱 On this phone, and Google Photos picked into it
 kind: feature
 area: library/playback
 status: built (ADR 176); video, audio and photos checked on totum-api35; Show on a screen (a browser on the TV or PC opened on the phone's screen page) finished 2026-11-20; files and photos sent to the Pi's targets over the home Wi-Fi built 2026-12-04 (ADR 215) and covered by JVM tests only, not yet tried on a real Chromecast, TV, speaker or browser; Google Photos tested only against a mock Google, with the Google side in production since 2026-12-04; the sign-in listener's IPv6-loopback bug fixed the same day (a real sign-in on the Pixel not yet proven)
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 📱 On this phone
@@ -38,6 +38,8 @@ for sending them to the Pi's targets. A Library tile
   after its last use) and the Pi fetches it, so the phone must stay on the home Wi-Fi and awake enough to answer; it holds its
   wake and Wi-Fi locks while a target is fetching and lets go after 10 quiet minutes. Away from home the play is refused with
   one line, "📱 Only while this phone is on your home Wi-Fi", and plays on the phone instead. A video to a TV keeps its picture.
+  Only sound, video and pictures of a known type are shared, and only from shared storage or the app's own media folders
+  ([ADR 276](../adr/0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md)).
 - **Photos on the Pi's screens.** A photo can be shown on a Chromecast or TV (as an image) and on a browser target (from the
   phone's address); a speaker refuses it with a shown reason ("a photo needs a screen, and this is a speaker") and plays the
   rest of a mixed queue. DLNA, Kodi and AirPlay refuse it ("this kind of screen cannot show a photo from Totum yet"). A photo

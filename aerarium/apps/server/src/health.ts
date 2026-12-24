@@ -7,6 +7,7 @@ import {
   type HealthReport,
   type HealthState,
 } from '@aerarium/shared';
+import { z } from 'zod';
 import type { AccountsStore } from './store/accounts.ts';
 import type { ConnectionsStore } from './store/connections.ts';
 import type { SyncEngine } from './sync/engine.ts';
@@ -23,6 +24,8 @@ export interface HealthDeps {
 }
 
 export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
+  const accounts = d.accounts.list();
+  const countedTwice = d.accounts.countedTwice();
   const sources = d.connections.synced().map((c) => {
     const connector = d.engine.connectorFor(c);
     const lastRun = d.connections.lastRun(c.id);
@@ -34,6 +37,17 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
         consentExpiresAt: c.consentExpiresAt,
         createdAt: c.createdAt,
         everyHours: connector?.everyHours ?? 24,
+        approvalAskedAt: z
+          .string()
+          .nullable()
+          .catch(null)
+          .parse(c.config['approvalAskedAt'] ?? null),
+        missing: accounts.flatMap((a) =>
+          a.connectionId === c.id && a.includeInNetWorth && a.missingSince
+            ? [{ name: a.name, since: a.missingSince }]
+            : [],
+        ),
+        countedTwice: countedTwice.filter((x) => x.connectionId === c.id),
       },
       now,
     );
@@ -47,8 +61,7 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
       lastRun,
     };
   });
-  const manual = d.accounts
-    .list()
+  const manual = accounts
     .filter((a) => a.sourceKind === 'manual')
     .map((a) => ({
       accountId: a.id,

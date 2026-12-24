@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { categorise, pairTransfers, type TxIn } from './analysis.ts';
+import { addDays, daysBetween, londonDayOf } from './day.ts';
 import { IsoDate, type AccountKind } from './domain.ts';
 import { taxYearStart } from './report.ts';
 
-const DAY = 86_400_000;
 const ISA_KINDS: ReadonlySet<AccountKind> = new Set(['isa-cash', 'isa-stocks']);
 
 export const KeyDateKind = z.enum(['renewal', 'maturity', 'fixed-rate-end', 'mot', 'other']);
@@ -69,9 +69,6 @@ export const IsaAllowance = z.object({
   manual: z.array(IsaSubscription),
 });
 export type IsaAllowance = z.infer<typeof IsaAllowance>;
-
-const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 
 export function cashIsaCapFor(taxYearStartDay: string): number | null {
   return taxYearStartDay >= '2027-04-06' ? 1_200_000 : null;
@@ -149,14 +146,12 @@ export function reminders(input: {
   }
   for (const c of input.connections) {
     if (!c.consentExpiresAt) continue;
-    const day = c.consentExpiresAt.slice(0, 10);
+    const day = londonDayOf(c.consentExpiresAt);
     const left = daysBetween(input.today, day);
     if (left <= 14)
       out.push({ kind: 'consent', connectionId: c.id, label: c.label, date: day, daysLeft: left });
   }
-  const from = new Date(Date.parse(`${input.today}T00:00:00Z`) - input.idleDays * DAY)
-    .toISOString()
-    .slice(0, 10);
+  const from = addDays(input.today, -input.idleDays);
   for (const a of input.currentAccounts) {
     const atStart = [...a.history].reverse().find((h) => h.asOf <= from);
     if (!atStart) continue;

@@ -15,6 +15,7 @@ import com.dewijones92.totum.data.pictures.neededPictures
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.mobiledata.MobileDataState
 import com.dewijones92.totum.mobiledata.reachedLimit
+import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.ui.common.homeServerImageClient
 import kotlinx.coroutines.CancellationException
@@ -108,7 +109,7 @@ internal fun picturesOnThisPhone(c: AppContainer, context: Context, scope: Corou
     health = c.networkHealth,
     needs = needsOf(c),
     network = networkOf(c),
-    holdOff = { reasonToHoldOff(c) },
+    holdOff = { reasonToHoldOff(c.playbackController.state.value, c.freeDownloadSpaceBytes()) },
 )
 
 private fun needsOf(c: AppContainer): Flow<List<NeededPicture>> = combine(
@@ -134,14 +135,10 @@ private fun networkOf(c: AppContainer): Flow<PictureNetwork> = combine(
 internal fun picturesMayUseMobileData(settings: AppPreferences.Settings, used: MobileDataState): Boolean =
     !settings.autoDownloadWifiOnly && !used.reachedLimit(settings.dataLimitMb)
 
-private fun reasonToHoldOff(c: AppContainer): String? {
-    val free = c.freeDownloadSpaceBytes()
-    val player = c.playbackController.state.value
-    return when {
-        player != null && player.isBuffering && player.wantsToPlay -> "the player is buffering"
-        free != null && free < LEAST_FREE_BYTES -> "the phone is nearly full"
-        else -> null
-    }
+internal fun reasonToHoldOff(player: PlaybackState?, freeBytes: Long?): String? = when {
+    player != null && player.isBuffering && player.wantsToPlay -> "the player is buffering"
+    freeBytes != null && freeBytes < LEAST_FREE_BYTES -> "the phone is nearly full"
+    else -> null
 }
 
 internal fun fromTheImageCache(context: Context, url: String): ByteArray? {

@@ -12,6 +12,7 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -178,6 +179,43 @@ class NearbyDeviceControllerTest {
         assertTrue(controller.isPaired(airplayUnpaired))
         assertEquals(1, playback.nearbyConnects.size)
         assertEquals(sampleCreds, playback.nearbyConnects.single().second)
+    }
+
+    @Test
+    fun `an AirPlay device that needs a PIN gives up the device still connecting when it is tapped`() = runTest {
+        val playback = tappedAfterASlowTv(airplayUnpaired)
+
+        assertEquals("\"Hotel LG TV\" was chosen", playback.nearbyAbandons.last())
+        assertEquals(listOf(dlna), playback.nearbyConnects.map { it.first })
+        assertEquals(0, playback.nearbyDisconnects)
+    }
+
+    @Test
+    fun `a Chromecast gives up the device still connecting when it is tapped`() = runTest {
+        val playback = tappedAfterASlowTv(chromecast)
+
+        assertEquals("\"Living Room\" was chosen", playback.nearbyAbandons.last())
+        assertEquals(listOf(dlna), playback.nearbyConnects.map { it.first })
+        assertEquals(0, playback.nearbyDisconnects)
+    }
+
+    private fun TestScope.tappedAfterASlowTv(second: DiscoveredDevice): FakePlaybackController {
+        val playback = FakePlaybackController()
+        val controller = NearbyDeviceController(
+            scanner = EmptyNearbyScanner(listOf(dlna, second)),
+            credentials = InMemoryAirPlayCredentialStore(),
+            playbackController = playback,
+            selectPhoneTarget = {},
+            playOnPhone = {},
+            scope = this,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            pairingFactory = { _, _ -> FakePairingHandle(onFinish = { sampleCreds }) },
+        )
+        controller.connect(dlna)
+        advanceUntilIdle()
+        controller.connect(second)
+        advanceUntilIdle()
+        return playback
     }
 
     @Test

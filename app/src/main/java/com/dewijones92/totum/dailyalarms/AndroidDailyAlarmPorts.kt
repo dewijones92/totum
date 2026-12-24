@@ -1,6 +1,8 @@
 package com.dewijones92.totum.dailyalarms
 
 import android.content.Context
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.playback.PlaybackInterruption
 import com.dewijones92.totum.reminders.kit.ExactAlarm
 import java.time.Instant
@@ -8,6 +10,7 @@ import java.time.LocalTime
 
 class AndroidDailyAlarmPorts(
     private val context: Context,
+    private val underInstrumentation: () -> Boolean = ::runningUnderInstrumentation,
     private val interruption: () -> PlaybackInterruption,
 ) : DailyAlarmPorts {
     private val notifications = DailyAlarmNotifications(context)
@@ -41,16 +44,31 @@ class AndroidDailyAlarmPorts(
     )
 
     override fun ring(alarm: DailyAlarm, time: LocalTime) {
+        if (keptQuiet(alarm)) return
         interruption().interrupt()
         RingService.start(context, alarm.id, time)
     }
 
-    override fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int) = notifications.remind(alarm, time, nudge)
+    override fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int) {
+        if (!keptQuiet(alarm)) notifications.remind(alarm, time, nudge)
+    }
+
+    /** The fridge reminder is on by default, and its sound pauses whatever a test is playing at 21:00. */
+    private fun keptQuiet(alarm: DailyAlarm): Boolean = underInstrumentation().also { quiet ->
+        if (quiet) Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm ${alarm.id} kept quiet: a test run")
+    }
 
     override fun stopReminding(alarmId: String) = notifications.hideReminder(alarmId)
 
     override fun stopRinging(alarmId: String) {
-        RingService.stop(context)
-        interruption().release()
+        RingService.stop(context, alarmId)
+        val others = RingService.sounding
+        if (others.isEmpty()) {
+            interruption().release()
+        } else {
+            Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm $alarmId stopped; $others still ringing")
+        }
     }
+
+    override fun isSounding(alarmId: String): Boolean = alarmId in RingService.sounding
 }

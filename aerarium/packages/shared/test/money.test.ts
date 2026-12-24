@@ -20,6 +20,7 @@ const acct = (over: Partial<Account>): Account => ({
   ownerConfirmed: true,
   balance: money(10_000),
   balanceAsOf: '2026-10-31',
+  missingSince: null,
   ...over,
 });
 
@@ -60,6 +61,14 @@ describe('computeNetWorth', () => {
     ]);
     expect(nw.counted).toBe(0);
     expect(nw.leftOut.map((l) => l.reason)).toEqual(['excluded', 'no-balance', 'other-currency']);
+  });
+  it('leaves out an account the bank no longer lists', () => {
+    const nw = computeNetWorth([
+      acct({ id: 'here' }),
+      acct({ id: 'gone', missingSince: '2026-11-01T12:00:00.000Z' }),
+    ]);
+    expect(nw.household).toBe(10_000);
+    expect(nw.leftOut).toEqual([{ accountId: 'gone', reason: 'missing' }]);
   });
 });
 
