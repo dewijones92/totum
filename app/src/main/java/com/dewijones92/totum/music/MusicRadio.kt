@@ -481,7 +481,7 @@ class MusicRadio(
         }
         val source = MusicSources.radio(answer.sources.all.seed.playlistId)
         val added = queue.addToGroup(from.group, wanted.map { it.toPlayable(source) }, byYou = false)
-        val nothingLeft = answer.sources.next(dial) is RadioTurn.CarryOn
+        val nothingLeft = turn is RadioTurn.CarryOn && answer.sources.next(dial) is RadioTurn.CarryOn
         station = from.copy(
             sources = answer.sources,
             offered = from.offered + songs.map { it.videoId },
@@ -552,8 +552,10 @@ class MusicRadio(
             }
             is MusicResult.Success -> result.value
         }
-        val going = queue.state.value.aheadIn(from.group.id).map { it.item.item.id.value }.toSet()
-        val fresh = opening.songs.filterNot { it.videoId in from.offered && it.videoId !in going }
+        val before = queue.state.value
+        val going = before.aheadIn(from.group.id).map { it.item.item.id.value }.toSet()
+        val taken = from.offered + before.entries.map { it.item.item.id.value } - going
+        val fresh = opening.songs.filterNot { it.videoId in taken }
         val wanted = batches.pick(
             "re-tune",
             RadioBatches.Songs(fresh, opening.made, mood),

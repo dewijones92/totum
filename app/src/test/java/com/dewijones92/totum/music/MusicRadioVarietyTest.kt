@@ -275,6 +275,35 @@ class MusicRadioVarietyTest {
     }
 
     @Test
+    fun `a turn of repeats when the plain radio has run out still carries on from the last song`() = runTest {
+        val catalogue = object : YouTubeMusicCatalogue by FakeYouTubeMusicCatalogue() {
+            var songRadios = 0
+
+            override suspend fun radio(seed: RadioSeed, continuation: String?): MusicResult<RadioBatch> =
+                MusicResult.Success(
+                    when {
+                        seed != this@MusicRadioVarietyTest.seed ->
+                            page(songs(if (songRadios++ == 0) "all" else "new", 8), next = null)
+                        continuation == null -> page(songs("all", 8), next = 1)
+                        else -> page(songs("more", 8), next = null)
+                    },
+                )
+        }
+        val rig = Rig(this, catalogue)
+        rig.radio.start(seed, "Feeling Good")
+        advanceUntilIdle()
+        rig.playLast()
+        advanceUntilIdle()
+
+        rig.playLast()
+        advanceUntilIdle()
+
+        assertEquals(2, catalogue.songRadios)
+        assertEquals(songs("new", 8).map { it.videoId }.toSet(), rig.ids().takeLast(8).toSet())
+        rig.work.cancel()
+    }
+
+    @Test
     fun `re-tuning to a mood swaps the songs ahead, keeps the one playing, and tops up from the mood`() = runTest {
         val catalogue = everyStation()
         val rig = Rig(this, catalogue)
@@ -333,6 +362,40 @@ class MusicRadioVarietyTest {
         assertEquals(before, rig.ids())
         assertNull(rig.radio.tuning.value?.mood)
         assertTrue("ended as ${rig.ended}", rig.ended.single() is OperationEnd.Failed)
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a re-tune counts only songs that are not already in the queue`() = runTest {
+        val rig = Rig(this, everyStation())
+        rig.radio.start(seed, "Feeling Good")
+        advanceUntilIdle()
+        val source = MusicSources.radio("another-list")
+        songs("sleep0-", 2).forEach { rig.queue.enqueue(it.toPlayable(source)) }
+
+        rig.radio.retune("Sleep")
+        advanceUntilIdle()
+
+        assertEquals(OperationEnd.Done(4), rig.ended.single())
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a re-tune that finds only songs already in the queue changes nothing and says so`() = runTest {
+        val rig = Rig(this, everyStation())
+        rig.radio.start(seed, "Feeling Good")
+        advanceUntilIdle()
+        val source = MusicSources.radio("another-list")
+        songs("sleep0-", 6).forEach { rig.queue.enqueue(it.toPlayable(source)) }
+        val before = rig.ids()
+
+        val changed = rig.radio.retune("Sleep")
+        advanceUntilIdle()
+
+        assertFalse(changed)
+        assertEquals(before, rig.ids())
+        assertNull(rig.radio.tuning.value?.mood)
+        assertTrue("ended as ${rig.ended}", rig.ended.single() is OperationEnd.NothingBecause)
         rig.work.cancel()
     }
 
