@@ -48,8 +48,9 @@ bot"), while the signed-in TV request answered with 40 fetchable formats and ser
   so it is not fetched for a feed". `TOTUM_REWRITE` names the exceptions: an address it covers is fetched as before, and a feed
   that really is served at home can be named to stay as it is (`https://feeds.home/=https://feeds.home/`). TorrServer is reset
   before a torrent's retry only for an address it covers. A sound played on a target is handed to the player as an address, and
-  the player asks for itself, so the Pi asks first and hands over nothing that leads home; that is a look beforehand, not a hold
-  on what the player then does. A phone file sent to a target (ADR 215) is handed over at the phone's own address, known by
+  the player asks for itself, so the Pi asks first and hands over nothing that leads home, also when the machine
+  at home does not answer or no secure connection to it can be made; that is a look beforehand, not a hold on what the player
+  then does. A phone file sent to a target (ADR 215) is handed over at the phone's own address, known by
   its item and by its shape (`SharedAddress`). An item at the home server's `/fetch/files` plays from the copy here. A device at
   home reached by a public address of its own (IPv6) counts as outside.
 - **Space:** files land in `/home/pi/ext_files/media/totum`; a job is refused with "❌ Not enough space at home"

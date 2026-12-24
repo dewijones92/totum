@@ -6,6 +6,7 @@ import io
 import os
 import pathlib
 import re
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -18,6 +19,15 @@ spec.loader.exec_module(emulator_ready)
 HOME = "com.google.android.apps.nexuslauncher"
 LAUNCHER = f"5a7b3a9 {HOME}/{HOME}.NexusLauncherActivity"
 SETTINGS = "1c0ffee com.android.settings/com.android.settings.FallbackHome"
+
+# In the form of Android 15's `cmd wifi list-networks`, where a network with two kinds of security has two lines.
+SAVED_NETWORKS = (
+    "Network Id      SSID                         Security type\n"
+    "0            AndroidWifi                      open^\n"
+    "0            AndroidWifi                      owe^\n"
+    "3            AndroidWifi2                     open\n"
+)
+FORGET = "shell cmd wifi forget-network"
 
 SCORE = "Score(Policies : TRANSPORT_PRIMARY&EVER_VALIDATED&IS_VALIDATED)"
 
@@ -41,13 +51,19 @@ def input_state(window: str | None) -> str:
 class FakeMachine:
     """`internet_from` and `home_from` are the seconds after a start at which each is fine, or None for never.
 
-    One entry for each start of the emulator. `home_after_key` is whether pressing Home brings the home screen back.
+    One entry for each start of the emulator; joining Wi-Fi anew counts as a start for the internet. `home_after_key` is
+    whether pressing Home brings the home screen back. While the internet is not there, Wi-Fi is joined and does not work,
+    unless `no_network`.
     """
 
     def __init__(
         self, internet_from=(5,), home_from=(3,), home_after_key=False, boots=True, stops=True, answers=None,
-        mobile_data=False,
+        mobile_data=False, gives_root=True, gives_root_up=True, no_network=False,
     ):
+        self.no_network = no_network
+        self.gives_root, self.gives_root_up = gives_root, gives_root_up
+        self.root = False
+        self.joined_anew = 0
         self.mobile_data = mobile_data
         self.answers = answers or {}
         self.internet_from, self.home_from = internet_from, home_from
@@ -59,8 +75,8 @@ class FakeMachine:
         self.commands: list[str] = []
         self.home_pressed = False
 
-    def up(self, times) -> bool:
-        ready = times[min(len(self.starts), len(times) - 1)]
+    def up(self, times, attempt: int) -> bool:
+        ready = times[min(attempt, len(times) - 1)]
         return ready is not None and self.clock - self.started_at >= ready
 
     def adb(self, *arguments: str) -> str:
@@ -72,17 +88,30 @@ class FakeMachine:
             return "test\nOK\n"
         if command == "emu kill":
             self.running = not self.stops
+        elif command == "root":
+            self.root = self.gives_root
+        elif command == "unroot":
+            self.root = self.root and not self.gives_root_up
+        elif command == "shell id -u":
+            return "0\n" if self.root else "2000\n"
+        elif command == "shell cmd wifi list-networks":
+            return SAVED_NETWORKS
+        elif command == "shell cmd wifi connect-network AndroidWifi open":
+            self.joined_anew += 1
+            self.started_at = self.clock
         elif command == "shell input keyevent 3":
             self.home_pressed = True
         elif command == "shell getprop sys.boot_completed":
             return "1\n" if self.boots and self.clock - self.started_at >= 35 else "\n"
         elif command == "shell dumpsys connectivity":
-            wifi = self.up(self.internet_from)
+            wifi = self.up(self.internet_from, len(self.starts) + self.joined_anew)
+            if self.no_network and not wifi:
+                return connectivity(False, default="none")
             return connectivity(wifi or self.mobile_data, metered=self.mobile_data and not wifi)
         elif command == "shell cmd role get-role-holders android.app.role.HOME":
             return f"{HOME}\n"
         elif command == "shell dumpsys input":
-            home = self.up(self.home_from) or (self.home_pressed and self.home_after_key)
+            home = self.up(self.home_from, len(self.starts)) or (self.home_pressed and self.home_after_key)
             return input_state(LAUNCHER if home else SETTINGS)
         elif command == "logcat -d":
             return "what the emulator logged\n"
@@ -140,8 +169,10 @@ class EmulatorReadyTest(unittest.TestCase):
             "ready after 8.0 s (setting up 0.0 s, internet over Wi-Fi 5.0 s, home screen 3.0 s, keeping the log 0.0 s), "
             "0 repair(s)", out,
         )
-        _, out, _ = self.run_on(FakeMachine(internet_from=(None, 40)))
-        self.assertIn("internet over Wi-Fi 60.0 s, starting again 35.0 s, internet after that 5.0 s, home screen 0.0 s", out)
+        for no_network, repair in ((True, "starting the emulator again 35.0 s"), (False, "joining Wi-Fi anew 0.0 s")):
+            _, out, _ = self.run_on(FakeMachine(internet_from=(None, 40), no_network=no_network))
+            after = 5 if no_network else 40
+            self.assertIn(f"internet over Wi-Fi 60.0 s, {repair}, internet after that {after}.0 s, home screen 0.0 s", out)
         _, out, _ = self.run_on(FakeMachine(home_from=(None,)))
         self.assertIn("not ready after 45.0 s", out)
         self.assertIn("home screen 20.0 s, home screen after Home 20.0 s", out)
@@ -153,32 +184,85 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertEqual(["logcat -d", "logcat -c"], machine.commands[-2:])
         self.assertEqual("what the emulator logged\n", (self.logs / "logcat-start.txt").read_text())
 
-    def test_no_internet_starts_the_emulator_again_once_and_that_is_counted(self):
-        machine = FakeMachine(internet_from=(None, 5))
+    def test_no_network_at_all_starts_the_emulator_again_once_and_that_is_counted(self):
+        machine = FakeMachine(internet_from=(None, 5), no_network=True)
         code, out, summary = self.run_on(machine)
         self.assertEqual(0, code)
         self.assertEqual(["test"], machine.starts)
-        self.assertIn("::warning title=Emulator repaired::no working internet: Android's own check", out)
-        self.assertIn("so it was started again", summary)
+        self.assertEqual(0, machine.joined_anew)
+        self.assertIn("::warning title=Emulator repaired::no working internet: it has no network at all", out)
+        self.assertIn("cured by starting the emulator again", summary)
         self.assertTrue((self.logs / "logcat-start-before-repair.txt").exists())
         setups = machine.commands.count("shell svc power stayon true")
         self.assertEqual(2, setups, "a newly started emulator needs setting up too")
 
-    def test_mobile_data_standing_in_for_broken_wifi_is_repaired_too_and_stops_the_job_when_it_stays(self):
+    def test_joined_wifi_without_internet_is_joined_anew_too_when_there_is_no_mobile_data(self):
+        machine = FakeMachine(internet_from=(None, 5))
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((0, [], 1), (code, machine.starts, machine.joined_anew), "a restart would not make it forget")
+        self.assertIn("::warning title=Emulator repaired::no working internet: Android's own check", out)
+
+    def test_mobile_data_standing_in_for_broken_wifi_has_wifi_forgotten_and_joined_anew_once(self):
         machine = FakeMachine(internet_from=(None, 5), mobile_data=True)
-        code, out, _ = self.run_on(machine)
-        self.assertEqual((0, ["test"]), (code, machine.starts))
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((0, [], 1), (code, machine.starts, machine.joined_anew))
         self.assertIn("::warning title=Emulator repaired::no working Wi-Fi", out)
+        self.assertIn("cured by joining Wi-Fi anew", summary)
+        steps = ("root", "shell setprop ctl.stop dhcpclient_wifi", "unroot", f"{FORGET} 0",
+                 "shell cmd wifi connect-network AndroidWifi open")
+        self.assertEqual(list(steps), [command for command in machine.commands if command in steps])
+        self.assertEqual(1, sum(command.startswith(FORGET) for command in machine.commands), "only the emulator's own")
+        self.assertFalse(machine.root)
+
+    def test_wifi_that_stays_broken_after_joining_anew_stops_the_job(self):
         machine = FakeMachine(internet_from=(None,), mobile_data=True)
-        code, out, _ = self.run_on(machine)
-        self.assertEqual((1, ["test"]), (code, machine.starts))
+        code, out, summary = self.run_on(machine)
+        self.assertEqual((1, [], 1), (code, machine.starts, machine.joined_anew))
         self.assertIn("::error title=The emulator is at fault, not this change::no working Wi-Fi", out)
+        self.assertIn("also after joining Wi-Fi anew", summary)
+
+    def test_the_saved_wifi_of_any_emulator_but_ci_s_own_is_left_alone(self):
+        for avd in ("totum-api35", ""):
+            with self.subTest(avd):
+                machine = FakeMachine(internet_from=(None,), mobile_data=True, answers={"emu avd name": avd})
+                code, out, _ = self.run_on(machine)
+                self.assertEqual(1, code)
+                self.assertIn("its saved Wi-Fi was left alone", out)
+                self.assertEqual(0, machine.joined_anew)
+                self.assertFalse([c for c in machine.commands if c in ("root", "emu kill") or c.startswith(FORGET)])
+
+    def test_the_tests_never_run_with_root_and_do_without_it_when_it_is_refused(self):
+        machine = FakeMachine(internet_from=(None, 5), mobile_data=True, gives_root_up=False)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((1, 0), (code, machine.joined_anew))
+        self.assertIn("adb still had root", out)
+        machine = FakeMachine(internet_from=(None, 5), mobile_data=True, gives_root=False)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((0, 1), (code, machine.joined_anew))
+        self.assertIn("dhcpclient_wifi was not stopped", out)
+
+    def test_what_android_says_is_kept_before_and_after_a_repair_and_when_the_job_stops_and_not_otherwise(self):
+        kept = {f"{name}.txt" for name in emulator_ready.STATE}
+        before = {f"{name}-before-repair.txt" for name in emulator_ready.STATE}
+        for machine, expected in (
+            (FakeMachine(), set()),
+            (FakeMachine(internet_from=(None, 5), mobile_data=True), kept | before),
+            (FakeMachine(internet_from=(None,)), kept | before),
+            (FakeMachine(home_from=(None,), home_after_key=True), kept | {n.replace("repair", "home") for n in before}),
+        ):
+            with self.subTest(expected):
+                shutil.rmtree(self.logs, ignore_errors=True)
+                self.run_on(machine)
+                self.assertEqual(expected, {file.name for file in self.logs.iterdir() if "logcat" not in file.name})
 
     def test_internet_that_stays_away_stops_the_job_and_says_the_change_is_not_at_fault(self):
+        machine = FakeMachine(internet_from=(None, None), no_network=True)
+        code, out, _ = self.run_on(machine)
+        self.assertEqual((1, ["test"]), (code, machine.starts), "it is repaired once, not until it works")
+        self.assertIn("no network at all, also after starting the emulator again", out)
         machine = FakeMachine(internet_from=(None, None))
         code, out, summary = self.run_on(machine)
-        self.assertEqual(1, code)
-        self.assertEqual(["test"], machine.starts, "it is repaired once, not until it works")
+        self.assertEqual((1, [], 1), (code, machine.starts, machine.joined_anew))
         self.assertIn("::error title=The emulator is at fault, not this change::no working internet: Android's own check", out)
         self.assertIn("could not reach it over network 100", summary)
         self.assertIn("run this job again", summary)
@@ -204,8 +288,8 @@ class EmulatorReadyTest(unittest.TestCase):
 
     def test_an_emulator_that_does_not_stop_or_does_not_start_again_stops_the_job(self):
         for machine, reason in (
-            (FakeMachine(internet_from=(None,), stops=False), "had not stopped"),
-            (FakeMachine(internet_from=(None,), boots=False), "had not finished starting"),
+            (FakeMachine(internet_from=(None,), no_network=True, stops=False), "had not stopped"),
+            (FakeMachine(internet_from=(None,), no_network=True, boots=False), "had not finished starting"),
         ):
             with self.subTest(reason):
                 code, out, _ = self.run_on(machine)
@@ -245,6 +329,14 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertNotIn("::error", out)
         self.assertIn("Emulator not checked", summary)
         self.assertEqual("in another form", (self.logs / "dumpsys-connectivity.txt").read_text())
+
+    def test_an_adb_command_that_failed_is_no_answer_and_its_reason_is_kept(self):
+        adb = self.folder / "adb"
+        adb.write_text("#!/bin/sh\necho half an answer\necho 'error: device offline' >&2\nexit 1\n", encoding="utf-8")
+        adb.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{self.folder}:{os.environ['PATH']}"}):
+            self.assertEqual("", emulator_ready.Machine().adb("shell", "dumpsys", "input"))
+        self.assertIn("adb shell dumpsys input: 1 error: device offline", (self.logs / "adb-errors.txt").read_text())
 
     def test_the_workflows_start_the_emulator_with_the_options_it_is_started_again_with(self):
         for name in ("ci.yml", "exsurge.yml"):

@@ -1,5 +1,6 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import com.dewijones92.totum.common.ReportRedactor
@@ -124,7 +125,7 @@ class DiagnosticsUploaderTest {
         redactor: () -> ReportRedactor = {
             ReportRedactor(listOf("made-up-home-token"), listOf("home.test"), keepIdentifiers = true)
         },
-        dump: suspend () -> ByteArray? = {
+        dump: suspend (BuildFor) -> ByteArray? = {
             dumpAsked++
             dumpBytes
         },
@@ -345,7 +346,7 @@ class DiagnosticsUploaderTest {
         val files = listOf(report("diagnostics"), report("crash"))
         files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
         var asked = 0
-        val low: suspend () -> ByteArray? = {
+        val low: suspend (BuildFor) -> ByteArray? = {
             asked++
             throw MemoryIsLow("Android says so")
         }
@@ -359,6 +360,46 @@ class DiagnosticsUploaderTest {
         assertEquals(List(2) { Receipt(REPORT_ID, stateAttempts = 0) }, files.map(::receipt))
         repeat(2) { answer(202) }
         assertEquals(2, uploader(files).upload(becauseSomeoneAsked = false).sent)
+    }
+
+    @Test
+    fun `details that wait for memory are never given as a reason that a report waits`() = runBlocking {
+        acceptReport()
+        val phone = uploader(listOf(report("diagnostics")), dump = { throw MemoryIsLow("a full phone") })
+
+        phone.upload(becauseSomeoneAsked = true)
+
+        val waiting = phone.waiting.value
+        assertEquals(0 to 1, waiting.reports to waiting.statesOnly)
+        assertNull(waiting.why)
+        assertEquals(WaitReason.LOW_MEMORY, waiting.detailsWhy)
+        assertFalse(waiting.sendingNow)
+    }
+
+    @Test
+    fun `a person's own report gets its state before a newer crash, and is asked for as a person's`() = runBlocking {
+        val files = listOf(report("diagnostics"), report("crash"))
+        files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
+        val askedFor = mutableListOf<BuildFor>()
+
+        uploader(files, dump = {
+            askedFor += it
+            error("not now")
+        }).upload(becauseSomeoneAsked = false)
+
+        assertEquals(listOf(BuildFor.A_PERSONS_REPORT, BuildFor.THE_BACKGROUND), askedFor)
+    }
+
+    @Test
+    fun `a build that grew too big uses up an attempt, a phone with no room does not`() = runBlocking {
+        val file = report("diagnostics")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+
+        uploader(listOf(file), dump = { throw MemoryIsLow("") }).upload(becauseSomeoneAsked = false)
+        assertEquals(0, receipt(file)?.stateAttempts)
+
+        uploader(listOf(file), dump = { throw BuildGrewTooBig("756 MB") }).upload(becauseSomeoneAsked = false)
+        assertEquals(1, receipt(file)?.stateAttempts)
     }
 
     private fun appStarts(notes: File, failing: Boolean = false): Pair<StateBuildJournal, DiagnosticsUploader> {
@@ -497,7 +538,7 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
-    fun `every report goes before any state, newest first, and the states then go newest first too`() = runBlocking {
+    fun `every report goes before any state, newest first, and a person's state before the others`() = runBlocking {
         val oldest = report("crash", note = "oldest")
         ReportReceipt(oldest).write(Receipt(ID_OLDEST, stateAttempts = 0))
         val middle = report("diagnostics", note = "middle")
@@ -514,7 +555,7 @@ class DiagnosticsUploaderTest {
         assertTrue(""""middle"""" in posted[1].unzipped())
         assertEquals(List(3) { "/ingest/state" }, posted.drop(2).map { it.url.encodedPath })
         assertEquals(
-            listOf(ID_NEWEST, ID_MIDDLE, ID_OLDEST),
+            listOf(ID_MIDDLE, ID_NEWEST, ID_OLDEST),
             posted.drop(2).map { it.headers[ReportSink.REPORT_ID_HEADER] },
         )
         assertEquals(UploadOutcome(sent = 3, kept = 0), outcome)
@@ -918,8 +959,63 @@ class DiagnosticsUploaderTest {
             repeat(2) { answer(202) }
             phone.drain(DrainTrigger.TAP)
 
-            assertEquals(WaitingReports.NONE, phone.waiting.value)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
         }
+
+    @Test
+    fun `an older report whose details are given up, or a later one that brings none, does not speak for the newest`() =
+        runBlocking {
+            val expired = report("crash").also { it.setLastModified(1) }
+            ReportReceipt(expired).write(Receipt(ID_OLDEST, stateAttempts = 0))
+            val persons = report("diagnostics")
+            val files = mutableListOf(expired, persons)
+            val phone = uploader(files)
+            acceptReport()
+            answer(202)
+
+            phone.drain(DrainTrigger.TAP)
+
+            assertFalse("the old one was given up", expired.exists())
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+            files += report("non-fatal")
+            acceptReport()
+            phone.drain(DrainTrigger.TAP)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+        }
+
+    @Test
+    fun `a report refused at launch is still called refused when a later tap finds nothing left to send`() =
+        runBlocking {
+            answer(413)
+            val phone = uploader(listOf(report("crash")))
+
+            phone.drain(DrainTrigger.LAUNCH)
+            val tapped = phone.drain(DrainTrigger.TAP).outcome.fate()
+
+            assertEquals(ReportFate.NothingLeft, tapped)
+            assertEquals(
+                ReportStatus.Line(R.string.report_refused),
+                ReportStatus.of(tapped, phone.waiting.value),
+            )
+        }
+
+    @Test
+    fun `a report refused at launch is still called refused while an older one waits for its details`() = runBlocking {
+        val older = report("diagnostics")
+        ReportReceipt(older).write(Receipt(ID_OLDEST, stateAttempts = 0))
+        answer(413)
+        val phone = uploader(listOf(older, report("crash")), dump = { throw MemoryIsLow("a full phone") })
+        phone.drain(DrainTrigger.LAUNCH)
+        lateinit var tapped: ReportFate
+
+        phone.drain(DrainTrigger.TAP) { tapped = it.fate() }
+
+        assertEquals(ReportFate.Sent, tapped)
+        assertEquals(1, phone.waiting.value.statesOnly)
+        assertEquals(ReportStatus.Line(R.string.report_refused), ReportStatus.of(tapped, phone.waiting.value))
+    }
 
     @Test
     fun `waiting reports say when nothing will send them by itself`() = runBlocking {

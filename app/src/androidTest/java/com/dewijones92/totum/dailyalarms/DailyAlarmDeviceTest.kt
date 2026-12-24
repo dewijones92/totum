@@ -112,6 +112,27 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun anAlarmMoreThanAWeekAwaySaysItsDateNotOnlyItsWeekday() {
+        val monday = LocalDate.of(2026, 10, 5)
+        val eight = LocalTime.of(8, 0)
+        val soon = DailyAlarm.oneOff("once-soon", "Dentist", monday.plusDays(4), eight)
+        val nextWeek = DailyAlarm.oneOff("once-next", "Bank", monday.plusDays(7), eight)
+        val far = DailyAlarm.oneOff("once-far", "Passport", monday.plusDays(18), eight)
+        val alarms = listOf(soon, nextWeek, far)
+        val states = listOf(4L, 7L, 18L).zip(alarms).associate { (days, alarm) ->
+            alarm.id to DayState.Set(monday.plusDays(days), eight)
+        }
+        val now = ZonedDateTime.of(monday.atTime(7, 0), zone).toInstant()
+
+        val lines = notifications.board(alarmBoard(alarms, states, now, zone))
+            .extras.getCharSequence("android.bigText").toString().lines()
+
+        assertTrue(lines[0], "Dentist · Fri ·" in lines[0])
+        assertTrue(lines[1], "Bank · Mon 12 Oct ·" in lines[1])
+        assertTrue(lines[2], "Passport · Fri 23 Oct ·" in lines[2])
+    }
+
+    @Test
     fun theBoardStaysUpWhenNothingIsLeftToday() {
         val monday = LocalDate.of(2026, 10, 5)
         val now = ZonedDateTime.of(monday.atTime(18, 0), zone).toInstant()

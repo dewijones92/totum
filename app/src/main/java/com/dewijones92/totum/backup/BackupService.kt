@@ -74,20 +74,27 @@ class BackupService(
         extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },
     ) + extras.others
 
-    suspend fun create(includeQueue: Boolean = true): Backup {
-        val savedTimes = progress.savedTimes()
+    /** [reading] is told the name of each list before it is read. */
+    suspend fun create(includeQueue: Boolean = true, reading: (String) -> Unit = {}): Backup {
+        reading("subscriptions")
+        val followed = subscriptions.observeSubscriptions().first().map { it.toBackup() }
+        reading("playlists")
+        val lists = playlists.observePlaylists().first().map { playlist ->
+            BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
+        }
+        reading("history")
+        val played = extras.history?.observe()?.first().orEmpty().map { it.toBackup() }
+        reading("progress")
+        val places = progress.savedPlaces().mapNotNull { (id, place) -> place.state.toBackup(id, place.savedAtEpochMs) }
+        reading("settings and groups")
         return Backup(
             createdAtEpochMs = now(),
             appVersion = appVersion,
-            subscriptions = subscriptions.observeSubscriptions().first().map { it.toBackup() },
-            playlists = playlists.observePlaylists().first().map { playlist ->
-                BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
-            },
-            history = extras.history?.observe()?.first().orEmpty().map { it.toBackup() },
+            subscriptions = followed,
+            playlists = lists,
+            history = played,
             queue = if (includeQueue) queueStore.load().entries.map { it.item.toBackup() } else emptyList(),
-            progress = progress.observeStates().first().mapNotNull { (id, state) ->
-                state.toBackup(id, savedTimes[id])
-            },
+            progress = places,
             settings = settings.export(),
             groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
                 BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) })

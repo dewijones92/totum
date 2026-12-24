@@ -93,6 +93,23 @@ class StateDumpTest {
     }
 
     @Test
+    fun `what a dump says of its builds goes through the redactor like the rest`() {
+        val dump = StateDump.build(
+            StateTestData.inputs(secrets = listOf(prowlarrKey), hosts = HomeServerHosts.allFor(listOf(homeHost))),
+            preferences,
+            builds = {
+                listOf("stopped at totum.$homeHost with $prowlarrKey", "password=\"made-up-value\" after 12 ms")
+            },
+        )
+
+        val told = StateDump.unpack(dump.gzipped)["builds"].toString()
+        listOf(homeHost, prowlarrKey, "made-up-value").forEach {
+            assertFalse("\"$it\" is in $told", told.contains(it))
+        }
+        listOf("stopped at ", "after 12 ms").forEach { assertTrue(told, told.contains(it)) }
+    }
+
+    @Test
     fun `credential files are left out whole, not just scrubbed`() {
         val text = gunzip(built().gzipped)
 
