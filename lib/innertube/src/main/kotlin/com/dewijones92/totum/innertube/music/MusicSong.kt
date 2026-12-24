@@ -28,7 +28,43 @@ public data class MusicSong(
     public val artistId: String? = null,
     public val albumId: String? = null,
     public val artists: List<ArtistLink> = emptyList(),
+    public val origin: SongOrigin = SongOrigin.Unlabelled,
 )
+
+/** Where YouTube Music says a song comes from. Only a radio's songs are read for it. */
+public sealed interface SongOrigin {
+    public val diagName: String
+
+    /** Anything but a label we do not know to be official: a missing label is no reason to doubt a song. */
+    public val isOfficial: Boolean get() = this !is Other
+
+    public data object Track : SongOrigin {
+        override val diagName: String = "official track"
+    }
+
+    public data object OfficialVideo : SongOrigin {
+        override val diagName: String = "official video"
+    }
+
+    public data class Other(public val label: String) : SongOrigin {
+        override val diagName: String get() = label
+    }
+
+    public data object Unlabelled : SongOrigin {
+        override val diagName: String = "no label"
+    }
+
+    public companion object {
+        private const val PREFIX = "MUSIC_VIDEO_TYPE_"
+
+        public fun of(musicVideoType: String?): SongOrigin = when (musicVideoType) {
+            null -> Unlabelled
+            "${PREFIX}ATV" -> Track
+            "${PREFIX}OMV" -> OfficialVideo
+            else -> Other(musicVideoType.removePrefix(PREFIX))
+        }
+    }
+}
 
 public data class ArtistLink(public val browseId: String, public val name: String)
 
