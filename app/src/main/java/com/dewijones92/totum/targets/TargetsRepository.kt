@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.history.PlayedOn
 import com.dewijones92.totum.data.history.recordedAs
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.targets.HandedResolve
 import com.dewijones92.totum.data.targets.InMemoryPlayCursor
@@ -98,7 +99,10 @@ class TargetsRepository(
     }
 
     private val live = MutableStateFlow<List<TargetState>>(emptyList())
-    val targets: StateFlow<List<TargetState>> = live.asStateFlow()
+    private val shown = MutableStateFlow<List<TargetState>>(emptyList())
+    val targets: StateFlow<List<TargetState>> = shown.asStateFlow()
+
+    val queues = DeviceQueueEdits(scope, { shown.value }, ::control, ::settleEdit, ::show, nowMs)
 
     private val chosen = MutableStateFlow(playOn.load())
     private val homeNow = MutableStateFlow(false)
@@ -305,6 +309,8 @@ class TargetsRepository(
                 noteUnchangedDecks(answer.value.targets, restored, held)
                 val read = order.newestOnly(restored.states, live.value, seq, why)
                 live.value = read
+                queues.piUnderstands(answer.value.queueEdits)
+                show()
                 collector?.collect(why)
                 recorder.noteWholeRead(read, why)
                 listedAny.value = read.isNotEmpty()
@@ -355,7 +361,7 @@ class TargetsRepository(
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
         val seq = order.issue()
-        val answer = home.queue(id, request.copy(understandsStarting = true))
+        val answer = home.queue(id, request.copy(understandsStarting = true), heldOf(id))
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -371,10 +377,11 @@ class TargetsRepository(
             "targets",
             "sending to $id: ${control.action} index=${control.index} itemId=${control.itemId} " +
                 "itemIds=${control.itemIds?.size} positionMs=${control.positionMs} volume=${control.volume} " +
-                "repeat=${control.repeat} sound=${control.sound}",
+                "repeat=${control.repeat} sound=${control.sound} edit=${control.edit?.summary} " +
+                "playingId=${control.playingId} revision=${control.revision}",
         )
         val seq = order.issue()
-        val answer = home.control(id, control)
+        val answer = home.control(id, control, heldOf(id))
         logAnswer(id, control.action.name, answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -401,13 +408,31 @@ class TargetsRepository(
     override fun act(id: String, control: TargetControl) {
         scope.launch {
             val answer = control(id, control)
-            if (answer is HomeAnswer.No) {
-                trouble.value = describe(answer)
-                troubleFromRead = false
-                Diag.warn("targets", "$id ${control.action} failed: ${answer.reason}")
-                if (answer.httpCode == CONFLICT) refresh("the queue changed under ${control.action}")
+            if (answer is HomeAnswer.No) refused(id, control.action.name, answer)
+        }
+    }
+
+    private suspend fun refused(id: String, what: String, answer: HomeAnswer.No) {
+        trouble.value = describe(answer)
+        troubleFromRead = false
+        Diag.warn("targets", "$id $what failed: ${answer.reason}")
+        if (answer.httpCode == CONFLICT) refresh("the queue changed under $what")
+    }
+
+    private suspend fun settleEdit(id: String, edit: QueueEdit, answer: HomeAnswer<TargetState>) {
+        when (answer) {
+            is HomeAnswer.No -> refused(id, edit.summary, answer)
+            is HomeAnswer.Ok -> if (heldOf(id)?.entries != answer.value.entries) {
+                refresh("a read passed the answer to ${edit.summary}")
             }
         }
+    }
+
+    private fun heldOf(id: String): TargetState? = live.value.firstOrNull { it.target.id == id }
+
+    @Synchronized
+    private fun show() {
+        shown.value = queues.over(live.value)
     }
 
     suspend fun requesterNow(): Requester = requester()
@@ -803,6 +828,7 @@ class TargetsRepository(
                 all + state
             }
         }
+        show()
         recorder.noteOne(state)
         collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
         paint(live.value.map { it.target })
