@@ -342,11 +342,11 @@ public class CastStreamServer(
         @Synchronized
         fun ready() {
             if (prepared) return
-            unreachable?.let { throw it }
+            refuseIfUnreachable()
             audio.prepare()
             if (letGo) throw IOException("${item.mediaId} was let go while it was being made ready")
             videoUrl?.let(::pickVideo)
-            unreachable?.let { throw it }
+            refuseIfUnreachable()
             prepared = true
             Diag.log(
                 "cast",
@@ -354,6 +354,10 @@ public class CastStreamServer(
                     "video=${rungs.describe() ?: layout?.describe() ?: remuxed?.describe ?: "none"} " +
                     "audio=processed ${audio.format.sampleRate}Hz ${audio.summary}",
             )
+        }
+
+        private fun refuseIfUnreachable() {
+            unreachable?.let { throw it }
         }
 
         private fun pickVideo(url: String) {

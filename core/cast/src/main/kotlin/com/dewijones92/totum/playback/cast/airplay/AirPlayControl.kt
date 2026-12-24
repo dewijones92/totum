@@ -604,28 +604,30 @@ public class AirPlayControl(
         )
         if (resp.statusCode !in HTTP_OK || resp.body.isEmpty()) return
         val info = runCatching { Bplist.decodeAny(resp.body) as? Map<*, *> }.getOrNull() ?: return
-        val durationSec = (info["duration"] as? Number)?.toDouble()
-        val positionSec = (info["position"] as? Number)?.toDouble() ?: 0.0
-        val rate = (info["rate"] as? Number)?.toDouble() ?: 0.0
-        val ready = info["readyToPlay"] as? Boolean
-        if (durationSec != null && durationSec > 0.0) {
-            if (rate > 0.0) sawV1Playing = true
-            heard(
-                CastReading(
-                    positionMs = (positionSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
-                    durationMs = (durationSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
-                    playing = rate > 0.0,
-                    atMs = clock(),
-                    paused = rate <= 0.0 && ready != false && info["playbackBufferEmpty"] != true,
-                ),
-            )
-        } else if (sawV1Playing && (ready == false || info.isEmpty())) {
+        val reading = v1Reading(info)
+        if (reading != null) {
+            if (reading.playing) sawV1Playing = true
+            heard(reading)
+        } else if (sawV1Playing && (info["readyToPlay"] == false || info.isEmpty())) {
             if (generation.compareAndSet(gen, gen + 1)) {
                 loaded = false
                 Diag.log(TAG, "dewidebug airplay $label v1 playback ended cleanly")
                 onEnded(false)
             }
         }
+    }
+
+    private fun v1Reading(info: Map<*, *>): CastReading? {
+        val durationSec = (info["duration"] as? Number)?.toDouble()?.takeIf { it > 0.0 } ?: return null
+        val positionSec = (info["position"] as? Number)?.toDouble() ?: 0.0
+        val rate = (info["rate"] as? Number)?.toDouble() ?: 0.0
+        return CastReading(
+            positionMs = (positionSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
+            durationMs = (durationSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
+            playing = rate > 0.0,
+            atMs = clock(),
+            paused = rate <= 0.0 && info["readyToPlay"] != false && info["playbackBufferEmpty"] != true,
+        )
     }
 
     private fun startLoops(gen: Int) {
