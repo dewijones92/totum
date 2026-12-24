@@ -61,7 +61,7 @@ class ReminderTest {
         }
         assertEquals(listOf(2, 3, 4, 5, 6), nudges)
         assertEquals(Reminding(monday, LocalTime.of(21, 0), nudges = 6, next = null), state)
-        assertNull(run(state, AlarmEvent.Tick, at(22, 30)).nextWake)
+        assertEquals(at(0, 0, monday.plusDays(1)), run(state, AlarmEvent.Tick, at(22, 30)).nextWake)
     }
 
     @Test

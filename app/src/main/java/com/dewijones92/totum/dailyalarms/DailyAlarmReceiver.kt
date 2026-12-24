@@ -14,7 +14,10 @@ class DailyAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val alarms = (context.applicationContext as TotumApplication).container.dailyAlarms
-        val action = intent.action.orEmpty()
+        handle(context, intent.action.orEmpty(), intent, alarms)
+    }
+
+    internal fun handle(context: Context, action: String, intent: Intent, alarms: DailyAlarmController) {
         val id = intent.getStringExtra(EXTRA_ID)
         Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm receiver action=$action id=$id")
         when (action) {
