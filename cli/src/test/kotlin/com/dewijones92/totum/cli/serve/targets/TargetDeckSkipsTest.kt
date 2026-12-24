@@ -36,12 +36,13 @@ class TargetDeckSkipsTest {
     private class Receiver : TargetPlayer {
         val seeks = mutableListOf<Long>()
         val played = mutableListOf<String?>()
+        var slowToLoad = false
         override var positionMs: Long? = 0
         override var durationMs: Long? = LENGTH_MS
 
         override fun play(request: PlayRequest) {
             played += request.itemId
-            positionMs = request.startAtMs
+            positionMs = if (slowToLoad) 0 else request.startAtMs
         }
 
         override fun seek(positionMs: Long) {
@@ -160,6 +161,7 @@ class TargetDeckSkipsTest {
     @Test
     fun `nothing is skipped until the item has loaded at the place it was asked for`() = runBlocking {
         val deck = deck()
+        receiver.slowToLoad = true
         deck.enqueue(
             TargetQueueRequest(listOf(youtubeItem("aaaaaaaaaaa")), QueueMode.REPLACE, startAtMs = 300_000),
         )

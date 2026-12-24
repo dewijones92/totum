@@ -47,9 +47,9 @@ internal class DeckSkips(
     private var asked: List<String>? = null
 
     fun state(): TargetSkips? {
-        val now = run
-        if (asked == null && now == null) return null
-        return TargetSkips(asked, now?.segments.orEmpty().map { it.toTarget() }, now?.last)
+        val segments = run?.segments.orEmpty().map { it.toTarget() }
+        if (asked == null && segments.isEmpty()) return null
+        return TargetSkips(asked, segments, run?.last)
     }
 
     fun saved(): TargetSkips? = asked?.let { TargetSkips(it) }
