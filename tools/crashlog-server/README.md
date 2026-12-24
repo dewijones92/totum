@@ -185,6 +185,9 @@ cd ~/code/totum && git pull
 cd tools/crashlog-server && docker compose up -d --build
 ```
 
+If the build says `open /home/pi/.docker/buildx/activity/default: permission denied`, an earlier `sudo` build left files there that
+belong to root. Give this build a folder of its own: `BUILDX_CONFIG=$(mktemp -d) docker compose up -d --build` (met on 24 Dec 2026).
+
 Its own compose project on purpose: bringing the sink up or down must never restart
 nginx, Jellyfin or the VPN containers. nginx reaches it via `host.docker.internal:9140`,
 the same way `graidentestdev` already does.
