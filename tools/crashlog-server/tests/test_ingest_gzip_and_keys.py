@@ -63,6 +63,18 @@ class GzipIngestTest(unittest.TestCase):
         listed = self.client.get("/api/reports").json()
         self.assertEqual(1, len(listed))
 
+    def test_a_pc_screen_address_is_answered_in_the_words_the_phone_looks_for(self):
+        def announce(url: str):
+            address = json.dumps({"kind": "screen", "url": url}).encode()
+            return self.client.post("/ingest/gz", content=gzip.compress(address))
+
+        kept = announce("http://192.168.0.42:8765/screen#key=abc12345")
+        refused = announce("https://evil.example/screen")
+
+        self.assertEqual((202, {"screen": "kept"}), (kept.status_code, kept.json()))
+        self.assertEqual((400, {"screen": "refused"}), (refused.status_code, refused.json()))
+        self.assertEqual([], self.client.get("/api/reports").json())
+
     def test_a_plain_report_still_goes_to_ingest_and_is_stored_as_it_came(self):
         body = report("plain")
 

@@ -56,7 +56,9 @@ send-to-home setting (a person's tap bypasses that one; a failed tap schedules n
 gzipped body sent there would have been stored unreadable (`parsed = 0`) and the phone would have deleted its copy. A new
 route cannot be mistaken for that: the old sink answers `404` to `/ingest/gz`, and the phone then posts the plain JSON to
 `/ingest` and remembers for an hour not to try the gz route. The phone trusts a gz reply only when it is a 2xx that carries a
-report id (a login page that answers `200` is not trusted), and it does not follow redirects. The new sink accepts a post with no
+report id (a login page that answers `200` is not trusted), and it does not follow redirects. The PC screen's address uses the
+same route and never gets an id: the sink's own `{"screen":"kept"}` or `{"screen":"refused"}` counts as the gz route working
+(24 December 2026; until then an address was sent again as plain JSON, and the ones after it went plain for an hour). The new sink accepts a post with no
 key and an old phone's plain post exactly as before. Phone new + sink old, phone old + sink new, both new, both old: all deliver.
 
 **Idempotent posts.** Every post carries `X-Totum-Report-Key` (the pending file's name; `<name>.state` for its state). The sink
