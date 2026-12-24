@@ -94,7 +94,7 @@ channels again (`400 due of 1638 … 0 failed within PT30M skipped`, three times
   followed by a held check.
 - While a wall holds the check the page says so in place of the progress line: `⚠️ Channel check paused: YouTube's channel
   feeds kept answering with server errors at <time>, so channels are checked again after <time>. Pull to refresh to try now.`
-  (`ChannelLatestUploads.showHeld`, which drops the line by itself at the second time; not yet looked at on a screen).
+  (`ChannelLatestUploads.showHeld`, which drops the line by itself at the second time; looked at once on the emulator with a planted wall record; no test draws it).
 - Rows and failures are saved every 5 s or 50 rows, not only every 50 successes, so a death loses about the last 5 s of work.
 - Every 30 s of a run: `channel check progress: N of M done in Ts (failed=, of them server errors=, server errors in a row now=,
   saved so far=), memory: heapUsed= heapMax= nativeHeap= systemAvail= lowMemory=`; the done line carries the memory too, and how

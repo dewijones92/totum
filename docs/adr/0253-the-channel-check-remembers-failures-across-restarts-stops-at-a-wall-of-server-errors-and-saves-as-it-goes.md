@@ -108,7 +108,7 @@ new-uploads check logged `"…" feed: HTTP 503` at 05:25 and again at 06:06:49 a
   what the page reads: the hold until its `until` time, then nothing, without waiting for another check (one
   `channel check pause lifted at …` line when it goes). All subscriptions shows
   `⚠️ Channel check paused: YouTube's channel feeds kept answering with server errors at <time>, so channels are checked again
-  after <time>. Pull to refresh to try now.` in place of the progress line. Not looked at on a screen (no emulator in this change).
+  after <time>. Pull to refresh to try now.` in place of the progress line. Looked at once on the emulator, with a planted wall record; no test draws it.
 - **Why not the polite gate's back-off.** `PoliteGate.tooManyRequests` (30 s doubling to 10 min, a banner on every tab) holds every
   YouTube call, playback and browse included. On 22 Dec the feeds endpoint answered 503 while the rest of YouTube worked (the
   subscriptions browse at 06:08:21 returned 969 channels; playback started at 06:12:06), so a gate-wide hold would have stopped

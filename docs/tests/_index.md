@@ -1719,7 +1719,7 @@ classes.
 
 ## Why the process ended, and the channel check across restarts (22 Dec 2026, ADRs 252 and 253)
 
-JVM only; nothing here was run on a phone or the emulator. The channel-check tests use Dewi's scale (1,638 channels, slices of
+JVM only; no test here runs on a phone or the emulator. The channel-check tests use Dewi's scale (1,638 channels, slices of
 400). Red means run against the code before the fix, with only the new constructor parameters stubbed so the test compiled.
 
 | What | Test | Red against the old code |
@@ -1789,5 +1789,5 @@ write was first added with the old behaviour (write, then prune) to see its test
 | An exit report is not written when 50 reports are waiting, or when it would take them past 40 MB, and says why; with room it is written and nothing is dropped | `:app` `DiagnosticsStoreWriteTest` (3) | "expected null, but was:<…/1765900000000-report.json>" (both caps) |
 
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
-note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen, not
-looked at: no emulator in this change); and the `exit` report as the sink receives it.
+note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
+looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.
