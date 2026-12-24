@@ -81,7 +81,7 @@ class AskAppStateViewModelTest {
             downloaded = { emptyList() },
             records = { emptyList() },
             locked = { emptySet() },
-            stats = { emptyList() },
+            stats = {},
             trail = { emptyList<com.dewijones92.totum.domain.PlayableItem>() to -1 },
             channels = { emptyList() },
             appVersion = "test",

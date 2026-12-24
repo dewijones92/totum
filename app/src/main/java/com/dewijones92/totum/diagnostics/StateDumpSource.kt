@@ -19,12 +19,12 @@ import java.io.File
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Builds one state dump at a time, behind everything the person is doing (ADR 266): on a quiet thread, only while
- * Android has memory to spare, and stopped at the next row when nobody wants it or memory runs low. A build that
- * got to its end is always returned.
+ * Builds one state dump at a time, behind everything the person is doing (ADR 266): on a quiet thread, begun only when
+ * the phone has room for a whole one, held at a row while the phone runs low, and stopped when that lasts or when
+ * nobody wants it (ADR 269). A build that got to its end is always returned.
  */
 internal class StateDumpSource(
-    private val inputs: suspend () -> AppStateInputs,
+    private val inputs: suspend (reading: (String) -> Unit) -> AppStateInputs,
     private val preferences: () -> Map<String, Map<String, Any?>>,
     private val installId: () -> String,
     private val memory: BuildMemory,
@@ -33,23 +33,37 @@ internal class StateDumpSource(
     private val work: CoroutineDispatcher = quietWork,
     private val sampling: CoroutineDispatcher = Dispatchers.Default,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val hold: (Long) -> Unit = Thread::sleep,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val oneAtATime = Mutex()
+    private var stoppedAtMs: Long? = null
 
-    suspend fun gzipped(): ByteArray = oneAtATime.withLock {
-        waitForMemory()
+    suspend fun gzipped(who: BuildFor = BuildFor.A_TAP): ByteArray = oneAtATime.withLock {
+        waitForMemory(who)
         val asker = currentCoroutineContext()
-        withContext(NonCancellable) { measured { meter -> build(asker, meter) } }
+        try {
+            withContext(NonCancellable) { measured { meter -> build(who, asker, meter) } }
+        } catch (low: MemoryIsLow) {
+            stoppedAtMs = now()
+            throw low
+        }
     }
 
-    private suspend fun waitForMemory() {
+    private fun oneStoppedLately(): Boolean = stoppedAtMs?.let { now() - it in 0L until AFTER_A_STOP_MS } == true
+
+    private suspend fun waitForMemory(who: BuildFor) {
         var waitedMs = 0L
-        while (memory.isLow()) {
-            if (waitedMs == 0L) {
-                Diag.log("diagnostics", "dewidebug Android says memory is low; the state build waits for it to pass")
-            }
+        while (true) {
+            val phone = memory.phone()
+            val needed = MemoryRule.toBegin(who, phone, oneStoppedLately())
+            if (phone.availableBytes >= needed) return
+            val numbers = "for $who with ${mb(phone.availableBytes)} MB available of the ${mb(needed)} MB it takes " +
+                "to begin (Android's line is ${mb(phone.lineBytes)} MB, one stopped lately=${oneStoppedLately()})"
+            if (waitedMs == 0L) Diag.log("diagnostics", "dewidebug the state build waits: $numbers")
             if (waitedMs >= MOST_WAIT_MS) {
-                throw MemoryIsLow("Android still said memory is low after $waitedMs ms, so no state build was begun")
+                journal.notBegun(numbers)
+                throw MemoryIsLow("no state build was begun after $waitedMs ms, $numbers")
             }
             pause(LOOK_AGAIN_MS)
             waitedMs += LOOK_AGAIN_MS
@@ -82,7 +96,8 @@ internal class StateDumpSource(
         }
     }
 
-    private suspend fun build(asker: CoroutineContext, meter: BuildMeter): StateDump.Built {
+    private suspend fun build(who: BuildFor, asker: CoroutineContext, meter: BuildMeter): StateDump.Built {
+        val room = BuildRoom(who, meter, now, hold)
         val watch = object : StateDump.Watch {
             override fun stage(name: String) {
                 meter.stage(name)
@@ -90,13 +105,18 @@ internal class StateDumpSource(
                 everyRow()
             }
 
-            override fun everyRow() {
-                asker.ensureActive()
-                if (meter.memoryLow) throw MemoryIsLow("Android said memory is low during the state build")
-            }
+            override fun everyRow() = room.check { asker.ensureActive() }
         }
-        watch.stage("reading")
-        return StateDump.build(inputs(), preferences(), installId(), watch)
+        try {
+            val given = inputs { part -> watch.stage("reading $part") }
+            watch.stage("reading preferences")
+            val files = preferences()
+            return StateDump.build(given, files, installId(), watch) {
+                journal.earlier() + "🔨 this one, while its last lines are written: ${meter.words()}"
+            }
+        } finally {
+            room.tellInAll()
+        }
     }
 
     private fun told(built: StateDump.Built?, meter: BuildMeter) {
@@ -106,6 +126,7 @@ internal class StateDumpSource(
             Diag.log("diagnostics", "dewidebug state dump not built: $words")
             return
         }
+        stoppedAtMs = null
         val words = "built in ${meter.tookMs()}ms: ${built.gzipped.size} bytes gzipped; ${meter.words()}"
         journal.finished(words)
         Diag.log(
@@ -116,9 +137,12 @@ internal class StateDumpSource(
         )
     }
 
+    private fun mb(bytes: Long): Long = bytes / MemoryRule.BYTES_PER_MB
+
     private companion object {
         const val LOOK_AGAIN_MS = 5_000L
         const val MOST_WAIT_MS = 30_000L
+        const val AFTER_A_STOP_MS = 10L * 60 * 1000
         const val SAMPLE_MS = 100L
     }
 }

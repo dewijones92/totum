@@ -146,7 +146,8 @@ class ReportsGetThroughABadLinkTest {
         assertEquals(DrainVerdict.RETRY_AFRESH, BackgroundDrain.verdictOf(first))
         assertEquals(WaitReason.PART_SENT, first.outcome.why)
         val waiting = phone.waiting.value
-        assertEquals(WaitingLine.STATES_PART_SENT, waiting.line())
+        assertEquals(1, waiting.statesOnly)
+        assertEquals(0, waiting.reports)
         assertTrue("${waiting.percentSent}", requireNotNull(waiting.percentSent) in 1..99)
         assertTrue(phone.diagnostics().getValue("reports.partSent").startsWith("state: "))
 

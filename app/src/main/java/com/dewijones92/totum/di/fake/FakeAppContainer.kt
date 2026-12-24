@@ -340,7 +340,7 @@ class FakeAppContainer(
             operations = operations,
             placementChooser = placementChooser,
             variety = { appPreferences.settings.value.radioVariety },
-            heard = { HeardSongs { statsLog.all() }.read() },
+            heard = { HeardSongs { statsLog.all("the radio") }.read() },
         )
     }
 
