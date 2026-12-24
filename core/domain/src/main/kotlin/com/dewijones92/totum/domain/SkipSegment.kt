@@ -6,6 +6,7 @@ import kotlin.time.Duration
 public data class SkipSegment(
     val start: Duration,
     val end: Duration,
+    val category: SkipCategory? = null,
 ) {
     init {
         require(!start.isNegative()) { "start must not be negative" }
@@ -29,4 +30,12 @@ public fun List<SkipSegment>.skipTargetFor(position: Duration): Duration? {
         }
     }
     return target
+}
+
+public fun List<SkipSegment>.inWords(): String = if (isEmpty()) {
+    "none"
+} else {
+    sortedBy { it.start }.joinToString {
+        "${it.start.inWholeMilliseconds}-${it.end.inWholeMilliseconds}ms ${it.category?.id ?: "category unknown"}"
+    }
 }

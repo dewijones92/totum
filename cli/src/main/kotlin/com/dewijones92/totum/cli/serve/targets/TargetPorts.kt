@@ -1,5 +1,6 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
@@ -11,6 +12,7 @@ import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.playback.cast.CastItem
 
 internal data class PlayRequest(
@@ -101,6 +103,9 @@ internal fun interface TargetSounds {
     fun refusedUntil(item: PlayableItem): Long? = null
 
     fun resumeFor(item: PlayableItem): Long? = null
+
+    suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup =
+        SegmentLookup.Answered(emptyList())
 }
 
 internal fun interface ProgressReporter {

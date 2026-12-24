@@ -4,9 +4,11 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.jellyfin.isJellyfin
 import com.dewijones92.totum.data.jellyfin.jellyfinId
+import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.innertube.feeds.SeenProgress
 import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastSubtitleSource
@@ -20,6 +22,7 @@ internal class TargetStreams(
     private val liveRefusedUntil: () -> Long? = { null },
     private val jellyfinSubtitles: (suspend (String) -> List<CastSubtitleSource>)? = null,
     private val castFromHome: (suspend (PlayableItem, Boolean) -> CastItem?)? = null,
+    private val skipsFromHome: (suspend (PlayableItem, String, Set<SkipCategory>) -> SegmentLookup)? = null,
 ) : TargetSounds {
 
     override fun resumeFor(item: PlayableItem): Long? {
@@ -30,6 +33,20 @@ internal class TargetStreams(
             "$videoId: the account's place is ${place?.let { "${it}ms" } ?: "not known to this Pi"}",
         )
         return place
+    }
+
+    override suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup {
+        val videoId = item.fetchUrl?.youTubeVideoId()
+        val lookup = skipsFromHome
+        if (videoId == null || lookup == null) {
+            Diag.log(
+                "sponsorblock",
+                "${item.item.id.value}: not looking segments up, " +
+                    if (videoId == null) "it is not a YouTube video" else "this Pi has no way to ask SponsorBlock",
+            )
+            return SegmentLookup.Answered(emptyList())
+        }
+        return lookup(item, videoId, categories)
     }
 
     override suspend fun streamFor(item: PlayableItem, picture: Boolean): TargetStream? {

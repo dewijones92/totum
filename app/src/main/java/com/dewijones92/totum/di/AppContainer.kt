@@ -1161,6 +1161,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
             ),
+            skipCategories = { appPreferences.settings.value.skipCategories },
         )
     }
 

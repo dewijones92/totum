@@ -289,6 +289,7 @@ internal suspend fun serveAsk(port: Int, out: (String) -> Unit, polite: Politene
             liveRefusedUntil = { polite.botBackOff.until.value?.takeIf { it > System.currentTimeMillis() } },
             jellyfinSubtitles = jellyfinSubtitleLookup(jellyfin),
             castFromHome = home::castOf,
+            skipsFromHome = home::skipsOf,
         ),
         listOf(
             SpeakerSource(shell, targetsDir, streams::locally, switchedOnByHandFromEnv(), keepAwake),
