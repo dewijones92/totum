@@ -7,6 +7,7 @@ import com.dewijones92.totum.data.home.HomeProblem
 import com.dewijones92.totum.data.home.PiRouteMisses
 import com.dewijones92.totum.data.home.PiVersionCheck
 import com.dewijones92.totum.data.home.PiVersionVerdict
+import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.domain.StorageUsage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ internal class HomeStatus(
     private val notices: HomeNotices,
     private val phoneVersion: String? = null,
     private val misses: PiRouteMisses = PiRouteMisses.process,
+    private val onNewerPi: (AppVersion) -> Unit = {},
 ) {
     private val trouble = MutableStateFlow<List<HomeProblem>>(emptyList())
     val problems: StateFlow<List<HomeProblem>> = trouble.asStateFlow()
@@ -23,6 +25,7 @@ internal class HomeStatus(
     val storage: StateFlow<StorageUsage?> = space.asStateFlow()
     private var read = false
     private var lastVersionReason: String? = null
+    private var lastNewerPi: AppVersion? = null
     private var piVersionSeen = false
     private var lastPiVersion: String? = null
 
@@ -59,6 +62,9 @@ internal class HomeStatus(
             )
             lastVersionReason = verdict.reason
         }
+        val newerPi = (verdict as? PiVersionVerdict.PhoneBehind)?.pi
+        if (newerPi != null && newerPi != lastNewerPi) onNewerPi(newerPi)
+        lastNewerPi = newerPi
         return listOfNotNull((verdict as? PiVersionVerdict.Apart)?.problem)
     }
 }

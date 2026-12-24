@@ -38,6 +38,34 @@ internal object DiagnosticsStore {
         return file
     }
 
+    internal fun writeWithoutDisplacing(
+        dir: File,
+        text: String,
+        what: String,
+        now: Long = System.currentTimeMillis(),
+        name: String = "$now-${UUID.randomUUID()}.json",
+    ): File? {
+        val waiting = pendingIn(dir).filter { now - it.lastModified() <= MAX_AGE_DAYS * MS_PER_DAY }
+        val waitingBytes = waiting.sumOf { it.length() }
+        val bytes = text.toByteArray().size.toLong()
+        val full = when {
+            waiting.size >= MAX_PENDING ->
+                "${waiting.size} report(s) are already waiting to be sent (at most $MAX_PENDING)"
+            waitingBytes + bytes > MAX_TOTAL_BYTES ->
+                "the ${waiting.size} report(s) waiting come to ${waitingBytes / BYTES_PER_MB} MB, and this one's " +
+                    "${bytes / BYTES_PER_MB} MB would take them past ${MAX_TOTAL_BYTES / BYTES_PER_MB} MB"
+            else -> null
+        }
+        if (full != null) {
+            Diag.warn(
+                "diagnostics",
+                "dewidebug $what not written, so that no report still waiting is dropped for it: $full",
+            )
+            return null
+        }
+        return writeIn(dir, name, text)
+    }
+
     internal fun writeIn(
         dir: File,
         name: String,

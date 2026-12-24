@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,7 +91,7 @@ fun OutOfDateBanner(
         modifier = modifier.fillMaxWidth().testTag(OUT_OF_DATE_BANNER_TAG),
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.statusBars)
@@ -104,8 +105,10 @@ fun OutOfDateBanner(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(detailOf(status, install), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    BannerButtons(install, actions)
+                }
             }
-            Column(horizontalAlignment = Alignment.End) { BannerButtons(install, actions) }
         }
     }
 }

@@ -26,6 +26,7 @@ import com.dewijones92.totum.data.home.busy
 import com.dewijones92.totum.data.inbox.InboxSend
 import com.dewijones92.totum.data.inbox.PhoneInboxApi
 import com.dewijones92.totum.data.targets.Requester
+import com.dewijones92.totum.data.update.AppVersion
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.HomeCopy
 import com.dewijones92.totum.domain.ItemShields
@@ -121,6 +122,7 @@ class HomeDownloads(
     private val memory: HomeMemory = HomeMemory(),
     phoneVersion: String? = null,
     private val misses: PiRouteMisses = PiRouteMisses.process,
+    private val onNewerPi: suspend (AppVersion) -> Unit = {},
 ) {
     private val saver = LastHeardSaver(memory)
     private val outbox = SendOutbox(memory, operations, scope) { notices.waitingWords(it) }
@@ -144,7 +146,7 @@ class HomeDownloads(
     val rowsRead: StateFlow<List<HomeJob>?> = shownRead.asStateFlow()
     private val notYetAtHome: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastFold: String? = null
-    private val status = HomeStatus(notices, phoneVersion, misses)
+    private val status = HomeStatus(notices, phoneVersion, misses) { scope.launch { onNewerPi(it) } }
     val problems: StateFlow<List<HomeProblem>> get() = status.problems
     val storage: StateFlow<StorageUsage?> get() = status.storage
     val available: Boolean get() = client != null
