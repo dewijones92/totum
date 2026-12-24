@@ -63,6 +63,23 @@ class PoliteGateTest {
     }
 
     @Test
+    fun `a 429 before the slow-down ends continues it, and one after it ends starts a new one`() {
+        val gate = gate()
+        gate.tooManyRequests("/player", null)
+        val first = gate.slowDown.value!!
+        assertEquals(clock, first.sinceMs)
+
+        clock = first.untilMs - 1
+        gate.tooManyRequests("/next", null)
+        assertEquals("renewed before expiry: the same problem", first.sinceMs, gate.slowDown.value!!.sinceMs)
+
+        val renewed = gate.slowDown.value!!
+        clock = renewed.untilMs + 48_000
+        gate.tooManyRequests("/browse", null)
+        assertEquals("renewed after expiry, no success between: a new problem", clock, gate.slowDown.value!!.sinceMs)
+    }
+
+    @Test
     fun `a success after the pause clears it and resets the doubling`() {
         val gate = gate()
         gate.tooManyRequests("/player", null)
