@@ -144,8 +144,8 @@ Shorts and Playlists, and a search box that did nothing. yt-dlp's answer has car
 The lookup is a yt-dlp extraction, so it runs once each time the page is opened, however much is typed in the search box and
 whichever tabs are picked (`ChannelViewModel.idOnceLookedUp`, `MediaSource.VideoChannel.atChannelId`). When it fails, every tab
 and the search say so with "Try again", which looks the channel up once more and then loads that tab
-(`ChannelViewModel.retry`). Once the id is known, a refresh asks InnerTube, and yt-dlp only if InnerTube fails. Every channel's
+(`ChannelViewModel.retry`). Once the id is known, a refresh asks InnerTube, and yt-dlp only if InnerTube fails or lists nothing. Every channel's
 failed tab has that "Try again" now, the same look the music pages have (`ListFailed`). Log (`channel`):
 `resolved <title> to UC…`, `"<channel>" shorts waited for the channel's id: …`, `Live tab not asked for: the channel's id is not
-known yet`, `"<channel>" search retried by hand (id …)`. Tests: `ChannelTabsReloadTest` (nine new), `ChannelSearchBoxTest`
+known yet`, `"<channel>" search retried by hand (id …)`. Tests: `ChannelTabsReloadTest` (ten new), `ChannelSearchBoxTest`
 (instrumented: the failed state), `ChannelIdentityTest` (three new).

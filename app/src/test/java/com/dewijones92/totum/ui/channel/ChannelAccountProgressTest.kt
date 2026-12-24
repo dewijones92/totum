@@ -34,6 +34,7 @@ import com.dewijones92.totum.video.ChannelAccountProgress
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -188,6 +189,33 @@ class ChannelAccountProgressTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(3, model.uiState.value.videos.items.size)
+        assertEquals(listOf(null, "second"), asks)
+    }
+
+    @Test
+    fun `a page loaded before the account's first answer still gets its own`() = runTest(dispatcher) {
+        val asks = mutableListOf<String?>()
+        val firstAnswer = CompletableDeferred<PageToken?>()
+        val innerTube = FakeYouTubeChannel(
+            videos = listOf(video("a")),
+            videosNext = PageToken("p2"),
+            videoPages = mapOf("p2" to Page(listOf(video("b")), null)),
+        )
+        val model = viewModel(backgroundScope, channel, innerTube) { ask ->
+            asks += ask.after?.value
+            if (ask.after == null) firstAnswer.await() else null
+        }
+        backgroundScope.launch { model.uiState.collect {} }
+        testScheduler.advanceUntilIdle()
+
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+        assertEquals("the list does not wait for the account", 2, model.uiState.value.videos.items.size)
+        assertEquals(listOf<String?>(null), asks)
+
+        firstAnswer.complete(PageToken("second"))
+        testScheduler.advanceUntilIdle()
+
         assertEquals(listOf(null, "second"), asks)
     }
 

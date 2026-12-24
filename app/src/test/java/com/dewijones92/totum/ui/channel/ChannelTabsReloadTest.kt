@@ -681,6 +681,22 @@ class ChannelTabsReloadTest {
         assertFalse(model.uiState.value.videos.error)
     }
 
+    @Test
+    fun `a refresh keeps yt-dlp's list of a resolved handle when InnerTube lists nothing`() = runTest(dispatcher) {
+        script.resolve = { resolvesTo(RESOLVED_ID) }
+        script.videos = { ok() }
+        val model = viewModel(handleOnly)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("video listed"), model.titles(ChannelViewModel.Tab.VIDEOS))
+
+        clockMs = STALE_MS
+        model.refreshOnEntry()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, script.videoCalls)
+        assertEquals(listOf("video listed"), model.titles(ChannelViewModel.Tab.VIDEOS))
+    }
+
     private companion object {
         const val RESOLVED_ID = "UCbbbbbbbbbbbbbbbbbbbbbb"
         const val STALE_MS = 5 * 60_000L

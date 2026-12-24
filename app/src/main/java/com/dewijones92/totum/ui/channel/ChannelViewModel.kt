@@ -154,6 +154,8 @@ class ChannelViewModel(
 
     private val accountNext = mutableMapOf<ChannelAccountProgress.Part, PageToken>()
 
+    private val accountReads = mutableMapOf<ChannelAccountProgress.Part, Job>()
+
     val uiState: StateFlow<UiState> = combine(
         content,
         accountSubscriptions.channels,
@@ -362,7 +364,8 @@ class ChannelViewModel(
             val id = knownId
             if (id != null) {
                 readAccountProgress(ChannelAccountProgress.Part.UPLOADS)
-                uploads(id) ?: fallbackVideos()?.let { Page.last(it) }
+                uploads(id)?.takeIf { channelId != null || it.items.isNotEmpty() }
+                    ?: fallbackVideos()?.let { Page.last(it) }
             } else {
                 resolvedVideos()
             }
@@ -387,31 +390,40 @@ class ChannelViewModel(
         }
     }
 
-    private fun readAccountProgress(part: ChannelAccountProgress.Part, after: PageToken? = null) {
-        viewModelScope.launch {
-            try {
-                val channel = source.atChannelId(content.value.resolvedChannelId)
-                val next = reader.accountProgress(ChannelAccountProgress.Ask(channel, part, after))
-                if (next == null) accountNext.remove(part) else accountNext[part] = next
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                Diag.warn(
+    private fun readAccountProgress(part: ChannelAccountProgress.Part) {
+        accountReads[part] = viewModelScope.launch { askTheAccount(part, after = null) }
+    }
+
+    private fun readMoreAccountProgress(part: ChannelAccountProgress.Part) {
+        val earlier = accountReads[part]
+        accountReads[part] = viewModelScope.launch {
+            earlier?.join()
+            val after = accountNext.remove(part)
+            if (after != null) {
+                askTheAccount(part, after)
+            } else {
+                Diag.log(
                     "channel",
-                    "\"${source.title}\" account progress could not be read; rows show local progress only",
-                    failure,
+                    "\"${source.title}\" ${part.name.lowercase()}: the account has no further page to ask",
                 )
             }
         }
     }
 
-    private fun readMoreAccountProgress(part: ChannelAccountProgress.Part) {
-        val after = accountNext.remove(part)
-        if (after == null) {
-            Diag.log("channel", "\"${source.title}\" ${part.name.lowercase()}: the account has no further page to ask")
-            return
+    private suspend fun askTheAccount(part: ChannelAccountProgress.Part, after: PageToken?) {
+        try {
+            val channel = source.atChannelId(content.value.resolvedChannelId)
+            val next = reader.accountProgress(ChannelAccountProgress.Ask(channel, part, after))
+            if (next == null) accountNext.remove(part) else accountNext[part] = next
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            Diag.warn(
+                "channel",
+                "\"${source.title}\" account progress could not be read; rows show local progress only",
+                failure,
+            )
         }
-        readAccountProgress(part, after)
     }
 
     private fun <T> reload(lens: TabLens<T>, refreshing: Boolean, route: String, fetch: suspend () -> Page<T>?): Job? {
