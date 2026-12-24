@@ -14,7 +14,9 @@ the job in `apps/server/src/notify/weekly.ts`.
   week before Aerarium was installed. Only pounds count; other currencies are left out.
   📊 **Make last week's report now** on `/reports` makes it on demand and sends nothing (you are already looking).
 - **Late spending**: a card payment is stored when it settles, so after each sync last week's report is worked out again
-  until the next one is made. If it changed, the page says 🔄 Updated and the day; no second message is sent.
+  until the next one is made. If it changed, the page says 🔄 Updated and the day; no second message is sent. Only late
+  payments can change it: the report keeps the accounts, balances and what counted from when it was made (`madeFrom`). It
+  is left as it is when one of those accounts has since been removed, or when an older version made it.
 - **Which accounts**: markets and debt use the accounts net worth counts, so not one set to 🚫 Not counted, held in another
   currency, or no longer listed by its bank. Spending and income still include an uncounted account.
 - **Where the change came from**: saved (income minus spending, transfers between your own accounts excluded),

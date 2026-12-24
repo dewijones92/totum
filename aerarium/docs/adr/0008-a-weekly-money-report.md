@@ -31,7 +31,9 @@ Dewi wanted the weekly run to also say how his money is doing: "over the last we
   contributions, net worth over the year). The monthly digest is dropped; the weekly report covers it.
 
 - Card spending is stored once it settles, days after the purchase, so last week's report is worked out again after each
-  sync until the next one is made (2026-12-24). The page says which day it was updated; no second message goes out.
+  sync until the next one is made (2026-12-24). The page says which day it was updated; no second message goes out. It is
+  worked out from the accounts and balances it was first made from, stored with it, so only a late payment changes it. A
+  bank disconnected, connected or set to 🚫 Not counted since does not rewrite a week that was right.
 - Accounts that net worth leaves out are left out of markets and debt
   ([ADR 0012](0012-numbers-that-stay-true.md)).
 

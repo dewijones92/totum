@@ -59,7 +59,9 @@ describe('weekend spending that settles after Monday’s report', () => {
     };
     const notifier = new LogOnlyNotifier(pino({ level: 'silent' }));
     const t = testApp({ connectors: [bank], notifier });
-    t.connections.create({ kind: 'monzo', label: 'Example Bank' }, t.clock().toISOString());
+    const connect = (label: string) =>
+      t.connections.create({ kind: 'monzo', label }, t.clock().toISOString());
+    connect('Example Bank');
     const spend = (id: string, bookedOn: string, minor: number) =>
       settled.push({
         accountExternalId: 'acc',
@@ -79,7 +81,7 @@ describe('weekend spending that settles after Monday’s report', () => {
         (r) => r.weekEnd === weekEnd,
       );
     const told = () => notifier.sent.filter((m) => m.startsWith('📊'));
-    return { spend, later, report, told };
+    return { t, connect, spend, later, report, told };
   }
 
   it('is added to last week’s report after a sync, with a note on the page and no second message', async () => {
@@ -99,6 +101,52 @@ describe('weekend spending that settles after Monday’s report', () => {
     });
     expect(told()).toHaveLength(1);
     expect(told()[0]).toContain('Spent £10.00');
+  });
+
+  it('is all that changes: an account set to not counted since still counts in that week', async () => {
+    const { t, spend, later, report } = setUp();
+    const fund = await t.call('POST', '/api/accounts/manual', {
+      name: 'Example fund',
+      kind: 'investment',
+      owner: 'mine',
+      currency: 'GBP',
+      balanceMinor: 100_000,
+      asOf: '2026-10-25',
+    });
+    const { id } = fund.body as { id: string };
+    await t.call('POST', `/api/accounts/${id}/balance`, {
+      balanceMinor: 110_000,
+      asOf: '2026-11-01',
+    });
+    await later(20);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 0, markets: 10_000 });
+
+    await t.call('PATCH', `/api/accounts/${id}`, { includeInNetWorth: false });
+    spend('weekend', '2026-10-31', -2_500);
+    await later(24);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 2_500, markets: 10_000 });
+  });
+
+  it('never takes a disconnected bank’s spending out of a report already made', async () => {
+    const { t, connect, spend, later, report } = setUp();
+    const second = connect('Example Bank (2)');
+    spend('early', '2026-10-28', -1_000);
+    await later(20);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 2_000 });
+    await t.call('DELETE', `/api/connections/${second}`);
+    await later(24);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 2_000 });
+    expect(await report('2026-11-01')).not.toHaveProperty('updatedOn');
+  });
+
+  it('never adds a bank connected after the report was made', async () => {
+    const { connect, spend, later, report } = setUp();
+    spend('early', '2026-10-28', -1_000);
+    await later(20);
+    connect('Example Bank (2)');
+    await later(24);
+    expect(await report('2026-11-01')).toMatchObject({ spending: 1_000 });
+    expect(await report('2026-11-01')).not.toHaveProperty('updatedOn');
   });
 
   it('is left alone once the next report is made', async () => {
