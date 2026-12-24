@@ -104,6 +104,5 @@ no list is marked seen. Shows the installed release's changes only, not every re
   new states fit 320 dp (the test serves the installed app, so the check
   ends by refusing its version).
 - `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
-- **Still to write** (code-first batch, 2026-11-06; `judgeApk`, `whatsNewVerdict`, `whatsNewLines` and `GitHubLatestRelease` written 2026-11-14, see [the tests index](../tests/_index.md)): `judgeApk` per refusal; `whatsNewVerdict` and `whatsNewLines`
-  (Co-Authored lines, prefixes, no section); `GitHubLatestRelease` reading the asset and body and `byTag`;
-  an instrumented install of a re-signed APK, which must be refused.
+- `ApkCheckTest` (each refusal of `judgeApk`), `WhatsNewTest` (when the card shows, its lines, `GitHubLatestRelease`) (JVM).
+- **Still to write**: an instrumented install of a re-signed APK, which must be refused.

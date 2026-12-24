@@ -21,6 +21,7 @@ internal fun tripModeFor(c: AppContainer, context: Context): TripMode {
     val notice = TripNotice(context)
     val ports = TripPorts(
         queue = c.playbackQueue.state,
+        queueLoaded = c.playbackQueue.hydrated,
         changes = merge(c.playbackQueue.state.map { }, c.homeDownloads.jobs.map { }),
         states = { c.downloadManager.observeDownloads().first() },
         unmetered = { !c.networkHealth.now().metered },

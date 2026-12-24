@@ -26,7 +26,8 @@ internal object DownloadFileNames {
 
     fun currentUpgrade(id: MediaItemId): String = digest(id) + UPGRADE_SUFFIX
 
-    fun currentIncoming(id: MediaItemId): String = digest(id) + INCOMING_SUFFIX
+    /** [upload] is this sending's own name: a resend can begin while the sending that broke is still open. */
+    fun currentIncoming(id: MediaItemId, upload: String): String = "${digest(id)}.$upload$INCOMING_SUFFIX"
 
     fun currentCaptions(id: MediaItemId): String = digest(id) + CAPTIONS_SUFFIX
 

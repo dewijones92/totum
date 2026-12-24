@@ -1,10 +1,10 @@
 ---
 title: Casting keeps your place and notices the end
 kind: todo
-status: built; tests written in part
+status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Casting keeps your place and notices the end
@@ -55,3 +55,13 @@ suggested it); the 75 s window makes it rarer, not impossible.
 ## Tests written 2026-11-14
 
 `RemoteEndWatchTest`, `RemoteEndTest` (the Media3 adapter over a proxy `Player`), `CastHandoffTest`, `SpuriousEndTest`, `GaplessArmerOnACastTest`. Owed: `saveProgress`/`standInFor` (private to the Media3 controller, need a `MediaController`), `announceEnd` dropping a duplicate within 3 s, `TimeMappedCastPlayer`'s source duration, and a real TV.
+
+## Tests written 2026-12-24
+
+`NamedByTotumTest` (which item a TV that names nothing is playing, so its place is saved; nobody's with two items) and
+`EndsCountedTest` (one end heard twice within 3 s counts once), over two decisions taken out of `Media3PlaybackController`
+unchanged; `TimeMappedCastPlayerTest` (the source's length and place, seeks, moving on where the cut sound ends).
+
+One fault found and fixed: a cast item with its silences cut was moved on at its end only the **first** time it was played.
+Seen and not changed: `saveOutgoingPlace` uses only the name the TV gives, so an unnamed item's place at the very moment it is
+replaced is the last 5 s save. Owed: a real TV.

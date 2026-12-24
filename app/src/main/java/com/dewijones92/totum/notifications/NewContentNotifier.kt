@@ -46,34 +46,48 @@ public class NewContentNotifier(
         }
         return runCatching {
             ensureChannel()
-            updates.forEachIndexed { index, update ->
-                manager.notify(NOTIFICATION_ID_BASE + index, sourceNotification(update))
+            val showing = showing()
+            val now = updates.associate { update ->
+                val key = keyOf(update.source)
+                val before = showing[key.tag]
+                val notice = before.with(update.items.map { FoundLine(it.id.value, labels.titled(it)) })
+                manager.post(key, sourceNotification(update.source, notice))
+                Diag.log(
+                    "content",
+                    "dewidebug notice for ${update.source.id.value}: ${update.items.size} found, " +
+                        "${before?.count ?: 0} still unread from before, so it says ${notice.count}",
+                )
+                key.tag to notice
             }
-            manager.notify(SUMMARY_ID, summaryNotification(updates))
-        }.isSuccess
+            manager.notify(SUMMARY_ID, summaryNotification((showing + now).values.sumOf { it.count }))
+        }.onFailure { Diag.warn("content", "dewidebug the new-content notices could not be posted", it) }.isSuccess
     }
 
-    private fun sourceNotification(update: SourceUpdate) =
+    private fun showing(): Map<String, NewContentNotice> = manager.activeNotifications
+        .filter { it.id == NoticeKind.NEW_CONTENT.code }
+        .mapNotNull { active ->
+            val tag = active.tag ?: return@mapNotNull null
+            NewContentNotice.from(active.notification.extras)?.let { tag to it }
+        }
+        .toMap()
+
+    private fun sourceNotification(source: MediaSource, notice: NewContentNotice) =
         baseBuilder()
-            .setContentTitle(update.source.title)
+            .setContentTitle(source.title)
             .setContentText(
                 context.resources.getQuantityString(
                     R.plurals.new_content_source_text,
-                    update.items.size,
-                    update.items.size,
+                    notice.count,
+                    notice.count,
                 ),
             )
-            .setStyle(
-                NotificationCompat.InboxStyle().also { style ->
-                    update.items.take(MAX_LINES).forEach { style.addLine(labels.titled(it)) }
-                },
-            )
+            .setStyle(NotificationCompat.InboxStyle().also { style -> notice.lines.forEach(style::addLine) })
+            .addExtras(notice.toExtras())
             .setGroup(GROUP_KEY)
             .build()
 
-    private fun summaryNotification(updates: List<SourceUpdate>): android.app.Notification {
-        val total = updates.sumOf { it.items.size }
-        return baseBuilder()
+    private fun summaryNotification(total: Int): android.app.Notification =
+        baseBuilder()
             .setContentTitle(context.getString(R.string.new_content_title))
             .setContentText(
                 context.resources.getQuantityString(R.plurals.new_content_summary_text, total, total),
@@ -81,7 +95,6 @@ public class NewContentNotifier(
             .setGroup(GROUP_KEY)
             .setGroupSummary(true)
             .build()
-    }
 
     private fun baseBuilder() =
         NotificationCompat.Builder(context, CHANNEL_ID)
@@ -110,15 +123,12 @@ public class NewContentNotifier(
         )
     }
 
-    private companion object {
-        const val CHANNEL_ID = "new_content"
-        const val GROUP_KEY = "com.dewijones92.totum.NEW_CONTENT"
-        const val MAX_LINES = 5
-
-        // Notification ids: fixed summary + per-source BASE+index, so they're distinct
-        // from each other and the summary (unlike a hash of the source id, which can collide).
+    internal companion object {
         const val SUMMARY_ID = 1
-        const val NOTIFICATION_ID_BASE = 100
+        private const val CHANNEL_ID = "new_content"
+        private const val GROUP_KEY = "com.dewijones92.totum.NEW_CONTENT"
+
+        fun keyOf(source: MediaSource) = NoticeKey(NoticeKind.NEW_CONTENT, source.id.value)
     }
 }
 

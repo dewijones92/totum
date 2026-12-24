@@ -1,11 +1,16 @@
 package com.dewijones92.totum.ui.podcasts
 
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.podcast.PodcastRepository
+import com.dewijones92.totum.data.podcast.SubscribeResult
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
+import com.dewijones92.totum.operations.Operation
+import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.MediaSort
@@ -16,6 +21,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -38,6 +44,10 @@ class PodcastsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        viewModel = viewModelOver(FakePodcastRepository())
+    }
+
+    private fun viewModelOver(repository: PodcastRepository, operations: Operations? = null): PodcastsViewModel {
         val controller = FakePlaybackController()
         val launcher = VideoPlaybackLauncher(
             VideoResolver(FakeYtDlpEngine(), SkipSegmentSource { emptyList() }),
@@ -45,11 +55,12 @@ class PodcastsViewModelTest {
             FakeYouTubeWatchHistory(),
             InMemoryPlayHistoryStore(),
         )
-        viewModel = PodcastsViewModel(
-            FakePodcastRepository(),
+        return PodcastsViewModel(
+            repository,
             controller,
             downloads,
             PlaybackQueue(controller, launcher, CoroutineScope(dispatcher)),
+            operations,
         )
     }
 
@@ -123,5 +134,25 @@ class PodcastsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(Subscribing.Idle, viewModel.uiState.value.subscribing)
+    }
+
+    @Test
+    fun `following a show from its page is on the progress strip, and Cancel ends it`() = runTest(dispatcher) {
+        val operations = Operations()
+        val slow = object : PodcastRepository by FakePodcastRepository() {
+            override suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult = awaitCancellation()
+        }
+        val said = mutableListOf<Subscribing>()
+
+        viewModelOver(slow, operations)
+            .subscribe("https://podcast.example.com/feed.xml", shownAs = "Subscribing to A show") { said += it }
+        advanceUntilIdle()
+        val shown = operations.running.value.single()
+        assertEquals("Subscribing to A show", shown.subject)
+        operations.cancel(shown.id)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Operation>(), operations.running.value)
+        assertEquals(listOf(Subscribing.InProgress, Subscribing.Idle), said)
     }
 }

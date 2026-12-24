@@ -2,7 +2,7 @@
 title: The treat button puts a chosen film or playlist on a TV for a while, and the Pi ends it
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-24
 ---
 
 # 196. The treat button puts a chosen film or playlist on a TV for a while, and the Pi ends it
@@ -75,3 +75,54 @@ that refuses, a TV the Pi does not list, the strip entry and Stop, stopping from
 restart), `TargetDeckStopTimerTest` (the Pi's stop step: pause, stop, hand back; and that without the flag it only
 pauses), `TargetDeckTreatEndsEarlyTest` (a film that ends before the timer: switch off, stop, a TV that cannot be switched
 off, the first of two parts ending, and a hand-set timer that must not switch off).
+
+## Amended 2026-12-24: the timer goes with the play, so no lost message leaves the TV running
+
+**What was wrong.** The phone sent the play, waited up to two minutes for the start, set the timer and only then saved that a treat
+was running. If Wi-Fi dropped, the answer to the play was lost or the app was killed anywhere in between, the Pi had no timer and
+the phone had no memory of the treat, so the TV played on with no end: the one outcome this feature must not have. Stop
+was no safer: it cancelled the timer first and stopped second, so a stop lost half way also left the TV with no end.
+
+**Decision.**
+
+- **The play carries its own timer.** `TargetQueueRequest.sleep` (the `TargetSleepAsk` that already existed) goes in the same
+  request. `TargetDeck.accept` arms it under the same lock that accepts the queue, before anything plays. The field is left out
+  of a request that has none, an older Pi ignores it, and an older phone does not send it.
+- **The phone still sets the timer once the TV has started**, as before. That gives the treat its full minutes however slowly the
+  TV woke, and it is what an older Pi depends on. If that call fails but the Pi already reported the timer that went with the play, the
+  treat goes on with it. A timer longer than the one asked for is somebody else's and does not count.
+- **The treat is saved before it is sent** (`TreatRunning` with `timerSet = false`, the timer request and the item ids) and
+  confirmed once the timer is known to be set.
+- **No clear answer is not a no.** A play whose answer is lost (no HTTP code, or a 5xx) is looked for on the Pi three times, five seconds
+  apart. If it is there, the treat carries on. If it is not known, the tile says "⚠️ No clear answer … Still looking" and the phone looks
+  every 30 seconds, also after a restart, until an hour past the treat's end. When it finds the treat playing it
+  believes the Pi's timer, or sets one for the time left (one second if the time is over), or stops it if that is refused. The same
+  looking covers a timer that could not be set on a TV that could not be stopped, and a start called off before the TV was
+  known to have taken it, which is then stopped rather than timed, and only if it is the treat that is playing.
+- **A new start settles the treat still looked for before it sends anything** (found in review). The phone remembers one treat, so a second
+  start used to forget the first. The first now gets its timer, or is stopped if Stop was asked; if neither can be done the new
+  start is not sent and the first is still looked for. Stopping the second before it is sent stops the first.
+- **A treat that never started takes its timer with it** (found in review). The Pi keeps the timer through a failed start, so the phone
+  takes it off once it finds the treat not playing *and* the Pi saying why. A treat somebody paused keeps it, also when an earlier item
+  of it was skipped: a problem counts only if it is about the item the TV stands at.
+- **The looking is on the progress strip**, as every wait is: the treat's own row with "🔎 Checking whether it is playing" and **Stop**. When the treat
+  is found the same row counts down its minutes, so there is never a second one. Stop looks once more, stops the TV if it is the treat that is
+  playing, and then gives up; if the home server does not answer that one look, nothing is sent, because the TV may be playing
+  somebody else's film. Starting the treat again takes over: the looking ends first, and its row says "🔁 starting it again"
+  (`OperationEnd.Replaced`), not that something was stopped.
+- **Nothing in a start clears the timer that came with the play.** A start that could not reach the TV, one that threw, and the second try
+  after the audio output failed all keep it, and it ends whichever start plays.
+- **"Playing" means an item that was sent is the current one, or is about to start.** Anything else on the TV is left alone.
+- **Stop comes before cancelling the timer** (`TargetsRepository.endPlayback`). Stopping releases the timer on the Pi anyway, and if
+  the stop is lost the timer is still there to end it.
+
+**Limits.** With an older Pi and an app that is killed and never opened again, nothing can set the timer; updating the Pi closes that. The hour is a
+trade-off: the phone cannot tell a treat that never got its timer from the same film started again by hand later on, so it does
+not act on one long after the treat's end.
+
+**Tests.** `TreatTest` (the timer goes with the play and the treat is saved first; a lost answer; found later with the time that is
+left; something else playing; a timer already held; a longer one that is not the treat's; neither timer nor stop getting
+through; a start called off out of reach; a restart before the timer was set, with and without the Pi's timer, after its time and
+an hour after it; an older saved record; the looking's row becoming the treat's, stopped from the strip, and taken over by a new start), `TargetDeckTreatEndsEarlyTest` (the timer is set before anything plays and ends it with no
+word from the phone; a refused queue sets none; it outlives a failed start and a retry), `TargetQueueRequestWireTest` (the field, and its absence), `TargetsRepositoryTest` (it is sent; a
+lost stop cancels no timer).

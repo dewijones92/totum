@@ -375,6 +375,7 @@ import com.dewijones92.totum.queue.QueueSkips
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.RepeatOneRule
+import com.dewijones92.totum.queue.SavedRows
 import com.dewijones92.totum.queue.TidyUndoStore
 import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.queue.keepTheQueuesPlace
@@ -2065,17 +2066,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         liveRefresher.start()
         screenReadiness = startScreenReady(context) { playbackController.refreshScreenPage() }
         startDriveBackups(this)
-        startSharedMetadataRepair(
+        applicationScope.startSharedMetadataRepair(
             playbackQueue,
             downloadManager,
             networkStatus,
-            applicationScope,
             MetadataLookups(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
                 lengthBackfill
             ) { homeTorrentServer },
+            SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)

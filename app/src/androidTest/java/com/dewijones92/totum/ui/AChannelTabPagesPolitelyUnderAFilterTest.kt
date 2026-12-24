@@ -69,6 +69,7 @@ class AChannelTabPagesPolitelyUnderAFilterTest {
                             state = state.copy(videos = state.videos.copy(items = more))
                         }
                     },
+                    onRetry = {},
                     sourceKey = "A",
                 )
             }

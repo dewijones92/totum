@@ -1,10 +1,10 @@
 ---
 title: Every download says what, from where, to where; Move to Pi moves the file
 kind: todo
-status: built; tests written in part
+status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Every download says what, from where, to where; Move to Pi moves the file
@@ -44,3 +44,18 @@ the feature and the server rather than where a file is.
 ## Tests written 2026-11-14
 
 `TransferTest` (`:core:domain`: `Transfer`, `percentOf`, `transfer(fromPi)`), instrumented `TransferTextTest` (every route and phase in words). Still owed: `HomeRoutes` PUT `/files`, `adopt`, `HomeUploadFrame`, `PhoneUploads`, `sendFromPhone`.
+
+## Tests written 2026-12-24
+
+`AFileSentFromThePhoneIsStoredOnThePiTest` (`:cli`: the phone's own `HomeJobsClient` against the Pi's real server and routes:
+stored, a sound-only copy refused over a full one, a full one replacing sound, no length, a bad id, over the limit, a short
+body, a connection that breaks, one that breaks during its own resend), `AdoptingAFileSentInTest` and `HomeUploadFrameTest` (`:core:data`), and
+`MovingAPhoneDownloadToThePiTest` (`:app`: `PhoneUploads` and `sendFromPhone`, move, copy, refusal, too big, stopped from the
+strip, asked twice).
+
+Three faults found while writing them, all fixed with their tests: a move of a **video** deleted the phone's copy when the Pi
+already listed a finished **sound-only** copy of it; a move left over from before the app closed would then have waited for
+ever, or, with nothing on the Pi, ended without a word, and now ends with a message, the phone keeping its copy; and an
+upload whose connection broke left its half file on the Pi's disk until the next start. Known and left alone: when the
+phone's file is missing, the Pi holds only the sound and the Pi's own fetch from the web fails, the move waits until the app
+is next started. Left out: one real move from the phone to the Pi through nginx.

@@ -4,7 +4,9 @@ import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayTimes
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.fillingSilenceFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -49,5 +51,15 @@ public class InMemoryPlayHistoryStore(
                 .mapIndexed { index, entry -> Held(entry, first - index) }
             (current + back).take(limit)
         }
+    }
+
+    override suspend fun learnFacts(resolved: MediaItem) {
+        history.update { current -> current.map { it.learning(resolved) } }
+    }
+
+    private fun Held.learning(resolved: MediaItem): Held {
+        val played = entry.played
+        if (played.item.id != resolved.id) return this
+        return copy(entry = entry.copy(played = played.copy(item = played.item.fillingSilenceFrom(resolved))))
     }
 }
