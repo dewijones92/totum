@@ -251,7 +251,7 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "totum_settings" to settings() + mapOf("gapless" to true, "height" to 1080, "speed" to 1.5f, "none" to null),
         "exsurge" to mapOf("state.v1" to """{"phase":"IDLE","authToken":"${secrets[0]}","note":"${words(9)}"}"""),
         "totum_pins" to mapOf("tags" to setOf("b", "a", awkward[0]), "pins" to pinsJson()),
-        "seen" to List(size(3_000)) { "seen-$it" to chars(ID, 11) }.toMap(),
+        "totum_seen_bell" to List(size(3_000)) { "seen-$it" to chars(ID, 11) }.toMap(),
         "youtube_account" to mapOf("access" to "made-up-access-value-1", "expires" to 5L),
         "youtube_account_2" to mapOf("access" to "made-up-access-value-2"),
         "totum_diagnostics" to mapOf("install_id" to INSTALL_ID),

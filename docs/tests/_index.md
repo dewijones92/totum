@@ -1946,3 +1946,12 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
 
 Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
+
+## The redactor goes over the report too (ADR 159, 24 Dec 2026)
+
+| What | Kind | Where |
+|---|---|---|
+| Short IPv6 addresses go and `Queue::add` stays; a short value in quotes goes, in text, in JSON and in JSON inside a string, and a very long one whole | JVM unit | `:lib:common` `ReportRedactorTest` (5 new) |
+| A cleaned report keeps every field, a picture's bytes and its ids; cleaning twice changes nothing; what is not JSON is cleaned as text | JVM unit | `:core:data` `ReportCleanerTest` (4) |
+| A report is cleaned on its way out and the log counts it | JVM unit | `:app` `DiagnosticsUploaderTest` (1 new) |
+| A preference file on no list is left out of a dump and named; every file the source opens is on one | JVM unit | `:core:data` `StateDumpTest` (2 new), `:app` `EveryPreferenceFileIsClassifiedTest` (2) |

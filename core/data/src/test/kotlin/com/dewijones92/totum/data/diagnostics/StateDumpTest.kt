@@ -138,6 +138,30 @@ class StateDumpTest {
     }
 
     @Test
+    fun `a preference file nobody has classified is left out and named`() {
+        val dump = StateDump.build(
+            StateTestData.inputs(),
+            preferences + mapOf(
+                "somebody_elses_file" to mapOf("made-up-name" to "made-up-value"),
+                "totum_seen_bell" to mapOf("seen" to setOf("made-up-item")),
+            ),
+        )
+
+        val text = gunzip(dump.gzipped)
+        assertEquals(listOf("somebody_elses_file"), dump.unclassifiedFiles)
+        listOf("somebody_elses_file", "made-up-name", "made-up-value").forEach {
+            assertFalse("\"$it\" is in the dump", text.contains(it))
+        }
+        assertTrue(text.contains("totum_seen_bell"))
+        assertTrue(text.contains("made-up-item"))
+    }
+
+    @Test
+    fun `no file is both kept and a credential file`() {
+        assertEquals(emptyList<String>(), StateDump.CREDENTIAL_FILES.filter { it in StateDump.KEPT_FILES })
+    }
+
+    @Test
     fun `something that is not a dump has no backup`() {
         assertNull(StateDump.backupOf(StateDump.unpack(StateDump.packText("""{"hello":1}"""))))
     }

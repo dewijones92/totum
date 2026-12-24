@@ -2,6 +2,7 @@ package com.dewijones92.totum.diagnostics
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
+import com.dewijones92.totum.common.ReportRedactor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,7 @@ class DiagnosticsUploaderTest {
         passBudgetMs = passBudgetMs,
         sendBudget = sendBudget,
         announceDelivery = { announced += it },
+        redactor = { ReportRedactor(listOf("made-up-home-token"), listOf("home.test"), keepIdentifiers = true) },
     )
 
     private val quickTimeouts = SendBudget { Duration.ofMillis(400) }
@@ -1007,6 +1009,22 @@ class DiagnosticsUploaderTest {
         uploader.reportWritten("non-fatal")
 
         assertEquals(listOf(true, false), scheduled.map { it.settle })
+    }
+
+    @Test
+    fun `a report goes through the redactor on its way out and says how much changed`() = runBlocking {
+        acceptReport()
+        answer(202)
+        val note = "made-up-home-token at https://totum.home.test/fetch from 192.0.2.9"
+
+        uploader(listOf(report("diagnostics", note))).upload(becauseSomeoneAsked = false)
+
+        val (sent, _) = requests(2)
+        assertEquals(
+            """{"kind":"diagnostics","note":"<secret> at https://totum.<home-server>/fetch from <address>"}""",
+            sent.unzipped(),
+        )
+        assertTrue(logged.any { "1 value(s) redacted on the way out" in it })
     }
 
     @Test

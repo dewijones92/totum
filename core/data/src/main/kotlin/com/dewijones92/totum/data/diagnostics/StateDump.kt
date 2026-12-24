@@ -50,11 +50,61 @@ public object StateDump {
         "totum_home_sign_in",
     )
 
+    /** The files a dump carries. One in neither list is left out; `EveryPreferenceFileIsClassifiedTest` names it. */
+    public val KEPT_FILES: Set<String> = setOf(
+        "bedtime_sleep_timer",
+        "daily_alarms",
+        "exsurge",
+        "phone_media",
+        "phone_use",
+        "recorder-choices",
+        "recorder-taps",
+        "totum_alarm_herald",
+        "totum_cast_codec_refusals",
+        "totum_decode_limits",
+        "totum_download_locks",
+        "totum_exsurge_nudge",
+        "totum_gesture_lock",
+        "totum_google_photos_pick",
+        "totum_handed_off_home",
+        "totum_home_lan",
+        "totum_kept_at_home",
+        "totum_kid_tv",
+        "totum_mobile_data",
+        "totum_moving_home",
+        "totum_moving_to_phone",
+        "totum_opened_reports",
+        "totum_pending_download_deletes",
+        "totum_periodic_jobs",
+        "totum_phone_identity",
+        "totum_pi_play_cursor",
+        "totum_pins",
+        "totum_play_on",
+        "totum_play_trail",
+        "totum_playback_speed",
+        "totum_queue_place",
+        "totum_recent_actions",
+        "totum_search_history",
+        "totum_settings",
+        "totum_tab_seen",
+        "totum_target_colours",
+        "totum_treat",
+        "totum_trip_mode",
+        "totum_volume_boost",
+        "whats_new",
+        "work_apps_quiet",
+        "work_apps_snoozed",
+    )
+
+    /** One file for each kind of news, so the names are only known by how they begin. */
+    private const val SEEN_FILES = "totum_seen_"
+
     public class Built(
         public val gzipped: ByteArray,
         public val counts: Map<String, Int>,
         public val keptFiles: Int,
         public val skippedFiles: List<String>,
+        public val unclassifiedFiles: List<String>,
         public val droppedKeys: Int,
         public val redactedValues: Int,
     )
@@ -82,7 +132,8 @@ public object StateDump {
         installId: String = "",
         watch: Watch = NoWatch,
     ): Built {
-        val (kept, skipped) = preferences.entries.partition { (file, _) -> !isCredentialFile(file) }
+        val (known, unknown) = preferences.entries.partition { (file, _) -> isClassified(file) }
+        val (skipped, kept) = known.partition { (file, _) -> isCredentialFile(file) }
         val credentials = skipped.flatMap { it.value.values }.filterIsInstance<String>()
         val inputs = given.copy(secrets = given.secrets + credentials)
         watch.stage("rows")
@@ -118,6 +169,7 @@ public object StateDump {
             counts = gathered.counts,
             keptFiles = kept.count { !ReportRedactor.isSecretKey(it.key) },
             skippedFiles = skipped.map { it.key }.sorted(),
+            unclassifiedFiles = unknown.map { it.key }.sorted(),
             droppedKeys = scrubbers.sumOf { it.droppedKeys },
             redactedValues = scrubbers.sumOf { it.redactedValues },
         )
@@ -209,6 +261,9 @@ public object StateDump {
         val section = dump["backup"] ?: return null
         return (BackupCodec.decode(section.toString()) as? BackupReadResult.Ok)?.backup
     }
+
+    public fun isClassified(file: String): Boolean =
+        isCredentialFile(file) || file in KEPT_FILES || file.startsWith(SEEN_FILES)
 
     private fun isCredentialFile(name: String): Boolean =
         CREDENTIAL_FILES.any { name == it || name.startsWith("${it}_") }

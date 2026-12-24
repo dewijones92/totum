@@ -85,7 +85,11 @@ run at all — see "What is NOT sent" below.
 
 **One security exception, which is not a privacy preference:** the YouTube OAuth tokens
 are never read into a report. A token in a transmitted log is an account-takeover risk
-rather than a disclosure of viewing habits. Trivial to include if ever wanted.
+rather than a disclosure of viewing habits.
+
+**The one redactor goes over every report as it is sent (2026-12-24, [ADR 159](../adr/0159-a-crash-screen-and-a-state-dump-for-every-report.md)).**
+`ReportCleaner` keeps every field and takes keys, sign-ins, email addresses, network addresses and the query of an address
+out of the text. Titles, ids and paths stay. The log line `value(s) redacted on the way out` counts them.
 
 ## Screenshots (2026-10-15)
 

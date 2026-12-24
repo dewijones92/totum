@@ -195,4 +195,52 @@ class ReportRedactorTest {
         assertFalse(out, "AIza" in out)
         assertFalse(out, "sk-ant" in out)
     }
+
+    @Test
+    fun `shortened ipv6 addresses are removed in every place they are written`() {
+        val out = redactor.redact(
+            "to 2001:db8::7: refused, [2001:DB8::a:7]:443, /2001:db8:1::, addr:2001:db8::9, ::ffff:192.0.2.9, " +
+                "abcd:ef::fade.",
+        )
+
+        listOf("2001", "192.0.2.9", "fade").forEach { assertFalse(out, it in out) }
+        assertTrue(out, "to ${ReportRedactor.ADDRESS}: refused, [${ReportRedactor.ADDRESS}]:443" in out)
+    }
+
+    @Test
+    fun `two colons that are not an address stay`() {
+        val text = "Queue::add and a::b and std::__1::vector and :: and at 21:03:48.123"
+
+        assertEquals(text, redactor.redact(text))
+    }
+
+    @Test
+    fun `a short secret in quotes is removed, in text, in JSON and in JSON inside a string`() {
+        val samples = mapOf(
+            """password="p q" ok""" to """password="<redacted>" ok""",
+            """api_key: 'k1', ok""" to """api_key: '<redacted>', ok""",
+            """{"homeToken":"t1","title":"ok"}""" to """{"homeToken":"<redacted>","title":"ok"}""",
+            """{"secret":"a\"b","title":"ok"}""" to """{"secret":"<redacted>","title":"ok"}""",
+            """{\"secret\":\"s1\",\"title\":\"ok\"}""" to """{\"secret\":\"<redacted>\",\"title\":\"ok\"}""",
+        )
+
+        listOf(redactor, ReportRedactor(keepIdentifiers = true)).forEach { either ->
+            samples.forEach { (given, expected) ->
+                assertEquals(expected, either.redact(given))
+                assertEquals(expected, either.redact(expected))
+            }
+        }
+    }
+
+    @Test
+    fun `a very long quoted secret is removed whole`() {
+        assertEquals("""token="<redacted>"""", redactor.redact("""token="${"ab ".repeat(100_000)}""""))
+    }
+
+    @Test
+    fun `an empty pair of quotes holds no secret`() {
+        val text = "token=\"\", then {\"secret\":\"\",\"title\":\"ok\"}"
+
+        assertEquals(text, redactor.redact(text))
+    }
 }

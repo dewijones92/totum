@@ -46,7 +46,7 @@ The phone sends one gzipped state dump with every crash or diagnostics report it
 Diagnostics → "📤 Send my state to Claude" ([ADR 159](../../docs/adr/0159-a-crash-screen-and-a-state-dump-for-every-report.md)).
 The dump is `{format, kind: "totum-state-dump", takenAtMs, appVersion, installId, backup, state, preferences}`: `backup` is
 the app's own backup format with the live queue, so it restores; `state` is the Ask snapshot (queue, history, downloads,
-stats, trail, event log); `preferences` is every SharedPreferences file except the credential ones. Sign-in tokens, the
+stats, trail, event log); `preferences` is the SharedPreferences files on the app's list (`StateDump.KEPT_FILES`), never a credential one. Sign-in tokens, the
 YouTube account, the home-server token, cookies and keys never leave the phone: the phone removes them with the one
 shared redactor before it gzips the dump, and a test seeds fake ones and asserts none survive.
 

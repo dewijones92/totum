@@ -112,6 +112,7 @@ internal class StateDumpSource(
             "diagnostics",
             "dewidebug state dump $words; counts ${built.counts}, ${built.keptFiles} preference file(s) kept, " +
                 "${built.skippedFiles.size} credential file(s) left out ${built.skippedFiles}, " +
+                "${built.unclassifiedFiles.size} file(s) nobody has classified left out ${built.unclassifiedFiles}, " +
                 "${built.droppedKeys} secret key(s) dropped, ${built.redactedValues} value(s) redacted",
         )
     }

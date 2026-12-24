@@ -52,11 +52,23 @@ public class ReportRedactor(
         private const val OCTET_MAX = 255
         private const val OCTETS = 4
         private const val IPV6_COLONS = 7
+        private const val TWO_GROUPS = 2
         private const val LONG_TOKEN = 32
         private const val HEX_ID = 40
         private const val SCHEME = 1
         private const val HOST = 2
         private const val REST = 3
+
+        private const val NAMES_A_SECRET = "token|secret|password|passwd|api[_-]?key|authorization|cookie"
+
+        /** A value in quotes under such a name, also in JSON and in JSON written inside a string. */
+        private const val QUOTED_SECRET =
+            """(?i)\b([\w-]*(?:$NAMES_A_SECRET)[\w-]*(?:\\*["'])?\s*[:=]\s*(\\*["']))(?!<redacted>)""" +
+                """(?:(?!\2)(?:\\.|[^\\\r\n]))++"""
+
+        private const val SHORT_IPV6 =
+            """(?i)(?<!\w)(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::""" +
+                """(?:(?:[0-9a-f]{1,4}:){0,6}(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9a-f]{1,4}))?(?:%\w+)?(?!\w)"""
 
         private val VIDEO_HOSTS = listOf("youtube.com", "youtu.be", "youtube-nocookie.com")
         private val SAFE_PARAMS = setOf("v", "list", "t", "index")
@@ -84,6 +96,12 @@ public class ReportRedactor(
 
         private fun address(match: MatchResult): String =
             if (match.groupValues.drop(1).take(OCTETS).all { it.toInt() <= OCTET_MAX }) ADDRESS else match.value
+
+        /** `a::b` can be code; with a digit in it, or a third group, it is an address. */
+        private fun shortAddress(match: MatchResult): String {
+            val groups = match.value.substringBefore('%').split(':').count { it.isNotEmpty() }
+            return if (groups > TWO_GROUPS || match.value.any { it in '0'..'9' }) ADDRESS else match.value
+        }
 
         private fun isVideoHost(host: String): Boolean {
             val bare = host.substringBefore(':').lowercase()
@@ -139,6 +157,8 @@ public class ReportRedactor(
             Regex("""://[^/\s:@]+:[^/\s@]+@"""),
         )
 
+        private val SECRET_WORDS = listOf("token", "secret", "password", "passwd", "api", "authorization", "cookie")
+
         private val SHARED_RULES: List<Rule> = listOf(
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), Needs(":/@"), "$1://"),
             Rule(
@@ -162,15 +182,13 @@ public class ReportRedactor(
             ),
             Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), Needs(words = listOf("aiza")), REDACTED),
             Rule(Regex("""\bsk-[A-Za-z0-9_-]{20,}"""), Needs(words = listOf("sk-")), REDACTED),
+            Rule(Regex(QUOTED_SECRET), Needs(colonOrEquals = true, words = SECRET_WORDS), "$1$REDACTED"),
             Rule(
                 Regex(
-                    """(?i)\b((?:[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)[\w-]*)""" +
-                        """\s*[:=]\s*)(?!<redacted>)[^\s,;"'&<]+"""
+                    """(?i)\b((?:[\w-]*(?:$NAMES_A_SECRET)[\w-]*)\s*[:=]\s*)""" +
+                        """(?!<redacted>|\\+["'])[^\s,;"'&<]+"""
                 ),
-                Needs(
-                    colonOrEquals = true,
-                    words = listOf("token", "secret", "password", "passwd", "api", "authorization", "cookie"),
-                ),
+                Needs(colonOrEquals = true, words = SECRET_WORDS),
                 "$1$REDACTED",
             ),
         )
@@ -183,6 +201,7 @@ public class ReportRedactor(
                 Needs(":") { text -> text.count { it == ':' } >= IPV6_COLONS },
                 ADDRESS,
             ),
+            Rule(Regex(SHORT_IPV6), Needs(":", words = listOf("::")), ::shortAddress),
             Rule(
                 Regex("""(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.]*\d)(?::\d{1,5})?"""),
                 Needs(".") { text -> dotsBetweenDigits(text) >= OCTETS - 1 },

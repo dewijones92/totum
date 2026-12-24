@@ -2009,6 +2009,15 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             weakLink = { networkHealth.now().weak },
             scheduler = WorkManagerReportRetry(context),
             announceDelivery = { count -> announceDeliveredReports(context, count) },
+            redactor = {
+                val settings = appPreferences.settings.value
+                reportRedactorFor(
+                    settings.homeServerBase,
+                    settings.homeServerToken,
+                    settings.prowlarrApiKey,
+                    keepIdentifiers = true,
+                )
+            },
         )
     }
 

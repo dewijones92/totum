@@ -2,7 +2,7 @@
 title: A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
 kind: adr
 status: accepted
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # 159. A crash screen for everyone, reports to the Pi as a setting, and a state dump with every report
@@ -133,6 +133,22 @@ state as a lens (`docs/how-to/batch-process.md`).
   time on the Pi.
 - Not changed: the redactor, the allow-list, the server's retention and the 32 MB cap. The tile is the person's tap, so
   "send diagnostics and crash reports to my home server" being off does not stop it, as for Settings' button.
+
+## Amendment, 2026-12-24: the redactor goes over the report itself, and a dump names the files it may hold
+
+- **A report goes through the one redactor on its way out.** `DiagnosticsUploader` hands the file to `ReportCleaner`
+  (`:core:data`), which cleans every text in the JSON and drops no field, so the exception, the commit, the state, the event
+  trail and the logcat are all still there. It is the identifier kind of redactor, seeded with the home server's
+  hosts and keys: titles, addresses' paths and ids stay; keys, sign-ins, email addresses, network addresses and an address's
+  query go. A picture's bytes are not touched. A report that is not JSON is cleaned as plain text. The copy on the phone stays as
+  written: the crash handler has no memory to spare, so nothing is cleaned there. The log says how many values changed.
+- **What it costs.** A phone's or a TV's network address in a report now reads `<address>`, so a casting report says which
+  device by its name only.
+- **Two rules more, everywhere the redactor runs:** an IPv6 address in its short form, and a value in quotes under a
+  name such as `token` or `password`, of any length, also in JSON and in JSON inside a string.
+- **A dump holds only preference files on a list.** `StateDump.KEPT_FILES` names them, beside `CREDENTIAL_FILES`. A file in
+  neither (a library's, or a new one of ours) is left out, and the log names it. `EveryPreferenceFileIsClassifiedTest` reads
+  the source for every file the app opens and fails until a new one is put in a list.
 
 ## Consequences
 
