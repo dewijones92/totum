@@ -209,6 +209,21 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     }
 
     @Test
+    fun anOpenGroupIsDraggedPastTheRowBelowItAndIsOpenAgainAfterwards() {
+        show()
+        bringGroupToTheMiddle()
+        drag(queueGroupHandleTag(group.id), rows = 1.25f) {
+            compose.onAllNodesWithText("Item g1").assertCountEquals(0)
+            assertEquals("the queue is untouched while the group is held", start.entries.map { it.id() }, ids())
+        }
+
+        becomes("now", "delta", "alpha", "g1", "g2", "g3", "beta")
+        if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
+        assertEquals("now", playing())
+        compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+    }
+
+    @Test
     fun anOpenGroupFoldsWhileItIsHeldAndOpensAgainWhenItIsLetGo() {
         show()
         compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
@@ -226,6 +241,19 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.waitForIdle()
 
         compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+    }
+
+    private fun bringGroupToTheMiddle() {
+        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
+        val list = compose.onNodeWithTag(QUEUE_LIST_TAG)
+        val grip = compose.onNodeWithTag(queueGroupHandleTag(group.id), useUnmergedTree = true)
+        val middle = list.fetchSemanticsNode().boundsInRoot.center.y
+        val away = { grip.fetchSemanticsNode().boundsInRoot.center.y - middle }
+        val by = away()
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        compose.waitForIdle()
+        val left = abs(away()) / compose.density.density
+        assertTrue("the grip starts clear of the list's edges, ${left}dp from the middle", left < ROW_DP / 2)
     }
 
     private fun fold(id: String) {

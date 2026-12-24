@@ -1896,6 +1896,6 @@ Written with [ADR 260](../adr/0260-one-queue-page-and-one-set-of-edits-for-the-p
 | Edits and undo together with the Pi's SponsorBlock skips and a pause from the TV's own remote (ADR 259, ADR 217): a moved, removed or cleared item, and what an undo gives back | JVM unit | `:cli` `TargetDeckSkipsTest` (3 new), `TargetDeckFollowsTheDeviceTest` (1 new) |
 | The preview of an edit that changes what plays drops the old item's segments and subtitle note | JVM unit | `:app` `DeviceQueueEditsTest` |
 | A POST that names the current revision gets no entries back, a stale one gets them all; gzip only where accepted | JVM unit | `:cli` `TargetRoutesTest`; `:core:data` `TargetRevisionsTest`, `TargetsClientTest` |
-| Drag a row and a group, move, play instead, remove, sort, shuffle, clear, put in order, filter and fold, each on the phone's queue and on a device's. Pictures through `TestShots` | instrumented | `:app` `OneQueuePageEverywhereTest` |
+| Drag a row, a folded group and an open group, move, play instead, remove, sort, shuffle, clear, put in order, filter and fold, each on the phone's queue and on a device's. Pictures through `TestShots` | instrumented | `:app` `OneQueuePageEverywhereTest` |
 | A list naming an item twice; an older Pi's message, the order it is sent, and no Undo for a removed row | instrumented | `:app` `DeviceQueueEdgesTest` |
 | The player's Up next names the item each action is about | instrumented | `:app` `UpNextEditsOneQueueTest` |
