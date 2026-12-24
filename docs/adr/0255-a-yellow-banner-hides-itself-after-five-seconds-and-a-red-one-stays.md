@@ -278,7 +278,7 @@ lines can still say whether a banner was showing or had hidden.
   upper one is hidden, then a new problem in the upper one) and one jump, not a loop; left as a known consequence, not
   fixed.
 - A test that waits on a yellow banner for longer than 5 s now finds it gone: there was none.
-- Tests: `:app` `BannerVisibilityTest` (JVM, 32, virtual time with injected clocks: the five seconds not a moment
+- Tests: `:app` `BannerVisibilityTest` (JVM, 33, virtual time with injected clocks: the five seconds not a moment
   sooner; a broken banner never hidden; a warning appearing while covered is not yet seen and starts its 5 s when on
   screen; covering pauses and uncovering resumes with what was left; the app in the background pauses too; the app's
   lifecycle stopping writes `BACKGROUND` through `followLifecycle` with nothing composed, pausing the countdown until it
