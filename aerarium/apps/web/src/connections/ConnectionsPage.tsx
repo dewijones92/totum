@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { useSearch } from 'wouter';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
 type T212Kind = 'isa-stocks' | 'investment' | 'pension';
@@ -27,7 +28,7 @@ function AddTrading212({ onAdded }: { onAdded: () => void }) {
       setNote(strings.connections.connected);
       onAdded();
     } catch (err) {
-      setNote(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setNote(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -120,7 +121,7 @@ function ConnectBank() {
       console.info('dewidebug open banking consent starting', { name });
       window.location.assign(url);
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
       setGoing(null);
     }
   };
@@ -128,6 +129,7 @@ function ConnectBank() {
   return (
     <div className="panel">
       <h2>{strings.connections.bankTitle}</h2>
+      <ErrorLine error={status.error ?? banks.error} />
       <p className="muted">{strings.connections.bankHint}</p>
       {status.data && !configured ? (
         <p className="muted">{strings.connections.bankNotSetUp}</p>
@@ -179,7 +181,7 @@ function ConnectMonzo() {
       setClientSecret('');
       status.reload();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -191,7 +193,7 @@ function ConnectMonzo() {
       console.info('dewidebug monzo consent starting');
       window.location.assign(url);
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
       setBusy(false);
     }
   };
@@ -200,6 +202,7 @@ function ConnectMonzo() {
   return (
     <div className="panel">
       <h2>{strings.connections.monzoTitle}</h2>
+      <ErrorLine error={status.error} />
       {s && !s.available ? <p className="muted">{strings.connections.monzoNeedsUrl}</p> : null}
       {s?.available && !s.configured ? (
         <form className="add-form" onSubmit={(e) => void save(e)}>
@@ -247,20 +250,25 @@ function ConnectMonzo() {
 
 function MonzoApprove({ id }: { id: string }) {
   const [started, setStarted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sync = async () => {
+    setStarted(true);
+    setError(null);
+    try {
+      await api.syncNow(id);
+      console.info('dewidebug monzo approved, syncing', { id });
+    } catch (err) {
+      setError(errorText(err));
+      setStarted(false);
+    }
+  };
   return (
     <div className="panel note-panel">
       <p>{strings.connections.monzoApprove}</p>
-      <button
-        type="button"
-        disabled={started}
-        onClick={() => {
-          setStarted(true);
-          console.info('dewidebug monzo approved, syncing', { id });
-          void api.syncNow(id);
-        }}
-      >
+      <button type="button" disabled={started} onClick={() => void sync()}>
         {started ? strings.connections.monzoSyncing : strings.connections.monzoApproved}
       </button>
+      {error ? <p className="error">{error}</p> : null}
     </div>
   );
 }
@@ -296,14 +304,20 @@ export function ConnectionsPage({ onChange }: { onChange: () => void }) {
       clearTimeout(t);
     };
   }, [data, syncing, reload]);
+  const [failed, setFailed] = useState<string | null>(null);
   const changed = () => {
     reload();
     onChange();
   };
   const remove = async (id: string) => {
     if (!window.confirm(strings.connections.confirmRemove)) return;
-    await api.disconnect(id);
-    console.info('dewidebug connection removed', { id });
+    setFailed(null);
+    try {
+      await api.disconnect(id);
+      console.info('dewidebug connection removed', { id });
+    } catch (err) {
+      setFailed(errorText(err));
+    }
     changed();
   };
   return (
@@ -311,7 +325,8 @@ export function ConnectionsPage({ onChange }: { onChange: () => void }) {
       <h1>{strings.connections.title}</h1>
       <ReturnNote />
       <p className="muted">{strings.connections.hint}</p>
-      {error ? <p className="error">{strings.common.error(error)}</p> : null}
+      {failed ? <p className="error">{failed}</p> : null}
+      <ErrorLine error={error} />
       {data?.length === 0 ? <p className="muted">{strings.connections.none}</p> : null}
       <ul className="account-list">
         {(data ?? []).map((c) => (

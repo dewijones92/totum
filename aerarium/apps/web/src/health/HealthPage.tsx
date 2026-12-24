@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { api } from '../api/client.ts';
 import { reasonText, strings, units } from '../strings.ts';
 import type { AsyncState } from '../ui/use-async.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
 const ago = (iso: string) => units.ago(Date.now() - Date.parse(iso));
 
 function Runs({ id }: { id: string }) {
-  const { data } = useAsync(() => api.runs(id), `runs-${id}`);
+  const { data, error } = useAsync(() => api.runs(id), `runs-${id}`);
+  if (error) return <ErrorLine error={error} />;
   if (!data || data.length === 0) return null;
   return (
     <details>
@@ -41,7 +43,7 @@ function SourceTile({ s, onSynced }: { s: SourceHealth; onSynced: () => void }) 
       console.info('dewidebug sync now asked', { id: s.connectionId, outcome: r.outcome });
       setTimeout(onSynced, 1500);
     } catch (err) {
-      setNote(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setNote(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -53,7 +55,7 @@ function SourceTile({ s, onSynced }: { s: SourceHealth; onSynced: () => void }) 
       console.info('dewidebug reconnect starting', { id: s.connectionId });
       window.location.assign(url);
     } catch (err) {
-      setNote(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setNote(errorText(err));
       setBusy(false);
     }
   };
@@ -90,7 +92,6 @@ function SourceTile({ s, onSynced }: { s: SourceHealth; onSynced: () => void }) 
 
 export function HealthPage({ health }: { health: AsyncState<HealthReport> }) {
   const report = health.data;
-  if (health.error) return <p className="error">{strings.common.error(health.error)}</p>;
   if (!report) return null;
   return (
     <section>

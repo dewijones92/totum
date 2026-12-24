@@ -2,6 +2,7 @@ import { formatMoney, money, type Category, type WeeklyReport } from '@aerarium/
 import { useState } from 'react';
 import { api } from '../api/client.ts';
 import { strings, units } from '../strings.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
 const gbp = (minor: number) => formatMoney(money(minor));
@@ -85,12 +86,16 @@ function ReportCard({ r }: { r: WeeklyReport }) {
 export function ReportsPage() {
   const { data, error, reload } = useAsync(() => api.reports(), 'reports');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const make = async () => {
     setBusy(true);
+    setFailed(null);
     try {
       await api.makeReport();
       console.info('dewidebug weekly report made on demand');
       reload();
+    } catch (err) {
+      setFailed(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -102,7 +107,8 @@ export function ReportsPage() {
       <button type="button" disabled={busy} onClick={() => void make()}>
         {busy ? strings.reports.making : strings.reports.makeNow}
       </button>
-      {error ? <p className="error">{strings.common.error(error)}</p> : null}
+      {failed ? <p className="error">{failed}</p> : null}
+      <ErrorLine error={error} />
       {data?.length === 0 ? <p className="muted">{strings.reports.none}</p> : null}
       {latest ? <ReportCard r={latest} /> : null}
       {older.length > 0 ? (

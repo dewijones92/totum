@@ -2,6 +2,7 @@ import { Category, formatMoney, money } from '@aerarium/shared';
 import { useState } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
 const LIMIT = 300;
@@ -70,7 +71,7 @@ export function TransactionsPage() {
           </select>
         </label>
       </div>
-      {error ? <p className="error">{strings.common.error(error)}</p> : null}
+      <ErrorLine error={error ?? accounts.error} />
       {loading && !data ? <p className="muted">{strings.transactions.loading}</p> : null}
       {data?.length === 0 ? <p className="muted">{strings.transactions.none}</p> : null}
       <ul className="tx-list">

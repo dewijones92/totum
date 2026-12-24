@@ -11,6 +11,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
 import { formatBalance } from '../ui/format.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 
 const today = () => londonDay(new Date());
@@ -44,7 +45,7 @@ function AddManual({ onAdded }: { onAdded: () => void }) {
       setAmount('');
       onAdded();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -142,7 +143,7 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
       console.info('dewidebug account action done', { what, id: account.id });
       onChange();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -289,7 +290,7 @@ export function AccountsPage({ onChange }: { onChange: () => void }) {
     <section>
       <h1>{strings.accounts.title}</h1>
       <AddManual onAdded={changed} />
-      {error ? <p className="error">{strings.common.error(error)}</p> : null}
+      <ErrorLine error={error} />
       <ul className="account-list">
         {[...(data ?? [])]
           .sort((a, b) => Number(a.ownerConfirmed) - Number(b.ownerConfirmed))

@@ -30,6 +30,8 @@ export const strings = {
       n === 1 ? '🔴 1 source needs you:' : `🔴 ${String(n)} sources need you:`,
     barWarn: (n: number) =>
       n === 1 ? '🟠 1 thing to look at:' : `🟠 ${String(n)} things to look at:`,
+    unreachable: '🔴 Aerarium can’t be reached, so what you see may be old',
+    unreachableHint: '💡 If it stays, reload the page: you may need to sign in again.',
     open: '🩺 Open health',
     sources: '🔌 Connected sources',
     manual: '✍️ Balances you type in',
