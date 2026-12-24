@@ -1,5 +1,6 @@
 package com.dewijones92.totum.common
 
+import com.dewijones92.totum.common.testing.LongRuns
 import com.dewijones92.totum.common.testing.QuotedAndShort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -228,6 +229,15 @@ class ReportRedactorTest {
     @Test
     fun `a very long quoted secret is removed whole`() {
         QuotedAndShort.LONG.forEach { (given, expected) -> assertEquals(expected, redactor.redact(given)) }
+    }
+
+    @Test
+    fun `every rule that takes a run of any length takes a very long one`() {
+        listOf(false, true).forEach { keepIdentifiers ->
+            val left = LongRuns.leftBy(ReportRedactor(keepIdentifiers = keepIdentifiers)::redact, keepIdentifiers)
+
+            assertEquals(emptyList<String>(), left)
+        }
     }
 
     @Test

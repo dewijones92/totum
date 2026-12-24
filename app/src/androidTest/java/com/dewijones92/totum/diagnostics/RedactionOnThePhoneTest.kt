@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.common.ReportRedactor
 import com.dewijones92.totum.common.testing.AwkwardText
 import com.dewijones92.totum.common.testing.EveryRuleRedactor
+import com.dewijones92.totum.common.testing.LongRuns
 import com.dewijones92.totum.common.testing.QuotedAndShort
 import com.dewijones92.totum.data.diagnostics.ReportCleaner
 import org.junit.Assert.assertEquals
@@ -46,6 +47,15 @@ class RedactionOnThePhoneTest {
 
         val expected = """{"kind":"crash","trail":"token=\"<redacted>\"","title":"ok"}"""
         assertTrue(cleaned.take(SHOWN_CHARS), cleaned == expected)
+    }
+
+    @Test
+    fun everyRuleThatTakesARunOfAnyLengthTakesAVeryLongOne() {
+        listOf(false, true).forEach { keepIdentifiers ->
+            val left = LongRuns.leftBy(ReportRedactor(keepIdentifiers = keepIdentifiers)::redact, keepIdentifiers)
+
+            assertEquals(emptyList<String>(), left)
+        }
     }
 
     @Test
