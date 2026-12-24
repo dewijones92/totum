@@ -202,6 +202,20 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `playlists come back in the order they were in, newest first, above the ones already here`() = runTest {
+        val from = Fixture()
+        listOf("Oldest", "Middle", "Newest").forEach { from.playlists.create(it) }
+        val shown = from.playlists.observePlaylists().first().map { it.name }
+
+        val onto = Fixture()
+        onto.playlists.create("Here already")
+        onto.service().restore(from.service().create())
+
+        assertEquals(listOf("Newest", "Middle", "Oldest"), shown)
+        assertEquals(shown + "Here already", onto.playlists.observePlaylists().first().map { it.name })
+    }
+
+    @Test
     fun `restoring merges stars into this device's own starred list`() = runTest {
         val from = Fixture()
         from.playlists.ensure(STARRED_PLAYLIST, STARRED_PLAYLIST_NAME)

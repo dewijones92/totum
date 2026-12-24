@@ -10,7 +10,7 @@ import com.dewijones92.totum.operations.tracking
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
-private const val SEND_STATE_KEY = "send-state"
+internal const val SEND_STATE_KEY = "send-state"
 private const val BYTES_PER_KB = 1024
 
 private fun Int.inKb(): Int = (this / BYTES_PER_KB).coerceAtLeast(1)

@@ -78,6 +78,10 @@ So:
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
 - **An answer it cannot read is not a broken emulator.** Both facts come from the text of `dumpsys`, whose form may
   change. Then it warns, "Emulator not checked", keeps the text in the reports, and the tests run.
+- **`exsurge.yml` runs the same check** in place of its own copy of the set-up lines. It turns heads-up notifications on
+  again after it, because notifications are what its tests are about.
+- **It says how long each part took** on its line "ready after". In its first run without a repair (51648650080) it took
+  14.3 and 15.3 s, more than the few seconds hoped for, and nothing said on what.
 - **Every repair is counted**: a warning called "Emulator repaired" on the run, and a line in the job summary. The log of
   the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away. A repair or a stop
   also keeps what Android says of its networks, Wi-Fi, routes and windows, before and after. The reports are public: the
@@ -155,8 +159,7 @@ Not seen yet:
 
 - The count after a shard was run again, since the attempt is in the name. Its tests cover it.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
-- `exsurge.yml` has its own copy of the set-up lines and does not have this check. To do: let it run `emulator-ready.py`
-  too, once that has proved itself here.
+- `exsurge.yml` with this check. It runs on main when its area changes, and by hand.
 - An emulator whose Wi-Fi broke by itself being cured by joining it anew. The "Emulator repaired" warnings will tell, and
   the kept state should say whether it is the same fault. If it is not enough, a new machine for a shard in which no test
   has started is the next thing to consider.

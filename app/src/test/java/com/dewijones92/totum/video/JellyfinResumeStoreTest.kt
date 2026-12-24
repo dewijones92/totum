@@ -33,6 +33,8 @@ class JellyfinResumeStoreTest {
         var held: JellyfinProgress? = null
         var answer: HomeAnswer<JellyfinProgressList>? = null
         var hang: CompletableDeferred<Unit>? = null
+        var reportHang: CompletableDeferred<Unit>? = null
+        var refusal: HomeAnswer.No? = null
         val reports = mutableListOf<JellyfinProgress>()
 
         override suspend fun browse(parent: String?, start: Int): HomeAnswer<JellyfinListing> = HomeAnswer.No("x")
@@ -46,6 +48,8 @@ class JellyfinResumeStoreTest {
 
         override suspend fun report(progress: JellyfinProgress): HomeAnswer<JellyfinProgress> {
             reports += progress
+            reportHang?.await()
+            refusal?.let { return it }
             held = progress
             return HomeAnswer.Ok(progress)
         }
@@ -59,12 +63,17 @@ class JellyfinResumeStoreTest {
     private val pi = FakeJellyfin()
     private var offline = false
     private var now = 100_000L
+    private var disk = "{}"
 
     private fun TestScope.store() = JellyfinResumeStore(
         inner = local,
         api = { pi },
         offline = { offline },
         scope = this,
+        unsent = UnsentPositions(
+            load = { UnsentPositions.decode(disk) },
+            keep = { disk = UnsentPositions.encode(it) },
+        ),
         clock = { now },
         readTimeoutMs = 1_500,
         pushEveryMs = 30_000,
@@ -163,5 +172,98 @@ class JellyfinResumeStoreTest {
         store().setPlayed(film, true)
         runCurrent()
         assertEquals(listOf(true), pi.reports.map { it.played })
+    }
+
+    @Test
+    fun `a position from offline is sent when there is a connection, with the time it was made`() = runTest {
+        val store = store()
+        offline = true
+        store.save(film, 10_000, 7_200_000, Chosen.NO)
+        now = 130_000L
+        store.save(film, 40_000, 7_200_000, Chosen.NO)
+        advanceTimeBy(60_000)
+        assertTrue(pi.reports.isEmpty())
+
+        offline = false
+        now = 9_000_000L
+        store.sendUnsent("test")
+        assertEquals(listOf(JellyfinProgress(jid, 40_000, 7_200_000, false, atMs = 130_000)), pi.reports)
+        store.sendUnsent("test")
+        assertEquals("sent once, not again", 1, pi.reports.size)
+    }
+
+    @Test
+    fun `an unsent position outlives the app being closed`() = runTest {
+        offline = true
+        store().save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        offline = false
+        store().sendUnsent("the app started")
+        assertEquals(listOf(40_000L), pi.reports.map { it.positionMs })
+        assertEquals(100_000L, pi.reports.single().atMs)
+    }
+
+    @Test
+    fun `a position the Pi did not take is kept, and goes once it takes another`() = runTest {
+        val store = store()
+        val other = "cccccccccccccccccccccccccccccccc"
+        pi.refusal = HomeAnswer.No("❌ no answer", unreachable = true)
+        store.save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        pi.refusal = null
+        pi.reports.clear()
+        store.save(MediaItemId("jellyfin:$other"), 5_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals(listOf(other to 5_000L, jid to 40_000L), pi.reports.map { it.id to it.positionMs })
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
+
+    @Test
+    fun `one refused position does not stop the others, and all are tried again ten minutes later`() = runTest {
+        disk = UnsentPositions.encode(
+            listOf(JellyfinProgress("a", 1_000, atMs = 1), JellyfinProgress("b", 2_000, atMs = 2)),
+        )
+        pi.refusal = HomeAnswer.No("❌ Jellyfin did not take the position", 502)
+        val store = store()
+        store.sendUnsent("test")
+        assertEquals(listOf("a", "b"), pi.reports.map { it.id })
+        assertEquals(2, UnsentPositions.decode(disk).size)
+
+        pi.refusal = null
+        pi.reports.clear()
+        store.save(film, 5_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals("a refusal is not asked about again with every push", listOf(jid), pi.reports.map { it.id })
+
+        pi.reports.clear()
+        now += JellyfinResumeStore.RETRY_REFUSED_MS
+        store.save(film, 6_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals(listOf(jid, "a", "b"), pi.reports.map { it.id })
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
+    }
+
+    @Test
+    fun `a newer position made while an older one is being sent is not lost`() = runTest {
+        val store = store()
+        pi.reportHang = CompletableDeferred()
+        store.save(film, 40_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        now = 200_000L
+        store.save(film, 90_000, 7_200_000, Chosen.NO)
+        pi.reportHang?.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(90_000L), UnsentPositions.decode(disk).map { it.positionMs })
+        advanceTimeBy(30_001)
+        assertEquals(listOf(40_000L, 90_000L), pi.reports.map { it.positionMs })
+    }
+
+    @Test
+    fun `a position that has waited over thirty days is given up on`() = runTest {
+        disk = UnsentPositions.encode(listOf(JellyfinProgress(jid, 40_000, atMs = 1_000)))
+        now = 1_001L + JellyfinResumeStore.KEEP_UNSENT_MS
+        store().sendUnsent("test")
+        assertTrue(pi.reports.isEmpty())
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
     }
 }

@@ -120,3 +120,9 @@ an episode played yesterday back to last week. The rule is now **newest wins** (
   back.
 
 Part of [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md).
+
+## Amendment 2026-12-24: a failed restore writes nothing
+
+A place is set up only after its restore succeeds or it is known to be empty, and a backup this phone never restored or wrote is kept
+before the first write there. See
+[ADR 277](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md).

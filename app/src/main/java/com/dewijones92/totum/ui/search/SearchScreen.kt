@@ -50,11 +50,13 @@ import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.EmptyState
 import com.dewijones92.totum.ui.common.FactEmoji
 import com.dewijones92.totum.ui.common.FollowMark
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.ListThenDetail
 import com.dewijones92.totum.ui.common.LoadMoreOnScrollToEnd
 import com.dewijones92.totum.ui.common.LocalOpenSource
@@ -66,6 +68,7 @@ import com.dewijones92.totum.ui.common.RecentChips
 import com.dewijones92.totum.ui.common.ScreenHeader
 import com.dewijones92.totum.ui.common.SearchPill
 import com.dewijones92.totum.ui.common.SelectableMediaList
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.VideoChannelSaver
 import com.dewijones92.totum.ui.common.mediaFacts
 import com.dewijones92.totum.ui.common.rememberClearRecent
@@ -481,7 +484,14 @@ internal fun PodcastHitRow(
             modifier = Modifier.size(HIT_THUMBNAIL_SIZE),
         )
         Spacer(Modifier.width(12.dp))
-        HitTitles(hit.title, hit.subtitle, Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            HitTitles(hit.title, hit.subtitle)
+            HoldingLines(
+                Pin.of(hit.toSource()),
+                ShownOn.COLLECTION,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         val mark = LocalRowFollowing.current?.markForSource(hit.toSource(), subscribed)
         if (mark != null) {
             FollowMark(mark)

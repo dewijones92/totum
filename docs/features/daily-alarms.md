@@ -38,6 +38,9 @@ settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
 ## Where it lives
 
 - `lib/dailyalarms/` — `DailyAlarm`, `DailyAlarmMachine` (per-day states), `spokenLine`, `AlarmCodec`.
+- `reminders/kit/AlarmVoice.kt` — the clips and the spoken line; `AlarmSpeech` holds the one line that is wanted while the
+  phone's speech engine starts, so an alarm dismissed in that moment stays silent (2026-12-24), and the engine is let go when
+  the ringer ends.
 - `app/…/dailyalarms/` — `DailyAlarmController`, `AndroidDailyAlarmPorts`, `RingService`, `QuestionActivity`,
   `RingActivity`, `DailyAlarmNotifications`, `DailyAlarmReceiver`, `DailyAlarmTileService`,
   `DailyAlarmsScreen` / `DailyAlarmsActivity`, `AlarmCard`, `AlarmEditor`, `OneOffSection`, `NewAlarmSheet`,
@@ -137,3 +140,12 @@ stairs ×5 to start; the last one used is chosen; long-press to rename or delete
 minutes ahead. ✅ Set makes a one-off alarm at that time (tomorrow if it has gone) that rings full screen.
 [ADR 99](../adr/0099-a-quick-alarm-from-the-alarm-notification.md).
 
+## The ring screen fits any screen (2026-12-24)
+
+Sideways, the clock took the whole height, so Dismiss and Snooze had none and the page could not scroll. `RingPage` now puts the
+clock beside the buttons when the screen is wider than it is tall, caps it at 60% of the height (40% upright), and scrolls if
+the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTest`.
+
+**The editor (2026-12-24).** Tapping the kind an alarm already is used to put its snooze or reminder minutes back to the
+usual ones; it now does nothing. The seven day circles on a card say their whole name and whether they are on to
+TalkBack. Tests: `AlarmPageEditTest` (2 new).

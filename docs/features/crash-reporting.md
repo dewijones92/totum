@@ -833,3 +833,6 @@ said why. Android keeps its own record of every end (`ApplicationExitInfo`), and
 Not covered by a JVM test: `readProcessExits`, `CrashReporter.reportExits` and the handler's crash note themselves (they need
 `ApplicationExitInfo`, a `Context` or a real crash); every decision they hand to is (`ProcessExitsTest`, `ExitTracesTest`). Not
 yet seen on a phone.
+
+**Send my state (2026-12-24)** in Settings reads whether a send is running from the progress strip. It used to remember
+that for itself, and stayed greyed out if the page was left while a send was going on. Test: `SettingsWorkOutlivesThePageTest`.

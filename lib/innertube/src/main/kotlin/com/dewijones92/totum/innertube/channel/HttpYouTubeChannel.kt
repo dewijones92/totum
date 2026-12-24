@@ -107,7 +107,10 @@ public class HttpYouTubeChannel(
                 durationSeconds = found.durationSeconds,
                 thumbnailUrl = found.thumbnailUrl,
                 watchUrl = found.watchUrl,
-                kind = FeedVideo.Kind.VIDEO,
+                kind = found.kind,
+                viewsText = found.viewsText,
+                membersOnly = found.membersOnly,
+                channelId = found.channelId,
             )
         }
         if (videos.isEmpty()) return Page.last(videos)

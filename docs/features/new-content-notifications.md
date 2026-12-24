@@ -45,3 +45,9 @@ id), so the next check no longer replaces another show's unread notice. A second
 showing covers both lots, newest first, and the summary counts everything showing. Log:
 `[content] notice for <source>: N found, M still unread from before, so it says K`. Tests: `NewContentNoticeTest`,
 `ANewEpisodeNoticeKeepsTheOnesBeforeItTest`.
+
+**Check now goes on when Settings is left (2026-12-24).** The check belonged to the page, so leaving it stopped the check
+and counted a failure. It now belongs to the app, shows in the progress strip with Cancel, and cannot be started twice.
+A stopped check (`NewContentCheck`) is no longer counted in `content.checkFailures` and marks nothing seen. The morning
+job's Run now button also carries on. A check that ends after the page is left says its result in a toast, and one that failed or
+could not notify is recorded as failed, no longer as done. Tests: `NewContentCheckTest` (2 new), `SettingsWorkOutlivesThePageTest`.

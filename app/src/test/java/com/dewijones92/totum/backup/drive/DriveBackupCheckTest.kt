@@ -144,7 +144,7 @@ class DriveBackupCheckTest {
     }
 
     @Test
-    fun `a folder that cannot even be listed is the same as one with no copies`() = runTest {
+    fun `a folder that cannot be listed says so, and is not called empty`() = runTest {
         val unlistable = object : BackupFolder by folder {
             override suspend fun list(): List<BackupCopy> = error("offline")
         }
@@ -152,7 +152,7 @@ class DriveBackupCheckTest {
         val check = driveOver(unlistable).checkLatest("test")
 
         check as BackupCheck.Unreadable
-        assertEquals("no backup copy was found", check.why)
+        assertTrue(check.why, "could not be listed" in check.why && "offline" in check.why)
     }
 
     @Test

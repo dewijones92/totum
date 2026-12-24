@@ -14,9 +14,10 @@ warning, not a broken emulator, and the tests run.
     emulator-ready.py        CI only, first line of android-emulator-runner's `script:`
 
 EMULATOR_OPTIONS holds the options the emulator was started with, for starting it again. Every repair is a warning on the
-run and a line in the job summary, so they can be counted. The log of the start is kept in build/ci-logs/, and with a
-repair or a stop also what Android says of its networks and windows. Anyone can read those: they are of an emulator that
-was made for this job and has none of our apps, accounts or secrets on it yet.
+run and a line in the job summary, so they can be counted. One line says how long each part took. The log of the
+start is kept in build/ci-logs/, and with a repair or a stop also what Android says of its networks and windows. Anyone
+can read those: they are of an emulator that was made for this job and has none of our apps, accounts or secrets on it
+yet.
 """
 import os
 import pathlib
@@ -170,6 +171,14 @@ class Emulator:
         self.machine = machine
         self.repairs: list[str] = []
         self.unread: list[str] = []
+        self.took: list[str] = []
+
+    def timed(self, part: str, work):
+        """What `work` returns. How long it took is kept for the line that says so."""
+        began = self.machine.now()
+        result = work()
+        self.took.append(f"{part} {self.machine.now() - began:.1f} s")
+        return result
 
     def shell(self, command: str) -> str:
         return self.machine.adb("shell", *command.split())
@@ -260,8 +269,8 @@ class Emulator:
 
     def make_ready(self) -> list[str]:
         """What is still wrong with the emulator after one repair for each thing, or nothing."""
-        self.set_up()
-        if wrong := self.broken(self.internet, INTERNET_S):
+        self.timed("setting up", self.set_up)
+        if wrong := self.timed("internet over Wi-Fi", lambda: self.broken(self.internet, INTERNET_S)):
             # A restart cannot help Wi-Fi that was joined and had no internet: Android still remembers that afterwards.
             repair, doing = (
                 (self.start_again, "starting the emulator again") if wrong.no_network
@@ -270,16 +279,16 @@ class Emulator:
             print(f"dewidebug emulator-ready: after {INTERNET_S} s, {wrong.what}; {doing}")
             self.keep_log("logcat-start-before-repair.txt")
             self.keep_state("-before-repair")
-            if failure := repair():
+            if failure := self.timed(doing, repair):
                 return [wrong.what, failure]
-            if still := self.broken(self.internet, INTERNET_S):
+            if still := self.timed("internet after that", lambda: self.broken(self.internet, INTERNET_S)):
                 return [f"{still.what}, also after {doing}"]
             self.repairs.append(f"{wrong.what}, cured by {doing}")
-        if wrong := self.broken(self.focus, HOME_S):
+        if wrong := self.timed("home screen", lambda: self.broken(self.focus, HOME_S)):
             print(f"dewidebug emulator-ready: after {HOME_S} s, {wrong.what}; pressing Home")
             self.keep_state("-before-home")
             self.shell("input keyevent 3")
-            if self.broken(self.focus, HOME_S):
+            if self.timed("home screen after Home", lambda: self.broken(self.focus, HOME_S)):
                 return [f"{wrong.what}, also after pressing Home"]
             self.repairs.append(f"{wrong.what}, cured by pressing Home")
         return []
@@ -295,7 +304,9 @@ def main(machine: Machine) -> int:
     started = machine.now()
     emulator = Emulator(machine)
     problems = emulator.make_ready()
-    emulator.keep_log("logcat-start.txt")
+    emulator.timed("keeping the log", lambda: emulator.keep_log("logcat-start.txt"))
+    print(f"dewidebug emulator-ready: {'not ready' if problems else 'ready'} after {machine.now() - started:.1f} s "
+          f"({', '.join(emulator.took)}), {len(emulator.repairs)} repair(s), {len(emulator.unread)} check(s) not read")
     for repair in emulator.repairs:
         print(f"::warning title={REPAIRED}::{repair}")
         summarise(f"🔧 **{REPAIRED}** before the tests: {repair}.")
@@ -313,8 +324,6 @@ def main(machine: Machine) -> int:
         return 1
     # So the log Gradle and the live phase keep holds the tests, and not the start, which has its own file now.
     machine.adb("logcat", "-c")
-    print(f"dewidebug emulator-ready: ready after {machine.now() - started:.1f} s, {len(emulator.repairs)} repair(s), "
-          f"{len(emulator.unread)} check(s) not read")
     return 0
 
 

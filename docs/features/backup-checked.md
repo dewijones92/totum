@@ -19,7 +19,7 @@ Dewi, 2026-11-06. Weekly (`backup-check`, a [periodic job](periodic-jobs.md)) `D
 location's copies, reads the newest (`copies()` order: latest and dailies by modified time) and decodes it with
 `BackupCodec.decode`. It **never restores** (`service.restore` is not called).
 
-Outcomes (`BackupCheck`): `Readable(copy, where, bytes)`, `Unreadable(why, where)` (no copy found, could not be opened,
+Outcomes (`BackupCheck`): `Readable(copy, where, bytes)`, `Unreadable(why, where)` (the place could not be listed, no copy found, could not be opened,
 read back empty, not a backup, or from a newer Totum), `NotSetUp` (the job is skipped and records nothing).
 
 ## What the person sees

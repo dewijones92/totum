@@ -84,11 +84,12 @@ class ChannelTabsReloadTest {
         watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id"),
     )
 
-    private class Script {
+    private inner class Script {
         var videos: suspend () -> ChannelVideos = { ChannelVideos.Failure("unscripted") }
         var shorts: suspend () -> ChannelVideos = { ChannelVideos.Failure("unscripted") }
         var streams: suspend (PageToken?) -> ChannelVideos = { ChannelVideos.Success(Page.empty()) }
         val order = mutableListOf<String>()
+        var search: suspend (String, PageToken?) -> ChannelVideos = { query, _ -> ok("found-$query") }
         var playlists: suspend () -> ChannelPlaylists = { ChannelPlaylists.Failure("unscripted") }
         var videoCalls = 0
         var shortsCalls = 0
@@ -125,7 +126,7 @@ class ChannelTabsReloadTest {
 
             override suspend fun search(channelId: String, query: String, after: PageToken?): ChannelVideos {
                 script.idsAsked += channelId
-                return ok("found-$query")
+                return script.search(query, after)
             }
 
             override suspend fun playlists(channelId: String, after: PageToken?): ChannelPlaylists {
@@ -186,7 +187,7 @@ class ChannelTabsReloadTest {
         ChannelViewModel.Tab.SHORTS -> uiState.value.shorts.items.map { it.title }
         ChannelViewModel.Tab.LIVE -> uiState.value.live.items.map { it.title }
         ChannelViewModel.Tab.PLAYLISTS -> uiState.value.playlists.items.map { it.title }
-        ChannelViewModel.Tab.SEARCH -> emptyList()
+        ChannelViewModel.Tab.SEARCH -> uiState.value.searchResults.items.map { it.title }
     }
 
     private fun ok(vararg ids: String) = ChannelVideos.Success(Page.last(ids.map(::video)))
@@ -482,6 +483,37 @@ class ChannelTabsReloadTest {
 
         assertEquals(listOf("video l1", "video l2"), model.titles(ChannelViewModel.Tab.LIVE))
         assertEquals(2, script.streamsCalls)
+    }
+
+    @Test
+    fun `a late page of the old search never lands in the new results`() = runTest(dispatcher) {
+        val latePage = CompletableDeferred<Unit>()
+        script.videos = { ok("a") }
+        script.search = { query, after ->
+            if (after == null) {
+                ChannelVideos.Success(Page(listOf(video("$query-1")), PageToken("$query-more")))
+            } else {
+                latePage.await()
+                ChannelVideos.Success(Page.last(listOf(video("${after.value}-2"))))
+            }
+        }
+        val model = viewModel()
+        testScheduler.advanceUntilIdle()
+        model.selectTab(ChannelViewModel.Tab.SEARCH)
+        model.search("old")
+        testScheduler.advanceUntilIdle()
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+
+        model.search("new")
+        testScheduler.advanceUntilIdle()
+        latePage.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("video new-1"), model.titles(ChannelViewModel.Tab.SEARCH))
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("video new-1", "video new-more-2"), model.titles(ChannelViewModel.Tab.SEARCH))
     }
 
     @Test

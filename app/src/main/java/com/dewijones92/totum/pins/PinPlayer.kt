@@ -32,6 +32,7 @@ import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.shuffle.ShuffleAll
 import com.dewijones92.totum.shuffle.ShuffleOutcome
 import com.dewijones92.totum.shuffle.ShuffleTarget
+import com.dewijones92.totum.stars.accountPlaylistSource
 import com.dewijones92.totum.ui.common.toMediaItem
 
 sealed interface PinPlayed {
@@ -229,7 +230,7 @@ internal suspend fun playlistRun(playlists: YouTubePlaylists, pin: Pin.Playlist)
         is PlaylistVideosResult.Success -> PinRun.Tracks(
             listed.page.items
                 .map { video ->
-                    video.toMediaItem(SourceId("ytplaylist:${pin.browseId}"))
+                    video.toMediaItem(accountPlaylistSource(pin.browseId))
                         .let { if (pin.music) it.copy(contentKind = MediaContentKind.MUSIC) else it }
                 }
                 .mapNotNull { it.toPlayableOrNull() },

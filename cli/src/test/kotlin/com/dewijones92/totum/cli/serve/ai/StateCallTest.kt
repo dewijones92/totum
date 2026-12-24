@@ -129,6 +129,17 @@ class StateCallTest {
     }
 
     @Test
+    fun `a key on a line of its own is withheld too`() = runBlocking {
+        val leaky = stream("""{"reply":"Here is the key:\nsk-abcdefghijklmnopqrstuvwx","cards":[]}""")
+        try {
+            PromptBrain(completer(Capture(), leaky)).answerFromApp("q", emptyList(), state)
+            fail("the answer should have been withheld")
+        } catch (e: BrainFailure) {
+            assertTrue(e.message!!.contains("withheld"))
+        }
+    }
+
+    @Test
     fun `file names that could leave the directory are refused before anything runs`() {
         assertNotNull(Scratch.problem(mapOf("../x" to "1")))
         assertNotNull(Scratch.problem(mapOf("a/b" to "1")))
