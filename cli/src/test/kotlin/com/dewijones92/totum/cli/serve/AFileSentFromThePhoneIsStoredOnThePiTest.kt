@@ -41,16 +41,15 @@ class AFileSentFromThePhoneIsStoredOnThePiTest {
     private val scope = OwnedScope()
     private val polite = Politeness(PoliteGate(maxInFlight = 4, perSecond = 1_000.0, burst = 1_000), BotBackOff())
     private val noInternet = Interceptor { throw IOException("this test fetches nothing: ${it.request().url}") }
+    private val noBrain = object : Brain {
+        override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
+        override suspend fun vet(request: VetRequest) = VetAnswer(emptyList())
+    }
     private val downloads by lazy { tmp.newFolder("downloads") }
     private val home by lazy { piWith(freeFloorBytes = 0) }
     private val server = lazy { AskServer(noBrain, scope, HomeRoutes(home)).start(0) }
     private val base by lazy { "http://localhost:${server.value.address.port}" }
     private val phone by lazy { HomeJobsClient(OkHttpClient(), base, { "a-device-token" }) }
-
-    private val noBrain = object : Brain {
-        override suspend fun suggest(request: AskRequest) = AskAnswer(emptyList())
-        override suspend fun vet(request: VetRequest) = VetAnswer(emptyList())
-    }
 
     private val episode = BackupItem(
         "https://feed.example/ep/1/?a=b c",

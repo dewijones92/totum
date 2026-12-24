@@ -1891,7 +1891,7 @@ Gradle, no emulator): CI runs them.
 
 | What | Kind | Test |
 |---|---|---|
-| A phone's download moved or copied to the Pi: the phone's copy goes only when the Pi has one as full; a refusal, too big, stopped, asked twice | JVM unit | `:app` `MovingAPhoneDownloadToThePiTest` |
+| A phone's download moved or copied to the Pi: the phone's copy goes only when the Pi has one as full; a refusal, too big, stopped, asked twice, the app closed half way | JVM unit | `:app` `MovingAPhoneDownloadToThePiTest` |
 | The Pi storing a file sent to it, and every way it says no; a broken connection leaves nothing | JVM unit (real HTTP on loopback) | `:cli` `AFileSentFromThePhoneIsStoredOnThePiTest` |
 | The upload's framing; the Pi taking a sent file in as a finished download | JVM unit | `:core:data` `HomeUploadFrameTest`, `AdoptingAFileSentInTest` |
 | Which item a TV that names nothing is playing; one end heard twice; a cast with its silences cut | JVM unit | `:core:playback` `NamedByTotumTest`, `EndsCountedTest`, `TimeMappedCastPlayerTest` |
@@ -1904,9 +1904,12 @@ Gradle, no emulator): CI runs them.
 | What the backup row says of its last check | instrumented | `:app` `TheBackupRowSaysHowTheLastCheckWentTest` |
 | Ask: a new or another chat while the last is still searched; three earlier chats until all are asked for | JVM unit + instrumented | `:app` `AskViewModelTest`, `AskInputStaysVisibleTest` |
 | The search tabs: which exist, their counts, which opens first | JVM unit | `:app` `SearchTabsTest` |
+| The volume of the TV being cast to, and when there is none to show | JVM unit | `:core:playback` `ReceiverVolumeTest` |
+| A settings search pick scrolls to its row far down the page and marks it for a moment | instrumented | `:app` `ASettingsSearchPickLandsOnItsRowTest` |
+| A group page keeps its last list under the "Refreshing" line | instrumented | `:app` `AGroupPageKeepsItsLastListWhileRefreshingTest` |
 
-Three faults came out of it, each fixed in its own commit: a move to the Pi could delete the phone's video when the Pi had only its
-sound; a broken upload left half a file on the Pi; a cast item with its silences cut was not moved on at its end the second
+Four faults came out of it, each fixed in its own commit: a move to the Pi could delete the phone's video when the Pi had only its
+sound; such a move, interrupted by closing the app, would have waited for ever; a broken upload left half a file on the Pi; a cast item with its silences cut was not moved on at its end the second
 time. They were found by reading, so none of these tests was seen red.
 
 Not covered, on purpose: the thin Android pieces named in each todo file. Still owed: installing a re-signed APK (it must be

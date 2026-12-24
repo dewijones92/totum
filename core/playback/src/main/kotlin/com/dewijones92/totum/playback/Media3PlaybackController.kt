@@ -1686,9 +1686,7 @@ public class Media3PlaybackController(
         if (_nearbyDeviceName.value != null) {
             return nearbyVolumePercent?.let { CastVolume.of(it, MAX_NEARBY_VOLUME, muted = false) }
         }
-        if (deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) return null
-        if (!isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)) return null
-        return CastVolume.of(deviceVolume, deviceInfo.maxVolume, isDeviceMuted)
+        return receiverVolume()
     }
 
     private var blankTitleLoggedFor: String? = null
