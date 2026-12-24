@@ -280,6 +280,8 @@ public fun TargetEntry.toQueueEntry(): QueueEntry? =
 
 public fun QueueSnapshot.toTargetEntries(): List<TargetEntry> = entries.map { it.toTargetEntry() }
 
+public fun TargetState.toSnapshot(): QueueSnapshot = entries.toSnapshot(at, nextStack, anchor)
+
 public fun List<TargetEntry>.toSnapshot(
     at: Int,
     nextStack: TargetNextStack? = null,

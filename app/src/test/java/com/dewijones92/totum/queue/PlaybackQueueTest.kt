@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -612,19 +613,19 @@ class PlaybackQueueTest {
         assertEquals(listOf("b", "c"), q.state.value.upNext.map { it.item.item.id.value })
         assertTrue(q.state.value.upNext.all { it.group == group })
 
-        q.removeGroup("pl-1")
+        q.edit(QueueEdit.RemoveGroup("pl-1"))
         assertTrue(q.state.value.upNext.isEmpty())
     }
 
     @Test
-    fun `removeGroup leaves ungrouped entries and other groups alone`() = runTest(dispatcher) {
+    fun `removing a group leaves ungrouped entries and other groups alone`() = runTest(dispatcher) {
         val q = queue()
         advanceUntilIdle()
         q.enqueue(podcast("loose"))
         q.enqueue(podcast("a"), QueueGroup("g1", "One"))
         q.enqueue(podcast("b"), QueueGroup("g2", "Two"))
 
-        q.removeGroup("g1")
+        q.edit(QueueEdit.RemoveGroup("g1"))
 
         assertEquals(listOf("loose", "b"), q.state.value.upNext.map { it.item.item.id.value })
     }

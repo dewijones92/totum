@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -64,20 +65,21 @@ class SortingTheQueueCanBeUndoneTest {
 
     private fun PlaybackQueue.ids() = state.value.entries.map { it.item.item.id.value }
 
-    private val byTitle:
-        (List<com.dewijones92.totum.data.queue.QueueEntry>) -> List<com.dewijones92.totum.data.queue.QueueEntry> =
-        { list -> list.sortedBy { it.item.item.title } }
+    private fun PlaybackQueue.sortByTitle(): EditedQueue {
+        val sorted = state.value.sortedAfterCurrent({ list -> list.sortedBy { it.item.item.title } })
+        return edit(QueueEdit.SetOrder(sorted.entries.map { it.item.item.id.value }))
+    }
 
     @Test
     fun `a sort keeps what is playing where it is, and undo puts the order back`() = runTest(dispatcher) {
         val (queue, work) = queueOf(item("now", false), item("c", false), item("a", false), item("b", false))
         advanceUntilIdle()
 
-        val before = queue.sortAfterCurrent("test", byTitle)
+        val sorted = queue.sortByTitle()
         assertEquals(listOf("now", "a", "b", "c"), queue.ids())
         assertEquals("now", queue.state.value.current?.item?.item?.id?.value)
 
-        assertTrue(queue.undoSort(before))
+        assertTrue(sorted.undo())
         assertEquals(listOf("now", "c", "a", "b"), queue.ids())
         work.cancel()
     }
@@ -87,10 +89,10 @@ class SortingTheQueueCanBeUndoneTest {
         val (queue, work) = queueOf(item("now", false), item("c", false), item("a", false))
         advanceUntilIdle()
 
-        val before = queue.sortAfterCurrent("test", byTitle)
+        val sorted = queue.sortByTitle()
         queue.enqueue(item("late", false))
 
-        assertFalse(queue.undoSort(before))
+        assertFalse(sorted.undo())
         assertEquals(listOf("now", "a", "c", "late"), queue.ids())
         work.cancel()
     }
@@ -100,11 +102,11 @@ class SortingTheQueueCanBeUndoneTest {
         val (queue, work) = queueOf(item("now", false), item("c", false), item("a", false), item("b", false))
         advanceUntilIdle()
 
-        val before = queue.sortAfterCurrent("test", byTitle)
-        queue.move(1, 3)
+        val sorted = queue.sortByTitle()
+        queue.edit(QueueEdit.MoveToEdge(listOf("a"), top = false))
         val moved = queue.ids()
 
-        assertFalse(queue.undoSort(before))
+        assertFalse(sorted.undo())
         assertEquals(moved, queue.ids())
         work.cancel()
     }

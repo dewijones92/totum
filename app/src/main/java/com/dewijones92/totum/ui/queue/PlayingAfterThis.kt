@@ -16,39 +16,8 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.titleOf
-import com.dewijones92.totum.queue.PHONE_QUEUE
-import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.queue.placeCurrentAfter
-import com.dewijones92.totum.queue.undoSort
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.SnackbarOffers
-
-@Composable
-internal fun rememberPlayingAfterThisOnPhone(queue: PlaybackQueue, offers: SnackbarOffers?): (MediaItem) -> Unit {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val undoLabel = stringResource(R.string.queue_undo)
-    return remember(queue, offers, context, resources, undoLabel) {
-        {
-                anchor ->
-            val done = queue.placeCurrentAfter(anchor.id, PHONE_QUEUE, "the row's menu")
-            if (done.moved) {
-                val message = resources.getString(R.string.queue_playing_after_done, ItemShields.titleOf(anchor))
-                offers.offerWithUndo(context, message, undoLabel, "the playing item after ${anchor.id.value}") {
-                    if (!queue.undoSort(done.undo)) {
-                        context.toast(resources.getString(R.string.queue_playing_after_undo_refused))
-                    }
-                }
-            } else {
-                Diag.log(
-                    "queue",
-                    "dewidebug put the playing item after ${anchor.id.value}: nothing moved (${done.why})",
-                )
-                context.toast(resources.getString(R.string.queue_playing_after_refused))
-            }
-        }
-    }
-}
 
 @Composable
 internal fun rememberPlayingAfterThisOnTarget(

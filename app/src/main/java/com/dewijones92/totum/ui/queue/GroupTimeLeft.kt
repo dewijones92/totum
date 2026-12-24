@@ -4,15 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.groupTimesLeft
-import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.TimeLeft
 import com.dewijones92.totum.ui.common.LocalPlayStates
@@ -22,29 +19,27 @@ import kotlin.time.Duration
 
 @Composable
 internal fun rememberGroupTimesLeft(
-    container: AppContainer,
+    rule: TimeLeftRule,
     entries: List<QueueEntry>,
     currentIndex: Int,
 ): State<Map<String, TimeLeft>> {
     val states = LocalPlayStates.current
-    val speed by container.chosenSpeed.collectAsStateWithLifecycle()
-    val passOver = container.playbackQueue.passOver
-    val timesLeft = remember(entries, currentIndex, states, speed) {
+    val timesLeft = remember(entries, currentIndex, states, rule) {
         derivedStateOf {
             groupTimesLeft(
                 entries,
                 from = currentIndex.coerceAtLeast(0),
-                chosenSpeed = speed,
-                countsAsLeft = { passOver(it) == null },
+                chosenSpeed = rule.speed,
+                countsAsLeft = rule.counts,
                 stateOf = { states.value[it] ?: PlayState.Unplayed },
             )
         }
     }
-    LaunchedEffect(timesLeft.value, speed, currentIndex) {
+    LaunchedEffect(timesLeft.value, rule.speed, currentIndex) {
         Diag.log(
             "queue",
             "dewidebug time left per group from place ${currentIndex + 1} of ${entries.size} at the chosen " +
-                "${speedLabel(speed)}: " +
+                "${speedLabel(rule.speed)}: " +
                 timesLeft.value.entries.joinToString(" | ") { (id, left) ->
                     "$id=${left.duration} (${left.unknown} of unknown length, speed applied=${left.speed})"
                 }.ifEmpty { "none to show" },

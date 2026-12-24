@@ -2,6 +2,7 @@ package com.dewijones92.totum.targets
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeAnswer
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.SendTo
 import com.dewijones92.totum.data.targets.request
 import com.dewijones92.totum.operations.OperationEnd
@@ -9,7 +10,7 @@ import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.queue.removeAll
+import com.dewijones92.totum.queue.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -52,7 +53,7 @@ class SendToTarget(
                             OperationEnd.Failed(state.problem ?: "❌ It did not start")
                         } else {
                             controller.setPlaying(false)
-                            queue.removeAll(plan.toRemove.map { snapshot.entries[it].item.item.id }.toSet())
+                            queue.edit(QueueEdit.Remove(plan.toRemove.map { snapshot.entries[it].item.item.id.value }))
                             Diag.log("targets", "send to $label: playing there; ${plan.toRemove.size} left the phone")
                             targets.select(targetId)
                             OperationEnd.Done(plan.items.size)

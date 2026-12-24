@@ -5,9 +5,13 @@ import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.rowRemovedFrom
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.toSnapshot
+import com.dewijones92.totum.queue.EditableQueue
+import com.dewijones92.totum.queue.EditedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -15,16 +19,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
-class DeviceEdited internal constructor(
-    val deviceId: String,
-    val before: QueueSnapshot,
-    val after: QueueSnapshot,
-    internal val edit: QueueEdit,
-) {
+private class SentEdit(val overlay: EditOverlay) {
     @Volatile
-    internal var revision: Long? = null
-
-    val changed: Boolean get() = before.entries != after.entries || before.currentIndex != after.currentIndex
+    var revision: Long? = null
 }
 
 class DeviceQueueEdits internal constructor(
@@ -46,13 +43,26 @@ class DeviceQueueEdits internal constructor(
         piVersion = version
     }
 
+    fun on(id: String): EditableQueue = object : EditableQueue {
+        override val name: String = id
+
+        override fun now(): QueueSnapshot =
+            shown().firstOrNull { it.target.id == id }?.toSnapshot() ?: QueueSnapshot()
+
+        override fun can(edit: QueueEdit): Boolean = this@DeviceQueueEdits.can(edit)
+
+        override fun edit(edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit): EditedQueue? =
+            this@DeviceQueueEdits.edit(id, edit, beforePlaying)
+    }
+
     fun can(edit: QueueEdit): Boolean = piVersion >= QueueEdit.VERSION || !edit.needsANewerPi()
 
     val takesEveryEdit: Boolean get() = piVersion >= QueueEdit.VERSION
 
-    fun edit(id: String, edit: QueueEdit): DeviceEdited? {
+    private fun edit(id: String, edit: QueueEdit, beforePlaying: (QueueSnapshot) -> Unit): EditedQueue? {
         val overlay = overlayOf(id, edit) ?: return null
-        val edited = DeviceEdited(id, overlay.before, overlay.after, edit)
+        val sent = SentEdit(overlay)
+        val edited = EditedQueue(edit, overlay.before, overlay.after) { undo(sent) }
         if (overlay.changesNothing) {
             Diag.log("queue", "${edit.summary} on $id: nothing would change, so nothing is sent")
             return edited
@@ -66,25 +76,23 @@ class DeviceQueueEdits internal constructor(
             Diag.warn("queue", "dewidebug ${edit.summary} on $id not sent: the home server is too old for it")
             return null
         }
-        run(overlay, edited) { control }
+        beforePlaying(overlay.after)
+        run(overlay, sent) { control }
         return edited
     }
 
-    fun undo(edited: DeviceEdited) {
-        val back = edited.goesBackBy()
-        if (back is QueueEdit.PutBack) {
-            edit(edited.deviceId, back)
-            return
-        }
-        val overlay = overlayOf(edited.deviceId, back) ?: return
-        run(overlay, edited = null) {
+    private fun undo(sent: SentEdit): Boolean {
+        val back = sent.overlay.goesBackBy()
+        if (back is QueueEdit.PutBack) return edit(sent.overlay.id, back) {} != null
+        val overlay = overlayOf(sent.overlay.id, back) ?: return false
+        run(overlay, sent = null) {
             when {
-                takesEveryEdit && edited.revision != null ->
-                    TargetControl(TargetAction.UNDO, revision = edited.revision)
+                takesEveryEdit && sent.revision != null -> TargetControl(TargetAction.UNDO, revision = sent.revision)
                 takesEveryEdit -> null
                 else -> TargetControl(TargetAction.RESTORE_ORDER, itemIds = overlay.order)
             }
         }
+        return true
     }
 
     internal fun over(states: List<TargetState>): List<TargetState> {
@@ -101,7 +109,7 @@ class DeviceQueueEdits internal constructor(
         return seen?.let { EditOverlay(edit, it) }
     }
 
-    private fun run(overlay: EditOverlay, edited: DeviceEdited?, control: () -> TargetControl?) {
+    private fun run(overlay: EditOverlay, sent: SentEdit?, control: () -> TargetControl?) {
         val waiting = synchronized(pending) {
             pending += overlay
             pending.size
@@ -117,7 +125,7 @@ class DeviceQueueEdits internal constructor(
         )
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                lanes.computeIfAbsent(overlay.id) { Mutex() }.withLock { deliver(overlay, edited, control(), began) }
+                lanes.computeIfAbsent(overlay.id) { Mutex() }.withLock { deliver(overlay, sent, control(), began) }
             } finally {
                 synchronized(pending) { pending -= overlay }
                 changed()
@@ -127,7 +135,7 @@ class DeviceQueueEdits internal constructor(
 
     private suspend fun deliver(
         overlay: EditOverlay,
-        edited: DeviceEdited?,
+        sent: SentEdit?,
         control: TargetControl?,
         began: Long,
     ) {
@@ -140,7 +148,7 @@ class DeviceQueueEdits internal constructor(
             return
         }
         val answer = send(overlay.id, control)
-        if (answer is HomeAnswer.Ok) edited?.revision = answer.value.revision
+        if (answer is HomeAnswer.Ok) sent?.revision = answer.value.revision
         Diag.log(
             "queue",
             "dewidebug ${overlay.edit.summary} on ${overlay.id} sent as ${control.action}: " +
@@ -151,8 +159,10 @@ class DeviceQueueEdits internal constructor(
     }
 
     private fun HomeAnswer<TargetState>.described(overlay: EditOverlay): String = when (this) {
-        is HomeAnswer.Ok -> "revision=${value.revision} at=${value.at} sameOrderAsShown=" +
-            "${value.entries.map { it.item.itemId } == overlay.order}"
+        is HomeAnswer.Ok -> {
+            val asShown = value.entries.map { it.item.itemId } == overlay.order
+            "revision=${value.revision} at=${value.at} sameOrderAsShown=$asShown"
+        }
         is HomeAnswer.No -> "http=$httpCode reason=$reason"
     }
 }
@@ -167,10 +177,8 @@ private fun EditOverlay.forAnOlderPi(): TargetControl? = when {
     else -> TargetControl(TargetAction.RESTORE_ORDER, itemIds = order)
 }
 
-private fun DeviceEdited.goesBackBy(): QueueEdit {
-    val only = (edit as? QueueEdit.Remove)?.ids?.singleOrNull()
-    val at = before.entries.indexOfFirst { it.item.item.id.value == only }
-    val row = before.entries.getOrNull(at)
+private fun EditOverlay.goesBackBy(): QueueEdit {
+    val (at, row) = edit.rowRemovedFrom(before)
         ?: return QueueEdit.SetOrder(before.entries.map { it.item.item.id.value })
     return QueueEdit.PutBack(row.item.toBackup(), at, row.group?.id, row.group?.title, row.addedAt?.toEpochMilli())
 }

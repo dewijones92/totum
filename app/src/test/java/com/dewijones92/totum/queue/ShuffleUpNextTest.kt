@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
@@ -22,7 +23,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
-import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShuffleUpNextTest {
@@ -62,7 +62,7 @@ class ShuffleUpNextTest {
         queue.jumpTo(2)
         advanceUntilIdle()
 
-        queue.shuffleUpNext(Random(SEED))
+        queue.edit(QueueEdit.ShuffleUpNext(SEED))
 
         val after = ids()
         assertEquals(listOf("e1", "e2", "e3"), after.take(3))
@@ -78,7 +78,7 @@ class ShuffleUpNextTest {
         queue.jumpTo(0)
         advanceUntilIdle()
 
-        queue.shuffleUpNext(Random(SEED))
+        queue.edit(QueueEdit.ShuffleUpNext(SEED))
 
         assertEquals(List(6) { "album:x" }, queue.state.value.entries.drop(1).map { it.group?.id })
     }
@@ -89,12 +89,12 @@ class ShuffleUpNextTest {
         queue.jumpTo(0)
         advanceUntilIdle()
 
-        queue.shuffleUpNext(Random(SEED))
+        queue.edit(QueueEdit.ShuffleUpNext(SEED))
 
         assertEquals(listOf("only"), ids())
     }
 
     private companion object {
-        const val SEED = 42
+        const val SEED = 42L
     }
 }

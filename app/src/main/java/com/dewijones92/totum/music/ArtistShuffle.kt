@@ -8,6 +8,7 @@ import com.dewijones92.totum.common.PoliteGate
 import com.dewijones92.totum.common.walkPages
 import com.dewijones92.totum.data.notforme.NotForMe
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ChosenWay
@@ -27,7 +28,7 @@ import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.RecentActions
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.RandomStarts
-import com.dewijones92.totum.queue.shuffleGroup
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.stats.StatsLog
 import com.dewijones92.totum.stats.UseKind
 import kotlinx.coroutines.CompletableDeferred
@@ -296,7 +297,7 @@ class ArtistShuffle(
         val items = wanted(songs, "filling in \"${target.artist}\"").map { it.toPlayable(source) }
         randomStarts?.assign(items.map { it.item }, "all songs of \"${target.artist}\" (filled in)", startAtRandom)
         val added = queue.addToGroup(group, items)
-        queue.shuffleGroup(group.id, random)
+        queue.edit(QueueEdit.ShuffleGroup(group.id, random.nextLong()))
         Diag.log(TAG, "\"${target.artist}\": $added more song(s) shuffled in behind what is playing")
     }
 

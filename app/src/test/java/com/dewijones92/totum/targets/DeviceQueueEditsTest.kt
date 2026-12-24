@@ -16,6 +16,7 @@ import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.toSnapshot
 import com.dewijones92.totum.data.targets.toTargetEntries
+import com.dewijones92.totum.queue.edit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -92,7 +93,7 @@ class DeviceQueueEditsTest {
                 val slow = Pi().apply { gate = CompletableDeferred() }
                 val repository = reading(slow)
 
-                repository.queues.edit(DEVICE, case.edit)
+                repository.queues.on(DEVICE).edit(case.edit)
 
                 assertEquals(case.name, case.order, repository.order)
                 assertEquals(case.name, case.playingOnADevice, repository.device.current?.item?.itemId)
@@ -103,7 +104,7 @@ class DeviceQueueEditsTest {
     fun `a read that was already on its way does not undo what the screen shows`() = runTest {
         pi.gate = CompletableDeferred()
         val repository = reading()
-        repository.queues.edit(DEVICE, groupUp)
+        repository.queues.on(DEVICE).edit(groupUp)
 
         repository.refresh("an old picture")
 
@@ -115,7 +116,7 @@ class DeviceQueueEditsTest {
         pi.gate = CompletableDeferred()
         val repository = reading()
         val edit = QueueEdit.ShuffleUpNext(seed = 7)
-        repository.queues.edit(DEVICE, edit)
+        repository.queues.on(DEVICE).edit(edit)
         val first = repository.order
 
         val shuffledThere = pi.state.entries.toSnapshot(pi.state.at).applying(edit, "the Pi")
@@ -129,7 +130,7 @@ class DeviceQueueEditsTest {
     fun `the place goes on moving while an edit waits`() = runTest {
         pi.gate = CompletableDeferred()
         val repository = reading()
-        repository.queues.edit(DEVICE, groupUp)
+        repository.queues.on(DEVICE).edit(groupUp)
 
         pi.state = pi.state.copy(at = 2, positionMs = 9_000)
         repository.refresh("the next item began")
@@ -142,7 +143,7 @@ class DeviceQueueEditsTest {
     fun `an edit the Pi refuses as out of date is taken back, and the queue is read again`() = runTest {
         val repository = reading()
         pi.gate = CompletableDeferred()
-        repository.queues.edit(DEVICE, groupUp)
+        repository.queues.on(DEVICE).edit(groupUp)
         pi.state = pi.state.copy(entries = pi.state.entries.dropLast(1), revision = 11)
         pi.answer = HomeAnswer.No("⚠️ The queue changed since you looked", 409)
 
@@ -157,7 +158,7 @@ class DeviceQueueEditsTest {
         val repository = reading()
         pi.answer = HomeAnswer.No("❌ The home server didn't answer", unreachable = true)
 
-        repository.queues.edit(DEVICE, groupUp)
+        repository.queues.on(DEVICE).edit(groupUp)
 
         assertEquals(startOrder, repository.order)
         assertNotNull(repository.problem.value)
@@ -169,8 +170,8 @@ class DeviceQueueEditsTest {
         pi.gate = first
         val repository = reading()
 
-        repository.queues.edit(DEVICE, groupUp)
-        repository.queues.edit(DEVICE, QueueEdit.Remove(listOf("c")))
+        repository.queues.on(DEVICE).edit(groupUp)
+        repository.queues.on(DEVICE).edit(QueueEdit.Remove(listOf("c")))
         assertEquals("only the first is on its way", 1, pi.controls.size)
         assertEquals("both are on the screen", groupUpOrder - "c", repository.order)
         first.complete(Unit)
@@ -181,14 +182,14 @@ class DeviceQueueEditsTest {
 
     @Test
     fun `an edit says which item the phone saw playing`() = runTest {
-        reading().queues.edit(DEVICE, QueueEdit.PlayInstead("e"))
+        reading().queues.on(DEVICE).edit(QueueEdit.PlayInstead("e"))
 
         assertEquals("b1", pi.controls.single().playingId)
     }
 
     @Test
     fun `an edit that would change nothing is not sent`() = runTest {
-        val edited = reading().queues.edit(DEVICE, QueueEdit.Move("a", "b1", after = false))
+        val edited = reading().queues.on(DEVICE).edit(QueueEdit.Move("a", "b1", after = false))
 
         assertFalse(edited!!.changed)
         assertTrue(pi.controls.isEmpty())
@@ -197,10 +198,10 @@ class DeviceQueueEditsTest {
     @Test
     fun `a reorder is taken back by an undo that names the revision the edit answered with`() = runTest {
         val repository = reading()
-        val edited = repository.queues.edit(DEVICE, QueueEdit.CurrentAfter("d1"))!!
+        val edited = repository.queues.on(DEVICE).edit(QueueEdit.CurrentAfter("d1"))!!
 
         pi.gate = CompletableDeferred()
-        repository.queues.undo(edited)
+        edited.undo()
 
         assertEquals(TargetAction.UNDO, pi.controls.last().action)
         assertEquals(11L, pi.controls.last().revision)
@@ -210,10 +211,10 @@ class DeviceQueueEditsTest {
     @Test
     fun `one removed row is put back where it was, whatever has changed since`() = runTest {
         val repository = reading()
-        val edited = repository.queues.edit(DEVICE, QueueEdit.Remove(listOf("d1")))!!
-        repository.queues.edit(DEVICE, QueueEdit.Remove(listOf("e")))
+        val edited = repository.queues.on(DEVICE).edit(QueueEdit.Remove(listOf("d1")))!!
+        repository.queues.on(DEVICE).edit(QueueEdit.Remove(listOf("e")))
 
-        repository.queues.undo(edited)
+        edited.undo()
 
         assertEquals("a b1 b2 c d1 d2".split(' '), repository.order)
         assertEquals("group:d", repository.device.entries.first { it.item.itemId == "d1" }.groupId)
@@ -224,20 +225,20 @@ class DeviceQueueEditsTest {
         val older = Pi(version = 0)
         val repository = reading(older)
 
-        val moved = repository.queues.edit(DEVICE, groupUp)!!
+        val moved = repository.queues.on(DEVICE).edit(groupUp)!!
         assertEquals(TargetAction.RESTORE_ORDER, older.controls.last().action)
         assertEquals(groupUpOrder, older.controls.last().itemIds)
 
-        repository.queues.undo(moved)
+        moved.undo()
         assertEquals(TargetAction.RESTORE_ORDER, older.controls.last().action)
         assertEquals(startOrder, older.controls.last().itemIds)
 
-        repository.queues.edit(DEVICE, QueueEdit.RemoveGroup("group:d"))
+        repository.queues.on(DEVICE).edit(QueueEdit.RemoveGroup("group:d"))
         assertEquals(TargetAction.REMOVE, older.controls.last().action)
         assertEquals(listOf("d1", "d2"), older.controls.last().itemIds)
         assertFalse(older.controls.last().stopIfCurrent)
 
-        repository.queues.edit(DEVICE, QueueEdit.Clear)
+        repository.queues.on(DEVICE).edit(QueueEdit.Clear)
         assertEquals(startOrder, older.controls.last().itemIds)
         assertTrue("clearing stops the device", older.controls.last().stopIfCurrent)
         assertTrue("an older Pi never sees an action it does not know", older.controls.none { it.edit != null })
@@ -255,7 +256,7 @@ class DeviceQueueEditsTest {
 
         beyondIt.forEach { edit ->
             assertFalse(edit.summary, repository.queues.can(edit))
-            assertNull(edit.summary, repository.queues.edit(DEVICE, edit))
+            assertNull(edit.summary, repository.queues.on(DEVICE).edit(edit))
         }
 
         assertTrue(older.controls.isEmpty())

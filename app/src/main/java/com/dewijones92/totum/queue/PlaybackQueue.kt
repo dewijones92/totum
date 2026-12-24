@@ -23,7 +23,6 @@ import com.dewijones92.totum.data.queue.regrouping
 import com.dewijones92.totum.data.queue.relocatingNext
 import com.dewijones92.totum.data.queue.removing
 import com.dewijones92.totum.data.queue.removingAt
-import com.dewijones92.totum.data.queue.shuffledAfterCurrent
 import com.dewijones92.totum.data.queue.stampedSince
 import com.dewijones92.totum.data.targets.QueueMode
 import com.dewijones92.totum.domain.ChosenWay
@@ -74,7 +73,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
-import kotlin.random.Random
 
 /**
  * The app's single queue, unified across both pillars, and the spine of playback:
@@ -586,8 +584,6 @@ class PlaybackQueue(
         mirroring.mirrorAll(items)
     }
 
-    fun shuffleUpNext(random: Random = Random.Default) = mutate("shuffle up next") { it.shuffledAfterCurrent(random) }
-
     fun addToGroup(
         group: QueueGroup,
         items: List<PlayableItem>,
@@ -1064,28 +1060,7 @@ class PlaybackQueue(
         }
     }
 
-    /** Drops every entry tagged with [groupId] — the batch action a grouped run offers. */
-    fun removeGroup(groupId: String) {
-        mutate("remove-group") { snapshot -> snapshot.removing { it.group?.id == groupId } }
-    }
-
     internal fun reorder(why: String, change: (QueueSnapshot) -> QueueSnapshot) = mutate(why, change)
-
-    /** Reorders one entry, carrying the cursor with the entry it points at. */
-    fun move(from: Int, to: Int) {
-        mutate("move $from->$to") { snapshot ->
-            if (from !in snapshot.entries.indices || to !in snapshot.entries.indices) {
-                snapshot
-            } else {
-                val current = snapshot.current
-                val reordered = snapshot.entries.toMutableList().apply { add(to, removeAt(from)) }
-                snapshot.copy(
-                    entries = reordered,
-                    currentIndex = current?.let(reordered::indexOf) ?: snapshot.currentIndex,
-                )
-            }
-        }
-    }
 
     fun clear() {
         mutate("clear") { QueueSnapshot() }

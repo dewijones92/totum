@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -97,7 +98,7 @@ class APeekKeepsTheQueuesPlaceTest {
         advanceUntilIdle()
 
         repeat(SEEDS) { seed ->
-            queue.shuffleUpNext(kotlin.random.Random(seed))
+            queue.edit(QueueEdit.ShuffleUpNext(seed.toLong()))
             assertEquals("seed $seed", listOf("a", "b", "c"), queue.ids().take(3))
         }
         work.cancel()
@@ -108,11 +109,11 @@ class APeekKeepsTheQueuesPlaceTest {
         val (queue, work) = queueOf(item("now", false), item("c", false), item("a", false), item("b", false))
         advanceUntilIdle()
 
-        val before = queue.sortAfterCurrent("test", byTitle)
+        val sorted = queue.edit(QueueEdit.SetOrder(listOf("now", "a", "b", "c")))
         queue.peek(item("peeked", false))
         advanceUntilIdle()
 
-        assertFalse(queue.undoSort(before))
+        assertFalse(sorted.undo())
         assertEquals(-1, queue.state.value.currentIndex)
         work.cancel()
     }

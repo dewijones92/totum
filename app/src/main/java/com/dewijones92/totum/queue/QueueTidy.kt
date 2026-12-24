@@ -3,6 +3,7 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.clearFailed
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.targets.toQueueEntry
@@ -105,7 +106,7 @@ class QueueTidy(
                 freeing.map { TidyUndoStore.Freeing(it.id.value, it.bytes) },
             )
         }
-        if (leaving.isNotEmpty()) queue.removeAll(leavingIds)
+        if (leaving.isNotEmpty()) queue.edit(QueueEdit.Remove(leavingIds.map { it.value }))
         val failed = downloads.clearFailed("queue tidy-up, $why")
         return Result(leaving.size, failed.size, freeing.size, freeing.sumOf { it.bytes }).also {
             Diag.log(

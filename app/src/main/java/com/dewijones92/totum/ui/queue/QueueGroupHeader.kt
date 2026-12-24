@@ -53,9 +53,11 @@ internal data class GroupHeaderModel(
     val downloading: Boolean = true,
     val timeLeft: TimeLeft? = null,
     val liveRadio: Boolean = false,
+    val topsUp: Boolean = true,
+    val addedKnown: Boolean = true,
 ) {
     val offersTune: Boolean get() = liveRadio && isFirstRun
-    val endless: Boolean get() = groupId.startsWith(RADIO_GROUP_PREFIX)
+    val endless: Boolean get() = topsUp && groupId.startsWith(RADIO_GROUP_PREFIX)
     val discover: Boolean get() = groupId.startsWith(DISCOVER_GROUP_PREFIX)
 }
 
@@ -65,7 +67,7 @@ internal data class GroupHeaderActions(
     val onMove: (GroupDestination) -> Unit,
     val onShuffle: () -> Unit,
     val onShuffleAndPlay: () -> Unit,
-    val onSetDownload: (Boolean) -> Unit = {},
+    val onSetDownload: ((Boolean) -> Unit)? = null,
     val onPullNew: (() -> Unit)? = null,
     val onSort: ((MediaSort) -> Unit)? = null,
     val onSelect: (() -> Unit)? = null,
@@ -239,7 +241,7 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
     if (sorting) {
         actions.onSort?.let { sort ->
             SortAndFilterSheet(
-                MediaSort.offered(addedKnown = true),
+                MediaSort.offered(model.addedKnown),
                 MediaSort.AS_LISTED,
                 { it.labelRes },
                 sort,
@@ -265,10 +267,9 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
             if (model.count > 1) MenuItem(R.string.queue_group_shuffle, close, actions.onShuffle)
             if (model.count > 1 && actions.onSort != null) MenuItem(R.string.queue_group_sort, close) { sorting = true }
             actions.onPullNew?.let { MenuItem(R.string.queue_group_pull_new, close, it) }
-            if (model.downloading) {
-                MenuItem(R.string.queue_group_stop_download, close) { actions.onSetDownload(false) }
-            } else {
-                MenuItem(R.string.queue_group_download, close) { actions.onSetDownload(true) }
+            actions.onSetDownload?.let { set ->
+                val label = if (model.downloading) R.string.queue_group_stop_download else R.string.queue_group_download
+                MenuItem(label, close) { set(!model.downloading) }
             }
             actions.onPickDownloads?.let { MenuItem(R.string.queue_group_download_pick, close, it) }
             actions.onKeepAtHome?.let { keep -> KeepAtHomeItems(actions.homeAhead, keep, close) }

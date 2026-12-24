@@ -9,8 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
-import com.dewijones92.totum.data.queue.blocks
-import com.dewijones92.totum.data.queue.groupedBlockCount
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadState.NotDownloaded
@@ -20,28 +18,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.domain.playsWithNoSignal
 import com.dewijones92.totum.queue.GroupDownloads
-import com.dewijones92.totum.queue.shuffleGroupOrder
-import com.dewijones92.totum.stats.UseKind
-import com.dewijones92.totum.ui.common.ShuffleAsk
-
-internal fun shuffleUpNextOrNull(container: AppContainer, upNext: List<QueueEntry>, ask: ShuffleAsk): (() -> Unit)? =
-    asking(container, ask, "up next") { container.playbackQueue.shuffleUpNext() }.takeIf { upNext.size > 1 }
-
-internal fun shuffleGroupsOrNull(container: AppContainer, upNext: List<QueueEntry>, ask: ShuffleAsk): (() -> Unit)? =
-    asking(container, ask, "group order") { container.playbackQueue.shuffleGroupOrder() }
-        .takeIf { upNext.groupedBlockCount() > 0 && upNext.blocks().size > 1 }
-
-private fun asking(container: AppContainer, ask: ShuffleAsk, what: String, shuffle: () -> Unit): () -> Unit = {
-    ask { startAtRandom ->
-        shuffle()
-        container.statsLog.use(UseKind.SHUFFLE, what)
-        container.randomStarts.assign(
-            container.playbackQueue.state.value.upNext.map { it.item.item },
-            what,
-            startAtRandom,
-        )
-    }
-}
 
 @Composable
 internal fun QueueOfflineSummary(

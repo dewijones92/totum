@@ -211,6 +211,11 @@ public sealed interface QueueEdit {
 
 public fun QueueSnapshot.applying(edit: QueueEdit, queueName: String): QueueSnapshot = edit.applyTo(this, queueName)
 
+public fun QueueEdit.rowRemovedFrom(before: QueueSnapshot): IndexedValue<QueueEntry>? {
+    val only = (this as? QueueEdit.Remove)?.ids?.singleOrNull() ?: return null
+    return before.entries.withIndex().firstOrNull { it.value.item.item.id.value == only }
+}
+
 public fun QueueSnapshot.editFor(drag: QueueDrag): QueueEdit? = when (drag) {
     is QueueDrag.Item -> QueueEdit.Move(idAt(drag.from), idAt(drag.to), after = drag.to > drag.from)
     is QueueDrag.Group -> placeOf(drag.groupId, movingGroupPast(drag.groupId, drag.target))

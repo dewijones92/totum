@@ -13,7 +13,7 @@ import com.dewijones92.totum.domain.canonicalItemId
 
 internal class EditOverlay(val edit: QueueEdit, seen: TargetState) {
     val id: String = seen.target.id
-    val before: QueueSnapshot = seen.entries.toSnapshot(seen.at, seen.nextStack, seen.anchor)
+    val before: QueueSnapshot = seen.toSnapshot()
     val after: QueueSnapshot = before.applying(edit, seen.target.label)
 
     val changesNothing: Boolean

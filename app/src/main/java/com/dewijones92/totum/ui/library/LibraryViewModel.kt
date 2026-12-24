@@ -10,6 +10,7 @@ import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.RetryPlan
 import com.dewijones92.totum.data.download.clearFailed
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.torrent.extraIds
 import com.dewijones92.totum.di.AppContainer
@@ -35,8 +36,8 @@ import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.RunFromRow
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.queue.playFromHere
-import com.dewijones92.totum.queue.removeAll
 import com.dewijones92.totum.ui.common.TrackedViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -208,7 +209,7 @@ class LibraryViewModel(
         val bytes = ids.sumOf { byId[it]?.sizeBytes ?: 0L }
         val wanted = ids.toSet()
         val dequeued = queue.state.value.entries.count { it.item.item.id in wanted }
-        if (dequeued > 0) queue.removeAll(wanted)
+        if (dequeued > 0) queue.edit(QueueEdit.Remove(wanted.map { it.value }))
         Diag.log(
             "library",
             "clean-up $group: deleting ${ids.size} file(s), ${formatBytes(bytes)}, $dequeued taken out of the queue: " +
