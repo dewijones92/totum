@@ -14,6 +14,7 @@ class ACastIsMadeReadyBeforeItIsAskedForTest {
 
     private val port = ServerSocket(0).use { it.localPort }
     private val probes = AtomicInteger()
+    private val probed = AtomicInteger()
     private val fetches = AtomicInteger()
     private val probing = CountDownLatch(1)
     private val mayProbe = CountDownLatch(1)
@@ -24,7 +25,7 @@ class ACastIsMadeReadyBeforeItIsAskedForTest {
             probes.incrementAndGet()
             probing.countDown()
             mayProbe.await(WAIT_S, TimeUnit.SECONDS)
-            return inner.probe()
+            return inner.probe().also { probed.incrementAndGet() }
         }
     }
 
@@ -54,11 +55,13 @@ class ACastIsMadeReadyBeforeItIsAskedForTest {
     }
 
     @Test
-    fun `the sound is probed as soon as the cast is opened, before the TV asks for anything, and only once`() {
+    fun `the sound is probed and ready before the TV asks for anything, and the request does not probe again`() {
         val url = server.urlFor(CastItem("talk", "https://example.com/talk.mp3", listening = true))!!
 
         assertTrue("probed with no request", probing.await(WAIT_S, TimeUnit.SECONDS))
         mayProbe.countDown()
+        assertTrue("made ready with no request", finished.await(WAIT_S, TimeUnit.SECONDS))
+        assertEquals("the probe had its answer before any request", 1, probed.get())
         val (status, _) = fetchFrom(url.replace("http://pi:$port", "http://127.0.0.1:$port"), null)
 
         assertEquals(200, status)
