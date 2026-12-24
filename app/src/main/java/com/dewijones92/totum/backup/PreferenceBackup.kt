@@ -3,9 +3,9 @@ package com.dewijones92.totum.backup
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.radio.RadioVariety
-import com.dewijones92.totum.data.sponsorblock.SkipCategory
 import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.decodeSourceSkips
 import com.dewijones92.totum.domain.encodeSourceSkips

@@ -34,6 +34,13 @@ class ItemThumbnailsCarrySourceArtworkTest {
     fun theSurfacesThatShowAnItemsThumbnailAllUseTheSourceArtwork() {
         val users = uiSources.filter { "withArtworkFrom(LocalSourceArtwork.current)" in it.readText() }.map { it.name }
 
-        assertTrue(users.toString(), users.containsAll(listOf("MediaItemRow.kt", "CarryOn.kt", "UpNext.kt")))
+        assertTrue(users.toString(), users.containsAll(listOf("MediaItemRow.kt", "UpNext.kt")))
+    }
+
+    @Test
+    fun theCardsDrawTheirItemsWithTheRowsOwnArtwork() {
+        val sharers = uiSources.filter { "ArtworkWithProgress(" in it.readText() }.map { it.name }
+
+        assertTrue(sharers.toString(), sharers.containsAll(listOf("MediaItemRow.kt", "CarryOn.kt", "PinnedRow.kt")))
     }
 }

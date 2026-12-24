@@ -35,6 +35,7 @@ import com.dewijones92.totum.domain.PhoneMediaIds
 import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.toPlayableOrNull
 import com.dewijones92.totum.operations.Ended
@@ -1516,5 +1517,20 @@ class TargetsRepositoryTest {
         repository.refresh("second")
 
         assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `everything sent to a device says which segments this phone skips`() = runTest {
+        val choosy = TargetsRepository(
+            api,
+            { Requester("me", "My phone") },
+            colours,
+            scope,
+            skipCategories = { setOf(SkipCategory.SPONSOR, SkipCategory.INTRO) },
+        )
+
+        choosy.queue("tv", TargetQueueRequest(emptyList(), QueueMode.PLAY))
+
+        assertEquals(listOf("intro", "sponsor"), api.queued.single().second.skipCategories)
     }
 }

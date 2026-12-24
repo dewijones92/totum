@@ -66,6 +66,15 @@ class PinMenuTest {
     }
 
     @Test
+    fun `Rearrange is offered beside Unpin, and only when there is something to rearrange`() {
+        val offered = pinMenuFor(album, inRecent = false, canRearrange = true)
+
+        assertEquals(PinAction.TOGGLE_PIN, offered[offered.indexOf(PinAction.REARRANGE) - 1])
+        assertFalse(PinAction.REARRANGE in pinMenuFor(album, inRecent = true))
+        assertFalse("it moves pins, it plays nothing", PinAction.REARRANGE.asksWhereItGoes(album))
+    }
+
+    @Test
     fun `only a Recently tile can be removed from Recently`() {
         assertTrue(PinAction.REMOVE_FROM_RECENT in pinMenuFor(album, inRecent = true))
         assertFalse(PinAction.REMOVE_FROM_RECENT in pinMenuFor(album, inRecent = false))

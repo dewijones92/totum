@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written; not yet on the real Pi
 batch: C (2026-11)
 priority: high
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # A cast through the Pi starts fast and carries your place
@@ -16,6 +16,8 @@ Report 20261120T211551 and the Pi's logs of 20 to 26 November. Decision and evid
 - Open: confirm on the Pi that `resolver was built in N ms` and the `warm` lines read as expected; measure a real cast after the
   deploy (the per-start line has every stage); a persistent node solver would remove the roughly 210 ms of a laptop solve (several
   seconds on the Pi) that remains per solve; the 5 s before the first YouTube call is explained only as first-use cost.
+- Open since 24 Dec 2026: a report showed 28 s to the TV and 33 s to the soundbar. About 18 s of TV loading and 25 s before the
+  soundbar switched are unexplained. The next report answers it: read `the Pi's last start` in the phone's log.
 - Not mine: the TV connect overlapping a waking device (27 s and 51 s links on 21 and 23 Nov), the relay cache lock, captions and the dock bar.
 
 ## Measuring it on the Pi (after the deploy)

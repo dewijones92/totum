@@ -62,6 +62,14 @@ internal class JellyfinClientPlayer(
             watch.onLost = value
         }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit
+        get() = watch.onPlaysNow
+        set(value) {
+            watch.onPlaysNow = value
+        }
+
+    override val playsNow: Boolean? get() = watch.reading?.playsNow
+
     override val failure: String? get() = failureText
 
     override fun play(request: PlayRequest) {

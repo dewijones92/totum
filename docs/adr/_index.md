@@ -268,6 +268,10 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
 | 258 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |
+| 259 | [One decider skips SponsorBlock segments, with two callers, the phone's player and the Pi's deck](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md) | Accepted |
 | 261 | [A 5-second hold on a button in the fullscreen controls switches the brightness and volume swipes off and on](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) | Accepted |
 | 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
+| 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
+| 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
+| 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
 | 267 | [The Pi goes back to its last healthy release when an update is not healthy](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) | Accepted |

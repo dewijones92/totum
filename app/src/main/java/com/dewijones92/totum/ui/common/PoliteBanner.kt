@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Breadcrumbs
@@ -176,6 +177,7 @@ fun ShellBanners(
     QueueNoticeToasts(container.playbackQueue)
     OperationResultToasts(container.operations)
     WhatsNewCardHost(container.whatsNew)
+    CheckForAnUpdateAtTheFront(container)
     Column {
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
@@ -201,12 +203,20 @@ fun ShellBanners(
     }
 }
 
+@Composable
+private fun CheckForAnUpdateAtTheFront(container: AppContainer) {
+    LifecycleStartEffect(container) {
+        container.applicationScope.launch { container.appUpdate.checkAtTheFront() }
+        onStopOrDispose { }
+    }
+}
+
 private fun refusalWaysOf(container: AppContainer): RefusalWays {
     val codecs by lazy { PlatformVideoCodecSupport() }
     return RefusalWays(
         options = { container.targets.options.value },
         heldAtHome = { item -> container.homeDownloads.atHome(item) != null },
-        reach = { family -> codecs.reach(family) },
+        reach = { codec -> codecs.reach(codec) },
         playOn = { item, option ->
             container.targets.choose(option)
             container.applicationScope.launch { container.playbackQueue.playNow(item) }

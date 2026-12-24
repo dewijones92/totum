@@ -28,6 +28,7 @@ class PlaybackProblemTest {
                 mimeType = "video/hevc",
                 width = 1920,
                 height = 800,
+                codecs = "hvc1.2.4.L153.B0",
             ),
             problem,
         )
@@ -71,7 +72,13 @@ class PlaybackProblemTest {
         ).forEach { name ->
             assertEquals(
                 name,
-                PlaybackProblem.CannotDecode(TrackKind.VIDEO, "HEVC", name, mimeType = "video/hevc"),
+                PlaybackProblem.CannotDecode(
+                    TrackKind.VIDEO,
+                    "HEVC",
+                    name,
+                    mimeType = "video/hevc",
+                    codecs = "hvc1.1.6.L93.B0",
+                ),
                 problemOf(name, format),
             )
         }
@@ -102,6 +109,7 @@ class PlaybackProblemTest {
                 "E-AC-3",
                 "ERROR_CODE_DECODING_FAILED",
                 mimeType = "audio/eac3",
+                codecs = "ec-3",
             ),
             problem,
         )
@@ -118,6 +126,9 @@ class PlaybackProblemTest {
         assertEquals("AV1 10-bit", CodecWords.of("video/av01", "av01.0.08M.10"))
         assertEquals("VP9 10-bit", CodecWords.of("video/x-vnd.on2.vp9", "vp09.02.10.10"))
         assertEquals("VP9", CodecWords.of("video/x-vnd.on2.vp9", null))
+        assertEquals("Dolby Vision", CodecWords.of("video/dolby-vision", "dvhe.05.06"))
+        assertEquals("VP8", CodecWords.of("video/x-vnd.on2.vp8", null))
+        assertEquals("HEVC (profile 4)", CodecWords.of("video/hevc", "hvc1.4.10.L120"))
         assertEquals("DTS", CodecWords.of("audio/vnd.dts", "dtsc"))
         assertEquals("XYZ", CodecWords.of("video/xyz", null))
         assertEquals("an unknown format", CodecWords.of(null, null))
