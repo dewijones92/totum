@@ -1857,3 +1857,21 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
+## A second bug hunt by reading the code (24 Dec 2026)
+
+None of these was seen in a report. All are JVM unit tests. They were run once against the old behaviour
+([run 51589102832](https://github.com/dewijones92/totum/actions/runs/51589102832)): 16 failed, each on its bug (`the stream plays on
+once it has buffered`, `expected:<[Quick TV took over]> but was:<[Quick TV took over, Slow TV took over]>`, `expected:<A video> but
+was:<null>`), and nothing else did. For the slow TV, the old logic was put into the new class for that run.
+
+| What | Test |
+|---|---|
+| Each of the four ways a sleep timer ends stops a stream that is buffering; a paused or finished item is left alone | `:core:playback` `SleepTimerWhileBufferingTest` |
+| A sleep timer that ends during a rescue is not undone by it | `:app` `APauseDuringARescueSurvivesItTest` (1 new) |
+| A nearby device that answers or fails after another was chosen, or after a disconnect, changes nothing and is released, also when the switch was already queued | `:core:playback` `ConnectAttemptsTest` |
+| A look-ahead that fell back to SABR is not kept; an ordinary one is | `:core:video` `ARescueIsNotCachedTest` (2 new) |
+| Whoever waited on a cancelled lookup still gets the video, several share one replacement, and a lookup that found nothing is not repeated | `:core:video` `VideoResolverSharingTest` (3 new) |
+| An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
+
+Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
