@@ -216,7 +216,8 @@ class DailyAlarmDeviceTest {
         fun at(daysLater: Long, time: LocalTime): Instant =
             day.plusDays(daysLater).atTime(time).atZone(zone).toInstant()
 
-        fun boot() = DailyAlarmReceiver().handle(context, Intent(Intent.ACTION_BOOT_COMPLETED), alarms)
+        fun boot() = DailyAlarmReceiver()
+            .handle(context, Intent.ACTION_BOOT_COMPLETED, Intent(Intent.ACTION_BOOT_COMPLETED), alarms)
     }
 
     private fun labelOf(id: String): String =
