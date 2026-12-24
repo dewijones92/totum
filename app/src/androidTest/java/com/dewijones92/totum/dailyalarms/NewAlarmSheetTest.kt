@@ -4,6 +4,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -108,7 +109,8 @@ class NewAlarmSheetTest {
 
         composeTestRule.onNodeWithTag(NEW_ALARM_TODAY_TAG).performScrollTo().performClick()
 
-        composeTestRule.onNodeWithText(words(R.string.oneoff_gone)).assertExists()
+        composeTestRule.onNodeWithTag(NEW_ALARM_SET_TAG).performScrollTo()
+        composeTestRule.onNodeWithText(words(R.string.oneoff_gone)).assertIsDisplayed()
         TestShots.take("alarm-time-has-gone")
     }
 
