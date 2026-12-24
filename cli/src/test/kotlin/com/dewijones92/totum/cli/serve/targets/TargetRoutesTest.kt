@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -68,6 +69,9 @@ class TargetRoutesTest {
     private fun control(c: TargetControl) = TargetsJson.encodeToString(TargetControl.serializer(), c)
 
     private fun stateOf(text: String) = TargetsJson.decodeFromString(TargetState.serializer(), text)
+
+    private fun refusedStateOf(text: String) =
+        stateOf(TargetsJson.parseToJsonElement(text).jsonObject.getValue("state").toString())
 
     @Test
     fun `it answers for the four target paths and nothing else`() {
@@ -183,7 +187,7 @@ class TargetRoutesTest {
 
         assertEquals(409, code)
         assertTrue(text, text.contains("The queue changed"))
-        assertTrue(text, text.contains("\"itemId\":\"a\"") && text.contains("\"itemId\":\"b\""))
+        assertEquals(listOf("a", "b"), refusedStateOf(text).entries.map { it.item.itemId })
         val listed = TargetsJson.decodeFromString(TargetsAnswer.serializer(), call("GET", "/targets").second)
         assertEquals(2, listed.targets.single().entries.size)
     }
@@ -351,7 +355,10 @@ class TargetRoutesTest {
         val (code, text) = call("POST", "/targets/control?id=bar&have=$held@bar", stale)
 
         assertEquals(409, code)
-        assertFalse(text, text.contains("\"itemId\":\"a\""))
+        val state = refusedStateOf(text)
+        assertTrue(state.entriesUnchanged)
+        assertTrue(state.entries.isEmpty())
+        assertEquals(held, state.revision)
     }
 
     @Test
