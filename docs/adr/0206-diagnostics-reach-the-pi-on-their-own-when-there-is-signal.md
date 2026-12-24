@@ -90,8 +90,9 @@ and write timeout of each request (a 150 KB gzipped report gets about 67 s, a 1.
 timeout was the wrong size for a big body on a bad link.
 
 **Visible.** Settings shows "📤 3 reports waiting, will send when there's signal" (wrapping; when nothing will send them by itself
-it says so and what to do). When a drain that was not a person's tap delivers, a quiet notification says "✅ 3 reports reached
-your Pi". The toast, the Settings row and the crash screen now say what really happens: it retries by itself when automatic
+it says so and what to do). A quiet notification says "✅ 3 reports reached your Pi" for every delivery the person is not told
+about on their own screen: any drain that was not a tap, and the older reports that go out with a tap on one report
+([ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md)). The toast, the Settings row and the crash screen now say what really happens: it retries by itself when automatic
 sending is on, and says it stays on the phone until the next hand send when it is off.
 
 ## Follow-up, 4 Dec 2026 (batch C): one wording, a crash queues its own retry, a refusal is not a retry
