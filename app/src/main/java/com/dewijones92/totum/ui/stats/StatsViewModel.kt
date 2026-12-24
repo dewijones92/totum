@@ -212,7 +212,7 @@ class StatsViewModel(
                     StatsViewModel(
                         load = {
                             container.phoneUse.sync("stats opened")
-                            container.statsLog.all()
+                            container.statsLog.all("the stats page")
                         },
                         breaks = { container.exsurge.breaks.map(BreakOutcome::record) },
                         exsurgeOn = { container.exsurge.view.value.settings.enabled },

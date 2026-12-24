@@ -44,14 +44,28 @@ open class StatsLog(
         use(what)
     }
 
-    suspend fun all(): List<StatEvent> = withContext(writer) {
-        val files = dir?.listFiles { f -> f.name.startsWith("events-") && f.name.endsWith(".jsonl") }.orEmpty()
-        val decoded = files.sortedBy { it.name }.map { file -> file.useLines { StatsCodec.read(it) } }
-        val events = decoded.flatMap { it.events } + memory
-        val unreadable = decoded.sumOf { it.unreadable }
-        Diag.log(TAG, "stats read ${events.size} event(s) from ${files.size} file(s); unreadable lines: $unreadable")
-        events.sortedBy { it.at }
+    /** Every event at once, oldest first. [reader] is who asks, for the log: this is a heavy read. */
+    suspend fun all(reader: String): List<StatEvent> {
+        val events = mutableListOf<StatEvent>()
+        each(reader) { events += it }
+        return events.sortedBy { it.at }
     }
+
+    /** One event at a time, in the order they were written, with nothing kept here. */
+    suspend fun each(reader: String, passOver: Set<String> = emptySet(), take: (StatEvent) -> Unit) =
+        withContext(writer) {
+            val files = dir?.listFiles { f -> f.name.startsWith("events-") && f.name.endsWith(".jsonl") }.orEmpty()
+            val counted = files.sortedBy { it.name }.map { file ->
+                file.useLines { StatsCodec.each(it, passOver, take) }
+            }
+            memory.forEach(take)
+            Diag.log(
+                TAG,
+                "stats read for $reader: ${counted.sumOf { it.read } + memory.size} event(s) from ${files.size} " +
+                    "file(s), ${counted.sumOf { it.passedOver }} passed over; " +
+                    "unreadable lines: ${counted.sumOf { it.unreadable }}",
+            )
+        }
 
     suspend fun pending(): String? = withContext(writer) {
         dir?.let { File(it, PENDING) }?.takeIf { it.exists() }?.readText()

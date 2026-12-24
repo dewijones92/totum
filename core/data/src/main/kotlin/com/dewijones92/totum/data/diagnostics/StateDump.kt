@@ -65,13 +65,15 @@ public object StateDump {
 
     /**
      * The dump is written straight into gzip, a row at a time (ADR 266). What it holds is what [BackupCodec.encode],
-     * [AppStateBuilder.build] and the preferences give when they are cleaned as one tree.
+     * [AppStateBuilder.build] and the preferences give when they are cleaned as one tree. [builds] is asked for last:
+     * how this build and the ones before it went.
      */
     public fun build(
         given: AppStateInputs,
         preferences: Map<String, Map<String, Any?>>,
         installId: String = "",
         watch: Watch = NoWatch,
+        builds: () -> List<String> = { emptyList() },
     ): Built {
         val (known, unknown) = preferences.entries.partition { (file, _) -> PreferenceFiles.isClassified(file) }
         val (skipped, kept) = known.partition { (file, _) -> PreferenceFiles.isCredential(file) }
@@ -101,6 +103,9 @@ public object StateDump {
                         watch.everyRow()
                         field(file, once.clean(fileJson(values)))
                     }
+                }
+                builds().takeIf { it.isNotEmpty() }?.let { lines ->
+                    field("builds", once.clean(JsonArray(lines.map { JsonPrimitive(it) })))
                 }
             }
         }
