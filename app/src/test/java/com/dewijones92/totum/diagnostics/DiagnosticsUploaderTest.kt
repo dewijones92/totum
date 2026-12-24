@@ -1002,6 +1002,22 @@ class DiagnosticsUploaderTest {
         }
 
     @Test
+    fun `a report refused at launch is still called refused while an older one waits for its details`() = runBlocking {
+        val older = report("diagnostics")
+        ReportReceipt(older).write(Receipt(ID_OLDEST, stateAttempts = 0))
+        answer(413)
+        val phone = uploader(listOf(older, report("crash")), dump = { throw MemoryIsLow("a full phone") })
+        phone.drain(DrainTrigger.LAUNCH)
+        lateinit var tapped: ReportFate
+
+        phone.drain(DrainTrigger.TAP) { tapped = it.fate() }
+
+        assertEquals(ReportFate.Sent, tapped)
+        assertEquals(1, phone.waiting.value.statesOnly)
+        assertEquals(ReportStatus.Line(R.string.report_refused), ReportStatus.of(tapped, phone.waiting.value))
+    }
+
+    @Test
     fun `waiting reports say when nothing will send them by itself`() = runBlocking {
         val phone = uploader(listOf(report("crash")), sendToHome = false)
 
