@@ -31,6 +31,7 @@ class StateDumpSourceTest {
         @Volatile var low = false
         override fun heapBytes(): Long = 62 * MB
         override fun nativeBytes(): Long = 64 * MB
+        override fun allocatedBytes(): Long = 0
         override fun isLow(): Boolean = low
         override fun processorNanos(): Long = System.nanoTime()
     }
@@ -53,7 +54,7 @@ class StateDumpSourceTest {
     private fun source(
         onPause: () -> Unit = {},
         preferences: () -> Map<String, Map<String, Any?>> = { emptyMap() },
-        given: suspend () -> AppStateInputs = { inputs },
+        given: suspend ((String) -> Unit) -> AppStateInputs = { inputs },
     ) = StateDumpSource(
         inputs = given,
         preferences = preferences,
@@ -74,7 +75,7 @@ class StateDumpSourceTest {
 
         assertNotNull(StateDump.unpack(dump)["state"])
         val said = logged.single { "state dump built in" in it }
-        listOf("reading", "rows", "backup", "state", "preferences").forEach { stage ->
+        listOf("reading preferences", "rows", "backup", "state", "preferences").forEach { stage ->
             assertTrue(said, Regex("$stage \\d+ms \\(processor \\d+ms").containsMatchIn(said))
         }
         assertTrue(said, "java heap 62 MB before and 62 MB at most" in said)
@@ -120,7 +121,10 @@ class StateDumpSourceTest {
         }.exceptionOrNull()
 
         assertTrue(failure.toString(), failure is MemoryIsLow)
-        assertTrue(logged.toString(), logged.any { "state dump not built: stopped at the stage \"rows\"" in it })
+        assertTrue(
+            logged.toString(),
+            logged.any { "state dump not built: stopped at the stage \"reading preferences\"" in it },
+        )
         assertTrue(journal.diagnostics().getValue("stateDump.last").startsWith("⏹️"))
     }
 
@@ -141,7 +145,10 @@ class StateDumpSourceTest {
 
         assertTrue(runCatching { asked.await() }.exceptionOrNull() is CancellationException)
         asked.join()
-        assertTrue(logged.toString(), logged.any { "state dump not built: stopped at the stage \"rows\"" in it })
+        assertTrue(
+            logged.toString(),
+            logged.any { "state dump not built: stopped at the stage \"reading preferences\"" in it },
+        )
     }
 
     @Test

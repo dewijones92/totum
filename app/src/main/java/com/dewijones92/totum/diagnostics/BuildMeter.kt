@@ -5,11 +5,18 @@ internal class BuildMeter(
     private val memory: BuildMemory,
     private val nanos: () -> Long = System::nanoTime,
 ) {
-    private class Stage(val name: String, val startedNanos: Long, val startedProcessorNanos: Long) {
+    private class Stage(
+        val name: String,
+        val startedNanos: Long,
+        val startedProcessorNanos: Long,
+        val startedAllocated: Long,
+    ) {
         var tookMs = 0L
         var processorMs = 0L
         var heapMost = 0L
         var nativeMost = 0L
+        var heapAfter = 0L
+        var allocated = 0L
     }
 
     private val began = nanos()
@@ -24,7 +31,7 @@ internal class BuildMeter(
     @Synchronized
     fun stage(name: String) {
         endStage()
-        stages += Stage(name, nanos(), memory.processorNanos())
+        stages += Stage(name, nanos(), memory.processorNanos(), memory.allocatedBytes())
         sample()
     }
 
@@ -47,6 +54,8 @@ internal class BuildMeter(
         stages.lastOrNull()?.let {
             it.tookMs = (nanos() - it.startedNanos) / NANOS_PER_MS
             it.processorMs = ((memory.processorNanos() - it.startedProcessorNanos) / NANOS_PER_MS).coerceAtLeast(0)
+            it.heapAfter = memory.heapBytes()
+            it.allocated = memory.allocatedBytes() - it.startedAllocated
         }
     }
 
@@ -65,7 +74,8 @@ internal class BuildMeter(
             "native heap ${mb(nativeBefore)} MB before and ${mb(nativeMost)} MB at most; stages: " +
             stages.joinToString("; ") {
                 "${it.name} ${it.tookMs}ms (processor ${it.processorMs}ms, java heap ${mb(it.heapMost)} MB and " +
-                    "native heap ${mb(it.nativeMost)} MB at most)"
+                    "native heap ${mb(it.nativeMost)} MB at most, java heap ${mb(it.heapAfter)} MB after, " +
+                    "${mb(it.allocated)} MB asked for)"
             }
     }
 

@@ -17,6 +17,9 @@ internal interface BuildMemory {
 
     fun nativeBytes(): Long
 
+    /** All the Java memory the app has asked for since it started, given back or not. */
+    fun allocatedBytes(): Long
+
     fun isLow(): Boolean
 
     fun processorNanos(): Long
@@ -26,6 +29,8 @@ internal class AndroidBuildMemory(private val context: Context) : BuildMemory {
     override fun heapBytes(): Long = Runtime.getRuntime().run { totalMemory() - freeMemory() }
 
     override fun nativeBytes(): Long = Debug.getNativeHeapAllocatedSize()
+
+    override fun allocatedBytes(): Long = Debug.getRuntimeStat("art.gc.bytes-allocated")?.toLongOrNull() ?: 0
 
     override fun isLow(): Boolean {
         val info = ActivityManager.MemoryInfo()

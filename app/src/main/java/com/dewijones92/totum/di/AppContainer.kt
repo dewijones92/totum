@@ -2010,7 +2010,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val stateDumps by lazy {
         StateDumpSource(
-            inputs = { checkNotNull(askStateSource) { "no Ask state source" }.inputs() },
+            inputs = { reading -> checkNotNull(askStateSource) { "no Ask state source" }.inputs(reading) },
             preferences = { preferencesOf(context) },
             installId = { InstallId.get(context) },
             memory = AndroidBuildMemory(context),
@@ -2692,7 +2692,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val askStateSource: AskStateSource? by lazy {
         AskStateSource(
             AskStatePorts(
-                backup = { backupService.create(includeQueue = false) },
+                backup = { reading -> backupService.create(includeQueue = false, reading) },
                 queue = { playbackQueue.state.value },
                 downloaded = { downloadManager.observeDownloaded().first() },
                 records = { downloadManager.observeRecords().first() },

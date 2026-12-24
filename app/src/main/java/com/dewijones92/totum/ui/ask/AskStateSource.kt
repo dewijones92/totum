@@ -26,7 +26,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 data class AskStatePorts(
-    val backup: suspend () -> Backup,
+    val backup: suspend (reading: (String) -> Unit) -> Backup,
     val queue: suspend () -> QueueSnapshot,
     val downloaded: suspend () -> List<DownloadedMedia>,
     val records: suspend () -> List<DownloadRecord>,
@@ -76,15 +76,27 @@ class AskStateSource(
         return found
     }
 
-    suspend fun inputs(): AppStateInputs {
+    /** Everything a state is made of. [reading] is told the name of each list before it is read. */
+    suspend fun inputs(reading: (String) -> Unit = {}): AppStateInputs {
+        reading("events")
         val (items, position) = ports.trail()
         val events = Breadcrumbs.snapshot()
+        reading("stats")
         val all = ports.stats()
+        val backup = ports.backup(reading)
+        reading("queue")
+        val queue = ports.queue()
+        reading("downloads")
+        val downloaded = ports.downloaded()
+        val records = ports.records()
+        reading("channels")
+        val channels = ports.channels()
+        reading("usage facts")
         return AppStateInputs(
-            backup = ports.backup(),
-            queue = ports.queue(),
-            downloaded = ports.downloaded(),
-            records = ports.records(),
+            backup = backup,
+            queue = queue,
+            downloaded = downloaded,
+            records = records,
             locked = ports.locked(),
             listens = all.filterIsInstance<StatEvent.Listen>().map(::listenFact),
             stats = all.filterNot {
@@ -93,7 +105,7 @@ class AskStateSource(
             trail = items,
             trailCursor = position,
             events = events,
-            channels = ports.channels(),
+            channels = channels,
             starredName = ports.starredName,
             appVersion = ports.appVersion,
             nowMs = now(),

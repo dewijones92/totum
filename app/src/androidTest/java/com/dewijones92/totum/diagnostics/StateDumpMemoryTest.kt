@@ -5,9 +5,11 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.ask.state.AppStateInputs
 import com.dewijones92.totum.data.diagnostics.StateDump
 import com.dewijones92.totum.data.testing.LargeLibrary
 import com.dewijones92.totum.data.testing.WholeTreeDump
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,11 +37,7 @@ class StateDumpMemoryTest {
         val inputs = library.inputs()
         val preferences = library.preferences()
         StateDump.build(LargeLibrary(scale = SMALL).inputs(), preferences)
-        repeat(2) {
-            Runtime.getRuntime().gc()
-            Runtime.getRuntime().runFinalization()
-            Thread.sleep(SETTLE_MS)
-        }
+        settle()
 
         val heapBefore = heapNow()
         val nativeBefore = Debug.getNativeHeapAllocatedSize()
@@ -67,6 +65,52 @@ class StateDumpMemoryTest {
         assertTrue(line, peak.native - nativeBefore < MOST_MORE_NATIVE_MB * MB)
         assertTrue(line, peak.heap - heapBefore < MOST_MORE_HEAP_MB * MB)
         assertTrue(line, tookMs < MOST_MS)
+    }
+
+    @Test
+    fun aLargeLibraryIsReadFromTheDatabaseAndBuiltInLittleMemory() = runBlocking {
+        val library = LargeLibrary()
+        var made: AppStateInputs? = library.inputs()
+        val disk = LibraryOnDisk(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            library,
+            checkNotNull(made),
+        )
+        try {
+            disk.fill(checkNotNull(made))
+            made = null
+            val journal = StateBuildJournal(null)
+            val preferences = library.preferences()
+            val source = StateDumpSource(
+                inputs = { reading -> disk.source.inputs(reading) },
+                preferences = { preferences },
+                installId = { LargeLibrary.INSTALL_ID },
+                memory = RoomyMemory(AndroidBuildMemory(InstrumentationRegistry.getInstrumentation().targetContext)),
+                journal = journal,
+            )
+            settle()
+
+            val heapBefore = heapNow()
+            val dump = source.gzipped()
+
+            val line = "read from a database: ${dump.size} bytes gzipped, " +
+                "java heap ${heapBefore / MB} MB at the start; " +
+                journal.diagnostics().getValue("stateDump.last")
+            Log.i(Diag.LOGCAT_TAG, "dewidebug $line")
+            keep("state-reading-memory", line)
+        } finally {
+            disk.close()
+        }
+    }
+
+    private class RoomyMemory(android: BuildMemory) : BuildMemory by android {
+        override fun isLow(): Boolean = false
+    }
+
+    private fun settle() = repeat(2) {
+        Runtime.getRuntime().gc()
+        Runtime.getRuntime().runFinalization()
+        Thread.sleep(SETTLE_MS)
     }
 
     @Test

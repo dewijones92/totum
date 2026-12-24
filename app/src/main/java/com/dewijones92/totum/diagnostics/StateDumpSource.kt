@@ -24,7 +24,7 @@ import kotlin.coroutines.CoroutineContext
  * got to its end is always returned.
  */
 internal class StateDumpSource(
-    private val inputs: suspend () -> AppStateInputs,
+    private val inputs: suspend (reading: (String) -> Unit) -> AppStateInputs,
     private val preferences: () -> Map<String, Map<String, Any?>>,
     private val installId: () -> String,
     private val memory: BuildMemory,
@@ -95,8 +95,10 @@ internal class StateDumpSource(
                 if (meter.memoryLow) throw MemoryIsLow("Android said memory is low during the state build")
             }
         }
-        watch.stage("reading")
-        return StateDump.build(inputs(), preferences(), installId(), watch)
+        val given = inputs { part -> watch.stage("reading $part") }
+        watch.stage("reading preferences")
+        val files = preferences()
+        return StateDump.build(given, files, installId(), watch)
     }
 
     private fun told(built: StateDump.Built?, meter: BuildMeter) {
