@@ -23,7 +23,8 @@ you. The weekly-window maths was extracted for the work-apps feature (ADR 124) s
   calls `SleepTimer.stopAfterCurrentItem()` when something starts playing during bedtime, so the player's moon button,
   the Quiet-modes chip and the queue's end-of-item question all see an ordinary "after this item" timer.
 - **When it arms.** Evaluated when playback starts (or moves on to another item while playing), when bedtime begins
-  while something plays (a coroutine sleeps until `BedtimeSettings.nextStart`, re-checked at least every 6 h) and when
+  while something plays (a coroutine sleeps until `BedtimeSettings.nextStart`, re-checked at least every 6 h, and
+  worked out afresh whenever playback starts, because a coroutine's wait stops while the phone is asleep: 2026-12-24) and when
   the settings change. The decision is one pure function, `BedtimeSettings.decide` in `:lib:reminders`: switched off,
   outside bedtime, a sleep timer already armed, the kid lock on, a live stream (it never ends) or the timer turned off
   for tonight → skip, with the reason logged (counted, so a busy night does not fill the report); otherwise arm.

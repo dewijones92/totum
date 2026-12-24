@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.dailyalarms.WorkAppsStatus
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.kidlock.KidRules
 import com.dewijones92.totum.mobiledata.holdingBack
@@ -41,7 +42,7 @@ internal fun activeModesFor(c: AppContainer): Flow<List<ActiveMode>> {
         c.exploreMode.on,
         c.kidLock.modeOn,
         c.playbackController.state.map { it?.speed }.distinctUntilChanged(),
-        quietHoursNow(c.workApps),
+        quietHoursNow(c.workApps, c.playbackController.state.playingItem()),
     ) { chosen, explore, kidLocked, speed, quiet ->
         ModeInputs(chosen, explore, kidLocked, speed, quiet)
     }
@@ -87,13 +88,17 @@ internal fun startActiveModes(c: AppContainer) {
     }
 }
 
-private fun quietHoursNow(workApps: WorkAppsQuiet): Flow<Boolean> =
-    workApps.settings.flatMapLatest {
+internal fun quietHoursNow(
+    workApps: WorkAppsQuiet,
+    playing: Flow<MediaItemId?>,
+    now: () -> Instant = Instant::now,
+): Flow<Boolean> =
+    combine(workApps.settings, playing) { _, _ -> }.flatMapLatest {
         flow {
             while (true) {
                 val status = workApps.status()
                 emit(status is WorkAppsStatus.Groups && status.anyQuiet)
-                val untilChange = status?.refreshAt?.let { Duration.between(Instant.now(), it).toMillis() }
+                val untilChange = status?.refreshAt?.let { Duration.between(now(), it).toMillis() }
                 delay((untilChange ?: QUIET_RECHECK_MAX_MS).coerceIn(QUIET_RECHECK_MIN_MS, QUIET_RECHECK_MAX_MS))
             }
         }

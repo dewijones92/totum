@@ -3,7 +3,7 @@ title: Bedtime sleep timer — the sleep timer arms itself at night, and every s
 kind: feature
 area: player
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; the fade is on (20 s) for every sleep timer
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 🌙 Bedtime sleep timer
@@ -18,6 +18,8 @@ configurable. Decision: [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-e
   while something plays), Totum sets the player's "after this item" sleep timer, so the moon button shows it, the
   quiet-modes chip shows it, and the queue stops at the item's end as it already does for a timer you set by hand.
   Nothing arms it when a sleep timer is already set, when the kid lock is on, or for a live stream (it never ends).
+  The wait for bedtime is worked out again each time something starts playing, because it stops counting while the phone sleeps
+  (2026-12-24; before, something started at 21:40 on a phone that had slept all afternoon could play on past 22:00).
 - **It fades out** (the curve and the Pi targets since [ADR 166](../adr/0166-the-sleep-timer-fades-by-how-loud-it-sounds-on-the-phone-and-on-a-target.md): the ramp is steady in how loud it sounds, shared by the phone and the Pi, and a sleep timer set on a target's page fades that target; see [Pi plays everywhere](pi-plays-everywhere.md)). Over the last stretch of the last item, or of a countdown, the player's volume ramps to silence, then
   playback stops; the volume is back to full the moment the timer ends or is cancelled, so the next play is not silent.
   The fade applies to **every** sleep timer, not only the bedtime one (the coordinator's call; Dewi delegated it,
