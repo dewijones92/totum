@@ -70,8 +70,8 @@ internal class StateBuildJournal(private val file: File?, private val now: () ->
     }
 
     private fun load(): StateBuildRecord {
-        if (file == null || !file.exists()) return StateBuildRecord()
-        return runCatching { json.decodeFromString(StateBuildRecord.serializer(), file.readText()) }
+        val saved = file?.takeIf { it.exists() } ?: return StateBuildRecord()
+        return runCatching { json.decodeFromString(StateBuildRecord.serializer(), saved.readText()) }
             .onFailure { Diag.warn("diagnostics", "dewidebug the notes on state builds could not be read", it) }
             .getOrDefault(StateBuildRecord())
     }
