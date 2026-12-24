@@ -82,6 +82,7 @@ would be hard to take back it is named in the report's 🚧 section.
   small file, from the moment it is made, and forgets it only once the Pi has answered and no newer one was made meanwhile.
   `JellyfinResumeStore.sendUnsent` sends what waits when the app starts, when the network comes back, and when the Pi takes
   a position after failing one; each goes with the time it was **made**, so the Pi still refuses it if Jellyfin has moved on.
+  One the Pi **refused** goes along with other pushes only every ten minutes, as the film may be gone for good.
   After 30 days it is given up on, with a log line. The Pi also no longer writes when it cannot first read Jellyfin's own
   position, because it could not tell which was newer. It is not a row in the YouTube outbox: every row there goes to YouTube.
 - **Unverified:** the `UserData` endpoint shape and Jellyfin's server version were written from its documented API and the

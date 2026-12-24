@@ -219,7 +219,7 @@ class JellyfinResumeStoreTest {
     }
 
     @Test
-    fun `one refused position does not stop the others, and all go once the Pi takes one again`() = runTest {
+    fun `one refused position does not stop the others, and all are tried again ten minutes later`() = runTest {
         disk = UnsentPositions.encode(
             listOf(JellyfinProgress("a", 1_000, atMs = 1), JellyfinProgress("b", 2_000, atMs = 2)),
         )
@@ -232,6 +232,12 @@ class JellyfinResumeStoreTest {
         pi.refusal = null
         pi.reports.clear()
         store.save(film, 5_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals("a refusal is not asked about again with every push", listOf(jid), pi.reports.map { it.id })
+
+        pi.reports.clear()
+        now += JellyfinResumeStore.RETRY_REFUSED_MS
+        store.save(film, 6_000, 7_200_000, Chosen.BY_SEEKING)
         runCurrent()
         assertEquals(listOf(jid, "a", "b"), pi.reports.map { it.id })
         assertTrue(UnsentPositions.decode(disk).isEmpty())
