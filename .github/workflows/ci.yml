@@ -274,7 +274,7 @@ jobs:
         run: python3 tools/ci/preflight.py
 
       - name: Static analysis (detekt)
-        run: ./gradlew detekt --no-daemon
+        run: ./gradlew detekt --no-daemon --continue
 
       - name: Duplicate code (CPD)
         run: ./gradlew cpdCheck --no-daemon
@@ -283,7 +283,7 @@ jobs:
         run: ./gradlew lint --no-daemon
 
       - name: Unit tests
-        run: ./gradlew test --no-daemon
+        run: ./gradlew test --no-daemon --continue
 
       # Reads the JUnit XML the tasks above already wrote and puts a table on the run page —
       # every failure named, with its message, plus annotations. `if: always()` because the

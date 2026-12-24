@@ -97,7 +97,7 @@ internal object MusicPageParser {
         }
         val next = root.firstObject("nextRadioContinuationData")?.str("continuation")
             ?: root.firstObject("nextContinuationData")?.str("continuation")
-        return RadioBatch(songs.values.toList(), next)
+        return RadioBatch(songs.values.toList(), next, RadioChipParser.chips(root))
     }
 
     private fun JsonElement.playlistIdOfAlbum(): String? {

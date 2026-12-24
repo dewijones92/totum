@@ -2,6 +2,7 @@ package com.dewijones92.totum.settings
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -30,6 +31,16 @@ class PlayPlacementPreferenceTest {
             preferences().setPlayPlacement(placement)
 
             assertEquals(placement, preferences().settings.value.playPlacement)
+        }
+    }
+
+    @Test
+    fun howVariedARadioIsStartsBalancedAndSurvivesBeingReadBack() {
+        assertEquals(RadioVariety.BALANCED, preferences().settings.value.radioVariety)
+        RadioVariety.entries.forEach { variety ->
+            preferences().setRadioVariety(variety)
+
+            assertEquals(variety, preferences().settings.value.radioVariety)
         }
     }
 

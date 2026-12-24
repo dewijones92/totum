@@ -204,6 +204,7 @@ private fun QueueActions.forGroup(id: String) = GroupHeaderActions(
     onKeepAtHome = onKeepAtHome?.let { keep -> { count -> keep(id, count) } },
     onShare = onShareGroup?.let { share -> { share(id) } },
     onSendToPhone = onSendGroupToPhone?.let { send -> { send(id) } },
+    onTune = onTune.takeIf { id == liveRadioGroup },
 )
 
 /** The row actions, built once per change of their inputs rather than inline in the screen body. */
@@ -248,6 +249,7 @@ private fun rememberQueueActions(
         groupDownloading = { groupChoices[it] == GroupDownload.YES },
         homeAheadOf = { homeAhead[it] },
         liveRadioGroup = liveRadio,
+        onTune = rememberTuneAsk(container),
         onKeepAtHome = if (container.homeDownloads.available) {
             { id, count -> container.homeAhead.choose(id, count, "the group's menu") }
         } else {
@@ -324,6 +326,7 @@ private data class QueueActions(
     val onShareGroup: ((String) -> Unit)? = null,
     val onSendGroupToPhone: ((String) -> Unit)? = null,
     val liveRadioGroup: String? = null,
+    val onTune: (() -> Unit)? = null,
 )
 
 /**

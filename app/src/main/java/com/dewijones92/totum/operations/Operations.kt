@@ -35,6 +35,7 @@ enum class OperationKind(val toastsResult: Boolean = true) {
     START_TARGET_APP,
     TREAT,
     HOLD_PLACE,
+    TUNE_RADIO,
 }
 
 data class Operation(

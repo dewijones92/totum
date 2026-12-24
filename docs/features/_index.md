@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Features
@@ -27,7 +27,7 @@ alone until they need more.
 | ⏱️ Video lengths: every row that can have a length gets one, from one back-fill (rows on screen, what plays next, downloads in flight) that reuses the Long ones look-up and the polite gate; the player writes its length back; the tile parser reads a clock in any overlay | library/queue | built 2026-12-04 (ADR 211; JVM tests; not looked at on a device) | [video-lengths.md](video-lengths.md) |
 | 🧘 Long ones: a Library tile and page of unwatched videos over 20 minutes from what you follow, newest first, 12 at most and 2 per channel, lengths found lazily and kept for good | library | built 2026-11-20 (ADR 185; unit tests; device screenshots in the doc) | [long-ones.md](long-ones.md) |
 | 👶📺 Kid TV: a Library tile casts a chosen pinned playlist to a chosen TV in kid mode with one tap (1x, no silence skipping, the playlist loops, the phone stays free); choices on a page | casting/kids | built 2026-11-07, Batch A (ADR 148; tests written; not run on a TV) | [kid-tv-button.md](kid-tv-button.md) |
-| 🔒 Padlock (gesture lock): a 3-second hold on the fullscreen picture locks the whole screen — no taps, no swipes, no controls, no back — until a 3-second hold on the top-left corner unlocks it; a badge shows it is on; the state is kept across restarts | player | built 2026-12-23 (ADR 251; JVM tests and an instrumented stage test written; not run on a device) | [gesture-lock.md](gesture-lock.md) |
+| 🔒 Padlock (gesture lock): a padlock button in the fullscreen controls, or a 3-second hold on the picture, locks the whole screen — no taps, no swipes, no controls, no back — until a 3-second hold on the top-left corner unlocks it; a badge shows it is on; the state is kept across restarts | player | built 2026-12-23 (ADR 251; JVM tests and an instrumented stage test written; not run on a device) | [gesture-lock.md](gesture-lock.md) |
 | 🧸 The treat button: a Library tile (and an app-icon shortcut) puts a chosen pinned playlist or film on a chosen TV for 5 to 90 minutes (default 15), then the home server switches the TV off, pauses or stops; saved defaults, a sheet for this-time changes, a strip entry and a countdown notification | casting/pi | built 2026-11-27, Batch C task V (ADR 196; unit tests; not run on a real TV) | [treat-button.md](treat-button.md) |
 | ▶️ Play next stacks: Play next on A, B, C plays A, B, C, on the phone's queue and on a Pi target's | queue | built 2026-11-27, Batch C task V (ADR 195; unit tests) | [playback-queue.md](playback-queue.md#play-next-stacks-adr-195) |
 | A draft post and demo-video script for an AI subreddit, in `docs/drafts/` (never posted) | publishing | built 2026-11-07, Batch A (drafts only) | [subreddit-draft.md](subreddit-draft.md) |
@@ -83,6 +83,7 @@ alone until they need more.
 | Chapters (yt-dlp + Podcasting 2.0 `psc`/remote) + seek-bar markers | playback | shipped | — |
 | Transcript tab: follows playback, tap a line to seek, search (YouTube captions, podcast:transcript) | player | shipped | [adr 60](../adr/0060-a-transcript-tab.md) |
 | Radio from several songs (multi-select → 📻 Radio from these) | music | shipped | [adr 27](../adr/0027-radio-repeat-and-shuffle-are-queue-features.md) |
+| 🎛️ How varied a radio is (Familiar, Balanced, Adventurous) and its mood, asked at the start and changed from the queue | music | built 2026-12-24 (not yet seen on a phone) | [youtube-music.md](youtube-music.md), [ADR 256](../adr/0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) |
 | New uploads into shuffled groups and a 📥 New inbox (every 2 h on Wi-Fi, or ⋮ → Pull new uploads) | queue | shipped | [adr 59](../adr/0059-new-uploads-flow-into-shuffled-groups-and-an-inbox.md) |
 | Silent tail ends the item; SponsorBlock end cards skipped by default | playback | shipped | [adr 58](../adr/0058-a-silent-tail-ends-the-item.md) |
 | Rewind on resume (2–20 s by pause length, never music; on a keyframe only while a video track plays, so a hidden picture no longer sends it to 0:00) and each show's intro/outro skipped | playback | shipped | [adr 57](../adr/0057-rewind-on-resume-and-per-show-intro-outro.md), [adr 245](../adr/0245-a-resume-rewind-lands-on-a-keyframe-only-while-a-video-track-plays.md) |
@@ -100,7 +101,7 @@ alone until they need more.
 | Import / export subscriptions (OPML / NewPipe / Takeout) | subscriptions | shipped | — |
 | 📤 Subscriptions as JSON: another app or an assistant asks (`totum://subscriptions` or the EXPORT_SUBSCRIPTIONS intent) and the list is built on-device and offered through the share sheet | subscriptions | built 2026-12-20; device checks owed | [subscriptions-export.md](subscriptions-export.md) |
 | Local cross-pillar playlists (mix podcasts + videos) | library | shipped | [../todos/local-cross-pillar-playlists.md](../todos/local-cross-pillar-playlists.md) |
-| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) | [local-playlists.md](local-playlists.md) |
+| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi; ⬇️ download a whole playlist or several, and an add says what it did | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) and 2026-12-24 (ADR 257) | [local-playlists.md](local-playlists.md) |
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |

@@ -333,9 +333,9 @@ class MultiSelectTest {
     fun `adding many to a playlist saves every one of them`() {
         val base = com.dewijones92.totum.data.playlist.fake.InMemoryLocalPlaylistStore()
         val slow = object : com.dewijones92.totum.data.playlist.LocalPlaylistStore by base {
-            override suspend fun addItem(id: com.dewijones92.totum.domain.PlaylistId, item: PlayableItem) {
+            override suspend fun addItem(id: com.dewijones92.totum.domain.PlaylistId, item: PlayableItem): Boolean {
                 kotlinx.coroutines.delay(DISK_WRITE_MS)
-                base.addItem(id, item)
+                return base.addItem(id, item)
             }
         }
         val container = FakeAppContainer(localPlaylistStore = slow)

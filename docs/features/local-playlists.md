@@ -1,12 +1,12 @@
 ---
-title: 🎶 Local playlists, with phone files
+title: 🎶 Local playlists, with phone files and whole-playlist downloads
 kind: feature
 area: library
-status: playlists shipped; phone files in a playlist, Add files on a playlist page and Copy to the Pi built 2026-12-12 (wave F pack F10, ADR 244; JVM tests only, none seen on a device)
-updated: 2026-12-12
+status: playlists shipped; phone files in a playlist, Add files on a playlist page and Copy to the Pi built 2026-12-12 (wave F pack F10, ADR 244; JVM tests only, none seen on a device); whole-playlist download and what an add did built 2026-12-24 (ADR 257)
+updated: 2026-12-24
 ---
 
-# 🎶 Local playlists, with phone files
+# 🎶 Local playlists, with phone files and whole-playlist downloads
 
 A local playlist is a named, ordered list of `PlayableItem`s kept in Room (`LocalPlaylistStore`), able to mix a podcast episode, a
 video, a downloaded song and a file on the phone. Decisions: [ADR 244](../adr/0244-a-search-says-where-it-searches-from-a-picked-file-is-a-phone-file-and-a-phone-file-can-be-copied-to-the-pi.md);
@@ -23,10 +23,27 @@ the request that began it is [the todo](../todos/playlists-from-phone-files-and-
   unless it was copied there (**📤 Copy to 🏠 Pi** in the item menu, ADR 244 section 4), and a batch containing one still stays on the phone
   for them (ADR 215).
 
+## Making one and taking it offline (2026-12-24, [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md))
+
+- **Make one from a few songs**: press and hold a song in any list, tick the others, *Add to playlist*, type a name. The message
+  says what happened ("✅ Added 5 to “Road trip” · 2 already there") and **Open** goes to the playlist.
+- **⬇️ on the playlist page** fetches what is missing, after one question for the whole batch. It is the same button and the same
+  rules on ⭐ Starred, an account playlist and an album. ⭐ Starred and an account playlist are read to their last page first; if a
+  page fails, the question says the rest could not be read and offers what was found.
+- **The line under it** says "📱 12 of 30 on this phone", what is on its way and what can't be downloaded. A phone file counts as
+  on the phone. In Library > Playlists every row has the same line.
+- **Several at once**: press and hold playlists in the list, then ⬇️ Download all. An item in two of them is fetched once.
+- **Removing never deletes**: a downloaded file stays when its item leaves the playlist or the playlist is deleted.
+- **An empty playlist** says how to fill it and has a Search button.
+
 ## Files
 
 | Piece | Where |
 |---|---|
+| Download a whole collection, the question, the line | `app/…/downloads/CollectionDownloads.kt`, `app/…/ui/common/DownloadAll.kt`, `core/domain/…/OfflineCount.kt` |
+| Reading a list to its last page | `lib/common/…/PageWalk.kt` (`walkPages`) |
+| What an add did, and Open | `core/data/…/playlist/PlaylistAddition.kt` (`addAll`), `app/…/ui/playlist/PlaylistAdded.kt`, `PlaylistRequests.kt` |
+| Counts for every row, without work per percent | `app/…/downloads/DownloadStandings.kt`, `LocalPlaylistStore.observeMembers` |
 | Store, items, order | `core/data/…/playlist/` (`LocalPlaylistStore`), `app/…/ui/playlist/` |
 | Add files on a page, the sheet, the one picker launcher | `app/…/ui/library/AddedFilesAsk.kt` (`rememberAddFilesLauncher`), `app/…/phonemedia/AddedFiles.kt` (`PlaylistLanding`), `LocalPlaylistDetailScreen` |
 | The group | `LocalPlaylistDetailViewModel.playAll` / `playFrom` (`QueueGroup(id, name)`) |
@@ -34,9 +51,17 @@ the request that began it is [the todo](../todos/playlists-from-phone-files-and-
 ## Tests
 
 `LocalPlaylistWithPhoneFilesTest` (a phone song, a phone film and a web video play as one group; a phone item is accepted as playable),
-`AddedFilesTest` (into a playlist), `LocalPlaylistDetailUndoTest`.
+`AddedFilesTest` (into a playlist), `LocalPlaylistDetailUndoTest`. Whole-playlist downloads and adding: `OfflineCountTest`, `PageWalkTest`,
+`CollectionDownloadsTest`, `WholePlaylistDownloadTest`, `DownloadAllLabelTest`, `PlaylistRequestsTest`, `LocalPlaylistStoreTest`; instrumented
+`PickSongsAndDownloadPlaylistsTest`, which also takes the pictures.
+
+## Diagnostics
+
+`[download] dewidebug download all of "<title>" from <where>: N in all, N on the phone, N in progress, N to ask for [listed twice=…,
+cannot be fetched=…, whole list=…, how=…]` · `[playlist] dewidebug added N to "<name>" …` · `[nav] open the playlist <id> (from …)`.
 
 ## Owed
 
 - Looking at the playlist page and the sheet on a device (the system picker cannot be driven from a JVM test).
+- Items added later are not downloaded by themselves, and a playlist cannot be reordered.
 - A playlist's phone members do not show that the Pi has a copy, and a mixed playlist cannot yet play on a Pi target.

@@ -51,9 +51,13 @@ import com.dewijones92.totum.data.captions.RoutedCaptionOffers
 import com.dewijones92.totum.data.channel.ChannelLatestUploads
 import com.dewijones92.totum.data.channel.ChannelRepository
 import com.dewijones92.totum.data.channel.DefaultChannelRepository
+import com.dewijones92.totum.data.channel.FileChannelCheckMemory
 import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.PodcastSubscriptionItemsSource
 import com.dewijones92.totum.data.content.SeenItemsTracker
+import com.dewijones92.totum.data.diagnostics.FileExitMarker
+import com.dewijones92.totum.data.diagnostics.FileReportedCrashes
+import com.dewijones92.totum.data.diagnostics.ProcessExits
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadedCaptions
@@ -171,7 +175,10 @@ import com.dewijones92.totum.diagnostics.featureDiagnostics
 import com.dewijones92.totum.diagnostics.installAndroidLogSink
 import com.dewijones92.totum.diagnostics.installFlightRecorder
 import com.dewijones92.totum.diagnostics.knownHomeHosts
+import com.dewijones92.totum.diagnostics.memoryNow
 import com.dewijones92.totum.diagnostics.preferencesOf
+import com.dewijones92.totum.diagnostics.readProcessExits
+import com.dewijones92.totum.diagnostics.reportRedactorFor
 import com.dewijones92.totum.diagnostics.reportSecrets
 import com.dewijones92.totum.diagnostics.runningOnAnEmulator
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
@@ -202,6 +209,7 @@ import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
@@ -288,6 +296,7 @@ import com.dewijones92.totum.mobiledata.reachedLimit
 import com.dewijones92.totum.moments.withMoments
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
+import com.dewijones92.totum.music.HeardSongs
 import com.dewijones92.totum.music.KeptArtistSongs
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.music.MusicRadio
@@ -581,6 +590,7 @@ interface AppContainer {
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
+    val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
     val channelChooser: ChannelChooser
 
@@ -1270,6 +1280,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 outbox = FileOutbox(File(context.filesDir, "home/send-home-outbox.json")),
             ),
             phoneVersion = BuildConfig.VERSION_NAME,
+            onNewerPi = { appUpdate.newerBuildSeen(it, "the Pi") },
         ).also {
             it.shareSender = { text -> sendHome().send(text) }
             it.phoneInbox = phoneInboxApi()
@@ -1444,6 +1455,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    override val collectionDownloads: CollectionDownloads by lazy {
+        CollectionDownloads(
+            downloadManager,
+            episodeDownloads,
+            downloadChooser,
+            applicationScope,
+            operations,
+            finding = { title -> context.getString(R.string.collection_finding, title) },
+        )
+    }
+
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
     override val channelChooser: ChannelChooser by lazy {
@@ -1491,7 +1513,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val feedCache: FeedCache by lazy { RoomFeedCache(database.cachedFeedDao()) }
 
     override val channelLatestUploads: ChannelLatestUploads by lazy {
-        ChannelLatestUploads(textFetcher, RoomChannelLatestStore(database.channelLatestDao()))
+        ChannelLatestUploads(
+            textFetcher,
+            RoomChannelLatestStore(database.channelLatestDao()),
+            memory = FileChannelCheckMemory(java.io.File(context.filesDir, "channel-check-failures.tsv")),
+            memoryNow = { memoryNow(context) },
+        )
     }
 
     override val sourceGroupStore: SourceGroupStore by lazy {
@@ -1624,6 +1651,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             context,
             stateProviders = ::diagnosticState,
             onReportWritten = { kind -> diagnosticsUploader.reportWritten(kind) },
+            reportedCrashes = reportedCrashes,
         )
     }
 
@@ -1736,10 +1764,37 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         ).start()
     }
 
+    private val reportedCrashes by lazy { FileReportedCrashes(File(context.filesDir, "reported-crashes.txt")) }
+
+    private val processExits by lazy {
+        ProcessExits(
+            FileExitMarker(File(context.filesDir, "process-exit-marker.txt")),
+            reportedCrashes = reportedCrashes,
+            redact = { text ->
+                val settings = appPreferences.settings.value
+                reportRedactorFor(settings.homeServerBase, settings.homeServerToken, settings.prowlarrApiKey)
+                    .redact(text)
+            },
+        )
+    }
+
+    private fun readWhyTheLastProcessEnded() {
+        if (runningUnderInstrumentation()) return processExits.notRead("a test run is driving this process")
+        applicationScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { readProcessExits(context, processExits, crashReporter::reportExits) }
+                    .onFailure {
+                        Diag.warn(ProcessExits.TAG, "dewidebug reading why earlier processes ended failed", it)
+                    }
+            }
+        }
+    }
+
     override fun installCrashReporting() {
         installAndroidLogSink()
         installFlightRecorder(context, BuildConfig.VERSION_NAME)
         crashReporter.install()
+        readWhyTheLastProcessEnded()
         // Turns the event trail into a timeline: transitions alone never show a download
         // stuck at 40%, which is exactly when it is the problem.
         ActivitySnapshotter(playbackController, downloadManager, playbackQueue, applicationScope).start()
@@ -1884,7 +1939,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics()
                 },
             ),
         )
@@ -2486,6 +2541,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             discoverEngine(),
             operations,
             placementChooser,
+            variety = { appPreferences.settings.value.radioVariety },
+            heard = { HeardSongs { statsLog.all() }.read() },
         )
     }
 

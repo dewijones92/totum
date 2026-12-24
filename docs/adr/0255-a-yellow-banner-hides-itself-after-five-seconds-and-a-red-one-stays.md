@@ -26,6 +26,8 @@ updated: 2026-12-24
   Counting the app being in the background as
   covered, beside the full player, the Shorts reel and a page over the shell, is the builder's call (the same unseen 5 s
   in another form); so is every other shape below.
+  Since #90 only a Pi that is *behind* the phone raises the yellow line; a newer one leads to the red out-of-date banner,
+  which never hides.
   It was numbered 251 until 2026-12-24, when ADR 251 (the player's padlock) had reached main first.
 
 ## Context
@@ -48,7 +50,7 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
   so:
   - the same problems after a recomposition or a tab switch stay hidden (the state is one per shell, not per tab);
   - the same problem in new words (a number ticking inside it: the free space in the downloads banner, "Only N GB free",
-    "N releases apart") stays hidden if it had hidden, and if it is still up its text updates at once and it hides 5 s on
+    or the Pi's version) stays hidden if it had hidden, and if it is still up its text updates at once and it hides 5 s on
     screen after it first appeared, not 5 s after the new words;
   - a problem going away keeps a hidden banner hidden, and so does that problem coming back, as long as it was in the set
     that hid; only a problem that was not in that set, a kind change of the YouTube banner, a YouTube problem renewed
@@ -116,7 +118,7 @@ up for as long as the problem lasts, as before. Size and look are unchanged.** O
 
 Keying on the exact words (the first cut of this change) brought a hidden banner back whenever a number inside it moved:
 the downloads banner's title carries the free space, which is re-read every minute; the Pi's disk problem says "Only N GB
-free"; the Pi version line says how many releases apart. Each would have shown the banner again for 5 s with nothing new to
+free"; the Pi version line said how many releases apart (it gives no count since #90). Each would have shown the banner again for 5 s with nothing new to
 know. On review, before it shipped, the orchestrator settled it: **key on which problems it shows, not its wording**, and
 then, on a second review, **a problem going away must not bring a hidden banner back**. Each builder gives its content a
 `BannerIdentity`, a set of problem names:

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.channel.ChannelCheckProgress
+import com.dewijones92.totum.data.channel.ChannelCheckSummary
 import com.dewijones92.totum.data.channel.ChannelLatestUploads
 import com.dewijones92.totum.data.feed.FeedCache
 import com.dewijones92.totum.data.podcast.PodcastRepository
@@ -83,6 +84,9 @@ class AllSubscriptionsViewModel(
     }
 
     val checking: StateFlow<ChannelCheckProgress?> = channelUploads?.progress ?: MutableStateFlow(null)
+
+    val held: StateFlow<ChannelCheckSummary.HeldAfterServerErrors?> = (channelUploads?.showHeld ?: flowOf(null))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     private val subscribedChannels = channels
 

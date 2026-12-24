@@ -18,6 +18,7 @@ import com.dewijones92.totum.ui.cast.AirPlayPinDialog
 import com.dewijones92.totum.ui.cast.NearbyProtocolChooserDialog
 import com.dewijones92.totum.ui.channel.ChannelScreen
 import com.dewijones92.totum.ui.common.ChannelChoiceAsk
+import com.dewijones92.totum.ui.common.CollectionDownloadAsk
 import com.dewijones92.totum.ui.common.DeletedDownloadsUndo
 import com.dewijones92.totum.ui.common.DownloadChoiceAsk
 import com.dewijones92.totum.ui.common.EpisodePicker
@@ -58,6 +59,7 @@ internal fun ShellOverlays(
         container.downloadChooser.suggestedPlace().takeIf { container.downloadChooser.homeAvailable },
         container.downloadChooser::qualityFor,
     )
+    CollectionDownloadAsk(container.collectionDownloads)
     // A playlist opened from the channel overlay. This passed `{}` and swallowed the tap: a
     // channel reached via "go to channel" listed its playlists and none of them would open.
     var playlist by remember(source) { mutableStateOf<Playlist?>(null) }

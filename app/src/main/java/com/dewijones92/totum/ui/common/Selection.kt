@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.pillar
@@ -297,12 +298,14 @@ fun mediaBulkActions(
         val downloads = downloadStates.value
         actions?.let { a ->
             val onDisk = chosen.filter { downloads[it.id] is DownloadState.Downloaded }
+            val songsOnly = chosen.all { it.contentKind == MediaContentKind.MUSIC }
             val alsoAtHome = onDisk.any { homeJobs.value[it.id] != null }
             val missing = chosen.filter { item ->
                 when (val state = downloads[item.id]) {
                     is DownloadState.Downloading -> false
                     is DownloadState.Downloaded ->
-                        state.audioOnly && !downloadAudioOnly && item.pillar == MediaKind.VIDEO
+                        state.audioOnly && !downloadAudioOnly && item.pillar == MediaKind.VIDEO &&
+                            item.contentKind != MediaContentKind.MUSIC
                     else -> true
                 }
             }
@@ -314,11 +317,11 @@ fun mediaBulkActions(
                     ?.takeIf { chosen.count { it.radioVideoId() != null } >= 2 },
                 discover?.let { start -> BulkAction(R.string.discover_from_these) { start(chosen) } }
                     ?.takeIf { chosen.any { it.discoverSeed() != null } },
-                BulkAction(R.string.download_bulk_choose) {
+                BulkAction(if (songsOnly) R.string.music_download_album else R.string.download_bulk_choose) {
                     Diag.log(
                         "select",
                         "download ${chosen.size} selected, ${missing.size} not yet on the phone as wanted; " +
-                            "the sheet asks sound or video and which quality",
+                            if (songsOnly) "songs, so their sound" else "the sheet asks sound or video and quality",
                     )
                     val offered = chosen.filter {
                         downloads[it.id] !is DownloadState.Downloading && it.toPlayableOrNull() != null

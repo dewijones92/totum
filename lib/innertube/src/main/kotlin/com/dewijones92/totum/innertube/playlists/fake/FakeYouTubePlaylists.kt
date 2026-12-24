@@ -13,11 +13,14 @@ public class FakeYouTubePlaylists(
 ) : YouTubePlaylists {
     override suspend fun myPlaylists(): PlaylistsResult = playlists
 
+    public var videosByToken: Map<String?, PlaylistVideosResult> = emptyMap()
+
     /** Every requested continuation, so a test can assert the token was threaded through. */
     public val requestedTokens: MutableList<PageToken?> = mutableListOf()
 
     override suspend fun videosIn(browseId: String, after: PageToken?): PlaylistVideosResult {
         requestedTokens.add(after)
-        return videos
+        if (videosByToken.isEmpty()) return videos
+        return videosByToken[after?.value] ?: PlaylistVideosResult.Failure("no page ${after?.value}")
     }
 }

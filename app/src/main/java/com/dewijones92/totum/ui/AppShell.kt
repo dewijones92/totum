@@ -38,7 +38,6 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.ReelStart
-import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.navigation.TabNews
 import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
@@ -68,6 +67,7 @@ import com.dewijones92.totum.ui.motion.sharedXAxis
 import com.dewijones92.totum.ui.music.MusicScreen
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
+import com.dewijones92.totum.ui.player.GestureLockControls
 import com.dewijones92.totum.ui.player.LocalPlayerLinks
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import com.dewijones92.totum.ui.player.OpenVideoOnLandscape
@@ -77,6 +77,7 @@ import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
 import com.dewijones92.totum.ui.player.rememberWatchActions
+import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
@@ -151,8 +152,9 @@ fun AppShell(
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
-    AnswerDownloadsRequests(consume = false) {
-        Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
+    AnswerLibraryRequests { what ->
+        Diag.log("nav", "$what asked for: switching to the Library from ${selected.name}")
+        tabs.tabChosen()
         selected = TopLevelDestination.Library
         showFullPlayer = false
         shortsReel = null
@@ -471,6 +473,9 @@ private fun FullPlayerFor(
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
     val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
+    val lock = remember(gestureLocked, container) {
+        GestureLockControls(gestureLocked, container.gestureLock::toggle, container.gestureLock::takeTip)
+    }
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,
@@ -513,10 +518,7 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings),
-            gestureLocked = gestureLocked,
-            onToggleGestureLock = {
-                container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner")
-            },
+            lock = lock,
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )

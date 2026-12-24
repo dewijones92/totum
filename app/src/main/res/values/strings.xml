@@ -68,6 +68,7 @@
     <string name="all_subscriptions_empty_supporting">➕ Follow a podcast, or sign in to YouTube, and every channel and show you follow appears here, newest upload first.</string>
     <string name="all_subscriptions_no_recent">📭 No uploads found</string>
     <string name="all_subscriptions_checking">⏳ Checking channels for their latest upload… %1$d of %2$d</string>
+    <string name="all_subscriptions_held">⚠️ Channel check paused: YouTube\'s channel feeds kept answering with server errors at %1$s, so channels are checked again after %2$s. Pull to refresh to try now.</string>
     <string name="history_empty">📭 Nothing played yet.</string>
     <string name="history_clear">🧹 Clear all</string>
     <string name="queue_title">Queue</string>
@@ -674,7 +675,9 @@
     <string name="kid_lock_hint">🔒 Pins the app: unpin with the phone\'s PIN</string>
     <string name="kid_lock_pinning_off">📌 Not pinned yet, so only Totum is locked. If Android asked, tap Got it; if App pinning is off, turn it on in Settings for a full lock. To unlock now, hold the top-left corner for 3 seconds.</string>
     <string name="gesture_lock">Gesture lock</string>
-    <string name="gesture_lock_on">🔒 Screen locked: taps and swipes do nothing — hold the top-left corner for 3 seconds to unlock</string>
+    <string name="gesture_lock_button">Lock the screen</string>
+    <string name="gesture_lock_tip">🔒 Tap the padlock to lock the screen for a child</string>
+    <string name="gesture_lock_hint">🔒 Screen locked\nTo unlock, hold the top-left corner for 3 seconds</string>
     <string name="gesture_lock_off">🔓 Screen unlocked: taps and swipes work again</string>
     <string name="gesture_lock_badge">🔒 Screen locked</string>
     <string name="pin_added">📌 Pinned \"%1$s\"</string>
@@ -704,8 +707,6 @@
     <string name="music_could_not_load">📡 Couldn\'t load this. Check your connection and try again.</string>
     <string name="music_retry">Try again</string>
     <string name="music_about">About</string>
-    <string name="music_album_offline">📥 The whole album is on the phone</string>
-    <string name="music_album_offline_progress">📥 On the phone: %1$d/%2$d · Downloading: %3$d</string>
     <string name="music_show_fewer">Show fewer</string>
     <plurals name="music_show_all">
         <item quantity="one">Show all</item>
@@ -751,10 +752,6 @@
     <string name="music_radio_started">📻 Radio started from \"%1$s\"</string>
     <string name="music_album_queued">⏭️ \"%1$s\" goes next</string>
     <string name="music_album_added">➕ \"%1$s\" added to the end of the queue</string>
-    <plurals name="music_album_downloading">
-        <item quantity="one">⬇️ Downloading 1 song as audio</item>
-        <item quantity="other">⬇️ Downloading %1$d songs as audio</item>
-    </plurals>
     <string name="subtitles_off">⚪ Off</string>
     <string name="status_offline_audio">Audio saved offline</string>
     <string name="status_offline_video">Video saved offline</string>
@@ -1206,6 +1203,23 @@
     <string name="placement_now_spoken">Play now</string>
     <string name="placement_after_spoken">Play after the current item</string>
     <string name="placement_end_spoken">Add to the end of the queue</string>
+    <string name="radio_variety_title">📻 How varied should it be?</string>
+    <string name="radio_variety_familiar">🏠 Familiar</string>
+    <string name="radio_variety_familiar_spoken">Familiar</string>
+    <string name="radio_variety_familiar_explained">The closest matches, in YouTube\'s own order. Mostly the same songs each time.</string>
+    <string name="radio_variety_balanced">🎚️ Balanced</string>
+    <string name="radio_variety_balanced_spoken">Balanced</string>
+    <string name="radio_variety_balanced_explained">Close matches with some surprises mixed in. Songs you heard this week take a rest.</string>
+    <string name="radio_variety_adventurous">🎲 Adventurous</string>
+    <string name="radio_variety_adventurous_spoken">Adventurous</string>
+    <string name="radio_variety_adventurous_explained">Mostly new artists and lesser-known songs. Songs you heard this month take a rest.</string>
+    <string name="radio_tune">🎛️ Tune</string>
+    <string name="radio_tune_spoken">Tune %1$s</string>
+    <string name="radio_tune_title">🎛️ Tune %1$s</string>
+    <string name="radio_tune_explained">ℹ️ The song playing now carries on. The radio\'s songs after it are swapped for new ones.</string>
+    <string name="radio_tune_apply">🎛️ Re-tune</string>
+    <string name="radio_mood_title">🎭 Mood</string>
+    <string name="radio_mood_any">✨ Any</string>
     <string name="placement_last_chosen_state">Last chosen</string>
     <string name="placement_last_chosen_hint">✅ The filled button is what you chose last time</string>
     <string name="shuffle_all_of">Shuffle all of %1$s</string>
@@ -1363,6 +1377,13 @@
     <plurals name="ops_discover_done">
         <item quantity="one">🔭 %2$s: 1 song to start, more as you listen</item>
         <item quantity="other">🔭 %2$s: %1$d songs to start, more as you listen</item>
+    </plurals>
+    <string name="ops_tune_radio">🎛️ Re-tuning %1$s</string>
+    <string name="ops_tune_radio_nothing_because">📭 %1$s: nothing changed (%2$s)</string>
+    <string name="ops_tune_radio_stopped">⏹️ %1$s: stopped, so nothing changed</string>
+    <plurals name="ops_tune_radio_done">
+        <item quantity="one">✅ %2$s: 1 new song up next</item>
+        <item quantity="other">✅ %2$s: %1$d new songs up next</item>
     </plurals>
     <plurals name="ops_found">
         <item quantity="one">🔎 1 found so far</item>

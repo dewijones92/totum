@@ -2,7 +2,7 @@
 title: Radio tops itself up; repeat and shuffle are queue features, for both pillars
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 27. Radio tops itself up; repeat and shuffle are queue features, for both pillars
@@ -145,3 +145,11 @@ Tested by `RadioMixTest` (the helper) and `MusicRadioTest` (start, top-up and mi
   `radio.live = <group> topping up=… ahead=N`.
 - What happens to an old radio block's remainder (it still plays by queue order) is unchanged: Dewi's decision, noted in
   [the todo](../todos/batch-c-playback-and-queue-fixes.md).
+
+## Amended 2026-12-24 (a radio has a variety dial)
+
+[ADR 256](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) adds a dial (🏠 Familiar, 🎚️ Balanced, 🎲 Adventurous) and moods. What this ADR says about a batch, the order
+YouTube gave it in, three songs per artist and the seed's artist without a limit, is now the **Familiar** stop. The default,
+Balanced, keeps two per artist and five of the seed's own. "YouTube Music's radio endpoint takes no temperature" is still true of
+the request, but not the whole story: its reply carries filter chips that are stations of their own. `RadioMix.kt` moved to
+`:core:data` (`data/radio/`), and `MusicRadio.wanted` became `RadioBatches.pick`.
