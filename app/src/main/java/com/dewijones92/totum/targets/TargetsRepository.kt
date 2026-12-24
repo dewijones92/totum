@@ -33,9 +33,11 @@ import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetRevisions
 import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.data.targets.toWire
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
 import com.dewijones92.totum.operations.Operations
@@ -76,6 +78,7 @@ class TargetsRepository(
     playLog: suspend (PlayableItem, PlayedOn, Long?) -> Unit = { _, _, _ -> },
     playCursor: PlayCursorStore = InMemoryPlayCursor(),
     known: KnownItems = KnownItems.NONE,
+    private val skipCategories: () -> Set<SkipCategory>? = { null },
 ) : QueueDestination, TargetDeck {
 
     val available: Boolean get() = client != null
@@ -142,6 +145,7 @@ class TargetsRepository(
     private var troubleFromRead = false
     private var failures = 0
     private val changes = LogOnChange("targets")
+    private val answers = TargetAnswerLog()
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
     fun select(id: String?, wake: Boolean = false) {
@@ -307,6 +311,7 @@ class TargetsRepository(
                 live.value = read
                 collector?.collect(why)
                 recorder.noteWholeRead(read, why)
+                read.forEach(answers::note)
                 listedAny.value = read.isNotEmpty()
                 noteAddress(answer.value.browserAddress)
                 markHome(why)
@@ -355,7 +360,10 @@ class TargetsRepository(
                 "shuffle=${request.shuffle} loop=${request.loop} repeat=${request.repeat}",
         )
         val seq = order.issue()
-        val answer = home.queue(id, request.copy(understandsStarting = true))
+        val answer = home.queue(
+            id,
+            request.copy(understandsStarting = true, skipCategories = skipCategories()?.toWire()),
+        )
         logAnswer(id, "${request.mode} of ${request.items.size}", answer)
         if (answer is HomeAnswer.Ok) {
             replace(answer.value, seq)
@@ -812,6 +820,7 @@ class TargetsRepository(
             }
         }
         recorder.noteOne(state)
+        answers.note(state)
         collector?.let { found -> scope.launch { found.collect("an answer for ${state.target.label}") } }
         paint(live.value.map { it.target })
     }

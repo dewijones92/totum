@@ -127,12 +127,18 @@ internal class AirPlayV2State {
     var positionMs: Long = 0L
     var durationMs: Long? = null
     var rate: Double = 0.0
+    var bufferEmpty: Boolean = false
+
+    val paused: Boolean get() = rate <= 0.0 && durationMs != null && !bufferEmpty
+
+    fun reading(atMs: Long): CastReading = CastReading(positionMs, durationMs, rate > 0.0, atMs, paused)
 
     fun reset(initialItemUuid: String? = null) {
         itemUuid = initialItemUuid
         positionMs = 0L
         durationMs = null
         rate = 0.0
+        bufferEmpty = false
     }
 
     enum class Outcome { NONE, INFO, ENDED, FAILED }
@@ -213,6 +219,7 @@ internal class AirPlayV2State {
         } else if (dur != null) {
             durationMs = (dur * AirPlayProtocol.MS_PER_SECOND).toLong()
         }
+        (payload["playbackBufferEmpty"] as? Boolean)?.let { bufferEmpty = it }
         val r = (payload["rate"] as? Number)?.toDouble()
         if (stateName == "paused") {
             rate = 0.0
@@ -298,6 +305,8 @@ public class AirPlayControl(
     override var onEnded: (failed: Boolean) -> Unit = {}
 
     override var onLost: (reason: String) -> Unit = {}
+
+    override var onPlaysNow: (playing: Boolean) -> Unit = {}
 
     override val model: String? get() = discoveredModel ?: modelName
 
@@ -533,10 +542,10 @@ public class AirPlayControl(
         val reading: CastReading
         synchronized(v2State) {
             outcome = v2State.apply(command)
-            reading = CastReading(v2State.positionMs, v2State.durationMs, v2State.rate > 0.0, clock())
+            reading = v2State.reading(clock())
         }
         when (outcome) {
-            AirPlayV2State.Outcome.INFO -> latest = reading
+            AirPlayV2State.Outcome.INFO -> heard(reading)
             AirPlayV2State.Outcome.ENDED -> {
                 if (generation.compareAndSet(gen, gen + 1)) {
                     loaded = false
@@ -553,6 +562,12 @@ public class AirPlayControl(
             }
             AirPlayV2State.Outcome.NONE -> Unit
         }
+    }
+
+    private fun heard(reading: CastReading) {
+        val before = latest?.playsNow
+        latest = reading
+        reading.playsNow?.takeIf { it != before }?.let(onPlaysNow)
     }
 
     public fun pollOnce() {
@@ -589,25 +604,30 @@ public class AirPlayControl(
         )
         if (resp.statusCode !in HTTP_OK || resp.body.isEmpty()) return
         val info = runCatching { Bplist.decodeAny(resp.body) as? Map<*, *> }.getOrNull() ?: return
-        val durationSec = (info["duration"] as? Number)?.toDouble()
-        val positionSec = (info["position"] as? Number)?.toDouble() ?: 0.0
-        val rate = (info["rate"] as? Number)?.toDouble() ?: 0.0
-        val ready = info["readyToPlay"] as? Boolean
-        if (durationSec != null && durationSec > 0.0) {
-            if (rate > 0.0) sawV1Playing = true
-            latest = CastReading(
-                positionMs = (positionSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
-                durationMs = (durationSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
-                playing = rate > 0.0,
-                atMs = clock(),
-            )
-        } else if (sawV1Playing && (ready == false || info.isEmpty())) {
+        val reading = v1Reading(info)
+        if (reading != null) {
+            if (reading.playing) sawV1Playing = true
+            heard(reading)
+        } else if (sawV1Playing && (info["readyToPlay"] == false || info.isEmpty())) {
             if (generation.compareAndSet(gen, gen + 1)) {
                 loaded = false
                 Diag.log(TAG, "dewidebug airplay $label v1 playback ended cleanly")
                 onEnded(false)
             }
         }
+    }
+
+    private fun v1Reading(info: Map<*, *>): CastReading? {
+        val durationSec = (info["duration"] as? Number)?.toDouble()?.takeIf { it > 0.0 } ?: return null
+        val positionSec = (info["position"] as? Number)?.toDouble() ?: 0.0
+        val rate = (info["rate"] as? Number)?.toDouble() ?: 0.0
+        return CastReading(
+            positionMs = (positionSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
+            durationMs = (durationSec * AirPlayProtocol.MS_PER_SECOND).toLong(),
+            playing = rate > 0.0,
+            atMs = clock(),
+            paused = rate <= 0.0 && info["readyToPlay"] != false && info["playbackBufferEmpty"] != true,
+        )
     }
 
     private fun startLoops(gen: Int) {
@@ -641,7 +661,7 @@ public class AirPlayControl(
                 sendV2Command(mapOf("type" to "setRate", "rate" to targetRate))
                 synchronized(v2State) {
                     v2State.rate = targetRate
-                    latest = CastReading(v2State.positionMs, v2State.durationMs, !paused, clock())
+                    latest = v2State.reading(clock())
                 }
             } else {
                 transport?.exchange(
@@ -650,7 +670,7 @@ public class AirPlayControl(
                     protocol = "HTTP/1.1",
                     headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
                 )
-                latest = latest?.let { CastReading(it.positionMs, it.durationMs, !paused, clock()) }
+                latest = latest?.let { CastReading(it.positionMs, it.durationMs, !paused, clock(), paused) }
             }
             Diag.log(TAG, "dewidebug airplay $label pause=$paused sent (route=$activeRoute)")
         } catch (e: IOException) {
@@ -679,7 +699,7 @@ public class AirPlayControl(
                 )
                 synchronized(v2State) {
                     v2State.positionMs = clamped
-                    latest = CastReading(clamped, v2State.durationMs, v2State.rate > 0.0, clock())
+                    latest = v2State.reading(clock())
                 }
             } else {
                 val seconds = clamped / AirPlayProtocol.MS_PER_SECOND
@@ -689,7 +709,7 @@ public class AirPlayControl(
                     protocol = "HTTP/1.1",
                     headers = mapOf("User-Agent" to AirPlayProtocol.RTSP_USER_AGENT),
                 )
-                latest = latest?.let { CastReading(clamped, it.durationMs, it.playing, clock()) }
+                latest = latest?.movedTo(clamped, clock())
             }
             Diag.log(TAG, "dewidebug airplay $label seek=${clamped}ms sent (route=$activeRoute)")
         } catch (e: IOException) {

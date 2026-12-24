@@ -29,6 +29,12 @@ public class DlnaControl(
             watch.onLost = value
         }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit
+        get() = watch.onPlaysNow
+        set(value) {
+            watch.onPlaysNow = value
+        }
+
     override val model: String? get() = device?.model ?: device?.friendlyName
 
     override val showsPictures: Boolean get() = picturesListed

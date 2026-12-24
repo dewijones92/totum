@@ -3,8 +3,10 @@ package com.dewijones92.totum.data.sponsorblock
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.net.HttpTextFetcher
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,9 +36,10 @@ public class SponsorBlockSegmentSource(
     override suspend fun segmentsFor(videoId: String): List<SkipSegment> =
         (lookup(videoId) as? SegmentLookup.Answered)?.segments.orEmpty()
 
-    override suspend fun lookup(videoId: String): SegmentLookup {
+    override suspend fun lookup(videoId: String): SegmentLookup = lookup(videoId, categories())
+
+    public suspend fun lookup(videoId: String, enabled: Set<SkipCategory>): SegmentLookup {
         val encoded = URLEncoder.encode(videoId, Charsets.UTF_8)
-        val enabled = categories()
         if (enabled.isEmpty()) return SegmentLookup.Answered(emptyList())
         val query = enabled.joinToString("&") { "category=${it.id}" }
         val url = HttpUrl.of("https://sponsor.ajay.app/api/skipSegments?videoID=$encoded&$query")
@@ -60,7 +63,12 @@ public class SponsorBlockSegmentSource(
                 val pair = element.jsonObject["segment"]?.jsonArray ?: return@mapNotNull null
                 val start = pair.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
                 val end = pair.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-                if (end > start && start >= 0) SkipSegment(start.seconds, end.seconds) else null
+                val category = element.jsonObject["category"]?.jsonPrimitive?.contentOrNull
+                if (end > start && start >= 0) {
+                    SkipSegment(start.seconds, end.seconds, category?.let(SkipCategory::fromId))
+                } else {
+                    null
+                }
             }
         }.getOrNull()
 

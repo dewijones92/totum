@@ -8,6 +8,7 @@ import sys
 MS = 1000
 POLL_SECONDS = 1.0
 V2_INFO_TIMEOUT_SECONDS = 0.5
+V2_INFO_KEYS = ("position", "duration", "rate", "playbackBufferEmpty")
 STOP_WAIT_SECONDS = 5
 SCAN_ATTEMPTS = 2
 SCAN_RETRY_DELAY_SECONDS = 2.0
@@ -61,11 +62,17 @@ def _merge_v2_info(payload, state):
         state["duration"] = None
     elif dur is not None:
         state["duration"] = dur
+    if isinstance(payload.get("playbackBufferEmpty"), bool):
+        state["playbackBufferEmpty"] = payload["playbackBufferEmpty"]
     rate = payload.get("rate")
     if playback_state == "paused":
         state["rate"] = 0.0
     elif isinstance(rate, (int, float)) and not isinstance(rate, bool):
         state["rate"] = float(rate)
+
+
+def filling(info):
+    return info.get("readyToPlay") is False or info.get("playbackBufferEmpty") is True
 
 
 def apply_v2_command(command, state):
@@ -85,7 +92,7 @@ def apply_v2_command(command, state):
         name = command.get("name")
         if name == "paused":
             state["rate"] = 0.0
-        elif name == "playing" and "rate" not in state:
+        elif name == "playing" and not state.get("rate"):
             state["rate"] = 1.0
         elif name == "loading":
             state["duration"] = None
@@ -298,7 +305,7 @@ class PyatvDevice:
                 await asyncio.wait_for(ready.wait(), timeout=V2_INFO_TIMEOUT_SECONDS)
             except asyncio.TimeoutError:
                 pass
-            return {k: self.v2_state[k] for k in ("position", "duration", "rate") if k in self.v2_state}
+            return {k: self.v2_state[k] for k in V2_INFO_KEYS if k in self.v2_state}
 
         import plistlib
 
@@ -466,7 +473,7 @@ class Player:
             duration = info.get("duration")
             rate = info.get("rate", 0.0)
             self.last = {"position": info.get("position", self.last["position"]), "duration": duration, "rate": rate}
-            if duration is None:
+            if duration is None or (not rate and filling(info)):
                 self.status("BUFFERING")
             else:
                 self.status("PLAYING" if rate and rate > 0 else "PAUSED")

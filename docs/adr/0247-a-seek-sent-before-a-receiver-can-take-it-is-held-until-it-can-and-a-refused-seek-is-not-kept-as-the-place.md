@@ -152,3 +152,8 @@ Seen red against the old code (by reasoning; the builder ran no tests):
   already forget, so it guards a future path rather than changing today's behaviour. A stop is not tested on its own: after a stop the deck
   reads the receiver directly, so the place it shows is the same either way.
 - `:cli` `CastWireTest` (+1): `seekRefused` parsed to null before.
+
+## Update 2026-12-24: the deck seeks by itself
+
+A skip of a SponsorBlock segment goes through the deck's own seek, so a refused one is handled as here. After any seek the deck
+does not judge segments from the old place for up to 15 s; see [ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md).

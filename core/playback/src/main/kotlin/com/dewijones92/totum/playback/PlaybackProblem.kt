@@ -1,6 +1,8 @@
 package com.dewijones92.totum.playback
 
 import com.dewijones92.totum.domain.VideoCodecFamily
+import com.dewijones92.totum.domain.VideoProfile
+import com.dewijones92.totum.domain.plainName
 
 public enum class TrackKind { VIDEO, AUDIO }
 
@@ -15,6 +17,7 @@ public sealed interface PlaybackProblem {
         public val mimeType: String? = null,
         public val width: Int? = null,
         public val height: Int? = null,
+        public val codecs: String? = null,
     ) : PlaybackProblem {
         public val decoderStopped: Boolean get() = formatSupported
 
@@ -81,6 +84,7 @@ public fun problemOf(errorName: String, format: ErroredFormat?): PlaybackProblem
             mimeType = mime,
             width = format?.width,
             height = format?.height,
+            codecs = format?.codecs,
         )
     }
 }
@@ -110,55 +114,12 @@ public object CodecWords {
     )
 
     public fun of(mimeType: String?, codecs: String?): String {
-        val parts = codecs?.split('.').orEmpty()
-        val profile = parts.getOrNull(PROFILE_PART)
-        return when {
-            mimeType == null -> codecs ?: "an unknown format"
-            mimeType == "video/hevc" -> hevc(profile)
-            mimeType == "video/avc" -> avc(profile)
-            mimeType == "video/av01" -> av1(parts.getOrNull(AV1_DEPTH_PART))
-            mimeType == "video/x-vnd.on2.vp9" -> vp9(profile, parts.getOrNull(VP9_DEPTH_PART))
-            else -> NAMES[mimeType] ?: codecs ?: mimeType.substringAfter('/').uppercase()
-        }
+        if (mimeType == null) return codecs ?: "an unknown format"
+        val family = VideoCodecFamily.ofMime(mimeType).takeUnless { mimeType in NAMES }
+        val special = VideoProfile.of(codecs)?.takeIf { it.family == family }?.words
+        return family?.let { listOfNotNull(it.plainName, special).joinToString(" ") }
+            ?: NAMES[mimeType]
+            ?: codecs
+            ?: mimeType.substringAfter('/').uppercase()
     }
-
-    private fun hevc(profile: String?): String {
-        val idc = profile?.trimStart('A', 'B', 'C')?.toIntOrNull()
-        return when (idc) {
-            HEVC_MAIN_10 -> "HEVC 10-bit"
-            HEVC_MAIN, HEVC_MAIN_STILL, null -> "HEVC"
-            else -> "HEVC (profile $idc)"
-        }
-    }
-
-    private fun avc(profile: String?): String {
-        val idc = profile?.take(2)?.toIntOrNull(HEX)
-        return when (idc) {
-            AVC_HIGH_10 -> "H.264 10-bit"
-            AVC_HIGH_422 -> "H.264 4:2:2"
-            AVC_HIGH_444 -> "H.264 4:4:4"
-            else -> "H.264"
-        }
-    }
-
-    private fun av1(bitDepth: String?): String =
-        bitDepth?.toIntOrNull()?.takeIf { it > EIGHT_BIT }?.let { "AV1 $it-bit" } ?: "AV1"
-
-    private fun vp9(profile: String?, bitDepth: String?): String =
-        (bitDepth?.toIntOrNull() ?: if (profile?.toIntOrNull() == VP9_PROFILE_2) TEN_BIT else null)
-            ?.takeIf { it > EIGHT_BIT }?.let { "VP9 $it-bit" } ?: "VP9"
-
-    private const val PROFILE_PART = 1
-    private const val AV1_DEPTH_PART = 3
-    private const val VP9_DEPTH_PART = 3
-    private const val HEX = 16
-    private const val HEVC_MAIN = 1
-    private const val HEVC_MAIN_10 = 2
-    private const val HEVC_MAIN_STILL = 3
-    private const val AVC_HIGH_10 = 0x6E
-    private const val AVC_HIGH_422 = 0x7A
-    private const val AVC_HIGH_444 = 0xF4
-    private const val EIGHT_BIT = 8
-    private const val TEN_BIT = 10
-    private const val VP9_PROFILE_2 = 2
 }

@@ -24,6 +24,7 @@ import com.dewijones92.totum.data.home.HomeJobs
 import com.dewijones92.totum.data.home.HomeRetry
 import com.dewijones92.totum.data.home.PhoneDecoder
 import com.dewijones92.totum.data.net.OkHttpTextFetcher
+import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.transcript.TranscriptLoader
@@ -32,6 +33,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.TorrentIds
 import com.dewijones92.totum.domain.isTorrent
 import com.dewijones92.totum.innertube.auth.AccessToken
@@ -145,7 +147,7 @@ internal class HomeDownloads(
     private val nSolver = MemoisedNSolver(NSolver { challenges, playerUrl -> engine.solveN(challenges, playerUrl) })
     private val signatures = SignatureSolver(engine::solveSignatures)
     private val embedded = EmbeddedPlayer(innerTube, HttpVisitorIdSource(http), HttpEmbedHostFlagsSource(http), stamps)
-    private val skipSegments = SponsorBlockSegmentSource(OkHttpTextFetcher(http)) { emptySet() }
+    private val sponsorBlock = SponsorBlockSegmentSource(OkHttpTextFetcher(http)) { emptySet() }
     private val lookups = FileLookupStore(File(dataDir, "lookups"))
     private val handOver = ResolveHandOver(lookups)
     private val streamStatus = StreamStatus(http)
@@ -214,7 +216,7 @@ internal class HomeDownloads(
         Diag.log("home", "a resolver for ${PhoneCodecs(decoders).screen}")
         VideoResolver(
             engine = engine,
-            skipSegments = skipSegments,
+            skipSegments = sponsorBlock,
             codecSupport = PhoneCodecs(decoders),
             playerStreams = InnerTubePlayerStreams(
                 innerTube,
@@ -313,6 +315,16 @@ internal class HomeDownloads(
                 if (resolved == null) " (the item did not resolve)" else "",
         )
         return resolved?.subtitles.orEmpty()
+    }
+
+    suspend fun skipsOf(item: PlayableItem, videoId: String, categories: Set<SkipCategory>): SegmentLookup {
+        val id = item.item.id
+        val copy = manager.observeDownloaded().first().firstOrNull { it.item.id == id }
+        if (copy?.sponsorSegmentsCut == true) {
+            Diag.log("sponsorblock", "${id.value}: not looking segments up, the copy at home had them cut out")
+            return SegmentLookup.Answered(emptyList())
+        }
+        return sponsorBlock.lookup(videoId, categories)
     }
 
     suspend fun castOf(item: PlayableItem, picture: Boolean): CastItem? {

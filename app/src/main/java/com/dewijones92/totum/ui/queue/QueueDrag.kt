@@ -1,35 +1,27 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.QueueDrag
 import com.dewijones92.totum.queue.dragMove
 import com.dewijones92.totum.queue.moveGroupPast
+import com.dewijones92.totum.ui.common.DragGrip
 import com.dewijones92.totum.ui.common.GripHold
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import com.dewijones92.totum.ui.common.SHOWN_WAIT_MS
+import com.dewijones92.totum.ui.common.shownInTime
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
-
-private const val SHOWN_WAIT_MS = 200L
 
 internal class QueueDragSession(val grip: GripHold) {
     var draggingGroup by mutableStateOf(false)
@@ -89,8 +81,7 @@ internal fun rememberQueueReorder(
             is QueueDrag.Ignored -> return@rememberReorderableLazyListState
         }
         val target = queue.state.value
-        val caughtUp = withTimeoutOrNull(SHOWN_WAIT_MS) { snapshotFlow(shown).first { it == target } } != null
-        if (!caughtUp) {
+        if (!shownInTime { shown() == target }) {
             Diag.log(
                 "queue",
                 "drag $fromKey over $toKey: the list had not shown the move after ${SHOWN_WAIT_MS}ms"
@@ -112,26 +103,18 @@ internal fun QueueDragHandle(
     onPickedUp: () -> Unit = {},
     onDropped: () -> Unit = {},
 ) {
-    val haptics = LocalHapticFeedback.current
-    Icon(
-        Icons.Filled.DragHandle,
-        contentDescription = description,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = with(drag.scope) {
-            with(drag.session.grip) { modifier.holdsGrip() }
-                .draggableHandle(
-                    onDragStarted = {
-                        drag.session.pickedUp(drag.key, group)
-                        onPickedUp()
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                    },
-                    onDragStopped = {
-                        drag.session.released(drag.key)
-                        onDropped()
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                    },
-                )
-                .padding(horizontal = 8.dp)
+    DragGrip(
+        scope = drag.scope,
+        grip = drag.session.grip,
+        description = description,
+        modifier = modifier,
+        onPickedUp = {
+            drag.session.pickedUp(drag.key, group)
+            onPickedUp()
+        },
+        onDropped = {
+            drag.session.released(drag.key)
+            onDropped()
         },
     )
 }

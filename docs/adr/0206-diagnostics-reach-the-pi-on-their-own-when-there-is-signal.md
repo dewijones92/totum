@@ -2,13 +2,15 @@
 title: Diagnostics reach the Pi on their own when there is signal
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # 206. Diagnostics reach the Pi on their own when there is signal
 
 - Status: Accepted
 - Date: 2026-12-04
+- Changed by: [ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) (uploads in parts, the 15-minute ceiling, what counts
+  as an attempt, the locks, when "sent" is said)
 - Builds on: [ADR 159](0159-a-crash-screen-and-a-state-dump-for-every-report.md) (a state dump linked to every report),
   [ADR 146](0146-gpl-3-and-reports-go-to-the-pi-only-when-signed-in.md) (reports go to the Pi only when signed in),
   [ADR 190](0190-hold-the-top-right-corner-to-send-a-report-and-a-report-never-blocks-the-next.md) (one report path),

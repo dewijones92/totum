@@ -98,6 +98,42 @@ class CastControlTest {
     }
 
     @Test
+    fun `a receiver that says PAUSED reads as paused, and one that says BUFFERING as neither`() {
+        val told = CopyOnWriteArrayList<Boolean>()
+        val control = control(
+            helper(
+                """
+                echo '{"event":"ready","name":"LG TV","model":"webOS"}'
+                while read line; do
+                  case "${'$'}line" in
+                    *'"cmd":"load"'*)
+                      echo '{"event":"status","state":"PLAYING","idle":null,"positionMs":1000,"durationMs":60000}'
+                      echo '{"event":"status","state":"BUFFERING","idle":null,"positionMs":2000,"durationMs":60000}'
+                      ;;
+                    *'"cmd":"volume"'*)
+                      echo '{"event":"status","state":"PAUSED","idle":null,"positionMs":3000,"durationMs":60000}'
+                      ;;
+                  esac
+                done
+                """.trimIndent()
+            )
+        )
+        control.onPlaysNow = { told += it }
+        runBlocking { control.reachable() }
+
+        control.load("https://new", "audio/mpeg", "New", 0)
+        waitUntil { control.reading()?.positionMs == 2_000L }
+        assertEquals("buffering is neither", null, control.reading()?.playsNow)
+        assertEquals(listOf(true), told.toList())
+
+        control.volume(20)
+        waitUntil { told.size == 2 }
+        assertEquals("paused by its own remote", false, control.reading()?.playsNow)
+        assertEquals(listOf(true, false), told.toList())
+        control.stop()
+    }
+
+    @Test
     fun `playing through the Chromecast player sends the helper a load and no volume`() {
         val log = File(dir, "sent.log")
         val control = control(recordingHelper(log))
