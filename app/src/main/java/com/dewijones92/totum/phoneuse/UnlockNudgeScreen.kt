@@ -111,7 +111,7 @@ fun UnlockNudgeScreen(
 private fun Buttons(waitSeconds: Int, onContinue: () -> Unit, onHome: () -> Unit) {
     OutlinedButton(
         onClick = onHome,
-        modifier = Modifier.fillMaxWidth().height(HOME_HEIGHT).testTag("unlock-nudge-home"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = HOME_HEIGHT).testTag("unlock-nudge-home"),
     ) {
         Text(
             stringResource(R.string.phone_use_nudge_home),
@@ -124,7 +124,7 @@ private fun Buttons(waitSeconds: Int, onContinue: () -> Unit, onHome: () -> Unit
     Button(
         onClick = onContinue,
         enabled = waitSeconds == 0,
-        modifier = Modifier.fillMaxWidth().height(CONTINUE_HEIGHT).testTag("unlock-nudge-continue"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = CONTINUE_HEIGHT).testTag("unlock-nudge-continue"),
     ) {
         Text(
             if (waitSeconds == 0) {

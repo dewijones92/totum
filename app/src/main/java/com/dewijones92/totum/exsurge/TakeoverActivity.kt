@@ -289,7 +289,7 @@ private fun TakeoverButtons(
     Button(
         onClick = onGo,
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(96.dp).testTag("exsurge-go"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).testTag("exsurge-go"),
     ) {
         Text(
             stringResource(R.string.exsurge_action_go_to, destination),
@@ -300,8 +300,16 @@ private fun TakeoverButtons(
         )
     }
     Spacer(Modifier.height(12.dp))
-    OutlinedButton(onClick = onJustWalk, modifier = Modifier.fillMaxWidth().height(64.dp).testTag("exsurge-walk")) {
-        Text(stringResource(R.string.exsurge_action_just_walk), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    OutlinedButton(
+        onClick = onJustWalk,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("exsurge-walk"),
+    ) {
+        Text(
+            stringResource(R.string.exsurge_action_just_walk),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
     }
     Spacer(Modifier.height(12.dp))
     OutlinedButton(

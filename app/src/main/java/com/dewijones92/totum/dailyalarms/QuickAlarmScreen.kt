@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -94,7 +94,7 @@ fun QuickAlarmScreen(
             )
             Button(
                 onClick = { onSet(picked.orEmpty(), time) },
-                modifier = Modifier.fillMaxWidth().height(72.dp).testTag(QUICK_SET_TAG),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(QUICK_SET_TAG),
             ) {
                 Text(stringResource(R.string.quick_alarm_set, DailyAlarmNotifications.hhmm(time)))
             }

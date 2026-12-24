@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -127,17 +128,18 @@ fun QuestionScreen(alarm: DailyAlarm, defaultTime: LocalTime, onAnswer: (LocalTi
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { onAnswer(chosen) },
-                modifier = Modifier.fillMaxWidth().height(72.dp).testTag("dailyalarm-yes")
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("dailyalarm-yes")
             ) {
                 Text(
                     stringResource(R.string.dailyalarm_yes_at, DailyAlarmNotifications.hhmm(chosen)),
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
                 )
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = onDecline,
-                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("dailyalarm-no")
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dailyalarm-no")
             ) {
                 Text(stringResource(R.string.dailyalarm_no_today))
             }
