@@ -65,6 +65,7 @@ import com.dewijones92.totum.ui.motion.sharedXAxis
 import com.dewijones92.totum.ui.music.MusicScreen
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
+import com.dewijones92.totum.ui.player.GestureLockControls
 import com.dewijones92.totum.ui.player.LocalPlayerLinks
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import com.dewijones92.totum.ui.player.OpenVideoOnLandscape
@@ -450,6 +451,9 @@ private fun FullPlayerFor(
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
     val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
+    val lock = remember(gestureLocked, container) {
+        GestureLockControls(gestureLocked, container.gestureLock::toggle, container.gestureLock::takeTip)
+    }
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,
@@ -492,10 +496,7 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings),
-            gestureLocked = gestureLocked,
-            onToggleGestureLock = {
-                container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner")
-            },
+            lock = lock,
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )
