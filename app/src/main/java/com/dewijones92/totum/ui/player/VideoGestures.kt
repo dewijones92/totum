@@ -41,6 +41,7 @@ internal class VideoGestureState(
     private val setTvVolume: (Float) -> Unit = {},
 ) {
     private var tvFraction: Float? = null
+    private var ignoredSwipes = 0
 
     var feedback: AdjustmentFeedback? by mutableStateOf(null)
         private set
@@ -87,6 +88,15 @@ internal class VideoGestureState(
             }
         }
         feedback = feedbackFor(kind)
+    }
+
+    fun ignore(kind: VideoAdjustment) {
+        ignoredSwipes++
+        Diag.log(
+            "gesture",
+            "dewidebug $kind swipe ignored: the brightness and volume swipes are switched off " +
+                "[onTv=${tvVolume() != null} ignoredSoFar=$ignoredSwipes]",
+        )
     }
 
     fun end() {
@@ -180,23 +190,28 @@ internal fun rememberVideoGestures(fullscreen: Boolean, castVolume: CastVolume? 
  * to the mini bar (Dewi, 2026-07-30). Two vertical gestures on one surface cannot both
  * win; splitting them by mode means each is unambiguous where it lives.
  */
-internal fun Modifier.videoAdjustmentGestures(state: VideoGestureState, enabled: Boolean): Modifier =
+internal fun Modifier.videoAdjustmentGestures(
+    state: VideoGestureState,
+    enabled: Boolean,
+    swipesOff: () -> Boolean,
+): Modifier =
     if (!enabled) {
         this
     } else {
         pointerInput(state) {
-            var kind = VideoAdjustment.VOLUME
+            var kind: VideoAdjustment? = null
             val height = size.height.toFloat()
             detectVerticalDragGestures(
                 onDragStart = { offset ->
-                    kind = if (offset.x < size.width / 2f) VideoAdjustment.BRIGHTNESS else VideoAdjustment.VOLUME
-                    state.begin(kind)
+                    val half = if (offset.x < size.width / 2f) VideoAdjustment.BRIGHTNESS else VideoAdjustment.VOLUME
+                    kind = half.takeUnless { swipesOff() }
+                    if (kind == null) state.ignore(half) else state.begin(half)
                 },
-                onDragEnd = { state.end() },
-                onDragCancel = { state.end() },
+                onDragEnd = { if (kind != null) state.end() },
+                onDragCancel = { if (kind != null) state.end() },
                 onVerticalDrag = { change, delta ->
                     change.consume()
-                    state.adjust(kind, delta, height)
+                    kind?.let { state.adjust(it, delta, height) }
                 },
             )
         }
