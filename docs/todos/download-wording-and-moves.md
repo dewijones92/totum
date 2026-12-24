@@ -49,7 +49,7 @@ the feature and the server rather than where a file is.
 
 `AFileSentFromThePhoneIsStoredOnThePiTest` (`:cli`: the phone's own `HomeJobsClient` against the Pi's real server and routes:
 stored, a sound-only copy refused over a full one, a full one replacing sound, no length, a bad id, over the limit, a short
-body, a connection that breaks), `AdoptingAFileSentInTest` and `HomeUploadFrameTest` (`:core:data`), and
+body, a connection that breaks, one that breaks during its own resend), `AdoptingAFileSentInTest` and `HomeUploadFrameTest` (`:core:data`), and
 `MovingAPhoneDownloadToThePiTest` (`:app`: `PhoneUploads` and `sendFromPhone`, move, copy, refusal, too big, stopped from the
 strip, asked twice).
 

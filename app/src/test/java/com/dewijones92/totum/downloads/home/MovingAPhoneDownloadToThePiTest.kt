@@ -253,14 +253,18 @@ class MovingAPhoneDownloadToThePiTest {
     @Test
     fun `a move left from before the app closed claims nothing about a file the phone no longer has`() = runTest {
         phone.place(DownloadedMedia(film, File(temp.root, "gone.mp4").path, audioOnly = false))
-        moving.keep(id.value)
-        val home = home(this)
+        val onThePi = listOf({ pi.listed = emptyList() }, { listed(HomeJobState.DONE, audioOnly = true) })
+        onThePi.forEach { listNow ->
+            listNow()
+            moving.keep(id.value)
+            val home = home(this)
 
-        home.refresh("the app is open again")
-        advanceUntilIdle()
+            home.refresh("the app is open again")
+            advanceUntilIdle()
 
-        assertTrue(notices.said.toString(), notices.said.isEmpty())
-        assertTrue(moving.ids.value.isEmpty())
+            assertTrue("${pi.listed}: ${notices.said}", notices.said.isEmpty())
+            assertTrue(moving.ids.value.isEmpty())
+        }
     }
 
     @Test
