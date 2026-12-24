@@ -106,7 +106,7 @@ class HomeLastHeardTest {
         val home = home(backgroundScope)
 
         home.showLastHeard()
-        assertEquals("still being asked", PiSays.Asking, home.knowledge.value.about(video))
+        assertEquals("still being asked", PiSays.Asking, home.knowledge.value.about(video.item.id))
         home.refresh("launch")
 
         assertEquals(HomeHeard.LastHeard(1_000, fromDisk = true), home.heard.value)
@@ -117,7 +117,7 @@ class HomeLastHeardTest {
         assertTrue(home.jobs.value.isEmpty())
         val remembered = home.knowledge.value
         assertEquals(PiSays.HasIt(CopyForm.VIDEO), remembered.about(MediaItemId("b")))
-        assertEquals("it may have ended since", PiSays.NotHeard, remembered.about(video))
+        assertEquals("it may have ended since", PiSays.NotHeard, remembered.about(video.item.id))
     }
 
     @Test
@@ -129,7 +129,7 @@ class HomeLastHeardTest {
 
         home.showLastHeard()
 
-        assertEquals(PiSays.HasIt(CopyForm.VIDEO), home.knowledge.value.about(video))
+        assertEquals(PiSays.HasIt(CopyForm.VIDEO), home.knowledge.value.about(video.item.id))
         assertEquals(HomeHeard.Live(now), home.heard.value)
         assertEquals(listOf(HomeJobState.DONE), home.view.value.jobs.map { it.state })
     }
@@ -161,7 +161,7 @@ class HomeLastHeardTest {
         val saved = home(backgroundScope)
         saved.refresh("launch")
         saved.showLastHeard()
-        assertEquals(PiSays.NotHeard, saved.knowledge.value.about(video))
+        assertEquals(PiSays.NotHeard, saved.knowledge.value.about(video.item.id))
     }
 
     @Test
