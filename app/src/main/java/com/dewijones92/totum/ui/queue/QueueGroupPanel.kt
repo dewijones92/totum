@@ -1,12 +1,9 @@
 package com.dewijones92.totum.ui.queue
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,7 +16,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.translate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -65,11 +61,12 @@ internal fun panelShape(place: GroupPlace, side: Dp = PANEL_SIDE): Shape {
 internal fun Modifier.cardOnPanel(place: GroupPlace?): Modifier = if (place == null) {
     this
 } else {
-    background(
-        MaterialTheme.colorScheme.surface,
-        InsetShape(MaterialTheme.shapes.large, ROW_CARD_MARGIN_H, ROW_CARD_MARGIN_V, ROW_CARD_MARGIN_V),
-    )
+    background(MaterialTheme.colorScheme.surface, queueCardShape())
 }
+
+@Composable
+internal fun queueCardShape(): Shape =
+    InsetShape(MaterialTheme.shapes.large, ROW_CARD_MARGIN_H, ROW_CARD_MARGIN_V, ROW_CARD_MARGIN_V)
 
 @Composable
 internal fun Modifier.saysItsGroup(title: String?): Modifier {
@@ -85,7 +82,7 @@ internal fun List<String>.namingTheGroup(entry: QueueEntry, place: GroupPlace?):
 }
 
 @Composable
-internal fun GroupPanelHeading(title: String, place: GroupPlace, side: Dp = PANEL_SIDE, dot: Color? = null) {
+internal fun GroupPanelHeading(title: String, place: GroupPlace, side: Dp = PANEL_SIDE) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -93,7 +90,6 @@ internal fun GroupPanelHeading(title: String, place: GroupPlace, side: Dp = PANE
             .groupPanel(place, side)
             .padding(start = 16.dp, end = 16.dp, top = PANEL_GAP + 8.dp, bottom = 4.dp),
     ) {
-        dot?.let { Box(Modifier.padding(end = 8.dp).size(HEADING_DOT).background(it, CircleShape)) }
         Text(
             text = if (place.holdsPlaying) stringResource(R.string.queue_group_title_playing, title) else title,
             style = MaterialTheme.typography.titleSmall,
@@ -134,4 +130,3 @@ internal val PANEL_GAP = 8.dp
 private val PANEL_SIDE = 4.dp
 private val PANEL_BAR = 4.dp
 private val PANEL_CORNER = 24.dp
-private val HEADING_DOT = 10.dp

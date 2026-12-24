@@ -1,30 +1,9 @@
-package com.dewijones92.totum.queue
+package com.dewijones92.totum.data.queue
 
-import com.dewijones92.totum.data.queue.QueueEntry
-import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.domain.ChosenWay
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.domain.PlayReason
 import kotlin.random.Random
 
-fun PlaybackQueue.shuffleGroup(id: String, random: Random = Random.Default) =
-    reorder("shuffle inside group ${state.value.groupLabel(id)}") { it.shufflingWithin(id, random) }
-
-fun PlaybackQueue.shuffleAndPlayGroup(
-    id: String,
-    random: Random = Random.Default,
-    beforePlaying: (List<QueueEntry>) -> Unit = {},
-) {
-    reorder("shuffle and play group ${state.value.groupLabel(id)}") { it.shufflingToPlay(id, random) }
-    beforePlaying(state.value.entries.filter { it.group?.id == id })
-    val start = state.value.entries.indexOfFirst { it.group?.id == id }
-    if (start >= 0) jumpTo(start, reason = PlayReason.Chosen(ChosenWay.SHUFFLE))
-}
-
-fun PlaybackQueue.shuffleGroupOrder(random: Random = Random.Default) =
-    reorder("shuffle the order of ${state.value.upNext.blocks().size} block(s)") { it.shufflingGroupOrder(random) }
-
-internal fun QueueSnapshot.shufflingWithin(groupId: String, random: Random): QueueSnapshot {
+public fun QueueSnapshot.shufflingWithin(groupId: String, random: Random): QueueSnapshot {
     val after = (place + 1).coerceAtLeast(0)
     val slots = entries.indices.filter { it >= after && entries[it].group?.id == groupId }
     if (slots.size < 2) return this
@@ -34,7 +13,7 @@ internal fun QueueSnapshot.shufflingWithin(groupId: String, random: Random): Que
     return copy(entries = reordered)
 }
 
-internal fun QueueSnapshot.shufflingToPlay(groupId: String, random: Random): QueueSnapshot {
+public fun QueueSnapshot.shufflingToPlay(groupId: String, random: Random): QueueSnapshot {
     val members = entries.filter { it.group?.id == groupId }
     if (members.isEmpty()) return this
     val shuffled = members.shuffled(random).let { order ->
@@ -46,14 +25,14 @@ internal fun QueueSnapshot.shufflingToPlay(groupId: String, random: Random): Que
     return rebuiltFrom(others.take(first) + shuffled + others.drop(first))
 }
 
-internal fun QueueSnapshot.shufflingGroupOrder(random: Random): QueueSnapshot {
+public fun QueueSnapshot.shufflingGroupOrder(random: Random): QueueSnapshot {
     val after = (place + 1).coerceAtLeast(0)
     val blocks = entries.drop(after).blocks()
     if (blocks.size < 2) return this
     return copy(entries = entries.take(after) + blocks.shuffled(random).flatMap { it.entries })
 }
 
-internal fun QueueSnapshot.reshufflingRun(
+public fun QueueSnapshot.reshufflingRun(
     first: Int,
     last: Int,
     random: Random,
@@ -64,7 +43,7 @@ internal fun QueueSnapshot.reshufflingRun(
     return rebuiltFrom(entries.take(first) + mixed + entries.drop(last + 1))
 }
 
-internal fun QueueSnapshot.reshufflingEverything(
+public fun QueueSnapshot.reshufflingEverything(
     random: Random,
     avoidFirst: MediaItemId?,
     admits: (QueueEntry) -> Boolean = { true },

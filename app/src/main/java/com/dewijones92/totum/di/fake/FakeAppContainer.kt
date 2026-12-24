@@ -199,6 +199,7 @@ class FakeAppContainer(
     /** Null by default: previews and most tests have no home server, which is the common case. */
     override val torrentSearchSource: SearchSource? = null,
     private val targetsApi: com.dewijones92.totum.data.home.TargetsApi? = null,
+    private val targetWords: com.dewijones92.totum.targets.TargetWords? = null,
     override val askService: AskService? = null,
     override val aiFeatures: AiFeatures = AiFeatures.fake(applicationScope),
     override val askCopies: AskCopies = AskCopies({ emptyList() }),
@@ -422,6 +423,7 @@ class FakeAppContainer(
             operations,
             playLog = { item, on, atMs -> playHistoryStore.record(item, on, atMs) },
             known = com.dewijones92.totum.data.history.KnownItems.inHistory(playHistoryStore),
+            words = targetWords,
         )
     }
     override val nearbyDevices: NearbyDeviceController by lazy {

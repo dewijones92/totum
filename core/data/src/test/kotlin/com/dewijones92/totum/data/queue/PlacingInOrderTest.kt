@@ -190,7 +190,7 @@ class PlacingInOrderTest {
         val order = before.ids().map(::MediaItemId)
 
         val placed = before.inOrder("c", "done", "a").snapshot
-        val restored = placed.restoringOrder(order, "this phone")
+        val restored = placed.orderedBy(order)
 
         assertEquals(before.ids(), restored.ids())
         assertEquals(1, restored.currentIndex)
@@ -206,7 +206,7 @@ class PlacingInOrderTest {
             entries = placed.entries.filterNot { it.item.item.id.value == "a" } + QueueEntry(item("late")),
         )
 
-        val restored = later.restoringOrder(order, "this phone")
+        val restored = later.orderedBy(order)
 
         assertEquals(listOf("playing", "b", "late"), restored.ids())
     }

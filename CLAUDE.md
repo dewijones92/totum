@@ -139,6 +139,8 @@ expressive UI, never template-default, palette only in `theme/Color.kt`, **dynam
   only caller). Play, Add, Play next and Shuffle go to the remembered device through `PlaybackQueue.destination` (ADRs 152,
   169); Play next is placed by `placingNext` (ADR 195). A bulk play asks through `PlacementChooser` and lands through
   `PlaybackQueue.placeAll`, never `playAll` directly (ADR 203).
+- **A change to a queue** is a `QueueEdit` applied by `QueueSnapshot.applying`, on the phone and on a device alike, and the one
+  `QueuePage` shows both (ADR 260).
 - **What an item is**: `MediaItem.pillar` / `PlayHandle.pillar`; where its bytes come from: `PlayableItem.fetchUrl`.
 - **Has something changed?** Collect `PlaybackController.events`; `state` is only how things are now.
 - **Skip segments**: one decider, `SegmentSkipDecider`, with two callers: `Media3PlaybackController`'s position ticker on the

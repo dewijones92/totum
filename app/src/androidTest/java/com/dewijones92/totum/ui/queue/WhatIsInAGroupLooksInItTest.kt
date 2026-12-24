@@ -31,38 +31,26 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
-import com.dewijones92.totum.data.home.HomeAnswer
-import com.dewijones92.totum.data.home.TargetsApi
 import com.dewijones92.totum.data.queue.QueueGroup
-import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
-import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
-import com.dewijones92.totum.data.targets.TargetQueueRequest
 import com.dewijones92.totum.data.targets.TargetState
-import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.targets.ContextTargetWords
-import com.dewijones92.totum.targets.InMemoryTargetColours
-import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.ProvidePlayStates
-import com.dewijones92.totum.ui.mainThreadScope
 import com.dewijones92.totum.ui.player.UpNextSection
 import com.dewijones92.totum.ui.scrollListTo
 import com.dewijones92.totum.ui.scrollListToText
 import com.dewijones92.totum.ui.typeInListFilter
 import com.dewijones92.totum.ui.upNextControls
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -73,13 +61,9 @@ class WhatIsInAGroupLooksInItTest {
     val compose = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val scope = mainThreadScope()
     private val container = FakeAppContainer()
     private val radio = QueueGroup("radio:test", "Radio · Quiet mornings")
     private val album = QueueGroup("album:test", "Songs for a test")
-
-    @After
-    fun stop() = scope.cancel()
 
     private fun playable(id: String) = PlayableItem(
         MediaItem(
@@ -234,21 +218,19 @@ class WhatIsInAGroupLooksInItTest {
             positionMs = 60_000,
             durationMs = 200_000,
         )
-        val targets = TargetsRepository(
-            Pi(deck),
-            { Requester("me", "My phone") },
-            InMemoryTargetColours(),
-            scope,
-            words = ContextTargetWords(context),
-        )
-        shown { RemoteQueue(targets, "tv") }
-        runBlocking { targets.refresh("test") }
-        compose.waitUntil(WAIT_MS) { targets.targets.value.isNotEmpty() }
-        compose.waitForIdle()
+        val linked = FakeAppContainer(targetsApi = EditingPi(deck))
+        runBlocking { linked.targets.refresh("test") }
+        shown { DeviceQueuePage(linked, "tv") }
 
-        compose.scrollListToText("Song r2", hasTestTag(REMOTE_LIST_TAG))
+        scrollToSong("r2")
         assertSaysItsGroup("r2", radio)
         TestShots.take("queue-group-device")
+
+        fold(radio)
+        compose.onNodeWithText(hiddenWords(1), useUnmergedTree = true).assertExists()
+        assertTheSongTouchesItsHeader()
+        assertSaysItsGroup("r1", radio)
+        TestShots.take("queue-group-device-folded")
     }
 
     @Test
@@ -283,14 +265,6 @@ class WhatIsInAGroupLooksInItTest {
         groupId = group?.id,
         groupTitle = group?.title,
     )
-
-    private class Pi(private val deck: TargetState) : TargetsApi {
-        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck)))
-        override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
-            HomeAnswer.No("unused")
-        override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> =
-            HomeAnswer.No("unused")
-    }
 
     private companion object {
         const val WAIT_MS = 10_000L

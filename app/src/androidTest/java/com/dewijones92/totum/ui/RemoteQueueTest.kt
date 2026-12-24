@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,16 +16,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.NoCaptions
-import com.dewijones92.totum.data.targets.Requester
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetCaptions
@@ -42,19 +41,17 @@ import com.dewijones92.totum.data.targets.TargetsAnswer
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.data.targets.switchOffBox
+import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.targets.ContextTargetWords
-import com.dewijones92.totum.targets.InMemoryTargetColours
-import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.queue.JUMP_TO_PLAYING_TAG
 import com.dewijones92.totum.ui.queue.NO_CAPTIONS_TAG
+import com.dewijones92.totum.ui.queue.QUEUE_LIST_TAG
+import com.dewijones92.totum.ui.queue.QueueScreen
 import com.dewijones92.totum.ui.queue.REMOTE_CARD_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_HEADING_TAG
-import com.dewijones92.totum.ui.queue.REMOTE_LIST_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_QUEUE_HEADING_TAG
-import com.dewijones92.totum.ui.queue.REMOTE_ROW_TAG
 import com.dewijones92.totum.ui.queue.REMOTE_VOLUME_TAG
-import com.dewijones92.totum.ui.queue.RemoteQueue
 import com.dewijones92.totum.ui.queue.SWATCH_TAG_PREFIX
 import com.dewijones92.totum.ui.queue.TargetStrip
 import kotlinx.coroutines.cancel
@@ -79,7 +76,7 @@ class RemoteQueueTest {
 
     private class Pi(var targets: List<TargetState>) : TargetsApi {
         val controls = CopyOnWriteArrayList<TargetControl>()
-        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(targets))
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(targets, queueEdits = QueueEdit.VERSION))
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
             HomeAnswer.No("unused")
         override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
@@ -107,9 +104,10 @@ class RemoteQueueTest {
         durationMs = 600_000,
     )
 
-    private lateinit var repo: TargetsRepository
+    private lateinit var container: FakeAppContainer
+    private val repo get() = container.targets
 
-    private fun show(state: TargetState): Pi = render(state) { RemoteQueue(repo, "lg-tv") }
+    private fun show(state: TargetState): Pi = render(state) { QueueScreen(container) }
 
     private fun showStrip(state: TargetState): Pi = render(state) {
         val shown = repo.targets.collectAsStateWithLifecycle().value.firstOrNull { it.target.id == "lg-tv" }
@@ -119,13 +117,12 @@ class RemoteQueueTest {
 
     private fun render(state: TargetState, content: @Composable () -> Unit): Pi {
         val pi = Pi(listOf(state))
-        repo = TargetsRepository(
-            pi,
-            { Requester("me", "My phone") },
-            InMemoryTargetColours(),
-            scope,
-            words = ContextTargetWords(context),
+        container = FakeAppContainer(
+            applicationScope = scope,
+            targetsApi = pi,
+            targetWords = ContextTargetWords(context),
         )
+        repo.select("lg-tv")
         compose.setContent { TotumTheme { content() } }
         runBlocking { repo.refresh("test") }
         compose.waitUntil(WAIT_MS) { repo.targets.value.isNotEmpty() }
@@ -152,7 +149,7 @@ class RemoteQueueTest {
     }
 
     private fun scrollToTheStatus() =
-        compose.scrollListToTopUntil(hasTestTag(REMOTE_HEADING_TAG), hasTestTag(REMOTE_LIST_TAG), WAIT_MS)
+        compose.scrollListToTopUntil(hasTestTag(REMOTE_HEADING_TAG), hasTestTag(QUEUE_LIST_TAG), WAIT_MS)
 
     private fun hold() {
         val ms = InstrumentationRegistry.getArguments().getString("holdMs")?.toLongOrNull() ?: 0
@@ -163,11 +160,11 @@ class RemoteQueueTest {
     fun tappingThePlayingRowDoesNotRestartItAndAnotherRowJumpsByItsId() {
         val pi = show(tv)
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-0").performClick()
+        compose.onNodeWithText("Episode one").performClick()
         Thread.sleep(SETTLE_MS)
         assertTrue("the playing row sent ${pi.controls}", pi.controls.isEmpty())
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-1").performClick()
+        compose.onNodeWithText("Episode two").performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
         assertEquals(TargetAction.JUMP, pi.controls.single().action)
@@ -179,7 +176,7 @@ class RemoteQueueTest {
     fun aPausedDeckPlaysWhenItsCurrentRowIsTapped() {
         val pi = show(tv.copy(playing = false))
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-0").performClick()
+        compose.onNodeWithText("Episode one").performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
         assertEquals(TargetAction.PLAY, pi.controls.single().action)
@@ -217,7 +214,7 @@ class RemoteQueueTest {
 
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val card = compose.onNodeWithTag(REMOTE_CARD_TAG).fetchSemanticsNode().boundsInRoot.height
-        val row = compose.onNodeWithTag("$REMOTE_ROW_TAG-0").fetchSemanticsNode().boundsInRoot
+        val row = compose.onNodeWithText("Episode one").fetchSemanticsNode().boundsInRoot
         assertTrue("the card takes ${card / screen} of the screen", card / screen < MAX_CARD_SHARE)
         assertTrue("a queue row is on screen with the card", row.bottom <= screen)
         listOf(R.string.repeat, R.string.skip_silence, R.string.volume_boost, R.string.sleep_timer).forEach { label ->
@@ -253,6 +250,7 @@ class RemoteQueueTest {
     fun theQueueIsHeadedWithTheDeviceAndHowManyItemsAreStillToComeAfterTheCurrentOne() {
         val ids = listOf("a", "b", "c", "d", "e")
         show(tv.copy(entries = ids.map { TargetEntry(item(it, "Episode $it")) }, at = 2))
+        scrollToTheStatus()
 
         compose.onNodeWithTag(REMOTE_QUEUE_HEADING_TAG).assertTextEquals("📋 Up next on LG TV · 2")
     }
@@ -324,7 +322,7 @@ class RemoteQueueTest {
         val pi = show(longQueue(playingAt = FAR))
         compose.waitForIdle()
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        compose.onNodeWithText("Episode $FAR").assertIsDisplayed()
         Thread.sleep(SETTLE_MS)
         assertTrue("opening the queue sent ${pi.controls}", pi.controls.isEmpty())
     }
@@ -333,14 +331,14 @@ class RemoteQueueTest {
     fun theTargetButtonScrollsTheRemoteQueueToThePlayingRowAndSendsTheTargetNothing() {
         val pi = show(longQueue(playingAt = FAR))
         compose.waitForIdle()
-        compose.onNodeWithTag(REMOTE_LIST_TAG).performScrollToIndex(0)
+        compose.onNodeWithTag(QUEUE_LIST_TAG).performScrollToIndex(0)
         compose.waitForIdle()
-        compose.onAllNodesWithTag("$REMOTE_ROW_TAG-$FAR").assertCountEquals(0)
+        compose.onAllNodesWithText("Episode $FAR").assertCountEquals(0)
 
         compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        compose.onNodeWithText("Episode $FAR").assertIsDisplayed()
         Thread.sleep(SETTLE_MS)
         assertTrue("the jump button sent ${pi.controls}", pi.controls.isEmpty())
     }
@@ -348,20 +346,22 @@ class RemoteQueueTest {
     @Test
     fun aRowMenuPutsWhatIsPlayingAfterThatRowAndTheDeviceIsToldWhichItemWasPlaying() {
         val pi = show(tv)
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-1").performTouchInput { longClick() }
-        compose.onNodeWithText(text(R.string.queue_playing_after_this)).performClick()
+        compose.onAllNodesWithContentDescription(text(R.string.queue_menu))[1].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.queue_playing_after_this)).performScrollTo().performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
         val sent = pi.controls.single()
-        assertEquals(TargetAction.PLACE_CURRENT_AFTER, sent.action)
-        assertEquals("b", sent.itemId)
+        assertEquals(TargetAction.EDIT, sent.action)
+        assertEquals(QueueEdit.CurrentAfter("b"), sent.edit)
         assertEquals("a", sent.playingId)
     }
 
     @Test
     fun thePlayingRowOffersNoPutWhatIsPlayingAfterThisOne() {
         show(tv)
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-0").performTouchInput { longClick() }
+        compose.onAllNodesWithContentDescription(text(R.string.queue_menu))[0].performClick()
+        compose.waitForIdle()
 
         assertEquals(
             0,
@@ -374,14 +374,14 @@ class RemoteQueueTest {
         show(longQueue(playingAt = FAR))
         compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(REMOTE_LIST_TAG).performScrollToIndex(0)
+        compose.onNodeWithTag(QUEUE_LIST_TAG).performScrollToIndex(0)
         compose.waitForIdle()
-        compose.onAllNodesWithTag("$REMOTE_ROW_TAG-$FAR").assertCountEquals(0)
+        compose.onAllNodesWithText("Episode $FAR").assertCountEquals(0)
 
         compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        compose.onNodeWithText("Episode $FAR").assertIsDisplayed()
     }
 
     @Test
@@ -394,7 +394,7 @@ class RemoteQueueTest {
         compose.onNodeWithTag(JUMP_TO_PLAYING_TAG).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithTag("$REMOTE_ROW_TAG-$FAR").assertIsDisplayed()
+        compose.onNodeWithText("Episode $FAR").assertIsDisplayed()
     }
 
     @Test
@@ -407,6 +407,18 @@ class RemoteQueueTest {
     fun aTargetWithNoQueueOffersNoTargetButton() {
         show(tv.copy(entries = emptyList(), at = -1, playing = false))
         compose.onAllNodesWithTag(JUMP_TO_PLAYING_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun aDevicesQueueWearsTheSameTitleAsThePhonesEvenBeforeItHasAnswered() {
+        val pi = show(tv)
+        compose.onNodeWithText(text(R.string.queue_title)).assertIsDisplayed()
+
+        pi.targets = emptyList()
+        runBlocking { repo.refresh("test") }
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.queue_title)).assertIsDisplayed()
     }
 
     private fun text(id: Int): String = context.getString(id)

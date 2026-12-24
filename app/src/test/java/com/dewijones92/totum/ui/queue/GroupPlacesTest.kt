@@ -2,11 +2,12 @@ package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.queueGroupHeaderKey
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
-import com.dewijones92.totum.queue.queueGroupHeaderKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +27,7 @@ class GroupPlacesTest {
         playing: Int,
         collapsed: Set<String> = emptySet(),
         dragging: Boolean = false,
-    ) = QueueLayout(entries, queueRows(entries, collapsed, dragging, playing), blockCount = 1, playingAt = playing)
+    ) = QueueLayout(QueueSnapshot(entries, playing), queueRows(entries, collapsed, dragging, playing), blockCount = 1)
 
     private fun QueueLayout.shape(): List<String> = rows.map { row ->
         val place = places[row.key]

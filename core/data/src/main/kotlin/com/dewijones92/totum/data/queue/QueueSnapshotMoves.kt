@@ -1,10 +1,9 @@
-package com.dewijones92.totum.queue
+package com.dewijones92.totum.data.queue
 
-import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.data.queue.removingAll
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
 
-internal fun QueueSnapshot.movingBefore(id: MediaItemId, anchor: MediaItemId): QueueSnapshot {
+public fun QueueSnapshot.movingBefore(id: MediaItemId, anchor: MediaItemId): QueueSnapshot {
     val moving = entries.firstOrNull { it.item.item.id == id } ?: return this
     val without = entries.filterNot { it.item.item.id == id }
     val at = without.indexOfFirst { it.item.item.id == anchor }
@@ -13,7 +12,7 @@ internal fun QueueSnapshot.movingBefore(id: MediaItemId, anchor: MediaItemId): Q
     return copy(entries = reordered, currentIndex = reordered.indexOfFirst { it.item.item.id == anchor })
 }
 
-internal fun QueueSnapshot.movingTo(
+public fun QueueSnapshot.movingTo(
     id: MediaItemId,
     index: Int,
     cursorOn: MediaItemId,
@@ -26,7 +25,7 @@ internal fun QueueSnapshot.movingTo(
     return copy(entries = reordered, currentIndex = if (cursor >= 0) cursor else fallback)
 }
 
-internal fun QueueSnapshot.movingAll(ids: List<MediaItemId>, toTop: Boolean): QueueSnapshot {
+public fun QueueSnapshot.movingAll(ids: List<MediaItemId>, toTop: Boolean): QueueSnapshot {
     val byId = entries.associateBy { it.item.item.id }
     val chosen = ids.distinct().mapNotNull(byId::get)
     if (chosen.isEmpty()) return this
@@ -37,7 +36,28 @@ internal fun QueueSnapshot.movingAll(ids: List<MediaItemId>, toTop: Boolean): Qu
     return copy(entries = reordered, currentIndex = reordered.indexOfFirst { it === playing })
 }
 
-fun PlaybackQueue.removeAll(ids: Set<MediaItemId>) = reorder("remove x${ids.size}") { it.removingAll(ids) }
+public fun QueueSnapshot.movingBeside(
+    anchor: MediaItemId,
+    after: Boolean,
+    moves: (QueueEntry) -> Boolean,
+): QueueSnapshot {
+    val (moving, staying) = entries.partition(moves)
+    val at = staying.indexOfFirst { it.item.item.id == anchor }
+    if (moving.isEmpty() || at < 0) return this
+    val slot = if (after) at + 1 else at
+    return rebuiltFrom(staying.take(slot) + moving + staying.drop(slot))
+}
 
-fun PlaybackQueue.moveAll(ids: List<MediaItemId>, toTop: Boolean) =
-    reorder("move x${ids.size} to the ${if (toTop) "top" else "bottom"}") { it.movingAll(ids, toTop) }
+public fun QueueSnapshot.puttingBack(entry: QueueEntry, index: Int): QueueSnapshot {
+    val id = entry.item.item.id
+    if (entries.any { it.item.item.id == id }) {
+        Diag.log("queue", "restore ${id.value}: already back in the queue — undo ignored, newer add wins")
+        return this
+    }
+    val at = index.coerceIn(0, entries.size)
+    val moved = currentIndex != QueueSnapshot.NOTHING_PLAYING && at <= currentIndex
+    return copy(
+        entries = entries.take(at) + entry + entries.drop(at),
+        currentIndex = if (moved) currentIndex + 1 else currentIndex,
+    )
+}

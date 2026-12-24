@@ -1,20 +1,13 @@
-package com.dewijones92.totum.queue
+package com.dewijones92.totum.data.queue
 
-import com.dewijones92.totum.data.queue.QueueEntry
-import com.dewijones92.totum.data.queue.QueueSnapshot
-import com.dewijones92.totum.data.queue.placingNext
+import kotlinx.serialization.Serializable
 
-internal data class QueueBlock(val groupId: String?, val entries: List<QueueEntry>)
+public data class QueueBlock(public val groupId: String?, public val entries: List<QueueEntry>)
 
-enum class GroupDestination { TOP, BOTTOM, NEXT }
+@Serializable
+public enum class GroupDestination { TOP, BOTTOM, NEXT }
 
-fun PlaybackQueue.moveGroupPast(id: String, target: Int) =
-    reorder("move group ${state.value.groupLabel(id)} past place ${target + 1}") { it.movingGroupPast(id, target) }
-
-fun PlaybackQueue.moveGroup(id: String, to: GroupDestination) =
-    reorder("move group ${state.value.groupLabel(id)} to $to") { it.movingGroup(id, to) }
-
-internal fun List<QueueEntry>.blocks(): List<QueueBlock> {
+public fun List<QueueEntry>.blocks(): List<QueueBlock> {
     val order = mutableListOf<Pair<String?, MutableList<QueueEntry>>>()
     val byGroup = HashMap<String, MutableList<QueueEntry>>()
     forEach { entry ->
@@ -31,7 +24,7 @@ internal fun List<QueueEntry>.blocks(): List<QueueBlock> {
     return order.map { (id, members) -> QueueBlock(id, members) }
 }
 
-internal fun QueueSnapshot.movingGroupPast(groupId: String, target: Int): QueueSnapshot {
+public fun QueueSnapshot.movingGroupPast(groupId: String, target: Int): QueueSnapshot {
     val first = entries.indexOfFirst { it.group?.id == groupId }
     if (first < 0 || target !in entries.indices || entries[target].group?.id == groupId) return this
     val moving = entries.filter { it.group?.id == groupId }
@@ -42,7 +35,7 @@ internal fun QueueSnapshot.movingGroupPast(groupId: String, target: Int): QueueS
     return rebuiltFrom(others.take(at) + moving + others.drop(at))
 }
 
-internal fun List<QueueEntry>.runs(): List<List<QueueEntry>> = fold(
+public fun List<QueueEntry>.runs(): List<List<QueueEntry>> = fold(
     mutableListOf<MutableList<QueueEntry>>()
 ) { runs, entry ->
     val last = runs.lastOrNull()
@@ -51,7 +44,7 @@ internal fun List<QueueEntry>.runs(): List<List<QueueEntry>> = fold(
     runs
 }
 
-internal fun QueueSnapshot.movingGroup(groupId: String, destination: GroupDestination): QueueSnapshot {
+public fun QueueSnapshot.movingGroup(groupId: String, destination: GroupDestination): QueueSnapshot {
     val current = current
     val moving = when {
         destination == GroupDestination.NEXT && current?.group?.id == groupId ->
@@ -70,11 +63,11 @@ internal fun QueueSnapshot.movingGroup(groupId: String, destination: GroupDestin
     return rebuiltFrom(reordered)
 }
 
-internal fun QueueSnapshot.groupLabel(id: String): String = "$id x${entries.count { it.group?.id == id }}"
+public fun QueueSnapshot.groupLabel(id: String): String = "$id x${entries.count { it.group?.id == id }}"
 
-internal fun List<QueueEntry>.groupedBlockCount(): Int = blocks().count { it.groupId != null }
+public fun List<QueueEntry>.groupedBlockCount(): Int = blocks().count { it.groupId != null }
 
-internal fun QueueSnapshot.rebuiltFrom(reordered: List<QueueEntry>): QueueSnapshot {
+public fun QueueSnapshot.rebuiltFrom(reordered: List<QueueEntry>): QueueSnapshot {
     val current = current
     return copy(
         entries = reordered,

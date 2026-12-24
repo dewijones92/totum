@@ -136,9 +136,9 @@ Recorded exceptions from the Pi-plays-everywhere review, 2026-11-07 (the coordin
 - **Opening the Shorts reel is always on the phone.** A full-screen reel is phone-only by nature, so it ignores the
   target being looked at ([ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md)). Kid TV and
   kid-locked shortcuts are local too, by the same rule.
-- **A remote queue's row menu has Play next and Remove, and no Add to queue or Peek.** "Add to queue" on a row of
-  another device's queue has no clear meaning (this phone's queue or that one's), and a peek is a one-off listen on the
-  phone. Move up and down are not offered either; the Pi's operations are insert, remove and jump.
+- **A remote queue's row menu has no Add to queue or Peek.** "Add to queue" on a row of another device's queue has no clear
+  meaning (this phone's queue or that one's), and a peek is a one-off listen on the phone. (Until 2026-12-24 it had no move
+  either; [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md) gave a device every edit the phone has.)
 - **The Jellyfin tile shows whenever a home server is set**, even when Jellyfin is not configured there; the page then
   says "Jellyfin isn't set up on the home server".
 
@@ -201,7 +201,7 @@ Recorded exceptions from that pass:
   and a view-only sort in the player would show an order the player will not follow.
 - **The back and forward list is in play order, newest first, with a filter and no sort**, for the same reason: it is a
   history, and its order is what back and forward walk.
-- **The Pi target's remote queue is not covered here** (the targets builder owns it). One difference closed 2026-12-02: the 🎯
+- **Closed 2026-12-24 by [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md): a device's queue is the phone's own page.** Before that: the Pi target's remote queue is not covered here (the targets builder owns it). One difference closed 2026-12-02: the 🎯
   jump to what's playing is now on the remote page too, through the phone's own helper and button
   ([ADR 180](0180-the-selected-device-owns-the-dock-bar-and-the-remote-page-is-a-card-over-its-list.md), amended). One difference
   left, awaiting Dewi's word: the phone's queue also jumps to the playing item by itself when the tab opens, and the remote page
@@ -253,6 +253,18 @@ Recorded exceptions and reversals from the queue-placement pass ([ADR 243](0243-
 - **Still direct, on purpose:** the Shorts reel's own binding (an automatic, full-screen, phone-only run with `byYou = false`: asking on a swipe would be a tax); a single-item Play (nothing to place: Play next and Add to queue name their placements); a Jellyfin episode that plays its whole series (`playAsSeries`: the series is the run). The single-item Play stays direct as Claude's call.
 - **Reversed: Play next on an item already queued moves it into the Play next chain** instead of offering Move up (ADR 195). Add to queue keeps its Move up offer.
 - **A device's queue opens on its playing row**, which closes the open difference recorded on 2026-12-02. The remaining remote-versus-phone differences are the table in [other-devices-queues-match-the-phones](../todos/other-devices-queues-match-the-phones.md); each is a missing Pi action or a device-only control, not a layout choice.
+
+One queue page for the phone and every device ([ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md), 2026-12-24; Dewi: *"exactly the same functionality ... just a
+different colour"*). The table above is closed. Recorded exceptions:
+
+- **Tools that only mean something on the phone are not on a device's queue page**: a group's auto-download and Keep at home,
+  Pull new uploads, Send to phone, Send to, Tune, random start points, Explore, Listen/Watch and the offline summary. They are
+  hidden, not greyed. Downloading a row or choosing a group's episodes stays: it fetches to the phone from any list.
+- **Removing what a device is playing starts the next item there.** On the phone it plays on with no row marked. A device's deck
+  plays its queue and has nowhere to keep an item that has left it.
+- **Clear all stops the device**, for the same reason.
+- **Time left in a device's group counts at normal speed and counts every item**: a device has no speed setting, and which items
+  the phone would skip is the phone's own setting.
 
 Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
 

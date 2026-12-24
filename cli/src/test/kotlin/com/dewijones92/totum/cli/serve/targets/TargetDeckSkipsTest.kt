@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.data.targets.QueueMode
@@ -242,6 +243,60 @@ class TargetDeckSkipsTest {
         deck.at(100_400)
 
         assertEquals(TargetSkipped(100_400, 160_000, 1, "sponsor"), deck.state().skips?.last)
+    }
+
+    private suspend fun TargetDeck.edit(edit: QueueEdit) = control(TargetControl(TargetAction.EDIT, edit = edit))
+
+    private suspend fun TargetDeck.undo(revision: Long) =
+        control(TargetControl(TargetAction.UNDO, revision = revision))
+
+    @Test
+    fun `an edit around the playing item, a skip and then the undo each leave the others alone`() = runBlocking {
+        val deck = deck()
+        deck.play(youtubeItem("aaaaaaaaaaa"), youtubeItem("bbbbbbbbbbb"))
+
+        val edited = deck.edit(QueueEdit.Move("bbbbbbbbbbb", "aaaaaaaaaaa", after = false))
+        deck.at(100_400)
+        val undone = deck.undo(edited.revision)
+        deck.at(161_000)
+
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), undone.entries.map { it.item.itemId })
+        assertEquals(TargetSkipped(100_400, 160_000, 1, "sponsor"), undone.skips?.last)
+        assertEquals(listOf(160_000L), receiver.seeks)
+        assertEquals("the segments are not looked up again", 1, sounds.asked.size)
+    }
+
+    @Test
+    fun `removing the playing item skips in the one that follows, and an undo does not stop that`() = runBlocking {
+        val deck = deck()
+        deck.play(youtubeItem("aaaaaaaaaaa"), youtubeItem("bbbbbbbbbbb"))
+        deck.at(100_400)
+
+        val edited = deck.edit(QueueEdit.Remove(listOf("aaaaaaaaaaa")))
+        assertNull("nothing is skipped yet in the next item", edited.skips?.last)
+        deck.undo(edited.revision)
+        deck.at(100_400)
+
+        assertEquals(listOf<String?>("aaaaaaaaaaa", "bbbbbbbbbbb"), receiver.played)
+        assertEquals("bbbbbbbbbbb", deck.state().current?.item?.itemId)
+        assertEquals(listOf(160_000L, 160_000L), receiver.seeks)
+    }
+
+    @Test
+    fun `a cleared queue skips nothing, and skips again once it is put back and played`() = runBlocking {
+        val deck = deck()
+        deck.play(youtubeItem("aaaaaaaaaaa"))
+
+        val cleared = deck.edit(QueueEdit.Clear)
+        deck.at(100_400)
+        assertEquals(emptyList<Long>(), receiver.seeks)
+        assertNull(cleared.skips)
+
+        deck.undo(cleared.revision)
+        deck.control(TargetControl(TargetAction.PLAY))
+        deck.at(100_400)
+
+        assertEquals(listOf(160_000L), receiver.seeks)
     }
 
     private fun live(id: String): BackupItem = PlayableItem(

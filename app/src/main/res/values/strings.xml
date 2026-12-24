@@ -104,7 +104,6 @@
         <item quantity="other">🔢 %1$d put in order at the front of the queue</item>
     </plurals>
     <string name="queue_in_order_nothing">ℹ️ Nothing moved: the item that is playing stays where it is</string>
-    <string name="queue_in_order_undo_refused">⚠️ Can\'t undo: the queue changed after it was put in order</string>
     <string name="queue_in_order_choose_title">🔢 Make this number…</string>
     <string name="queue_in_order_choose_action">Choose its number</string>
     <string name="queue_in_order_choose_number_spoken">Make it number %1$d</string>
@@ -130,9 +129,8 @@
     <string name="queue_group_menu">More for %1$s</string>
     <string name="queue_group_shuffle">Shuffle this group</string>
     <string name="queue_group_sort">Sort this group…</string>
-    <string name="queue_sort_undo_refused">⚠️ Can\'t undo: the queue changed after the sort</string>
+    <string name="queue_undo_refused">⚠️ Can\'t undo: the queue changed after that</string>
     <string name="queue_sorted">🔃 Sorted: %1$s</string>
-    <string name="queue_sort_undo">Undo</string>
     <string name="queue_group_shuffle_play">Shuffle and play %1$s</string>
     <string name="queue_group_download">🎧 Download this group\'s sound for offline</string>
     <string name="queue_group_endless">♾️ Endless radio: more songs arrive as you listen</string>

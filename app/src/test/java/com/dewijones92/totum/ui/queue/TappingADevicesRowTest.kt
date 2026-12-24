@@ -1,4 +1,4 @@
-package com.dewijones92.totum.ui
+package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.targets.SwitchOffTick
@@ -8,12 +8,14 @@ import com.dewijones92.totum.data.targets.TargetControl
 import com.dewijones92.totum.data.targets.TargetEntry
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.data.targets.TargetState
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.targets.TargetDeck
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlin.time.Duration
 
-class TargetQueueControlsTest {
+class TappingADevicesRowTest {
 
     private class RecordingDeck : TargetDeck {
         val controls = mutableListOf<TargetControl>()
@@ -52,38 +54,33 @@ class TargetQueueControlsTest {
     private val deck = RecordingDeck()
 
     @Test
-    fun `up next is what follows the playing entry`() {
-        val controls = targetQueueControls(state, deck)
-
-        assertEquals(listOf("c", "d"), controls.upNext.map { it.item.item.id.value })
-    }
-
-    @Test
-    fun `playing an up next row jumps to that row's place in the whole queue`() {
-        targetQueueControls(state, deck).onPlay(1)
+    fun `another row jumps to its place in the device's own list, by its id`() {
+        deck.playRow(state, MediaItemId("d"))
 
         assertEquals(TargetControl(TargetAction.JUMP, index = 3, itemId = "d"), deck.controls.single())
     }
 
     @Test
-    fun `removing an up next row removes that row's place in the whole queue`() {
-        targetQueueControls(state, deck).onRemove(0)
+    fun `the playing row keeps playing, and plays again when the device is paused`() {
+        deck.playRow(state.copy(playing = true), MediaItemId("b"))
+        assertEquals(emptyList<TargetControl>(), deck.controls)
 
-        assertEquals(TargetControl(TargetAction.REMOVE, index = 2, itemId = "c"), deck.controls.single())
+        deck.playRow(state.copy(playing = false), MediaItemId("b"))
+        assertEquals(TargetControl(TargetAction.PLAY), deck.controls.single())
     }
 
     @Test
-    fun `a row that is not there does nothing`() {
-        val controls = targetQueueControls(state, deck)
-
-        controls.onPlay(5)
-        controls.onRemove(-1)
+    fun `a row that has left the device's queue sends nothing`() {
+        deck.playRow(state, MediaItemId("gone"))
 
         assertEquals(emptyList<TargetControl>(), deck.controls)
     }
 
     @Test
-    fun `nothing is up next when the last entry is playing`() {
-        assertEquals(emptyList<Any>(), targetQueueControls(state.copy(at = 3), deck).upNext)
+    fun `the playing row's progress is how far through the item the device is, and never past the end`() {
+        assertEquals(0.25f, state.copy(positionMs = 150_000, durationMs = 600_000).progressOrNull()!!, 0.0001f)
+        assertEquals(1f, state.copy(positionMs = 700_000, durationMs = 600_000).progressOrNull()!!, 0.0001f)
+        assertNull(state.copy(positionMs = 5_000, durationMs = null).progressOrNull())
+        assertNull(state.copy(positionMs = 5_000, durationMs = 0).progressOrNull())
     }
 }
