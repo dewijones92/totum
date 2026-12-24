@@ -20,3 +20,10 @@ goes through `ItemShield.face(item)` with the whole item and is hidden.
 To do: pass the whole item (`item.toPlayable()?.item`, falling back to today's three facts when it cannot be rebuilt), check the
 other callers of the three-fact `titleOf` (stats, Ask's taste, the play log) for a link they could pass too, and pin it with a
 test: a stored item with no author from a shielded channel says the safe title.
+
+## The treat button names a shielded video too
+
+Found later the same day, by reading. `Treat` uses `Pin.title` for its tile, the progress strip and its notification, so a
+pinned video the shield hides shows its real title there, although the sheet where it is chosen shows the safe one
+(`Pin.titleThrough`). To do: show `titleThrough` in those three places and keep the real title for the log. Left alone here
+because the treat button's file is being rewritten on another branch.

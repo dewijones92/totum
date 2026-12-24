@@ -1905,3 +1905,5 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A home-screen icon for a video the spoiler shield hides asks for no picture; others and albums keep theirs | JVM unit | `:app` `AShieldedPinShowsNoPictureTest` |
 | Exsurge after the time zone changes: the next start and the off reminder follow the new zone, nothing is sent on landing, a due reminder comes once, a sitting is left alone | JVM unit | `:app` `ExsurgeControllerTest` (4 new) |
 | Restored playlists keep the order they were in, newest first, above the ones already here; the in-memory store now lists newest first, as the real one does | JVM unit | `:app` `BackupServiceTest` (1 new), `PlaylistRemovalsTest` (1 changed); `:core:data` `LocalPlaylistStoreTest` (2 changed) |
+| The recorder: a switched-off voice, face or taps stays off whatever the phone allows; what is missing is named; a face bubble that throws gives a reason | JVM unit | `:app` `RecorderPureRulesTest` (3 new) |
+| The recorder's dialog rebuilt by Android keeps what was switched off | instrumented | `:app` `TheRecorderKeepsWhatWasSwitchedOffTest` |

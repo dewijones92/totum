@@ -2,6 +2,7 @@ package com.dewijones92.totum.recorder
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -97,5 +98,39 @@ class RecorderPureRulesTest {
     fun `one with a playable length is published into the gallery`() {
         assertEquals(OrphanVerdict.Publish, orphanVerdict(1_000_000, 10_000))
         assertEquals(OrphanVerdict.Publish, orphanVerdict(1, 1))
+    }
+
+    @Test
+    fun `what was switched off stays off on a phone that allows everything`() {
+        val quiet = RecorderChoices(mic = false, face = false, taps = false)
+        assertEquals(UsableChoices(quiet, emptyList()), quiet.usable(microphone = true, camera = true, overlay = true))
+        assertEquals(
+            UsableChoices(quiet, emptyList()),
+            quiet.usable(microphone = false, camera = false, overlay = false),
+        )
+    }
+
+    @Test
+    fun `what the phone does not allow is left out and named once`() {
+        val all = RecorderChoices()
+        assertEquals(UsableChoices(all, emptyList()), all.usable(microphone = true, camera = true, overlay = true))
+        assertEquals(
+            UsableChoices(
+                RecorderChoices(mic = false, face = false),
+                listOf(RecorderMissing.MICROPHONE, RecorderMissing.CAMERA),
+            ),
+            all.usable(microphone = false, camera = false, overlay = false),
+        )
+        assertEquals(
+            UsableChoices(RecorderChoices(face = false), listOf(RecorderMissing.OVERLAY)),
+            all.usable(microphone = true, camera = true, overlay = false),
+        )
+    }
+
+    @Test
+    fun `a face bubble that cannot be shown gives a reason and never throws`() {
+        assertNull(whyNoFace { true })
+        assertEquals("this phone has no front camera", whyNoFace { false })
+        assertEquals("the camera could not be opened", whyNoFace { error("camera service gone") })
     }
 }
