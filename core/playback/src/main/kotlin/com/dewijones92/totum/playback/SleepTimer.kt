@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Pauses playback after a chosen delay — the classic "stop after N minutes"
  * sleep timer. Counts down once a second so the UI can show the time left, and
- * only pauses if something is still playing when it fires. Works for both
+ * only pauses if something is still playing, or trying to, when it fires. Works for both
  * pillars since it drives the one [PlaybackController].
  *
  * Also stops **at the end of the current item** ([stopAfterCurrentItem]), which is what
@@ -64,7 +64,7 @@ public class SleepTimer(
                 _state.value = SleepTimerState.Running(remaining.coerceAtLeast(Duration.ZERO))
                 fadeTo(remaining)
             }
-            if (controller.state.value?.isPlaying == true) controller.togglePlayPause()
+            stopPlayback(controller.state.value, "the countdown ended")
             restoreVolume("the countdown ended")
             _state.value = SleepTimerState.Off
         }
@@ -121,7 +121,7 @@ public class SleepTimer(
         job = scope.launch {
             controller.state.collect { state ->
                 if (state == null || state.itemId != itemId) {
-                    if (state?.isPlaying == true) controller.togglePlayPause()
+                    stopPlayback(state, "playback moved off ${itemId.value}, whose chapter it waited on")
                     armedBy = null
                     restoreVolume("playback moved off the item the chapter timer was waiting on")
                     _state.value = SleepTimerState.Off
@@ -144,7 +144,7 @@ public class SleepTimer(
                             "dewidebug sleep timer fires: chapter \"${armed.title}\" of ${itemId.value} ended " +
                                 "[boundaryMs=${armed.boundaryMs} positionMs=${state.positionMs}]",
                         )
-                        if (state.isPlaying) controller.togglePlayPause()
+                        stopPlayback(state, "the chapter ended")
                         armedBy = null
                         restoreVolume("the chapter ended")
                         _state.value = SleepTimerState.Off
@@ -219,7 +219,7 @@ public class SleepTimer(
         job = scope.launch {
             controller.state.collect { state ->
                 if (state == null || state.itemId !in itemIds) {
-                    if (state?.isPlaying == true) controller.togglePlayPause()
+                    stopPlayback(state, "playback moved off the items it waited on")
                     stopsAfter = null
                     armedBy = null
                     restoreVolume("playback moved off the items the timer was waiting on")
@@ -231,6 +231,18 @@ public class SleepTimer(
                 }
             }
         }
+    }
+
+    private fun stopPlayback(state: PlaybackState?, why: String) {
+        val live = state?.takeIf { !it.hasEnded }
+        Diag.log(
+            "sleep",
+            "dewidebug sleep timer done, $why: " +
+                (if (live?.wantsToPlay == true) "pausing ${live.itemId.value}" else "nothing was playing to pause") +
+                " [item=${state?.itemId?.value} playing=${state?.isPlaying} buffering=${state?.isBuffering} " +
+                "wantsToPlay=${state?.wantsToPlay} ended=${state?.hasEnded} positionMs=${state?.positionMs}]",
+        )
+        if (live != null) controller.setPlaying(false)
     }
 
     private fun fadeToEndOf(state: PlaybackState) {

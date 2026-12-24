@@ -39,6 +39,7 @@ internal object SessionCommandAccess {
         ACTION_SCREEN_REFRESH,
         NearbyCastSession.ACTION_NEARBY_CONNECT,
         NearbyCastSession.ACTION_NEARBY_DISCONNECT,
+        NearbyCastSession.ACTION_NEARBY_ABANDON,
         NearbyCastSession.ACTION_NEARBY_VOLUME,
     ) + (ItemAction.entries.map { it.command } - buttons)
 
