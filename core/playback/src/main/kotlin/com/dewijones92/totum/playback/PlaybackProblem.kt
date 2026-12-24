@@ -27,6 +27,10 @@ public sealed interface PlaybackProblem {
         override val errorName: String get() = "NO_TRACKS"
     }
 
+    public data class NoDecoderForSound(public val format: String, public val instead: String?) : PlaybackProblem {
+        override val errorName: String get() = "NO_SOUND_DECODER"
+    }
+
     public val isPicture: Boolean get() = this is CannotDecode && track == TrackKind.VIDEO
 }
 
@@ -100,6 +104,9 @@ public object CodecWords {
         "audio/vorbis" to "Vorbis",
         "audio/flac" to "FLAC",
         "audio/mpeg" to "MP3",
+        "audio/mpeg-L2" to "MP2",
+        "audio/ac4" to "AC-4",
+        "audio/x-unknown" to "an unknown format",
     )
 
     public fun of(mimeType: String?, codecs: String?): String {

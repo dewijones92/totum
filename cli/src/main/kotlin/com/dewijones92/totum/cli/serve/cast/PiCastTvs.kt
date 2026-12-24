@@ -50,7 +50,7 @@ internal class PiCastTvs : CastTvPort {
         byMedia.forEach { (mediaId, tv) ->
             val what = refused[mediaId]
             if (what != null) {
-                tv.notice = "📺 ${tv.label} gets sound only: its video is $what, beyond what ${tv.label} can show"
+                tv.notice = "📺 ${tv.label} can't show this video ($what), so it plays the sound only"
                 Diag.warn("cast-target", "${tv.label}: ${tv.notice}")
             } else if (mediaId in sent && tv.notice?.startsWith("📺") == true) {
                 tv.notice = null
