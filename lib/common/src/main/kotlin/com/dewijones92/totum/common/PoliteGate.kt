@@ -15,7 +15,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.math.min
 import kotlin.math.pow
 
-public data class SlowDown(val untilMs: Long, val reason: String)
+public data class SlowDown(val untilMs: Long, val reason: String, val sinceMs: Long)
 
 public class PoliteGate(
     public val maxInFlight: Int = DEFAULT_IN_FLIGHT,
@@ -127,23 +127,37 @@ public class PoliteGate(
     }
 
     public fun tooManyRequests(what: String, retryAfterMs: Long?) {
-        val (waitMs, until) = synchronized(bucket) {
+        val (waitMs, until, renewal) = synchronized(bucket) {
             val at = now()
-            val current = slowing.value?.untilMs?.takeIf { it > at }
+            val previous = slowing.value
+            val current = previous?.takeIf { it.untilMs > at }
             if (current == null) level = min(level + 1, MAX_LEVEL)
             val backOff = min(BASE_BACK_OFF_MS * 2.0.pow(level - 1), MAX_BACK_OFF_MS.toDouble())
             val wait = maxOf((backOff * (1 + JITTER * (2 * jitter() - 1))).toLong(), retryAfterMs ?: 0)
-            val until = maxOf(current ?: 0, at + wait)
-            slowing.value = SlowDown(until, "HTTP 429 on $what")
-            wait to until
+            val until = maxOf(current?.untilMs ?: 0, at + wait)
+            slowing.value = SlowDown(until, "HTTP 429 on $what", sinceMs = current?.sinceMs ?: at)
+            Triple(wait, until, renewalOf(previous, current, at))
         }
         Vitals.add("polite.tooManyRequests")
         Diag.warn(
             "polite",
             "YouTube said slow down (429) on $what; every YouTube call waits until ${until - now()}ms from now " +
                 "(level $level, this answer alone ${waitMs}ms" +
-                "${retryAfterMs?.let { ", Retry-After ${it}ms" }.orEmpty()})",
+                "${retryAfterMs?.let { ", Retry-After ${it}ms" }.orEmpty()}); $renewal",
         )
+    }
+
+    private fun renewalOf(previous: SlowDown?, current: SlowDown?, at: Long): String {
+        val now = Breadcrumbs.formatTime(at)
+        return when {
+            current != null ->
+                "renewed before expiry: same problem (the slow-down since ${Breadcrumbs.formatTime(current.sinceMs)} " +
+                    "was due to end at ${Breadcrumbs.formatTime(current.untilMs)}, after now $now)"
+            previous != null ->
+                "renewed after expiry: new problem (the last slow-down ended at " +
+                    "${Breadcrumbs.formatTime(previous.untilMs)}, at or before now $now)"
+            else -> "a new problem: no slow-down before it"
+        }
     }
 
     public fun served() {
