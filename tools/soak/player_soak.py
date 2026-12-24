@@ -666,7 +666,7 @@ def long(args):
         json.dump(report, out, indent=1)
     line = lambda key: " ".join(str(s[key]) for s in samples)
     text = "\n".join([
-        f"## An hour of playing: {args.label}", "",
+        f"## Unattended playing: {args.label}", "",
         f"{cycles} rounds in {args.minutes} minutes, {failures} failed starts, {died['crashes']} crashes, {died['anrs']} ANRs, "
         f"the same process throughout: {report['sameProcess']}. {health}", "",
         *[f"- {what} after each round: {line(key)}" for what, key in

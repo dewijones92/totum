@@ -16,8 +16,6 @@ on:
       minutes:
         description: "Minutes of unattended playing for each build"
         default: "60"
-  push:
-    branches: [ci/soak-on-github]
 
 concurrency:
   group: player-soak-${{ github.ref }}-${{ inputs.after }}
@@ -27,10 +25,10 @@ permissions:
   contents: read
 
 env:
-  BEFORE: ${{ inputs.before || 'chore/library-updates-dec' }}
-  AFTER: ${{ inputs.after || 'chore/media3-1-11' }}
-  PASSES: ${{ inputs.passes || '4' }}
-  MINUTES: ${{ inputs.minutes || '60' }}
+  BEFORE: ${{ inputs.before }}
+  AFTER: ${{ inputs.after }}
+  PASSES: ${{ inputs.passes }}
+  MINUTES: ${{ inputs.minutes }}
 
 jobs:
   build:
