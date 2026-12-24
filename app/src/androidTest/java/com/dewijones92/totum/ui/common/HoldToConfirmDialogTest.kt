@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,6 +29,15 @@ class HoldToConfirmDialogTest {
             onYes = { yes++ },
             onNo = { no++ },
         )
+    }
+
+    @Test
+    fun `the two buttons do not overlap`() {
+        show()
+        val no = composeTestRule.onNodeWithTag(HOLD_DIALOG_NO_TAG).fetchSemanticsNode().boundsInRoot
+        val yes = composeTestRule.onNodeWithTag(HOLD_TO_CONFIRM_TAG, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("not now ends at ${no.bottom}, download starts at ${yes.top}", no.bottom <= yes.top)
     }
 
     @Test

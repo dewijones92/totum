@@ -311,6 +311,7 @@ class PickSongsAndDownloadPlaylistsTest {
 
         longPress("Road trip")
         rule.onNodeWithText("Sleep").performClick()
+        rule.onNodeWithText(activity.resources.getQuantityString(R.plurals.selected_count, 2, 2)).assertIsDisplayed()
         TestShots.take("playlists-list-two-picked")
         tapChip(R.string.download_all)
         waitForText("Download 1 song of “2 playlists”")
