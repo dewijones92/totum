@@ -981,7 +981,7 @@ class VideoResolver(
     }
 
     /**
-     * Resolves [watchUrl] and keeps the answer for the next [resolve] of the same URL.
+     * Resolves [watchUrl] ahead of time; an ordinary answer is kept by [resolve] itself for its next call.
      *
      * Called shortly before the current item ends, so the seven seconds of extraction happen
      * while something is still playing rather than in the silence afterwards. Failure is
@@ -997,7 +997,6 @@ class VideoResolver(
             Diag.log("resolve", "prefetch produced nothing; the real resolve will try again")
             return null
         }
-        remember(watchUrl, resolved)
         // Returned, not just cached: the caller preloads BYTES from the stream URL this produced,
         // which is the one thing that could not be known before the resolution happened.
         return resolved
