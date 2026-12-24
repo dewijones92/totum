@@ -145,6 +145,8 @@ describe('hardening from the review', () => {
     const { id } = (await t.call('POST', '/api/dev/fake/connect')).body as { id: string };
     await t.call('POST', `/api/connections/${id}/sync`);
     await new Promise((r) => setTimeout(r, 20));
+    t.advance(25 * HOUR);
+    await t.scheduler.tick();
     expect(notifier.sent.filter((m) => m.startsWith('💷'))).toHaveLength(1);
   });
 });

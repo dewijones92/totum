@@ -14,7 +14,6 @@ export interface SyncEngineDeps {
   connectors: ReadonlyMap<string, Connector>;
   log: Logger;
   clock: () => Date;
-  onRunSucceeded?: (connectionId: string, runStartedAt: string) => Promise<void>;
 }
 
 export type RunOutcome =
@@ -54,8 +53,7 @@ export class SyncEngine {
       return { kind: 'busy' };
     }
     this.inFlight.add(connection.id);
-    const runStartedAt = clock().toISOString();
-    const runId = connections.startRun(connection.id, runStartedAt);
+    const runId = connections.startRun(connection.id, clock().toISOString());
     const started = performance.now();
     log.info(
       { connection: connection.id, kind: connection.kind, label: connection.label, runId, reason },
@@ -91,11 +89,6 @@ export class SyncEngine {
         },
         'dewidebug sync finished',
       );
-      try {
-        await this.deps.onRunSucceeded?.(home.id, runStartedAt);
-      } catch (error) {
-        log.error({ connection: connection.id, err: error }, 'dewidebug after-sync checks failed');
-      }
       return { kind: 'ok', accountsSeen: seen, transactionsAdded: added };
     } catch (error) {
       const message = describe(error);

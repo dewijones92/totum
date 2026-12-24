@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
-import { LogOnlyNotifier, MatrixNotifier } from '../src/notify/notifier.ts';
+import type { Connector, FetchedTransaction } from '../src/connectors/types.ts';
+import { LogOnlyNotifier, MatrixNotifier, type Notifier } from '../src/notify/notifier.ts';
 import { diffHealth } from '../src/notify/watchers.ts';
 import { testApp } from './helpers.ts';
 
@@ -48,19 +49,98 @@ describe('alerts through the scheduler', () => {
     expect(notifier.sent.filter((m) => m.includes('working again'))).toHaveLength(1);
   });
 
-  it('flags a large new transaction once, but not old backfill or transfers', async () => {
+  it('flags a large new transaction once, a day after it is stored, but not old backfill', async () => {
     const notifier = new LogOnlyNotifier(log);
     const t = testApp({ fakeProviders: true, notifier, publicUrl: 'https://aerarium.example.com' });
     t.advance(4 * 24 * HOUR);
     await t.call('POST', '/api/dev/fake/connect');
+    const large = () => notifier.sent.filter((m) => m.startsWith('💷'));
+    for (let h = 0; h < 24; h++) {
+      await t.scheduler.tick();
+      t.advance(HOUR);
+    }
+    expect(large()).toEqual([]);
+    t.advance(60_000);
     await t.scheduler.tick();
-    const large = notifier.sent.filter((m) => m.startsWith('💷'));
-    expect(large).toEqual([
+    expect(large()).toEqual([
       '💷 Aerarium: £3,000.00 into Example Bank current account: EXAMPLE EMPLOYER SALARY (2026-11-01)',
     ]);
     t.advance(7 * HOUR);
     await t.scheduler.tick();
-    expect(notifier.sent.filter((m) => m.startsWith('💷'))).toHaveLength(1);
+    expect(large()).toHaveLength(1);
+  });
+});
+
+describe('a large payment between your own accounts', () => {
+  const move = (externalId: string, minor: number): FetchedTransaction => ({
+    accountExternalId: 'acc',
+    externalId,
+    bookedOn: '2026-11-01',
+    minor,
+    currency: 'GBP',
+    description: 'EXAMPLE MOVE',
+    counterparty: null,
+  });
+
+  function twoBanks(notifier: Notifier) {
+    const seen: Record<string, FetchedTransaction[]> = { First: [], Second: [] };
+    const bank: Connector = {
+      kind: 'enable-banking',
+      everyHours: 6,
+      retryAfterHours: 6,
+      sync: (c) =>
+        Promise.resolve({
+          accounts: [
+            {
+              externalId: 'acc',
+              name: `${c.label} current`,
+              kind: 'current',
+              currency: 'GBP',
+              balance: null,
+            },
+          ],
+          transactions: seen[c.label] ?? [],
+        }),
+    };
+    const t = testApp({ connectors: [bank], notifier });
+    for (const label of ['First', 'Second'])
+      t.connections.create({ kind: 'enable-banking', label }, t.clock().toISOString());
+    const hours = async (n: number) => {
+      for (let h = 0; h < n; h++) {
+        t.advance(HOUR);
+        await t.scheduler.tick();
+      }
+    };
+    return { seen, hours };
+  }
+
+  it('stays quiet when the other half arrives with a later sync', async () => {
+    const notifier = new LogOnlyNotifier(log);
+    const { seen, hours } = twoBanks(notifier);
+    seen['First'] = [move('out', -90_000)];
+    await hours(2);
+    seen['Second'] = [move('in', 90_000)];
+    await hours(40);
+    expect(notifier.sent.filter((m) => m.startsWith('💷'))).toEqual([]);
+  });
+
+  it('is told once when no other half turns up, even if Matrix was down at the time', async () => {
+    const sent: string[] = [];
+    let up = false;
+    const { seen, hours } = twoBanks({
+      kind: 'matrix',
+      send: (text) => {
+        if (up) sent.push(text);
+        return Promise.resolve(up);
+      },
+    });
+    seen['First'] = [move('out', -90_000)];
+    await hours(30);
+    up = true;
+    await hours(30);
+    expect(sent.filter((m) => m.startsWith('💷'))).toEqual([
+      '💷 Aerarium: £900.00 out of First current: EXAMPLE MOVE (2026-11-01)',
+    ]);
   });
 });
 
