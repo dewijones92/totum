@@ -13,21 +13,14 @@ import org.junit.Test
  */
 class GestureLockTest {
 
-    private class CountingStore(initial: Boolean = false) : GestureLockStore {
-        private var held = initial
-        var saves = 0
-            private set
+    private class CountingStore(private val inner: GestureLockStore = InMemoryGestureLockStore()) :
+        GestureLockStore by inner {
+        val saves = mutableListOf<Pair<GestureLockFlag, Boolean>>()
 
-        override fun load(): Boolean = held
-
-        override fun save(locked: Boolean) {
-            saves++
-            held = locked
+        override fun save(flag: GestureLockFlag, on: Boolean) {
+            saves += flag to on
+            inner.save(flag, on)
         }
-
-        override fun tipShown(): Boolean = true
-
-        override fun saveTipShown() = Unit
     }
 
     @Test
@@ -55,12 +48,12 @@ class GestureLockTest {
 
         lock.toggle("a long-press")
         assertTrue(lock.locked.value)
-        assertTrue(store.load())
+        assertTrue(store.load(GestureLockFlag.LOCKED))
 
         lock.toggle("a long-press")
         assertFalse(lock.locked.value)
-        assertFalse(store.load())
-        assertEquals(2, store.saves)
+        assertFalse(store.load(GestureLockFlag.LOCKED))
+        assertEquals(2, store.saves.size)
     }
 
     @Test
@@ -87,10 +80,78 @@ class GestureLockTest {
         val lock = GestureLock(store)
 
         lock.set(false, "asked again")
-        assertEquals(0, store.saves)
+        assertEquals(0, store.saves.size)
 
         lock.set(true, "a long-press")
         lock.set(true, "asked again")
-        assertEquals(1, store.saves)
+        assertEquals(1, store.saves.size)
+    }
+
+    @Test
+    fun `the brightness and volume swipes are on when nothing was ever saved`() {
+        assertFalse(GestureLock(InMemoryGestureLockStore()).swipesOff.value)
+    }
+
+    @Test
+    fun `swipes switched off stay off after a restart, and so do swipes switched back on`() {
+        val store = InMemoryGestureLockStore()
+
+        GestureLock(store).toggleSwipes("a hold")
+        val afterRestart = GestureLock(store)
+        assertTrue(afterRestart.swipesOff.value)
+
+        afterRestart.toggleSwipes("a hold")
+        assertFalse(GestureLock(store).swipesOff.value)
+    }
+
+    @Test
+    fun `setting the swipes to what they already are writes nothing`() {
+        val store = CountingStore()
+        val lock = GestureLock(store)
+
+        lock.setSwipesOff(false, "asked again")
+        assertEquals(0, store.saves.size)
+
+        lock.setSwipesOff(true, "a hold")
+        lock.setSwipesOff(true, "asked again")
+        assertEquals(listOf(GestureLockFlag.SWIPES_OFF to true), store.saves)
+    }
+
+    @Test
+    fun `the padlock and the swipes switch never change each other`() {
+        val store = InMemoryGestureLockStore()
+        val lock = GestureLock(store)
+
+        lock.toggleSwipes("a hold")
+        assertFalse(lock.locked.value)
+
+        lock.toggle("the padlock button")
+        lock.toggle("the corner")
+        assertTrue(lock.swipesOff.value)
+
+        lock.toggle("the padlock button")
+        lock.toggleSwipes("a hold")
+        assertTrue(lock.locked.value)
+        assertTrue(GestureLock(store).locked.value)
+        assertFalse(GestureLock(store).swipesOff.value)
+    }
+
+    @Test
+    fun `the names the flags are saved under are the ones already on people's devices`() {
+        assertEquals(
+            listOf("locked", "tip-shown", "swipes-off"),
+            GestureLockFlag.entries.map { it.key },
+        )
+    }
+
+    @Test
+    fun `a report says how both switches stand`() {
+        val lock = GestureLock(InMemoryGestureLockStore())
+        lock.toggleSwipes("a hold")
+
+        assertEquals(
+            mapOf("player.padlock" to "unlocked", "player.brightnessAndVolumeSwipes" to "off"),
+            lock.diagnostics(),
+        )
     }
 }

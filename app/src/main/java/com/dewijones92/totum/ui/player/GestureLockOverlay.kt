@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +65,7 @@ import kotlinx.coroutines.delay
 internal fun GestureLockStage(
     lock: GestureLockControls?,
     hideControls: () -> Unit,
+    isAnotherHold: (PointerId) -> Boolean,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -74,6 +76,7 @@ internal fun GestureLockStage(
         modifier = modifier.holdToLock(
             enabled = lock != null,
             gestureLocked = locked,
+            isAnotherHold = isAnotherHold,
             onHold = { lock?.toggle?.invoke("a 3-second hold on the fullscreen picture") },
         ),
         contentAlignment = Alignment.Center,
@@ -134,18 +137,20 @@ private fun GestureLockTip(lock: GestureLockControls) {
 }
 
 /**
- * The stage's bottom-right corner: the padlock where there is one, then the way in or out of
- * fullscreen. One tap locks. Nothing asks first, because the badge says at once how to unlock.
+ * The stage's bottom-right corner: the swipes switch and the padlock where there is a lock, then the way in or out of
+ * fullscreen. One tap on the padlock locks. Nothing asks first, because the badge says at once how to unlock.
  */
 @Composable
 internal fun StageCornerButtons(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     lock: GestureLockControls?,
+    swipes: SwipesSwitch,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier) {
         if (lock != null) {
+            SwipesSwitchButton(lock, swipes)
             IconButton(
                 onClick = { lock.toggle("the padlock button in the fullscreen controls") },
                 modifier = Modifier.testTag(GESTURE_LOCK_BUTTON_TAG),
@@ -210,12 +215,19 @@ private val UNLOCK_CORNER_SIZE = 72.dp
  * Initial pass until the finger lifts. The finger may be resting on a visible
  * control (the play/pause centre, the fullscreen exit), which took the down
  * before the lock landed and is still on screen fading out; the lift must not
- * reach it and fire it.
+ * reach it and fire it. The one press it leaves alone is [isAnotherHold]: a control
+ * with a longer hold of its own (the swipes switch, ADR 261), which this would cut short.
  */
 @Composable
-private fun Modifier.holdToLock(enabled: Boolean, gestureLocked: Boolean, onHold: () -> Unit): Modifier {
+private fun Modifier.holdToLock(
+    enabled: Boolean,
+    gestureLocked: Boolean,
+    isAnotherHold: (PointerId) -> Boolean,
+    onHold: () -> Unit,
+): Modifier {
     val lockedNow by rememberUpdatedState(gestureLocked)
     val holdNow by rememberUpdatedState(onHold)
+    val isAnotherHoldNow by rememberUpdatedState(isAnotherHold)
     return if (!enabled) {
         this
     } else {
@@ -224,7 +236,7 @@ private fun Modifier.holdToLock(enabled: Boolean, gestureLocked: Boolean, onHold
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 if (!lockedNow) {
                     val drifted = withTimeoutOrNull(GESTURE_LOCK_HOLD_MS) { watchHold(down) }
-                    if (drifted == null) {
+                    if (drifted == null && !isAnotherHoldNow(down.id)) {
                         holdNow()
                         swallowRestOfGesture(down, PointerEventPass.Initial)
                     }
