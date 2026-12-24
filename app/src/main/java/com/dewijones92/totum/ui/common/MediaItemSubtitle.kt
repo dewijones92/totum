@@ -56,6 +56,9 @@ fun mediaItemFacts(
     )
 }
 
+/** Just who made it, the first line of [mediaItemFacts], for a card with room for one. */
+fun makerFact(item: MediaItem, pillar: MediaKind): String? = item.author.labelled(shownAs(item, pillar).maker)
+
 fun songFacts(item: MediaItem, now: Instant = Instant.now(), albumYear: String? = null): List<String> = listOfNotNull(
     item.author.labelled(FactEmoji.ARTIST),
     item.album?.title?.let { title -> listOfNotNull(title, albumYear).joinToString(" · ") }.labelled(FactEmoji.ALBUM),

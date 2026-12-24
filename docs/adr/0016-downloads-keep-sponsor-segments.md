@@ -42,3 +42,7 @@ chose **not cutting**, and to leave files already cut alone.
 - Every lookup decision is logged under `sponsorblock` (`… on disk: segments 1 -> 2, stored`, `lookup failed
   (…); keeping N stored`, `not looking segments up, its sponsors were cut at download`), and a finished
   download logs `sponsorSegmentsCut=`.
+
+## Update 2026-12-24: targets skip too
+
+The same live skipping now happens on the TV and the speakers, by the Pi; see [ADR 259](0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md).

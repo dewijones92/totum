@@ -46,6 +46,12 @@ internal class KodiControl(
             watch.onLost = value
         }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit
+        get() = watch.onPlaysNow
+        set(value) {
+            watch.onPlaysNow = value
+        }
+
     override val keepsAddressesPrivate: Boolean get() = true
 
     @Volatile override var format: CastFormat = CastFormat.HLS_FFMPEG

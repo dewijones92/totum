@@ -42,6 +42,7 @@ import com.dewijones92.totum.ui.cast.LOCAL_NETWORK
 import com.dewijones92.totum.ui.cast.needsLocalNetwork
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.LocalItemShield
+import com.dewijones92.totum.ui.common.PinCardFacts
 import com.dewijones92.totum.ui.common.kindWords
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -107,7 +108,7 @@ private fun PlaylistChoices(kidTv: KidTv, candidates: List<Pin>, chosenKey: Stri
             title = pin.titleThrough(LocalItemShield.current),
             detail = stringResource(pin.kindWords()),
             onSelect = { kidTv.choosePin(pin.key, "the Kid TV page") },
-        )
+        ) { PinCardFacts(pin) }
     }
 }
 
@@ -160,7 +161,13 @@ private fun TvChoices(kidTv: KidTv, chosenTv: String?) {
 }
 
 @Composable
-private fun ChoiceRow(selected: Boolean, title: String, detail: String?, onSelect: () -> Unit) {
+private fun ChoiceRow(
+    selected: Boolean,
+    title: String,
+    detail: String?,
+    onSelect: () -> Unit,
+    more: @Composable () -> Unit = {},
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,6 +186,7 @@ private fun ChoiceRow(selected: Boolean, title: String, detail: String?, onSelec
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            more()
         }
     }
 }

@@ -450,6 +450,7 @@ import com.dewijones92.totum.video.InnerTubePlayerStreams
 import com.dewijones92.totum.video.JellyfinResumeStore
 import com.dewijones92.totum.video.LiveStates
 import com.dewijones92.totum.video.LiveStreamManifest
+import com.dewijones92.totum.video.PictureLimit
 import com.dewijones92.totum.video.PictureStallStepper
 import com.dewijones92.totum.video.PlatformVideoCodecSupport
 import com.dewijones92.totum.video.PlayedByHandReporter
@@ -466,6 +467,7 @@ import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.video.WatchHistorySync
 import com.dewijones92.totum.video.decodesTenBitHevc
+import com.dewijones92.totum.video.limitOn
 import com.dewijones92.totum.video.solvingChallenges
 import com.dewijones92.totum.video.videoAndPodcastDownloads
 import com.dewijones92.totum.workapps.SharedPrefsWorkAppsStore
@@ -924,7 +926,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val appUpdate: AppUpdateCheck by lazy { AppUpdateCheck(BuildConfig.VERSION_NAME, releaseSource) }
 
     override val appInstaller: AppUpdateInstaller by lazy {
-        AppUpdateInstaller(context, transferClient, operations, applicationScope, appUpdate.status)
+        AppUpdateInstaller(context, transferClient, operations, applicationScope, appUpdate)
     }
 
     override val whatsNew: WhatsNew by lazy {
@@ -1167,6 +1169,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 KnownItems.downloaded(downloadManager),
                 KnownItems.inHistory(playHistoryStore),
             ),
+            skipCategories = { appPreferences.settings.value.skipCategories },
         )
     }
 
@@ -1457,6 +1460,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             homeDownloads,
             { networkHealth.now().metered },
             knownQualities = { item -> item.asPlayable().fetchUrl?.let(videoResolver::knownQualities).orEmpty() },
+            limitOf = ::pictureLimitOf,
         )
     }
 
@@ -1531,6 +1535,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     private val phoneCodecs: PlatformVideoCodecSupport by lazy { PlatformVideoCodecSupport() }
+
+    private fun pictureLimitOf(item: MediaItem): PictureLimit? =
+        jellyfin?.videoOf(item.id)?.let { phoneCodecs.limitOn(it.codec, it.width, it.height) }
 
     override val videoResolver: VideoResolver by lazy {
         VideoResolver(
@@ -1945,8 +1952,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics() + processExits.diagnostics() + gestureLock.diagnostics() +
-                        pictures.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics() +
+                        gestureLock.diagnostics() + diagnosticsUploader.diagnostics() + pictures.diagnostics()
                 },
             ),
         )
@@ -1973,6 +1980,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             dump = { stateDumps.gzipped() },
             hasNetwork = networkStatus::isOnline,
             stateCacheFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.STATE_CACHE_NAME),
+            partSentFile = File(DiagnosticsStore.dir(context), DiagnosticsStore.PART_SENT_NAME),
+            weakLink = { networkHealth.now().weak },
             scheduler = WorkManagerReportRetry(context),
             announceDelivery = { count -> announceDeliveredReports(context, count) },
         )
@@ -1987,8 +1996,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             now = System::currentTimeMillis,
             drain = { diagnosticsUploader.drainNow(DrainTrigger.NETWORK_BACK) },
         )
-        networkStatus.onlineChanges()
-            .onEach { online -> kotlinx.coroutines.withContext(Dispatchers.IO) { nudge.onOnline(online) } }
+        networkHealth.changes().map { it.quality }.distinctUntilChanged()
+            .onEach { quality -> kotlinx.coroutines.withContext(Dispatchers.IO) { nudge.onLink(quality) } }
             .launchIn(applicationScope)
     }
 
@@ -2012,6 +2021,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             operations = operations,
             subject = context.getString(R.string.send_report_working),
             announce = { fate -> announceReport(context, fate) },
+            howFar = homeReports.waiting.map { waiting ->
+                waiting.percentSent?.takeIf { waiting.reports > 0 }
+                    ?.let { context.getString(R.string.report_sending_percent, it) }
+            }.distinctUntilChanged(),
+            stillWaiting = homeReports::stillWaiting,
         )
     }
 
@@ -2107,6 +2121,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 localPlayStatesNow,
             ) { repeat, states, here -> Triple(repeat, states, here) },
             liveRadioGroup = { musicRadio.activeGroupId },
+            limitOf = ::pictureLimitOf,
+            pictureIsElsewhere = { CastTarget.screen != null },
             repeatOneOffForRun = RepeatOneRule(
                 chosen = { appPreferences.settings.value.repeatMode },
                 kidLocked = { kidLock.modeOn.value },
@@ -2992,7 +3008,8 @@ private fun sendDiagnostics(
     screenshots: List<EncodedScreenshot>,
     onDone: (ReportFate) -> Unit,
 ) {
-    if (reporter.reportDiagnostics(note, screenshots) == null) {
+    val report = reporter.reportDiagnostics(note, screenshots)
+    if (report == null) {
         Diag.warn("diagnostics", "dewidebug the report could not be written, so there is nothing to send")
         return onDone(ReportFate.NotWritten)
     }
@@ -3000,7 +3017,7 @@ private fun sendDiagnostics(
     // suppression does not apply — an emulator is where this app gets debugged, and a button
     // that silently did nothing while the UI said so would be worse than the noise it avoided.
     // A test run is still suppressed either way; the flood came through this exact path.
-    uploader.sendDiagnosticsNow { outcome -> onDone(outcome.fate(byItself = uploader.retriesByItself())) }
+    uploader.sendDiagnosticsNow(report) { outcome -> onDone(outcome.fate(byItself = uploader.retriesByItself())) }
 }
 
 private const val TEST_HOLDS_PREFS = "totum_test_holds"

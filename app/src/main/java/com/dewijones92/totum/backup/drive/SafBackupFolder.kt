@@ -6,8 +6,13 @@ import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class SafTreeFolder(private val resolver: ContentResolver, private val tree: Uri) : BackupFolder {
-    override val where: String = "Drive folder ${Uri.decode(tree.toString()).substringAfterLast(':')}"
+class SafTreeFolder(
+    private val resolver: ContentResolver,
+    private val tree: Uri,
+    place: BackupPlace,
+) : BackupFolder {
+    override val where: String = place.words
+    override val logged: String = place.logged
     private val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
     private fun children(): List<Triple<String, String, Long>> {
@@ -58,8 +63,13 @@ class SafTreeFolder(private val resolver: ContentResolver, private val tree: Uri
     }
 }
 
-class SafSingleFile(private val resolver: ContentResolver, private val document: Uri) : BackupFolder {
-    override val where: String = "Drive file ${Uri.decode(document.toString()).substringAfterLast(':')}"
+class SafSingleFile(
+    private val resolver: ContentResolver,
+    private val document: Uri,
+    place: BackupPlace,
+) : BackupFolder {
+    override val where: String = place.words
+    override val logged: String = place.logged
 
     override suspend fun list(): List<BackupCopy> = withContext(Dispatchers.IO) {
         listOf(BackupCopy(DriveBackup.LATEST, modifiedAt()))
@@ -70,8 +80,8 @@ class SafSingleFile(private val resolver: ContentResolver, private val document:
             ?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
 
     override suspend fun write(name: String, text: String): Unit = withContext(Dispatchers.IO) {
-        require(name == DriveBackup.LATEST) { "a single Drive file holds only the latest backup" }
-        checkNotNull(resolver.openOutputStream(document, "wt")) { "no way to write the Drive file" }
+        require(name == DriveBackup.LATEST) { "a single backup file holds only the latest backup" }
+        checkNotNull(resolver.openOutputStream(document, "wt")) { "no way to write the backup file" }
             .use { it.write(text.toByteArray()) }
     }
 

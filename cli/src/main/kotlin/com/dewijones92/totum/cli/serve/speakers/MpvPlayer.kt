@@ -247,9 +247,13 @@ internal class MpvPlayer(
         process = null
         pipeline?.stop()
         pipeline = null
+        val askedAt = System.nanoTime()
         playing.destroy()
-        if (!playing.waitFor(STOP_WAIT_S, TimeUnit.SECONDS)) playing.destroyForcibly()
-        Diag.log("speakers", "$id: mpv ${playing.pid()} stopped")
+        val wentQuietly = playing.waitFor(STOP_GRACE_MS, TimeUnit.MILLISECONDS)
+        val gone = wentQuietly || playing.destroyForcibly().waitFor(KILL_WAIT_S, TimeUnit.SECONDS)
+        val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt)
+        val how = if (wentQuietly) "when asked" else "killed, it was still there after ${STOP_GRACE_MS}ms"
+        Diag.log("speakers", "$id: mpv ${playing.pid()} stopped in ${tookMs}ms ($how, gone=$gone)")
     }
 
     override val positionMs: Long? get() = seconds("time-pos")?.let { offsetMs + it + (pipeline?.skippedMs ?: 0) }
@@ -274,7 +278,8 @@ internal class MpvPlayer(
         const val SEEK_RECHECKS = 3
         const val SEEK_RECHECK_GAP_MS = 300L
         const val SEEK_NEAR_MS = 3_000L
-        const val STOP_WAIT_S = 2L
+        const val STOP_GRACE_MS = 500L
+        const val KILL_WAIT_S = 2L
         const val LOG_LINES = 4
         const val FAILURE_CHARS = 300
         const val AUDIO_OUTPUT_FAILED = "Failed to initialize audio driver"

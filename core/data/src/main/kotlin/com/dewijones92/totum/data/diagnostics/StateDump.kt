@@ -32,6 +32,7 @@ public object StateDump {
         "totum_screen",
         "totum_drive_backup",
         "google_photos_auth",
+        "totum_airplay_credentials",
         "totum_test_holds",
         "totum_diagnostics",
     )
