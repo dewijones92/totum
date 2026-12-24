@@ -244,7 +244,7 @@ public class PlaybackService : MediaSessionService() {
 
     @UnstableApi
     private fun bitmapLoader() = DataSourceBitmapLoader.Builder(this)
-        .setDataSourceFactory(homeServerAware(DefaultDataSource.Factory(this)))
+        .setDataSourceFactory(savedPictureFirst(homeServerAware(DefaultDataSource.Factory(this))))
         .build()
 
     /**
