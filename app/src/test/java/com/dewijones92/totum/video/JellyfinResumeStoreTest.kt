@@ -219,14 +219,22 @@ class JellyfinResumeStoreTest {
     }
 
     @Test
-    fun `one refused position does not stop the others from going`() = runTest {
+    fun `one refused position does not stop the others, and all go once the Pi takes one again`() = runTest {
         disk = UnsentPositions.encode(
             listOf(JellyfinProgress("a", 1_000, atMs = 1), JellyfinProgress("b", 2_000, atMs = 2)),
         )
         pi.refusal = HomeAnswer.No("❌ Jellyfin did not take the position", 502)
-        store().sendUnsent("test")
+        val store = store()
+        store.sendUnsent("test")
         assertEquals(listOf("a", "b"), pi.reports.map { it.id })
         assertEquals(2, UnsentPositions.decode(disk).size)
+
+        pi.refusal = null
+        pi.reports.clear()
+        store.save(film, 5_000, 7_200_000, Chosen.BY_SEEKING)
+        runCurrent()
+        assertEquals(listOf(jid, "a", "b"), pi.reports.map { it.id })
+        assertTrue(UnsentPositions.decode(disk).isEmpty())
     }
 
     @Test

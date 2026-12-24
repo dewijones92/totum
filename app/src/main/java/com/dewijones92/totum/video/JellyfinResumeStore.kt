@@ -136,9 +136,10 @@ internal class JellyfinResumeStore(
                 if (clock() - progress.atMs > KEEP_UNSENT_MS) {
                     unsent.remove(progress)
                     Diag.warn(TAG, "${progress.id}: position given up on, it waited over 30 days [$progress]")
-                } else if (send(progress) == Sending.NOT_REACHED) {
-                    othersMayWait = true
-                    break
+                } else {
+                    val sending = send(progress)
+                    if (sending != Sending.TAKEN) othersMayWait = true
+                    if (sending == Sending.NOT_REACHED) break
                 }
             }
         }
