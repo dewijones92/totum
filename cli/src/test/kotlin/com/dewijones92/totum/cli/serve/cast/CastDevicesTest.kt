@@ -312,7 +312,8 @@ class CastDevicesTest {
         )
         assertEquals(File(tmp, "airplay/airplay-lg-tv.json").path, command[5])
         assertTrue(command.contains("--pin=1234"))
-        assertFalse(said.joinToString().contains("1234"))
+        val saidBesidesTheRandomFolder = said.joinToString().replace(tmp.path, "")
+        assertFalse(saidBesidesTheRandomFolder, saidBesidesTheRandomFolder.contains("1234"))
     }
 
     @Test
