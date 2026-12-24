@@ -379,6 +379,7 @@ import com.dewijones92.totum.queue.QueueSkips
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.RepeatOneRule
+import com.dewijones92.totum.queue.SavedRows
 import com.dewijones92.totum.queue.TidyUndoStore
 import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.queue.keepTheQueuesPlace
@@ -434,6 +435,7 @@ import com.dewijones92.totum.ui.ask.AskLatest
 import com.dewijones92.totum.ui.ask.AskStatePorts
 import com.dewijones92.totum.ui.ask.AskStateSource
 import com.dewijones92.totum.ui.common.ChannelChooser
+import com.dewijones92.totum.ui.common.KeptTally
 import com.dewijones92.totum.ui.common.formatClock
 import com.dewijones92.totum.ui.common.toMediaItem
 import com.dewijones92.totum.ui.player.GestureLock
@@ -470,6 +472,7 @@ import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
+import com.dewijones92.totum.video.UnsentPositions
 import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -996,12 +999,15 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore by lazy {
+    private val accountProgressStore: PlaybackProgressStore get() = jellyfinResumeStore
+
+    private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
             inner = AccountPlaybackProgressStore(playbackProgressStore, accountResumePositions, playedByHand),
             api = { jellyfin },
             offline = ::isOffline,
             scope = applicationScope,
+            unsent = UnsentPositions.saved(context),
         )
     }
 
@@ -1381,9 +1387,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val skipSegmentSource: SkipSegmentSource get() = sponsorBlock
 
-    private val skipSegmentsOnDisk by lazy {
-        SkipSegmentsOnDisk(sponsorBlock, RoomDownloadStore(database.downloadDao()))
-    }
+    private val downloadStore by lazy { RoomDownloadStore(database.downloadDao()) }
+
+    private val skipSegmentsOnDisk by lazy { SkipSegmentsOnDisk(sponsorBlock, downloadStore) }
 
     private val downloadedCaptions: DownloadedCaptions by lazy {
         DownloadedCaptions(
@@ -1512,7 +1518,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val plainDownloads: DownloadManager by lazy {
         DefaultDownloadManager(
             downloadDir = downloadDir,
-            store = RoomDownloadStore(database.downloadDao()),
+            store = downloadStore,
             // Videos resolve+merge through the engine (bundled ffmpeg); podcast enclosures are a plain HTTP fetch.
             strategy = TeeDownloadStrategy(
                 fallback = HomeCopyFirst(
@@ -1976,7 +1982,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         deviceMarks = deviceMarks.marks.value,
                     ) + SafeXml.diagnostics() + processExits.diagnostics() +
                         gestureLock.diagnostics() + diagnosticsUploader.diagnostics() +
-                        stateBuilds.diagnostics() + pictures.diagnostics()
+                        stateBuilds.diagnostics() + pictures.diagnostics() + KeptTally.shared.diagnostics()
                 },
             ),
         )
@@ -2091,17 +2097,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         liveRefresher.start()
         screenReadiness = startScreenReady(context) { playbackController.refreshScreenPage() }
         startDriveBackups(this)
-        startSharedMetadataRepair(
+        applicationScope.startSharedMetadataRepair(
             playbackQueue,
             downloadManager,
             networkStatus,
-            applicationScope,
             MetadataLookups(
                 videoPlaybackLauncher,
                 youTubeRelated,
                 musicCatalogue,
                 lengthBackfill
             ) { homeTorrentServer },
+            SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)
@@ -2497,6 +2503,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // subscribed because NetworkStatus.awaitOnline returns at once while online, and a kick costs
         // a network round trip per held item, so only a genuine offline-to-online edge earns one.
         progressOutboxDrain.kick()
+        applicationScope.launch { jellyfinResumeStore.sendUnsent("the app started") }
         applicationScope.launch {
             var wasOnline = networkHealth.now().online
             while (true) {
@@ -2505,6 +2512,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 if (online && !wasOnline) {
                     Diag.log("yt-sync", "network is back — trying to send held progress")
                     progressOutboxDrain.kick()
+                    launch { jellyfinResumeStore.sendUnsent("the network is back") }
                 }
                 wasOnline = online
             }

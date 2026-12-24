@@ -3,7 +3,7 @@ title: Search results arrive per section
 kind: feature
 status: shipped
 area: search
-updated: 2026-11-20
+updated: 2026-12-24
 ---
 
 # Search results arrive per section
@@ -97,10 +97,8 @@ videos in one long scroll. The results are now one tab per kind, over the same s
 Log lines (`search`): `tabs: VIDEOS=40+ TORRENTS=3 searching AUDIOBOOKS=? searching ...; showing VIDEOS (chosen=nothing
 yet)` whenever a section answers, and `tab A -> B` on a tap.
 
-**Tests still to write:** `searchTabsFor` and `defaultSearchTab` (absent sections, partial counts, failed and searching
-tabs, the default rule); a Compose test for the tab row, the dot and the empty line; instrumented
-`SongSearchSectionTest.songsSitAboveTheVideoResults` is obsolete (songs and videos are on different tabs now) and
-`SearchSectionStatesTest`/`AudiobookSectionsTest` should drive `SearchContent` through a tab tap.
+Tests: `SearchTabsTest` (absent sections, partial counts, failed and searching tabs, albums and artists sharing one, which
+tab opens first). `SongSearchSectionTest.songsSitAboveTheVideoResults` is obsolete (songs and videos are on different tabs now).
 
 ## Paging: whole pages, one state (2026-11-20)
 

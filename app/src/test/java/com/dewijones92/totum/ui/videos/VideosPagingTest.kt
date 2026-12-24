@@ -12,6 +12,7 @@ import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.di.GroupServices
 import com.dewijones92.totum.di.YouTubeAccountServices
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
@@ -27,6 +28,7 @@ import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.video.AccountSubscriptions
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -43,6 +45,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,6 +60,7 @@ class VideosPagingTest {
     private val dispatcher = StandardTestDispatcher()
     private val engine = FakeYtDlpEngine()
     private val feeds = FakeYouTubeFeeds()
+    private val downloads = FakeDownloadManager()
 
     @Before
     fun setMainDispatcher() = Dispatchers.setMain(dispatcher)
@@ -105,7 +109,7 @@ class VideosPagingTest {
                 backgroundScope,
                 InMemoryQueueStore(),
             ),
-            downloads = FakeDownloadManager(),
+            downloads = downloads,
             youtube = YouTubeAccountServices(account, feeds, FakeYouTubeActions()),
             groups = GroupServices(
                 FakeSourceGroupStore(),
@@ -125,6 +129,28 @@ class VideosPagingTest {
         advanceUntilIdle()
 
         assertTrue(model.uiState.value.canLoadMore)
+    }
+
+    @Test
+    fun `a download's progress reaches the feed without sorting it again`() = runTest(dispatcher) {
+        feeds.results[AccountFeed.SUBSCRIPTIONS] = FeedResult.Success(Page.last(listOf(video("b"), video("a"))))
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        model.select(FeedChoice.Account(AccountFeed.SUBSCRIPTIONS))
+        model.setSort(MediaSort.TITLE)
+        advanceUntilIdle()
+        val before = model.uiState.value
+
+        repeat(5) { tick ->
+            downloads.setDownloading(MediaItemId("a"), tick * 10L, 100)
+            advanceUntilIdle()
+        }
+
+        val after = model.uiState.value
+        assertEquals(listOf("a", "b"), after.videos.map { it.id.value })
+        assertEquals(MediaSort.TITLE, after.sort)
+        assertEquals(1, after.downloadStates.size)
+        assertSame("the feed was sorted again", before.videos, after.videos)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.dewijones92.totum.innertube.search
 
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
+import com.dewijones92.totum.innertube.feeds.FeedVideo
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -117,6 +118,30 @@ class AuthenticatedSearchTest {
         assertTrue("a result with no title", page.items.all { it.title.isNotBlank() })
         assertEquals("one request; no fallback needed", 1, server.requestCount)
     }
+
+    @Test
+    fun `a live stream and a Short stay what they are when signed in`() = runBlocking {
+        val live = """"contentImage":{"thumbnailViewModel":{"overlays":[{"thumbnailBottomOverlayViewModel":""" +
+            """{"badges":[{"thumbnailBadgeViewModel":{"text":"LIVE",""" +
+            """"badgeStyle":"THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"}}]}}]}}"""
+        val tiles = listOf(
+            lockup("liveliveliv", "VIDEO", ",$live"),
+            lockup("shortshorts", "SHORTS"),
+            lockup("videovideov", "VIDEO"),
+        )
+        server.enqueue(ok("""{"contents":[${tiles.joinToString(",")}]}"""))
+
+        val found = (search().searchVideos("nina simone", limit = 5) as SearchVideosResult.Success).page.items
+
+        assertEquals(
+            listOf(FeedVideo.Kind.LIVE, FeedVideo.Kind.SHORT, FeedVideo.Kind.VIDEO),
+            found.map { it.kind },
+        )
+    }
+
+    private fun lockup(id: String, type: String, more: String = "") =
+        """{"lockupViewModel":{"contentType":"LOCKUP_CONTENT_TYPE_$type","contentId":"$id",""" +
+            """"metadata":{"lockupMetadataViewModel":{"title":{"content":"A title"}}}$more}}"""
 
     @Test
     fun `both failing is still a failure, not a silent empty list`() = runBlocking {

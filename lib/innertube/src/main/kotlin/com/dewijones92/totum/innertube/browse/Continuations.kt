@@ -35,6 +35,16 @@ public object Continuations {
     /** Filter chips; their tokens replace the results rather than continuing them. */
     private val NOT_THE_NEXT_PAGE = setOf("chipCloudRenderer", "chipBarViewModel", "showEngagementPanelEndpoint")
 
+    /**
+     * Only a token that says it is the next page. A TV surface also carries "reload" tokens, for
+     * itself and for the tabs beside it, and following one of those brings another tab's items.
+     */
+    internal fun nextOnly(root: JsonElement): PageToken? {
+        var next: String? = null
+        walk(root, onNext = { next = it }, onReload = {})
+        return next?.let(::PageToken)
+    }
+
     public fun find(root: JsonElement): PageToken? {
         var next: String? = null
         var reload: String? = null

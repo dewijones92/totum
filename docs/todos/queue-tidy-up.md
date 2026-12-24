@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-06 (tests written 2026-11-07)
 batch: A (2026-11)
 priority: medium
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # The queue tidies itself
@@ -36,3 +36,8 @@ each changed.
 
 Still owed: the worker (`QueueTidyWorker`, WorkManager) with the setting off and with an unloaded queue,
 `QueueTidyUndoReceiver`, the Settings rows.
+
+## Test status check (2026-12-24)
+
+`QueueTidyWorker` is left without a test on purpose: what it moves, its words and its undo are tested, and the rest is reading
+one switch and waiting for the queue to load.

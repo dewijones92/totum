@@ -10,7 +10,8 @@ public data class LibraryArtist(
 )
 
 public sealed interface LibraryResult<out T> {
-    public data class Success<T>(public val value: T) : LibraryResult<T>
+    /** [complete] is false when only part of a list could be read: what is missing from it may still be there. */
+    public data class Success<T>(public val value: T, public val complete: Boolean = true) : LibraryResult<T>
     public data object SignedOut : LibraryResult<Nothing>
     public data class Failure(public val detail: String) : LibraryResult<Nothing>
 }

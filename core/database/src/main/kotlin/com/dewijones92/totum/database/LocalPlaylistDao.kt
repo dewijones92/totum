@@ -4,7 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
+import com.dewijones92.totum.domain.MediaItem
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -14,7 +17,7 @@ public interface LocalPlaylistDao {
     @Query(
         "SELECT p.id AS id, p.name AS name, " +
             "(SELECT COUNT(*) FROM local_playlist_items i WHERE i.playlistId = p.id) AS itemCount " +
-            "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC",
+            "FROM local_playlists p ORDER BY p.createdAtEpochMs DESC, p.rowid DESC",
     )
     public fun observePlaylists(): Flow<List<PlaylistCountRow>>
 
@@ -62,4 +65,15 @@ public interface LocalPlaylistDao {
 
     @Query("DELETE FROM local_playlist_items WHERE playlistId = :playlistId AND itemId = :itemId")
     public suspend fun deleteItem(playlistId: String, itemId: String)
+
+    @Query("SELECT * FROM local_playlist_items WHERE itemId = :itemId")
+    public suspend fun rowsOf(itemId: String): List<LocalPlaylistItemEntity>
+
+    @Update
+    public suspend fun updateItem(item: LocalPlaylistItemEntity)
+
+    @Transaction
+    public suspend fun learnFacts(resolved: MediaItem) {
+        rowsOf(resolved.id.value).forEach { row -> row.learning(resolved)?.let { updateItem(it) } }
+    }
 }

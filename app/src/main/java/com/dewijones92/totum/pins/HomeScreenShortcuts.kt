@@ -73,7 +73,11 @@ class HomeScreenShortcuts(private val context: Context) {
             .build()
 
     private suspend fun artwork(pin: Pin): Bitmap? {
-        val url = pin.artUrl ?: return null
+        val url = pin.artUrlThrough(ItemShields)
+        if (url == null) {
+            Diag.log("pin", "app icon for ${pin.key}: has its own picture=${pin.artUrl != null}")
+            return null
+        }
         val request = ImageRequest.Builder(context).data(url).size(ICON_PX).allowHardware(false).build()
         val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
         if (bitmap == null) Diag.log("pin", "no artwork for ${pin.key}; using the app icon")

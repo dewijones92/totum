@@ -187,6 +187,7 @@ private fun PinToRearrange(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PinFacts(pin, ShownOn.PICKER, kindInWords = true)
         }
         grip()
     }

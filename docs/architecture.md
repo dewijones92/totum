@@ -1,7 +1,7 @@
 ---
 title: Architecture — unified seams & modules
 kind: reference
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 > **Status correction (2026-12-12).** The module table and notes below had not listed `:lib:sabr` or `:lib:ytdlp-process`, though
@@ -31,7 +31,7 @@ for a genuinely strong technical reason, which must be surfaced to Dewi.
 | `:lib:ytdlp-process` | pure JVM | The same engine on a desktop or the Pi: `ProcessYtDlpEngine` runs the shared bridge script as a subprocess against the system Python (`PythonWorker`, `WorkerCommandRunner`, `CommandRunner`). Used by `:cli`; depends on `:lib:ytdlp`. |
 | `:lib:sabr` | pure JVM | The SABR client: protobuf and UMP framing (`Protobuf`, `UmpReader`), the request and its context, and `SabrStream`, which turns one format of one video into a sequential byte stream. `explicitApi()`; depends on `:lib:common`; an `api` dependency of `:core:video` and `:core:playback`, reached from `:app` through `AndroidSabrRoute`. |
 | `:lib:innertube` | pure JVM | YouTube InnerTube seams: auth (TV device-code OAuth), feeds, comments, related, actions, playlists, subscriptions, history. `InnerTubeClient`. |
-| `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02). |
+| `:lib:common` | pure JVM | `HttpUrl` — the one validated URL type; `SafeXml` — the one parser for network XML (ADR 201, amended 2026-12-02); `LabelledText` — bytes to text by the encoding they name (ADR 274). |
 | `:lib:exsurge` | pure JVM | Exsurge et Disce, the side quest: one sealed state machine and the stats. Android adapters in `app/…/exsurge/`. Deliberately not the shared seam in two places (ADRs 2, 3). |
 | `:lib:reminders` | pure JVM | The reminder kit shared by the side quests (ADR 17); its Android half is `app/…/reminders/kit/`. |
 | `:lib:dailyalarms` | pure JVM | Daily alarms (ADR 18): `DailyAlarm` and the per-day state machine. Android half in `app/…/dailyalarms/`. |
@@ -122,7 +122,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   enforced in exactly one place — `Media3PlaybackController`'s position
   ticker — so any pillar's playback skips them.
 - **Downloads** (`DownloadManager` port in `:core:data`, `RoomDownloadStore`
-  in `:core:database`): one seam, one port, taking a `PlayableItem` — the
+  in `:core:database`, which reads its table once per change for all watchers, ADR 271): one seam, one port, taking a `PlayableItem` — the
   handle is both the pillar and, for a video, the watch URL to fetch from.
   The manager takes a single `DownloadStrategy`; `RoutedDownloadStrategy`
   (wired in `AppContainer`, the only place pillar routing lives) picks by

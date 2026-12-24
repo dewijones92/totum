@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.ChapterJson
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.data.subscription.KnownChapters
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -15,8 +16,10 @@ import com.dewijones92.totum.domain.Subscription
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,6 +43,15 @@ public class RoomSubscriptionStore(
     override fun observeItems(): Flow<List<MediaItem>> =
         dao.observeEpisodes(sourceType.key).map { items -> items.map { it.toMediaItem() } }
             .flowOn(Dispatchers.Default).conflate()
+
+    override fun observePublishedSince(since: Instant): Flow<List<PublishedItem>> =
+        dao.observePublishedSince(sourceType.key, since.toEpochMilli()).distinctUntilChanged()
+            .map { rows -> rows.map { PublishedItem(MediaItemId(it.id), Instant.ofEpochMilli(it.publishedAtEpochMs)) } }
+            .flowOn(Dispatchers.Default).conflate()
+
+    override suspend fun itemsOf(id: SourceId): List<MediaItem> = withContext(Dispatchers.Default) {
+        dao.episodesOf(id.value, sourceType.key).map { it.toMediaItem() }
+    }
 
     override suspend fun contains(id: SourceId): Boolean = dao.countFeeds(id.value) > 0
 
@@ -122,37 +134,37 @@ public class RoomSubscriptionStore(
         }
         return Subscription(source = source, subscribedAt = Instant.ofEpochMilli(subscribedAtEpochMs))
     }
-
-    private fun EpisodeEntity.toMediaItem() = MediaItem(
-        id = MediaItemId(id),
-        sourceId = SourceId(feedId),
-        title = title,
-        publishedAt = publishedAtEpochMs?.let(Instant::ofEpochMilli),
-        duration = durationSeconds?.seconds,
-        author = author,
-        publisher = publisher,
-        description = description,
-        thumbnailUrl = thumbnailUrl?.let(HttpUrl::parse),
-        mediaUrl = mediaUrl?.let(::scrubbedRead)?.let(HttpUrl::parse),
-        chapters = ChapterJson.decode(chapters),
-        availableUntil = availableUntilEpochMs?.let(Instant::ofEpochMilli),
-    )
-
-    private fun MediaItem.toEntity() = EpisodeEntity(
-        id = id.value,
-        feedId = sourceId.value,
-        title = title,
-        author = author,
-        publisher = publisher,
-        publishedAtEpochMs = publishedAt?.toEpochMilli(),
-        durationSeconds = duration?.inWholeSeconds,
-        description = description,
-        thumbnailUrl = thumbnailUrl?.value,
-        mediaUrl = mediaUrl?.storedValue(),
-        chapters = ChapterJson.encode(chapters),
-        availableUntilEpochMs = availableUntil?.toEpochMilli(),
-    )
 }
+
+private fun EpisodeEntity.toMediaItem() = MediaItem(
+    id = MediaItemId(id),
+    sourceId = SourceId(feedId),
+    title = title,
+    publishedAt = publishedAtEpochMs?.let(Instant::ofEpochMilli),
+    duration = durationSeconds?.seconds,
+    author = author,
+    publisher = publisher,
+    description = description,
+    thumbnailUrl = thumbnailUrl?.let(HttpUrl::parse),
+    mediaUrl = mediaUrl?.let(::scrubbedRead)?.let(HttpUrl::parse),
+    chapters = ChapterJson.decode(chapters),
+    availableUntil = availableUntilEpochMs?.let(Instant::ofEpochMilli),
+)
+
+private fun MediaItem.toEntity() = EpisodeEntity(
+    id = id.value,
+    feedId = sourceId.value,
+    title = title,
+    author = author,
+    publisher = publisher,
+    publishedAtEpochMs = publishedAt?.toEpochMilli(),
+    durationSeconds = duration?.inWholeSeconds,
+    description = description,
+    thumbnailUrl = thumbnailUrl?.value,
+    mediaUrl = mediaUrl?.storedValue(),
+    chapters = ChapterJson.encode(chapters),
+    availableUntilEpochMs = availableUntil?.toEpochMilli(),
+)
 
 private fun LogOnChange.taken(by: SourceId, taken: List<EpisodesOfFeed>) {
     if (taken.isEmpty()) return

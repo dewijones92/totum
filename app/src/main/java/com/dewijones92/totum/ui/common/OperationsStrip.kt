@@ -266,6 +266,7 @@ fun resultText(context: Context, ended: Ended): String = when (val end = ended.e
         end.why,
     )
     is OperationEnd.Failed -> context.getString(R.string.ops_failed, ended.subject, end.why)
+    OperationEnd.Replaced -> context.getString(R.string.ops_replaced, ended.subject)
     is OperationEnd.Cancelled -> context.getString(
         stoppedText(ended.kind, end.playing),
         ended.subject,

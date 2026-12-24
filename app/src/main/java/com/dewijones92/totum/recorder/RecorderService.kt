@@ -146,15 +146,15 @@ class RecorderService : Service() {
         val capture = ScreenRecording.begin(this, projection, file.descriptor.fileDescriptor, plan.mic, handler) {
             finish("the system ended the screen capture")
         }
-        val bubble = if (plan.face) FaceBubble(this, ::faceLost).takeIf { it.show() } else null
-        val noFace = if (plan.face && bubble == null) NO_FRONT_CAMERA else null
+        val bubble = if (plan.face) FaceBubble(this, ::faceLost) else null
+        val noFace = bubble?.let { whyNoFace(it::show, it::hide) }
         if (noFace != null) Diag.log(TAG, "dewidebug recorder recording without the face bubble: $noFace")
         val shown = if (plan.taps == TapsShown.BY_SYSTEM && !taps.show()) TapsShown.IN_TOTUM else plan.taps
         val running = plan.status(shown).let { if (noFace == null) it else it.copy(face = false, faceLost = noFace) }
         RecorderState.set(running)
         RecorderTileService.refresh(this)
         Diag.log(TAG, "dewidebug recorder recording file=${file.name} size=${capture.size} status=$running")
-        return Live(capture, file, bubble, SystemClock.elapsedRealtime())
+        return Live(capture, file, bubble?.takeIf { noFace == null }, SystemClock.elapsedRealtime())
     }
 
     private fun faceLost(why: String) {
@@ -236,7 +236,6 @@ class RecorderService : Service() {
     companion object {
         private const val TAG = "recorder"
         private const val SAVE_KEY = "recorder-save"
-        private const val NO_FRONT_CAMERA = "this phone has no front camera"
         private const val ACTION_START = "com.dewijones92.totum.recorder.START"
         private const val ACTION_STOP = "com.dewijones92.totum.recorder.STOP"
         private const val EXTRA_RESULT = "totum.recorder.result"

@@ -4,7 +4,7 @@ kind: todo
 status: built 2026-11-06, Batch A (tests written 2026-11-07: AlreadyQueuedNoticesTest; the shell collector QueueNoticeToasts is not covered; not seen on a device)
 batch: A (2026-11)
 priority: medium
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Already queued? Say so
@@ -28,3 +28,7 @@ entry; `SomeAlreadyQueued` once per bulk call and counted once for a repeat insi
 The wording of each notice: `BatchAWordsTest` (instrumented). Seen failing with the position shifted by one.
 
 Still owed: the shell collector `QueueNoticeToasts` (a snackbar with Move up, a toast otherwise).
+
+## Test status check (2026-12-24)
+
+Left without a test on purpose: `QueueNoticeToasts` only shows the notice; when it is sent and its words are both tested.

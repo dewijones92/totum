@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -867,7 +868,9 @@ class DiagnosticsUploaderTest {
     @Test
     fun `a delivery from a retry is announced, one made by a person's own tap is not`() = runBlocking {
         acceptReport()
-        uploader(listOf(report("non-fatal"))).drain(DrainTrigger.TAP)
+        val told = CompletableDeferred<UploadOutcome>()
+        uploader(listOf(report("non-fatal"))).sendDiagnosticsNow { told.complete(it) }
+        assertEquals(1, withTimeout(ANSWER_WAIT_MS) { told.await() }.sent)
         assertEquals(emptyList<Int>(), announced)
 
         repeat(2) { acceptReport() }
@@ -1081,5 +1084,6 @@ class DiagnosticsUploaderTest {
         const val ID_OLDEST = "20261114T110000-00000001"
         const val ID_MIDDLE = "20261114T110001-00000002"
         const val ID_NEWEST = "20261114T110002-00000003"
+        const val ANSWER_WAIT_MS = 10_000L
     }
 }

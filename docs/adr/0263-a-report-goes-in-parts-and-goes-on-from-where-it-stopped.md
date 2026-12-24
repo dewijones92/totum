@@ -111,8 +111,9 @@ when the work was queued, so after a journey full of drops the next pass is due 
 "Report sent" is said as soon as **that** report is accepted; its state follows in the same drain. Reports and states have a lock
 each, so a new report does not wait for a state, and a state in parts lets waiting reports go between two of them. If there is no
 answer after 90 s the words are "waiting", with the true reason, and "sent" follows when it lands. Somebody already told it will
-retry gets the usual delivery notice when another pass delivers it. A part-sent item says how far it
-is ("📤 1 report waiting, 60% sent") in Settings and in the progress strip.
+retry gets the usual delivery notice when another pass delivers it, also a pass that a tap on another report started: that tap's
+answer is about its own report only. Only a tap that sends everything gives no notice, because its answer covers every report. A
+part-sent item says how far it is ("📤 1 report waiting, 60% sent") in Settings and in the progress strip.
 
 ## Consequences
 

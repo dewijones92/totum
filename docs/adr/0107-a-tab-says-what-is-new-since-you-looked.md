@@ -2,7 +2,7 @@
 title: A tab says what is new since you last looked at it
 kind: adr
 status: accepted
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # 107. A tab says what is new since you last looked at it
@@ -35,3 +35,6 @@ episodes that the six-hourly refresh (`NewContentWorker`) had already fetched sa
 - The badge only moves when episodes are fetched: by the six-hourly refresh, pull to refresh, or the All subscriptions
   page. No extra refresh was added.
 - A new tab that wants a badge adds its count to the one map in `AppShell`'s `BottomBar`.
+
+Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): the badge reads only ids and dates newer than 60 days. An episode
+with no date never counts, which is what keeps an audiobook's chapters out: the database does not store an item's kind.

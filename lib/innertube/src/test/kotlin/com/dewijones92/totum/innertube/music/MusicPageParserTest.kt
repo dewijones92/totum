@@ -1,5 +1,9 @@
 package com.dewijones92.totum.innertube.music
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -265,10 +269,50 @@ class MusicPageParserTest {
         assertEquals("UCJkuPtgOZnrjZkSb6JPEwoA", track.artistId)
     }
 
+    /** The page as YouTube Music sends it when every track is by the page's own artist: the rows name nobody. */
+    private fun JsonElement.withNoArtistOnItsRows(): JsonElement = when (this) {
+        is JsonArray -> JsonArray(map { it.withNoArtistOnItsRows() })
+        is JsonObject -> JsonObject(
+            mapValues { (key, value) ->
+                if (key == "flexColumns" && value is JsonArray) {
+                    JsonArray(value.filterIndexed { column, _ -> column != ARTIST_COLUMN })
+                } else {
+                    value.withNoArtistOnItsRows()
+                }
+            },
+        )
+        else -> this
+    }
+
+    private fun rowsWithNoArtist(name: String) =
+        Json.parseToJsonElement(fixture(name)).withNoArtistOnItsRows().toString()
+
+    @Test
+    fun `an album track whose row names nobody is by the album's artist`() {
+        val album = requireNotNull(MusicPageParser.album(rowsWithNoArtist("album.json"), "MPREb_ky8xEro8eK9"))
+
+        assertEquals(4, album.tracks.size)
+        assertTrue(album.artist.orEmpty().startsWith("Pablo Sainz Villegas"))
+        assertEquals(List(4) { album.artist }, album.tracks.map { it.artist })
+        assertEquals(List(4) { "UCJkuPtgOZnrjZkSb6JPEwoA" }, album.tracks.map { it.artistId })
+    }
+
+    @Test
+    fun `an artist's top song whose row names nobody is by that artist`() {
+        val body = rowsWithNoArtist("artist.json")
+        val artist = requireNotNull(MusicPageParser.artist(body, "UC2XdaAVUannpujzv32jcouQ"))
+
+        assertEquals(List(3) { "The Beatles" }, artist.topSongs.map { it.artist })
+    }
+
     @Test
     fun `garbage is not a page`() {
         assertNull(MusicPageParser.album("not json", "x"))
         assertNull(MusicPageParser.artist("{}", "x"))
         assertTrue(MusicPageParser.radio("{}").songs.isEmpty())
+    }
+
+    private companion object {
+        const val ARTIST_COLUMN = 1
     }
 }

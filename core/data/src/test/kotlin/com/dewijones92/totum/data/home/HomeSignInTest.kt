@@ -35,6 +35,11 @@ class HomeSignInTest {
     }
 
     @Test
+    fun `a space the keyboard left after the address is not part of the page opened`() {
+        assertEquals("totumauth.home.example", URI(signIn.begin(" home.example ", "x")).host)
+    }
+
+    @Test
     fun `a link with the state this phone made is swapped with its own verifier`() {
         val query = begin()
 

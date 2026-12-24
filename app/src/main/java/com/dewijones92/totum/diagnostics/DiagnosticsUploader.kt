@@ -141,7 +141,9 @@ public class DiagnosticsUploader(
         report?.let { tellWhenSettled[it.name] = tell }
         scope.launch(Dispatchers.IO) {
             try {
-                drain(DrainTrigger.TAP) { all -> tell(if (report == null) all else outcomeOf(report, all.why)) }
+                drain(DrainTrigger.TAP, answersForAll = report == null) { all ->
+                    tell(if (report == null) all else outcomeOf(report, all.why))
+                }
             } finally {
                 report?.let { tellWhenSettled.remove(it.name) }
             }
@@ -161,11 +163,13 @@ public class DiagnosticsUploader(
         trigger: DrainTrigger = if (becauseSomeoneAsked) DrainTrigger.TAP else DrainTrigger.LAUNCH,
     ): UploadOutcome = drain(trigger).outcome
 
+    /** [answersForAll]: whoever started this hears about every report on their screen, so no notice is needed. */
     internal suspend fun drain(
         trigger: DrainTrigger,
+        answersForAll: Boolean = trigger == DrainTrigger.TAP,
         afterReports: (UploadOutcome) -> Unit = {},
     ): DrainReport = try {
-        drainOnce(trigger, afterReports)
+        drainOnce(trigger, answersForAll, afterReports)
     } finally {
         refreshWaiting()
     }
@@ -202,7 +206,11 @@ public class DiagnosticsUploader(
         )
     }
 
-    private suspend fun drainOnce(trigger: DrainTrigger, afterReports: (UploadOutcome) -> Unit): DrainReport {
+    private suspend fun drainOnce(
+        trigger: DrainTrigger,
+        answersForAll: Boolean,
+        afterReports: (UploadOutcome) -> Unit,
+    ): DrainReport {
         val becauseSomeoneAsked = trigger == DrainTrigger.TAP
         reportLock.withLock { runCatching { tidy() }.warnOnFailure("waiting reports could not be tidied") }
         val waiting = pending()
@@ -237,7 +245,7 @@ public class DiagnosticsUploader(
             "${trigger.label}: uploading ${waiting.size} item(s), $waitingKb KB on the phone " +
                 "(${waiting.size - owed} report(s) to send, $owed owed a state)",
         )
-        val pass = Pass(trigger, now())
+        val pass = Pass(trigger, now(), answersForAll)
         reportLock.withLock { sendFreshReports(pass) }
         lastWait = pass.why
         announceNew(pass)
@@ -276,11 +284,15 @@ public class DiagnosticsUploader(
         return DrainReport(outcome, pass.delivered, suppressed = false, progressed = pass.progressed)
     }
 
-    /** A person who is told by their own screen is not told by a notification as well. */
+    /**
+     * A person who is told by their own screen is not told by a notification as well. A tap that sends one report
+     * tells them about that one only, so older reports that go out with it still get the notice.
+     */
     private fun announceNew(pass: Pass) {
         val news = pass.delivered - pass.announced
         pass.announced = pass.delivered
-        if (news <= 0 || pass.trigger == DrainTrigger.TAP) return
+        if (news <= 0 || pass.answersForAll) return
+        Diag.log("diagnostics", "dewidebug ${pass.trigger.label}: showing a notice for $news delivered report(s)")
         runCatching { announceDelivery(news) }
             .warnOnFailure("the delivery notice for $news report(s) could not be shown")
     }
@@ -354,7 +366,7 @@ public class DiagnosticsUploader(
             .warnOnFailure("a retry could not be queued after ${trigger.label} ($why)")
     }
 
-    private class Pass(val trigger: DrainTrigger, val startedMs: Long) {
+    private class Pass(val trigger: DrainTrigger, val startedMs: Long, val answersForAll: Boolean) {
         val handled = mutableSetOf<String>()
         var announced = 0
         var moved = false

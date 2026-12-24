@@ -20,10 +20,14 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.opensExternally
+import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.SortedOnce
 import com.dewijones92.totum.ui.common.TrackedViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +45,7 @@ class PodcastsViewModel(
     private val playback: PlaybackController,
     private val downloads: DownloadManager,
     private val queue: PlaybackQueue,
+    private val operations: Operations? = null,
 ) : TrackedViewModel("podcasts") {
 
     data class UiState(
@@ -78,16 +83,18 @@ class PodcastsViewModel(
     private val refreshing = MutableStateFlow(false)
     private val refreshFailures = MutableStateFlow<List<FeedRefreshFailure>>(emptyList())
     private val sort = MutableStateFlow(MediaSort.DEFAULT)
-    private val refreshAndSort = combine(refreshing, sort, refreshFailures, ::Triple)
+    private val refreshState = combine(refreshing, refreshFailures, ::Pair)
+    private val sorted = SortedOnce("podcasts")
+    private val episodes = combine(repository.observeEpisodes(), sort, sorted::of)
 
     val uiState: StateFlow<UiState> = combine(
         repository.observeSubscriptions(),
-        repository.observeEpisodes(),
+        episodes,
         subscribing,
         downloads.observeDownloads(),
-        refreshAndSort,
-    ) { subs, episodes, subscribing, downloadStates, (refreshing, sort, failures) ->
-        UiState(subs, sort.apply(episodes), subscribing, downloadStates, refreshing, sort, failures)
+        refreshState,
+    ) { subs, episodes, subscribing, downloadStates, (refreshing, failures) ->
+        UiState(subs, episodes.items, subscribing, downloadStates, refreshing, episodes.order, failures)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState())
 
     fun setSort(order: MediaSort) {
@@ -139,7 +146,11 @@ class PodcastsViewModel(
         viewModelScope.launch { downloads.deleteSoon(episode.id) }
     }
 
-    fun subscribe(rawUrl: String, report: (Subscribing) -> Unit = { subscribing.value = it }) {
+    fun subscribe(
+        rawUrl: String,
+        shownAs: String? = null,
+        report: (Subscribing) -> Unit = { subscribing.value = it },
+    ) {
         val url = HttpUrl.parse(rawUrl)
         if (url == null) {
             report(Subscribing.Error.InvalidUrl)
@@ -147,16 +158,22 @@ class PodcastsViewModel(
         }
         viewModelScope.launch {
             report(Subscribing.InProgress)
-            report(
-                when (repository.subscribe(url)) {
-                    is SubscribeResult.Subscribed -> Subscribing.Done
-                    is SubscribeResult.AlreadySubscribed -> Subscribing.Error.AlreadySubscribed
-                    is SubscribeResult.Failure.Network -> Subscribing.Error.Network
-                    is SubscribeResult.Failure.InvalidFeed -> Subscribing.Error.InvalidFeed
-                }.also { Diag.log("subs", "subscribe $url -> $it") },
-            )
+            try {
+                val strip = operations.takeIf { shownAs != null }
+                report(strip.showing("subscribe:$url", shownAs.orEmpty()) { subscribed(url) })
+            } catch (cancelled: CancellationException) {
+                report(Subscribing.Idle)
+                throw cancelled
+            }
         }
     }
+
+    private suspend fun subscribed(url: HttpUrl): Subscribing = when (repository.subscribe(url)) {
+        is SubscribeResult.Subscribed -> Subscribing.Done
+        is SubscribeResult.AlreadySubscribed -> Subscribing.Error.AlreadySubscribed
+        is SubscribeResult.Failure.Network -> Subscribing.Error.Network
+        is SubscribeResult.Failure.InvalidFeed -> Subscribing.Error.InvalidFeed
+    }.also { Diag.log("subs", "subscribe $url -> $it") }
 
     fun unsubscribe(id: SourceId) {
         viewModelScope.launch { repository.unsubscribe(id) }
@@ -177,6 +194,7 @@ class PodcastsViewModel(
                     playback = container.playbackController,
                     downloads = container.downloadManager,
                     queue = container.playbackQueue,
+                    operations = container.operations,
                 )
             }
         }

@@ -33,6 +33,7 @@ public object PreferenceFiles {
         "totum_google_photos_pick",
         "totum_handed_off_home",
         "totum_home_lan",
+        "totum_jellyfin_unsent",
         "totum_kept_at_home",
         "totum_kid_tv",
         "totum_mobile_data",

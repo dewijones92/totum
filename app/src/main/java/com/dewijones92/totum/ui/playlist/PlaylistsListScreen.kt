@@ -26,12 +26,15 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.innertube.playlists.Playlist
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.FilterableList
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.rememberListFilter
 
 /** The signed-in account's playlists; tapping one opens its videos. */
@@ -104,6 +107,7 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            HoldingLines(Pin.of(playlist), ShownOn.COLLECTION, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

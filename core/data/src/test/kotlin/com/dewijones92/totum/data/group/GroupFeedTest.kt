@@ -157,11 +157,12 @@ class GroupFeedTest {
         val feed = GroupFeed(
             ChannelSourceItems(
                 pageOf = { source ->
-                    if (source.id == ben.id) {
+                    val items = if (source.id == ben.id) {
                         listOf(aged("ben-new", ben.id, "4 days ago"), aged("ben-old", ben.id, "3 weeks ago"))
                     } else {
                         listOf(aged("cat-new", cat.id, "3 days ago"), aged("cat-old", cat.id, "2 weeks ago"))
                     }
+                    ChannelPage(items)
                 },
                 feedOf = { null },
                 clock = { now },
@@ -195,11 +196,12 @@ class GroupFeedTest {
         val feed = GroupFeed(
             ChannelSourceItems(
                 pageOf = { source ->
-                    if (source.id == cat.id) {
+                    val items = if (source.id == cat.id) {
                         listOf(aged("cat-jun", cat.id, "4 months ago"), aged("cat-may", cat.id, "4 months ago"))
                     } else {
                         listOf(aged("bald-jun", bald.id, "4 months ago"))
                     }
+                    ChannelPage(items)
                 },
                 feedOf = { source ->
                     when (source.id) {
@@ -224,7 +226,9 @@ class GroupFeedTest {
         val asked = mutableListOf<SourceId>()
         val feed = GroupFeed(
             ChannelSourceItems(
-                pageOf = { source -> listOf(item("${source.id.value}-1", source.id, "2026-10-01T00:00:00Z")) },
+                pageOf = { source ->
+                    ChannelPage(listOf(item("${source.id.value}-1", source.id, "2026-10-01T00:00:00Z")))
+                },
                 feedOf = { null },
                 accountProgressOf = { source ->
                     asked += source.id
@@ -237,6 +241,27 @@ class GroupFeedTest {
 
         assertEquals(setOf(ben.id, cat.id), asked.toSet())
         assertEquals(setOf("ben-1", "cat-1"), merged.map { it.id.value }.toSet())
+    }
+
+    @Test
+    fun `a member known only by its handle is asked about under the id its page resolved`() = runTest {
+        val handle = MediaSource.VideoChannel(SourceId("h"), "Handle", HttpUrl.of("https://www.youtube.com/@handle"))
+        val asked = mutableListOf<MediaSource.VideoChannel>()
+        val feed = GroupFeed(
+            ChannelSourceItems(
+                pageOf = { source ->
+                    ChannelPage(listOf(item("h-1", source.id, "2026-10-01T00:00:00Z")), "UCabcdefghijklmnopqrstuv")
+                },
+                feedOf = { null },
+                accountProgressOf = { asked += it },
+            ),
+        )
+
+        val merged = feed.itemsFor(SourceGroup(SourceGroupId("g"), "One", listOf(handle)))
+
+        assertEquals("https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", asked.single().channelUrl.value)
+        assertEquals(handle.id, asked.single().id)
+        assertEquals(listOf("h-1"), merged.map { it.id.value })
     }
 
     private fun item(title: String, sourceId: SourceId, publishedAt: String?) = MediaItem(

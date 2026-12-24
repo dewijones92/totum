@@ -7,6 +7,7 @@ import com.dewijones92.totum.innertube.music.MusicResult
 import com.dewijones92.totum.innertube.music.MusicSong
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,7 @@ class WalkAllSongsTest {
         assertEquals(listOf("a", "b", "c", "d"), walk.songs.map { it.videoId })
         assertEquals(3, walk.pages)
         assertEquals("the last page", walk.stopped)
+        assertFalse(walk.failed)
     }
 
     @Test
@@ -45,6 +47,7 @@ class WalkAllSongsTest {
 
         assertEquals(listOf("a"), walk.songs.map { it.videoId })
         assertTrue(walk.stopped, walk.stopped.startsWith("page 2 failed"))
+        assertTrue("and that it failed", walk.failed)
     }
 
     @Test

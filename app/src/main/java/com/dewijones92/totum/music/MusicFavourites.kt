@@ -74,19 +74,21 @@ class MusicFavourites(
                 val results = listOf(liked.await(), albums.await(), artists.await())
                 val signedOut = results.any { it is LibraryResult.SignedOut }
                 val failures = results.filterIsInstance<LibraryResult.Failure>()
+                val held = _shelf.value
                 _shelf.value = Shelf(
                     loading = false,
                     signedOut = signedOut,
                     failed = failures.isNotEmpty() && !signedOut,
                     likedSongs = (liked.await() as? LibraryResult.Success)?.value,
                     likedKnown = liked.await() is LibraryResult.Success,
-                    albums = albums.await().orEmpty(),
-                    artists = artists.await().orEmpty(),
+                    albums = albums.await().onto(held.albums, MusicAlbumRef::browseId),
+                    artists = artists.await().onto(held.artists, LibraryArtist::name),
                 )
                 Diag.log(
                     TAG,
                     "favourites read: signedOut=$signedOut likedSongs=${_shelf.value.likedSongs ?: "not said"} " +
                         "savedAlbums=${_shelf.value.albums.size} followedArtists=${_shelf.value.artists.size} " +
+                        "partlyRead=[albums=${albums.await().partlyRead} artists=${artists.await().partlyRead}] " +
                         "failures=${failures.map { it.detail }}",
                 )
             }
@@ -107,9 +109,13 @@ class MusicFavourites(
         }
         val written = actions.setPlaylistSaved(playlistId, saved)
         val (outcome, reads) = written.failureOutcome()?.let { it to 0 } ?: readBack(saved) {
-            val read = library.albums().successValue()
-            read?.let { list -> _shelf.update { it.copy(albums = list) } }
-            read?.any { it.browseId == browseId }
+            (library.albums() as? LibraryResult.Success)?.let { read ->
+                _shelf.update { shelf ->
+                    val held = shelf.albums.filter { saved || it.browseId != browseId }
+                    shelf.copy(albums = read.onto(held, MusicAlbumRef::browseId))
+                }
+                read.lists { it.browseId == browseId }.also { logIfUnknown(it, "album $browseId") }
+            }
         }
         log("$verb album $browseId \"$title\"", outcome, "playlist=$playlistId server=${written.phrase()} reads=$reads")
         return outcome
@@ -145,9 +151,13 @@ class MusicFavourites(
             Outcome.FAILED to 0
         } else {
             readBack(followed) {
-                val read = library.artists().successValue()
-                read?.let { list -> _shelf.update { it.copy(artists = list) } }
-                read?.any { it.name.equals(name, ignoreCase = true) }
+                (library.artists() as? LibraryResult.Success)?.let { read ->
+                    _shelf.update { shelf ->
+                        val held = shelf.artists.filter { followed || !it.name.equals(name, ignoreCase = true) }
+                        shelf.copy(artists = read.onto(held, LibraryArtist::name))
+                    }
+                    read.lists { it.name.equals(name, ignoreCase = true) }.also { logIfUnknown(it, "artist $browseId") }
+                }
             }
         }
         log(
@@ -166,6 +176,10 @@ class MusicFavourites(
             if (reads >= READ_BACK_TRIES) return Outcome.NOT_CONFIRMED to reads
             pause(READ_BACK_PAUSE_MS)
         }
+    }
+
+    private fun logIfUnknown(listed: Boolean?, what: String) {
+        if (listed == null) Diag.log(TAG, "$what is not in the part of the list that could be read: unknown")
     }
 
     private fun log(what: String, outcome: Outcome, detail: String) {
@@ -191,7 +205,5 @@ private fun ActionResult.phrase(): String = when (this) {
     ActionResult.SignedOut -> "signed out"
     is ActionResult.Failure -> "refused ($detail)"
 }
-
-private fun <T> LibraryResult<List<T>>.orEmpty(): List<T> = successValue().orEmpty()
 
 private fun <T> LibraryResult<T>.successValue(): T? = (this as? LibraryResult.Success)?.value

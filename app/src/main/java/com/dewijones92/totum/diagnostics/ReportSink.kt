@@ -295,9 +295,13 @@ internal data class SinkReply(
 
     fun reportId(): String? = body?.let { REPORT_ID_IN_REPLY.find(it)?.groupValues?.get(1) }
 
-    fun takenByTheGzipPath(): Boolean = accepted && reportId() != null
+    /** A PC screen's address is answered in its own words, kept or refused, and never gets a report id. */
+    private fun answersAScreenAddress(): Boolean = body != null && SCREEN_IN_REPLY.containsMatchIn(body)
 
-    fun gzipPathIsMissing(): Boolean = (accepted && reportId() == null) || code in NO_GZIP_PATH
+    fun takenByTheGzipPath(): Boolean = accepted && (reportId() != null || answersAScreenAddress())
+
+    fun gzipPathIsMissing(): Boolean =
+        !answersAScreenAddress() && ((accepted && reportId() == null) || code in NO_GZIP_PATH)
 
     companion object {
         val NOT_POSTED = SinkReply(null, null)
@@ -309,5 +313,6 @@ internal data class SinkReply(
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private val NO_GZIP_PATH = setOf(300, 301, 302, 303, 307, 308, 400, 403, 404, 405, 415, 501)
         private val REPORT_ID_IN_REPLY = Regex("\"id\"\\s*:\\s*\"(\\d{8}T\\d{6}-[0-9a-f]{8})\"")
+        private val SCREEN_IN_REPLY = Regex("\"screen\"\\s*:\\s*\"(?:kept|refused)\"")
     }
 }

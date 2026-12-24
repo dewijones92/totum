@@ -71,7 +71,7 @@ fun StatsScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier 
             item { Overview(current) }
             item { SectionTitle(R.string.stats_over_time) }
             item { MeasureChips(byHours) { byHours = it } }
-            item { BarChart(current.bars, byHours, viewModel::openBar) }
+            item { BarChart(current.bars, byHours, R.plurals.stats_plays, viewModel::openBar) }
             item { Hint(R.string.stats_over_time_hint) }
             topSection(current, topKind, { topKind = it }, viewModel::openTop)
             item { SectionTitle(R.string.stats_when) }

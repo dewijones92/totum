@@ -28,6 +28,7 @@ OURS = "com.dewijones92."
 NOT_PACKAGE = "com.dewijones92.totum.exsurge"
 DEVICE_TIMEOUT_S = 300
 SHOWN = 30
+REPORTS = re.compile(r"instrumented-reports-(\d+)-attempt-(\d+)")
 STATUS = re.compile(r"^INSTRUMENTATION_STATUS: (class|test|numtests)=(.*)$")
 
 
@@ -130,14 +131,26 @@ def problems_between(every: list[str], shards: dict[str, list[str]]) -> list[str
     ]
 
 
+def latest_reports(folder: pathlib.Path) -> list[pathlib.Path]:
+    """Each shard's reports from its latest attempt: one that was run again leaves those of the failed attempt too."""
+    latest: dict[int, tuple[int, pathlib.Path]] = {}
+    for path in folder.iterdir():
+        if match := REPORTS.fullmatch(path.name):
+            shard, attempt = int(match.group(1)), int(match.group(2))
+            latest[shard] = max(latest.get(shard, (0, path)), (attempt, path))
+    return [path for _, (_, path) in sorted(latest.items())]
+
+
 def compare(folder: pathlib.Path) -> int:
-    lists = sorted(folder.rglob(ALL))
+    reports = latest_reports(folder)
+    lists = [path for report in reports for path in report.rglob(ALL)]
     if len(lists) != 1:
         return fail(f"expected one full list of the instrumented tests and found {len(lists)}")
     every = lists[0].read_text(encoding="utf-8").splitlines()
     shards = {
         str(path.relative_to(folder)): path.read_text(encoding="utf-8").splitlines()
-        for path in sorted(folder.rglob(RAN))
+        for report in reports
+        for path in report.rglob(RAN)
     }
     for name, tests in shards.items():
         print(f"dewidebug {name}: {len(tests)} test(s)")

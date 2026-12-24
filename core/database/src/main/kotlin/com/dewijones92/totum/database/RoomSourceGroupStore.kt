@@ -1,6 +1,7 @@
 package com.dewijones92.totum.database
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.group.MemberSlot
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceGroup
@@ -49,6 +50,12 @@ public class RoomSourceGroupStore(private val dao: SourceGroupDao) : SourceGroup
         }
         return !member
     }
+
+    override suspend fun removeMember(id: SourceGroupId, sourceId: SourceId): MemberSlot? =
+        dao.takeMember(id.value, sourceId.value)?.let(::MemberSlot)
+
+    override suspend fun restoreMember(id: SourceGroupId, source: MediaSource, slot: MemberSlot): Unit =
+        dao.putMemberBack(source.toEntity(id.value, slot.position))
 
     private fun MediaSource.toEntity(groupId: String, position: Long) = SourceGroupMemberEntity(
         groupId = groupId,

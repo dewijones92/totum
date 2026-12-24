@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Every pause and cast drop says why; a flight recorder
@@ -30,3 +30,9 @@ for them (the SDK does not name them in `CastStatusCodes`).
 ## Tests written 2026-11-14
 
 `CastCodesTest`, `BreadcrumbsKeptLaneTest` (the longer-kept cast and side-quest lane), `SavingTheTrailTest`, instrumented `FlightRecorderTest` (needs `org.json`, which a JVM unit test does not have). Owed: the pause-reason lines in `PlaybackDiagnostics` and the Exsurge summons trigger; naming codes 2055, 2154 and 2155.
+
+## Tests written 2026-12-24
+
+`WhoPausedIsInTheTrailTest`: the pause line says who and where, every Media3 cause reads differently and an unknown one shows its
+number, borrowed sound is not called a pause, and what a report carries. Not worth a test of its own: the Exsurge summons
+trigger (one call to `Diag.saveTrail`, which `SavingTheTrailTest` holds). Owed: naming codes 2055, 2154 and 2155, once a report shows them.

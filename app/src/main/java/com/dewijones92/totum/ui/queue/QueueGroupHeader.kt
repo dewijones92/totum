@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +44,7 @@ internal data class GroupHeaderModel(
     val isFirstRun: Boolean,
     val title: String,
     val count: Int,
+    val hidden: Int = 0,
     val collapsed: Boolean,
     val containsNowPlaying: Boolean,
     val draggable: Boolean,
@@ -79,7 +78,20 @@ internal data class GroupHeaderActions(
 )
 
 @Composable
-internal fun GroupHeader(model: GroupHeaderModel, actions: GroupHeaderActions, drag: QueueRowDrag?) {
+internal fun GroupHeader(
+    model: GroupHeaderModel,
+    actions: GroupHeaderActions,
+    drag: QueueRowDrag?,
+    closesThePanel: Boolean = true,
+) {
+    val lifted = drag?.isDragging == true
+    val place = GroupPlace(
+        groupId = model.groupId,
+        heading = true,
+        first = true,
+        last = closesThePanel || lifted,
+        holdsPlaying = model.containsNowPlaying,
+    )
     var foldedByDrag by remember { mutableStateOf(false) }
     val expandOrCollapse = stringResource(
         if (model.collapsed) R.string.queue_group_expand_action else R.string.queue_group_collapse_action,
@@ -87,18 +99,15 @@ internal fun GroupHeader(model: GroupHeaderModel, actions: GroupHeaderActions, d
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .graphicsLayer { shadowElevation = if (drag?.isDragging == true) DRAG_ELEVATION else 0f }
-            .background(
-                when {
-                    drag?.isDragging == true -> MaterialTheme.colorScheme.surface
-                    model.containsNowPlaying -> MaterialTheme.colorScheme.primaryContainer
-                    else -> Color.Transparent
-                },
-            )
+            .graphicsLayer {
+                shadowElevation = if (lifted) DRAG_ELEVATION else 0f
+                shape = panelShape(place)
+            }
             .fillMaxWidth()
+            .groupPanel(place)
             .clickable(onClickLabel = expandOrCollapse, onClick = actions.onToggle)
             .then(if (model.isFirstRun) Modifier.testTag(queueGroupHeaderTag(model.groupId)) else Modifier)
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = PANEL_GAP + 6.dp, bottom = 6.dp),
     ) {
         Icon(
             imageVector = if (model.collapsed) Icons.Filled.ChevronRight else Icons.Filled.ExpandMore,
@@ -149,7 +158,6 @@ internal fun UngroupedHeader(count: Int, containsNowPlaying: Boolean, playing: B
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .background(if (containsNowPlaying) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .fillMaxWidth()
             .testTag(QUEUE_UNGROUPED_HEADER_TAG)
             .padding(start = 44.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
@@ -218,10 +226,9 @@ private fun GroupTitle(model: GroupHeaderModel, modifier: Modifier) {
                 modifier = Modifier.testTag(QUEUE_GROUP_TIME_LEFT_TAG),
             )
         }
-        val hidden = if (model.containsNowPlaying) model.count - 1 else model.count
-        if (model.collapsed && hidden > 0) {
+        if (model.hidden > 0) {
             Text(
-                text = pluralStringResource(R.plurals.queue_group_hidden, hidden, hidden),
+                text = pluralStringResource(R.plurals.queue_group_hidden, model.hidden, model.hidden),
                 style = MaterialTheme.typography.bodySmall,
                 color = groupInk(model, muted = true),
             )

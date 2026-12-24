@@ -128,7 +128,7 @@ alone until they need more.
 | Audio tracks: the right language by default, and a menu to change it | playback | shipped | [audio-tracks.md](audio-tracks.md) |
 | Periodic jobs: one `PeriodicJob` helper and a persisted last run ("✅ checked 2 days ago") | platform | built 2026-11-06 (ADR 129); tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run` still owed) | [periodic-jobs.md](periodic-jobs.md) |
 | The queue tidies itself weekly (played talk older than 14 days, failed downloads, and played downloads no longer queued) | queue | built 2026-11-06 (tests written 2026-11-07); frees played downloads from 2026-12-12 (JVM tests green; not seen on a phone) | [queue-tidy-up.md](queue-tidy-up.md) |
-| Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written in part (`DriveBackupCheckTest` reads every outcome; the Settings row text and a real Drive location still owed) | [backup-checked.md](backup-checked.md) |
+| Backups are test-read weekly ("✅ Backup checked 2 days ago") | backup | built 2026-11-06; tests written (`DriveBackupCheckTest` reads every outcome, the row text since 2026-12-24); a real Drive location not checked | [backup-checked.md](backup-checked.md) |
 | A daily mobile-data limit (video plays as sound only past it; 📶 chip) | playback | built 2026-11-06 (tests owed; counter not yet seen on a phone) | [mobile-data-budget.md](mobile-data-budget.md) |
 | Search in Settings (fuzzy, jumps to the row or opens its page) | settings | built 2026-11-06 | [settings-search.md](settings-search.md) |
 | Share and copy link on every item menu; a group shares its list of titles | app | built 2026-11-06 (tests written 2026-11-07; ADR 134) | [share-link.md](share-link.md) |
@@ -138,7 +138,7 @@ alone until they need more.
 | The mini player shows every mode that is on (🔂 🔁 🔀 🧭 ⏩ 👶 🔕 ⏰); the notification shows 🔂 | player | built 2026-11-06 (tests to follow) | [active-modes.md](active-modes.md) |
 | The playback notification and lock screen say "⏭️ Next: …" (from the queue, refreshed on every queue edit; 🔂 replaces it under repeat one) | player | built 2026-11-06 (tests written 2026-11-07; device check owed; ADR 131) | [next-in-notification.md](next-in-notification.md) |
 | Tap the title (or long-press the mini player) to see why this is playing: tapped, next in the group, Explore, repeat, radio, new upload … | player | built 2026-11-06 (tests written 2026-11-07; emulator look owed; ADR 131) | [why-is-this-playing.md](why-is-this-playing.md) |
-| A group page shows its last list while refreshing (kept on disk) | video | built 2026-11-06 (tests to follow) | [group-page.md](group-page.md) |
+| A group page shows its last list while refreshing (kept on disk) | video | built 2026-11-06 (tests written in part) | [group-page.md](group-page.md) |
 | Settings that stay put across the next video (speed, boost, captions, quality, track) | playback | shipped | [settings-that-stay-put.md](settings-that-stay-put.md) |
 | Command line: `totum "jazz live stream"` on Linux/macOS, same libraries as the app | cli | shipped | [command-line.md](command-line.md) |
 | YouTube Music: a Music tab (songs, albums, artists), album and artist pages, endless radio, your YouTube Music library, shared album links; music plays as sound | music | shipped | [youtube-music.md](youtube-music.md) |

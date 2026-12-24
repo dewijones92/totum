@@ -175,3 +175,9 @@ first. A device that is already connected stays connected until the new one take
 - a Chromecast chosen from the system's Cast button. The Cast framework reports a session without saying when it was asked
   for, so giving the nearby attempt up there could drop the newer of the two choices;
 - "This phone" or a home speaker or TV chosen under **Play on…**, which today only disconnects a device already connected.
+
+## Amendment 2026-12-24: a string is parsed as characters
+
+`SafeXml.parse` of a string no longer turns it into UTF-8 bytes for the parser to read by the document's own label. It drops
+leading whitespace and a byte order mark, checks the text and parses those same characters. The checks, features and
+resolver are unchanged, and so is the bytes overload. Why, and where the text is decoded: [ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md).

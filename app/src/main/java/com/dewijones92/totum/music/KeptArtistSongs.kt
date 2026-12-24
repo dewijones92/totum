@@ -10,7 +10,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-data class KeptSongs(val songs: List<MusicSong>, val ageMs: Long, val stale: Boolean)
+data class KeptSongs(
+    val songs: List<MusicSong>,
+    val ageMs: Long,
+    val stale: Boolean,
+    val partial: Boolean = false,
+)
 
 class KeptArtistSongs(
     private val dir: File?,
@@ -31,17 +36,19 @@ class KeptArtistSongs(
             return@withContext null
         }
         val songs = stored.songs.mapNotNull { it.toSong() }
-        KeptSongs(songs, age, stale = age > REFRESH_AFTER_MS).takeIf { songs.isNotEmpty() }
+        KeptSongs(songs, age, stale = stored.partial || age > REFRESH_AFTER_MS, partial = stored.partial)
+            .takeIf { songs.isNotEmpty() }
     }
 
-    suspend fun write(listingId: String, songs: List<MusicSong>) = withContext(io) {
+    suspend fun write(listingId: String, songs: List<MusicSong>, partial: Boolean) = withContext(io) {
         val file = fileFor(listingId) ?: return@withContext
         runCatching {
             file.parentFile?.mkdirs()
             val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(json.encodeToString(Stored.serializer(), Stored(clock(), songs.map(::StoredSong))))
+            val stored = Stored(clock(), songs.map(::StoredSong), partial)
+            temp.writeText(json.encodeToString(Stored.serializer(), stored))
             check(temp.renameTo(file)) { "rename to ${file.name} failed" }
-            Diag.log(TAG, "kept ${songs.size} song(s) for $listingId")
+            Diag.log(TAG, "kept ${songs.size} song(s) for $listingId, partial=$partial")
         }.onFailure { Diag.warn(TAG, "kept songs for $listingId not saved: $it") }
     }
 
@@ -49,7 +56,7 @@ class KeptArtistSongs(
         dir?.let { File(it, listingId.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json") }
 
     @Serializable
-    private data class Stored(val savedAtMs: Long, val songs: List<StoredSong>)
+    private data class Stored(val savedAtMs: Long, val songs: List<StoredSong>, val partial: Boolean = false)
 
     @Serializable
     private data class StoredSong(

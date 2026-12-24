@@ -149,8 +149,9 @@ path and answers any new one with the Google login page; nothing in nginx change
 
 ## The PC screen bookmark: one entry per phone
 
-A phone announces where it serves its PC screen page with `POST /ingest` and `{"kind":"screen","url":…,"installId":…,
+A phone announces where it serves its PC screen page with `POST /ingest/gz` (or `/ingest`) and `{"kind":"screen","url":…,"installId":…,
 "model":…,"playing":…,"title":…}` (every 30 minutes and whenever the page, the playing flag or the title changes).
+The answer is `202 {"screen":"kept"}` or `400 {"screen":"refused"}`, never a report id; the phone reads those words, so keep them.
 The server keeps `screens.json` in the data directory, one entry per install id, and answers `GET /screen`:
 
 - one phone heard from in the last 75 minutes (`CRASHLOG_SCREEN_FRESH_MINUTES`) → `302` straight to its page;
@@ -184,6 +185,9 @@ Google login.**
 cd ~/code/totum && git pull
 cd tools/crashlog-server && docker compose up -d --build
 ```
+
+If the build says `open /home/pi/.docker/buildx/activity/default: permission denied`, an earlier `sudo` build left files there that
+belong to root. Give this build a folder of its own: `BUILDX_CONFIG=$(mktemp -d) docker compose up -d --build` (met on 24 Dec 2026).
 
 Its own compose project on purpose: bringing the sink up or down must never restart
 nginx, Jellyfin or the VPN containers. nginx reaches it via `host.docker.internal:9140`,

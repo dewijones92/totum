@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.common
 
-import android.content.res.Resources
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -44,8 +42,6 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.pins.PinAction
-import com.dewijones92.totum.pins.PinHolding
-import com.dewijones92.totum.pins.PinHoldings
 import com.dewijones92.totum.pins.PinOutcome
 import com.dewijones92.totum.pins.RecentActions
 import com.dewijones92.totum.pins.pinMenuFor
@@ -54,8 +50,6 @@ import com.dewijones92.totum.pins.titleThrough
 const val RECENTLY_TAG = "recently-row"
 
 internal val LocalRecent = staticCompositionLocalOf<RecentActions?> { null }
-
-internal val LocalPinHoldings = staticCompositionLocalOf<PinHoldings?> { null }
 
 internal fun LazyListScope.recentlySection() {
     item(key = "recently") {
@@ -151,7 +145,7 @@ private fun PinCard(pin: Pin, pins: PinActions, inRecent: Boolean) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PinCardFacts(pin)
+            PinFacts(pin, ShownOn.CARD, kindInWords = true)
         }
         if (menu) PinMenu(pin, pins, inRecent) { menu = false }
     }
@@ -161,30 +155,15 @@ private fun PinCard(pin: Pin, pins: PinActions, inRecent: Boolean) {
 @Composable
 private fun cardWidth(): Dp = CARD_WIDTH * LocalDensity.current.fontScale.coerceIn(1f, WIDEST_CARD)
 
-/** What is known about [pin] here and now: an item says what its row says, a show or an album what it holds. */
+/** What is known about [pin] here and now: an item says what its row says, a collection how much of it is kept. */
 @Composable
-internal fun PinCardFacts(pin: Pin) {
+internal fun PinFacts(pin: Pin, shownOn: ShownOn, kindInWords: Boolean = false) {
     val playable = remember(pin) { (pin as? Pin.Item)?.playable() }
     if (playable != null) {
-        ItemCardFacts(playable.item, playable.pillar)
-        return
+        ItemCardFacts(playable.item, playable.pillar, shownOn, kindInWords = kindInWords)
+    } else {
+        HoldingLines(pin, shownOn)
     }
-    val holdings = LocalPinHoldings.current ?: return
-    val changing = remember(holdings, pin) { holdings.of(pin) } ?: return
-    val holding by changing.collectAsStateWithLifecycle(null)
-    holding?.let { FactLines(it.words(LocalResources.current), followMark = null) }
-}
-
-internal fun PinHolding.words(resources: Resources): List<String> = when (this) {
-    is PinHolding.Whole -> listOf(
-        offlineText(resources, offline),
-        if (unplayed == 0) {
-            resources.getString(R.string.pin_all_played)
-        } else {
-            resources.getQuantityString(R.plurals.pin_unplayed, unplayed, unplayed)
-        },
-    )
-    is PinHolding.OnlyHere -> listOf(resources.getQuantityString(R.plurals.pin_songs_here, songs, songs))
 }
 
 @Composable
