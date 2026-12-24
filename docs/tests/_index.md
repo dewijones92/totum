@@ -1907,6 +1907,21 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
 
+## A state dump in little memory (ADR 266, 24 Dec 2026)
+
+| What | Kind | Where |
+|---|---|---|
+| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree and every rule gave (`WholeTreeDump`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; no planted secret in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
+| Leaving out the rules that cannot match redacts the same: 60,000 random joins of awkward pieces (`AwkwardText`), both kinds of redactor | JVM unit | `:lib:common` `SkippedRulesChangeNothingTest` |
+| The same on Android, whose regular expressions treat other alphabets differently (8,000 joins) | instrumented | `:app` `RedactionOnThePhoneTest` |
+| Memory and time of the large library's dump on the emulator, held to a bound; and three small libraries' dumps there are what the whole tree and every rule gave | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
+| A build waits for memory, begins none while it stays low, stops part-way when it runs low or nobody wants it, is returned when it got to its end, and says each stage's time and memory; one at a time | JVM unit | `:app` `StateDumpSourceTest` |
+| A build outlives the pass that asked for it, stops after its grace, and is shared by the next pass | JVM unit | `:app` `SharedBuildTest` |
+| A build the app did not live through is handed out once after a restart, with the reports it was for; a stopped, failed or finished one is not | JVM unit | `:app` `StateBuildJournalTest` |
+| Low memory costs a report no attempt; two unfinished builds, or one and two failures, use up the five attempts, and a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
+
+Not covered: a build on a real phone, and Android really setting `lowMemory`.
+
 ## A second bug hunt by reading the code (24 Dec 2026)
 
 None of these was seen in a report. All are JVM unit tests. They were run once against the old behaviour
