@@ -124,5 +124,5 @@ not act on one long after the treat's end.
 left; something else playing; a timer already held; a longer one that is not the treat's; neither timer nor stop getting
 through; a start called off out of reach; a restart before the timer was set, with and without the Pi's timer, after its time and
 an hour after it; an older saved record; the looking's row becoming the treat's, stopped from the strip, and taken over by a new start), `TargetDeckTreatEndsEarlyTest` (the timer is set before anything plays and ends it with no
-word from the phone; a refused queue sets none; it outlives a failed start and a retry), `TargetQueueRequestWireTest` (the field, and its absence), `TargetsRepositoryTest` (it is sent; a
+word from the phone; a refused queue sets none; it outlives a failed start and a retry; a paused treat is still ended by it), `TargetQueueRequestWireTest` (the field, and its absence), `TargetsRepositoryTest` (it is sent; a
 lost stop cancels no timer).

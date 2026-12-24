@@ -359,7 +359,8 @@
             </intent-filter>
             <!-- How the home server hands this app its access token. The user signs in with
                  Google in a real browser (the only place Google accepts a sign-in), and the page
-                 behind that gate redirects to totum://auth?token=… -->
+                 behind that gate redirects to totum://auth?state=…&amp;code=…; the app swaps the code for
+                 its token (HomeSignIn, ADR 90). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

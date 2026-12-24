@@ -59,7 +59,7 @@
       ]
     },
     {
-      "description": "Group and auto-merge GitHub Actions bumps (also clears the Node 20 deprecation warnings).",
+      "description": "Group and auto-merge GitHub Actions bumps (also clears the Node 20 deprecation warnings). A third-party action is named by its commit with its version in a comment, and Renovate moves the two together; preflight check 19 keeps that shape (ADR 41).",
       "matchManagers": [
         "github-actions"
       ],

@@ -29,7 +29,7 @@ Breaking one destroys something only Dewi can restore, costs a release, or is no
    `flock /tmp/totum-emulator.lock`, checks `adb -s emulator-5554 emu avd name` says `totum-api35`, and installs the APKs
    AND runs the tests inside one lock hold.
 3. **Never re-run an older `main` CI run while one is in flight**: it cancels the current one, and the tip run is what
-   publishes the APK. The release is published when "Quality gates + build" ends (~17-19 min), so leave ~20 min between
+   publishes the APK. The release is published just after "Quality gates + build" ends (~17-19 min), so leave ~20 min between
    merges to main. Check `gh release view <tag> --json targetCommitish` before concluding a fix did not ship.
 4. **Every YouTube call goes through the one gate**, on the phone, the Pi and the CLI ("Be a polite client to YouTube").
 5. **Nothing secret or personal goes into the repo (it is public), a log or a link**: the release signing key, the

@@ -38,25 +38,17 @@ public object StateDump {
     public const val FORMAT: Int = 1
     public const val KIND: String = "totum-state-dump"
 
-    public val CREDENTIAL_FILES: List<String> = listOf(
-        "youtube_account",
-        "totum_visitor",
-        "totum_screen",
-        "totum_drive_backup",
-        "google_photos_auth",
-        "totum_airplay_credentials",
-        "totum_test_holds",
-        "totum_diagnostics",
-    )
-
     public class Built(
         public val gzipped: ByteArray,
         public val counts: Map<String, Int>,
         public val keptFiles: Int,
-        public val skippedFiles: List<String>,
+        public val leftOut: LeftOut,
         public val droppedKeys: Int,
         public val redactedValues: Int,
     )
+
+    /** The preference files a dump does not carry, by name. */
+    public class LeftOut(public val credentialFiles: List<String>, public val unclassifiedFiles: List<String>)
 
     /** Told how a build goes. [everyRow] is called for each row, and stops the build when it throws. */
     public interface Watch {
@@ -83,7 +75,8 @@ public object StateDump {
         watch: Watch = NoWatch,
         builds: () -> List<String> = { emptyList() },
     ): Built {
-        val (kept, skipped) = preferences.entries.partition { (file, _) -> !isCredentialFile(file) }
+        val (known, unknown) = preferences.entries.partition { (file, _) -> PreferenceFiles.isClassified(file) }
+        val (skipped, kept) = known.partition { (file, _) -> PreferenceFiles.isCredential(file) }
         val credentials = skipped.flatMap { it.value.values }.filterIsInstance<String>()
         val inputs = given.copy(secrets = given.secrets + credentials)
         watch.stage("rows")
@@ -121,7 +114,7 @@ public object StateDump {
             gzipped = packed.toByteArray(),
             counts = gathered.counts,
             keptFiles = kept.count { !ReportRedactor.isSecretKey(it.key) },
-            skippedFiles = skipped.map { it.key }.sorted(),
+            leftOut = LeftOut(skipped.map { it.key }.sorted(), unknown.map { it.key }.sorted()),
             droppedKeys = scrubbers.sumOf { it.droppedKeys },
             redactedValues = scrubbers.sumOf { it.redactedValues },
         )
@@ -213,9 +206,6 @@ public object StateDump {
         val section = dump["backup"] ?: return null
         return (BackupCodec.decode(section.toString()) as? BackupReadResult.Ok)?.backup
     }
-
-    private fun isCredentialFile(name: String): Boolean =
-        CREDENTIAL_FILES.any { name == it || name.startsWith("${it}_") }
 
     private fun fileJson(values: Map<String, Any?>): JsonObject =
         JsonObject(values.toSortedMap().mapValues { (key, value) -> valueJson(key, value) })

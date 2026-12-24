@@ -129,10 +129,13 @@ internal class StateDumpSource(
         stoppedAtMs = null
         val words = "built in ${meter.tookMs()}ms: ${built.gzipped.size} bytes gzipped; ${meter.words()}"
         journal.finished(words)
+        val leftOut = built.leftOut
         Diag.log(
             "diagnostics",
             "dewidebug state dump $words; counts ${built.counts}, ${built.keptFiles} preference file(s) kept, " +
-                "${built.skippedFiles.size} credential file(s) left out ${built.skippedFiles}, " +
+                "${leftOut.credentialFiles.size} credential file(s) left out ${leftOut.credentialFiles}, " +
+                "${leftOut.unclassifiedFiles.size} file(s) nobody has classified left out " +
+                "${leftOut.unclassifiedFiles}, " +
                 "${built.droppedKeys} secret key(s) dropped, ${built.redactedValues} value(s) redacted",
         )
     }

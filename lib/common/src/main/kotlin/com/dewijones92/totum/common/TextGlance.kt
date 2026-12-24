@@ -45,7 +45,9 @@ private fun traitsOf(char: Char): Int = when (char) {
     else -> if (char.code >= ASCII_END && char.isLetter()) FOREIGN_LETTER else 0
 }
 
-internal fun isAsciiLetterOrDigit(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9'
+internal fun isAsciiLetter(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z'
+
+internal fun isAsciiLetterOrDigit(char: Char): Boolean = isAsciiLetter(char) || char in '0'..'9'
 
 internal fun isHexDigit(char: Char): Boolean = char in '0'..'9' || char in 'a'..'f' || char in 'A'..'F'
 
@@ -57,6 +59,13 @@ internal fun hasRun(text: String, length: Int, belongs: (Char) -> Boolean): Bool
         if (run == length) return true
     }
     return false
+}
+
+/** Where the characters that belong stop, from [start] on. */
+internal fun runEnd(text: String, start: Int, belongs: (Char) -> Boolean): Int {
+    var end = start
+    while (end < text.length && belongs(text[end])) end++
+    return end
 }
 
 internal fun dotsBetweenDigits(text: String): Int = text.indices.count { i ->

@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -102,6 +103,16 @@ class StatesTest(unittest.TestCase):
         with self.assertRaises(states.Refused):
             states.save(self.states, bomb, self.start, 5, max_unpacked=1000)
 
+    def test_a_dump_too_big_once_unpacked_is_never_parsed(self):
+        big = gzip.compress(json.dumps({"kind": "totum-state-dump", "pad": "a" * 5000}).encode())
+
+        with mock.patch.object(states.json, "loads", side_effect=AssertionError("parsed")):
+            with self.assertRaises(states.Refused):
+                states.save(self.states, big, self.start, 5, max_unpacked=1000)
+
+    def test_the_unpacked_limit_is_48_mb_unless_set(self):
+        self.assertEqual(48 * 1024 * 1024, states.MAX_UNPACKED)
+
     def test_a_dump_too_big_to_accept_is_refused(self):
         with self.assertRaises(states.Refused):
             states.save(self.states, dump(), self.start, 5, max_bytes=10)
@@ -171,21 +182,12 @@ class LinkedStatesTest(unittest.TestCase):
         self.assertIsNone(states.linked_path(self.states, "20261114T090000-0a1b2c3d"))
         self.assertIsNone(states.release(self.states, "20261114T090000-0a1b2c3d"))
 
-    def test_the_budget_drops_the_oldest_first_and_keeps_the_newest_even_when_it_alone_is_over(self):
-        ids = [f"20261114T09000{n}-0a1b2c3d" for n in range(3)]
-        paths = []
-        for n, report in enumerate(ids):
-            saved, _ = self.link(report, dump(extra={"pad": os.urandom(400).hex()}))
-            os.utime(saved, (1000 + n, 1000 + n))
-            paths.append(saved)
-        newest_two = paths[1].stat().st_size + paths[2].stat().st_size
+    def test_there_is_room_up_to_the_budget_and_not_a_byte_past_it(self):
+        held = sum(self.link(f"20261114T09000{n}-0a1b2c3d")[0].stat().st_size for n in range(3))
 
-        dropped = states.enforce_budget(self.states, newest_two)
-        self.assertEqual([paths[0].name], [p.name for p in dropped])
-
-        dropped = states.enforce_budget(self.states, 1)
-        self.assertEqual([paths[1].name], [p.name for p in dropped])
-        self.assertTrue(paths[2].exists())
+        self.assertTrue(states.has_room(self.states, 10, held + 10))
+        self.assertFalse(states.has_room(self.states, 11, held + 10))
+        self.assertEqual(3, len(states.linked_files(self.states)))
 
     def test_the_listing_names_the_report_of_a_linked_dump_and_the_latest_is_the_newest_of_both_kinds(self):
         states.save(self.states, dump("0.1.old"), self.start)

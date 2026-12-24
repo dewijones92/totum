@@ -70,6 +70,10 @@ Checks, cheapest first:
     have no `if:`, because a skipped one reports under its own name alone. `AI review` is a commit status that the
     shared workflow posts, so the job that calls it must grant what the posting needs. What happens inside a shared
     workflow, the called job's name included, cannot be seen from here.
+19. A third-party action in any workflow is named by its commit, with its version in a comment for Renovate to move
+    with it (ADR 41); `actions/*` and our own repositories may use a tag or a branch. Every job in `ci.yml` that may
+    write to the repo's contents is limited to a push to main, and the way home (`WG_*`) is given only to a run started
+    by hand or by the clock, whose live phase uses it.
 """
 import fnmatch
 import json
@@ -711,6 +715,66 @@ def check_release_channels(workflow: dict) -> int:
     return len(problems)
 
 
+USES_LINE = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^\s#]+)\s*(?:#\s*(?P<comment>.*\S))?\s*$")
+OUR_ACTIONS = ("actions/", "dewijones92/", "./")
+PINNED_ACTION = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+PINNED_VERSION = re.compile(r"^v\d+(\.\d+)+$")
+WAY_HOME = re.compile(r"\bsecrets\.WG_")
+BY_HAND_OR_CLOCK = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && "
+
+
+def unpinned_actions(workflow_text: str) -> list[str]:
+    problems = []
+    for number, line in enumerate(workflow_text.splitlines(), 1):
+        used = USES_LINE.match(line)
+        if not used:
+            continue
+        action = used["action"].strip("'\"")
+        if action.startswith(OUR_ACTIONS):
+            continue
+        if not PINNED_ACTION.match(action):
+            problems.append(f"line {number}: {action} is not named by its 40-character commit")
+        elif not PINNED_VERSION.match(used["comment"] or ""):
+            problems.append(f"line {number}: {action} needs its version in a comment (# v1.2.3), for Renovate")
+    return problems
+
+
+def workflow_reach_problems(workflow: dict) -> list[str]:
+    problems = []
+    top = workflow.get("permissions")
+    if top != {"contents": "read"}:
+        problems.append(f"the workflow's own permissions: must be contents: read, not {top!r}")
+    for name, job in (workflow.get("jobs") or {}).items():
+        allowed = job.get("permissions", top)
+        if allowed == "write-all" or (isinstance(allowed, dict) and allowed.get("contents") == "write"):
+            problems += push_to_main_problems(
+                name, job.get("if"), f"{name} may write to the repo's contents and must be limited to a push to main"
+            )
+        for value in [*map(str, (job.get("env") or {}).values()), *step_values(job)]:
+            if WAY_HOME.search(value) and not value.startswith("${{ " + BY_HAND_OR_CLOCK):
+                problems.append(f"{name} is given the way home on every event; start it with {BY_HAND_OR_CLOCK!r}")
+    return problems
+
+
+def step_values(job: dict) -> list[str]:
+    found = []
+    for step in job.get("steps") or []:
+        found += [str(value) for part in ("env", "with") for value in (step.get(part) or {}).values()]
+        found.append(str(step.get("run") or ""))
+    return found
+
+
+def check_workflow_reach(workflow: dict) -> int:
+    problems = workflow_reach_problems(workflow)
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        problems += [f"{path.name}, {problem}" for problem in unpinned_actions(path.read_text())]
+    for message in problems:
+        fail(message)
+    if not problems:
+        print("  ok: third-party actions are pinned, and only a push to main may write to the repo")
+    return len(problems)
+
+
 COMPOSE_RULE = re.compile(r"\bcreate(?:Android)?ComposeRule\b")
 WORKER_DISPATCHER = re.compile(r"\bDispatchers\.(?:Default|IO)\b")
 
@@ -1212,6 +1276,7 @@ def main() -> int:
     problems += check_architecture_names_every_module()
     problems += check_no_file_that_must_not_be_pushed()
     problems += check_required_checks_always_report()
+    problems += check_workflow_reach(workflow)
     if problems:
         print(f"\npreflight FAILED with {problems} problem(s) — none of these would show up in the Gradle gate.")
         return 1
