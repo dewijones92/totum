@@ -214,16 +214,17 @@ export class MonzoConnector implements Connector {
         token,
         Pots,
       );
-      for (const p of pots.pots.filter((x) => !x.deleted)) {
+      for (const p of pots.pots) {
         accounts.push({
           externalId: p.id,
           name: `${p.name} (pot)`,
           kind: 'savings',
           currency: p.currency,
-          balance: { minor: p.balance, asOf: today },
+          balance: { minor: p.deleted ? 0 : p.balance, asOf: today },
+          ...(p.deleted ? { closed: true } : {}),
         });
       }
-      const livePots = new Set(pots.pots.filter((x) => !x.deleted).map((p) => p.id));
+      const listedPots = new Set(pots.pots.map((p) => p.id));
       const firstSync = syncedThrough[a.id] === undefined;
       let since =
         syncedThrough[a.id] ?? new Date(now.getTime() - 3 * 365 * 86_400_000).toISOString();
@@ -281,7 +282,7 @@ export class MonzoConnector implements Connector {
             counterparty: merchant ?? t.counterparty?.name ?? null,
           });
           const potId = t.metadata?.['pot_id'];
-          if (potId && livePots.has(potId)) {
+          if (potId && listedPots.has(potId)) {
             potMoves++;
             transactions.push({
               accountExternalId: potId,

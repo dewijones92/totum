@@ -88,7 +88,7 @@ export class Nudges {
         keyDates: this.keyDates(),
         connections: this.d.connections.synced(),
         currentAccounts: accounts
-          .filter((a) => a.kind === 'current' && a.includeInNetWorth)
+          .filter((a) => a.kind === 'current' && a.includeInNetWorth && !a.missingSince)
           .map((a) => ({ id: a.id, name: a.name, history: this.d.accounts.balanceHistory(a.id) })),
         idleThresholdMinor: this.d.idleThresholdMinor,
         idleDays: 30,

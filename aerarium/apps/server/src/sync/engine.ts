@@ -64,15 +64,15 @@ export class SyncEngine {
     try {
       const result = await connector.sync(connection, clock());
       const now = clock().toISOString();
-      const { home, added } = transaction(this.deps.db, () => {
+      const { home, added, seen } = transaction(this.deps.db, () => {
         const into = this.homeOf(connection, connector, result);
-        return { home: into, added: this.store(into, result, now) };
+        return { home: into, ...this.store(into, result, now) };
       });
       connections.finishRun(
         runId,
         {
           outcome: 'ok',
-          accountsSeen: result.accounts.length,
+          accountsSeen: seen,
           transactionsAdded: added,
           error: null,
           warning: result.warnings?.join('; ') ?? null,
@@ -83,7 +83,7 @@ export class SyncEngine {
         {
           connection: home.id,
           runId,
-          accounts: result.accounts.length,
+          accounts: seen,
           transactionsFetched: result.transactions.length,
           transactionsAdded: added,
           consentExpiresAt: result.consentExpiresAt ?? connection.consentExpiresAt,
@@ -96,7 +96,7 @@ export class SyncEngine {
       } catch (error) {
         log.error({ connection: connection.id, err: error }, 'dewidebug after-sync checks failed');
       }
-      return { kind: 'ok', accountsSeen: result.accounts.length, transactionsAdded: added };
+      return { kind: 'ok', accountsSeen: seen, transactionsAdded: added };
     } catch (error) {
       const message = describe(error);
       connections.finishRun(
@@ -143,10 +143,12 @@ export class SyncEngine {
     connection: ConnectionRecord,
     result: SyncResult,
     now: string,
-  ): number {
-    const { accounts, connections, transactions } = this.deps;
+  ): { added: number; seen: number } {
+    const { accounts, connections, transactions, log } = this.deps;
+    const today = londonDay(new Date(now));
     const ids = new Map<string, string>();
     for (const a of result.accounts) {
+      if (a.closed && accounts.idFor(connection.id, a.externalId) === null) continue;
       const id = accounts.upsert(
         {
           connectionId: connection.id,
@@ -159,10 +161,22 @@ export class SyncEngine {
       );
       ids.set(a.externalId, id);
       if (a.balance) {
-        const today = londonDay(new Date(now));
         const asOf = a.balance.asOf > today ? today : a.balance.asOf;
         accounts.recordBalance(id, asOf, minor(a.balance.minor), a.currency, now);
       }
+    }
+    const listIsComplete = (result.warnings ?? []).length === 0;
+    const { returned, gone } = accounts.noteWhoIsThere(
+      connection.id,
+      new Set(ids.values()),
+      listIsComplete,
+      now,
+    );
+    if (returned.length > 0 || gone.length > 0) {
+      log.warn(
+        { connection: connection.id, returned, gone },
+        'dewidebug accounts came back or are no longer listed, so they count or stop counting',
+      );
     }
     const rows = result.transactions.flatMap((t) => {
       const accountId =
@@ -197,6 +211,6 @@ export class SyncEngine {
         ...(result.config !== undefined ? { config: { ...fresh.config, ...result.config } } : {}),
       });
     }
-    return added;
+    return { added, seen: ids.size };
   }
 }

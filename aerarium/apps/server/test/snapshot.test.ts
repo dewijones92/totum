@@ -36,6 +36,26 @@ describe('Snapshots', () => {
   });
 });
 
+describe('going back to the version before', () => {
+  it('can read and add accounts with the new column there', () => {
+    const db = openDb(join(mkdtempSync(join(tmpdir(), 'aerarium-back-')), 'data'));
+    const columns = db.prepare('PRAGMA table_info(accounts)').all() as {
+      name: string;
+      notnull: number;
+      dflt_value: string | null;
+    }[];
+    expect(columns.find((c) => c.name === 'missing_since')).toMatchObject({
+      notnull: 0,
+      dflt_value: null,
+    });
+    db.prepare(
+      `INSERT INTO accounts (id, connection_id, external_id, name, kind, currency, created_at, owner_confirmed)
+       VALUES ('a', 'manual', 'a', 'Example', 'savings', 'GBP', '2026-11-01T00:00:00Z', 0)`,
+    ).run();
+    db.close();
+  });
+});
+
 describe('health and snapshots', () => {
   it('turns the app amber when the nightly copy is over two days old, not on a fresh install', async () => {
     const { testApp } = await import('./helpers.ts');

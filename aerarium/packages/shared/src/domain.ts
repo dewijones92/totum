@@ -46,10 +46,11 @@ export const Account = z.object({
   ownerConfirmed: z.boolean(),
   balance: Money.nullable(),
   balanceAsOf: IsoDate.nullable(),
+  missingSince: IsoInstant.nullable(),
 });
 export type Account = z.infer<typeof Account>;
 
-export const LeftOutReason = z.enum(['excluded', 'no-balance', 'other-currency']);
+export const LeftOutReason = z.enum(['excluded', 'missing', 'no-balance', 'other-currency']);
 export type LeftOutReason = z.infer<typeof LeftOutReason>;
 
 export const NewManualAccount = z.object({

@@ -388,7 +388,9 @@ export function createApp(deps: AppDeps): Hono {
     if (conn?.kind !== 'enable-banking') throw new HttpError(404, 'No such bank connection');
     const cfg = z.object({ aspspName: z.string(), aspspCountry: z.string() }).parse(conn.config);
     log.info({ id: conn.id }, 'dewidebug reconnect asked for');
-    return c.json(await flow().start({ name: cfg.aspspName, country: cfg.aspspCountry }, clock()));
+    return c.json(
+      await flow().start({ name: cfg.aspspName, country: cfg.aspspCountry }, clock(), conn.id),
+    );
   });
 
   app.get('/api/eb/callback', async (c) => {

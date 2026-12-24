@@ -1,3 +1,4 @@
+import type { Dashboard } from '@aerarium/shared';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { MONZO_ALLOWED, MonzoApi, MonzoConnector } from '../src/connectors/monzo.ts';
@@ -93,7 +94,9 @@ describe('MonzoConnector', () => {
     expect(r.accounts.map((a) => [a.externalId, a.kind, a.balance?.minor])).toEqual([
       ['acc_1', 'current', 12345],
       ['pot_1', 'savings', 5000],
+      ['pot_x', 'savings', 0],
     ]);
+    expect(r.accounts.map((a) => a.closed ?? false)).toEqual([false, false, true]);
     expect(r.transactions).toHaveLength(101);
     expect(r.transactions[0]).toMatchObject({
       externalId: 'tx_0000',
@@ -321,5 +324,59 @@ describe('payments just after midnight in summer', () => {
     );
     expect(await t.engine.run(t.connections.get(id)!, 'test')).toMatchObject({ kind: 'ok' });
     expect(t.transactions.list({ limit: 10 }).map((x) => x.externalId)).toEqual(['tx_0001']);
+  });
+});
+
+describe('a pot deleted in the Monzo app', () => {
+  const secrets = { accessToken: 'a', refreshToken: 'r', expiresAt: '2027-11-02T00:00:00Z' };
+  const move = (i: number, amount: number, created: string) =>
+    tx(i, { amount, created, merchant: null, metadata: { pot_id: 'pot_1' }, settled: created });
+
+  it('ends at zero, its last move is a transfer, and one never seen is not added', async () => {
+    let deleted = false;
+    const fetchPot = (url: string) => {
+      const { pathname } = new URL(url);
+      const body =
+        pathname === '/accounts'
+          ? { accounts: [{ id: 'acc_1', description: 'Example current' }] }
+          : pathname === '/balance'
+            ? { balance: deleted ? 12_000 : 10_000, currency: 'GBP' }
+            : pathname === '/pots'
+              ? {
+                  pots: [
+                    { id: 'pot_1', name: 'Holiday', balance: 2000, currency: 'GBP', deleted },
+                    { id: 'pot_0', name: 'Old', balance: 0, currency: 'GBP', deleted: true },
+                  ],
+                }
+              : {
+                  transactions: [
+                    move(1, -2000, '2026-10-30T10:00:00Z'),
+                    ...(deleted ? [move(2, 2000, '2026-11-01T10:00:00Z')] : []),
+                  ],
+                };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    };
+    const t = testApp({
+      connectors: [new MonzoConnector(new MonzoApi(() => creds, log, fetchPot), log)],
+    });
+    const id = t.connections.create({ kind: 'monzo', label: 'Monzo', secrets }, now.toISOString());
+    const worth = async () =>
+      ((await t.call('GET', '/api/dashboard')).body as Dashboard).netWorth.household;
+
+    await t.scheduler.tick();
+    expect(await worth()).toBe(12_000);
+    expect(t.connections.lastRun(id)).toMatchObject({ outcome: 'ok', accountsSeen: 2 });
+
+    deleted = true;
+    t.advance(7 * 3_600_000);
+    await t.scheduler.tick();
+    expect(await worth()).toBe(12_000);
+    expect(t.accounts.list().map((a) => [a.name, a.balance?.minor, a.missingSince])).toEqual([
+      ['Example current', 12_000, null],
+      ['Holiday (pot)', 0, null],
+    ]);
+    const rows = (await t.call('GET', '/api/transactions')).body as { transfer: boolean }[];
+    expect(rows.map((r) => r.transfer)).toEqual([true, true, true, true]);
+    expect(t.healthReport().sources).toMatchObject([{ state: 'ok' }]);
   });
 });

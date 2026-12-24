@@ -11,7 +11,12 @@ import type { Logger } from '../log.ts';
 import type { ConnectionsStore } from '../store/connections.ts';
 import type { SettingsStore } from '../store/settings.ts';
 
-const Pending = z.object({ name: z.string(), country: z.string(), createdAt: z.string() });
+const Pending = z.object({
+  name: z.string(),
+  country: z.string(),
+  createdAt: z.string(),
+  reconnecting: z.string().optional(),
+});
 const STATE_PREFIX = 'eb-state:';
 const DAY = 86_400_000;
 
@@ -27,6 +32,40 @@ export type CallbackOutcome =
   | { kind: 'connected'; connectionId: string; label: string; renewed: boolean; accounts: number }
   | { kind: 'refused'; reason: string };
 
+type BankAccount = z.infer<typeof EnableBankingConfig>['accounts'][number];
+
+interface Login {
+  id: string;
+  label: string;
+  accounts: BankAccount[];
+  syncedThrough: Record<string, string>;
+}
+
+const sameAccount = (a: BankAccount, b: BankAccount): boolean =>
+  a.key === b.key ||
+  ((a.key === a.uid || b.key === b.uid) &&
+    a.name === b.name &&
+    a.kind === b.kind &&
+    a.currency === b.currency);
+
+const within = (some: readonly BankAccount[], all: readonly BankAccount[]): boolean =>
+  some.every((a) => all.some((b) => sameAccount(a, b)));
+
+export function loginOf(
+  accounts: readonly BankAccount[],
+  logins: readonly Login[],
+  reconnecting: string | undefined,
+): Login | null {
+  const shared = (l: Login) =>
+    l.accounts.filter((a) => accounts.some((b) => sameAccount(a, b))).length;
+  const asked = logins.find((l) => l.id === reconnecting);
+  if (asked && shared(asked) > 0) return asked;
+  const same = logins.filter(
+    (l) => shared(l) > 0 && (within(accounts, l.accounts) || within(l.accounts, accounts)),
+  );
+  return same.sort((a, b) => shared(b) - shared(a))[0] ?? null;
+}
+
 export interface CallbackQuery {
   code?: string | undefined;
   state?: string | undefined;
@@ -41,7 +80,11 @@ export class EnableBankingFlow {
     return this.d.client.banks(country, now);
   }
 
-  async start(aspsp: { name: string; country: string }, now: Date): Promise<{ url: string }> {
+  async start(
+    aspsp: { name: string; country: string },
+    now: Date,
+    reconnecting?: string,
+  ): Promise<{ url: string }> {
     const banks = await this.d.client.banks(aspsp.country, now);
     const bank = banks.find((b) => b.name === aspsp.name);
     if (!bank) throw new Error(`Open Banking does not list ${aspsp.name} in ${aspsp.country}`);
@@ -50,9 +93,24 @@ export class EnableBankingFlow {
     );
     const days = Math.min(this.d.maxConsentDays, bankDays);
     const state = randomBytes(18).toString('base64url');
-    this.d.settings.set(`${STATE_PREFIX}${state}`, { ...aspsp, createdAt: now.toISOString() });
+    this.d.settings.set(`${STATE_PREFIX}${state}`, {
+      ...aspsp,
+      createdAt: now.toISOString(),
+      ...(reconnecting ? { reconnecting } : {}),
+    });
     this.d.log.info({ aspsp: aspsp.name, days }, 'dewidebug open banking consent starting');
     return this.d.client.startAuth(aspsp, new Date(now.getTime() + days * DAY), state, now);
+  }
+
+  private loginsAt(aspsp: { name: string; country: string }): Login[] {
+    return this.d.connections.list().flatMap((c) => {
+      if (c.kind !== 'enable-banking') return [];
+      const cfg = EnableBankingConfig.safeParse(c.config);
+      if (!cfg.success) return [];
+      const { aspspName, aspspCountry, accounts, syncedThrough } = cfg.data;
+      if (aspspName !== aspsp.name || aspspCountry !== aspsp.country) return [];
+      return [{ id: c.id, label: c.label, accounts, syncedThrough }];
+    });
   }
 
   private forgetStaleStates(now: Date): void {
@@ -97,33 +155,55 @@ export class EnableBankingFlow {
       };
     }
     const session = await this.d.client.createSession(q.code, now);
-    const accounts = session.accounts.map((a) => ({
+    const shared = session.accounts.map((a) => ({
       uid: a.uid,
       key: stableKey(a),
       name: accountName(a, session.aspsp.name),
       kind: kindFromCashAccountType(a.cash_account_type),
       currency: a.currency ?? 'GBP',
     }));
+    if (shared.length === 0) {
+      this.d.log.warn(
+        { aspsp: session.aspsp.name },
+        'dewidebug open banking consent came back with no accounts, nothing changed',
+      );
+      return {
+        kind: 'refused',
+        reason: 'The bank shared no accounts. Start again and tick the ones to show.',
+      };
+    }
+    const logins = this.loginsAt(session.aspsp);
+    const existing = loginOf(shared, logins, pending.data.reconnecting);
+    const elsewhere = new Set(
+      logins.filter((l) => l.id !== existing?.id).flatMap((l) => l.accounts.map((a) => a.key)),
+    );
+    const accounts = shared.filter((a) => !elsewhere.has(a.key));
+    this.d.log.info(
+      {
+        aspsp: session.aspsp.name,
+        logins: logins.length,
+        renews: existing?.id ?? null,
+        shared: shared.length,
+        readElsewhere: shared.length - accounts.length,
+      },
+      'dewidebug open banking consent matched to a login',
+    );
+    if (accounts.length === 0) {
+      return {
+        kind: 'refused',
+        reason: 'These accounts are all connected already. To renew one, press Reconnect on Health.',
+      };
+    }
     const config = {
       aspspName: session.aspsp.name,
       aspspCountry: session.aspsp.country,
       accounts,
       syncedThrough: {},
     };
-    const existing = this.d.connections.list().find((c) => {
-      if (c.kind !== 'enable-banking') return false;
-      const cfg = EnableBankingConfig.safeParse(c.config);
-      return (
-        cfg.success &&
-        cfg.data.aspspName === session.aspsp.name &&
-        cfg.data.aspspCountry === session.aspsp.country
-      );
-    });
     if (existing) {
-      const old = EnableBankingConfig.parse(existing.config);
       this.d.connections.update(existing.id, {
         consentExpiresAt: session.access.valid_until,
-        config: { ...config, syncedThrough: old.syncedThrough },
+        config: { ...config, syncedThrough: existing.syncedThrough },
         secrets: { sessionId: session.session_id },
       });
       this.d.log.info(
@@ -138,10 +218,14 @@ export class EnableBankingFlow {
         accounts: accounts.length,
       };
     }
+    const label =
+      logins.length === 0
+        ? session.aspsp.name
+        : `${session.aspsp.name} (${String(logins.length + 1)})`;
     const id = this.d.connections.create(
       {
         kind: 'enable-banking',
-        label: session.aspsp.name,
+        label,
         config,
         secrets: { sessionId: session.session_id },
         consentExpiresAt: session.access.valid_until,
@@ -155,7 +239,7 @@ export class EnableBankingFlow {
     return {
       kind: 'connected',
       connectionId: id,
-      label: session.aspsp.name,
+      label,
       renewed: false,
       accounts: accounts.length,
     };

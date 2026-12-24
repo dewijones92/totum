@@ -1,4 +1,11 @@
-import { AccountKind, formatMoney, money, signedBalance, type Account } from '@aerarium/shared';
+import {
+  AccountKind,
+  formatMoney,
+  londonDayOf,
+  money,
+  signedBalance,
+  type Account,
+} from '@aerarium/shared';
 import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { strings } from '../strings.ts';
@@ -84,7 +91,7 @@ export function DashboardPage() {
             <h2>{strings.kinds[kind]}</h2>
             <div className="cards">
               {list.map((a) => (
-                <article key={a.id} className={a.includeInNetWorth ? 'card' : 'card card-muted'}>
+                <article key={a.id} className={a.includeInNetWorth && !a.missingSince ? 'card' : 'card card-muted'}>
                   <header>
                     <span className="card-name">{a.name}</span>
                     {a.owner === 'joint' ? (
@@ -97,6 +104,9 @@ export function DashboardPage() {
                   <footer>
                     <span>{strings.sources[a.sourceKind]}</span>
                     {a.balanceAsOf ? <span>{strings.health.asOf(a.balanceAsOf)}</span> : null}
+                    {a.missingSince ? (
+                      <span>{strings.accounts.missing(londonDayOf(a.missingSince))}</span>
+                    ) : null}
                   </footer>
                 </article>
               ))}

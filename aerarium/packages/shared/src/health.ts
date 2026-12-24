@@ -21,6 +21,7 @@ export const HealthReason = z.discriminatedUnion('code', [
   z.object({ code: z.literal('stale'), hours: z.number() }),
   z.object({ code: z.literal('consent-expired'), at: IsoInstant }),
   z.object({ code: z.literal('consent-expiring'), days: z.number() }),
+  z.object({ code: z.literal('account-missing'), name: z.string(), since: IsoInstant }),
   z.object({ code: z.literal('counted-twice'), name: z.string(), alsoUnder: z.string() }),
   z.object({ code: z.literal('manual-stale'), days: z.number() }),
   z.object({ code: z.literal('manual-missing') }),
@@ -80,6 +81,7 @@ export interface ConnectionFacts {
   consentExpiresAt: string | null;
   createdAt: string;
   everyHours: number;
+  missing?: readonly { name: string; since: string }[];
   countedTwice?: readonly { name: string; alsoUnder: string }[];
 }
 
@@ -119,6 +121,9 @@ export function judgeConnection(
   }
   if (f.lastRun?.outcome === 'ok' && f.lastRun.warning) {
     reasons.push({ state: 'warn', reason: { code: 'partial-sync', warning: f.lastRun.warning } });
+  }
+  for (const { name, since } of f.missing ?? []) {
+    reasons.push({ state: 'warn', reason: { code: 'account-missing', name, since } });
   }
   for (const { name, alsoUnder } of f.countedTwice ?? []) {
     reasons.push({ state: 'warn', reason: { code: 'counted-twice', name, alsoUnder } });

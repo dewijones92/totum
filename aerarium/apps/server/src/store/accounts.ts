@@ -21,6 +21,7 @@ interface AccountRow {
   currency: string;
   include_in_net_worth: number;
   owner_confirmed: number;
+  missing_since: string | null;
   minor: number | null;
   balance_currency: string | null;
   as_of: string | null;
@@ -28,7 +29,7 @@ interface AccountRow {
 
 const SELECT = `
   SELECT a.id, a.connection_id, c.kind AS source_kind, a.name, a.kind, a.owner, a.currency,
-         a.include_in_net_worth, a.owner_confirmed, b.minor, b.currency AS balance_currency, b.as_of
+         a.include_in_net_worth, a.owner_confirmed, a.missing_since, b.minor, b.currency AS balance_currency, b.as_of
   FROM accounts a
   JOIN connections c ON c.id = a.connection_id
   LEFT JOIN balances b ON b.account_id = a.id
@@ -51,6 +52,7 @@ function toAccount(r: AccountRow): Account {
     ownerConfirmed: r.owner_confirmed === 1,
     balance: r.minor === null ? null : money(r.minor, r.balance_currency ?? r.currency),
     balanceAsOf: r.as_of,
+    missingSince: r.missing_since,
   });
 }
 
@@ -98,6 +100,7 @@ export class AccountsStore {
          JOIN connections first ON first.id = older.connection_id AND first.kind = mine.kind
          WHERE mine.kind NOT IN ('manual', 'fake')
            AND newer.include_in_net_worth = 1 AND older.include_in_net_worth = 1
+           AND newer.missing_since IS NULL AND older.missing_since IS NULL
            AND (first.created_at, first.id) < (mine.created_at, mine.id)
          GROUP BY newer.id`,
       )
@@ -118,6 +121,23 @@ export class AccountsStore {
       )
       .run(id, a.connectionId, a.externalId, a.name, a.kind, a.currency, now);
     return id;
+  }
+
+  noteWhoIsThere(
+    connectionId: string,
+    there: ReadonlySet<string>,
+    listIsComplete: boolean,
+    now: string,
+  ): { returned: string[]; gone: string[] } {
+    const known = this.list().filter((a) => a.connectionId === connectionId);
+    const returned = known.filter((a) => there.has(a.id) && a.missingSince !== null);
+    const gone = listIsComplete
+      ? known.filter((a) => !there.has(a.id) && a.missingSince === null)
+      : [];
+    const mark = this.db.prepare('UPDATE accounts SET missing_since = ? WHERE id = ?');
+    for (const a of returned) mark.run(null, a.id);
+    for (const a of gone) mark.run(now, a.id);
+    return { returned: returned.map((a) => a.id), gone: gone.map((a) => a.id) };
   }
 
   createManual(

@@ -2,6 +2,7 @@ import {
   AccountKind,
   LIABILITY_KINDS,
   londonDay,
+  londonDayOf,
   Owner,
   parseMajorToMinor,
   type Account,
@@ -203,6 +204,9 @@ function AccountRow({ account, onChange }: { account: Account; onChange: () => v
         <span className="account-balance">{formatBalance(account)}</span>
         {account.balanceAsOf ? (
           <span className="muted">{strings.health.asOf(account.balanceAsOf)}</span>
+        ) : null}
+        {account.missingSince ? (
+          <span>{strings.accounts.missing(londonDayOf(account.missingSince))}</span>
         ) : null}
       </div>
       <div className="account-controls">

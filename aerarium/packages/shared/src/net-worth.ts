@@ -23,6 +23,7 @@ export function displayBalance(account: Account): Money | null {
 
 export function leftOutReason(account: Account, currency = 'GBP'): LeftOutReason | null {
   if (!account.includeInNetWorth) return 'excluded';
+  if (account.missingSince !== null) return 'missing';
   if (!account.balance) return 'no-balance';
   if (account.balance.currency !== currency) return 'other-currency';
   return null;

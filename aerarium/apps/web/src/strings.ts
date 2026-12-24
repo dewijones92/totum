@@ -67,7 +67,7 @@ export const strings = {
     assets: '📈 Assets',
     liabilities: '📉 Owed',
     leftOut: (n: number) =>
-      `ℹ️ ${String(n)} account${n === 1 ? '' : 's'} not counted (excluded, no balance yet, or another currency)`,
+      `ℹ️ ${String(n)} account${n === 1 ? '' : 's'} not counted (excluded, no longer at the bank, no balance yet, or another currency)`,
     empty: '📭 Nothing here yet. Add an account to get started.',
     unconfirmed: (n: number) =>
       n === 1
@@ -100,6 +100,7 @@ export const strings = {
     badAmount: '⚠️ Type an amount like 1234.56',
     futureDate: '⚠️ Pick today or an earlier date: a balance cannot be dated in the future',
     synced: '🔌 Synced automatically',
+    missing: (since: string) => `👻 Not listed by the bank since ${since}, so not counted`,
     typedIn: '✍️ Typed in',
     joint: '👥 Joint',
     whose: '📥 New account: whose is it?',
@@ -323,6 +324,8 @@ export function reasonText(r: HealthReason): string {
       return '🔑 Bank consent has expired: reconnect it';
     case 'consent-expiring':
       return `🔑 Bank consent expires in ${String(r.days)} day${r.days === 1 ? '' : 's'}`;
+    case 'account-missing':
+      return `👻 ${r.name} is no longer listed by the bank, so it has stopped counting (its history is kept). If you closed it, set it to 🚫 Not counted in 🗂️ Accounts; if not, 🔑 Reconnect and tick it`;
     case 'counted-twice':
       return `👯 ${r.name} is also connected under “${r.alsoUnder}”, so it is counted twice: open 🗂️ Accounts and set one of the two to 🚫 Not counted`;
     case 'manual-stale':

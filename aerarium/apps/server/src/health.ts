@@ -23,6 +23,7 @@ export interface HealthDeps {
 }
 
 export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
+  const accounts = d.accounts.list();
   const countedTwice = d.accounts.countedTwice();
   const sources = d.connections.synced().map((c) => {
     const connector = d.engine.connectorFor(c);
@@ -35,6 +36,11 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
         consentExpiresAt: c.consentExpiresAt,
         createdAt: c.createdAt,
         everyHours: connector?.everyHours ?? 24,
+        missing: accounts.flatMap((a) =>
+          a.connectionId === c.id && a.includeInNetWorth && a.missingSince
+            ? [{ name: a.name, since: a.missingSince }]
+            : [],
+        ),
         countedTwice: countedTwice.filter((x) => x.connectionId === c.id),
       },
       now,
@@ -49,8 +55,7 @@ export function buildHealthReport(d: HealthDeps, now: Date): HealthReport {
       lastRun,
     };
   });
-  const manual = d.accounts
-    .list()
+  const manual = accounts
     .filter((a) => a.sourceKind === 'manual')
     .map((a) => ({
       accountId: a.id,

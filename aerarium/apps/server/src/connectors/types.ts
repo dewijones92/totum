@@ -7,6 +7,7 @@ export interface FetchedAccount {
   kind: AccountKind;
   currency: string;
   balance: { minor: number; asOf: string } | null;
+  closed?: boolean;
 }
 
 export interface FetchedTransaction {

@@ -82,6 +82,9 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE sync_runs ADD COLUMN warning TEXT;
   `,
+  `
+  ALTER TABLE accounts ADD COLUMN missing_since TEXT;
+  `,
 ];
 
 export type Db = DatabaseSync;
