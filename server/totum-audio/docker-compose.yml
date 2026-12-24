@@ -14,6 +14,8 @@ services:
       PORT: 8099
       # An abandoned tap costs three minutes of one ffmpeg, then nothing.
       IDLE_SECONDS: 180
+      # The one played last is kept for two hours once it is whole, so a long pause costs nothing.
+      KEEP_SECONDS: 7200
     tmpfs:
       # Segments never touch the disk. ~2.1 MB per minute of audio, reaped with the job.
       - /tmp/totum-audio:size=512m

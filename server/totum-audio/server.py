@@ -8,7 +8,8 @@ ExoPlayer can seek natively — a piped remux cannot, and that was the only real
 
 One ffmpeg per hash:index, started on demand and reaped when nobody is listening. The reaping
 is the part that matters: an orphaned ffmpeg per abandoned tap would be a slow leak on a Pi
-that is 88% full.
+that is 88% full. What was listened to last is kept longer once it is whole, so a long pause
+does not make it all again.
 """
 import os
 import shutil
@@ -24,6 +25,10 @@ PORT = int(os.environ.get("PORT", "8099"))
 # Long enough to survive a pause or a walk between rooms; short enough that an abandoned tap
 # costs a couple of minutes of one ffmpeg rather than the uptime of the Pi.
 IDLE_SECONDS = int(os.environ.get("IDLE_SECONDS", "180"))
+# The audio last listened to, once ffmpeg has finished it, costs only its room in the tmpfs. It is
+# kept this long so that going on late in an episode does not wait for the whole of it again.
+# Only that one: anything else goes after IDLE_SECONDS, so a new stream has the room it always had.
+KEEP_SECONDS = int(os.environ.get("KEEP_SECONDS", "7200"))
 # The first segment took ~25s cold in testing, so a play that arrives before the warm-up waits
 # rather than 404s. Beyond this something is genuinely wrong and saying so beats hanging.
 FIRST_SEGMENT_TIMEOUT = int(os.environ.get("FIRST_SEGMENT_TIMEOUT", "60"))
@@ -62,6 +67,14 @@ class Job:
     def alive(self):
         return self.proc.poll() is None
 
+    @property
+    def finished(self):
+        return self.proc.poll() == 0
+
+    @property
+    def failed(self):
+        return self.proc.poll() not in (None, 0)
+
     def stop(self):
         if self.alive:
             self.proc.terminate()
@@ -76,9 +89,12 @@ def ensure(torrent_hash, index):
     key = f"{torrent_hash}-{index}"
     with _lock:
         job = _jobs.get(key)
-        # A dead ffmpeg is replaced rather than reused: the torrent may simply not have been
+        # A FAILED ffmpeg is replaced rather than reused: the torrent may simply not have been
         # ready the first time, and a stale corpse would serve a truncated playlist forever.
-        if job is not None and not job.alive:
+        # One that ended well has made the whole audio, and must be left alone: until 2026-12-24
+        # it counted as dead too, so its segments were deleted under the listener and made again.
+        if job is not None and job.failed:
+            log(f"{key}: ffmpeg failed with {job.proc.returncode}; starting again")
             job.stop()
             job = None
         if job is None:
@@ -88,15 +104,26 @@ def ensure(torrent_hash, index):
         return job
 
 
+def log(line):
+    print(f"[totum-audio] {line}", flush=True)
+
+
+def reap_once(now):
+    with _lock:
+        last = max(_jobs.values(), key=lambda job: job.touched, default=None)
+        for key, job in list(_jobs.items()):
+            idle = now - job.touched
+            limit = KEEP_SECONDS if job is last and job.finished else IDLE_SECONDS
+            if idle > limit:
+                log(f"{key}: dropped after {idle:.0f}s idle (finished={job.finished}, last played={job is last})")
+                job.stop()
+                del _jobs[key]
+
+
 def reap():
     while True:
         time.sleep(30)
-        now = time.time()
-        with _lock:
-            for key, job in list(_jobs.items()):
-                if now - job.touched > IDLE_SECONDS:
-                    job.stop()
-                    del _jobs[key]
+        reap_once(time.time())
 
 
 class Handler(BaseHTTPRequestHandler):
