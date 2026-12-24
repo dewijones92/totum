@@ -191,7 +191,8 @@ export class EnableBankingFlow {
     if (accounts.length === 0) {
       return {
         kind: 'refused',
-        reason: 'These accounts are all connected already. To renew one, press Reconnect on Health.',
+        reason:
+          'These accounts are all connected already. To renew one, press Reconnect on Health.',
       };
     }
     const config = {

@@ -12,8 +12,7 @@ describe('a tick where nothing happened', () => {
       asOf: '2026-11-01',
     });
     await t.scheduler.tick();
-    const changes = () =>
-      (t.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+    const changes = () => (t.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
     const before = changes();
     const list = vi.spyOn(t.transactions, 'list');
     t.advance(60_000);
@@ -33,7 +32,10 @@ describe('a tick where nothing happened', () => {
     });
     await t.scheduler.tick();
     const { id } = body as { id: string };
-    await t.call('POST', `/api/accounts/${id}/balance`, { balanceMinor: 2_000, asOf: '2026-11-01' });
+    await t.call('POST', `/api/accounts/${id}/balance`, {
+      balanceMinor: 2_000,
+      asOf: '2026-11-01',
+    });
     await t.scheduler.tick();
     expect(t.netWorthDays.since('2026-11-01')).toEqual([
       { day: '2026-11-01', household: 2_000, yours: 2_000 },

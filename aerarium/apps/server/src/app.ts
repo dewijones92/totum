@@ -478,10 +478,7 @@ export function createApp(deps: AppDeps): Hono {
         { hasState: state !== '', hasCode: Boolean(code) },
         'dewidebug monzo callback refused',
       );
-      return notConnected(
-        c,
-        'Monzo sign-in was not started here or has expired. Start again.',
-      );
+      return notConnected(c, 'Monzo sign-in was not started here or has expired. Start again.');
     }
     let secrets: MonzoSecrets;
     try {

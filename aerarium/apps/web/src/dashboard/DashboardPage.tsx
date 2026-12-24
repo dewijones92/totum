@@ -106,7 +106,10 @@ export function DashboardPage({ health }: { health: HealthReport | undefined }) 
             <h2>{strings.kinds[kind]}</h2>
             <div className="cards">
               {list.map((a) => (
-                <article key={a.id} className={a.includeInNetWorth && !a.missingSince ? 'card' : 'card card-muted'}>
+                <article
+                  key={a.id}
+                  className={a.includeInNetWorth && !a.missingSince ? 'card' : 'card card-muted'}
+                >
                   <header>
                     <span className="card-name">{a.name}</span>
                     {a.owner === 'joint' ? (

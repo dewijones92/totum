@@ -102,7 +102,10 @@ describe('the overview', () => {
 
 describe('an action or page that fails', () => {
   it('says so when Reminders cannot load', async () => {
-    fakeServer({ 'GET /api/nudges': broken('no reminders'), 'GET /api/key-dates': () => ({ body: [] }) });
+    fakeServer({
+      'GET /api/nudges': broken('no reminders'),
+      'GET /api/key-dates': () => ({ body: [] }),
+    });
     render(<RemindersPage />);
     expect(await screen.findByText(strings.common.error('no reminders'))).toBeVisible();
   });

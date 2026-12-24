@@ -55,7 +55,11 @@ export function buildWeekly(d: WeeklyDeps, weekEnd: string): WeeklyReport {
   });
 }
 
-function keep(d: WeeklyDeps, weekEnd: string, now: Date): { report: WeeklyReport; changed: boolean } {
+function keep(
+  d: WeeklyDeps,
+  weekEnd: string,
+  now: Date,
+): { report: WeeklyReport; changed: boolean } {
   const fresh = WeeklyReport.parse(buildWeekly(d, weekEnd));
   const old = d.reports.get(weekEnd);
   if (old && JSON.stringify({ ...old, updatedOn: undefined }) === JSON.stringify(fresh))

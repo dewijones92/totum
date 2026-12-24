@@ -152,7 +152,9 @@ export class ConnectionsStore {
     const from = this.get(fromId);
     if (!from) return;
     this.update(toId, { secrets: from.secrets });
-    this.db.prepare('UPDATE sync_runs SET connection_id = ? WHERE connection_id = ?').run(toId, fromId);
+    this.db
+      .prepare('UPDATE sync_runs SET connection_id = ? WHERE connection_id = ?')
+      .run(toId, fromId);
     this.delete(fromId);
   }
 

@@ -312,9 +312,7 @@ export class EnableBankingConnector implements Connector {
           : null,
       });
       const last = syncedThrough[a.key];
-      const from = last
-        ? addDays(londonDayOf(last), -10)
-        : addDays(today, -this.firstSyncDays);
+      const from = last ? addDays(londonDayOf(last), -10) : addDays(today, -this.firstSyncDays);
       let continuation: string | null = null;
       let pages = 0;
       let booked = 0;
