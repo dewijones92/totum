@@ -178,4 +178,18 @@ class LocalPlaylistStoreTest {
         assertTrue(members.getValue(road).all { it.fetchable })
         assertTrue(members[empty].orEmpty().isEmpty())
     }
+
+    @Test
+    fun `a learned fact fills the row in every playlist that holds it and moves nothing`() = runTest {
+        val road = store.create("Road")
+        val sleep = store.create("Sleep")
+        listOf("a", "b", "c").forEach { store.addItem(road, video(it)) }
+        store.addItem(sleep, video("b"))
+
+        store.learnFacts(video("b").item.copy(viewsText = "24K views"))
+
+        assertEquals(listOf("a", "b", "c"), items(road).map { it.item.id.value })
+        assertEquals(listOf(null, "24K views", null), items(road).map { it.item.viewsText })
+        assertEquals(listOf("24K views"), items(sleep).map { it.item.viewsText })
+    }
 }

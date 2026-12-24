@@ -2,7 +2,7 @@
 title: One watch-page parse fills views, date and description everywhere
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-24
 ---
 
 # 192. One watch-page parse fills views, date and description everywhere
@@ -92,10 +92,25 @@ inconsistencies throughout the app? I want it more consistent."* Every list draw
 
 - **The All subscriptions page's latest-upload line has no views.** It is one line from a Room table of title, author,
   picture and date; adding a column is a schema bump for a line that shows no facts block.
-- **Starred, playlist and History rows keep the views of the row they were saved from.** The lazy repair covers the queue
-  and downloads only; a row saved with none gets them when it is played (`withStreamFrom`) or queued.
+- ~~**Starred, playlist and History rows keep the views of the row they were saved from.**~~ They learn them too since
+  2026-12-24, twenty rows a run; see the amendment below.
 - **A live stream's "watching" count is not a view count** and is not filled from the watch page.
 - **The one-in-86,400 noon rule** above.
+
+## Amended 2026-12-24: saved rows learn their views too
+
+- **Twenty rows a run.** A minute after the app starts, `SharedMetadataRepair` reads the starred, playlist and History rows,
+  keeps the videos and songs that lack views or a date, and asks about twenty of them, picked at random. The lookup, the
+  batches, the two tries and the one gate are the queue's own; the ceiling is forty requests a run.
+- **At random, not in order,** because a video that has been deleted never gets views: in a fixed order the same twenty
+  dead rows would be asked about on every run and nothing behind them would ever be reached.
+- **Whatever any repair learns fills every saved copy** (`LocalPlaylistStore.learnFacts`, `PlayHistoryStore.learnFacts`),
+  so a video that is in the queue, starred and in a playlist costs one request. A learned fact only fills a gap: it never
+  replaces what the row said, moves it, changes when it was played, or brings back a row removed meanwhile.
+- No schema change: the columns were already there.
+- The log says how many are left: `[metadata] saved rows: N starred, playlist and History row(s) lack views or a date, asking
+  about M this run`, then the ordinary `pass:` line.
+- Tests: `SavedRowsLearnTheirViewsTest`, `LocalPlaylistStoreTest`, `PlayHistoryStoreTest`, and `RoomUndoTest` on the device.
 
 ## Consequences
 

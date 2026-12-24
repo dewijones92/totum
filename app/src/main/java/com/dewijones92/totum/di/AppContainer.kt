@@ -369,6 +369,7 @@ import com.dewijones92.totum.queue.QueueSkips
 import com.dewijones92.totum.queue.QueueTidy
 import com.dewijones92.totum.queue.RandomStarts
 import com.dewijones92.totum.queue.RepeatOneRule
+import com.dewijones92.totum.queue.SavedRows
 import com.dewijones92.totum.queue.TidyUndoStore
 import com.dewijones92.totum.queue.TrailNavigation
 import com.dewijones92.totum.queue.keepTheQueuesPlace
@@ -2056,6 +2057,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 musicCatalogue,
                 lengthBackfill
             ) { homeTorrentServer },
+            SavedRows(localPlaylistStore, playHistoryStore),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)

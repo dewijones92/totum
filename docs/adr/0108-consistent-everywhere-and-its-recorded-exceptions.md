@@ -179,8 +179,8 @@ Recorded exceptions from that pass:
 
 - **The All subscriptions page's latest-upload line has no views** (a Room table of title, author, picture and date; a
   column would be a schema bump for a line with no facts block).
-- **Starred, playlist and History rows keep the views of the row they were saved from**; the lazy repair covers the queue
-  and downloads only.
+- ~~**Starred, playlist and History rows keep the views of the row they were saved from**~~: they learn them too since
+  2026-12-24, twenty rows a run ([ADR 192](0192-one-watch-page-parse-fills-views-everywhere.md)).
 
 Lists, 2026-11-13 (Dewi: *"make it more consistent … they should all be fuzzy find lists with appropriate sorts"*):
 every list now has the shared fuzzy filter and a sort that makes sense for what it holds. The group page, an artist's
