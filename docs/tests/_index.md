@@ -636,6 +636,11 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | YouTube Music against the live API | `LiveMusicSearchTest` | `RUN_LIVE_MUSIC=1` only |
 | A YouTube video played from a download still reports to the account | `PlayedPillarIsTheItemsTest`, `WatchHistorySyncTest` | every commit |
 | Search is attributed when signed in, and never worse when it cannot be | `AuthenticatedSearchTest` | every commit |
+| A live stream or a Short keeps its kind in a signed-in search, and in a channel search with its views, membership and channel | `AuthenticatedSearchTest`, `HttpYouTubeChannelPagingTest` | every commit |
+| The New inbox does not take a half-read subscription list for the whole one | `InboxSourcesTest` | every commit |
+| A home torrent search with `&`, `#`, `%`, `+` or an accent is asked as typed | `ProwlarrSearchTest` | every commit |
+| A word ending in "sk" ("ask-the-doctor…") is not taken for a secret key, and a real key still is | `ReportRedactorTest` | every commit |
+| A periodic job re-armed after it has run really runs at the new time | `RearmedJobTest` (instrumented; the real WorkManager says when the next run is) | every commit |
 | The account token is attached to every client that accepts one, and no others | `AuthAttachedByIdentityTest` | every commit |
 | A video whose stream keeps failing is retried afresh when you tap it again, rather than skipped on sight | `StreamRecoveryTest`, `TappingAFailedItemAgainTest` | every commit |
 | A failure for an item the queue has moved on from is dropped, never replayed onto the NEW item | `StreamRecoveryTest` | every commit — seen twice in CI as `StalledStreamRecoveryTest` buffering forever at the previous item's position |
