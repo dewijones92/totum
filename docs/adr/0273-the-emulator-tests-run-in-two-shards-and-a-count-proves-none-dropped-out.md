@@ -46,8 +46,9 @@ The emulator job took 30 minutes, 22 to 25 of them tests, and was the slowest ch
 
 Three shards failed on the evening of 24 Dec 2026, each on a pull request whose change had nothing to do with it:
 
-- **#124, shard 2 (run 51634610572): no internet.** Wi-Fi had no IPv4 address, no DHCP answer was logged and Android's
-  own check of the internet failed. That was so 3 minutes before the first test that switches Wi-Fi off, which got the
+- **#124, shard 2 (run 51634610572): no internet.** Android's own check of the internet failed, and by the end Wi-Fi had
+  no IPv4 address. The log that was kept shows no DHCP answer, but it does not reach back to the start of the emulator,
+  so it cannot say whether there had been one. That was so 3 minutes before the first test that switches Wi-Fi off, which got the
   blame. 15 tests failed, 12 of them after 85 to 168 s of asking for a network: 23 minutes between them.
 - **#117, shard 2 (run 51634016885): the focus was elsewhere.** Every keyboard focus line in the shard's log names
   `com.android.settings` and none names Totum, so an Android Settings window most likely had it from the start. The one
@@ -68,15 +69,18 @@ So:
   lines did), then waits for two things: internet over Wi-Fi that Android itself has checked (60 s at most), and the home screen in
   front (20 s at most). A good emulator goes on as soon as both are there. Metered internet is mobile data, and not
   enough.
-- **One repair for each, never a second.** Without internet the emulator is stopped and started again (a start takes
-  about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. With something else in front, Home is
-  pressed.
+- **One repair for each, never a second.** With no internet at all the emulator is stopped and started again (a start
+  takes about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. With mobile data standing in for
+  broken Wi-Fi, [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). With something else in
+  front, Home is pressed.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
 - **An answer it cannot read is not a broken emulator.** Both facts come from the text of `dumpsys`, whose form may
   change. Then it warns, "Emulator not checked", keeps the text in the reports, and the tests run.
 - **Every repair is counted**: a warning called "Emulator repaired" on the run, and a line in the job summary. The log of
-  the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away.
+  the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away. A repair or a stop
+  also keeps what Android says of its networks, Wi-Fi, routes and windows, before and after. The reports are public: the
+  emulator was made for the job, and none of our apps, accounts or secrets are on it yet.
 - **A test about leaving Wi-Fi starts on Wi-Fi** (`DeviceRadios.goOntoWifi`), or fails with the name of the network the
   device is on. `goOnline` is content with mobile data, which is right for a test that only needs a network.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
@@ -87,6 +91,42 @@ So:
 
 `turningThePhoneBeforeTheFirstFrameStillShowsThePicture` answers the question #122 raised, whether a phone turned at the
 very start of a video can be left without a picture: it holds the clip's frames back until the phone has been turned.
+
+## Wi-Fi that is broken from the start
+
+#126's shard 1 (run 51657322732, 24 Dec 2026) was the first such emulator whose log was kept from its start. It was
+started again, that did not help, and the job stopped after two and a half minutes.
+
+What the log shows:
+
+- **First start: Wi-Fi was joined and got its address, and then had no default route.** The address was on `wlan0`
+  0.85 s before Android's own DHCP client asked for one, and Android had begun to set the network up with it. When that
+  client then set the same address again, `netd` said `Error adding route 0.0.0.0/0 -> 10.0.2.2 wlan0 to table 1016:
+  Network is unreachable`, and nothing got out over Wi-Fi. No healthy start that was compared has that line.
+- **Second start: Android found the network twice and never tried to join it.** The four emulators above whose Wi-Fi was
+  broken from the start never joined again either, after 7 to 45 times of switching Wi-Fi on.
+
+What a real emulator then showed, broken on purpose by a temporary commit (run 51659952557, 24 Dec 2026):
+
+- **Without a default route, Android gives up on the network and saves that.** With the route taken away as Wi-Fi was
+  joined, `dumpsys wifi` said `NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT`, as Android's source (`ClientModeImpl`)
+  has it for a network that never had internet.
+- **It then never joins that network by itself**: 0 times in the 60 s after a restart that kept the phone's data, and 0
+  after switching Wi-Fi off and on 3 times. That is what the second start above and the four older emulators looked like,
+  but their logs do not name the mark, so that it was the same there is likely and not proven.
+- **Forgetting the network and joining it anew cured both states**, a few seconds after it was tried. The check took
+  71.2 s and 69.5 s, 60 s of it the usual wait before a repair.
+
+What is suspected, and no more:
+
+- **The early address came from the emulator image's own DHCP client** (`dhcpclient_wifi`), which runs beside Android's.
+  No line of the log names it, and starting it from 1 s before to 2.75 s after joining, 16 times, never cost Wi-Fi its
+  default route. So stopping it is a precaution, and what makes a first start go wrong is not known.
+
+So for broken Wi-Fi the repair is no longer a restart. The image's DHCP client is stopped, the saved network is forgotten
+and joined anew, and the same check decides. It happens only on the emulator the job made itself (`test`): on any other,
+such as the signed-in one, the saved networks are left alone and the job stops. `adb` has root for one step of it, and the
+job stops if it does not give that up.
 
 ## Consequences
 
@@ -113,5 +153,6 @@ Not seen yet:
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
 - `exsurge.yml` has its own copy of the set-up lines and does not have this check. To do: let it run `emulator-ready.py`
   too, once that has proved itself here.
-- A restart curing Wi-Fi that was broken from the start by itself, as in the 4 shards above. If a second start is no
-  luckier than the first, one repair leaves about 1 shard in 10 stopped. The "Emulator repaired" warnings will tell.
+- An emulator whose Wi-Fi broke by itself being cured by joining it anew. The "Emulator repaired" warnings will tell, and
+  the kept state should say whether it is the same fault. If it is not enough, a new machine for a shard in which no test
+  has started is the next thing to consider.

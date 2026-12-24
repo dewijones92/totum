@@ -302,6 +302,14 @@ class EmulatorReadyTest(unittest.TestCase):
         self.assertIn("Emulator not checked", summary)
         self.assertEqual("in another form", (self.logs / "dumpsys-connectivity.txt").read_text())
 
+    def test_an_adb_command_that_failed_is_no_answer_and_its_reason_is_kept(self):
+        adb = self.folder / "adb"
+        adb.write_text("#!/bin/sh\necho half an answer\necho 'error: device offline' >&2\nexit 1\n", encoding="utf-8")
+        adb.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{self.folder}:{os.environ['PATH']}"}):
+            self.assertEqual("", emulator_ready.Machine().adb("shell", "dumpsys", "input"))
+        self.assertIn("adb shell dumpsys input: 1 error: device offline", (self.logs / "adb-errors.txt").read_text())
+
     def test_the_workflow_starts_the_emulator_with_the_options_it_is_started_again_with(self):
         workflow = (HERE.parents[1] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertEqual(1, len(re.findall(r"^      EMULATOR_OPTIONS: -", workflow, re.MULTILINE)))

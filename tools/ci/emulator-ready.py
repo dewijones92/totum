@@ -83,7 +83,14 @@ class Machine:
         except subprocess.TimeoutExpired:
             print(f"dewidebug emulator-ready: adb {' '.join(arguments[:3])} gave no answer in {ADB_S} s")
             return ""
-        return done.stdout if done.returncode == 0 else ""
+        if done.returncode != 0:
+            # In a file, because asking until something is there fails many times while the emulator starts.
+            OUT.mkdir(parents=True, exist_ok=True)
+            with (OUT / "adb-errors.txt").open("a", encoding="utf-8") as errors:
+                at = time.strftime("%H:%M:%S", time.gmtime())
+                errors.write(f"{at} adb {' '.join(arguments[:3])}: {done.returncode} {done.stderr.strip()[-200:]}\n")
+            return ""
+        return done.stdout
 
     def is_running(self) -> bool:
         # Only processes that still run: one that ended and was not cleared up yet keeps its name in the list.
