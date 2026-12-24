@@ -146,6 +146,13 @@ state as a lens (`docs/how-to/batch-process.md`).
   device by its name only.
 - **Two rules more, everywhere the redactor runs:** an IPv6 address in its short form, and a value in quotes under a
   name such as `token` or `password`, of any length, also in JSON and in JSON inside a string.
+- **The server never deletes what nobody has considered to make room.** At the size cap the oldest considered reports go; when
+  only unconsidered ones are left, a new report gets `507`, and so does a new linked dump past its own cap (this replaces "the
+  oldest is dropped" above). Every phone version keeps a report on a `5xx` and tries again. The newest five unlinked dumps
+  still replace each other: they belong to no report, so there is nothing to consider. A dump may unpack to 48 MB (it
+  was 256), counted before it is parsed, and the container has 512 MB of memory.
+- **A screenshot is `screenshot-<n>` with the type its own bytes show**, on the server and in the scripts, which save to a
+  private folder outside any repo unless told otherwise.
 - **A dump holds only preference files on a list.** `StateDump.KEPT_FILES` names them, beside `CREDENTIAL_FILES`. A file in
   neither (a library's, or a new one of ours) is left out, and the log names it. `EveryPreferenceFileIsClassifiedTest` reads
   the source for every file the app opens and fails until a new one is put in a list.

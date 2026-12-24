@@ -99,7 +99,7 @@ away (longest side 1600 px, JPEG quality 80, or 60 if still over 450 KB), so Sen
 once. The screenshots go into the report JSON as `screenshots`: name, mime, width, height, bytes, base64. That
 keeps a report well under the 8 MB that nginx and the server allow; a phone screenshot came out at 34–57 KB.
 The server stores the body as-is. To look at them:
-`python3 tools/crashlog-server/screenshots.py <report.json> <out-dir>`.
+`python3 tools/crashlog-server/screenshots.py <report.json> [out-dir]` (with no folder, a private one outside any repo).
 
 Verified on `totum-api35` through the real picker: two images attached, uploaded (202), extracted from the
 server's copy and readable. Tests: `ScreenshotSizingTest`.
@@ -301,7 +301,7 @@ The dump is posted with the report's id (`X-Totum-Report-Id`, the id the sink re
 **for as long as that report is unconsidered**, deleting it the moment the report has a verdict (the ✅ in
 `tools/crashlog-server/triage.sh considered`, which marks a report that still has its dump with 📦). Fetch one with
 `triage.sh show <report id>` (the note, key facts, the screenshots saved to a folder, and where the dump is; `considered` also shows 📷 N screenshots and 📝 when the reporter wrote a note), `triage.sh state <report id>` (saved as `<report id>.json.gz`, mode 600, in `${TOTUM_STATE_DIR:-$HOME/state-dumps}`, a mode 700 folder outside every repo, with the path printed; `*.json.gz` is also in the root `.gitignore`, because a dump is personal and the repo is public, hard stop 5) or load it into the emulator with `tools/emulator/load-state.sh <report id>`. A safety cap
-(`CRASHLOG_MAX_UNCONSIDERED_STATE_MB`, 1024) drops the oldest with a `BUDGET EXCEEDED` log line. A dump with no report id
+(`CRASHLOG_MAX_UNCONSIDERED_STATE_MB`, 1024) refuses a new one with a `507`, which the phone keeps and tries again (24 Dec 2026; before, the oldest was dropped). A dump with no report id
 (an older phone, or "📤 Send my state to Claude" on its own) is still kept apart, newest five.
 
 ### A fresh state dump on demand, before every big batch (2026-11-20)
