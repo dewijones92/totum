@@ -207,7 +207,7 @@ card. The layout the rest of this page described is gone; the facts below are wh
 | Pi sound pipelines | `cli/…/serve/sound/ProcessedSound.kt` |
 | Speakers | `cli/…/serve/speakers/` (`Bluez.kt`, `MpvPlayer.kt` — now a `TargetPlayer`, `SpeakerSource`) |
 | TVs | `cli/…/serve/cast/` (`ChromecastPlayer`, `PiStreams` (owns the `CastStreamServer`), `PiCastTvs`, `FfmpegAudioEngine`, `CastControl`, `CastWire`, `StreamRelay`), `server/totum-cli/chromecast_helper.py`; the brain in `core/cast` (`CastStreamServer`, `ProcessedAudio`, `AudioEngine`, `LiveRelay`, `DashManifest`, `CastRungs`, `ChunkedUpstream`, `LocalRanges`), `HomeDownloads.castOf` for a YouTube ladder |
-| Phone | `app/…/targets/` (`TargetsRepository`, `TargetWords`, `SendToTarget`, `TargetColourStore`, `RequesterIdentity`), `ui/queue/` (`QueueWithTargets`, `TargetChips`, `RemoteQueue`, `SendToButton`), `queue/QueueDestination.kt` |
+| Phone | `app/…/targets/` (`TargetsRepository`, `TargetWords`, `SendToTarget`, `TargetColourStore`, `RequesterIdentity`), `ui/queue/` (`QueuePage`, `DeviceQueueSurface`, `TargetChips`, `SendToButton`), `queue/QueueDestination.kt` |
 
 - **Repeat, files and problems (2026-11-07, [ADR 155](../adr/0155-a-target-repeats-plays-files-on-the-pi-and-says-why-it-could-not-play.md)).** A
   target repeats off / this one / the queue (set by a queue request or a `REPEAT` control, saved, shown in `GET /targets`);
@@ -456,9 +456,9 @@ ADR 158 (2026-11-13): `TargetDeckStartTest`, `TargetRoutesSlowStartTest`, `Targe
 ADR 170 (amended 2026-11-14: `ScreenLinkTest`, `ChromecastPlayerTest`, and the additions to `BrowserControlTest`, `TargetDeckStartTest`,
 `TargetDecksTest`, `TargetRoutesSlowStartTest`, `PlayOnTest`, `TargetsRepositoryTest`, instrumented `PlayOnPickerTest`):
 `ScreenOnThePiTest` (core/cast: the Pi serves the page at the bare address with its host, no key on the Pi's page and the key
-still needed on the phone's, rename and arrival tell the list, a cap on listed screens), `BrowserControlTest` (load, reports, stale
+still needed on the phone's, rename and arrival tell the list, a cap on listed screens, only the page served here is answered), `BrowserControlTest` (load, reports, stale
 loads, one end, seek and volume, reachability, lost), `BrowserSourceTest`, `BrowserServingTest` (the real page over a real socket, a
-browser listed at once and renamed in place), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
+browser listed at once and renamed in place, streams readable from any origin and the page's calls not), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
 `TargetStateWireTest`, `TargetRulesTest`, `TargetColoursTest` (core/data), `TargetsRepositoryTest`, `DeviceMarksTest`,
 `DeviceColourRuleTest`, `DeviceColourPaletteTest`, `TargetColoursBackupTest` (app),
 instrumented `PlayOnPickerTest` and `DeviceColourSurfacesTest`.

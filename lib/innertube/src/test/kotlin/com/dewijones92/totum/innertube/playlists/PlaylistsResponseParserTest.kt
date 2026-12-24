@@ -1,7 +1,7 @@
 package com.dewijones92.totum.innertube.playlists
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaylistsResponseParserTest {
@@ -24,7 +24,7 @@ class PlaylistsResponseParserTest {
         ]}
     """.trimIndent()
 
-    private fun parsed() = (PlaylistsResponseParser.parse(sample) as PlaylistsResult.Success).playlists
+    private fun parsed() = checkNotNull(PlaylistsResponseParser.parsePage(sample)).items
 
     @Test
     fun `collects playlist tiles and ignores video tiles`() {
@@ -40,7 +40,7 @@ class PlaylistsResponseParserTest {
     }
 
     @Test
-    fun `unparseable json is a failure`() {
-        assertTrue(PlaylistsResponseParser.parse("not json") is PlaylistsResult.Failure)
+    fun `unparseable json is no page`() {
+        assertNull(PlaylistsResponseParser.parsePage("not json"))
     }
 }

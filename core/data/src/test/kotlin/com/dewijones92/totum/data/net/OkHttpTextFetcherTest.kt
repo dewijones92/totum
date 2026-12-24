@@ -1,16 +1,20 @@
 package com.dewijones92.totum.data.net
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.rss.RssParseResult
+import com.dewijones92.totum.data.rss.RssParser
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.nio.charset.Charset
 
 class OkHttpTextFetcherTest {
 
@@ -93,5 +97,42 @@ class OkHttpTextFetcherTest {
 
         assertEquals(ConditionalFetch.Changed("whole", FeedValidators.NONE), got)
         assertTrue(FeedValidators.NONE.isEmpty)
+    }
+
+    private fun feedIn(label: String, title: String) =
+        """<?xml version="1.0" encoding="$label"?><rss version="2.0"><channel><title>$title</title></channel></rss>"""
+
+    private fun answer(bytes: ByteArray, contentType: String?) {
+        val response = MockResponse.Builder().code(200).body(Buffer().write(bytes))
+        contentType?.let { response.setHeader("Content-Type", it) }
+        server.enqueue(response.build())
+    }
+
+    private suspend fun titleRead(): String {
+        val body = (fetcher.fetch(url()) as FetchResult.Success).body
+        return (RssParser().parse(body) as RssParseResult.Success).feed.title
+    }
+
+    @Test
+    fun `a feed that names its own encoding is read in it when the server names none`() = runTest {
+        answer(feedIn("ISO-8859-1", "Caffè").toByteArray(Charsets.ISO_8859_1), "application/rss+xml")
+        answer(feedIn("windows-1251", "Привет").toByteArray(Charset.forName("windows-1251")), null)
+
+        assertEquals("Caffè", titleRead())
+        assertEquals("Привет", titleRead())
+    }
+
+    @Test
+    fun `the encoding the server names is the one used, whatever the feed says`() = runTest {
+        answer(feedIn("ISO-8859-1", "Caffè").toByteArray(Charsets.UTF_8), "text/xml; charset=utf-8")
+
+        assertEquals("Caffè", titleRead())
+    }
+
+    @Test
+    fun `a feed with a blank line before its XML declaration is read`() = runTest {
+        answer(("\n" + feedIn("UTF-8", "Caffè")).toByteArray(Charsets.UTF_8), null)
+
+        assertEquals("Caffè", titleRead())
     }
 }

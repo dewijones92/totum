@@ -1,6 +1,8 @@
 package com.dewijones92.totum.innertube.playlists
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.innertube.browse.Continuations
+import com.dewijones92.totum.innertube.browse.ListPage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,14 +23,13 @@ internal object PlaylistsResponseParser {
     private const val PLAYLIST_CONTENT_TYPE = "TILE_CONTENT_TYPE_PLAYLIST"
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(body: String): PlaylistsResult {
-        val root = runCatching { json.parseToJsonElement(body) }.getOrNull()
-            ?: return PlaylistsResult.Failure("Unparseable playlists response")
+    fun parsePage(body: String): ListPage<Playlist>? {
+        val root = runCatching { json.parseToJsonElement(body) }.getOrNull() ?: return null
         val playlists = LinkedHashMap<String, Playlist>()
         collectPlaylistTiles(root) { tile ->
             tile.toPlaylist()?.let { playlists.putIfAbsent(it.browseId, it) }
         }
-        return PlaylistsResult.Success(playlists.values.toList())
+        return ListPage(playlists.values.toList(), Continuations.nextOnly(root))
     }
 
     private fun collectPlaylistTiles(node: JsonElement, onTile: (JsonObject) -> Unit) {

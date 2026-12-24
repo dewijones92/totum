@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { daysBetween, londonDay } from './day.ts';
 import { IsoDate, IsoInstant, SourceKind, SyncRun } from './domain.ts';
 
 export const Healthz = z.object({
@@ -11,15 +12,20 @@ export type Healthz = z.infer<typeof Healthz>;
 export const HealthState = z.enum(['ok', 'warn', 'fail']);
 export type HealthState = z.infer<typeof HealthState>;
 
+export const AWAITING_APPROVAL = 'awaiting-approval';
+
 export const HealthReason = z.discriminatedUnion('code', [
   z.object({ code: z.literal('healthy') }),
   z.object({ code: z.literal('running') }),
   z.object({ code: z.literal('never-synced') }),
   z.object({ code: z.literal('last-run-failed'), error: z.string() }),
+  z.object({ code: z.literal(AWAITING_APPROVAL) }),
   z.object({ code: z.literal('partial-sync'), warning: z.string() }),
   z.object({ code: z.literal('stale'), hours: z.number() }),
   z.object({ code: z.literal('consent-expired'), at: IsoInstant }),
   z.object({ code: z.literal('consent-expiring'), days: z.number() }),
+  z.object({ code: z.literal('account-missing'), name: z.string(), since: IsoInstant }),
+  z.object({ code: z.literal('counted-twice'), name: z.string(), alsoUnder: z.string() }),
   z.object({ code: z.literal('manual-stale'), days: z.number() }),
   z.object({ code: z.literal('manual-missing') }),
   z.object({ code: z.literal('scheduler-silent'), minutes: z.number() }),
@@ -78,6 +84,9 @@ export interface ConnectionFacts {
   consentExpiresAt: string | null;
   createdAt: string;
   everyHours: number;
+  approvalAskedAt?: string | null;
+  missing?: readonly { name: string; since: string }[];
+  countedTwice?: readonly { name: string; alsoUnder: string }[];
 }
 
 export function judgeConnection(
@@ -99,7 +108,13 @@ export function judgeConnection(
   }
   const okAge = f.lastOkAt ? t - Date.parse(f.lastOkAt) : null;
   const tooOld = 2 * f.everyHours * HOUR;
-  if (f.lastRun?.outcome === 'failed') {
+  const waiting =
+    f.lastRun?.outcome === 'failed' &&
+    f.lastRun.warning === AWAITING_APPROVAL &&
+    t - Date.parse(f.approvalAskedAt ?? f.createdAt) < DAY;
+  if (waiting) {
+    reasons.push({ state: 'warn', reason: { code: AWAITING_APPROVAL } });
+  } else if (f.lastRun?.outcome === 'failed') {
     const recentOk = okAge !== null && okAge <= tooOld;
     reasons.push({
       state: recentOk ? 'warn' : 'fail',
@@ -116,6 +131,12 @@ export function judgeConnection(
   }
   if (f.lastRun?.outcome === 'ok' && f.lastRun.warning) {
     reasons.push({ state: 'warn', reason: { code: 'partial-sync', warning: f.lastRun.warning } });
+  }
+  for (const { name, since } of f.missing ?? []) {
+    reasons.push({ state: 'warn', reason: { code: 'account-missing', name, since } });
+  }
+  for (const { name, alsoUnder } of f.countedTwice ?? []) {
+    reasons.push({ state: 'warn', reason: { code: 'counted-twice', name, alsoUnder } });
   }
   if (f.lastRun?.outcome === 'running') {
     reasons.push({ state: 'ok', reason: { code: 'running' } });
@@ -134,7 +155,7 @@ export function judgeManual(
   staleDays: number,
 ): { state: HealthState; reasons: HealthReason[] } {
   if (!asOf) return { state: 'warn', reasons: [{ code: 'manual-missing' }] };
-  const days = Math.floor((now.getTime() - Date.parse(`${asOf}T00:00:00Z`)) / DAY);
+  const days = daysBetween(asOf, londonDay(now));
   if (days > staleDays) return { state: 'warn', reasons: [{ code: 'manual-stale', days }] };
   return { state: 'ok', reasons: [{ code: 'healthy' }] };
 }

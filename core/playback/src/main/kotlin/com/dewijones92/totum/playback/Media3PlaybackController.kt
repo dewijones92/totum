@@ -165,6 +165,16 @@ public class Media3PlaybackController(
     }
 
     @OptIn(markerClass = [UnstableApi::class])
+    override fun abandonNearbyConnect(why: String) {
+        withController {
+            it.sendCustomCommand(
+                SessionCommand(NearbyCastSession.ACTION_NEARBY_ABANDON, Bundle.EMPTY),
+                bundleOf(NearbyCastSession.EXTRA_NEARBY_WHY to why),
+            )
+        }
+    }
+
+    @OptIn(markerClass = [UnstableApi::class])
     override fun setNearbyVolume(percent: Int) {
         val clamped = percent.coerceIn(0, MAX_NEARBY_VOLUME)
         nearbyVolumePercent = clamped
@@ -282,6 +292,7 @@ public class Media3PlaybackController(
     private var castStagePercent: Int? = null
     private var castFetchHeights: Map<String, Int> = emptyMap()
     private val castLoad = CastLoadHold<Media3MediaItem>(SystemClock::elapsedRealtime)
+    private val named = NamedByTotum(casting = { castDeviceName != null }, sentLast = { castLoad.unnamed() })
     private val holdTimer = android.os.Handler(android.os.Looper.getMainLooper())
 
     @Volatile
@@ -1466,33 +1477,13 @@ public class Media3PlaybackController(
     private var unsavedLogged = false
     private var savedUnderStandIn: String? = null
     private var itemStartedAtMs: Long? = null
-    private var crowdedLogged = false
-    private var lastAnnounced: Triple<String, Long, String>? = null
+    private val endsCounted = EndsCounted(SystemClock::elapsedRealtime)
 
     private fun sinceItemStartedMs(): Long? = itemStartedAtMs?.let { SystemClock.elapsedRealtime() - it }
 
-    private fun standInFor(player: Player): String? {
-        if (player.mediaItemCount > 1) {
-            if (!crowdedLogged) {
-                Diag.log(
-                    "cast",
-                    "the receiver names nothing and holds ${player.mediaItemCount} items, so Totum cannot say " +
-                        "which one plays; nothing is saved or counted as ended for it until one is named",
-                )
-                crowdedLogged = true
-            }
-            return null
-        }
-        crowdedLogged = false
-        return castLoad.unnamed()?.mediaId
-    }
+    private fun standInFor(player: Player): String? = named.standInFor(player)
 
-    private fun namedId(controller: Player): String? {
-        val item = controller.currentMediaItem ?: return null
-        item.mediaId.ifBlank { null }?.let { return it }
-        val remote = controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
-        return if (remote && castDeviceName != null) standInFor(controller) else null
-    }
+    private fun namedId(controller: Player): String? = named.idOf(controller)
 
     private fun playerFacts(controller: MediaController): String =
         "state=${controller.playbackState} playWhenReady=${controller.playWhenReady} " +
@@ -1522,16 +1513,10 @@ public class Media3PlaybackController(
 
     private fun announceEnd(how: String, ended: PlaybackEvent.Ended) {
         val id = ended.itemId.value
-        val now = SystemClock.elapsedRealtime()
-        val before = lastAnnounced
-        if (before != null && before.first == id && now - before.second < DUPLICATE_END_MS) {
-            Diag.log(
-                "playback",
-                "end of $id ($how) not counted again: already counted ${now - before.second}ms ago (${before.third})",
-            )
+        endsCounted.alreadyCounted(id, how)?.let { why ->
+            Diag.log("playback", "end of $id ($how) not counted again: $why")
             return
         }
-        lastAnnounced = Triple(id, now, how)
         Diag.log(
             "playback",
             "end of $id counted ($how) at ${ended.atMs}ms of ${ended.durationMs ?: "unknown"}ms: " +
@@ -1711,9 +1696,7 @@ public class Media3PlaybackController(
         if (_nearbyDeviceName.value != null) {
             return nearbyVolumePercent?.let { CastVolume.of(it, MAX_NEARBY_VOLUME, muted = false) }
         }
-        if (deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) return null
-        if (!isCommandAvailable(Player.COMMAND_GET_DEVICE_VOLUME)) return null
-        return CastVolume.of(deviceVolume, deviceInfo.maxVolume, isDeviceMuted)
+        return receiverVolume()
     }
 
     private var blankTitleLoggedFor: String? = null
@@ -1838,7 +1821,6 @@ public class Media3PlaybackController(
 
         /** Room for a burst of ends without ever suspending the player's callback thread. */
         const val EVENT_BUFFER = 8
-        const val DUPLICATE_END_MS = 3_000L
         const val OFF_MAIN_LOG_EVERY = 50
         const val MAX_NEARBY_VOLUME = 100
     }

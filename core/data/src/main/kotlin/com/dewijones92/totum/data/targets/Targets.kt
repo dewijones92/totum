@@ -217,6 +217,8 @@ public data class TargetQueueRequest(
     val groupTitle: String? = null,
     val from: Requester? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sleep: TargetSleepAsk? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val startAtMs: Long? = null,
     val startItemId: String? = null,
     val repeat: RepeatMode? = null,

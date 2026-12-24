@@ -3,6 +3,7 @@ package com.dewijones92.totum.cli.serve.cast
 import com.dewijones92.totum.domain.VideoCodecFamily
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
+import com.dewijones92.totum.playback.cast.ScreenCaller
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,8 +27,10 @@ class BrowserControlTest {
         browser("/screen/hello?name=Silk&id=fire1&codecs=AVC:1080")
     }
 
+    private val thePage get() = mapOf(ScreenCaller.HEADER.lowercase() to "1")
+
     private fun browser(path: String): String {
-        val reply = screens.link.replyTo(HttpRequest("GET", path, emptyMap(), "192.168.0.40")) as HttpReply.Bytes
+        val reply = screens.link.replyTo(HttpRequest("GET", path, thePage, "192.168.0.40")) as HttpReply.Bytes
         return String(reply.body)
     }
 

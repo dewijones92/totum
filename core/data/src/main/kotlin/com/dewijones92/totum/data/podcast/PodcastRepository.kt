@@ -1,11 +1,13 @@
 package com.dewijones92.totum.data.podcast
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 /** The app's single source of truth for podcasts. */
 public interface PodcastRepository {
@@ -15,6 +17,12 @@ public interface PodcastRepository {
 
     /** Episodes across all subscribed feeds, newest first. */
     public fun observeEpisodes(): Flow<List<MediaItem>>
+
+    /** The id and date of every episode published after [since]; one with no date is never among them. */
+    public fun observeEpisodesSince(since: Instant): Flow<List<PublishedItem>>
+
+    /** One feed's stored episodes, in [observeEpisodes]' order. Empty for a feed that is not subscribed. */
+    public suspend fun episodesOf(id: SourceId): List<MediaItem>
 
     /** Fetches, parses, and stores [feedUrl]. Idempotent per URL. */
     public suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult

@@ -7,6 +7,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
+import com.dewijones92.totum.support.LinksAnsweredHere
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,10 +23,10 @@ import org.junit.Test
  * replayed an old share over whatever was playing, with a unit-tested rule underneath that was
  * given the wrong input. Asserted from the activity's own `share` lines.
  *
- * The links carry an id of a video's shape, so a share that plays starts a resolve and reaches the
- * device's real queue through `playNow`, seconds later. On CI that resolve is live and can back off
- * for minutes, so `@After` gives each one a few seconds, then cancels what is left through
- * `SharesInFlight` and checks every one said its done line.
+ * The links carry an id of a video's shape, so a share that plays is looked up and reaches the
+ * device's real queue through `playNow`. [LinksAnsweredHere] answers the lookup from this device.
+ * It used to go to YouTube, which answers CI with 429: one extraction took 54 to 104 s, nothing can
+ * interrupt it, and ten runs in December 2026 failed waiting for it.
  */
 class ReplayedShareIsIgnoredTest {
     @get:Rule(order = LeavesTheAppAsItFound.OUTERMOST)
@@ -33,17 +34,26 @@ class ReplayedShareIsIgnoredTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    private lateinit var answers: LinksAnsweredHere
+
     @Before
-    fun clearTrail() = Breadcrumbs.clear()
+    fun answerTheLinksHere() {
+        answers = LinksAnsweredHere(LINKS)
+        Breadcrumbs.clear()
+    }
 
     @After
     fun finishEverything() {
-        instrumentation.runOnMainSync {
-            Stage.entries.forEach { stage ->
-                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
+        try {
+            finishEveryPlayedShare()
+        } finally {
+            answers.close()
+            instrumentation.runOnMainSync {
+                Stage.entries.forEach { stage ->
+                    ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).forEach(Activity::finish)
+                }
             }
         }
-        finishEveryPlayedShare()
     }
 
     private fun finishEveryPlayedShare() {
@@ -51,7 +61,7 @@ class ReplayedShareIsIgnoredTest {
         while (unfinishedShares() && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
         val cancelled = runBlocking {
             SharesInFlight.cancelAndJoinAll(
-                "the test ended and a live resolve can back off for minutes on CI",
+                "the test ended with a share still at work",
                 joinWithinMs = SHARE_JOIN_MS,
             )
         }
@@ -63,6 +73,19 @@ class ReplayedShareIsIgnoredTest {
                     "'${MainActivity.SHARE_DONE}' after ${SHARE_SETTLE_MS}ms and $cancelled cancelled, with " +
                     "${SharesInFlight.count} still in flight, so their queue work may still change the queue " +
                     "after the test. Share trail: $trail. Queue trail: ${queueTrail.takeLast(QUEUE_LINES_SHOWN)}",
+            )
+        }
+        assertNoShareAskedYouTube()
+    }
+
+    /** Without this, moving the app's store of lookups would quietly put the live extraction back. */
+    private fun assertNoShareAskedYouTube() {
+        val lookedUp = Breadcrumbs.snapshot().filter { it.tag == "resolve" }.map { it.message }
+        shareTrail().filter(::played).forEach { share ->
+            val id = LINKS.first { it in share }.takeLast(LOGGED_ID_CHARS)
+            assertTrue(
+                "the share of $id was not answered from this device, so it asked YouTube. Lookups: $lookedUp",
+                lookedUp.any { id in it && "(describe), skipped extraction" in it },
             )
         }
     }
@@ -133,6 +156,8 @@ class ReplayedShareIsIgnoredTest {
     private companion object {
         const val FIRST = "https://www.youtube.com/watch?v=noVideo0001"
         const val SECOND = "https://www.youtube.com/watch?v=noVideo0002"
+        val LINKS = listOf(FIRST, SECOND)
+        const val LOGGED_ID_CHARS = 11
         const val TIMEOUT_MS = 10_000L
         const val SHARE_SETTLE_MS = 10_000L
         const val SHARE_JOIN_MS = 60_000L

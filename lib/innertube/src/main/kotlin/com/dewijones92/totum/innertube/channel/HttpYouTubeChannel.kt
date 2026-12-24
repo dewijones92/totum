@@ -27,13 +27,13 @@ public class HttpYouTubeChannel(
 ) : YouTubeChannel {
 
     override suspend fun videos(channelId: String, after: PageToken?): ChannelVideos =
-        when (val r = tab(channelId, VIDEOS_PARAMS, after, LockupParser::videos)) {
+        when (val r = tab(channelId, ChannelTabParams.VIDEOS, after, LockupParser::videos)) {
             is TabResult.Ok -> ChannelVideos.Success(r.page)
             is TabResult.Err -> ChannelVideos.Failure(r.detail)
         }
 
     override suspend fun shorts(channelId: String, after: PageToken?): ChannelVideos =
-        when (val r = tab(channelId, SHORTS_PARAMS, after, LockupParser::shorts)) {
+        when (val r = tab(channelId, ChannelTabParams.SHORTS, after, LockupParser::shorts)) {
             is TabResult.Ok -> ChannelVideos.Success(r.page)
             is TabResult.Err -> ChannelVideos.Failure(r.detail)
         }
@@ -47,20 +47,21 @@ public class HttpYouTubeChannel(
             return ChannelVideos.Success(Page.empty())
         }
         val first = after == null
-        return when (val r = tab(channelId, STREAMS_PARAMS, after, { body -> streamsPage(channelId, body, first) })) {
+        val parse = { body: String -> streamsPage(channelId, body, first) }
+        return when (val r = tab(channelId, ChannelTabParams.STREAMS, after, parse)) {
             is TabResult.Ok -> ChannelVideos.Success(r.page)
             is TabResult.Err -> ChannelVideos.Failure(r.detail)
         }
     }
 
     override suspend fun search(channelId: String, query: String, after: PageToken?): ChannelVideos =
-        when (val r = tab(channelId, SEARCH_PARAMS, after, ::searchResults, query = query)) {
+        when (val r = tab(channelId, ChannelTabParams.SEARCH, after, ::searchResults, query = query)) {
             is TabResult.Ok -> ChannelVideos.Success(r.page)
             is TabResult.Err -> ChannelVideos.Failure(r.detail)
         }
 
     override suspend fun playlists(channelId: String, after: PageToken?): ChannelPlaylists =
-        when (val r = tab(channelId, PLAYLISTS_PARAMS, after, LockupParser::playlists)) {
+        when (val r = tab(channelId, ChannelTabParams.PLAYLISTS, after, LockupParser::playlists)) {
             is TabResult.Ok -> ChannelPlaylists.Success(r.page)
             is TabResult.Err -> ChannelPlaylists.Failure(r.detail)
         }
@@ -106,7 +107,10 @@ public class HttpYouTubeChannel(
                 durationSeconds = found.durationSeconds,
                 thumbnailUrl = found.thumbnailUrl,
                 watchUrl = found.watchUrl,
-                kind = FeedVideo.Kind.VIDEO,
+                kind = found.kind,
+                viewsText = found.viewsText,
+                membersOnly = found.membersOnly,
+                channelId = found.channelId,
             )
         }
         if (videos.isEmpty()) return Page.last(videos)
@@ -162,19 +166,7 @@ public class HttpYouTubeChannel(
     }
 
     private companion object {
-        // Stable per-tab browse tokens (identical for every channel), verified live 2026-07-24.
-        const val VIDEOS_PARAMS = "EgZ2aWRlb3PyBgQKAjoA"
-        const val SHORTS_PARAMS = "EgZzaG9ydHPyBgUKA5oBAA=="
-        const val STREAMS_PARAMS = "EgdzdHJlYW1z8gYECgJ6AA=="
         const val TAG = "channel"
         const val LOG_EVERY = 50
-        const val PLAYLISTS_PARAMS = "EglwbGF5bGlzdHPyBgQKAkIA"
-
-        /**
-         * The channel's Search tab. Unlike the others it takes a `query` alongside,
-         * which is why searching within a channel is a browse rather than a search.
-         * Verified live 2026-07-27: 27 videoRenderers for "black hole" on one channel.
-         */
-        const val SEARCH_PARAMS = "EgZzZWFyY2jyBgQKAloA"
     }
 }

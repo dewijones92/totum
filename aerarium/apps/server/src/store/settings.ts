@@ -29,7 +29,8 @@ export class SettingsStore {
     this.db
       .prepare(
         `INSERT INTO settings (key, value_json) VALUES (?, ?)
-         ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json`,
+         ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json
+         WHERE settings.value_json <> excluded.value_json`,
       )
       .run(key, JSON.stringify(value));
   }

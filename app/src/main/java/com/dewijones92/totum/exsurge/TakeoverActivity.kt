@@ -57,6 +57,7 @@ import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.theme.LocalLaurel
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.growingPill
 import com.dewijones92.totum.ui.settings.SnappingSlider
 import java.lang.ref.WeakReference
 import java.time.Duration
@@ -289,7 +290,8 @@ private fun TakeoverButtons(
     Button(
         onClick = onGo,
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(96.dp).testTag("exsurge-go"),
+        shape = growingPill(GO_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = GO_HEIGHT).testTag("exsurge-go"),
     ) {
         Text(
             stringResource(R.string.exsurge_action_go_to, destination),
@@ -300,13 +302,23 @@ private fun TakeoverButtons(
         )
     }
     Spacer(Modifier.height(12.dp))
-    OutlinedButton(onClick = onJustWalk, modifier = Modifier.fillMaxWidth().height(64.dp).testTag("exsurge-walk")) {
-        Text(stringResource(R.string.exsurge_action_just_walk), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    OutlinedButton(
+        onClick = onJustWalk,
+        shape = growingPill(OTHER_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OTHER_HEIGHT).testTag("exsurge-walk"),
+    ) {
+        Text(
+            stringResource(R.string.exsurge_action_just_walk),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
     }
     Spacer(Modifier.height(12.dp))
     OutlinedButton(
         onClick = onContinueTotum,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("exsurge-continue")
+        shape = growingPill(OTHER_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = OTHER_HEIGHT).testTag("exsurge-continue")
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -389,6 +401,8 @@ private const val SNOOZE_COARSE_STEP = 5
 private val SNOOZE_COARSE_RANGE = 5..60
 private val FACE_SIZE = 220.dp
 private const val FACE_SHARE_OF_HEIGHT = 0.3f
+private val GO_HEIGHT = 96.dp
+private val OTHER_HEIGHT = 64.dp
 
 @Composable
 private fun TakeoverHeading(faceSize: Dp, stats: ExsurgeStats) {

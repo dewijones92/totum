@@ -14,6 +14,8 @@ import com.dewijones92.totum.data.podcast.subscribedSources
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.video.AccountSubscriptions
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 
 /** Tally of an import run, surfaced to the user as a summary. */
@@ -45,14 +47,18 @@ class SubscriptionImporter(
     private val channelResolver: ChannelRepository,
 ) {
 
-    suspend fun import(content: String): ImportOutcome {
+    suspend fun import(
+        content: String,
+        onEach: (done: Int, total: Int, soFar: ImportSummary) -> Unit = { _, _, _ -> },
+    ): ImportOutcome {
         val sources = when (val parsed = parser.parse(content)) {
             is ImportParseResult.Success -> parsed.sources
             is ImportParseResult.Failure -> return ImportOutcome.ParseError(parsed.detail)
         }
         var summary = ImportSummary()
         val signedIn = channels.signedIn.value
-        for (source in sources) {
+        sources.forEachIndexed { index, source ->
+            currentCoroutineContext().ensureActive()
             summary = when (source) {
                 is ImportedSource.Podcast -> summary.applyPodcast(source)
                 is ImportedSource.YouTubeChannel ->
@@ -64,6 +70,7 @@ class SubscriptionImporter(
                         )
                     }
             }
+            onEach(index + 1, sources.size, summary)
         }
         return ImportOutcome.Done(summary)
     }

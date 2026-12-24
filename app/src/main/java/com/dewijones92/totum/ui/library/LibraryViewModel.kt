@@ -78,6 +78,7 @@ class LibraryViewModel(
     private val deleting: (Int) -> String = { "$it" },
     private val homePlay: (PlayableItem) -> HomePlay? = { null },
     private val placementChooser: PlacementChooser? = null,
+    private val pictureBytes: Flow<Long> = flowOf(0L),
 ) : TrackedViewModel("library") {
 
     /** A download with the space it actually occupies on disk. */
@@ -173,10 +174,12 @@ class LibraryViewModel(
 
     /**
      * What the downloads are costing. Derived from the same list rather than counted
-     * separately, so the header can never disagree with the rows under it.
+     * separately, so the header can never disagree with the rows under it. The pictures saved
+     * with the downloads are added on top.
      */
-    val storage: StateFlow<StorageUsage> = downloaded
-        .map { entries -> StorageUsage(entries.size, entries.sumOf { it.sizeBytes }, freeSpace()) }
+    val storage: StateFlow<StorageUsage> = combine(downloaded, pictureBytes) { entries, pictures ->
+        StorageUsage(entries.size, entries.sumOf { it.sizeBytes } + pictures, freeSpace())
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), StorageUsage.Empty)
 
     val cleanup: StateFlow<List<CleanupSuggestion>> = combine(
@@ -323,6 +326,7 @@ class LibraryViewModel(
                         )
                     },
                     placementChooser = container.placementChooser,
+                    pictureBytes = container.pictures?.saved?.usage?.map { it.bytes } ?: flowOf(0L),
                 )
             }
         }

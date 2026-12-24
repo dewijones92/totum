@@ -82,6 +82,15 @@ public class TorrentSidecarSubtitles(
     private val timedOutBefore = ConcurrentHashMap.newKeySet<String>()
 
     public fun remember(torrent: PreparedTorrent) {
+        if (torrent.files.isEmpty()) {
+            timedOutBefore.remove(torrent.hash)
+            Diag.log(
+                TAG,
+                "dewidebug ${torrent.hash}: the home server gave an empty file list, so it is not kept; " +
+                    "the next lookup asks again and waits up to ${waitMs}ms",
+            )
+            return
+        }
         prepared[torrent.hash] = torrent
     }
 

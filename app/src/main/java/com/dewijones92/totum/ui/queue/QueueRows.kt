@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
-import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.domain.unavailableOfflineNow
 import com.dewijones92.totum.ui.common.EqualiserSize
@@ -62,6 +61,7 @@ internal fun LazyListScope.itemsWithGroupHeaders(
                     layout.queue,
                     QueueRowDrag(this, dragging, row.key, session),
                     actions,
+                    layout.places[row.key],
                 )
             }
         }
@@ -85,6 +85,7 @@ private fun LazyItemScope.GroupHeadingRow(
                 isFirstRun = row.isFirstRun,
                 title = group.title,
                 count = row.groupSize,
+                hidden = layout.hidden[group.id] ?: 0,
                 collapsed = actions.groups.isCollapsed(group.id),
                 containsNowPlaying = layout.queue.current?.group?.id == group.id,
                 playing = actions.surface.isPlaying.value,
@@ -97,6 +98,7 @@ private fun LazyItemScope.GroupHeadingRow(
             ),
             actions = actions.forGroup(group.id),
             drag = drag,
+            closesThePanel = layout.places[row.key]?.last != false,
         )
     }
     if (row.isFirstRun) {
@@ -120,26 +122,23 @@ internal fun QueueRow(
     queue: QueueSnapshot,
     drag: QueueRowDrag?,
     actions: QueueActions,
+    place: GroupPlace? = null,
 ) {
     val selection = LocalRowSelection.current
     CompositionLocalProvider(LocalRowSelection provides if (actions.orderPicks.active) null else selection) {
-        Column {
+        Column(Modifier.groupPanel(place.takeUnless { drag?.isDragging == true })) {
             if (index == queue.currentIndex) {
-                NowPlayingLabel(actions.surface.progress, actions.surface.isPlaying.value)
-                collapsedGroupOf(entry, actions.groups::isCollapsed)?.let { PlayingInCollapsed(it) }
+                NowPlayingLabel(
+                    actions.surface.progress,
+                    actions.surface.isPlaying.value,
+                    place,
+                    folded = place != null && collapsedGroupOf(entry, actions.groups::isCollapsed) != null,
+                )
             }
-            QueueMediaRow(entry, index, queue, drag, actions)
+            QueueMediaRow(entry, index, queue, drag, actions, place)
         }
     }
 }
-
-@Composable
-private fun PlayingInCollapsed(group: QueueGroup) = Text(
-    text = stringResource(R.string.queue_now_playing_in_collapsed, group.title),
-    style = MaterialTheme.typography.labelMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp),
-)
 
 @Composable
 private fun QueueMediaRow(
@@ -148,6 +147,7 @@ private fun QueueMediaRow(
     queue: QueueSnapshot,
     drag: QueueRowDrag?,
     actions: QueueActions,
+    place: GroupPlace?,
 ) {
     val media = entry.item.item
     val id = media.id.value
@@ -167,10 +167,13 @@ private fun QueueMediaRow(
             entry.item.unavailableOfflineNow(downloadState, surface.phone?.offline == true) ->
                 listOf(stringResource(R.string.queue_unavailable_offline))
             else -> rowFacts(media, entry.item.pillar) + surface.rowNotes(media.id)
-        },
+        }.namingTheGroup(entry, place),
         // The reorder translation goes on the OUTER element, or a dragged row slides inside a box
         // that stays put — which is what "I can't drag any more" looked like on the phone (cbf9916).
-        modifier = Modifier.lifted(drag?.isDragging == true),
+        modifier = Modifier
+            .lifted(drag?.isDragging == true)
+            .cardOnPanel(place)
+            .saysItsGroup(entry.group?.title.takeIf { place != null }),
         downloadState = downloadState,
         pillar = entry.item.pillar,
         onPlay = { if (numbering) picks.toggle(id) else surface.onPlay(index, media.id) },
@@ -231,8 +234,14 @@ private fun RowGrip(drag: QueueRowDrag, id: String) =
  * rather than a list that happens to have one row highlighted.
  */
 @Composable
-internal fun NowPlayingLabel(progressState: State<Float?>, isPlaying: Boolean) {
+internal fun NowPlayingLabel(
+    progressState: State<Float?>,
+    isPlaying: Boolean,
+    place: GroupPlace? = null,
+    folded: Boolean = false,
+) {
     val progress = progressState.value
+    val ink = if (place?.holdsPlaying == true) groupInk(holdsPlaying = true) else MaterialTheme.colorScheme.primary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
@@ -242,13 +251,13 @@ internal fun NowPlayingLabel(progressState: State<Float?>, isPlaying: Boolean) {
         // distinguishes playing from paused without needing a second symbol.
         PlayingEqualiser(
             playing = isPlaying,
-            color = MaterialTheme.colorScheme.primary,
+            color = ink,
             modifier = Modifier.size(EqualiserSize),
         )
         Text(
-            text = stringResource(R.string.queue_now_playing),
+            text = stringResource(if (folded) R.string.queue_now_playing_from_group else R.string.queue_now_playing),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = ink,
             modifier = Modifier.padding(start = 8.dp),
         )
         progress?.let {
@@ -258,6 +267,7 @@ internal fun NowPlayingLabel(progressState: State<Float?>, isPlaying: Boolean) {
                     .padding(start = 12.dp)
                     .weight(1f)
                     .height(PROGRESS_HEIGHT),
+                color = ink,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 gapSize = 0.dp,
                 drawStopIndicator = {},

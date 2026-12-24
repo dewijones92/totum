@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,6 +85,19 @@ class AskInputStaysVisibleTest {
 
         composeTestRule.onAllNodesWithTag(RECENT_SEARCH_TAG, useUnmergedTree = true)[0].assertIsDisplayed()
         composeTestRule.onNodeWithTag(ASK_INPUT_TAG).assertIsDisplayed().assertHeightIsAtLeast(MIN_INPUT_DP.dp)
+    }
+
+    @Test
+    fun `three earlier chats are shown until all of them are asked for`() {
+        showOnASmallWindow(chats = 5, recents = 0)
+        composeTestRule.onNode(hasText("question number 3 about", substring = true)).assertExists()
+        composeTestRule.onNode(hasText("question number 4 about", substring = true)).assertDoesNotExist()
+
+        val showAll = context.resources.getQuantityString(R.plurals.ask_show_all_chats, 5, 5)
+        composeTestRule.onNode(hasText(showAll)).performScrollTo().performClick()
+
+        composeTestRule.onNode(hasText("question number 5 about", substring = true)).assertExists()
+        composeTestRule.onNode(hasText(showAll)).assertDoesNotExist()
     }
 
     private companion object {

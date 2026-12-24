@@ -163,6 +163,7 @@ private fun ReorderableQueue(listState: LazyListState, actions: QueueActions) {
         val layout = remember(shown, collapsedIds, dragging, blockCount, timesLeft) {
             QueueLayout(shown, queueRows(entries, collapsedIds, dragging, shown.currentIndex), blockCount, timesLeft)
         }
+        LogGroupPanels(layout, dragging)
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(QUEUE_LIST_TAG)) {
             item(key = QUEUE_TOP_KEY) { surface.top?.invoke() ?: Spacer(Modifier.height(0.dp)) }
             itemsWithGroupHeaders(layout, reorder, actions)

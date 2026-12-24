@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.reminders.kit.TimeDial
+import com.dewijones92.totum.ui.common.growingPill
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -94,7 +95,8 @@ fun QuickAlarmScreen(
             )
             Button(
                 onClick = { onSet(picked.orEmpty(), time) },
-                modifier = Modifier.fillMaxWidth().height(72.dp).testTag(QUICK_SET_TAG),
+                shape = growingPill(SET_HEIGHT),
+                modifier = Modifier.fillMaxWidth().heightIn(min = SET_HEIGHT).testTag(QUICK_SET_TAG),
             ) {
                 Text(stringResource(R.string.quick_alarm_set, DailyAlarmNotifications.hhmm(time)))
             }
@@ -197,3 +199,4 @@ private fun inWords(gap: Duration): String {
 
 private const val START_AHEAD_MINUTES = 15L
 private const val MINUTES_AN_HOUR = 60L
+private val SET_HEIGHT = 72.dp

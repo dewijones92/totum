@@ -32,6 +32,9 @@ import com.dewijones92.totum.data.group.GroupFeed
 import com.dewijones92.totum.data.group.SourceGroupStore
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.home.HomeSignIn
+import com.dewijones92.totum.data.home.HomeSignInClient
+import com.dewijones92.totum.data.home.InMemoryHomeSignInStore
 import com.dewijones92.totum.data.importexport.OpmlExporter
 import com.dewijones92.totum.data.importexport.SubscriptionImportParser
 import com.dewijones92.totum.data.net.FetchResult
@@ -78,6 +81,7 @@ import com.dewijones92.totum.exsurge.InMemoryExsurgeStore
 import com.dewijones92.totum.exsurge.NoExsurgePorts
 import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.InMemoryGroupNewsStore
+import com.dewijones92.totum.homeserver.HomeServerSignIn
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.innertube.actions.YouTubeActions
 import com.dewijones92.totum.innertube.actions.fake.FakeYouTubeActions
@@ -176,6 +180,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import okhttp3.OkHttpClient
 
 /** In-memory [AppContainer] for previews and UI tests. */
 class FakeAppContainer(
@@ -357,6 +362,17 @@ class FakeAppContainer(
     }
 
     override val operations: Operations = Operations()
+
+    override val homeServerSignIn: HomeServerSignIn by lazy {
+        HomeServerSignIn(
+            HomeSignIn(InMemoryHomeSignInStore()),
+            HomeSignInClient(OkHttpClient()),
+            appPreferences,
+            operations,
+            applicationScope,
+            "Signing in",
+        )
+    }
 
     override val trail: TrailNavigation by lazy {
         TrailNavigation(PlayTrail(), playbackQueue, CoroutineScope(SupervisorJob()))

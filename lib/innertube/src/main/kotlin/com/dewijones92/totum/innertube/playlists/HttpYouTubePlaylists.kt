@@ -4,8 +4,10 @@ import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.browse.BrowseTarget
+import com.dewijones92.totum.innertube.browse.EveryPage
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
 import com.dewijones92.totum.innertube.browse.InnerTubeResponse
+import com.dewijones92.totum.innertube.browse.WholeList
 import com.dewijones92.totum.innertube.browse.parsed
 import com.dewijones92.totum.innertube.feeds.FeedResult
 import com.dewijones92.totum.innertube.feeds.VideoTileParser
@@ -21,16 +23,18 @@ public class HttpYouTubePlaylists(
     private val innerTube: InnerTubeClient,
 ) : YouTubePlaylists {
 
+    private val everyPage = EveryPage(account, innerTube, tag = "playlists", maxPages = MAX_PAGES)
+
     override suspend fun myPlaylists(): PlaylistsResult {
-        val token = when (val result = account.accessToken()) {
-            is AccessTokenResult.Available -> result.token
-            AccessTokenResult.SignedOut -> return PlaylistsResult.SignedOut
-            is AccessTokenResult.Failure -> return PlaylistsResult.Failure(result.detail)
-        }
-        return when (val browsed = innerTube.browse(BrowseTarget.Id(PLAYLISTS_BROWSE_ID), token)) {
-            is InnerTubeResponse.Success -> browsed.parsed { PlaylistsResponseParser.parse(it) }
-            InnerTubeResponse.Unauthorized -> PlaylistsResult.SignedOut
-            is InnerTubeResponse.Failure -> PlaylistsResult.Failure(browsed.detail)
+        val read = everyPage.of(
+            PLAYLISTS_BROWSE_ID,
+            keyOf = Playlist::browseId,
+            parse = PlaylistsResponseParser::parsePage,
+        )
+        return when (read) {
+            is WholeList.Read -> PlaylistsResult.Success(read.items, read.complete)
+            WholeList.SignedOut -> PlaylistsResult.SignedOut
+            is WholeList.Failure -> PlaylistsResult.Failure(read.detail)
         }
     }
 
@@ -54,5 +58,6 @@ public class HttpYouTubePlaylists(
 
     private companion object {
         const val PLAYLISTS_BROWSE_ID = "FEplaylist_aggregation"
+        const val MAX_PAGES = 20
     }
 }

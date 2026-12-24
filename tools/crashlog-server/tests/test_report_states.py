@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -233,35 +234,40 @@ class ReportStatesTest(unittest.TestCase):
 
         self.assertEqual(newest, self.client.get("/state/latest").content)
 
-    def test_past_the_size_budget_the_oldest_unconsidered_dump_is_dropped_loudly(self):
-        old, middle, newest = add_report(), add_report(), add_report()
-        bodies = {report: dump(pad=400) for report in (old, middle, newest)}
-        budget = main.STATE_BUDGET_BYTES
-        main.STATE_BUDGET_BYTES = sum(len(b) for b in bodies.values()) - 1
-        try:
-            self.send(old, bodies[old])
-            self.send(middle, bodies[middle])
-            said = self.logged(lambda: self.send(newest, bodies[newest]))
-        finally:
-            main.STATE_BUDGET_BYTES = budget
+    def test_past_the_size_budget_a_new_dump_is_refused_and_the_held_ones_stay(self):
+        old, newest = add_report(), add_report()
+        first, second = dump(pad=400), dump(pad=400)
+        with mock.patch.object(main, "STATE_BUDGET_BYTES", len(first) + len(second) - 1):
+            self.send(old, first)
+            refused = []
+            said = self.logged(lambda: refused.append(self.send(newest, second)))
+            again = self.send(old, first)
 
-        self.assertEqual(404, self.client.get(f"/api/report/{old}/state").status_code)
-        self.assertEqual(200, self.client.get(f"/api/report/{middle}/state").status_code)
-        self.assertEqual(200, self.client.get(f"/api/report/{newest}/state").status_code)
-        self.assertIn("BUDGET EXCEEDED", said)
-        self.assertIn(f"{old}.json.gz", said)
-        self.assertIn("still unconsidered", said)
+        self.assertEqual(507, refused[0].status_code)
+        self.assertEqual("full", refused[0].json()["refused"])
+        self.assertIn("dewidebug state: FULL", said)
+        self.assertIn(newest, said)
+        self.assertEqual(200, self.client.get(f"/api/report/{old}/state").status_code)
+        self.assertEqual(404, self.client.get(f"/api/report/{newest}/state").status_code)
+        self.assertEqual((200, True), (again.status_code, again.json()["duplicate"]))
 
-    def test_the_budget_never_drops_the_dump_that_has_just_arrived(self):
+    def test_a_refused_dump_is_taken_once_a_report_has_been_considered(self):
+        old, newest = add_report(), add_report()
+        first, second = dump(pad=400), dump(pad=400)
+        with mock.patch.object(main, "STATE_BUDGET_BYTES", len(first) + len(second) - 1):
+            self.send(old, first)
+            self.assertEqual(507, self.send(newest, second).status_code)
+            add_finding(old, "judged", "noise")
+
+            self.assertEqual(202, self.send(newest, second).status_code)
+
+    def test_a_full_server_says_so_before_a_dump_is_sent_in_parts(self):
         report = add_report()
-        budget = main.STATE_BUDGET_BYTES
-        main.STATE_BUDGET_BYTES = 1
-        try:
-            self.send(report)
-        finally:
-            main.STATE_BUDGET_BYTES = budget
+        asking = {HEADER: report, "X-Totum-Part": "0/5000", "X-Totum-Part-Sha256": "0" * 64}
+        with mock.patch.object(main, "STATE_BUDGET_BYTES", 1):
+            reply = self.client.post("/ingest/state", content=b"", headers=asking)
 
-        self.assertEqual(200, self.client.get(f"/api/report/{report}/state").status_code)
+        self.assertEqual(507, reply.status_code)
 
     def test_a_dump_whose_report_has_been_pruned_is_swept_away(self):
         report = add_report()

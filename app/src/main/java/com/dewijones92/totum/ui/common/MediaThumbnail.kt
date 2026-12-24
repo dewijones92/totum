@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.pictures.rememberPictureAttempt
 
 /**
  * The one thumbnail/artwork image in the app — used identically for podcast
@@ -72,13 +74,20 @@ fun MediaThumbnail(
         )
         if (url != null) {
             var portrait by remember(url) { mutableStateOf(false) }
-            AsyncImage(
-                model = url.value,
-                contentDescription = contentDescription,
-                contentScale = thumbnailScale(portrait),
-                onSuccess = { loaded -> portrait = isPortrait(loaded.result.image.width, loaded.result.image.height) },
-                modifier = if (blurred) Modifier.fillMaxSize().blur(SPOILER_BLUR) else Modifier.fillMaxSize(),
-            )
+            val attempt = rememberPictureAttempt(url)
+            key(attempt.number) {
+                AsyncImage(
+                    model = url.value,
+                    contentDescription = contentDescription,
+                    contentScale = thumbnailScale(portrait),
+                    onSuccess = { loaded ->
+                        attempt.loaded()
+                        portrait = isPortrait(loaded.result.image.width, loaded.result.image.height)
+                    },
+                    onError = { attempt.failed(it.result.throwable) },
+                    modifier = if (blurred) Modifier.fillMaxSize().blur(SPOILER_BLUR) else Modifier.fillMaxSize(),
+                )
+            }
         }
         durationLabel?.let { DurationChip(it, lengthChip, Modifier.align(lengthChip.corner)) }
     }

@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-24
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -155,3 +155,29 @@ Android's XML toggles has said so since the RSS parser).
 refused. **Not run on the real Pixel 7:** the Harmony-like factory imitates the two behaviours in the crash report, not the
 whole of Android's parser.
 
+## Amendment 2026-12-24: only the last device chosen may take over
+
+Found by reading the code; no report shows it. Choosing a second nearby device, or disconnecting, cancelled the first
+connection's job, but the reachability check blocks its thread, so the cancelled job carried on: it took playback over from
+the newer choice, or wrote its failure over the newer device's status.
+
+`ConnectAttempts` now owns the attempt. A newer choice, a disconnect, another player taking over or the service closing
+gives the old attempt up at once, and its answer is judged on the main thread, in the same step that would act on it. An
+answer nobody wants changes nothing, its control is released off the main thread, and one `[nearby-cast]` line says so.
+Choosing a PC screen, or the phone, from the screen button gives a pending attempt up too.
+
+A tap in our own list gives a pending attempt up at once, whatever the tapped device is (`abandonNearbyConnect`). That covers
+the two that send the playback service nothing else at that moment: a Chromecast, and an AirPlay device that asks for a PIN
+first. A device that is already connected stays connected until the new one takes over.
+
+**Not covered,** so a nearby device still connecting can take over afterwards:
+
+- a Chromecast chosen from the system's Cast button. The Cast framework reports a session without saying when it was asked
+  for, so giving the nearby attempt up there could drop the newer of the two choices;
+- "This phone" or a home speaker or TV chosen under **Play on…**, which today only disconnects a device already connected.
+
+## Amendment 2026-12-24: a string is parsed as characters
+
+`SafeXml.parse` of a string no longer turns it into UTF-8 bytes for the parser to read by the document's own label. It drops
+leading whitespace and a byte order mark, checks the text and parses those same characters. The checks, features and
+resolver are unchanged, and so is the bytes overload. Why, and where the text is decoded: [ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md).

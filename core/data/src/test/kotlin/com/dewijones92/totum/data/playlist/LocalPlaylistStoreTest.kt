@@ -110,12 +110,12 @@ class LocalPlaylistStoreTest {
         store.addItem(middle, video("v2"))
 
         val removed = store.delete(middle)!!
-        assertEquals(listOf("First", "Last"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf("Last", "First"), store.observePlaylists().first().map { it.name })
 
         store.restore(removed)
 
-        assertEquals(listOf("First", "Middle", "Last"), store.observePlaylists().first().map { it.name })
-        assertEquals(listOf(first, middle, last), store.observePlaylists().first().map { it.id })
+        assertEquals(listOf("Last", "Middle", "First"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf(last, middle, first), store.observePlaylists().first().map { it.id })
         assertEquals(listOf("v1", "p1", "v2"), items(middle).map { it.item.id.value })
         assertEquals(3, store.observePlaylists().first()[1].itemCount)
     }
@@ -148,7 +148,7 @@ class LocalPlaylistStoreTest {
         store.restore(removedC)
         store.restore(removedB)
 
-        assertEquals(listOf("A", "B", "C", "D"), store.observePlaylists().first().map { it.name })
+        assertEquals(listOf("D", "C", "B", "A"), store.observePlaylists().first().map { it.name })
     }
 
     @Test
@@ -177,5 +177,19 @@ class LocalPlaylistStoreTest {
         assertEquals(listOf("v1", "p1"), members.getValue(road).map { it.id.value })
         assertTrue(members.getValue(road).all { it.fetchable })
         assertTrue(members[empty].orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `a learned fact fills the row in every playlist that holds it and moves nothing`() = runTest {
+        val road = store.create("Road")
+        val sleep = store.create("Sleep")
+        listOf("a", "b", "c").forEach { store.addItem(road, video(it)) }
+        store.addItem(sleep, video("b"))
+
+        store.learnFacts(video("b").item.copy(viewsText = "24K views"))
+
+        assertEquals(listOf("a", "b", "c"), items(road).map { it.item.id.value })
+        assertEquals(listOf(null, "24K views", null), items(road).map { it.item.viewsText })
+        assertEquals(listOf("24K views"), items(sleep).map { it.item.viewsText })
     }
 }

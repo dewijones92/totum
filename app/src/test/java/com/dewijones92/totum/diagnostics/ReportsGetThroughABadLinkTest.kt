@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockWebServer
@@ -91,7 +92,9 @@ class ReportsGetThroughABadLinkTest {
     )
 
     private fun report(name: String, kind: String = "diagnostics", kb: Int = 1): File {
+        // In words, because one long run would look like a key and be taken out on its way.
         val noise = Random(name.hashCode()).nextBytes(kb * 512).joinToString("") { "%02x".format(it) }
+            .chunked(16).joinToString("") { it.dropLast(1) + " " }
         return folder.newFile("$name.json").also {
             it.writeText("""{"kind":"$kind","note":"$noise"}""")
             onPhone += it
@@ -166,6 +169,7 @@ class ReportsGetThroughABadLinkTest {
         phone().drain(DrainTrigger.TAP) { told += it to pi.states.size }
 
         assertEquals(1, told.size)
+        assertEquals(ReportFate.Sent, told.single().first.fate())
         assertEquals("no state was there yet", 0, told.single().second)
         assertEquals(1, pi.states.size)
         assertFalse(report.exists())
@@ -244,6 +248,24 @@ class ReportsGetThroughABadLinkTest {
     }
 
     @Test
+    fun `a report its sender was told will retry is announced when it goes with a tap on another`() = runBlocking {
+        val phone = phone()
+        val first = CompletableDeferred<ReportFate>()
+        link.fate = { _, _ -> Fate.CUT }
+        phone.sendDiagnosticsNow(report("1000-a")) { first.complete(it.fate()) }
+        val toldFirst = withTimeout(REAL_WAIT_MS) { first.await() }
+        assertTrue("$toldFirst", toldFirst is ReportFate.WillRetry)
+
+        val second = CompletableDeferred<ReportFate>()
+        link.fate = { _, _ -> Fate.ARRIVES }
+        phone.sendDiagnosticsNow(report("2000-b")) { second.complete(it.fate()) }
+
+        assertEquals(ReportFate.Sent, withTimeout(REAL_WAIT_MS) { second.await() })
+        withTimeout(REAL_WAIT_MS) { while (onPhone.any(File::exists)) delay(POLL_MS) }
+        assertEquals("a notice for the first only", listOf(1), announced.toList())
+    }
+
+    @Test
     fun `an old Pi gets everything whole from a phone that knows about parts`() = runBlocking {
         pi.takesParts = false
         val report = report("1000-a", kb = 800)
@@ -283,5 +305,6 @@ class ReportsGetThroughABadLinkTest {
     private companion object {
         const val DUMP_BYTES = 1_200_000
         const val REAL_WAIT_MS = 10_000L
+        const val POLL_MS = 10L
     }
 }

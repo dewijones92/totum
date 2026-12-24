@@ -26,6 +26,21 @@ different colour."*
 - Removing what a device is playing starts its next item. Clear all stops the device.
 - With a Pi not yet updated, order changes and removals work and the rest says "⚠️ The home server needs updating for this".
 
+## A group looks like one thing, 24 Dec 2026 (ADR 268)
+
+Dewi: *"I think this song is in the group but it doesn't look like it"*. Every queue group is one tinted panel with a bar down its
+start edge, from its header to its last row on screen, with a gap before the next one. The group that is playing is orange (on a
+device, that device's colour), the others are neutral, and songs in no group sit on the plain background.
+
+- **Folded and playing:** the song is inside the panel, straight under the header, labelled "▶️ Now playing from this group".
+  "🙈 N items hidden" counts the group's songs that are not on screen.
+- **The same everywhere:** the phone's queue, a device's queue and Up next in the player (which now has group headings) share one rule
+  (`groupPlaces`) and one look (`Modifier.groupPanel`).
+- **A filtered row** has no header above it, so it says "📂 In <group>". TalkBack hears the group on every row of a panel.
+- **Dragging:** a lifted row leaves the panel until it is dropped. The panel never changes a row's height.
+- Logged: `dewidebug the queue draws N group panel(s), N group(s) folded; what is playing is in <group id>, which hides N`.
+- Tests: `GroupPlacesTest` (JVM), `WhatIsInAGroupLooksInItTest` (instrumented, with pictures).
+
 ## Queue placement, 12 Dec 2026 (ADR 243)
 
 Dewi's morning workflow, four changes that share one idea: the person says where something goes in the queue.
@@ -335,7 +350,7 @@ every 2 hours on Wi-Fi, on opening, or by ⋮ → 🔄 Pull new uploads. See [AD
 ## Headings, sorting and staying in kind (2026-10-16)
 
 - A run of items you added yourself, in a queue that has groups, sits under "➕ Added by you · N"; the group holding the
-  playing item is tinted, titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
+  playing item is tinted (since 24 Dec 2026 down to its last row, ADR 268), titled "▶️ <group>", and says "🔊 Playing now" or "⏸️ Paused here" ([ADR 63](../adr/0063-the-queue-says-whose-each-run-is.md)).
 - Auto-play and gapless arming stay in music or in talk; the other kind is passed over and stays queued; with only the
   other kind left, Explore takes over if on, else the queue stops ([ADR 64](../adr/0064-auto-play-stays-in-music-or-talk.md)).
 - The header's sort sheet sorts every group within itself; a group's ⋮ sorts that group. Both change the play order

@@ -3,7 +3,7 @@ title: Shared links recover their titles after an offline arrival
 kind: feature
 status: shipped
 area: queue/downloads
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Shared-link metadata
@@ -17,7 +17,9 @@ routed to that local copy and never resolved metadata, leaving the placeholder i
 the queue and download records, waits for a validated network, and describes them through the
 existing `VideoPlaybackLauncher`/`VideoResolver`. It never holds up playback of a local file.
 Failed lookups retry after 30 seconds without needing a queue edit. Changes to the candidate list
-cancel obsolete work; an item no longer held in either store is not repaired.
+cancel obsolete work; an item no longer held in either store is not repaired. Since 2026-12-24
+([ADR 271](../adr/0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)) candidates are looked for off the main thread, in one
+pass, and a download's progress does not start a look (`ADownloadTickDoesNotScanTheQueueTest`).
 
 The queue and download record fill only missing facts through `fillingSilenceFrom`. File paths,
 audio-only flags, handles and download states survive. Repairing an already-downloaded item does

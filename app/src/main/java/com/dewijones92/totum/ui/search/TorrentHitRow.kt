@@ -35,16 +35,22 @@ import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.torrent.TorrentCategory
 import com.dewijones92.totum.data.torrent.TorrentProgress
 import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.KeptWhere
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.Transfer
 import com.dewijones92.totum.domain.TransferPlace
+import com.dewijones92.totum.pins.PinHolding
 import com.dewijones92.totum.playback.cast.soundOnlyOnTheTvByName
 import com.dewijones92.totum.ui.cast.LocalScreenControl
+import com.dewijones92.totum.ui.common.HoldingLines
+import com.dewijones92.totum.ui.common.KeptLines
 import com.dewijones92.totum.ui.common.LocalDownloadStates
 import com.dewijones92.totum.ui.common.LocalHomeDownloads
 import com.dewijones92.totum.ui.common.LocalHomeJobs
 import com.dewijones92.totum.ui.common.LocalItemActions
+import com.dewijones92.totum.ui.common.LocalPiKnowledge
 import com.dewijones92.totum.ui.common.MediaThumbnail
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.breakableAtDotsAndUnderscores
 import com.dewijones92.totum.ui.common.transferText
 
@@ -73,13 +79,19 @@ internal fun TorrentHitRow(
     val atHome = remember(hit, homeJobs, local, extras) {
         torrentAtHome(TorrentProgress.hashOf(hit.link), homeJobs, extras) { local[it] ?: DownloadState.NotDownloaded }
     }
-    val homeChip = atHome?.let { torrentHomeWords(it) }
+    val homeChip = (atHome as? TorrentAtHome.Downloading)
+        ?.let { transferText(Transfer.running(TransferPlace.WEB, TransferPlace.PI, it.percent)) }
+    val knowledge = LocalPiKnowledge.current.value
+    val kept = remember(hit, knowledge, local, extras) {
+        torrentKept(TorrentProgress.hashOf(hit.link), knowledge, extras, local)
+    }
     val chips = listOfNotNull(homeChip) + progress + hit.trust
     ListItem(
         headlineContent = { Text(hit.title.breakableAtDotsAndUnderscores()) },
         supportingContent = {
             Column {
                 hit.subtitle?.let { Text(it) }
+                TorrentKept(hit, kept)
                 if (chips.isNotEmpty()) TrustChips(chips)
                 soundOnly?.let {
                     Text(
@@ -96,19 +108,21 @@ internal fun TorrentHitRow(
     )
 }
 
+@Composable
+private fun TorrentKept(hit: SearchHit.Torrent, kept: KeptWhere?) {
+    val style = MaterialTheme.typography.bodySmall
+    if (kept != null) {
+        KeptLines(kept, hit.title, ShownOn.TORRENT, style = style)
+    } else {
+        HoldingLines(PinHolding.CannotTell, hit.title, ShownOn.TORRENT, style = style)
+    }
+}
+
 internal val LocalTorrentProgress = compositionLocalOf<(SearchHit.Torrent) -> List<String>> { { emptyList() } }
 
 internal val LocalTorrentExtras = compositionLocalOf<Set<MediaItemId>> { emptySet() }
 
 internal val LocalTorrentMenu = compositionLocalOf<((SearchHit.Torrent) -> Unit)?> { null }
-
-@Composable
-private fun torrentHomeWords(atHome: TorrentAtHome): String = when (atHome) {
-    is TorrentAtHome.Ready -> stringResource(R.string.torrent_at_home)
-    is TorrentAtHome.Downloading ->
-        transferText(Transfer.running(TransferPlace.WEB, TransferPlace.PI, atHome.percent))
-    TorrentAtHome.AlsoOnPhone -> stringResource(R.string.home_state_done_on_phone)
-}
 
 internal const val TORRENT_COPY_HOME_TAG = "torrent-copy-home"
 internal const val TORRENT_CANCEL_TAG = "torrent-cancel"

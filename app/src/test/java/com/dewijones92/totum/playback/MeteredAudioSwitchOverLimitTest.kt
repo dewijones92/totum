@@ -34,6 +34,7 @@ class MeteredAudioSwitchOverLimitTest {
         scope = backgroundScope,
         overLimit = { overLimit },
         announceOverLimit = { announcedOverLimit += it },
+        now = { testScheduler.currentTime },
     ).also { it.start() }
 
     @Test
@@ -51,7 +52,7 @@ class MeteredAudioSwitchOverLimitTest {
     fun `over the daily limit the switch says the limit was reached, not the ordinary words`() = runTest {
         switcher()
 
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
 
         assertEquals(1, switches)
         assertEquals(listOf(item), announcedOverLimit)
@@ -63,7 +64,7 @@ class MeteredAudioSwitchOverLimitTest {
         overLimit = false
         switcher()
 
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
 
         assertEquals(listOf(item), announced)
         assertEquals(emptyList<MediaItemId>(), announcedOverLimit)
@@ -72,7 +73,7 @@ class MeteredAudioSwitchOverLimitTest {
     @Test
     fun `over the limit a picture put back by hand is switched off again`() = runTest {
         switcher()
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
         assertEquals(1, switches)
 
         advanceTimeBy(10_000)
@@ -87,7 +88,7 @@ class MeteredAudioSwitchOverLimitTest {
     fun `under the limit the same hand-restored picture is respected for the rest of the stretch`() = runTest {
         overLimit = false
         switcher()
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
         advanceTimeBy(10_000)
         playing = item
 
@@ -99,7 +100,7 @@ class MeteredAudioSwitchOverLimitTest {
     @Test
     fun `the limit being raised mid-stretch stops the switching`() = runTest {
         switcher()
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
         advanceTimeBy(10_000)
         overLimit = false
         playing = item
@@ -125,7 +126,7 @@ class MeteredAudioSwitchOverLimitTest {
         switchSucceeds = false
         switcher()
 
-        advanceTimeBy(20_000)
+        advanceTimeBy(HELD_MS)
 
         assertEquals(emptyList<MediaItemId>(), announcedOverLimit)
         assertEquals(emptyList<MediaItemId>(), announced)
@@ -139,5 +140,10 @@ class MeteredAudioSwitchOverLimitTest {
         advanceTimeBy(60_000)
 
         assertEquals(0, switches)
+    }
+
+    private companion object {
+        /** The first look at 5 s sees mobile data, and the one at 20 s has seen 15 s of it. */
+        const val HELD_MS = 25_000L
     }
 }

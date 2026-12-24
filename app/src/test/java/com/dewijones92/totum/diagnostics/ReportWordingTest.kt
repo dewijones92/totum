@@ -36,6 +36,7 @@ class ReportWordingTest {
 
         assertEquals(R.string.report_waiting_no_network, wording.getValue(WaitReason.NO_NETWORK))
         assertEquals(R.string.report_waiting_out_of_memory, wording.getValue(WaitReason.OUT_OF_MEMORY))
+        assertEquals(R.string.report_waiting_low_memory, wording.getValue(WaitReason.LOW_MEMORY))
         assertEquals(R.string.report_waiting_state_not_gathered, wording.getValue(WaitReason.STATE_NOT_GATHERED))
         assertEquals(R.string.report_waiting_part_sent, wording.getValue(WaitReason.PART_SENT))
         assertEquals(R.string.report_waiting_pi_no_reply, wording.getValue(WaitReason.PI_NO_REPLY))

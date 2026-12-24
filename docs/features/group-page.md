@@ -3,7 +3,7 @@ title: A group page shows its last list while refreshing
 kind: feature
 status: built 2026-11-06
 area: video
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # A group page shows its last list while refreshing
@@ -27,16 +27,24 @@ list in memory only, so every launch started empty.
 Not done: a deleted group's list stays in the file (it is never shown); the file is not in the Drive backup, being a
 cache.
 
-## Tests still to write (written in part 2026-11-14: see [the tests index](../tests/_index.md))
+## Tests (written 2026-11-14 and 2026-12-24, all but the device check: see [the tests index](../tests/_index.md))
 
 `GroupFeed` with a file: a list survives a new instance; a member removed from the group is not shown from the kept
 list; a corrupt file starts empty and is logged; a failed member's items are carried over and a member that returns
-nothing is not; two groups finishing together leave both in the file. `FileGroupNewsStore` round trip. A device check
-that a cold start shows the list at once.
+nothing is not; two groups finishing together leave both in the file. `FileGroupNewsStore` round trip. The last list stays
+under the "Refreshing" line until the new one arrives (`AGroupPageKeepsItsLastListWhileRefreshingTest`). Still owed: a device
+check that a cold start shows the list at once.
 
 ## Tests owed (2026-11-06 consistency sweep)
 
-Unticking a channel in the edit sheet offers Undo on the sheet's own snackbar and ticks it again (instrumented).
+Unticking a channel in the edit sheet offers Undo on the sheet's own snackbar and ticks it again: written 2026-12-24,
+`GroupEditSheetTest` (instrumented).
+
+## 2026-12-24: Undo puts a channel back where it stood
+
+Undo after unticking a channel in the edit sheet used to add it at the end of the group. The store now hands back the slot
+the channel left and puts it back there, whichever of several removals is undone first; if another channel has taken the
+slot since, that one moves down. Log (`group`): `"<channel>" removed from slot N of "<group>"`, `put back in slot N of …`.
 
 ## 2026-11-13: the page filters, and the edit sheet finds every match
 

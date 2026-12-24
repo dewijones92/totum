@@ -77,6 +77,8 @@ public interface PlaybackController {
 
     public fun disconnectNearby() {}
 
+    public fun abandonNearbyConnect(why: String) {}
+
     public fun setNearbyVolume(percent: Int) {}
 
     /**

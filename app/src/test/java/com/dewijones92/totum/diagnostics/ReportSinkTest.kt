@@ -168,6 +168,55 @@ class ReportSinkTest {
     }
 
     @Test
+    fun `a PC screen address that is kept shows the gz path works`() = runBlocking<Unit> {
+        signedIn()
+        answer(202, """{"screen":"kept"}""")
+        acceptGz()
+        val sink = sink()
+
+        assertTrue(sink.post("""{"kind":"screen"}""", "PC screen address"))
+        assertEquals(ID, sink.postReport("{}", "diagnostics").reportId())
+
+        assertEquals(listOf("/ingest/gz", "/ingest/gz"), List(2) { server.takeRequest().url.encodedPath })
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `a PC screen address that is refused is not sent again as plain JSON`() = runBlocking<Unit> {
+        signedIn()
+        answer(400, """{"screen":"refused"}""")
+        acceptGz()
+        val sink = sink()
+
+        assertFalse(sink.post("""{"kind":"screen"}""", "PC screen address"))
+        assertEquals(ID, sink.postReport("{}", "diagnostics").reportId())
+
+        assertEquals(listOf("/ingest/gz", "/ingest/gz"), List(2) { server.takeRequest().url.encodedPath })
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `an old sink that takes a report without giving an id is still found out after a kept address`() =
+        runBlocking<Unit> {
+            signedIn()
+            answer(202, """{"screen":"kept"}""")
+            answer(202)
+            answer(202)
+            answer(202)
+            val sink = sink()
+
+            sink.post("""{"kind":"screen"}""", "PC screen address")
+            assertTrue(sink.postReport("{}", "diagnostics").accepted)
+            assertTrue(sink.postReport("{}", "diagnostics").accepted)
+
+            assertEquals(
+                listOf("/ingest/gz", "/ingest/gz", "/ingest", "/ingest"),
+                List(4) { server.takeRequest().url.encodedPath },
+            )
+            assertEquals(4, server.requestCount)
+        }
+
+    @Test
     fun `a redirect from the gz path is not followed, and the plain JSON goes instead`() = runBlocking<Unit> {
         signedIn()
         server.enqueue(

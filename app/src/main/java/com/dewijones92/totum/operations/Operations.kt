@@ -61,6 +61,7 @@ sealed interface OperationEnd {
     data class NothingBecause(val why: String) : OperationEnd
     data class Failed(val why: String) : OperationEnd
     data class Cancelled(val playing: Boolean) : OperationEnd
+    data object Replaced : OperationEnd
 }
 
 data class Ended(val kind: OperationKind, val subject: String, val end: OperationEnd, val tookMs: Long)

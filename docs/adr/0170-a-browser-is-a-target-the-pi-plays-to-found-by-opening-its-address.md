@@ -2,7 +2,7 @@
 title: A browser is a target the Pi plays to, found by opening the Pi's address; Play on… says how a device comes on
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 170. A browser is a target the Pi plays to, found by opening the Pi's address
@@ -15,6 +15,7 @@ updated: 2026-12-11
 - Amended 2026-11-14 by the end-of-batch review: a goodbye on page close and its own wording, the page's volume as the sleep
   fade's base, one live tab per browser, unguessable ids and eviction, no key in a log or a browser, and a browser is not offered
   away from home (the sections below say which sentence changed)
+- Amended 2026-12-24: the page's calls are answered for the page served here ("Who may call the page's paths" below)
 - Builds the `BROWSER` kind that [ADR 152](0152-a-target-is-anything-the-pi-plays-to-and-each-has-its-own-queue.md) modelled and never registered
 
 ## Context
@@ -72,6 +73,15 @@ rides in the link's fragment).
   home-server token is in any link, and the page never sees one. Anyone on the home LAN can open the page and list a
   browser in the picker, and nothing plays there unless a person picks it. **This is the sentence the remote case below
   breaks, and why it is not built.**
+- **Who may call the page's paths (amended 2026-12-24).** `CastHttpServer` put the any-origin headers on every reply. A TV's web
+  player needs them on a manifest and its segments, and still gets them there; the page's address and `/screen/*`
+  (`ScreenLink.owns`, also under the relay's session path, and for a pre-flight) no longer carry them, since the page only ever
+  calls its own server. On the Pi, which has no key, `/screen/*` also answers only that page (`ScreenCaller`): the page marks each
+  call with `X-Totum-Screen`, and a call with no mark is taken when its `Origin` or `Referer` names the address it was asked at,
+  which covers the goodbye beacon and a page that was already open when the Pi was updated. Anything else is a `403` that asks for a
+  reload, logged the first time and every 500th. `Sec-Fetch-Site` would have been simpler, but browsers leave it out over plain
+  http. The phone's page is told apart by its key, as before. A browser is still trusted for being on the home network: this
+  is not the pairing that the remote case below needs.
 - **Names and ids.** A browser's target id is made from its page id, which the page keeps in `localStorage`, so the same
   browser is the same target (and keeps its queue, `target-<id>.json`) next time. **One live tab per browser (amended):** the page
   keeps its id in `localStorage`, which every tab of one browser shares, so two tabs said hello as one target and both played.

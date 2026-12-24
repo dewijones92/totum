@@ -22,6 +22,26 @@ class ChannelIdentityTest {
         assertNull(byHandle.youTubeChannelId)
     }
 
+    @Test
+    fun `a handle is addressed by its id once that is resolved, and stays the same source`() {
+        val resolved = byHandle.atChannelId("UCabcdefghijklmnopqrstuv")
+
+        assertEquals("UCabcdefghijklmnopqrstuv", resolved.youTubeChannelId)
+        assertEquals(byHandle.id, resolved.id)
+        assertEquals(byHandle.title, resolved.title)
+    }
+
+    @Test
+    fun `a handle stays a handle when what was resolved is no channel id`() {
+        assertEquals(byHandle, byHandle.atChannelId(null))
+        assertEquals(byHandle, byHandle.atChannelId("@novaramedia"))
+    }
+
+    @Test
+    fun `a channel that states its id keeps it whatever is resolved`() {
+        assertEquals(canonical, canonical.atChannelId("UCabcdefghijklmnopqrstuv"))
+    }
+
     /** The bug: the same channel by two different URLs must compare equal. */
     @Test
     fun `the same UC id matches whatever the url path looks like`() {

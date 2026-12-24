@@ -82,6 +82,12 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE sync_runs ADD COLUMN warning TEXT;
   `,
+  `
+  ALTER TABLE accounts ADD COLUMN missing_since TEXT;
+  `,
+  `
+  CREATE INDEX transactions_by_created ON transactions (created_at);
+  `,
 ];
 
 export type Db = DatabaseSync;

@@ -91,7 +91,9 @@ Decided, not yet built (next consistency batch):
 - The audit's remaining items: stored queue/history rows lose show notes and chapters (a schema bump); private page
   spinners into the strip; six empty-state looks; three search-field designs. All four still open on 2026-11-13, with
   their evidence and effort in [consistency-leftovers](../todos/consistency-leftovers.md), the one list of what is
-  left.
+  left. The search fields are one design since 2026-12-24 (`SearchBox`,
+  [ADR 83](0083-every-search-box-offers-its-recent-searches.md)); ✨ Ask's message box is the exception. The spinners that
+  were tasks are on the strip since the same day; the ones that stay, and why, are in the same list.
 
 Consistency sweep, 2026-11-06 (done): one download wording on the strip and the Pi notices; the leftover "at home"
 words say "the Pi"; a bulk delete says "Delete from both" when a Pi copy exists; the episode picker names the codec; a
@@ -126,7 +128,8 @@ Recorded exceptions from that pass:
   one item and no address worth copying (its chapters have the full menu).
 - **A torrent pack's menu has no Copy link** (already recorded under the groups above): a pack has no public address.
   Its Star stars every file and its Not for me suppresses the pack by its show title.
-- **Group membership Undo re-adds the channel at the end of the group**, not in its old slot (the store appends by position).
+- ~~Group membership Undo re-adds the channel at the end of the group~~: **no longer an exception since 2026-12-24**; it goes
+  back to the slot it left (`SourceGroupStore.restoreMember`).
 
 Recorded exceptions from the Pi-plays-everywhere review, 2026-11-07 (the coordinator's calls; Dewi delegated them):
 
@@ -177,8 +180,8 @@ Recorded exceptions from that pass:
 
 - **The All subscriptions page's latest-upload line has no views** (a Room table of title, author, picture and date; a
   column would be a schema bump for a line with no facts block).
-- **Starred, playlist and History rows keep the views of the row they were saved from**; the lazy repair covers the queue
-  and downloads only.
+- ~~**Starred, playlist and History rows keep the views of the row they were saved from**~~: they learn them too since
+  2026-12-24, twenty rows a day ([ADR 192](0192-one-watch-page-parse-fills-views-everywhere.md)).
 
 Lists, 2026-11-13 (Dewi: *"make it more consistent … they should all be fuzzy find lists with appropriate sorts"*):
 every list now has the shared fuzzy filter and a sort that makes sense for what it holds. The group page, an artist's
@@ -262,3 +265,16 @@ different colour"*). The table above is closed. Recorded exceptions:
 - **Clear all stops the device**, for the same reason.
 - **Time left in a device's group counts at normal speed and counts every item**: a device has no speed setting, and which items
   the phone would skip is the phone's own setting.
+
+Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
+
+- **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
+- **The Shorts reel** shows the title only, as above: the picture fills the screen, and a swipe moves on before anyone reads facts.
+- **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): they ask or report one thing, and the row they came from says where it is kept.
+- **The episode picker for downloads**: choosing what to download is its whole job, so it already marks what is here, in its own list.
+- **A show's or a channel's page header**: every row right under it says its own, so the header would repeat them. An artist's page does say it, as it lists only some songs.
+- **Lists of shows and channels** (All subscriptions, the channel strip): those are sources, not things to play.
+- **The grid of the phone's photos** and a photo opened from it: all of it is on the phone, as its title says.
+- **Home-screen icons and the Kid TV and Treat tiles**: Android draws the icons and allows a name only; the tiles are controls that show a name and whether they are on, with no room for a second line.
+- **The queue page on a PC** is a remote control for the phone's queue; the queue on the phone says it.
+- **Not for me and the statistics** are records of what you did, not places to play from: the lists hold names.

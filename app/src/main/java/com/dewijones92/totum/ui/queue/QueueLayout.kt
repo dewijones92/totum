@@ -31,6 +31,8 @@ internal data class QueueLayout(
     val entries: List<QueueEntry> get() = queue.entries
     val playingAt: Int get() = queue.currentIndex
     val addedKnown: Boolean by lazy { entries.any { it.addedAt != null } }
+    val places: Map<String, GroupPlace> by lazy { placesByRow(rows, entries, playingAt) }
+    val hidden: Map<String, Int> by lazy { hiddenByGroup(rows, entries) }
 }
 
 internal fun queueRows(

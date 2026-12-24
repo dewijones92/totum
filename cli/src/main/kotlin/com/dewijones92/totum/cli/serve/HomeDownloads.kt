@@ -35,6 +35,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.TorrentIds
+import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.isTorrent
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
@@ -55,6 +56,7 @@ import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.MediaTools
+import com.dewijones92.totum.playback.cast.SharedAddress
 import com.dewijones92.totum.playback.cast.TvSubtitles
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.polite.Politeness
@@ -87,6 +89,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.InputStream
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -127,7 +130,9 @@ internal class HomeDownloads(
     readTimeoutS: Long = READ_TIMEOUT_S,
     private val torrentReadTimeoutS: Long = TORRENT_READ_TIMEOUT_S,
     private val mediaTools: MediaTools? = null,
+    private val finished: FinishedFiles = FinishedFiles(),
     clock: () -> Long = System::currentTimeMillis,
+    private val mayReach: (InetAddress) -> Boolean = ::isOutside,
 ) : Home {
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
         .apply { transport?.let(::addInterceptor) }.build()
@@ -201,14 +206,16 @@ internal class HomeDownloads(
 
     private fun strategyFor(item: PlayableItem): DownloadStrategy {
         val torrent = item.item.isTorrent
+        val atHome = item.fetchUrl?.value?.let(rewrites::covers) == true
+        val client = if (torrent) torrentHttp else http
         val routes = videoAndPodcastDownloads(
             engine = engine,
             preferredAudioLanguages = { listOf("en") },
             resolver = resolverFor(decodersOf[item.item.id.value].orEmpty()),
-            transferClient = if (torrent) torrentHttp else http,
+            transferClient = if (atHome) client else client.outsideOnly(mayReach),
             sabr = SabrRoute.NONE,
         )
-        return if (torrent) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
+        return if (torrent && atHome) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
     }
 
     private fun resolverFor(decoders: List<PhoneDecoder>): VideoResolver = resolvers.getOrPut(decoders) {
@@ -272,7 +279,8 @@ internal class HomeDownloads(
     override suspend fun jobs(): HomeJobs {
         val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
-        val jobs = records.map { it.toJob(plans[it.item.item.id]) }
+        finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
+        val jobs = records.map { it.toJob(plans[it.item.item.id], finished) }
         val signedIn = account.isSignedIn()
         return HomeJobs(
             jobs,
@@ -367,6 +375,10 @@ internal class HomeDownloads(
         )
     }
 
+    /** An address the owner named, a file sent from a phone (ADR 215), or one that leads outside (ADR 110). */
+    private suspend fun mayBeHandedOver(item: PlayableItem, url: String): Boolean = rewrites.covers(url) ||
+        (item.item.isOnThisPhone && SharedAddress.isOne(url)) || http.staysOutside(url, mayReach)
+
     suspend fun soundOf(item: PlayableItem, picture: Boolean = false): String? {
         fileOf(item.item.id.value)?.let { file ->
             Diag.log("targets", "${item.item.id.value}: the copy at home, ${file.name}")
@@ -375,7 +387,7 @@ internal class HomeDownloads(
         val url = when (val handle = item.handle) {
             is PlayHandle.Video -> resolverFor(emptyList()).resolve(item, if (picture) "target-picture" else "speaker")
                 ?.let { if (picture) it.item.mediaUrl else it.audioOnlyUrl ?: it.item.mediaUrl }
-            is PlayHandle.Podcast -> handle.audioUrl ?: item.item.mediaUrl
+            is PlayHandle.Podcast -> (handle.audioUrl ?: item.item.mediaUrl)?.takeIf { mayBeHandedOver(item, it.value) }
             is PlayHandle.LocalVideo, is PlayHandle.External -> null
         }?.value?.let(rewrites::apply)
         val wait = url?.let { YoungStreamUrl.retryDelayMs(it, System.currentTimeMillis(), errorCount = 1) }
@@ -425,7 +437,7 @@ internal class HomeDownloads(
     }
 }
 
-internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
+internal fun DownloadRecord.toJob(plan: RetryPlan?, finished: FinishedFiles = FinishedFiles()): HomeJob {
     val base = HomeJob(
         item.item.id.value,
         item.toBackup(),
@@ -453,15 +465,19 @@ internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
                 )
             }
         }
-        is DownloadState.Downloaded -> base.copy(
-            state = HomeJobState.DONE,
-            audioOnly = state.audioOnly,
-            height = state.height,
-            bytes = File(state.localPath).length(),
-            totalBytes = File(state.localPath).length(),
-            finishedAtEpochMs = downloadedAt?.toEpochMilli() ?: modifiedAt(item.item.id.value, File(state.localPath)),
-            fileKey = JellyfinHolds.fileKeyOf(state.localPath),
-        )
+        is DownloadState.Downloaded -> {
+            val file = finished.look(state.localPath)
+            base.copy(
+                state = HomeJobState.DONE,
+                audioOnly = state.audioOnly,
+                height = state.height,
+                bytes = file.bytes,
+                totalBytes = file.bytes,
+                finishedAtEpochMs = downloadedAt?.toEpochMilli()
+                    ?: modifiedAt(item.item.id.value, File(state.localPath)),
+                fileKey = file.key,
+            )
+        }
         is DownloadState.Failed -> if (plan == null) {
             base.copy(state = HomeJobState.FAILED, error = state.reason)
         } else {
@@ -491,6 +507,9 @@ private fun modifiedAt(id: String, file: File): Long? {
 }
 
 internal class Rewrites(private val pairs: List<Pair<String, String>>) {
+    /** One of the home server's own addresses, by the owner's say-so (one may be named to stay as it is). */
+    fun covers(url: String): Boolean = pairs.any { url.startsWith(it.first) }
+
     fun apply(url: String): String {
         val (from, to) = pairs.firstOrNull { url.startsWith(it.first) } ?: return url
         return to + url.removePrefix(from)

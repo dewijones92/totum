@@ -7,6 +7,7 @@ import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
+import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.SilenceMode
 import com.dewijones92.totum.settings.AppPreferences
 import com.dewijones92.totum.settings.DownloadChoice
@@ -404,6 +405,32 @@ class PreferenceBackupTest {
         other.asBackupSettings().restore(mapOf("shuffleRandomStarts" to "maybe"))
 
         assertEquals(true, other.settings.value.shuffleRandomStarts)
+    }
+
+    @Test
+    fun `subtitles switched off come back off, and the language they were in comes with them`() {
+        val off = CaptionChoice(on = false, language = "cy")
+
+        assertEquals(off, roundTrip { setCaptions(off) }.captions)
+        assertEquals(
+            "a phone with them off is told they were on",
+            CaptionChoice(on = true, language = "fr"),
+            roundTrip({ setCaptions(off) }) { setCaptions(CaptionChoice(on = true, language = "fr")) }.captions,
+        )
+    }
+
+    @Test
+    fun `a backup holding half of the subtitle choice keeps this phone's other half`() {
+        val other = InMemoryAppPreferences().apply { setCaptions(CaptionChoice(on = false, language = "cy")) }
+
+        other.asBackupSettings().restore(mapOf("captionLanguage" to "fr"))
+        assertEquals(CaptionChoice(on = false, language = "fr"), other.settings.value.captions)
+
+        other.asBackupSettings().restore(mapOf("captionsOn" to "maybe", "captionLanguage" to " "))
+        assertEquals(CaptionChoice(on = false, language = "fr"), other.settings.value.captions)
+
+        other.asBackupSettings().restore(emptyMap())
+        assertEquals(CaptionChoice(on = false, language = "fr"), other.settings.value.captions)
     }
 
     @Test

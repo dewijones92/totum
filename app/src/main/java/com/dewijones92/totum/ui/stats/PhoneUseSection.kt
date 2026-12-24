@@ -29,11 +29,11 @@ internal fun LazyListScope.phoneUse(page: StatsViewModel.PhonePage, byTime: Bool
     }
     item { TodayCard(page) }
     item { Hint(R.string.phone_use_stats_per_hour) }
-    item { BarChart(page.today.perHour, byHours = false, onBar = actions.onBar) }
+    item { BarChart(page.today.perHour, false, R.plurals.phone_use_stats_unlocks_count, onBar = actions.onBar) }
     item { Hint(R.string.phone_use_stats_per_hour_hint) }
     item { SectionTitle(R.string.phone_use_stats_trend) }
     item { TrendChips(page.trend.days, byTime, actions.onTrendDays, actions.onByTime) }
-    item { BarChart(page.trend.bars, byHours = byTime, onBar = actions.onBar) }
+    item { BarChart(page.trend.bars, byTime, R.plurals.phone_use_stats_unlocks_count, onBar = actions.onBar) }
     item { Hint(R.string.phone_use_stats_trend_hint) }
     item { TrendTotals(page) }
     firstAppRows(page, actions.onApp, actions.appLabel)

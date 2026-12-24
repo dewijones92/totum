@@ -17,8 +17,8 @@ class DownloadFileNamesTest {
             DownloadFileNames.currentUpgrade(MediaItemId("ep-1"))
         )
         assertEquals(
-            "2542283432f8b6b2e09d999a6adf7152.incoming.part",
-            DownloadFileNames.currentIncoming(MediaItemId("ep-1"))
+            "2542283432f8b6b2e09d999a6adf7152.first-try.incoming.part",
+            DownloadFileNames.currentIncoming(MediaItemId("ep-1"), upload = "first-try")
         )
     }
 

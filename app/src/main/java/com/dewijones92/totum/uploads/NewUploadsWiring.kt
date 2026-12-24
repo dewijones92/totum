@@ -19,6 +19,8 @@ import com.dewijones92.totum.domain.youTubeChannelId
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.GroupSpot
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.settings.AppPreferences
+import com.dewijones92.totum.video.AccountSubscriptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -92,7 +94,7 @@ class FileUploadsStore(private val file: File) : UploadsStore {
 fun newUploadsOf(c: AppContainer, latest: LatestUploads, file: File): NewUploads = NewUploads(
     latest = latest::of,
     queue = QueueForUploads(c.playbackQueue),
-    inboxSources = { inboxSourcesOf(c) },
+    inboxSources = { inboxSourcesOf(c.appPreferences.settings.value, c.podcastRepository, c.accountSubscriptions) },
     store = FileUploadsStore(file),
     adopt = { groupId -> adoptShuffleGroup(c, groupId) },
 )
@@ -106,26 +108,31 @@ private suspend fun adoptShuffleGroup(c: AppContainer, groupId: String): Watched
     return WatchedGroup(groupId, pin, (queued + played + started).toSet())
 }
 
-private suspend fun inboxSourcesOf(c: AppContainer): InboxSources {
-    val settings = c.appPreferences.settings.value
+internal suspend fun inboxSourcesOf(
+    settings: AppPreferences.Settings,
+    podcasts: PodcastRepository,
+    account: AccountSubscriptions,
+): InboxSources {
     if (!settings.inboxAll && settings.inboxSources.isEmpty()) return InboxSources(emptyList(), complete = true)
-    val loaded = withTimeoutOrNull(SUBSCRIPTIONS_WAIT_MS) { c.accountSubscriptions.loaded.first { it } } != null
+    val loaded = withTimeoutOrNull(SUBSCRIPTIONS_WAIT_MS) { account.loaded.first { it } } != null
     if (!loaded) {
         Diag.warn(
             TAG,
             "inbox: YouTube subscriptions not loaded after ${SUBSCRIPTIONS_WAIT_MS}ms; podcasts only this time"
         )
     }
-    val subscribed = subscribedSources(c.podcastRepository, c.accountSubscriptions.channels).first()
-    if (settings.inboxAll) return InboxSources(subscribed, loaded)
+    val subscribed = subscribedSources(podcasts, account.channels).first()
+    val whole = loaded && account.channelsComplete
+    if (loaded && !whole) Diag.log(TAG, "inbox: only part of the YouTube subscriptions could be read this time")
+    if (settings.inboxAll) return InboxSources(subscribed, whole)
     val chosen = subscribed.filter { inboxKeyOf(it) in settings.inboxSources || it.id.value in settings.inboxSources }
     val matched = chosen.flatMap { listOf(inboxKeyOf(it), it.id.value) }.toSet()
     val missing = settings.inboxSources - matched
     if (missing.isNotEmpty()) {
-        val why = if (loaded) "are not among your subscriptions" else "could not be matched: subscriptions not loaded"
+        val why = if (whole) "are not among your subscriptions" else "could not be matched: subscriptions not all read"
         Diag.log(TAG, "inbox: ${missing.size} chosen source(s) $why, not checked: $missing")
     }
-    return InboxSources(chosen, loaded)
+    return InboxSources(chosen, whole)
 }
 
 fun inboxKeyOf(source: MediaSource): String =

@@ -77,7 +77,7 @@ class ScreenLinkQueueAndControlsTest {
         .also { it.onSeek = { id, positionMs -> seeks += id to positionMs } }
 
     private fun ScreenLink.get(path: String) =
-        replyTo(HttpRequest("GET", path, emptyMap(), "192.168.0.20")) as HttpReply.Bytes
+        replyTo(HttpRequest("GET", path, mapOf("x-totum-screen" to "1"), "192.168.0.20")) as HttpReply.Bytes
 
     private fun get(path: String) = link.get(path)
 

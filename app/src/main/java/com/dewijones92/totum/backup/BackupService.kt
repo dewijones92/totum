@@ -105,7 +105,7 @@ class BackupService(
     private suspend fun restorePlaylists(backup: Backup): Int {
         val existing = playlists.observePlaylists().first().associate { it.name to it.id }
         var created = 0
-        backup.playlists.forEach { playlist ->
+        backup.playlists.asReversed().forEach { playlist ->
             val id = when {
                 playlist.name == STARRED_PLAYLIST_NAME -> STARRED_PLAYLIST.also { playlists.ensure(it, playlist.name) }
                 else -> existing[playlist.name] ?: playlists.create(playlist.name).also { created++ }

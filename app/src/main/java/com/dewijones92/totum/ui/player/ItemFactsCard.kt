@@ -12,20 +12,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
+import com.dewijones92.totum.domain.keptWhere
+import com.dewijones92.totum.domain.opensExternally
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.ui.common.ItemCopyActions
 import com.dewijones92.totum.ui.common.LocalNow
+import com.dewijones92.totum.ui.common.NoteKept
+import com.dewijones92.totum.ui.common.ShownOn
+import com.dewijones92.totum.ui.common.answer
 import com.dewijones92.totum.ui.common.deviceMarkOf
 import com.dewijones92.totum.ui.common.downloadStateOf
 import com.dewijones92.totum.ui.common.homeJobOf
+import com.dewijones92.totum.ui.common.lines
 import com.dewijones92.totum.ui.common.liveTagFor
 import com.dewijones92.totum.ui.common.liveTagLabel
+import com.dewijones92.totum.ui.common.piSaysOf
 import com.dewijones92.totum.ui.common.publishedDateAndAge
 import com.dewijones92.totum.ui.common.rememberCopyBytes
 import com.dewijones92.totum.ui.common.transferText
@@ -40,7 +48,11 @@ internal fun ItemFactsCard(state: PlaybackState, pagePublished: java.time.Instan
     val offline = downloadStateOf(state.itemId)
     val home = homeJobOf(state.itemId)
     val device = deviceMarkOf(state.itemId)
-    val facts = itemFacts(item, state, offline, rememberCopyBytes(offline), pagePublished, home, device)
+    val pi = piSaysOf(state.itemId)
+    val bytes = rememberCopyBytes(state.itemId, offline)
+    val facts = itemFacts(item, state, offline, bytes, pagePublished, pi, device)
+    val kept = keptWhere(state.itemId, offline, bytes, pi, opensElsewhere = item?.opensExternally == true)
+    NoteKept(ShownOn.ITEM_PAGE, state.itemId.value, kept.answer())
     val liveTag = liveTagFor(state.itemId, item?.contentKind ?: state.contentKind)
     if (facts.isEmpty()) return
     Spacer(Modifier.height(24.dp))
@@ -86,7 +98,9 @@ private fun describe(fact: ItemFact, liveTag: LiveTag?): Pair<String, String> = 
     is ItemFact.Chapters -> stringResource(R.string.item_fact_chapters) to fact.count.toString()
     is ItemFact.Subtitles -> stringResource(R.string.item_fact_subtitles) to fact.languages.joinToString(", ")
     is ItemFact.Skips -> stringResource(R.string.item_fact_skips) to fact.count.toString()
-    is ItemFact.Copy -> fact.placeLabel() to fact.what()
+    is ItemFact.Copy -> fact.copy.place.label() to fact.copy.what()
+    is ItemFact.NoCopy -> stringResource(R.string.item_fact_kept) to
+        fact.kept.lines(LocalResources.current).joinToString("\n") { it.text }
     is ItemFact.Downloading -> stringResource(R.string.item_fact_download) to transferText(fact.transfer)
     is ItemFact.Source -> stringResource(R.string.item_fact_source) to fact.host
     is ItemFact.Device -> stringResource(R.string.item_fact_device) to fact.mark.words()

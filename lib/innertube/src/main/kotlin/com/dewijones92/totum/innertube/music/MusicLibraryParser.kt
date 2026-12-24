@@ -1,5 +1,7 @@
 package com.dewijones92.totum.innertube.music
 
+import com.dewijones92.totum.innertube.browse.Continuations
+import com.dewijones92.totum.innertube.browse.ListPage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -7,6 +9,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 internal object MusicLibraryParser {
+
+    fun albumsPage(body: String): ListPage<MusicAlbumRef>? =
+        parseMusicRoot(body)?.let { ListPage(libraryAlbums(body), Continuations.nextOnly(it)) }
+
+    fun artistsPage(body: String): ListPage<LibraryArtist>? =
+        parseMusicRoot(body)?.let { ListPage(libraryArtists(body), Continuations.nextOnly(it)) }
 
     fun libraryAlbums(body: String): List<MusicAlbumRef> {
         val root = parseMusicRoot(body) ?: return emptyList()

@@ -4,6 +4,7 @@ import com.dewijones92.totum.cli.serve.sound.ProcessedSound
 import com.dewijones92.totum.data.targets.TargetKind
 import com.dewijones92.totum.playback.cast.HttpReply
 import com.dewijones92.totum.playback.cast.HttpRequest
+import com.dewijones92.totum.playback.cast.ScreenCaller
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +20,8 @@ class BrowserSourceTest {
     private fun streams(base: String?) = PiStreams(ProcessedSound(), base, freePort())
 
     private fun hello(name: String, id: String) {
-        screens.link.replyTo(HttpRequest("GET", "/screen/hello?name=$name&id=$id", emptyMap(), "192.168.0.40"))
+        val thePage = mapOf(ScreenCaller.HEADER.lowercase() to "1")
+        screens.link.replyTo(HttpRequest("GET", "/screen/hello?name=$name&id=$id", thePage, "192.168.0.40"))
             as HttpReply.Bytes
     }
 
