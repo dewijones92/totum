@@ -2,6 +2,8 @@ package com.dewijones92.totum.ui.common
 
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -43,18 +46,19 @@ fun HoldToConfirmDialog(
         title = texts.title?.let { title -> { Text(title) } },
         text = { Text(texts.body) },
         confirmButton = {
-            Button(
-                onClick = onNo,
-                modifier = Modifier.fillMaxWidth().height(NO_HEIGHT).testTag(noTag),
-            ) { Text(texts.no, style = MaterialTheme.typography.titleMedium) }
-        },
-        dismissButton = {
-            HoldToConfirmButton(
-                label = texts.yes,
-                hint = texts.hint,
-                onConfirmed = onYes,
-                modifier = Modifier.testTag(yesTag),
-            )
+            // One column in one slot: the dialog's own two slots overlap when they wrap onto two lines.
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onNo,
+                    modifier = Modifier.fillMaxWidth().height(NO_HEIGHT).testTag(noTag),
+                ) { Text(texts.no, style = MaterialTheme.typography.titleMedium) }
+                HoldToConfirmButton(
+                    label = texts.yes,
+                    hint = texts.hint,
+                    onConfirmed = onYes,
+                    modifier = Modifier.testTag(yesTag),
+                )
+            }
         },
     )
 }

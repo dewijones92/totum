@@ -5,6 +5,7 @@ import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.QualityLabel
 import com.dewijones92.totum.domain.asPlayable
 import com.dewijones92.totum.domain.offersDownloadChoice
@@ -113,6 +114,16 @@ class DownloadChooser(
                 replacing = askAnyway
             ),
         )
+    }
+
+    data class Settled(val choice: DownloadChoice, val place: DownloadPlace)
+
+    fun settledFor(items: List<PlayableItem>): Settled? {
+        val settings = prefs.settings.value
+        if (homeAvailable && settings.downloadPlace == null) return null
+        val choice = if (items.all { it.isSong }) DownloadChoice.Sound else settings.downloadChoice
+        val place = suggestedPlace().takeIf { homeAvailable } ?: DownloadPlace.PHONE
+        return choice?.let { Settled(it, place) }
     }
 
     fun requestAllRemembered(items: List<MediaItem>): Boolean {

@@ -2,7 +2,7 @@
 title: Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 129. Periodic jobs remember their last run, and mobile data is counted from the app's own byte counters
@@ -42,7 +42,8 @@ OkHttp pool (downloads, feeds, the Pi), yt-dlp and ffmpeg inside the embedded Py
   reached and the connection is metered, a video that is playing goes to sound, even one the person put the picture
   back on by hand (the once-per-stretch stand-down does not apply over the limit), and the notification says the limit
   was reached rather than that mobile data was detected. The limit is a setting (`dataLimitMb`, **off by default**,
-  1 GB suggested). "📶 Data limit reached" is one more `ActiveMode`, on when the limit is reached and the connection
+  1 GB suggested). *Amended 2026-12-24 (report 20261224T094124):* a video playing from a file on the phone is never
+  switched, over the limit or not, because it uses no data. "📶 Data limit reached" is one more `ActiveMode`, on when the limit is reached and the connection
   is metered.
 - **The tidy-up and the backup check are weekly `PeriodicJob`s** that record their outcome in `LastRuns` and tell the
   person through one `HousekeepingNotifier` (its own low-importance channel): the tidy-up only when something moved,

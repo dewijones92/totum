@@ -66,6 +66,7 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.NoReconciledAccountProgress
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.ReconciledAccountProgress
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
@@ -109,6 +110,7 @@ import com.dewijones92.totum.mobiledata.InMemoryMobileDataStore
 import com.dewijones92.totum.mobiledata.MobileDataMeter
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
+import com.dewijones92.totum.music.HeardSongs
 import com.dewijones92.totum.music.KeptArtistSongs
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.music.MusicRadio
@@ -216,6 +218,7 @@ class FakeAppContainer(
     override val lockingDownloads: LockingDownloadManager =
         LockingDownloadManager(downloadManager, InMemoryDownloadLocks()),
     override val kidLock: KidLock = KidLock(),
+    override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> = MutableStateFlow(null),
     override val gestureLock: GestureLock = GestureLock(InMemoryGestureLockStore()),
     override val feedCache: FeedCache = NoOpFeedCache,
     override val channelLatestUploads: ChannelLatestUploads = ChannelLatestUploads(
@@ -317,6 +320,10 @@ class FakeAppContainer(
         DownloadChooser(appPreferences, downloadManager, applicationScope)
     }
 
+    override val collectionDownloads: CollectionDownloads by lazy {
+        CollectionDownloads(downloadManager, episodeDownloads, downloadChooser, applicationScope, operations)
+    }
+
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
     override val channelChooser: ChannelChooser by lazy {
@@ -332,6 +339,8 @@ class FakeAppContainer(
             discover = discoverEngine(),
             operations = operations,
             placementChooser = placementChooser,
+            variety = { appPreferences.settings.value.radioVariety },
+            heard = { HeardSongs { statsLog.all() }.read() },
         )
     }
 
@@ -550,8 +559,6 @@ class FakeAppContainer(
 
     override fun autoDownloadAllowedNow(): Boolean = true
 
-    override val autoDownloadsPausedForRoom: kotlinx.coroutines.flow.StateFlow<DownloadRoom?> =
-        kotlinx.coroutines.flow.MutableStateFlow(null)
     override fun refreshExtractorEngine() = Unit
 
     override fun startQueueAutoDownload() = Unit

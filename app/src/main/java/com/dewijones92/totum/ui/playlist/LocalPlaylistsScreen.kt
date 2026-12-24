@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.LocalPlaylist
+import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.BulkAction
@@ -44,6 +46,7 @@ import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.SelectableList
 import com.dewijones92.totum.ui.common.SelectionCheckbox
 import com.dewijones92.totum.ui.common.isSelecting
+import com.dewijones92.totum.ui.common.offlineText
 import com.dewijones92.totum.ui.common.orSelected
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rememberSelection
@@ -59,6 +62,8 @@ fun LocalPlaylistsScreen(
 ) {
     val viewModel: LocalPlaylistsViewModel = viewModel(factory = LocalPlaylistsViewModel.factory(container))
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val offline by viewModel.offline.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
     var creating by remember { mutableStateOf(false) }
     val listFilter = rememberListFilter("local-playlists")
 
@@ -73,7 +78,18 @@ fun LocalPlaylistsScreen(
                     )
                 }
             }
-            PlaylistList(playlists, listFilter, onOpen, onDelete = rememberDeletePlaylistsWithUndo(viewModel.removals))
+            PlaylistList(
+                playlists,
+                offline,
+                listFilter,
+                onOpen,
+                onDownload = { chosen ->
+                    val title = chosen.singleOrNull()?.name
+                        ?: resources.getQuantityString(R.plurals.playlists_chosen, chosen.size, chosen.size)
+                    container.collectionDownloads.ask(title, "the playlists list") { viewModel.everythingIn(chosen) }
+                },
+                onDelete = rememberDeletePlaylistsWithUndo(viewModel.removals),
+            )
         }
     }
 
@@ -90,7 +106,7 @@ fun LocalPlaylistsScreen(
 }
 
 @Composable
-private fun PlaylistRow(playlist: LocalPlaylist, onClick: () -> Unit) {
+private fun PlaylistRow(playlist: LocalPlaylist, offline: OfflineCount?, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -119,6 +135,13 @@ private fun PlaylistRow(playlist: LocalPlaylist, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (offline != null && offline.total > 0) {
+                Text(
+                    text = offlineText(LocalResources.current, offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.run { if (offline.complete) primary else onSurfaceVariant },
+                )
+            }
         }
         if (isSelecting()) SelectionCheckbox(playlist.id.value, playlist.name)
     }
@@ -156,8 +179,10 @@ internal fun NamePlaylistDialog(
 @Composable
 private fun PlaylistList(
     playlists: List<LocalPlaylist>,
+    offline: Map<PlaylistId, OfflineCount>,
     listFilter: ListFilter,
     onOpen: (PlaylistId) -> Unit,
+    onDownload: (List<LocalPlaylist>) -> Unit,
     onDelete: (List<LocalPlaylist>) -> Unit,
 ) {
     val selection = rememberSelection("local-playlists")
@@ -179,14 +204,16 @@ private fun PlaylistList(
             shown,
             { it.id.value },
             { chosen ->
-                listOf(
+                listOfNotNull(
+                    BulkAction(R.string.download_all) { onDownload(chosen) }
+                        .takeIf { chosen.any { (offline[it.id]?.missing ?: 0) > 0 } },
                     BulkAction(R.string.playlist_delete) { onDelete(chosen) },
                 )
             },
         ) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.id.value }) { playlist ->
-                    PlaylistRow(playlist, onClick = { onOpen(playlist.id) })
+                    PlaylistRow(playlist, offline[playlist.id], onClick = { onOpen(playlist.id) })
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }

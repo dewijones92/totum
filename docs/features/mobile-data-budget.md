@@ -3,7 +3,7 @@ title: A daily mobile-data budget
 kind: feature
 status: built 2026-11-06 (tests to follow; counter not yet seen on a phone)
 area: playback
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # A daily mobile-data budget
@@ -20,7 +20,8 @@ sound only on mobile data. Decisions in [ADR 129](../adr/0129-periodic-jobs-reme
   "📶 Data limit reached: …").
 - **Over the limit** (`MeteredAudioSwitch`, no second switch): on a metered connection a playing video goes to sound
   after the usual 15 s hold, even one the person put the picture back on, and a notification says the limit was
-  reached. Turning the limit off or raising it, or Wi-Fi, ends it; the picture is not put back by itself (as ever).
+  reached. A video playing from a file on the
+  phone costs no data and keeps its picture. Turning the limit off or raising it, or Wi-Fi, ends it; the picture is not put back by itself (as ever).
 - **The chip** "📶 Data limit reached" in the active-modes row ([active-modes](active-modes.md)) while the limit is
   reached and the connection is metered.
 - **Not done:** downloads are counted but not blocked; Stats has no line for it (it reads an event log, not this

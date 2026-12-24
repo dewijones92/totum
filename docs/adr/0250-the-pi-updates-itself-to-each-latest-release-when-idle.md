@@ -344,10 +344,14 @@ Options weighed with Dewi:
 - **Only `totum-fetch`.** `ai-service`, `totum-auth`, TorrServer, Prowlarr and the rest are still deployed by hand as
   `server/README.md` says, and `updatepi.sh` still updates their images weekly.
 - **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
-  rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold: `sudo systemctl
-  disable --now totum-update.timer` (a run already going then stops at its next hold check; `sudo systemctl stop
-  totum-update.service` only while its journal shows it waiting for quiet, never once it is deploying), and `sudo
-  systemctl enable --now` with the timer's full path to resume.
+  rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold, **before** the roll
+  back, in this order: `sudo systemctl disable --now totum-update.timer`; `journalctl -u totum-update -n 5 --no-pager`;
+  `sudo systemctl stop totum-update.service` only if the journal, re-read just before the stop, shows a run waiting for
+  quiet, never once it says "deploying"; wait for a replacement in progress to finish (the unit is `Type=oneshot`, so
+  `systemctl is-active totum-update.service` says `activating` while a run is going: wait until it says `inactive` or
+  `failed`); then roll back. `sudo systemctl enable --now` with the timer's full path resumes. A run already going
+  stops at its next hold check only once the hold-aware scripts are on the Pi, which they reach with the timer's own
+  pull of the release that contains them; before that, a run already going finishes regardless.
   Stopping `totum-fetch` does not stop the timer. Until the hold amendment below, the docs called the first command
   "the whole hold"; that was wrong (CodeRabbit on PR #72): the kick checked the timer, then asked `is-active` for up to
   its timeout, then started the unit, so a `disable --now` in that window still started an update, and a run already
@@ -533,10 +537,15 @@ themselves, and for the docs to give the real procedure.
   test now checks for those verbs rather than for the word `systemctl`.
 - **What remains.** A deploy already past its last check, in the seconds between it and `docker compose up -d`,
   finishes; the check's own line says so. A run that is past the hand-off and waiting for quiet is caught at the pull.
-  So `disable --now` is the whole procedure; `sudo systemctl stop totum-update.service` (the lock is released when the
-  run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
+  So `disable --now` is what holds, but it is not the whole procedure: before a roll back by hand, the journal is read
+  and any replacement in progress is waited out (`server/README.md` gives the steps). `sudo systemctl stop
+  totum-update.service` (the lock is released when the run dies) only ends a wait for quiet sooner, and `server/README.md` limits it to a run whose last journal lines show
   it waiting (the orchestrator's correction): the unit sets no `KillMode`, so a stop once it says "deploying …" can
-  kill `docker compose up -d` mid-recreate and leave `totum-fetch` down.
+  kill `docker compose up -d` mid-recreate and leave `totum-fetch` down. CodeRabbit's last review of #72 (after its
+  merge; the orchestrator relayed it) corrected the order in the docs: the hold comes first, before any roll back by
+  hand, then the journal, the stop only for a run waiting for quiet, a wait for any replacement in progress to finish,
+  and only then the roll back. These checks apply only once the hold-aware scripts are on the Pi; they arrive with the
+  timer's own pull of the release that contains them, and until then a run already going finishes regardless.
 - Tests, each red against the code before this amendment by reading (none was run by the builder) except the deploy by
   hand ignoring a disabled timer and the kick's own `TOTUM_KICK_TIMER` winning, which pass on the old code too and
   guard what must not change: in `update_to_latest_test.py`, an enabled timer asked before

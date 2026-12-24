@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.settings.AppPreferences
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,6 +22,7 @@ class PlacementChooser(private val prefs: AppPreferences) {
         val remembered: PlayPlacement,
         internal val go: (placement: PlayPlacement, randomStarts: Boolean, includeShorts: Boolean) -> Unit,
         internal val withdrawn: () -> Unit = {},
+        val offersVariety: Boolean = false,
     )
 
     private val asking = MutableSharedFlow<Ask>(extraBufferCapacity = ASKS_HELD)
@@ -30,6 +32,8 @@ class PlacementChooser(private val prefs: AppPreferences) {
     private var open: Ask? = null
 
     val remembered: PlayPlacement get() = prefs.settings.value.playPlacement
+
+    val rememberedVariety: RadioVariety get() = prefs.settings.value.radioVariety
 
     val rememberedIncludeShorts: Boolean get() = prefs.settings.value.shuffleIncludeShorts
 
@@ -54,7 +58,12 @@ class PlacementChooser(private val prefs: AppPreferences) {
         go: (placement: PlayPlacement, randomStarts: Boolean, includeShorts: Boolean) -> Unit,
     ) = offer(Ask(entryPoint, title, count, true, true, remembered, go))
 
-    suspend fun pick(entryPoint: String, title: String, count: Int? = null): PlayPlacement? =
+    suspend fun pick(
+        entryPoint: String,
+        title: String,
+        count: Int? = null,
+        offersVariety: Boolean = false,
+    ): PlayPlacement? =
         suspendCancellableCoroutine { waiting ->
             offer(
                 Ask(
@@ -66,16 +75,25 @@ class PlacementChooser(private val prefs: AppPreferences) {
                     remembered = remembered,
                     go = { placement, _, _ -> waiting.answer(entryPoint, title, placement) },
                     withdrawn = { waiting.answer(entryPoint, title, null) },
+                    offersVariety = offersVariety,
                 ),
             )
         }
 
-    fun choose(ask: Ask, placement: PlayPlacement, randomStarts: Boolean = false, includeShorts: Boolean = false) {
+    fun choose(
+        ask: Ask,
+        placement: PlayPlacement,
+        randomStarts: Boolean = false,
+        includeShorts: Boolean = false,
+        variety: RadioVariety = rememberedVariety,
+    ) {
         if (open === ask) open = null
         val changed = placement != ask.remembered
         val shortsBefore = rememberedIncludeShorts
         val randomBefore = rememberedRandomStarts
+        val varietyBefore = rememberedVariety
         prefs.setPlayPlacement(placement)
+        if (ask.offersVariety && variety != varietyBefore) prefs.setRadioVariety(variety)
         if (ask.offersShorts) prefs.setShuffleIncludeShorts(includeShorts)
         if (ask.shuffles) prefs.setShuffleRandomStarts(randomStarts)
         Diag.log(
@@ -84,7 +102,9 @@ class PlacementChooser(private val prefs: AppPreferences) {
                 "[remembered=${ask.remembered.diagName} changed=$changed shuffles=${ask.shuffles} " +
                 "randomStarts=$randomStarts offersShorts=${ask.offersShorts} includeShorts=$includeShorts " +
                 "shortsWasRemembered=$shortsBefore shortsNowRemembered=$rememberedIncludeShorts " +
-                "randomWasRemembered=$randomBefore randomNowRemembered=$rememberedRandomStarts]",
+                "randomWasRemembered=$randomBefore randomNowRemembered=$rememberedRandomStarts " +
+                "offersVariety=${ask.offersVariety} varietyWas=${varietyBefore.diagName} " +
+                "varietyNow=${rememberedVariety.diagName}]",
         )
         ask.go(placement, randomStarts, includeShorts)
     }

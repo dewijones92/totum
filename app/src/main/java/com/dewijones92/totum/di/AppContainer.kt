@@ -209,6 +209,7 @@ import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
@@ -295,6 +296,7 @@ import com.dewijones92.totum.mobiledata.reachedLimit
 import com.dewijones92.totum.moments.withMoments
 import com.dewijones92.totum.music.AccountFollows
 import com.dewijones92.totum.music.AlbumYears
+import com.dewijones92.totum.music.HeardSongs
 import com.dewijones92.totum.music.KeptArtistSongs
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.music.MusicRadio
@@ -588,6 +590,7 @@ interface AppContainer {
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
+    val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
     val channelChooser: ChannelChooser
 
@@ -1452,6 +1455,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    override val collectionDownloads: CollectionDownloads by lazy {
+        CollectionDownloads(
+            downloadManager,
+            episodeDownloads,
+            downloadChooser,
+            applicationScope,
+            operations,
+            finding = { title -> context.getString(R.string.collection_finding, title) },
+        )
+    }
+
     override val placementChooser: PlacementChooser by lazy { PlacementChooser(appPreferences) }
 
     override val channelChooser: ChannelChooser by lazy {
@@ -1798,6 +1812,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             playingVideoId = {
                 playbackController.state.value?.takeIf { it.hasVideo && it.isPlaying }?.itemId
             },
+            playsFromThisPhone = { PlayRoutes.playsFromThisPhone(it.value) },
             switchToAudio = {
                 // The real "listen only" mode, not a private one — so the player's own toggle is
                 // the undo, and the choice survives to the next item as the person would expect.
@@ -2527,6 +2542,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             discoverEngine(),
             operations,
             placementChooser,
+            variety = { appPreferences.settings.value.radioVariety },
+            heard = { HeardSongs { statsLog.all() }.read() },
         )
     }
 

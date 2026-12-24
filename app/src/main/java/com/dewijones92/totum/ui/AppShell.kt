@@ -38,13 +38,13 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.ReelStart
-import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.navigation.TabNews
 import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.BannerVisibility
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.Dock
 import com.dewijones92.totum.ui.common.HeaderScrollHost
@@ -55,9 +55,11 @@ import com.dewijones92.totum.ui.common.LocalQueueSkip
 import com.dewijones92.totum.ui.common.MusicPage
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RequestNotificationPermissionOnce
+import com.dewijones92.totum.ui.common.ShellBannerEndsInPictureInPicture
 import com.dewijones92.totum.ui.common.ShellBanners
 import com.dewijones92.totum.ui.common.SnackbarOffers
 import com.dewijones92.totum.ui.common.SteadyPlayback
+import com.dewijones92.totum.ui.common.rememberBannerVisibility
 import com.dewijones92.totum.ui.common.rememberFacedFrom
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
 import com.dewijones92.totum.ui.library.LibraryScreen
@@ -75,6 +77,7 @@ import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
 import com.dewijones92.totum.ui.player.rememberWatchActions
+import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
@@ -114,6 +117,7 @@ fun AppShell(
     var shellSource by remember { mutableStateOf<MediaSource?>(null) }
     val tabs = rememberTabNavigation()
     val snackbar = remember { SnackbarHostState() }
+    val banners = rememberBannerVisibility()
     val offers = rememberSnackbarOffers(snackbar)
     val controller = container.playbackController
     val shell by rememberShellPlayback(controller)
@@ -130,7 +134,7 @@ fun AppShell(
     // A floating window is centimetres across: the nav bar, mini player and scrolling
     // description would leave no room for the picture, so it renders alone.
     if (inPip) {
-        FloatingVideo(shell?.hasVideo == true, controller.player, modifier)
+        PictureInPicture(container, banners, shell?.hasVideo == true, modifier)
         return
     }
 
@@ -148,8 +152,9 @@ fun AppShell(
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
-    AnswerDownloadsRequests(consume = false) {
-        Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
+    AnswerLibraryRequests { what ->
+        Diag.log("nav", "$what asked for: switching to the Library from ${selected.name}")
+        tabs.tabChosen()
         selected = TopLevelDestination.Library
         showFullPlayer = false
         shortsReel = null
@@ -174,13 +179,15 @@ fun AppShell(
         }
         ProvidePlayStates(container, onOpenSource = openSource) {
             Box(modifier = modifier.fillMaxSize()) {
+                val shellCovered = showFullPlayer || shortsReel != null || shellSource != null
                 ShellScaffold(
                     container,
+                    banners,
                     selected,
                     tabs,
-                    showFullPlayer || shortsReel != null,
+                    shellCovered,
                     openPlayer,
-                    snackbar.takeUnless { showFullPlayer || shortsReel != null || shellSource != null },
+                    snackbar.takeUnless { shellCovered },
                     { selected = it }
                 ) { shortsReel = it }
 
@@ -195,9 +202,7 @@ fun AppShell(
                 // The Shorts reel is a full-screen overlay (above the nav + mini player),
                 // so vertical swipes page between shorts without the app chrome in the way.
                 shortsReel?.let { ShortsReelScreen(container, it, onBack = { shortsReel = null }) }
-                if (showFullPlayer || shortsReel != null || shellSource != null) {
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-                }
+                SnackbarOverTheShell(snackbar, shellCovered, Modifier.align(Alignment.BottomCenter))
                 // Last in the Box so it draws over everything, including the full player and
                 // any overlay: "is the app doing something" is a question worth answering
                 // from whatever screen the user is on.
@@ -205,6 +210,22 @@ fun AppShell(
             }
         }
     }
+}
+
+@Composable
+private fun SnackbarOverTheShell(snackbar: SnackbarHostState, shellCovered: Boolean, modifier: Modifier) {
+    if (shellCovered) SnackbarHost(snackbar, modifier.navigationBarsPadding())
+}
+
+@Composable
+private fun PictureInPicture(
+    container: AppContainer,
+    banners: BannerVisibility,
+    hasVideo: Boolean,
+    modifier: Modifier,
+) {
+    ShellBannerEndsInPictureInPicture(container, banners)
+    FloatingVideo(hasVideo, container.playbackController.player, modifier)
 }
 
 @Suppress("LongParameterList")
@@ -249,17 +270,18 @@ private fun ClearShellForExternalSearch(tabs: TabNavigation, onExternalSearch: (
 @Composable
 private fun ShellScaffold(
     container: AppContainer,
+    banners: BannerVisibility,
     selected: TopLevelDestination,
     tabs: TabNavigation,
-    coveredByPlayer: Boolean,
+    covered: Boolean,
     onExpand: () -> Unit,
     snackbar: SnackbarHostState?,
     onSelect: (TopLevelDestination) -> Unit,
     onOpenShorts: (ReelStart) -> Unit,
 ) {
-    CompositionLocalProvider(LocalAnimationsHidden provides coveredByPlayer) {
+    CompositionLocalProvider(LocalAnimationsHidden provides covered) {
         Scaffold(
-            topBar = { ShellBanners(container, selected) },
+            topBar = { ShellBanners(container, selected, banners) },
             snackbarHost = { snackbar?.let { SnackbarHost(it) } },
             bottomBar = {
                 BottomBar(

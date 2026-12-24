@@ -2,10 +2,12 @@ package com.dewijones92.totum.database
 
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.playlist.RemovedPlaylist
+import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
+import com.dewijones92.totum.domain.persistedCanBeFetched
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -18,6 +20,12 @@ public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : LocalPl
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =
         dao.observeItems(id.value).map { list -> list.mapNotNull(::playlistItemFrom) }
+
+    override fun observeMembers(): Flow<Map<PlaylistId, List<CollectionMember>>> = dao.observeMembers().map { rows ->
+        rows.groupBy({ PlaylistId(it.playlistId) }) { row ->
+            CollectionMember(MediaItemId(row.itemId), persistedCanBeFetched(row.playbackType, row.hasMediaUrl))
+        }
+    }
 
     override suspend fun create(name: String): PlaylistId {
         val id = UUID.randomUUID().toString()
@@ -45,9 +53,8 @@ public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : LocalPl
         }
     }
 
-    override suspend fun addItem(id: PlaylistId, item: PlayableItem) {
-        dao.insertItem(item.toEntity(id.value, dao.nextPosition(id.value)))
-    }
+    override suspend fun addItem(id: PlaylistId, item: PlayableItem): Boolean =
+        dao.insertItem(item.toEntity(id.value, dao.nextPosition(id.value))) != ALREADY_THERE
 
     override suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int) {
         if (dao.countOf(id.value, item.item.id.value) > 0) return
@@ -86,5 +93,9 @@ public class RoomLocalPlaylistStore(private val dao: LocalPlaylistDao) : LocalPl
             handle = handle,
             mediaUrl = item.mediaUrl?.storedValue(),
         )
+    }
+
+    private companion object {
+        const val ALREADY_THERE = -1L
     }
 }

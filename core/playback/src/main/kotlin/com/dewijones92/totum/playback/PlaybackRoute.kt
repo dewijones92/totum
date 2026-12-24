@@ -28,13 +28,15 @@ import kotlinx.coroutines.flow.update
 public fun routeOf(uri: String, fromDisk: Boolean): String = when {
     // Told, not sniffed. The caller has `localPath` in hand; re-deriving it from `file:` was one
     // quarter of the answer still being reconstructed, in the change whose point was to stop.
-    fromDisk -> "a local file"
+    fromDisk -> LOCAL_FILE
     SabrSessions.parse(uri) != null -> "sabr"
     uri.contains("hls_playlist") -> "hls"
     LocalManifests.servesManifest(uri) -> "a live manifest Totum built"
     uri.startsWith("http://127.0.0.1") || uri.startsWith("http://localhost") -> "the torrent server"
     else -> "a direct url"
 }
+
+internal const val LOCAL_FILE = "a local file"
 
 public object PlayRoutes {
     private const val KEPT = 64
@@ -52,6 +54,9 @@ public object PlayRoutes {
     }
 
     public fun of(itemId: String): String? = synchronized(routes) { routes[itemId] }
+
+    /** False for an item with no recorded route: what is not known to be on the phone may be spending data. */
+    public fun playsFromThisPhone(itemId: String): Boolean = of(itemId) == LOCAL_FILE
 
     public fun forget(itemId: String) {
         val had = synchronized(routes) { routes.remove(itemId) != null }

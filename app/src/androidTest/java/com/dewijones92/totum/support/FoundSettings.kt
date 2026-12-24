@@ -55,6 +55,7 @@ private val SETTINGS = listOf(
     Setting("downloadChoice", { it.downloadChoice }) { _, found -> setDownloadChoice(found.downloadChoice) },
     Setting("downloadPlace", { it.downloadPlace }) { _, found -> setDownloadPlace(found.downloadPlace) },
     Setting("playPlacement", { it.playPlacement }) { _, found -> setPlayPlacement(found.playPlacement) },
+    Setting("radioVariety", { it.radioVariety }) { _, found -> setRadioVariety(found.radioVariety) },
     Setting("shuffleIncludeShorts", { it.shuffleIncludeShorts }) { _, found ->
         setShuffleIncludeShorts(found.shuffleIncludeShorts)
     },

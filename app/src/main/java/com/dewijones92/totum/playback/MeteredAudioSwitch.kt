@@ -31,12 +31,15 @@ import kotlinx.coroutines.launch
  * @param metered whether the active connection charges by the byte (mobile, hotspot).
  * @param playingVideoId the item playing WITH VIDEO, or null when there is nothing to downgrade —
  *   already audio, paused, or stopped.
+ * @param playsFromThisPhone whether an item's bytes come off the phone's own storage. Such a play costs
+ *   no mobile data, so its picture is never taken away, not even over the daily limit.
  * @param switchToAudio re-plays the current item as audio from where it is.
  * @param announce tells the person what happened, and how to undo it.
  */
 internal class MeteredAudioSwitch(
     private val metered: () -> Boolean,
     private val playingVideoId: () -> MediaItemId?,
+    private val playsFromThisPhone: (MediaItemId) -> Boolean,
     private val switchToAudio: suspend () -> Boolean,
     private val announce: (MediaItemId) -> Unit,
     private val scope: CoroutineScope,
@@ -56,7 +59,7 @@ internal class MeteredAudioSwitch(
      */
     private var switched: MediaItemId? = null
 
-    private var lastStoodDownFor: MediaItemId? = null
+    private var lastStoodDown: Pair<MediaItemId, String>? = null
 
     fun start() {
         Diag.log("data", "watching for a drop onto mobile data (hold ${holdMs}ms before switching)")
@@ -76,22 +79,22 @@ internal class MeteredAudioSwitch(
             if (meteredForMs > 0) Diag.log("data", "back on unmetered network — the switch is re-armed")
             meteredForMs = 0
             switched = null
-            lastStoodDownFor = null
+            lastStoodDown = null
             return
         }
         meteredForMs += checkEveryMs
         if (meteredForMs < holdMs) return
 
         val id = playingVideoId() ?: return
+        // Before [switched] is set, so a file does not use up this stretch's one switch.
+        if (playsFromThisPhone(id)) {
+            standDown(id, "it plays from a file on this phone, which costs no data")
+            return
+        }
         val limited = overLimit()
         switched?.takeUnless { limited }?.let { first ->
-            if (id != first && lastStoodDownFor != id) {
-                Diag.log(
-                    "data",
-                    "${id.value} plays video on mobile data: not switching, this stretch already switched " +
-                        "${first.value} and the picture was put back by hand",
-                )
-                lastStoodDownFor = id
+            if (id != first) {
+                standDown(id, "this stretch already switched ${first.value} and the picture was put back by hand")
             }
             return
         }
@@ -109,6 +112,13 @@ internal class MeteredAudioSwitch(
             // opposite of what was intended and would otherwise be invisible.
             Diag.warn("data", "${id.value} could not be switched to audio — it is still using video data")
         }
+    }
+
+    /** Said once per item and reason, not on every tick. */
+    private fun standDown(id: MediaItemId, why: String) {
+        if (lastStoodDown == id to why) return
+        lastStoodDown = id to why
+        Diag.log("data", "${id.value} plays video on mobile data: not switching, $why")
     }
 
     private companion object {

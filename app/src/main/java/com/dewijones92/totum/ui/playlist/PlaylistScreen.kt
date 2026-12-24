@@ -35,9 +35,11 @@ import com.dewijones92.totum.ui.common.LoadMoreUnlessFiltered
 import com.dewijones92.totum.ui.common.LoadingMoreFooter
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaSort
+import com.dewijones92.totum.ui.common.OfflineLine
 import com.dewijones92.totum.ui.common.PinToggle
 import com.dewijones92.totum.ui.common.SectionHeaderWithSort
 import com.dewijones92.totum.ui.common.SelectableMediaList
+import com.dewijones92.totum.ui.common.downloadAllButton
 import com.dewijones92.totum.ui.common.filter
 import com.dewijones92.totum.ui.common.filterField
 import com.dewijones92.totum.ui.common.filteredByItems
@@ -45,6 +47,7 @@ import com.dewijones92.totum.ui.common.rememberChooseDownload
 import com.dewijones92.totum.ui.common.rememberItemFilters
 import com.dewijones92.totum.ui.common.rememberListFilter
 import com.dewijones92.totum.ui.common.rowFacts
+import com.dewijones92.totum.ui.music.MusicButtons
 
 /** A playlist's videos, played/downloaded through the same shared row as everywhere else. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +92,7 @@ fun PlaylistScreen(
                             state.error -> item { ListMessage(stringResource(R.string.feed_error)) }
                             state.videos.isEmpty() -> item { ListMessage(stringResource(R.string.feed_empty)) }
                             else -> {
+                                item { PlaylistDownload(container, playlist.title, state, viewModel) }
                                 item { VideosHeading(state, viewModel::setSort, listFilter, itemFilters) }
                                 filterField(listFilter, shown.size, state.videos.size, hosted = true)
                                 items(shown, key = { it.id.value }) { video ->
@@ -110,6 +114,24 @@ fun PlaylistScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PlaylistDownload(
+    container: AppContainer,
+    title: String,
+    state: PlaylistViewModel.UiState,
+    viewModel: PlaylistViewModel,
+) = Column {
+    val songsOnly = state.videos.all { it.contentKind == MediaContentKind.MUSIC }
+    MusicButtons(
+        listOfNotNull(
+            downloadAllButton(state.offline, songsOnly, moreToRead = state.canLoadMore) {
+                container.collectionDownloads.ask(title, "an account playlist page", viewModel::everything)
+            },
+        ),
+    )
+    OfflineLine(state.offline, moreToRead = state.canLoadMore)
 }
 
 @Composable

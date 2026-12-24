@@ -56,8 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install ffmpeg + yt-dlp
+        timeout-minutes: 6
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          tools/ci/apt-install.sh ffmpeg
           python3 -m pip install "yt-dlp==2026.6.9"
       - name: Verify SponsorBlock segments are cut from downloads
         run: python3 tools/sponsorblock-verify/verify_sponsorblock_cut.py
@@ -276,7 +277,8 @@ jobs:
         run: sh server/totum-cli/patches/apply.sh python3
 
       - name: Install ffmpeg for the Pi's sound-processing tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        timeout-minutes: 5
+        run: tools/ci/apt-install.sh ffmpeg
 
       - name: Install PyYAML for the preflight (Python 3.12 is not the runner's own Python, which has it)
         run: python3 -m pip install "PyYAML==6.0.3"
@@ -285,7 +287,7 @@ jobs:
         run: python3 tools/ci/preflight.py
 
       - name: Static analysis (detekt)
-        run: ./gradlew detekt --no-daemon
+        run: ./gradlew detekt --no-daemon --continue
 
       - name: Duplicate code (CPD)
         run: ./gradlew cpdCheck --no-daemon
@@ -294,7 +296,7 @@ jobs:
         run: ./gradlew lint --no-daemon
 
       - name: Unit tests
-        run: ./gradlew test --no-daemon
+        run: ./gradlew test --no-daemon --continue
 
       # Reads the JUnit XML the tasks above already wrote and puts a table on the run page —
       # every failure named, with its message, plus annotations. `if: always()` because the
