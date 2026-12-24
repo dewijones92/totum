@@ -69,9 +69,10 @@ So:
   lines did), then waits for two things: internet over Wi-Fi that Android itself has checked (60 s at most), and the home screen in
   front (20 s at most). A good emulator goes on as soon as both are there. Metered internet is mobile data, and not
   enough.
-- **One repair for each, never a second.** With no internet at all the emulator is stopped and started again (a start
-  takes about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. With mobile data standing in for
-  broken Wi-Fi, [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). With something else in
+- **One repair for each, never a second.** With no network at all the emulator is stopped and started again (a start
+  takes about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. When Wi-Fi was joined and does
+  not work, or mobile data stands in for it,
+  [Wi-Fi is forgotten and joined anew](#wi-fi-that-is-broken-from-the-start). With something else in
   front, Home is pressed.
 - **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
   with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
@@ -106,7 +107,7 @@ What the log shows:
 - **Second start: Android found the network twice and never tried to join it.** The four emulators above whose Wi-Fi was
   broken from the start never joined again either, after 7 to 45 times of switching Wi-Fi on.
 
-What a real emulator then showed, broken on purpose by a temporary commit (run 51659952557, 24 Dec 2026):
+What real emulators then showed, broken on purpose by a temporary commit (runs 51659952557 and 51660938362, 24 Dec 2026):
 
 - **Without a default route, Android gives up on the network and saves that.** With the route taken away as Wi-Fi was
   joined, `dumpsys wifi` said `NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT`, as Android's source (`ClientModeImpl`)
@@ -114,8 +115,11 @@ What a real emulator then showed, broken on purpose by a temporary commit (run 5
 - **It then never joins that network by itself**: 0 times in the 60 s after a restart that kept the phone's data, and 0
   after switching Wi-Fi off and on 3 times. That is what the second start above and the four older emulators looked like,
   but their logs do not name the mark, so that it was the same there is likely and not proven.
-- **Forgetting the network and joining it anew cured both states**, a few seconds after it was tried. The check took
-  71.2 s and 69.5 s, 60 s of it the usual wait before a repair.
+- **So a restart is the wrong repair for Wi-Fi that had no internet.** One of these emulators had no mobile data yet, so
+  the first version of this repair took it for one with no internet at all and started it again. It came back with the
+  mark, stayed off Wi-Fi, and the job stopped. Which repair is done now depends on whether there is a network at all.
+- **Forgetting the network and joining it anew cured both states**, in 4 of 4 tries, within seconds. The check took
+  69.5 to 71.3 s, 60 s of it the usual wait before a repair.
 
 What is suspected, and no more:
 

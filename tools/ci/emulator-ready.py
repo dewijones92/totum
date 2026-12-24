@@ -5,8 +5,8 @@ On 24 Dec 2026 one emulator started with no internet and another with an Android
 tests that needed those things failed one by one, half an hour later, as if the change under test were at fault. So this
 looks once, before any test: internet over Wi-Fi, and the home screen in front. Mobile data is not enough: it hid broken
 Wi-Fi on three more emulators that day, where a test of leaving Wi-Fi failed, or passed for nothing. What is missing is
-repaired once: Wi-Fi is joined anew when only Wi-Fi is wrong, the emulator is started again when there is no internet
-at all, and Home is pressed. If that does not help, the job stops here and says why.
+repaired once: Wi-Fi is joined anew when it does not work, the emulator is started again when it has no network at all,
+and Home is pressed. If that does not help, the job stops here and says why.
 
 It checks the emulator and never a test: nothing here runs a test again. When Android's answer cannot be read, that is a
 warning, not a broken emulator, and the tests run.
@@ -115,12 +115,12 @@ class Machine:
 
 class Wrong(NamedTuple):
     """Something that keeps the emulator from being ready. `unread` when Android's answer was not in the form expected
-    here: that says nothing about the emulator, so it is a warning and the tests run. `only_wifi` when there is
-    internet, but over mobile data."""
+    here: that says nothing about the emulator, so it is a warning and the tests run. `no_network` when Android
+    is on no network of any kind."""
 
     what: str
     unread: bool = False
-    only_wifi: bool = False
+    no_network: bool = False
 
 
 def check_internet(connectivity: str) -> Wrong | None:
@@ -130,7 +130,7 @@ def check_internet(connectivity: str) -> Wrong | None:
     if default is None:
         return Wrong("which network Android uses", unread=True)
     if default.group(1) == "none":
-        return Wrong("no working internet: it has no network at all")
+        return Wrong("no working internet: it has no network at all", no_network=True)
     network = f"network{{{default.group(1)}}}"
     for line in connectivity.splitlines():
         if "NetworkAgentInfo{" in line and network in line:
@@ -142,10 +142,7 @@ def check_internet(connectivity: str) -> Wrong | None:
             if "VALIDATED" not in words:
                 return Wrong(f"no working internet: Android's own check could not reach it over network {default.group(1)}")
             if "NOT_METERED" not in words:
-                return Wrong(
-                    f"no working Wi-Fi: Android uses network {default.group(1)}, which is metered, so mobile data",
-                    only_wifi=True,
-                )
+                return Wrong(f"no working Wi-Fi: Android uses network {default.group(1)}, which is metered, so mobile data")
             return None
     return Wrong(f"what network {default.group(1)} can do", unread=True)
 
@@ -265,9 +262,10 @@ class Emulator:
         """What is still wrong with the emulator after one repair for each thing, or nothing."""
         self.set_up()
         if wrong := self.broken(self.internet, INTERNET_S):
+            # A restart cannot help Wi-Fi that was joined and had no internet: Android still remembers that afterwards.
             repair, doing = (
-                (self.join_wifi_anew, "joining Wi-Fi anew") if wrong.only_wifi
-                else (self.start_again, "starting the emulator again")
+                (self.start_again, "starting the emulator again") if wrong.no_network
+                else (self.join_wifi_anew, "joining Wi-Fi anew")
             )
             print(f"dewidebug emulator-ready: after {INTERNET_S} s, {wrong.what}; {doing}")
             self.keep_log("logcat-start-before-repair.txt")
