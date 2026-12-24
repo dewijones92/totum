@@ -116,7 +116,7 @@ class PinCardsTest {
 
         card(halfway).assert(hasText("🎙️ $MAKER"))
         card(halfway).assert(hasText("📱 Sound"))
-        card(halfway).assert(says(R.string.status_offline_audio))
+        card(halfway).assert(!says(R.string.status_offline_audio))
         card(finished).assert(says(R.string.status_played))
         card(fresh).assert(hasText("45%", substring = true))
         TestShots.take("pin-cards-items")

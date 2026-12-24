@@ -103,6 +103,7 @@ so two albums with one title can share such a song. A song that carries no album
 | The item menu's Details | nothing | the answer |
 
 **The kind is said once on a card that has it in words.** A pinned card says "🎬 Video" in words, so its small kind picture is gone.
+The small download picture went with it: alone on a line, it only repeated the 📱 line under it.
 Rows and Carry on have no such words and keep the picture.
 
 **Counted, not logged per row.** `KeptTally` keeps, for each kind of place in the app, the last answer for each thing shown (the last

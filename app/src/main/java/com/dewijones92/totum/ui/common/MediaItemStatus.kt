@@ -59,7 +59,15 @@ internal fun MediaItemStatus(
     NoteKept(shownOn, item.id.value, kept.answer())
     val (copies, noCopy) = kept.lines(LocalResources.current).partition { it.place != null }
     Column(modifier) {
-        StatusSignals(shown, playState, downloadState, homeJobOf(item.id), piSaysOf(item.id), noCopy)
+        StatusSignals(
+            shown = shown,
+            playState = playState,
+            downloadState = downloadState,
+            home = homeJobOf(item.id),
+            pi = piSaysOf(item.id),
+            noCopy = noCopy,
+            formIcon = !kindInWords,
+        )
         KeptText(copies)
     }
 }
@@ -72,6 +80,7 @@ private fun StatusSignals(
     home: HomeJob?,
     pi: PiSays,
     noCopy: List<KeptLine>,
+    formIcon: Boolean,
 ) {
     FlowRow(
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -86,7 +95,7 @@ private fun StatusSignals(
         // the earlier "a download is a download"): the queue fetches audio automatically, so
         // most offline items are audio — and "I have this offline" meaning two different
         // things with one glyph is exactly the ambiguity worth removing.
-        if (downloadState is DownloadState.Downloaded) {
+        if (formIcon && downloadState is DownloadState.Downloaded) {
             if (downloadState.audioOnly) {
                 StatusIcon(Icons.Filled.Headphones, R.string.status_offline_audio)
             } else {

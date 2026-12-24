@@ -89,6 +89,7 @@ fun PlaylistRow(
     browseId: String? = null,
     countedAs: Pin? = null,
 ) {
+    val pin = browseId?.let { Pin.Playlist(it, title, artworkUrl?.value, music = true) }
     CollectionRow(
         title = title,
         lines = listOfNotNull(countText?.let { "${FactEmoji.SONG} $it" }),
@@ -97,8 +98,8 @@ fun PlaylistRow(
         onOpen = onOpen,
         modifier = modifier,
         cover = cover,
-        countedAs = countedAs,
-        pin = browseId?.let { Pin.Playlist(it, title, artworkUrl?.value, music = true) },
+        countedAs = countedAs ?: pin,
+        pin = pin,
     )
 }
 
