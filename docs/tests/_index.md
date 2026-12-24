@@ -1953,7 +1953,7 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 
 | What | Kind | Test |
 |---|---|---|
-| A first restore that cannot be listed, opened, read or finished is told, sets nothing up and writes nothing; try again; start fresh keeps every copy for good; one file is refused, from the prompt and from Settings; a phone set up before the rule; a cancelled restore (ADR 277) | JVM unit | `:app` `AFailedRestoreKeepsTheGoodBackupTest`, `DriveBackupCheckTest` (1 changed) |
+| A first restore that cannot be listed, opened, read or finished is told, sets nothing up and writes nothing; try again; start fresh keeps every copy for good, also in a folder this phone used before; the latest restored from Settings makes the place this phone's own; one file is refused, from the prompt and from Settings; a phone set up before the rule; a cancelled restore (ADR 277) | JVM unit | `:app` `AFailedRestoreKeepsTheGoodBackupTest`, `DriveBackupCheckTest` (1 changed) |
 | No answer, still loading and an error are never an empty folder | JVM unit | `:app` `SafListingTest` |
 | The same against Android's own document calls: rename, copy where renaming is refused, waiting for a folder that loads, one file with no room | instrumented (a stand-in provider) | `:app` `ABackupAlreadyInAPickedFolderIsKeptTest` |
 | The failed-restore dialog says why and each button does its own thing; pictures `backup-restore-failed`, `backup-needs-another-place` | instrumented | `:app` `ARestoreThatFailedSaysWhatToDoTest` |
@@ -1965,12 +1965,13 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Each stats bar says its day and count and opens by its own action or a tap above a short bar; each heatmap day is one sentence; picture `stats-charts` | instrumented | `:app` `TheStatsChartsSpeakTest` |
 | The spoken name of a bar for every period; the busiest hour | JVM unit | `:app` `StatsSpokenTest` |
 | At the largest letters no button on Exsurge's takeover (with a long app name), the morning question, the unlock nudge, the one-tap alarm or the hold-to-confirm dialog cuts off its words; picture `takeover-largest-letters` | instrumented | `:app` `BigLettersFitTheBigButtonsTest` |
+| Those buttons, however tall they grow, keep their round corners off the last line, and look as before when they did not grow | JVM unit | `:app` `GrowingPillTest` |
 | A home-screen icon for a video the spoiler shield hides asks for no picture; others and albums keep theirs | JVM unit | `:app` `AShieldedPinShowsNoPictureTest` |
 | Exsurge after the time zone changes: the next start and the off reminder follow the new zone, nothing is sent on landing, a due reminder comes once, a sitting is left alone | JVM unit | `:app` `ExsurgeClockMovedTest` |
 | Restored playlists keep the order they were in, newest first, above the ones already here; the in-memory store now lists newest first, as the real one does | JVM unit | `:app` `BackupServiceTest` (1 new), `PlaylistRemovalsTest` (1 changed); `:core:data` `LocalPlaylistStoreTest` (2 changed) |
 | The recorder: a switched-off voice, face or taps stays off whatever the phone allows; what is missing is named; a face bubble that throws gives a reason | JVM unit | `:app` `RecorderPureRulesTest` (3 new) |
 | The recorder's dialog rebuilt by Android keeps what was switched off | instrumented | `:app` `TheRecorderKeepsWhatWasSwitchedOffTest` |
 | Tapping an alarm's own kind changes nothing; a day circle says its name and state | instrumented | `:app` `AlarmPageEditTest` (2 new) |
-| A content check that is stopped is not a failure and marks nothing seen | JVM unit | `:app` `NewContentCheckTest` (1 new) |
-| Check now goes on after Settings is left and cannot start twice; Send my state is busy only while sending | instrumented | `:app` `SettingsWorkOutlivesThePageTest` |
+| A content check that is stopped is not a failure and marks nothing seen; one that failed or could not notify is not recorded as done | JVM unit | `:app` `NewContentCheckTest` (2 new) |
+| Check now goes on after Settings is left and cannot start twice; one that fails after the page is left is still told; Send my state is busy only while sending | instrumented | `:app` `SettingsWorkOutlivesThePageTest` |
 | A space typed after the home server's address is not part of the sign-in page | JVM unit | `:app` `SignInPageTest` |

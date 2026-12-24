@@ -50,6 +50,7 @@ fun HoldToConfirmDialog(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onNo,
+                    shape = growingPill(NO_HEIGHT),
                     modifier = Modifier.fillMaxWidth().heightIn(min = NO_HEIGHT).testTag(noTag),
                 ) { Text(texts.no, style = MaterialTheme.typography.titleMedium) }
                 HoldToConfirmButton(

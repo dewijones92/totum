@@ -49,6 +49,7 @@ import com.dewijones92.totum.reminders.kit.showOverLockScreen
 import com.dewijones92.totum.reminders.timeChoices
 import com.dewijones92.totum.theme.LocalLaurel
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.common.growingPill
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -128,7 +129,8 @@ fun QuestionScreen(alarm: DailyAlarm, defaultTime: LocalTime, onAnswer: (LocalTi
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { onAnswer(chosen) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("dailyalarm-yes")
+                shape = growingPill(YES_HEIGHT),
+                modifier = Modifier.fillMaxWidth().heightIn(min = YES_HEIGHT).testTag("dailyalarm-yes")
             ) {
                 Text(
                     stringResource(R.string.dailyalarm_yes_at, DailyAlarmNotifications.hhmm(chosen)),
@@ -139,7 +141,8 @@ fun QuestionScreen(alarm: DailyAlarm, defaultTime: LocalTime, onAnswer: (LocalTi
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = onDecline,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dailyalarm-no")
+                shape = growingPill(NO_HEIGHT),
+                modifier = Modifier.fillMaxWidth().heightIn(min = NO_HEIGHT).testTag("dailyalarm-no")
             ) {
                 Text(stringResource(R.string.dailyalarm_no_today))
             }
@@ -172,3 +175,6 @@ private fun QuestionHeading(label: String) {
         modifier = Modifier.width(96.dp).padding(vertical = 8.dp),
     )
 }
+
+private val YES_HEIGHT = 72.dp
+private val NO_HEIGHT = 56.dp
