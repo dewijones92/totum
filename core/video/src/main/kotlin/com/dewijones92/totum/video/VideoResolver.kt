@@ -37,6 +37,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -133,8 +135,13 @@ class VideoResolver(
      * The extraction currently running, if any, and what it is for. Concurrent callers for
      * the same video await this rather than starting a second one.
      */
-    private val inFlight = mutableMapOf<HttpUrl, CompletableDeferred<Resolved?>>()
+    private val inFlight = mutableMapOf<HttpUrl, CompletableDeferred<Shared>>()
     private val inFlightMutex = Mutex()
+
+    private sealed interface Shared {
+        data class Answer(val resolved: Resolved?) : Shared
+        data object Abandoned : Shared
+    }
 
     /** One resolve's inputs, together because they travel together through both player paths. */
     private data class PlayerRequest(
@@ -227,31 +234,44 @@ class VideoResolver(
         // The FIRST caller does the work on its own dispatcher and the others await it —
         // rather than handing it to a scope this class owns, which would take the work off
         // whatever dispatcher the caller (or a test) is driving.
-        val joined = inFlightMutex.withLock {
-            inFlight[watchUrl]?.takeIf { it.isActive }
+        val id = watchUrl.value.takeLast(ID_CHARS)
+        while (true) {
+            val mine = CompletableDeferred<Shared>()
+            val running = inFlightMutex.withLock {
+                inFlight[watchUrl]?.takeIf { it.isActive }.also { if (it == null) inFlight[watchUrl] = mine }
+            } ?: return lookUpForAll(mine, watchUrl, sourceId, asked, titleKnown)
+            Diag.log("resolve", "joining the extraction already running for $id ($asked)")
+            when (val shared = running.await()) {
+                Shared.Abandoned -> Diag.log(
+                    "resolve",
+                    "dewidebug $id: the lookup $asked was waiting on was cancelled before it had an answer; " +
+                        "looking it up again, or joining whoever already is",
+                )
+                is Shared.Answer -> {
+                    val answer = shared.resolved
+                    if (answer == null || titleKnown || answer.item.titleIsKnown) return answer
+                    Diag.log("resolve", "$id: the shared lookup has no title; $asked needs one")
+                }
+            }
         }
-        if (joined != null) {
-            Diag.log(
-                "resolve",
-                "joining the extraction already running for " +
-                    "${watchUrl.value.takeLast(ID_CHARS)} ($asked)",
-            )
-            val shared = joined.await()
-            if (shared == null || titleKnown || shared.item.titleIsKnown) return shared
-            Diag.log(
-                "resolve",
-                "${watchUrl.value.takeLast(ID_CHARS)}: the shared lookup has no title; $asked needs one"
-            )
-        }
+    }
 
-        val mine = CompletableDeferred<Resolved?>()
-        inFlightMutex.withLock { inFlight[watchUrl] = mine }
-        return try {
-            extractAndCache(watchUrl, sourceId, asked, titleKnown).also(mine::complete)
+    private suspend fun lookUpForAll(
+        mine: CompletableDeferred<Shared>,
+        watchUrl: HttpUrl,
+        sourceId: SourceId,
+        asked: String,
+        titleKnown: Boolean,
+    ): Resolved? {
+        var found: Resolved? = null
+        try {
+            found = extractAndCache(watchUrl, sourceId, asked, titleKnown)
+            return found
         } finally {
             // Always settled, never left hanging: whoever joined must not wait forever
             // because the caller that started the work threw or was cancelled.
-            mine.complete(null)
+            val cancelled = found == null && !currentCoroutineContext().isActive
+            mine.complete(if (cancelled) Shared.Abandoned else Shared.Answer(found))
             inFlightMutex.withLock { if (inFlight[watchUrl] === mine) inFlight.remove(watchUrl) }
         }
     }
