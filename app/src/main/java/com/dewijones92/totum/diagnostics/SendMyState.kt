@@ -19,6 +19,7 @@ internal fun StateSend.message(resources: Resources): String = when (this) {
     is StateSend.Sent -> resources.getString(R.string.settings_send_state_sent, bytes.inKb())
     StateSend.NotSignedIn -> resources.getString(R.string.settings_send_state_no_sign_in)
     StateSend.NotGathered -> resources.getString(R.string.settings_send_state_not_gathered)
+    StateSend.LowMemory -> resources.getString(R.string.settings_send_state_low_memory)
     StateSend.Refused -> resources.getString(R.string.settings_send_state_refused)
     StateSend.TestRun -> resources.getString(R.string.settings_send_state_test_run)
 }

@@ -286,7 +286,7 @@ with the file, and no copy is written.
 
 The cast strip now says what is happening: ⏳ Getting it ready for <TV>… (session made), 📦 Repackaging it for <TV>:
 N% (the ffmpeg fallback, from ffmpeg's `-progress` file), ⏳ <TV> is starting it… (manifest served), and nothing once
-the TV fetches its first segment (`CastStage`, through `CastStatus` session extras; logged `stage …`).
+the TV fetches its first segment (`CastStage`, through `CastStatus`, told only to the app's own screens, ADR 276; logged `stage …`).
 
 Judder: on the stand-in the stream's frames step 42/41 ms (millisecond MKV timestamps, under 1 ms off 41.7 ms, the
 same before and after), so the stream is even; the stand-in itself dropped frames even for a light 720p AVC control on

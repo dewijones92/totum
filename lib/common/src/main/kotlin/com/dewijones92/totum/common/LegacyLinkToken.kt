@@ -12,8 +12,10 @@ public object LegacyLinkToken {
     private val later = Regex("&totumToken=$VALUE")
     private val stripped = AtomicLong()
 
+    public fun isIn(text: String): Boolean = text.contains(PARAMETER)
+
     public fun strip(text: String, where: String): String {
-        if (!text.contains(PARAMETER)) return text
+        if (!isIn(text)) return text
         val found = parameter.findAll(text).count()
         var cleaned = text
         while (cleaned.contains(PARAMETER)) {

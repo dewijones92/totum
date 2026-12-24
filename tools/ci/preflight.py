@@ -17,7 +17,8 @@ Checks, cheapest first:
    line. This is the bug class, not just the instance: the pattern is correct in an ordinary `run:` block
    and silently wrong here.
 5. Every `script:`/`run:` block is valid POSIX shell (`sh -n`).
-6. The plain-Python test suites pass — no Gradle task knows they exist.
+6. The plain-Python test suites pass — no Gradle task knows they exist. Up to four run at once; the ones in
+   `TIMED_PYTHON_TESTS` never run beside each other.
 7. No UI text truncates: `TextOverflow.Ellipsis` is banned outright and a `maxLines` cap has to be
    declared with its reason. A Compose test cannot see this — a truncated `Text` still reports its
    whole string to the semantics tree — so a grep is the only thing that can.
@@ -76,6 +77,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
@@ -84,6 +86,7 @@ MANUAL_MARKER = "MANUAL ONLY"
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 LIVE_LIST = ROOT / "tools/ci/live-instrumented-tests.txt"
 LIVE_RUNNER = ROOT / "tools/ci/live-test-via-home.sh"
+SHARD_RUNNER = ROOT / "tools/ci/instrumented-shard.sh"
 EMULATOR_ACTION = "reactivecircus/android-emulator-runner"
 
 # A bare `NAME=` assignment at the start of a line, which is what does not survive the runner.
@@ -110,18 +113,18 @@ def check_yaml() -> tuple[int, dict]:
 
 def check_live_list_expands() -> int:
     """
-    Runs the REAL expansions, lifted out of ci.yml and live-test-via-home.sh rather than copied.
+    Runs the REAL expansions, lifted out of instrumented-shard.sh and live-test-via-home.sh rather than copied.
 
     A copy drifts, and this one did within the hour: the `manual:` prefix landed on 2026-08-19 and this
-    check went on exercising the previous command, so it would have passed while ci.yml excluded a class
+    check went on exercising the previous command, so it would have passed while CI excluded a class
     literally named `manual:com.dewijones92...` — which matches nothing, meaning the very tests it meant
     to exclude would have run in the ordinary job anyway. A guard that quietly stops guarding the thing
     it is named after is worse than no guard.
     """
-    ci = re.search(r"L=\$\((grep -vE .*?)\); test", WORKFLOW.read_text())
+    ci = re.search(r"^L=\$\((grep -vE [^\n]*?)\)\n", SHARD_RUNNER.read_text(), re.MULTILINE)
     runner = re.search(r"LIVE=\$\((grep -vE [^\n]*?)\)\n", LIVE_RUNNER.read_text())
     if not ci or not runner:
-        return fail("could not find the live-list expansion in ci.yml or live-test-via-home.sh")
+        return fail("could not find the live-list expansion in instrumented-shard.sh or live-test-via-home.sh")
 
     here = str(LIVE_LIST)
     excluded = run_sh(re.sub(r'"?\$\(dirname "\$0"\)/live-instrumented-tests.txt"?|tools/ci/live-instrumented-tests.txt', here, ci.group(1)))
@@ -135,7 +138,7 @@ def check_live_list_expands() -> int:
     problems = 0
     if any(":" in name for name in excluded.split(",")):
         problems += fail(
-            "ci.yml's exclusion still carries a `manual:` prefix, so it names classes that do not exist\n"
+            "instrumented-shard.sh's exclusion still carries a `manual:` prefix, so it names classes that do not exist\n"
             "      — and the tests it meant to exclude would run in the ordinary job."
         )
     manual = [l.removeprefix("manual:") for l in LIVE_LIST.read_text().splitlines() if l.startswith("manual:")]
@@ -264,20 +267,53 @@ def check_no_conflict_markers() -> int:
     return problems
 
 
+# At most this many suites at once: a CI runner has four cores.
+PYTHON_TESTS_AT_ONCE = 4
+
+# These measure real time or reuse a port they looked up, so another of them running could make one fail.
+# They take one of the places above and run in it one after another.
+TIMED_PYTHON_TESTS = {
+    "server/totum-cli/airplay_helper_test.py": "waits 0.05 s and expects the player to have acted by then",
+    "tools/formats/pi_cast_matrix_test.py": "plays against real clocks, on a port it found free a moment before",
+    "tools/pi/kick_update_test.py": "expects a one-second timeout to be over within five",
+    "tools/pi/update_to_latest_test.py": "expects a one-second timeout to be over within five",
+}
+
+
+def run_python_test(path: pathlib.Path) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(path)], cwd=ROOT, capture_output=True, text=True)
+
+
+def run_python_tests(paths: list, timed: set, run=run_python_test) -> dict:
+    """Every path's result. The timed ones share one place and never overlap each other."""
+    def one_after_another(lane: list) -> list:
+        return [(path, run(path)) for path in lane]
+
+    lanes = [[path for path in paths if path in timed]] + [[path] for path in paths if path not in timed]
+    with ThreadPoolExecutor(max_workers=PYTHON_TESTS_AT_ONCE) as pool:
+        return dict(result for lane in pool.map(one_after_another, lanes) for result in lane)
+
+
 def check_python_tests() -> int:
     """Runs the plain-Python suites, which no Gradle task knows about.
 
     The yt-dlp bridge's note collector is plain Python and had NO test, which is how a filter that was
     exactly backwards shipped: it kept every routine progress line and logged a ~1KB WARN on every
-    resolve, flooding a bounded report buffer. Sub-second, so it belongs here rather than in the gate.
+    resolve, flooding a bounded report buffer.
+
+    Several run at once, and what is printed is in the order of the paths, whichever finished first.
     """
     problems = 0
     found = discover_python_tests(ROOT)
     if not found:
         return fail("no python test suites found — the globs no longer match anything")
+    timed = {ROOT / name for name in TIMED_PYTHON_TESTS}
+    for missing in sorted(timed - set(found)):
+        problems += fail(f"TIMED_PYTHON_TESTS names {missing.relative_to(ROOT)}, which is not a suite; rename it there too")
+    results = run_python_tests(found, timed)
     for path in found:
         relative = path.relative_to(ROOT)
-        result = subprocess.run([sys.executable, str(path)], cwd=ROOT, capture_output=True, text=True)
+        result = results[path]
         if result.returncode != 0:
             problems += fail(f"{relative} failed:\n{result.stdout.strip()}\n{result.stderr.strip()}")
         else:

@@ -274,4 +274,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
 | 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
 | 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
+| 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |
+| 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
+| 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |
 | 277 | [A place that already holds a backup is never written over by a phone that did not restore it](0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md) | Accepted |

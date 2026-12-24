@@ -63,6 +63,7 @@ public class CastStreamServer(
     private val later: (Long, () -> Unit) -> Unit = castLater("cast-server"),
     startWaitMs: Long = TvStartWatch.WAIT_MS,
     private val now: () -> Long = System::currentTimeMillis,
+    sharesFrom: List<File> = emptyList(),
     private val ahead: (() -> Unit) -> Unit = { work -> thread(name = "cast-ahead", isDaemon = true) { work() } },
 ) {
     private val videos = TvVideos(tvs)
@@ -96,7 +97,7 @@ public class CastStreamServer(
     private val latest = ConcurrentHashMap<String, Session>()
     private val live = LiveCasts()
     private val hlsCasts = HlsCasts(upstream)
-    private val files = SharedFiles(now)
+    private val files = SharedFiles(sharesFrom, now)
     private val holdingForFiles = AtomicBoolean(false)
 
     private fun sharedFile(request: HttpRequest): HttpReply? =

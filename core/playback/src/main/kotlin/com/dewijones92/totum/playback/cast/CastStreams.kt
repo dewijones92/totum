@@ -10,6 +10,7 @@ import com.dewijones92.totum.playback.EXTRA_AUDIO_ONLY
 import com.dewijones92.totum.playback.EXTRA_AUDIO_URL
 import com.dewijones92.totum.playback.EXTRA_SKIP_SILENCE
 import com.dewijones92.totum.playback.EXTRA_VIDEO_LADDER
+import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlaybackCache
 import com.dewijones92.totum.playback.SilenceCuttingAudioProcessor
 import com.dewijones92.totum.playback.SpeechGate
@@ -56,6 +57,7 @@ internal class CastStreams(
             )::get,
         )::get,
         refusals = refusals,
+        sharesFrom = PhoneFolders.sharedFrom(context),
     )
 
     var onTvNotStarting: ((mediaId: String, step: CastStep) -> Unit)?

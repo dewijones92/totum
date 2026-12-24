@@ -7,16 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 class VideoRelayTest {
 
     private val content = ByteArray(6_000) { (it % 251).toByte() }
-    private val calls: MutableList<String?> = Collections.synchronizedList(mutableListOf())
-    private val lines: MutableList<String> = Collections.synchronizedList(mutableListOf())
-    private var upstreamDelayMs = 0L
-    private var failRangeStartingAt: Long? = null
+
+    // The relay's pool adds to these while a test reads them.
+    private val calls = CopyOnWriteArrayList<String?>()
+    private val lines = CopyOnWriteArrayList<String>()
+
+    @Volatile private var upstreamDelayMs = 0L
+
+    @Volatile private var failRangeStartingAt: Long? = null
     private val answered = java.util.concurrent.atomic.AtomicInteger()
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "relay-test").apply { isDaemon = true } }
 
@@ -191,14 +195,14 @@ class VideoRelayTest {
         val r = relay()
         failRangeStartingAt = 1000
         r.serve("u", "bytes=0-999").readAll()
-        waitFor("the failed read-ahead") { calls.size == 2 }
+        // Told last of all, so by now the read-ahead has met the failure and nothing of it is still to come.
+        waitFor("the failure is told") { lines.any { it.startsWith("note: read-ahead of 1000-1999 failed") } }
         failRangeStartingAt = null
 
         val second = r.serve("u", "bytes=1000-1999")
 
         assertTrue(second is HttpReply.Stream)
         assertEquals(content.copyOfRange(1000, 2000).toList(), second.readAll().toList())
-        assertTrue(lines.toString(), lines.any { it.startsWith("note: read-ahead of 1000-1999 failed") })
         r.close()
     }
 
