@@ -42,7 +42,8 @@ updated: 2026-12-11
 
 ### 1. File names come from a SHA-256 of the id; old files keep their old names
 
-- **New files** are named `<first 16 bytes of SHA-256(id) as hex>.media` (and `.upgrade.media`, `.incoming.part`):
+- **New files** are named `<first 16 bytes of SHA-256(id) as hex>.media` (and `.upgrade.media`; a file being sent in
+  is `<digest>.<uuid>.incoming.part`, one for each sending, since 2026-12-24):
   32 hex characters, so no two ids share one, and a new name can never equal an old one (old names are at most ten
   decimal digits). `DownloadFileNames` (`:core:data`) is the one place a name is made; it pins the exact digest in a test so
   an update can never rename what it already wrote.

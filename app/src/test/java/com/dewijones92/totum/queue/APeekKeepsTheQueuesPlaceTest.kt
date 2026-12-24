@@ -2,9 +2,12 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.shufflingGroupOrder
+import com.dewijones92.totum.data.queue.shufflingWithin
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
@@ -66,10 +69,6 @@ class APeekKeepsTheQueuesPlaceTest {
 
     private fun PlaybackQueue.ids() = state.value.entries.map { it.item.item.id.value }
 
-    private val byTitle:
-        (List<com.dewijones92.totum.data.queue.QueueEntry>) -> List<com.dewijones92.totum.data.queue.QueueEntry> =
-        { list -> list.sortedBy { it.item.item.title } }
-
     @Test
     fun `play next during a peek goes straight after the place the queue left`() = runTest(dispatcher) {
         val (queue, work) = queueOf(item("a", false), item("b", false), item("c", false), item("d", false))
@@ -95,7 +94,7 @@ class APeekKeepsTheQueuesPlaceTest {
         advanceUntilIdle()
 
         repeat(SEEDS) { seed ->
-            queue.shuffleUpNext(kotlin.random.Random(seed))
+            queue.edit(QueueEdit.ShuffleUpNext(seed.toLong()))
             assertEquals("seed $seed", listOf("a", "b", "c"), queue.ids().take(3))
         }
         work.cancel()
@@ -106,11 +105,11 @@ class APeekKeepsTheQueuesPlaceTest {
         val (queue, work) = queueOf(item("now", false), item("c", false), item("a", false), item("b", false))
         advanceUntilIdle()
 
-        val before = queue.sortAfterCurrent("test", byTitle)
+        val sorted = queue.edit(QueueEdit.SetOrder(listOf("now", "a", "b", "c")))
         queue.peek(item("peeked", false))
         advanceUntilIdle()
 
-        assertFalse(queue.undoSort(before))
+        assertFalse(sorted.undo())
         assertEquals(-1, queue.state.value.currentIndex)
         work.cancel()
     }

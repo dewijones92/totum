@@ -3,10 +3,8 @@ package com.dewijones92.totum.ui.podcasts
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,6 +119,7 @@ fun PodcastFeedScreen(
     val listFilter = rememberListFilter("podcast page ${page.source.title}", key = source.id.value)
     var subscribing by remember(source.id) { mutableStateOf<Subscribing>(Subscribing.Idle) }
     SubscribeOutcome(subscribing) { subscribing = Subscribing.Idle }
+    val following = stringResource(R.string.subscribing_to, page.source.title)
     val shape = rememberListShape("podcast page ${source.id.value}")
     val episodes = page.episodes.filteredByProgress(settings.mediaFilter).shapedBy(shape) { it }
     val book = rememberIsBook(source)
@@ -152,11 +151,10 @@ fun PodcastFeedScreen(
                     if (page.subscribed) {
                         viewModel.unsubscribe(source.id)
                     } else {
-                        viewModel.subscribe(source.feedUrl.value) { subscribing = it }
+                        viewModel.subscribe(source.feedUrl.value, shownAs = following) { subscribing = it }
                     }
                 }.takeUnless { book && !page.subscribed },
             )
-            if (subscribing == Subscribing.InProgress) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 page.loading -> ListLoading()
                 page.failed -> ListMessage(stringResource(R.string.feed_error))

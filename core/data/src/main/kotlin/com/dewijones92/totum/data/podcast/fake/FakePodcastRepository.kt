@@ -5,6 +5,8 @@ import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.PreviewResult
 import com.dewijones92.totum.data.podcast.RefreshReport
 import com.dewijones92.totum.data.podcast.SubscribeResult
+import com.dewijones92.totum.data.subscription.PublishedItem
+import com.dewijones92.totum.data.subscription.fake.publishedSince
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
@@ -12,6 +14,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -31,6 +34,11 @@ public class FakePodcastRepository(
     override fun observeSubscriptions(): Flow<List<Subscription>> = subscriptions
 
     override fun observeEpisodes(): Flow<List<MediaItem>> = episodes
+
+    override fun observeEpisodesSince(since: Instant): Flow<List<PublishedItem>> =
+        episodes.map { it.publishedSince(since) }
+
+    override suspend fun episodesOf(id: SourceId): List<MediaItem> = episodes.value.filter { it.sourceId == id }
 
     override suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult {
         val id = SourceId(feedUrl.value)

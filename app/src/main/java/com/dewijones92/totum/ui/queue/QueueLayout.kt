@@ -2,8 +2,9 @@ package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.queueGroupHeaderKey
 import com.dewijones92.totum.domain.TimeLeft
-import com.dewijones92.totum.queue.queueGroupHeaderKey
 
 internal sealed interface QueueRowSpec {
     val key: String
@@ -22,11 +23,17 @@ internal sealed interface QueueRowSpec {
 }
 
 internal data class QueueLayout(
-    val entries: List<QueueEntry>,
+    val queue: QueueSnapshot,
     val rows: List<QueueRowSpec>,
     val blockCount: Int,
     val timesLeft: Map<String, TimeLeft> = emptyMap(),
-)
+) {
+    val entries: List<QueueEntry> get() = queue.entries
+    val playingAt: Int get() = queue.currentIndex
+    val addedKnown: Boolean by lazy { entries.any { it.addedAt != null } }
+    val places: Map<String, GroupPlace> by lazy { placesByRow(rows, entries, playingAt) }
+    val hidden: Map<String, Int> by lazy { hiddenByGroup(rows, entries) }
+}
 
 internal fun queueRows(
     entries: List<QueueEntry>,

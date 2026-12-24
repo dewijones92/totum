@@ -14,21 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldColors
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -43,13 +35,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
@@ -176,50 +166,20 @@ fun FilterField(
 
 @Composable
 private fun FilterTextField(filter: ListFilter, shown: Int, total: Int, modifier: Modifier, inset: Dp) {
-    val recents = rememberRecentSearches("filter:${filter.place.substringBefore(' ')}")
-    KeepWhenSettled(recents, filter.query, worthKeeping = shown > 0, why = "left in place, $shown of $total shown")
-    Column {
-        FilterTextFieldOnly(filter, shown, total, modifier, inset, recents)
-        if (filter.query.isEmpty()) RecentSearchChips(recents, onPick = { filter.query = it })
-    }
-}
-
-@Composable
-private fun FilterTextFieldOnly(
-    filter: ListFilter,
-    shown: Int,
-    total: Int,
-    modifier: Modifier,
-    inset: Dp,
-    recents: RecentSearches?,
-) {
-    TextField(
-        value = filter.query,
-        onValueChange = { filter.query = it },
-        singleLine = true,
-        placeholder = { Text(pluralStringResource(R.plurals.filter_hint_count, total, total)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = if (filter.query.isEmpty()) {
-            null
-        } else {
-            {
-                IconButton(onClick = {
-                    filter.query = ""
-                    filter.open = false
-                }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.filter_clear))
-                }
-            }
-        },
+    SearchBox(
+        query = filter.query,
+        onQueryChange = { filter.query = it },
+        hint = pluralStringResource(R.plurals.filter_hint_count, total, total),
+        recentsScope = "filter:${filter.place.substringBefore(' ')}",
+        worthKeeping = shown > 0,
+        why = "left in place, $shown of $total shown",
+        modifier = modifier.testTag(FILTER_FIELD_TAG),
+        inset = inset,
         suffix = { if (filter.filtering) Text(stringResource(R.string.filter_count, shown, total)) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { recents?.record(filter.query, "the keyboard's search key") }),
-        shape = CircleShape,
-        colors = pillFieldColors(),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = inset, vertical = 6.dp)
-            .testTag(FILTER_FIELD_TAG),
+        onClear = {
+            filter.query = ""
+            filter.open = false
+        },
     )
 }
 
@@ -292,14 +252,6 @@ fun LoadMoreUnlessFiltered(
 ) {
     LoadMoreOnScrollToEnd(listState, enabled, shownCount, loadMore, pausedByFilter = filter?.filtering == true)
 }
-
-@Composable
-fun pillFieldColors(): TextFieldColors = TextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    focusedIndicatorColor = Color.Transparent,
-    unfocusedIndicatorColor = Color.Transparent,
-)
 
 const val FILTER_FIELD_TAG: String = "list-filter"
 

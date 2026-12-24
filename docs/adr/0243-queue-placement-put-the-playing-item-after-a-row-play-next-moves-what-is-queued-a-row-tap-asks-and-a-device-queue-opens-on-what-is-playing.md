@@ -125,4 +125,4 @@ target <id> (the queue opened)`.
   older Pi ignores. (A phone older than the Pi is unaffected: `playingId` is only sent with this action.)
 - Tests: `PlacingCurrentAfterTest` (`:core:data`), `PlaceCurrentAfterOnThePhoneTest`, `PlayNextMovesWhatIsQueuedTest`,
   `PlayFromHereTest`, `ItemNotificationActionsTest` (`:app`), `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`
-  (`:cli`), `RemotePlayingSpotTest`, `RemoteQueueOpensOnPlayingTest` (`:app`, JVM); instrumented `RemoteQueueTest`.
+  (`:cli`); instrumented `RemoteQueueTest`. Since [ADR 260](0260-one-queue-page-and-one-set-of-edits-for-the-phone-and-every-device.md) the device part is `QueueEdit.CurrentAfter`.

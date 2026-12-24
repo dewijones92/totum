@@ -13,14 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
-import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.targets.PlayerFeature
-import com.dewijones92.totum.data.targets.TargetAction
-import com.dewijones92.totum.data.targets.TargetControl
-import com.dewijones92.totum.data.targets.TargetEntry
-import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.Unavailable
-import com.dewijones92.totum.data.targets.kindEmoji
 import com.dewijones92.totum.data.targets.onATarget
 import com.dewijones92.totum.data.targets.toQueueEntry
 import com.dewijones92.totum.data.targets.toSnapshot
@@ -34,9 +28,7 @@ import com.dewijones92.totum.playback.ModeInputs
 import com.dewijones92.totum.playback.PlaybackState
 import com.dewijones92.totum.playback.SleepTimerState
 import com.dewijones92.totum.playback.activeModesOf
-import com.dewijones92.totum.targets.TargetDeck
 import com.dewijones92.totum.targets.asTimerState
-import com.dewijones92.totum.targets.stillToCome
 import com.dewijones92.totum.targets.toPlaybackState
 import com.dewijones92.totum.ui.common.CountRecompositions
 import com.dewijones92.totum.ui.common.LivePosition
@@ -68,9 +60,11 @@ import com.dewijones92.totum.ui.player.TargetPlayerActions
 import com.dewijones92.totum.ui.player.WatchActions
 import com.dewijones92.totum.ui.player.WatchViewModel.CommentsState
 import com.dewijones92.totum.ui.player.WatchViewModel.RelatedState
+import com.dewijones92.totum.ui.player.asDestination
 import com.dewijones92.totum.ui.player.endOfGroupSleep
 import com.dewijones92.totum.ui.queue.SelectedRemote
-import com.dewijones92.totum.ui.queue.rememberPlayingAfterThisOnTarget
+import com.dewijones92.totum.ui.queue.playRow
+import com.dewijones92.totum.ui.queue.rememberQueueChanges
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -109,13 +103,14 @@ internal fun rememberTargetPlayer(container: AppContainer, remote: SelectedRemot
     val sleepTimer = rememberUpdatedState(live.sleep.asTimerState())
     val actions = remember(id, targets, switchesOff) { TargetPlayerActions(id, { latest.value }, targets, switchesOff) }
     val destination = remember(id, live.target.label, live.target.kind, remote.colour) {
-        PlayerDestination(id, live.target.label, live.target.kindEmoji, live.target.kind, remote.colour)
+        live.target.asDestination(remote.colour)
     }
     val unavailableNow = live.unavailableFeatures()
     val unavailable = remember(unavailableNow) { unavailableNow }
-    val playingAfterThis = rememberPlayingAfterThisOnTarget(targets, LocalSnackbarOffers.current)
-    val queue = remember(id, live.entries, live.at, playingAfterThis) {
-        targetQueueControls(live, targets, playingAfterThis)
+    val edits = remember(targets, id) { targets.queues.on(id) }
+    val changes = rememberQueueChanges(edits, LocalSnackbarOffers.current)
+    val queue = remember(id, live.entries, live.at, changes) {
+        queueControls(live.toSnapshot().upNext, changes) { targets.playRow(latest.value, it.item.item.id) }
     }
     val links = remember(id, live.entries, live.at, switchesOff) {
         val snapshot = live.entries.toSnapshot(live.at)
@@ -176,35 +171,6 @@ internal fun ProvideTargetPlayer(player: TargetPlayer, content: @Composable () -
         LocalPlayerLinks provides player.links,
         LocalPlayingItem provides player.playable.item,
         content = content,
-    )
-}
-
-internal fun targetQueueControls(
-    state: TargetState,
-    deck: TargetDeck,
-    playingAfterThis: ((TargetState, MediaItem) -> Unit)? = null,
-): QueueControls {
-    val upNext: List<Pair<Int, TargetEntry>> = state.stillToCome().map { it.index to it.value }
-    val entries: List<QueueEntry> = upNext.mapNotNull { it.second.toQueueEntry() }
-    val id = state.target.id
-    return QueueControls(
-        upNext = entries,
-        onPlay = { i ->
-            upNext.getOrNull(i)?.let { (index, entry) ->
-                deck.act(id, TargetControl(TargetAction.JUMP, index = index, itemId = entry.item.itemId))
-            }
-        },
-        onRemove = { i ->
-            upNext.getOrNull(i)?.let { (index, entry) ->
-                deck.act(id, TargetControl(TargetAction.REMOVE, index = index, itemId = entry.item.itemId))
-            }
-        },
-        onPlayingAfterThis = playingAfterThis?.let { place ->
-            {
-                    i ->
-                entries.getOrNull(i)?.item?.item?.let { media -> place(state, media) }
-            }
-        },
     )
 }
 

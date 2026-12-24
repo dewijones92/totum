@@ -265,4 +265,39 @@ class SafeXmlTest {
         )
         assertEquals(0, SafeXml.parse("test", xml).getElementsByTagNameNS("urn:x", "child").length)
     }
+
+    @Test
+    fun `text is parsed as the characters it already is, whatever encoding it says it was`() {
+        for (label in listOf("ISO-8859-1", "windows-1251", "utf-16", "UTF-8")) {
+            val xml = """<?xml version="1.0" encoding="$label"?><root>Caffè – Привет</root>"""
+
+            assertEquals(label, "Caffè – Привет", SafeXml.parse("test", xml).documentElement.textContent)
+            HarmonyLikeDocumentBuilderFactory.installed {
+                assertEquals(label, "Caffè – Привет", SafeXml.parse("test", xml).documentElement.textContent)
+            }
+        }
+    }
+
+    @Test
+    fun `a blank line or a byte order mark before the XML declaration is dropped`() {
+        for (start in listOf("\n", "\r\n  ", "\uFEFF", "\uFEFF\n", "\n\uFEFF")) {
+            assertEquals("rss", SafeXml.parse("test", start + feed).documentElement.tagName)
+        }
+    }
+
+    @Test
+    fun `what comes before the declaration, and the encoding it names, open no way past the checks`() {
+        val hostile = """<?xml version="1.0" encoding="ISO-8859-1"?>
+            <!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><root>&e;</root>"""
+
+        for (start in listOf("", "\n", "\uFEFF\n")) {
+            for (mode in SafeXml.Doctype.values()) {
+                assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", start + hostile, mode) }
+                HarmonyLikeDocumentBuilderFactory.installed {
+                    assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", start + hostile, mode) }
+                }
+            }
+        }
+        assertThrows(SafeXml.Refused::class.java) { SafeXml.parse("test", "<root>\u0000</root>") }
+    }
 }

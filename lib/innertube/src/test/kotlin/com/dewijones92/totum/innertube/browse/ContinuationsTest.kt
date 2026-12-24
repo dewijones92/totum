@@ -126,6 +126,15 @@ class ContinuationsTest {
     }
 
     @Test
+    fun `a list that must not leave its tab never takes a reload for its next page`() {
+        val reload = """{"continuation":{"reloadContinuationData":{"continuation":"another-tab"}}}"""
+        val next = """{"grid":{"continuations":[{"nextContinuationData":{"continuation":"next"}}]},"tab":$reload}"""
+
+        assertNull(Continuations.nextOnly(Json.parseToJsonElement(reload)))
+        assertEquals("next", Continuations.nextOnly(Json.parseToJsonElement(next))?.value)
+    }
+
+    @Test
     fun `a blank token is treated as absent rather than crashing`() {
         val body = """{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":""}}}}"""
 

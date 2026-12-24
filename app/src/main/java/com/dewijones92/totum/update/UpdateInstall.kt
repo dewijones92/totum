@@ -1,24 +1,39 @@
 package com.dewijones92.totum.update
 
+import com.dewijones92.totum.data.update.FetchReason
 import com.dewijones92.totum.data.update.Release
 
 sealed interface UpdateInstall {
-    data object Idle : UpdateInstall
+    val inHand: Release?
 
-    data class Downloading(val release: Release, val percent: Int?) : UpdateInstall
+    data object Idle : UpdateInstall {
+        override val inHand: Release? = null
+    }
 
-    data class Ready(val release: Release, val allowAsked: Boolean = false) : UpdateInstall
+    data class Checking(override val inHand: Release? = null) : UpdateInstall
 
-    data class Refused(val release: Release, val why: String) : UpdateInstall
+    data class Downloading(
+        val release: Release,
+        val percent: Int?,
+        val reason: FetchReason = FetchReason.NEWEST,
+        override val inHand: Release? = null,
+    ) : UpdateInstall
 
-    data class Failed(val release: Release, val why: String) : UpdateInstall
+    data class Ready(val release: Release, val allowAsked: Boolean = false) : UpdateInstall {
+        override val inHand: Release get() = release
+    }
+
+    data class Refused(val release: Release, val why: String, override val inHand: Release? = null) : UpdateInstall
+
+    data class Failed(val release: Release, val why: String, override val inHand: Release? = null) : UpdateInstall
 }
 
 val UpdateInstall.summary: String
     get() = when (this) {
         UpdateInstall.Idle -> "idle"
-        is UpdateInstall.Downloading -> "downloading v${release.version} ${percent ?: "?"}%"
+        is UpdateInstall.Checking -> "asking GitHub for the newest release"
+        is UpdateInstall.Downloading -> "downloading v${release.version} ${percent ?: "?"}% (${reason.words})"
         is UpdateInstall.Ready -> "ready v${release.version}" + if (allowAsked) " (allow-installs asked)" else ""
         is UpdateInstall.Refused -> "refused v${release.version}: $why"
         is UpdateInstall.Failed -> "failed v${release.version}: $why"
-    }
+    } + inHand?.takeIf { this !is UpdateInstall.Ready }?.let { " [v${it.version} in hand]" }.orEmpty()

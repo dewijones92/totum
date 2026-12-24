@@ -31,10 +31,13 @@ import com.dewijones92.totum.data.search.SearchHit
 import com.dewijones92.totum.data.search.SearchSection
 import com.dewijones92.totum.data.search.toSource
 import com.dewijones92.totum.domain.MediaKind
+import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.ActionSheet
+import com.dewijones92.totum.ui.common.HoldingLines
 import com.dewijones92.totum.ui.common.LocalOpenSource
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.SheetExtras
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.search.SearchViewModel.Results
 
 internal class BookSections(
@@ -124,6 +127,11 @@ internal fun BookHitRow(
                 stringResource(R.string.book_free, hit.subtitle.orEmpty()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HoldingLines(
+                Pin.of(hit.toSource()),
+                ShownOn.COLLECTION,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
         TextButton(onClick = onPlay, modifier = Modifier.testTag("$BOOK_PLAY_TAG-${hit.identifier}")) {

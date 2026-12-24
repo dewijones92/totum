@@ -26,7 +26,7 @@ class MeteredAudioSwitchTest {
     private var switches = 0
     private val announced = mutableListOf<MediaItemId>()
 
-    private fun TestScope.switcher() = MeteredAudioSwitch(
+    private fun TestScope.switcher(checkEveryMs: Long = 5_000) = MeteredAudioSwitch(
         metered = { metered },
         playingVideoId = { playing },
         playsFromThisPhone = { it in onThisPhone },
@@ -36,13 +36,16 @@ class MeteredAudioSwitchTest {
         },
         announce = { announced += it },
         scope = backgroundScope,
+        checkEveryMs = checkEveryMs,
+        now = { testScheduler.currentTime },
     ).also { it.start() }
 
     @Test
     fun `choosing video again on the same stretch of mobile data is not undone, even for the next video`() = runTest {
         switcher()
         metered = true
-        advanceTimeBy(20_000)
+        advanceTimeBy(25_000)
+        assertEquals(1, switches)
         playing = MediaItemId("the-next-video")
         advanceTimeBy(60_000)
 
@@ -59,10 +62,61 @@ class MeteredAudioSwitchTest {
     fun `mobile data that holds switches to audio and says so`() = runTest {
         switcher()
         metered = true
-        advanceTimeBy(20_000)
+        advanceTimeBy(25_000)
 
         assertEquals(1, switches)
         assertEquals(listOf(item), announced)
+    }
+
+    /** Looking every second, the first look that sees mobile data is at 1 s, so 14 s of it are seen at 15 s. */
+    @Test
+    fun `fourteen seconds of mobile data do not switch, and fifteen do`() = runTest {
+        switcher(checkEveryMs = 1_000)
+        metered = true
+        advanceTimeBy(15_001)
+        assertEquals("14 s of mobile data", 0, switches)
+
+        advanceTimeBy(1_000)
+        assertEquals("15 s of mobile data", 1, switches)
+    }
+
+    /** Looks at 5, 10 and 15 s: they were counted as 15 s of mobile data, with 10 between the first and the last. */
+    @Test
+    fun `three looks within ten seconds are not fifteen seconds of mobile data`() = runTest {
+        switcher()
+        metered = true
+        advanceTimeBy(15_001)
+        metered = false
+        advanceTimeBy(20_000)
+
+        assertEquals(0, switches)
+    }
+
+    /** Looks at 4, 8, 12, 16 and 20 s have seen 0, 4, 8, 12 and 16 s of it. */
+    @Test
+    fun `the first look after fifteen seconds switches when none falls on the second`() = runTest {
+        switcher(checkEveryMs = 4_000)
+        metered = true
+        advanceTimeBy(20_000)
+        assertEquals("12 s of mobile data", 0, switches)
+
+        advanceTimeBy(1)
+        assertEquals("16 s of mobile data", 1, switches)
+    }
+
+    @Test
+    fun `wifi coming back starts the fifteen seconds again`() = runTest {
+        switcher(checkEveryMs = 1_000)
+        metered = true
+        advanceTimeBy(15_001)
+        metered = false
+        advanceTimeBy(1_000)
+        metered = true
+        advanceTimeBy(15_000)
+        assertEquals("14 s before Wi-Fi and 14 s after it", 0, switches)
+
+        advanceTimeBy(1_000)
+        assertEquals(1, switches)
     }
 
     /**

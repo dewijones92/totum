@@ -17,6 +17,7 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayHandle
+import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
@@ -60,7 +61,8 @@ class BackupServiceTest {
         val subscriptions = InMemorySubscriptionStore()
         val playlists = InMemoryLocalPlaylistStore()
         val queue = InMemoryQueueStore()
-        val progress = InMemoryPlaybackProgressStore()
+        var nowMs = 1_700_000_000_000
+        val progress = InMemoryPlaybackProgressStore(now = { nowMs })
         var settings = mapOf("playbackMode" to "AUDIO")
         val groups = FakeSourceGroupStore()
         val history = InMemoryPlayHistoryStore()
@@ -78,7 +80,7 @@ class BackupServiceTest {
                 }
             },
             appVersion = "test",
-            now = { 1_700_000_000_000 },
+            now = { nowMs },
             extras = BackupService.Extras(groups = groups, history = history, downloads = downloads),
         )
     }
@@ -197,6 +199,20 @@ class BackupServiceTest {
         assertEquals(listOf("Later"), onto.playlists.observePlaylists().first().map { it.name })
         assertEquals(listOf("two"), onto.queue.load().entries.map { it.item.item.id.value })
         assertEquals(mapOf("playbackMode" to "AUDIO"), onto.settings)
+    }
+
+    @Test
+    fun `playlists come back in the order they were in, newest first, above the ones already here`() = runTest {
+        val from = Fixture()
+        listOf("Oldest", "Middle", "Newest").forEach { from.playlists.create(it) }
+        val shown = from.playlists.observePlaylists().first().map { it.name }
+
+        val onto = Fixture()
+        onto.playlists.create("Here already")
+        onto.service().restore(from.service().create())
+
+        assertEquals(listOf("Newest", "Middle", "Oldest"), shown)
+        assertEquals(shown + "Here already", onto.playlists.observePlaylists().first().map { it.name })
     }
 
     @Test
@@ -376,5 +392,112 @@ class BackupServiceTest {
         onto.service().restore(Fixture().service().create())
 
         assertEquals(listOf("mine"), onto.queue.load().entries.map { it.item.item.id.value })
+    }
+
+    private val film = MediaItemId("film")
+
+    private suspend fun Fixture.watchedTo(minutes: Int, id: MediaItemId = film) =
+        progress.save(id, minutes * MINUTE_MS, 90 * MINUTE_MS)
+
+    private suspend fun Fixture.file(): Backup =
+        (BackupCodec.decode(BackupCodec.encode(service().create())) as BackupReadResult.Ok).backup
+
+    private suspend fun Fixture.minutesIn(id: MediaItemId = film) = progress.resumePositionMs(id)?.div(MINUTE_MS)
+
+    @Test
+    fun `restoring an older file does not move a newer place on the phone backwards`() = runTest {
+        val phone = Fixture()
+        phone.watchedTo(10)
+        phone.progress.save(MediaItemId("untouched"), 5 * MINUTE_MS, 90 * MINUTE_MS)
+        val file = phone.file()
+        phone.nowMs += HOUR_MS
+        phone.watchedTo(70)
+
+        val summary = phone.service().restore(file)
+
+        assertEquals(70L, phone.minutesIn())
+        assertEquals("only the newer one is kept", 1, summary.keptNewer)
+        assertEquals("the other place came from the file", 1, summary.progressEntries)
+    }
+
+    @Test
+    fun `a newer file moves an older place on the phone forwards`() = runTest {
+        val phone = Fixture()
+        phone.watchedTo(10)
+        val other = Fixture()
+        other.nowMs += HOUR_MS
+        other.watchedTo(70)
+        phone.nowMs += 2 * HOUR_MS
+
+        val summary = phone.service().restore(other.file())
+
+        assertEquals(70L, phone.minutesIn())
+        assertEquals(0, summary.keptNewer)
+    }
+
+    @Test
+    fun `an older file restored first does not make a newer one lose`() = runTest {
+        val source = Fixture()
+        source.watchedTo(10)
+        val older = source.file()
+        source.nowMs += HOUR_MS
+        source.watchedTo(70)
+        val newer = source.file()
+
+        val phone = Fixture()
+        phone.nowMs += 5 * HOUR_MS
+        phone.service().restore(older)
+        assertEquals(10L, phone.minutesIn())
+        val second = phone.service().restore(newer)
+
+        assertEquals("the first restore must not have stamped its place as the newest", 70L, phone.minutesIn())
+        assertEquals(0, second.keptNewer)
+    }
+
+    @Test
+    fun `a file with no times is judged by when the backup was made`() = runTest {
+        val source = Fixture()
+        source.watchedTo(30)
+        source.progress.save(MediaItemId("later"), 30 * MINUTE_MS, 90 * MINUTE_MS)
+        val file = source.file()
+        val old = file.copy(progress = file.progress.map { it.copy(updatedAtEpochMs = null) })
+
+        val phone = Fixture()
+        phone.nowMs -= HOUR_MS
+        phone.watchedTo(10)
+        phone.nowMs += 2 * HOUR_MS
+        phone.watchedTo(70, MediaItemId("later"))
+        val summary = phone.service().restore(old)
+
+        assertEquals("saved before the backup, so the file wins", 30L, phone.minutesIn())
+        assertEquals("saved after it, so the phone wins", 70L, phone.minutesIn(MediaItemId("later")))
+        assertEquals(1, summary.keptNewer)
+    }
+
+    @Test
+    fun `finished entries follow the same rule`() = runTest {
+        val source = Fixture()
+        source.watchedTo(10)
+        source.progress.setPlayed(MediaItemId("done"), true)
+        val file = source.file()
+
+        val phone = Fixture()
+        phone.nowMs += HOUR_MS
+        phone.progress.setPlayed(film, true)
+        phone.watchedTo(20, MediaItemId("done"))
+        val summary = phone.service().restore(file)
+
+        assertEquals(PlayState.Played, phone.progress.playState(film))
+        assertEquals("a replay here is not marked finished again", 20L, phone.minutesIn(MediaItemId("done")))
+        assertEquals(2, summary.keptNewer)
+
+        val empty = Fixture()
+        empty.service().restore(file)
+        assertEquals(PlayState.Played, empty.progress.playState(MediaItemId("done")))
+    }
+
+    private companion object {
+        const val MINUTE_MS = 60_000L
+        const val HOUR_MS = 60 * MINUTE_MS
     }
 }

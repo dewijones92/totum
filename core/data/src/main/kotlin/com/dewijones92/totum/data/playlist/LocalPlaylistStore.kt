@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.playlist
 
 import com.dewijones92.totum.domain.CollectionMember
 import com.dewijones92.totum.domain.LocalPlaylist
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.PlaylistId
@@ -41,6 +42,8 @@ public interface LocalPlaylistStore {
     public suspend fun insertItem(id: PlaylistId, item: PlayableItem, at: Int)
 
     public suspend fun removeItem(id: PlaylistId, itemId: com.dewijones92.totum.domain.MediaItemId)
+
+    public suspend fun learnFacts(resolved: MediaItem)
 }
 
 public data class RemovedPlaylist(

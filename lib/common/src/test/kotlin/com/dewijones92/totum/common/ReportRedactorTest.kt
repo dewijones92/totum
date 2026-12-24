@@ -1,5 +1,7 @@
 package com.dewijones92.totum.common
 
+import com.dewijones92.totum.common.testing.LongRuns
+import com.dewijones92.totum.common.testing.QuotedAndShort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -185,6 +187,23 @@ class ReportRedactorTest {
     }
 
     @Test
+    fun `a word that only ends in sk is no secret, and a real key still is`() {
+        assertFalse(ReportRedactor.looksSecret("ask-the-doctor-about-sleep"))
+        assertFalse(ReportRedactor.looksSecret("https://example.org/task-list-for-the-long-week"))
+        assertTrue(ReportRedactor.looksSecret("key=sk-abcdefghijklmnopqrstuvwx"))
+        assertTrue(ReportRedactor.looksSecret("sk-abcdefghijklmnopqrstuvwx"))
+    }
+
+    @Test
+    fun `a real key is seen straight after an escape in JSON or in an address`() {
+        val key = "sk-abcdefghijklmnopqrstuvwx"
+        for (before in listOf("""the key:\n""", """\t""", """\u003d""", "key%3D", "key_")) {
+            assertTrue(before, ReportRedactor.looksSecret(before + key))
+            assertFalse(before, redactor.redact(before + key).contains(key))
+        }
+    }
+
+    @Test
     fun `keyed secrets are redacted with a colon or an equals sign`() {
         val out = redactor.redact(
             "password: hunter2hunter2 and AIzaSyA-1234567890abcdefghijklmnopqrstuv " +
@@ -194,5 +213,54 @@ class ReportRedactorTest {
         assertFalse(out, "hunter2" in out)
         assertFalse(out, "AIza" in out)
         assertFalse(out, "sk-ant" in out)
+    }
+
+    @Test
+    fun `shortened ipv6 addresses are removed in every place they are written`() {
+        val out = redactor.redact(
+            "to 2001:db8::7: refused, [2001:DB8::a:7]:443, /2001:db8:1::, addr:2001:db8::9, ::ffff:192.0.2.9, " +
+                "abcd:ef::fade.",
+        )
+
+        listOf("2001", "192.0.2.9", "fade").forEach { assertFalse(out, it in out) }
+        assertTrue(out, "to ${ReportRedactor.ADDRESS}: refused, [${ReportRedactor.ADDRESS}]:443" in out)
+    }
+
+    @Test
+    fun `two colons that are not an address stay`() {
+        val text = "Queue::add and a::b and std::__1::vector and :: and at 21:03:48.123"
+
+        assertEquals(text, redactor.redact(text))
+    }
+
+    @Test
+    fun `a short secret in quotes and a short address are removed, and what only looks like one stays`() {
+        listOf(redactor, ReportRedactor(keepIdentifiers = true)).forEach { either ->
+            QuotedAndShort.EXPECTED.forEach { (given, expected) ->
+                assertEquals(expected, either.redact(given))
+                assertEquals(expected, either.redact(expected))
+            }
+        }
+    }
+
+    @Test
+    fun `a very long quoted secret is removed whole`() {
+        QuotedAndShort.LONG.forEach { (given, expected) -> assertEquals(expected, redactor.redact(given)) }
+    }
+
+    @Test
+    fun `every rule that takes a run of any length takes a very long one`() {
+        listOf(false, true).forEach { keepIdentifiers ->
+            val left = LongRuns.leftBy(ReportRedactor(keepIdentifiers = keepIdentifiers)::redact, keepIdentifiers)
+
+            assertEquals(emptyList<String>(), left)
+        }
+    }
+
+    @Test
+    fun `an empty pair of quotes holds no secret`() {
+        val text = "token=\"\", then {\"secret\":\"\",\"title\":\"ok\"}"
+
+        assertEquals(text, redactor.redact(text))
     }
 }

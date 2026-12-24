@@ -4,7 +4,7 @@ kind: todo
 status: built; tests written
 batch: A (2026-11)
 priority: high
-updated: 2026-11-14
+updated: 2026-12-24
 ---
 
 # Cast the best quality only; Totum steps down itself
@@ -38,3 +38,8 @@ can go; the PC page's `MediaCapabilities` probe is untested in Edge.
 ## Tests written 2026-11-14
 
 `CastBestRungOnlyTest` (only the best rung, at its own address; nothing showable; stepping down one height at a time until none is lower; a ceiling; probe failures), `CastScreenCodecCapsTest` (LG per-codec caps, never AV1). Owed: `CastStepDownWatch` and `CastStreams.stepDown` (a `Handler` and a `Player`), the server-level step down with a real ladder, and a real LG.
+
+## Test status check (2026-12-24)
+
+`CastStepDownWatch` is covered by `ACastThatNamesNothingStillStepsDownTest`, and the server's step down with a real ladder by
+`CastStreamServerTest` and `CastStreamServerFrameRateStepTest`; `CastStreams.stepDown` only passes the call on. Owed: a real LG.

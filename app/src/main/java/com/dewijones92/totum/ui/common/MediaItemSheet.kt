@@ -222,6 +222,8 @@ private fun ShareSheetActions(item: MediaItem?, onShareList: (() -> Unit)?, onDi
     SheetAction(sendToPhone, Icons.Outlined.PhoneAndroid, R.string.send_to_phone, onDismiss)
 }
 
+internal const val SHEET_REARRANGE_TAG = "sheet-rearrange-pins"
+
 @Composable
 private fun PinSheetActions(pins: PinActions?, pin: Pin?, onDismiss: () -> Unit) {
     if (pins == null || pin == null) return
@@ -231,6 +233,13 @@ private fun PinSheetActions(pins: PinActions?, pin: Pin?, onDismiss: () -> Unit)
         if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
         if (pinned) R.string.pin_unpin else R.string.pin_pin,
         onDismiss,
+    )
+    SheetAction(
+        { pins.rearrange("item menu") }.takeIf { pins.canRearrange(pin.key) },
+        Icons.Filled.SwapVert,
+        R.string.pin_rearrange,
+        onDismiss,
+        SHEET_REARRANGE_TAG,
     )
     SheetAction({ pins.addToHomeScreen(pin) }, Icons.Outlined.AddToHomeScreen, R.string.pin_home, onDismiss)
 }

@@ -12,6 +12,16 @@ import java.io.File
  */
 internal fun File.partialDownload(): File = File("$path.part")
 
+internal fun File.originFile(): File = File("$path$ORIGIN_SUFFIX")
+
+internal const val ORIGIN_SUFFIX: String = ".origin"
+
+internal fun File.dropPartialDownload() {
+    val partial = partialDownload()
+    partial.delete()
+    partial.originFile().delete()
+}
+
 internal fun File.engineWorkDir(): File = File(parentFile, "$nameWithoutExtension.part")
 
 internal fun File.newestModifiedMs(): Long =

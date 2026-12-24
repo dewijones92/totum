@@ -13,6 +13,7 @@ import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.settings.DownloadPlace
 import com.dewijones92.totum.settings.InMemoryAppPreferences
+import com.dewijones92.totum.video.PictureLimit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -33,7 +34,12 @@ class DownloadChooserTest {
     )
     private val episode = video.copy(id = MediaItemId("ep"), mediaUrl = HttpUrl.of("https://feed.test/ep.mp3"))
 
-    private class Rig(scope: TestScope, withHome: Boolean = false, metered: Boolean = false) {
+    private class Rig(
+        scope: TestScope,
+        withHome: Boolean = false,
+        metered: Boolean = false,
+        limit: PictureLimit? = null,
+    ) {
         val prefs = InMemoryAppPreferences()
         val downloads = FakeDownloadManager()
         val api = FakeHomeApi()
@@ -45,7 +51,7 @@ class DownloadChooserTest {
             NoHomeNotices,
             scope,
         )
-        val chooser = DownloadChooser(prefs, downloads, scope, home, { metered })
+        val chooser = DownloadChooser(prefs, downloads, scope, home, { metered }, limitOf = { limit })
         val asked = mutableListOf<DownloadChooser.Ask>()
 
         init {
@@ -108,6 +114,43 @@ class DownloadChooserTest {
 
         assertEquals(0, rig.asked.size)
         assertEquals(listOf(MediaItemId("torrent:h:1") to false), rig.downloads.requested)
+    }
+
+    @Test
+    fun `a film beyond this device is asked about first, and can still be downloaded`() = runTest {
+        val limit = PictureLimit("HEVC 10-bit", 3840, 2160, 1080)
+        val rig = Rig(this, limit = limit)
+        val film = video.copy(
+            id = MediaItemId("jellyfin:0123456789abcdef"),
+            mediaUrl = HttpUrl.of("https://home.test/jellyfin/stream/0123456789abcdef.mkv"),
+        )
+        rig.chooser.request(film)
+        testScheduler.advanceUntilIdle()
+
+        val ask = rig.asked.single()
+        assertEquals(limit, ask.limit)
+        assertEquals(false, ask.askWhere)
+        assertEquals(emptyList<Pair<MediaItemId, Boolean>>(), rig.downloads.requested)
+
+        rig.chooser.choose(ask, null, DownloadPlace.PHONE, remember = false)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(film.id to false), rig.downloads.requested)
+    }
+
+    @Test
+    fun `a remembered choice still asks when the picture is beyond this device, but not when it goes home`() = runTest {
+        val limit = PictureLimit("VP9", 3840, 2160, 1080)
+        val rig = Rig(this, withHome = true, limit = limit)
+        rig.prefs.setDownloadChoice(DownloadChoice.Video(null))
+        rig.prefs.setDownloadPlace(DownloadPlace.PHONE)
+        rig.chooser.request(video)
+        testScheduler.advanceUntilIdle()
+        assertEquals(limit, rig.asked.single().limit)
+
+        rig.prefs.setDownloadPlace(DownloadPlace.HOME)
+        rig.chooser.request(video.copy(id = MediaItemId("two")))
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, rig.asked.size)
     }
 
     @Test

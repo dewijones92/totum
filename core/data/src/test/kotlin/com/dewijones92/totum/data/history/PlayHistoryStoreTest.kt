@@ -185,4 +185,17 @@ class PlayHistoryStoreTest {
 
         assertEquals(listOf("y", "x", "c"), ids(store))
     }
+
+    @Test
+    fun `a learned fact fills the row where it stands and never replaces what it said`() = runTest {
+        val store = InMemoryPlayHistoryStore()
+        store.record(video("a"))
+        store.record(video("b").let { it.copy(item = it.item.copy(viewsText = "1K views")) })
+
+        store.learnFacts(video("a").item.copy(viewsText = "24K views"))
+        store.learnFacts(video("b").item.copy(viewsText = "9M views"))
+
+        assertEquals(listOf("b", "a"), ids(store))
+        assertEquals(listOf("1K views", "24K views"), store.observe().first().map { it.item.viewsText })
+    }
 }

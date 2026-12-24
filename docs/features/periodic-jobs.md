@@ -3,7 +3,7 @@ title: Periodic jobs and their last run
 kind: feature
 status: built 2026-11-06; tests written in part 2026-12-12 (the last-run record, `agoOf` and the morning timing; `PeriodicJob.run`'s outcome mapping still owed)
 area: platform
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 > **Status correction (2026-12-12).** This said "tests to follow" for five weeks. `MorningWorkerTest` had in fact existed since the
@@ -28,6 +28,7 @@ last ran, whether it succeeded, a detail line and when it last succeeded; `Conte
 | `queue-tidy` | `QueueTidyWorker` | 7 days | none | what moved, see [queue-tidy-up](queue-tidy-up.md) |
 | `backup-check` | `BackupCheckWorker` | 7 days | connected | which copy read, or why not, see [backup-checked](backup-checked.md) |
 | `trip-mode` | `TripWorker` | 15 min | unmetered | one trip pass while a trip is armed ("12 of 18 on the phone"), skipped otherwise, see [trip-mode](trip-mode.md) |
+| `saved-pictures` | `SavedPicturesWorker` | 2 h | unmetered | how many downloaded items have a saved picture (skipped under instrumentation), see [saved-pictures](saved-pictures.md) |
 
 The three older workers kept their unique names, intervals and constraints, so existing scheduled work is kept.
 

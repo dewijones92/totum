@@ -3,6 +3,9 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadRecord
+import com.dewijones92.totum.data.history.PlayHistoryStore
+import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueSnapshot
 import com.dewijones92.totum.data.torrent.HomeTorrentServer
 import com.dewijones92.totum.domain.DownloadState
@@ -20,6 +23,7 @@ import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
@@ -32,15 +36,85 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.EnumMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.pow
+import kotlin.random.Random
 import kotlin.time.Duration
 
 internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?)
+
+internal class SavedRows(
+    private val playlists: LocalPlaylistStore,
+    private val history: PlayHistoryStore,
+    private val runs: LastRuns,
+    private val metered: () -> Boolean,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+
+    fun whyNotNow(): String? {
+        val sinceLastMs = runs.get(SAVED_JOB)?.let { now() - it.ranAtMs }
+        return when {
+            sinceLastMs != null && sinceLastMs in 0 until SAVED_EVERY_MS ->
+                "asked ${sinceLastMs / MS_PER_MINUTE} min ago"
+            metered() -> "the connection is metered"
+            else -> null
+        }
+    }
+
+    fun asking(detail: String) = runs.succeeded(SAVED_JOB, detail)
+
+    fun mayGoOn(): Boolean = !metered().also { onMobileData ->
+        if (onMobileData) Diag.log("metadata", "saved rows: stopped part-way, the connection is metered now")
+    }
+
+    suspend fun all(): List<PlayableItem> = history.observe().first() +
+        playlists.observePlaylists().first().flatMap { playlists.observeItems(it.id).first() }
+
+    suspend fun learnFacts(resolved: MediaItem) {
+        playlists.learnFacts(resolved)
+        history.learnFacts(resolved)
+    }
+}
+
+internal data class HeldItems(val all: List<PlayableItem>, val running: List<PlayableItem>)
+
+internal fun repairCandidates(snapshot: QueueSnapshot, held: HeldItems): List<PlayableItem> {
+    val wanted = Wanted()
+    val near = snapshot.place.let { it + NEAR.first..it + NEAR.last }
+    snapshot.entries.forEachIndexed { i, entry -> wanted.add(entry.item, listed = i in near, length = i in near) }
+    held.all.forEach { wanted.add(it, listed = true, length = false) }
+    held.running.forEach { if (it.needsALength) wanted.lengths += it }
+    return wanted.inOrder()
+}
+
+private class Wanted {
+    private val titles = ArrayList<PlayableItem>()
+    private val dates = ArrayList<PlayableItem>()
+    private val views = ArrayList<PlayableItem>()
+    private val artists = ArrayList<PlayableItem>()
+    private val posters = ArrayList<PlayableItem>()
+    val lengths = ArrayList<PlayableItem>()
+
+    fun add(item: PlayableItem, listed: Boolean, length: Boolean) {
+        if (item.needsATitle) titles += item
+        if (item.needsAnArtist) artists += item
+        if (item.needsAPoster) posters += item
+        if (listed && item.needsADate) dates += item
+        if (listed && item.needsViews) views += item
+        if (length && item.needsALength) lengths += item
+    }
+
+    fun inOrder(): List<PlayableItem> =
+        (titles + dates + views + artists + posters + lengths).distinctBy { it.item.id }
+}
 
 internal class SharedMetadataRepair(
     private val queue: StateFlow<QueueSnapshot>,
@@ -58,31 +132,52 @@ internal class SharedMetadataRepair(
     private val io: CoroutineContext = Dispatchers.IO,
     private val batchSize: Int = BATCH_SIZE,
     private val batchGapMs: Long = BATCH_GAP_MS,
+    private val saved: SavedRows? = null,
+    private val random: Random = Random.Default,
 ) {
     private class Tries(val count: Int, val nextAt: Long)
 
+    // The queue's collector and the saved rows both use this map: safe only while both stay on the main thread.
     private val tries = HashMap<MediaItemId, Tries>()
+
+    private val changes = AtomicInteger()
+    private val scans = AtomicInteger()
 
     fun start() {
         scope.launch {
-            combine(queue, downloads.observeRecords()) { snapshot, records ->
-                val near = snapshot.entries.withIndex()
-                    .filter { (i, _) -> i - snapshot.place in NEAR }
-                    .map { it.value.item }
-                val titles = (snapshot.entries.map { it.item } + records.map { it.item })
-                    .filter { it.item.hasPlaceholderTitle && it.handle is PlayHandle.Video }
-                val dates = (near + records.map { it.item }).filter { it.needsADate }
-                val views = (near + records.map { it.item }).filter { it.needsViews }
-                val artists = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAnArtist }
-                val posters = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAPoster }
-                val running = records.filter { it.state is DownloadState.Downloading }.map { it.item }
-                val lengths = (near + running).filter { it.needsALength }
-                (titles + dates + views + artists + posters + lengths).distinctBy { it.item.id }
-            }.distinctUntilChanged().collectLatest { candidates -> repairAll(candidates) }
+            combine(queue, downloads.observeRecords().map { heldItems(it) }.distinctUntilChanged()) { snapshot, held ->
+                scans.incrementAndGet()
+                repairCandidates(snapshot, held)
+            }.distinctUntilChanged().flowOn(io).collectLatest { candidates -> repairAll(candidates) }
         }
+        saved?.let { rows -> scope.launch { repairSaved(rows) } }
     }
 
-    private suspend fun repairAll(candidates: List<PlayableItem>) {
+    private suspend fun repairSaved(rows: SavedRows) {
+        delay(SAVED_WAIT_MS)
+        rows.whyNotNow()?.let { return Diag.log("metadata", "saved rows: not asked this time, $it") }
+        val lacking = off { rows.all() }
+            .filter { it.need == Need.DATE || it.need == Need.VIEWS }
+            .distinctBy { it.item.id }
+        val asked = lacking.shuffled(random).take(SAVED_A_RUN)
+        rows.asking(
+            "${lacking.size} starred, playlist and History row(s) lack views or a date, asking about ${asked.size}",
+        )
+        if (asked.isNotEmpty()) repairAll(asked, rows::mayGoOn)
+    }
+
+    private fun heldItems(records: List<DownloadRecord>): HeldItems {
+        val seen = changes.incrementAndGet()
+        if (seen % CHANGES_PER_LOG == 0) {
+            Diag.log("metadata", "$seen download change(s) seen, the queue scanned ${scans.get()} time(s)")
+        }
+        return HeldItems(
+            all = records.map { it.item },
+            running = records.filter { it.state is DownloadState.Downloading }.map { it.item },
+        )
+    }
+
+    private suspend fun repairAll(candidates: List<PlayableItem>, mayGoOn: () -> Boolean = { true }) {
         val repaired = HashSet<MediaItemId>()
         while (true) {
             val left = candidates.filter { it.item.id !in repaired && (tries[it.item.id]?.count ?: 0) < it.maxTries }
@@ -92,11 +187,16 @@ internal class SharedMetadataRepair(
                 delay(left.minOf { tries.getValue(it.item.id).nextAt } - now())
                 continue
             }
-            runPass(due, candidates.size, repaired)
+            if (!runPass(due, candidates.size, repaired, mayGoOn)) return
         }
     }
 
-    private suspend fun runPass(due: List<PlayableItem>, candidates: Int, repaired: MutableSet<MediaItemId>) {
+    private suspend fun runPass(
+        due: List<PlayableItem>,
+        candidates: Int,
+        repaired: MutableSet<MediaItemId>,
+        mayGoOn: () -> Boolean,
+    ): Boolean {
         val tally = PassTally(due.size, candidates)
         val posters = HashMap<String, Result<HttpUrl?>>()
         val started = now()
@@ -106,6 +206,7 @@ internal class SharedMetadataRepair(
                 if (index > 0) delay(batchGapMs)
                 awaitNetwork()
                 batch.forEach { item ->
+                    if (!mayGoOn()) return false
                     if (repair(item, posters, tally)) {
                         repaired += item.item.id
                         tries.remove(item.item.id)
@@ -116,6 +217,7 @@ internal class SharedMetadataRepair(
                 tally.batches++
             }
             finished = true
+            return true
         } finally {
             Diag.log("metadata", tally.summary(finished, now() - started, batchSize, batchGapMs))
         }
@@ -200,6 +302,7 @@ internal class SharedMetadataRepair(
                 false
             } else {
                 downloads.learnFacts(resolved)
+                saved?.learnFacts(resolved)
                 onResolved(resolved)
                 tally.learned(item.need, resolved)
                 true
@@ -302,12 +405,12 @@ internal class MetadataLookups(
     val torrents: () -> HomeTorrentServer? = { null },
 )
 
-internal fun startSharedMetadataRepair(
+internal fun CoroutineScope.startSharedMetadataRepair(
     queue: PlaybackQueue,
     downloads: DownloadManager,
     network: NetworkStatus,
-    scope: CoroutineScope,
     lookups: MetadataLookups,
+    saved: SavedRows,
 ) {
     SharedMetadataRepair(
         queue = queue.state,
@@ -317,7 +420,7 @@ internal fun startSharedMetadataRepair(
         },
         onResolved = queue::adoptFacts,
         awaitNetwork = network::awaitOnline,
-        scope = scope,
+        scope = this,
         factsOf = { id ->
             (lookups.related.relatedTo(id.value) as? RelatedResult.Success)?.let {
                 WatchFacts(PublishedAge.best(it.publishedOn, it.publishedAgo, Instant.now()), it.viewsText)
@@ -326,28 +429,32 @@ internal fun startSharedMetadataRepair(
         artistOf = ArtistLookup(lookups.music)::of,
         posterOf = { item -> item.item.author?.let { lookups.torrents()?.posterFor(it) } },
         lengthOf = { item -> lookups.lengths.lengthOf(item.item) },
+        saved = saved,
     ).start()
 }
 
 internal val MediaItem.saysNoDate: Boolean
     get() = publishedAt == null && publishedText == null && contentKind != MediaContentKind.MUSIC
 
-private val PlayableItem.needsADate: Boolean
+internal val PlayableItem.needsATitle: Boolean
+    get() = item.hasPlaceholderTitle && handle is PlayHandle.Video
+
+internal val PlayableItem.needsADate: Boolean
     get() = handle is PlayHandle.Video && item.saysNoDate && !item.hasPlaceholderTitle
 
 internal val PlayableItem.saysNoViews: Boolean
     get() = handle is PlayHandle.Video && item.viewsText == null && !item.hasPlaceholderTitle
 
-private val PlayableItem.needsViews: Boolean
+internal val PlayableItem.needsViews: Boolean
     get() = saysNoViews
 
 private val MediaItem.saysNoArtist: Boolean
     get() = author == null && (contentKind == MediaContentKind.MUSIC || sourceId.value.startsWith("music:"))
 
-private val PlayableItem.needsAnArtist: Boolean
+internal val PlayableItem.needsAnArtist: Boolean
     get() = item.saysNoArtist && !item.hasPlaceholderTitle
 
-private val PlayableItem.needsAPoster: Boolean
+internal val PlayableItem.needsAPoster: Boolean
     get() = item.sourceId == TorrentIds.SOURCE && item.contentKind != MediaContentKind.AUDIOBOOK &&
         item.thumbnailUrl == null && !item.author.isNullOrBlank()
 
@@ -360,7 +467,7 @@ private enum class Need(val label: String) {
     LENGTH("length"),
 }
 
-private val PlayableItem.needsALength: Boolean
+internal val PlayableItem.needsALength: Boolean
     get() = handle is PlayHandle.Video && item.wantsALength && !item.hasPlaceholderTitle
 
 private val PlayableItem.need: Need
@@ -375,9 +482,15 @@ private val PlayableItem.need: Need
 
 private val PlayableItem.maxTries: Int get() = if (need == Need.TITLE) MAX_TRIES else DATE_TRIES
 
-private val NEAR = -5..30
+internal val NEAR = -5..30
+private const val SAVED_WAIT_MS = 60_000L
+private const val SAVED_A_RUN = 20
+private const val SAVED_JOB = "saved-rows"
+private const val MS_PER_MINUTE = 60_000L
+private const val SAVED_EVERY_MS = 24 * 60 * MS_PER_MINUTE
 private const val MAX_TRIES = 5
 private const val DATE_TRIES = 2
 private const val BACK_OFF = 4.0
 private const val BATCH_SIZE = 20
 private const val BATCH_GAP_MS = 1_000L
+private const val CHANGES_PER_LOG = 1_000

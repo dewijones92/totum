@@ -59,10 +59,20 @@ public interface YouTubeWatchHistory {
      * duration for exactly that reason, and `resumeFrom` in `:core:domain` is the one place that
      * decides what a number that coarse is allowed to override.
      *
-     * Empty when signed out or when the request fails: resuming from what this device knows is
-     * always a safe answer, so an inbound failure must never be louder than that.
+     * A failure is a value, and a different one from being signed out: a caller keeps what it already
+     * holds when the account could not be read, and drops it when there is no account any more.
      */
-    public suspend fun watchedPositions(): Map<String, AccountProgress>
+    public suspend fun watchedPositions(): WatchedPositions
+}
+
+public sealed interface WatchedPositions {
+    public data class Read(val positions: Map<String, AccountProgress>) : WatchedPositions
+
+    public data class PartlyRead(val positions: Map<String, AccountProgress>, val reason: String) : WatchedPositions
+
+    public data class NotRead(val reason: String) : WatchedPositions
+
+    public data object SignedOut : WatchedPositions
 }
 
 /** Outcome of a progress report; expected failures are values. */

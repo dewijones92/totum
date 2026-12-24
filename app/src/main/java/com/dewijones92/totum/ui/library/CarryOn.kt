@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -35,16 +35,12 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.CarryOnItem
 import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.PlayableItem
-import com.dewijones92.totum.domain.withArtworkFrom
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.ui.common.DeviceMarkBadge
+import com.dewijones92.totum.ui.common.ArtworkWithProgress
 import com.dewijones92.totum.ui.common.ItemActionSheet
-import com.dewijones92.totum.ui.common.LocalSourceArtwork
-import com.dewijones92.totum.ui.common.MediaThumbnail
-import com.dewijones92.totum.ui.common.PlayProgressSliver
+import com.dewijones92.totum.ui.common.ItemCardFacts
+import com.dewijones92.totum.ui.common.ShownOn
 import com.dewijones92.totum.ui.common.TrackedViewModel
-import com.dewijones92.totum.ui.common.lengthChipLabel
-import com.dewijones92.totum.ui.common.liveNow
 import com.dewijones92.totum.ui.common.rowFace
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -112,7 +108,6 @@ private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val item = entry.playable.item
     val face = item.rowFace()
-    val live = liveNow(item.id, item.contentKind)
     Column(
         modifier = Modifier
             .width(CARD_WIDTH)
@@ -123,21 +118,14 @@ private fun CarryOnCard(entry: CarryOnItem, onPlay: () -> Unit) {
             .padding(vertical = 4.dp)
             .testTag(carryOnCardTag(item.id.value)),
     ) {
-        MediaThumbnail(
-            url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
-            contentDescription = face.title,
-            modifier = Modifier.size(width = CARD_WIDTH, height = CARD_HEIGHT),
-            durationLabel = item.lengthChipLabel(face),
-            blurred = face.blurThumbnail,
-        )
-        if (!live) PlayProgressSliver(entry.progress, Modifier.width(CARD_WIDTH))
+        ArtworkWithProgress(item, face, entry.progress, DpSize(CARD_WIDTH, CARD_HEIGHT), roomForProgress = true)
         Text(text = face.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         Text(
             text = progressWords(entry.progress),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
+        ItemCardFacts(item, entry.playable.pillar, ShownOn.CARRY_ON, entry.progress)
     }
     if (menu) ItemActionSheet(item, onDismiss = { menu = false }, pillar = entry.playable.pillar)
 }

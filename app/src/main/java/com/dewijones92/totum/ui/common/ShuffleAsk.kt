@@ -26,20 +26,24 @@ class ShuffleAsk {
 }
 
 @Composable
-fun rememberShuffleAsk(prefs: AppPreferences): ShuffleAsk {
+fun rememberShuffleAsk(prefs: AppPreferences, offersRandomStarts: Boolean = true): ShuffleAsk {
     val ask = remember { ShuffleAsk() }
     ask.pending?.let { go ->
-        var randomStarts by remember { mutableStateOf(prefs.settings.value.shuffleRandomStarts) }
+        var randomStarts by remember { mutableStateOf(offersRandomStarts && prefs.settings.value.shuffleRandomStarts) }
         AlertDialog(
             onDismissRequest = { ask.pending = null },
             title = { Text(stringResource(R.string.shuffle_ask_title)) },
-            text = { RandomStartsCheckbox(randomStarts) { randomStarts = it } },
+            text = if (offersRandomStarts) {
+                { RandomStartsCheckbox(randomStarts) { randomStarts = it } }
+            } else {
+                null
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         ask.pending = null
                         val before = prefs.settings.value.shuffleRandomStarts
-                        prefs.setShuffleRandomStarts(randomStarts)
+                        if (offersRandomStarts) prefs.setShuffleRandomStarts(randomStarts)
                         Diag.log(
                             "shuffle",
                             "dewidebug shuffle confirmed, random starts=$randomStarts [wasRemembered=$before]",

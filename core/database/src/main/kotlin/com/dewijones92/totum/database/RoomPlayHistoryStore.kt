@@ -4,6 +4,7 @@ import com.dewijones92.totum.data.history.HistoryEntry
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.history.PlayTimes
 import com.dewijones92.totum.data.history.PlayedOn
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.PlayableItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,38 +44,43 @@ public class RoomPlayHistoryStore(
         dao.trim(limit)
     }
 
-    private fun PlayHistoryEntity.playedOn(): PlayedOn? {
-        val id = playedOnId ?: return null
-        val label = playedOnLabel ?: return null
-        return PlayedOn(id, label)
-    }
+    override suspend fun learnFacts(resolved: MediaItem): Unit = dao.learnFacts(resolved)
+}
 
-    private fun entityOf(item: PlayableItem, on: PlayedOn?, playedAt: Long): PlayHistoryEntity {
-        val (type, handle) = item.handle.typeAndHandle()
-        return PlayHistoryEntity(
-            itemId = item.item.id.value,
-            lastPlayedAtEpochMs = playedAt,
-            title = item.item.title,
-            author = item.item.author,
-            publisher = item.item.publisher,
-            thumbnailUrl = item.item.thumbnailUrl?.value,
-            sourceId = item.item.sourceId.value,
-            contentKind = item.item.contentKind.name,
-            // The listing's own facts, or they are lost the moment the row is written -- see
-            // PlaylistItemColumns.
-            viewsText = item.item.viewsText,
-            publishedText = item.item.publishedText,
-            publishedAtEpochMs = item.item.publishedAt?.toEpochMilli(),
-            durationMs = item.item.duration?.inWholeMilliseconds,
-            sourceUrl = item.item.sourceUrl?.value,
-            membersOnly = item.item.membersOnly,
-            albumId = item.item.album?.id,
-            albumTitle = item.item.album?.title,
-            playbackType = type,
-            handle = handle,
-            mediaUrl = item.item.mediaUrl?.storedValue(),
-            playedOnId = on?.deviceId,
-            playedOnLabel = on?.label,
-        )
-    }
+internal fun PlayHistoryEntity.learning(resolved: MediaItem): PlayHistoryEntity? =
+    playlistItemFrom(this)?.learning(resolved)?.let { entityOf(it, playedOn(), lastPlayedAtEpochMs) }
+
+internal fun PlayHistoryEntity.playedOn(): PlayedOn? {
+    val id = playedOnId ?: return null
+    val label = playedOnLabel ?: return null
+    return PlayedOn(id, label)
+}
+
+internal fun entityOf(item: PlayableItem, on: PlayedOn?, playedAt: Long): PlayHistoryEntity {
+    val (type, handle) = item.handle.typeAndHandle()
+    return PlayHistoryEntity(
+        itemId = item.item.id.value,
+        lastPlayedAtEpochMs = playedAt,
+        title = item.item.title,
+        author = item.item.author,
+        publisher = item.item.publisher,
+        thumbnailUrl = item.item.thumbnailUrl?.value,
+        sourceId = item.item.sourceId.value,
+        contentKind = item.item.contentKind.name,
+        // The listing's own facts, or they are lost the moment the row is written -- see
+        // PlaylistItemColumns.
+        viewsText = item.item.viewsText,
+        publishedText = item.item.publishedText,
+        publishedAtEpochMs = item.item.publishedAt?.toEpochMilli(),
+        durationMs = item.item.duration?.inWholeMilliseconds,
+        sourceUrl = item.item.sourceUrl?.value,
+        membersOnly = item.item.membersOnly,
+        albumId = item.item.album?.id,
+        albumTitle = item.item.album?.title,
+        playbackType = type,
+        handle = handle,
+        mediaUrl = item.item.mediaUrl?.storedValue(),
+        playedOnId = on?.deviceId,
+        playedOnLabel = on?.label,
+    )
 }

@@ -187,9 +187,10 @@
     watch.disabled = false;
     if (!stage.classList.contains('on')) say('⚠️ Nothing started here: is the queue on your phone empty?');
   }, 1000);
+  const MARK = { 'X-Totum-Screen': '1' };
   const api = (path, params) => {
     const q = new URLSearchParams(Object.assign({ key, tab }, params));
-    return fetch(base + '/screen/' + path + '?' + q.toString(), { cache: 'no-store' });
+    return fetch(base + '/screen/' + path + '?' + q.toString(), { cache: 'no-store', headers: MARK });
   };
 
   async function replacedByAnotherTab() {
@@ -213,7 +214,7 @@
     if (!id || replaced) return;
     const q = new URLSearchParams({ key, id, tab }).toString();
     if (!(navigator.sendBeacon && navigator.sendBeacon(base + '/screen/bye?' + q, ''))) {
-      fetch(base + '/screen/bye?' + q, { cache: 'no-store', keepalive: true }).catch(() => {});
+      fetch(base + '/screen/bye?' + q, { cache: 'no-store', keepalive: true, headers: MARK }).catch(() => {});
     }
   };
   window.addEventListener('pagehide', goodbye);

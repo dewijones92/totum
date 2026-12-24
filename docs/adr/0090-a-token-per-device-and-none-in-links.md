@@ -2,7 +2,7 @@
 title: Each device has its own home-server token, and no link carries one
 kind: adr
 status: accepted
-updated: 2026-11-27
+updated: 2026-12-24
 ---
 
 # 90. Each device has its own home-server token, and no link carries one
@@ -11,7 +11,8 @@ updated: 2026-11-27
 - Date: 2026-10-24
 - Amended 2026-11-09: the token is judged on every hop of a redirect
 - Amended 2026-11-27 by [ADR 182](0182-a-friends-chromecast-fetches-home-items-from-the-home-server-by-a-session-link.md): one
-  exception, a per-session cast link (the last section)
+  exception, a per-session cast link
+- Amended 2026-12-24: the sign-in link carries a one-time code, which the app swaps for its token (the last section)
 
 ## Context
 
@@ -70,3 +71,25 @@ token and amended for this one case: **a link may carry a per-session secret tha
 
 A leaked cast link is therefore refused after the cast and once its time is up, and while it lives it is one item's stream, not the
 master key the shared token once was. The threat note is in ADR 182.
+
+## Amendment, 2026-12-24: the sign-in link carries a one-time code
+
+The title's rule now holds for the sign-in link too. The details are Claude's call, under Dewi's standing go-ahead.
+
+- **A sign-in starts in the app.** `HomeSignIn` makes a state and a verifier, keeps them for 15 minutes, and opens the sign-in page with
+  the state and the verifier's SHA-256 (the shape OAuth calls PKCE, with the same `Pkce` the Google Photos sign-in uses).
+- **The page hands back `totum://auth?state=…&code=…`.** totum-auth keeps the code in memory for 5 minutes, as a hash, 20 at most.
+- **The app swaps the code** at `POST /auth/exchange`, code and verifier in the body, and gets its token and Prowlarr's key. The
+  token is minted there. A code is spent by the first try. `/check` lets exactly that address through without a token.
+- **A link counts only while a sign-in started on this phone waits for one, and once.** Any other says "🔒 No sign-in was waiting for
+  that link" and changes nothing.
+
+**Each side works with an older other side.** An app that sends no state gets the page it always had. An app that sends one to an older
+server gets the token in the link, and takes it while its sign-in waits; once a server has answered with a code, that phone expects a
+code from it. **Update the Pi first**, so the first sign-in from a new app already uses the code. When every phone is new, the page with
+the token can go.
+
+`totumauth.`'s nginx location must pass the whole query to `/signin`, and `totum.`'s `/auth/` location must pass a POST with a body.
+Neither is in this repo, so both are to be looked at when it is deployed. If the query is cut down, sign-in works the older way.
+
+Not proven: a sign-in in a real browser through the real nginx.

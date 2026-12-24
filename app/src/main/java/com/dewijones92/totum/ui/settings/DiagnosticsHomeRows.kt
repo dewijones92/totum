@@ -16,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.di.AppContainer
+import com.dewijones92.totum.diagnostics.SEND_STATE_KEY
 import com.dewijones92.totum.diagnostics.message
 import com.dewijones92.totum.diagnostics.sendMyState
 import com.dewijones92.totum.settings.AppPreferences
@@ -35,7 +37,8 @@ internal fun SendReportsHomeRow(container: AppContainer, settings: AppPreference
 
 @Composable
 internal fun SendStateRow(container: AppContainer) {
-    var sending by rememberSaveable { mutableStateOf(false) }
+    val running by container.operations.running.collectAsStateWithLifecycle()
+    val sending = running.any { it.key == SEND_STATE_KEY }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     val sendingLabel = stringResource(R.string.settings_send_state_sending)
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -45,11 +48,9 @@ internal fun SendStateRow(container: AppContainer) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !sending) {
-                sending = true
                 result = null
                 container.applicationScope.launch {
                     result = container.sendMyState(resources, "Settings").message(resources)
-                    sending = false
                 }
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),

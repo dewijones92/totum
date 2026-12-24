@@ -152,6 +152,7 @@ class DownloadFilesDoNotCollideTest {
         runTest {
             val orphan = File(temp.root, legacyName("ep-1")).apply { writeText("half") }
             val orphanPart = File("${orphan.path}.part").apply { writeText("half") }
+            val orphanOrigin = File("${orphanPart.path}.origin").apply { writeText("8\n") }
             val owned = File(temp.root, legacyName("Aa")).apply { writeText("owned by Aa") }
             store.put(first, DownloadState.Downloaded(owned.absolutePath), audioOnly = false)
             val manager = DefaultDownloadManager(temp.root, store, writesItsOwnId, this)
@@ -161,6 +162,7 @@ class DownloadFilesDoNotCollideTest {
 
             assertFalse(orphan.exists())
             assertFalse(orphanPart.exists())
+            assertFalse(orphanOrigin.exists())
             assertTrue("deleting BB removed the file Aa's record points at", owned.exists())
         }
 }

@@ -44,6 +44,11 @@ Dewi's phone.
 Dewi, 2026-10-28: *"decide now what the policy is"*: either a dependency merges by itself, or it waits to be looked
 at, and nothing sits in between.
 
+**Third-party actions are named by commit** (amended 2026-12-24): `owner/action@<40 hex> # v1.2.3` in every workflow, so what
+runs changes only through a pull request that CI has checked. Renovate reads the version in the comment and moves both, under
+the same rule as below. GitHub's own `actions/*` keep their major tag, and this owner's shared rules follow their `main`, as they
+are meant to. Preflight check 19 fails on any other.
+
 | Kind | What happens |
 |---|---|
 | Patch and minor updates of libraries, GitHub Actions, the Pi's Python packages and Docker images | Merged by Renovate once 3 days old and every CI check is green |

@@ -2,7 +2,7 @@
 title: An adapter owns transport only; policy is shared and pinned by the contract suite
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # 189. An adapter owns transport only; policy is shared and pinned by the contract suite
@@ -158,6 +158,27 @@ on demand. The guard is a unit test at each layer instead: `TempDirTest` (the br
 `FileNotFoundError: No usable temporary directory found`), `FaultSafeBridgeTest` and `BridgeFaultTest` (the envelope and
 its parsers), and `EngineDownloadStrategyTest` (an engine that throws, seen failing with the exception escaping).
 Not run on a phone: the log sink crossing Chaquopy's Java proxying (`BridgeLog`, kept in `consumer-rules.pro` for R8).
+
+## Amendment, 24 Dec 2026: straight to the TV, the stream made ready ahead, and the times on the phone
+
+A phone report showed at least 28 s from the tap to the sound on the TV and about 33 s on the soundbar. It had no Pi log, so
+only what the code shows by itself was changed, and the rest was made measurable.
+
+- **The TV is connected to directly.** `chromecast_helper.py` called `get_chromecasts`, which in the pinned pychromecast waits
+  out its whole 5 s discovery even when the host is known. `straight_to` asks the host itself who it is and connects;
+  discovery is the fallback when it does not answer. Expected gain: about 5 s for a TV that is not linked yet.
+- **The stream is made ready before the TV asks.** `CastStreamServer.open()` starts the sound probe and the picture index in
+  the background, once, and lets go when the session closes. The TV's first request joins that work. The phone's own cast
+  shares it.
+- **A speaker's old player gets 500 ms to leave**, not 2 s, and is then killed. The switch still waits until it is gone.
+- **Both saves of the queue stay.** The save on acceptance is what a Pi restart restores, and it counts in the queue wait
+  below. The save after a start runs when the player has already been told to play, so it delays no sound.
+- **`TargetState.lastStart`** (`TargetStartTimes`, filled by `DeckStartTimes`) carries the queue wait, link, look-up, load and
+  first place of the last start. The phone logs it once per start under `targets`. It is told when the item is heard, or
+  after a minute without. "Heard" is the first read of a place past the start, so it can be up to about 2 s late, except
+  on a device that says it plays.
+
+The look-up itself was not changed: that it explains the soundbar's 25 s is a guess until a report carries these times.
 
 ## Consequences
 

@@ -1,7 +1,7 @@
 ---
 title: Transactions and outgoings
 status: shipped
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # Transactions and outgoings
@@ -16,13 +16,14 @@ stored transactions on each request.
   rule says otherwise; an outflow is never income.
 - **Regular payments** group outflows by account and normalised payee (`payeeKey`), then look for a weekly, monthly,
   quarterly or yearly rhythm (median gap within tolerance, 70% of gaps fitting) with amounts within 3× of each other.
-  Each gets its typical and latest amount, a monthly equivalent, the next expected date, and a ⚠️ price change when the
+  Each gets its typical and latest amount, a monthly equivalent, the next expected date (the same day
+  next month, quarter or year; the last day of the month stays the last day), and a ⚠️ price change when the
   latest differs from the typical by 5% or more. A payment that missed several cycles is 💤 stopped and drops out of
   the monthly total.
-- **Transactions** (`/transactions`): search payee or description, filter by account or category; joint accounts are
+- **Transactions** (`/transactions`): search (asked once typing pauses) payee or description, filter by account or category; joint accounts are
   tagged 👥, transfers faded.
 - **Outgoings** (`/outgoings`): the monthly total of live regular payments (and how much comes from joint accounts),
-  what is due in the next two weeks, and every regular payment found, stopped ones last.
+  what is due in the next two weeks (a late bill stays there as ⏳ expected until it is paid or has stopped), and every regular payment found, stopped ones last.
 
 Tests: `packages/shared/test/analysis.test.ts` (a synthetic year: monthly bill with a 10% rise, yearly subscription,
 stopped gym, irregular cafe, salary, savings transfer, card repayment, interest), `apps/server/test/app.test.ts`,

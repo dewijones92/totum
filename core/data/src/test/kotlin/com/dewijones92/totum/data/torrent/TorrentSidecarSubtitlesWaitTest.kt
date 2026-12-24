@@ -79,4 +79,57 @@ class TorrentSidecarSubtitlesWaitTest {
         assertTrue(first.isEmpty())
         assertTrue("waited ${waited}ms", waited < 1_000)
     }
+
+    @Test
+    fun `an empty file list is not kept, so a later play finds the subtitles`() = runBlocking {
+        gate.complete(Unit)
+        fake.files = emptyList()
+        val subtitles = TorrentSidecarSubtitles(slowServer, waitMs = 1_000, lateWaitMs = 5_000)
+
+        val before = subtitles.forItem(episode())
+        fake.files = files
+        val after = subtitles.forItem(episode())
+        val again = subtitles.forItem(episode())
+
+        assertTrue(before.isEmpty())
+        assertEquals(listOf("en"), after.map { it.languageCode })
+        assertEquals(1, again.size)
+        assertEquals("a full list is kept: asked once empty, once full", 2, prepares)
+    }
+
+    @Test
+    fun `an empty file list does not wipe out a full one`() = runBlocking {
+        val subtitles = TorrentSidecarSubtitles(slowServer, waitMs = 50, lateWaitMs = 5_000)
+        subtitles.remember(PreparedTorrent("abc123", "Show.S01", files))
+
+        subtitles.remember(PreparedTorrent("abc123", "Show.S01", emptyList()))
+
+        assertEquals(1, subtitles.forItem(episode()).size)
+        assertEquals(0, prepares)
+    }
+
+    @Test
+    fun `after an empty file list the next play waits the short wait again, not the long one`() = runBlocking {
+        val gates = List(2) { CompletableDeferred<Unit>() }
+        fake.files = emptyList()
+        val server = object : HomeTorrentServer by fake {
+            override suspend fun prepare(link: TorrentLink): PreparedTorrent? {
+                gates[prepares++].await()
+                return fake.prepare(link)
+            }
+        }
+        val subtitles = TorrentSidecarSubtitles(server, waitMs = 50, lateWaitMs = 5_000)
+        subtitles.forItem(episode())
+        gates[0].complete(Unit)
+        subtitles.forItem(episode())
+        assertEquals("the second play joined the first one's fetch", 1, prepares)
+
+        val started = System.currentTimeMillis()
+        subtitles.forItem(episode())
+        val waited = System.currentTimeMillis() - started
+
+        gates[1].complete(Unit)
+        assertEquals("the empty list was kept, so nobody asked again", 2, prepares)
+        assertTrue("waited ${waited}ms", waited < 2_000)
+    }
 }

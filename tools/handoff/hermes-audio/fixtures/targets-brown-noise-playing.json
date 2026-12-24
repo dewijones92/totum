@@ -105,5 +105,6 @@
             }
         }
     ],
-    "browserAddress": null
+    "browserAddress": null,
+    "queueEdits": 1
 }

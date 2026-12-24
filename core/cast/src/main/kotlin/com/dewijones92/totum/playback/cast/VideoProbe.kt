@@ -3,6 +3,7 @@ package com.dewijones92.totum.playback.cast
 public sealed interface FoundVideo {
     public data class Remuxed(val video: RemuxedVideo) : FoundVideo
     public data class Fragmented(val layout: StreamLayout) : FoundVideo
+    public data class Unsendable(val container: String) : FoundVideo
     public data class NoPicture(val why: String) : FoundVideo
 }
 
@@ -19,7 +20,13 @@ public object VideoProbe {
                 is Mp4Video.Companion.Choice.Remuxed -> FoundVideo.Remuxed(choice.video)
                 Mp4Video.Companion.Choice.NoVideo -> FoundVideo.NoPicture("an MP4 with no video track")
             }
-            else -> FoundVideo.NoPicture("audio only, or not a WebM, MP4 or MKV")
+            else -> inAnotherContainer(UnsendableContainer.of(head))
         }
+    }
+
+    private fun inAnotherContainer(container: UnsendableContainer?): FoundVideo = when {
+        container == null -> FoundVideo.NoPicture("a sound file, or in no video container Totum knows")
+        container.hasPicture -> FoundVideo.Unsendable(container.name)
+        else -> FoundVideo.NoPicture("a sound file in ${container.name}, with no video track")
     }
 }

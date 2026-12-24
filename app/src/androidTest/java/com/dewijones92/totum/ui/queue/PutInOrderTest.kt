@@ -21,6 +21,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.backup.BackupItem
 import com.dewijones92.totum.data.home.HomeAnswer
 import com.dewijones92.totum.data.home.TargetsApi
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetControl
@@ -74,12 +75,12 @@ class PutInOrderTest {
         compose.waitForIdle()
     }
 
-    private fun scrollTo(id: String, list: String = QUEUE_LIST_TAG) {
-        compose.scrollListToText("Item $id", hasTestTag(list))
+    private fun scrollTo(id: String) {
+        compose.scrollListToText("Item $id", hasTestTag(QUEUE_LIST_TAG))
     }
 
-    private fun tap(id: String, list: String = QUEUE_LIST_TAG) {
-        scrollTo(id, list)
+    private fun tap(id: String) {
+        scrollTo(id)
         compose.onNodeWithText("Item $id").performClick()
     }
 
@@ -156,8 +157,8 @@ class PutInOrderTest {
         compose.onNodeWithTag(PUT_IN_ORDER_BAR_TAG).assertDoesNotExist()
     }
 
-    private fun holdAndPick(id: String, number: Int, list: String = QUEUE_LIST_TAG) {
-        scrollTo(id, list)
+    private fun holdAndPick(id: String, number: Int) {
+        scrollTo(id)
         compose.onNodeWithText("Item $id").performTouchInput { longClick() }
         compose.onNodeWithTag(ORDER_NUMBER_CHOICE_TAG).assertIsDisplayed()
         compose.onNodeWithTag(orderNumberChoiceTag(number)).performClick()
@@ -225,7 +226,7 @@ class PutInOrderTest {
 
     private class Pi(private val deck: TargetState) : TargetsApi {
         val controls = mutableListOf<TargetControl>()
-        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck)))
+        override suspend fun targets() = HomeAnswer.Ok(TargetsAnswer(listOf(deck), queueEdits = QueueEdit.VERSION))
         override suspend fun queue(id: String, request: TargetQueueRequest): HomeAnswer<TargetState> =
             HomeAnswer.No("unused")
         override suspend fun control(id: String, control: TargetControl): HomeAnswer<TargetState> {
@@ -260,14 +261,14 @@ class PutInOrderTest {
         compose.waitForIdle()
         startNumbering()
 
-        tap("c", REMOTE_LIST_TAG)
-        tap("a", REMOTE_LIST_TAG)
+        tap("c")
+        tap("a")
         compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
         val sent = pi.controls.single()
-        assertEquals(TargetAction.PLACE_IN_ORDER, sent.action)
-        assertEquals(listOf("c", "a"), sent.itemIds)
+        assertEquals(TargetAction.EDIT, sent.action)
+        assertEquals(QueueEdit.InOrder(listOf("c", "a")), sent.edit)
     }
 
     @Test
@@ -284,10 +285,10 @@ class PutInOrderTest {
         compose.onNodeWithText("🔈 LG S65Q").performClick()
         compose.waitForIdle()
         startNumbering()
-        tap("a", REMOTE_LIST_TAG)
-        tap("b", REMOTE_LIST_TAG)
+        tap("a")
+        tap("b")
 
-        scrollTo("c", REMOTE_LIST_TAG)
+        scrollTo("c")
         val label = context.getString(R.string.queue_in_order_choose_action)
         compose.onNodeWithText("Item c")
             .assert(
@@ -301,7 +302,7 @@ class PutInOrderTest {
         compose.onNodeWithTag(PUT_IN_ORDER_DONE_TAG).performClick()
         compose.waitUntil(WAIT_MS) { pi.controls.isNotEmpty() }
 
-        assertEquals(listOf("c", "a", "b"), pi.controls.single().itemIds)
+        assertEquals(QueueEdit.InOrder(listOf("c", "a", "b")), pi.controls.single().edit)
     }
 
     private companion object {

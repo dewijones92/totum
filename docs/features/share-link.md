@@ -3,7 +3,7 @@ title: Share and copy link on every item
 kind: feature
 status: built 2026-11-06, Batch A (tests written 2026-11-07)
 area: app
-updated: 2026-11-13
+updated: 2026-12-24
 ---
 
 # Share and copy link on every item
@@ -35,8 +35,12 @@ titles**, because a group has no address.
 
 When another app SENDs Totum text with no link in it, Totum now says "⚠️ No link in what was shared" instead of only
 logging (finding 151). The log line describes the share without its content: `SEND mime=text/plain stream=false
-textLength=0` (`describeShare`), then the reason (`whyNotPlayable`). A share that has a link, just not a YouTube one, still
-only logs; no wording for that was agreed. Tests: `SharedLinkTest` (`describeShare`, `shareFeedback`).
+textLength=0` (`describeShare`), then the reason (`whyNotPlayable`). Tests: `SharedLinkTest`.
+
+Since 2026-12-24 a link Totum cannot open (a channel, an ordinary playlist, another site) says "⚠️ Totum can't open that kind of
+link yet. It opens YouTube videos and albums", shared or opened (`unplayableShareNotice`,
+[ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md)). Opening those pages is a
+[todo](../todos/open-a-shared-channel-or-playlist.md).
 
 ## Diagnostics
 

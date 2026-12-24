@@ -30,6 +30,8 @@ export const strings = {
       n === 1 ? '🔴 1 source needs you:' : `🔴 ${String(n)} sources need you:`,
     barWarn: (n: number) =>
       n === 1 ? '🟠 1 thing to look at:' : `🟠 ${String(n)} things to look at:`,
+    unreachable: '🔴 Aerarium can’t be reached, so what you see may be old',
+    unreachableHint: '💡 If it stays, reload the page: you may need to sign in again.',
     open: '🩺 Open health',
     sources: '🔌 Connected sources',
     manual: '✍️ Balances you type in',
@@ -67,7 +69,7 @@ export const strings = {
     assets: '📈 Assets',
     liabilities: '📉 Owed',
     leftOut: (n: number) =>
-      `ℹ️ ${String(n)} account${n === 1 ? '' : 's'} not counted (excluded, no balance yet, or another currency)`,
+      `ℹ️ ${String(n)} account${n === 1 ? '' : 's'} not counted (excluded, no longer at the bank, no balance yet, or another currency)`,
     empty: '📭 Nothing here yet. Add an account to get started.',
     unconfirmed: (n: number) =>
       n === 1
@@ -98,7 +100,9 @@ export const strings = {
     counted: '✅ Counted in net worth',
     notCounted: '🚫 Not counted',
     badAmount: '⚠️ Type an amount like 1234.56',
+    futureDate: '⚠️ Pick today or an earlier date: a balance cannot be dated in the future',
     synced: '🔌 Synced automatically',
+    missing: (since: string) => `👻 Not listed by the bank since ${since}, so not counted`,
     typedIn: '✍️ Typed in',
     joint: '👥 Joint',
     whose: '📥 New account: whose is it?',
@@ -169,6 +173,7 @@ export const strings = {
     none: '📭 No regular payments found yet: they appear once a payee has been paid a few times on a regular rhythm.',
     lapsed: '💤 Stopped',
     next: (date: string) => `📅 Next about ${date}`,
+    late: (date: string) => `⏳ Expected ${date}, not seen yet`,
     last: (date: string) => `🕒 Last ${date}`,
     rise: (pct: number, from: string, to: string) => `⚠️ Up ${String(pct)}%: ${from} → ${to}`,
     fall: (pct: number, from: string, to: string) =>
@@ -183,6 +188,8 @@ export const strings = {
     making: '⏳ Working it out…',
     none: '📭 No reports yet: the first arrives on Monday morning, or make one now.',
     week: (start: string, end: string) => `🗓️ ${start} to ${end}`,
+    updated: (day: string) =>
+      `🔄 Updated ${day} with payments that settled after it was first made`,
     netWorth: '🏠 Net worth change',
     unknown: '❔ Not known yet (the daily net worth record starts with this app)',
     whereFrom: '🧭 Where the change came from',
@@ -313,6 +320,8 @@ export function reasonText(r: HealthReason): string {
       return '⏳ Waiting for its first sync';
     case 'last-run-failed':
       return `❌ Last sync failed: ${r.error}`;
+    case 'awaiting-approval':
+      return '📱 Waiting for you to approve Aerarium in the Monzo app, then press 🔄 Sync now';
     case 'partial-sync':
       return `⚠️ Last sync was incomplete: ${r.warning}`;
     case 'stale':
@@ -321,6 +330,10 @@ export function reasonText(r: HealthReason): string {
       return '🔑 Bank consent has expired: reconnect it';
     case 'consent-expiring':
       return `🔑 Bank consent expires in ${String(r.days)} day${r.days === 1 ? '' : 's'}`;
+    case 'account-missing':
+      return `👻 ${r.name} is no longer listed by the bank, so it has stopped counting (its history is kept). If you closed it, set it to 🚫 Not counted in 🗂️ Accounts; if not, 🔑 Reconnect and tick it`;
+    case 'counted-twice':
+      return `👯 ${r.name} is also connected under “${r.alsoUnder}”, so it is counted twice: open 🗂️ Accounts and set one of the two to 🚫 Not counted`;
     case 'manual-stale':
       return `⌛ Balance is ${String(r.days)} days old: update it`;
     case 'manual-missing':

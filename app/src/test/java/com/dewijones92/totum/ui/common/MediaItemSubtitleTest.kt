@@ -2,6 +2,7 @@ package com.dewijones92.totum.ui.common
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.common.formatViewCount
+import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
@@ -69,6 +70,19 @@ class MediaItemSubtitleTest {
             listOf("📺 Novara Media", "👁️ 1.2M views", "📅 2 days ago"),
             mediaItemFacts(video(), MediaKind.VIDEO)
         )
+    }
+
+    @Test
+    fun `a card's maker line is the first line of the row, for every kind of item`() {
+        val song = video().copy(contentKind = MediaContentKind.MUSIC)
+        listOf(
+            video() to MediaKind.VIDEO,
+            podcastEpisode() to MediaKind.PODCAST,
+            song to MediaKind.VIDEO,
+        ).forEach { (item, pillar) ->
+            assertEquals(mediaItemFacts(item, pillar).first(), makerFact(item, pillar))
+        }
+        assertNull(makerFact(video(author = null), MediaKind.VIDEO))
     }
 
     /**

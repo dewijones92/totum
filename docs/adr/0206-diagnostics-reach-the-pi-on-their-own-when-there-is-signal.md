@@ -2,13 +2,15 @@
 title: Diagnostics reach the Pi on their own when there is signal
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # 206. Diagnostics reach the Pi on their own when there is signal
 
 - Status: Accepted
 - Date: 2026-12-04
+- Changed by: [ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) (uploads in parts, the 15-minute ceiling, what counts
+  as an attempt, the locks, when "sent" is said)
 - Builds on: [ADR 159](0159-a-crash-screen-and-a-state-dump-for-every-report.md) (a state dump linked to every report),
   [ADR 146](0146-gpl-3-and-reports-go-to-the-pi-only-when-signed-in.md) (reports go to the Pi only when signed in),
   [ADR 190](0190-hold-the-top-right-corner-to-send-a-report-and-a-report-never-blocks-the-next.md) (one report path),
@@ -54,7 +56,9 @@ send-to-home setting (a person's tap bypasses that one; a failed tap schedules n
 gzipped body sent there would have been stored unreadable (`parsed = 0`) and the phone would have deleted its copy. A new
 route cannot be mistaken for that: the old sink answers `404` to `/ingest/gz`, and the phone then posts the plain JSON to
 `/ingest` and remembers for an hour not to try the gz route. The phone trusts a gz reply only when it is a 2xx that carries a
-report id (a login page that answers `200` is not trusted), and it does not follow redirects. The new sink accepts a post with no
+report id (a login page that answers `200` is not trusted), and it does not follow redirects. The PC screen's address uses the
+same route and never gets an id: the sink's own `{"screen":"kept"}` or `{"screen":"refused"}` counts as the gz route working
+(24 December 2026; until then an address was sent again as plain JSON, and the ones after it went plain for an hour). The new sink accepts a post with no
 key and an old phone's plain post exactly as before. Phone new + sink old, phone old + sink new, both new, both old: all deliver.
 
 **Idempotent posts.** Every post carries `X-Totum-Report-Key` (the pending file's name; `<name>.state` for its state). The sink
@@ -86,8 +90,9 @@ and write timeout of each request (a 150 KB gzipped report gets about 67 s, a 1.
 timeout was the wrong size for a big body on a bad link.
 
 **Visible.** Settings shows "📤 3 reports waiting, will send when there's signal" (wrapping; when nothing will send them by itself
-it says so and what to do). When a drain that was not a person's tap delivers, a quiet notification says "✅ 3 reports reached
-your Pi". The toast, the Settings row and the crash screen now say what really happens: it retries by itself when automatic
+it says so and what to do). A quiet notification says "✅ 3 reports reached your Pi" for every delivery the person is not told
+about on their own screen: any drain that was not a tap, and the older reports that go out with a tap on one report
+([ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md)). The toast, the Settings row and the crash screen now say what really happens: it retries by itself when automatic
 sending is on, and says it stays on the phone until the next hand send when it is off.
 
 ## Follow-up, 4 Dec 2026 (batch C): one wording, a crash queues its own retry, a refusal is not a retry

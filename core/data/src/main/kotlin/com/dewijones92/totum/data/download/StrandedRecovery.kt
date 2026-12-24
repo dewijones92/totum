@@ -1,0 +1,90 @@
+package com.dewijones92.totum.data.download
+
+import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.domain.DownloadState
+import com.dewijones92.totum.domain.MediaItemId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal class StrandedRecovery(
+    private val store: DownloadStore,
+    private val notes: DownloadNotes,
+    private val ifStranded: suspend (MediaItemId, suspend () -> Unit) -> Boolean,
+    private val startAgain: suspend (DownloadRequest, Int?, DownloadOrigin) -> Unit,
+) {
+    private val oneAtATime = Mutex()
+
+    suspend fun run(): StrandedDownloads = oneAtATime.withLock {
+        val restarted = mutableListOf<MediaItemId>()
+        val failed = mutableListOf<MediaItemId>()
+        val dropped = mutableListOf<MediaItemId>()
+        val withdrawn = mutableListOf<MediaItemId>()
+        store.observeAll().first()
+            .filterValues { it is DownloadState.Downloading }
+            .keys.forEach { id ->
+                if (!ifStranded(id) {}) return@forEach
+                val request = store.request(id)
+                if (request == null) {
+                    Diag.warn("download", "dropping interrupted download ${id.value}: no record of what it was")
+                    untilWritten("dropping ${id.value}") { store.remove(id) }
+                    dropped += id
+                } else {
+                    when (resumeOrFail(request)) {
+                        Recovered.RESTARTED -> restarted += id
+                        Recovered.LEFT_FAILED -> failed += id
+                        Recovered.WITHDRAWN -> withdrawn += id
+                    }
+                }
+            }
+        StrandedDownloads(restarted, failed, dropped, withdrawn)
+    }
+
+    private enum class Recovered { RESTARTED, LEFT_FAILED, WITHDRAWN }
+
+    private suspend fun resumeOrFail(request: DownloadRequest): Recovered {
+        val id = request.item.item.id
+        val title = request.item.item.title
+        val attempt = notes.resumedOnceMore(id)
+        if (attempt > MAX_RESUMES) {
+            Diag.warn(
+                "download",
+                "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
+            )
+            val written = untilWritten("the interruption of \"$title\"") {
+                ifStranded(id) { store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly) }
+            }
+            return if (written) Recovered.LEFT_FAILED else withdrawn(title)
+        }
+        val height = notes.height(id)
+        Diag.log(
+            "download",
+            "\"$title\" was interrupted by the app stopping; starting it again (fresh start $attempt of " +
+                "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
+        )
+        val origin = notes.originOf(id)
+        val started = untilWritten("the fresh start of \"$title\"") {
+            ifStranded(id) { startAgain(request, height, origin) }
+        }
+        return if (started) Recovered.RESTARTED else withdrawn(title)
+    }
+
+    private fun withdrawn(title: String): Recovered {
+        Diag.log(
+            "download",
+            "dewidebug \"$title\": deleted, cancelled or asked for again while its recovery waited; left as it is",
+        )
+        return Recovered.WITHDRAWN
+    }
+
+    private companion object {
+        /**
+         * Why an in-flight download is failed at startup. Deliberately worded so that
+         * `DownloadState.Failed.isPermanent` does not match it: the app stopping says nothing at all
+         * about the media, so asking again is exactly the right thing to do.
+         */
+        const val INTERRUPTED = "the app stopped before the download finished"
+
+        const val MAX_RESUMES = 2
+    }
+}

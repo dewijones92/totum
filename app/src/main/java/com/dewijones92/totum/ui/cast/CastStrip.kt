@@ -3,14 +3,11 @@ package com.dewijones92.totum.ui.cast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import com.dewijones92.totum.playback.CastStage
 import com.dewijones92.totum.playback.CastVolume
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackState
+import com.dewijones92.totum.ui.common.PlayerStrip
 import com.dewijones92.totum.ui.common.rememberField
 
 @Composable
@@ -44,14 +42,7 @@ fun CastStrip(state: PlaybackState, modifier: Modifier = Modifier, actions: @Com
     val nearbyProblem = control?.nearbyProblem?.collectAsStateWithLifecycle()?.value
     val vpnBlocking = nearby?.vpnBlockingLan?.collectAsStateWithLifecycle()?.value == true
     val device = state.castDeviceName ?: stringResource(R.string.cast_strip_unnamed_device)
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics { testTag = CAST_STRIP_TAG },
-    ) {
+    PlayerStrip(CAST_STRIP_TAG, modifier) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

@@ -16,11 +16,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -95,6 +97,7 @@ sealed interface TripStatus {
 @Suppress("LongParameterList")
 class TripPorts(
     val queue: StateFlow<QueueSnapshot>,
+    val queueLoaded: Flow<Boolean>,
     val changes: Flow<Unit>,
     val states: suspend () -> Map<MediaItemId, DownloadState>,
     val unmetered: () -> Boolean,
@@ -151,7 +154,7 @@ class TripMode(
                     "switching it off",
             )
             clear("the departure time had passed while the app was closed")
-            scope.launch { announceDeparture(now, late = true) }
+            scope.launch { announceLate(now) }
             return
         }
         Diag.log(TAG, "trip mode resumes at launch: leaving at $departure, ${now.perGroup} per group")
@@ -235,6 +238,18 @@ class TripMode(
         "${progress.onPhone} of ${progress.wanted} on the phone"
     }
 
+    private suspend fun announceLate(missed: TripSettings) {
+        val loaded = withTimeoutOrNull(QUEUE_WAIT_MS) { ports.queueLoaded.first { it } } != null
+        if (!loaded) {
+            return Diag.warn(
+                TAG,
+                "dewidebug trip departure: the saved queue had not loaded after ${QUEUE_WAIT_MS / MS_PER_S}s, " +
+                    "so there is no late verdict to give",
+            )
+        }
+        announceDeparture(missed, late = true)
+    }
+
     private suspend fun announceDeparture(current: TripSettings, late: Boolean) {
         runCatching { verdictOf(planTrip(inputsFor(current))) }
             .onFailure { Diag.warn(TAG, "dewidebug trip departure: could not work out the verdict (late=$late)", it) }
@@ -303,6 +318,8 @@ class TripMode(
         const val TAG = "trip"
         const val TICK_MS = 60_000L
         const val MS_PER_MINUTE = 60_000L
+        const val MS_PER_S = 1_000L
+        const val QUEUE_WAIT_MS = 30_000L
     }
 }
 

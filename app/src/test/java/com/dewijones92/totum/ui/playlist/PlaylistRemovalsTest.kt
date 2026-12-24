@@ -43,12 +43,12 @@ class PlaylistRemovalsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("Gym"), store.names())
-        assertEquals(listOf("Road trip", "Sleep"), held.summary)
+        assertEquals(listOf("Sleep", "Road trip"), held.summary)
 
         removals.restore(held)
         advanceUntilIdle()
 
-        assertEquals(listOf("Road trip", "Gym", "Sleep"), store.names())
+        assertEquals(listOf("Sleep", "Gym", "Road trip"), store.names())
         assertEquals(listOf("r1", "r2"), store.observeItems(road).first().map { it.item.id.value })
         assertEquals(listOf("s1"), store.observeItems(sleep).first().map { it.item.id.value })
         assertEquals(2, store.playlist("Road trip").itemCount)

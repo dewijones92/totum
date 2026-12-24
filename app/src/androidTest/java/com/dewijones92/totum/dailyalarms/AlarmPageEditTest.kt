@@ -1,5 +1,8 @@
 package com.dewijones92.totum.dailyalarms
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -76,6 +79,28 @@ class AlarmPageEditTest {
         val alarms = pageAt(hour = 18)
         composeTestRule.onNodeWithTag("dailyalarm-day-fridge-SUNDAY").performScrollTo().performClick()
         assertTrue(DayOfWeek.SUNDAY !in fridge(alarms).days)
+    }
+
+    @Test
+    fun aDaySaysItsWholeNameAndWhetherItIsOn() {
+        pageAt(hour = 18)
+        composeTestRule.onNodeWithTag("dailyalarm-day-fridge-SUNDAY").performScrollTo()
+            .assertContentDescriptionEquals("Sunday")
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+    }
+
+    @Test
+    fun tappingTheKindAReminderAlreadyIsLeavesItsMinutesAlone() {
+        val alarms = pageAt(hour = 18)
+        composeTestRule.onNodeWithTag("dailyalarm-edit-fridge").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("30 min").performScrollTo().performClick()
+        assertEquals(30, fridge(alarms).snoozeMinutes)
+
+        composeTestRule.onNodeWithTag("dailyalarm-kind-fridge-reminder").performScrollTo().performClick()
+
+        assertEquals(30, fridge(alarms).snoozeMinutes)
     }
 
     @Test

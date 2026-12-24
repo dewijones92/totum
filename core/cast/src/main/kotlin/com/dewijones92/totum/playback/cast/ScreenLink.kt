@@ -116,6 +116,7 @@ public class ScreenLink(
 
     private val relayPrefix: String? = key?.let(ScreenAddress::prefixFor)
     private val relayedCalls = AtomicLong()
+    private val refusedCalls = AtomicLong()
 
     private fun countRelayed(isPage: Boolean, path: String, from: String) {
         val calls = relayedCalls.incrementAndGet()
@@ -133,12 +134,20 @@ public class ScreenLink(
         return if (rest.length < path.length && (rest.startsWith('/') || rest.startsWith('?'))) rest else path
     }
 
+    private fun pathOf(local: String): String = local.substringBefore('?').trimEnd('/')
+
+    private fun isPage(path: String): Boolean = path == "/screen" || (key == null && path.isEmpty())
+
+    /** Whether this is the page's address or one of the calls it makes. */
+    public fun owns(address: String): Boolean =
+        pathOf(withoutRelayPrefix(address)).let { isPage(it) || it.startsWith("/screen/") }
+
     public fun replyTo(request: HttpRequest): HttpReply? {
+        if (!owns(request.path)) return null
         val local = withoutRelayPrefix(request.path)
         val relayed = local.length < request.path.length
-        val path = local.substringBefore('?').trimEnd('/')
-        val pagePath = path == "/screen" || (key == null && path.isEmpty())
-        if (!pagePath && !path.startsWith("/screen/")) return null
+        val path = pathOf(local)
+        val pagePath = isPage(path)
         if (relayed) countRelayed(pagePath, path, request.from)
         if (pagePath) return HttpReply.Bytes(Http.OK, "text/html; charset=utf-8", pageForHost(), NO_CACHE)
         val query = queryOf(local)
@@ -146,7 +155,20 @@ public class ScreenLink(
             Diag.warn(TAG, "${request.from} asked for $path with the wrong key; refused")
             return json(Http.CLIENT_ERROR, """{"error":"wrong key"}""")
         }
+        if (key == null && !ScreenCaller.isThePage(request)) return notThePage(request, path)
         return call(path, query, request.from)
+    }
+
+    private fun notThePage(request: HttpRequest, path: String): HttpReply {
+        val count = refusedCalls.incrementAndGet()
+        if (count == 1L || count % RELAYED_LOG_EVERY == 0L) {
+            Diag.warn(
+                TAG,
+                "dewidebug ${request.from} asked for $path, but not from the page served here " +
+                    "(origin=${request.header("origin")?.take(NAME_CHARS)}); refused (so far: $count)",
+            )
+        }
+        return json(Http.FORBIDDEN, """{"error":"🔄 reload this page to go on"}""")
     }
 
     private fun call(path: String, query: Map<String, String>, from: String): HttpReply = when (path) {

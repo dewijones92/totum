@@ -30,25 +30,37 @@ seconds. This one does not: it is red and carries an install action, so it stays
   the existing podcast fetch downloads.
 - `core/data/…/update/WhatsNew.kt`: `whatsNewVerdict` (show, record only, nothing) and `whatsNewLines` (the CI
   `## What's new` section as a readable list).
-- `app/…/update/AppUpdateInstaller.kt`: download, check, install (state `UpdateInstall`); `UpdateNotices` for the
+- `core/data/…/update/UpdateChoice.kt`: `chooseUpdate`, the one place that decides which release a tap fetches, and why.
+- `core/data/…/update/UpdateFiles.kt`: the files in `cacheDir/app-update/`: what is held, whole or part, and of which release.
+- `app/…/update/UpdateFetcher.kt`: the tap (ask GitHub, choose, fetch), what is in hand, state `UpdateInstall`;
+  `UpdateDelivery` downloads and checks one release. Neither needs Android.
+- `app/…/update/AppUpdateInstaller.kt`: hands a checked file to Android's installer; `UpdateNotices` for the
   notification; `WhatsNew` and `PrefsLastSeenVersion`.
 - `core/data/…/update/AppUpdateCheck.kt`: the verdict (`UpdateStatus`), the 30-minute loop, and the
   report keys.
+  `lookUp` says whether GitHub answered, and an answer to an older check never replaces a newer one. `checkAtTheFront`
+  (from `ShellBanners`) asks again when the last answer is 15 minutes old and the last question 5.
   `newerBuildSeen` checks at once when the Pi is seen on a newer build than the phone (`HomeDownloads.onNewerPi`), unless
   GitHub already named that release or a later one.
+- `app/…/ui/common/UpdateBannerSays.kt`: the banner's words and buttons, from the installer's own state.
 - `app/…/ui/common/OutOfDateBanner.kt`: the banner, wired as `AppShell`'s Scaffold `topBar`;
   `app/…/ui/common/WhatsNewCard.kt`: the card, hosted by `ShellBanners`.
 - Started in `TotumApplication.onCreate`; built in `DefaultAppContainer.appUpdate`.
 
 ## Update from the banner
 
-1. **⬇️ Download and install** fetches `totum.apk` to `cacheDir/app-update/` (resumable `.part`; Cancel keeps it),
-   with a bar in the progress strip and a notification.
+1. **⬇️ Download and install** first asks GitHub which release is the newest ("🔎 Asking GitHub…", 8 seconds at most), then
+   fetches its `totum.apk` to `cacheDir/app-update/` (resumable `.part`; Cancel keeps it), with a bar in the progress strip
+   and a notification. With no answer it fetches the newest release already known and says so. If the app turns out to be
+   up to date, the banner goes. An older download that is at least half here is finished first.
 2. The file is read with `getPackageArchiveInfo` and refused, deleted and explained unless it is Totum's package,
    signed, signed with the installed app's key and the release's version.
-3. **📲 Install** opens Android's installer on a `FileProvider` URI. The first time Android has not allowed installs
+3. **📲 Install v…** opens Android's installer on a `FileProvider` URI. The first time Android has not allowed installs
    from Totum: the banner opens that setting and says so; come back and tap Install again (the file is kept).
-4. Old update files go when a newer one starts and when the app is up to date.
+4. If a newer release comes out while one is ready, **⬇️ Get v…** (the newest) is the main button and **📲 Install v…** (the one
+   here) the second. The one here stays until the newer one is ready, also over a restart of the app. A release that
+   comes out during a download does not interrupt it.
+5. Old update files go when a newer one is ready and when the app is up to date.
 
 Manifest: `REQUEST_INSTALL_PACKAGES`, a `FileProvider` (`<applicationId>.updates`, `res/xml/update_file_paths.xml`).
 
@@ -65,24 +77,32 @@ no list is marked seen. Shows the installed release's changes only, not every re
 - `[update] checked (<reason>): installed=… -> OUT OF DATE: v… is out (published …)`, or
   `up to date`, `unknown: …`, plus `[lookup failed: …]` when GitHub did not answer.
 - `[update] checked (the Pi runs 0.1.N): …`, or `the Pi runs 0.1.N; not asking GitHub again, v… is already known`.
+- `[update] dewidebug update tapped: known before the tap: v…; after …ms GitHub's answer: v…; on disk: …; in hand: …; fetching
+  v… because …`, also kept as `update.lastTap`; `late answer to check N … ignored`; `app at the front: not checking for an
+  update, …` with the reason; `v… is out while v… is downloading | ready`.
 - `[update] update tapped -> opening Obtainium | opening <release page>`.
 - `[update] download: …` (fetching, already here, whole and matching, REFUSED with the reason, failed), `check:
   file=… installed=… expected=…` (the package, version and signer hashes compared), `install: …` (allow-installs
   opened, handed to Android), `tidy: …`, and `notice for v…`.
 - `[whatsnew] load: installed=… lastSeen=… freshInstall=… -> verdict`, then what happened (card shown with N changes,
   recorded as seen and why, notes not fetched).
-- Report state: `update.installed`, `update.status`, `update.checkedAtMs`, `update.lastProblem`, `update.install`,
+- Report state: `update.installed`, `update.status`, `update.checkedAtMs`, `update.answeredAtMs`, `update.lastProblem`,
+  `update.install`, `update.lastTap`,
   `whatsNew.lastSeen`, `whatsNew.outcome`.
 
 ## Tests
 
 - `AppUpdateCheckTest` (JVM): numeric ordering (0.1.99 < 0.1.100), dev builds never asking, older /
-  same / newer installs, a failed lookup keeping the verdict, report keys, GitHub reply parsing.
+  same / newer installs, a failed lookup keeping the verdict, report keys, GitHub reply parsing, a late answer ignored, when
+  coming to the front asks again.
+- `UpdateChoiceTest`, `UpdateFilesTest` (JVM): which release is fetched (the half rule and its edges), and what is on disk.
+- `UpdateFetcherTest` (JVM): the whole tap: a stale known version, no answer, up to date, newer while ready and while
+  downloading, a part finished first, a cancel, a failure with one in hand, a restart, a file that does not check out.
+- `UpdateBannerSaysTest` (JVM): the banner names the installer's version in every state, and each button its own.
 - `OutOfDateBannerTest` (instrumented): the banner on every tab when behind; absent when current; a newer build on the Pi
-  brings it up, and its button sits under the words, downloads that release's APK and checks it (the test serves the installed app, so the check
+  brings it up, and its button sits under the words, downloads the APK of the release newest at the tap and checks it; the
+  new states fit 320 dp (the test serves the installed app, so the check
   ends by refusing its version).
 - `PiVersionBannerTest` (JVM): the Pi moving to a newer build finds the update with one request and no yellow banner.
-- **Still to write** (code-first batch, 2026-11-06; `judgeApk`, `whatsNewVerdict`, `whatsNewLines` and `GitHubLatestRelease` written 2026-11-14, see [the tests index](../tests/_index.md)): `judgeApk` per refusal; `whatsNewVerdict` and `whatsNewLines`
-  (Co-Authored lines, prefixes, no section); `GitHubLatestRelease` reading the asset and body and `byTag`;
-  `AppUpdateInstaller` with a fake package reader; a banner test per `UpdateInstall` state; an instrumented install
-  of a re-signed APK, which must be refused.
+- `ApkCheckTest` (each refusal of `judgeApk`), `WhatsNewTest` (when the card shows, its lines, `GitHubLatestRelease`) (JVM).
+- **Still to write**: an instrumented install of a re-signed APK, which must be refused.

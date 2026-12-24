@@ -4,7 +4,7 @@ kind: todo
 status: fixed; the nightly was fully green with the live phase running on 2026-11-28 (run 46083657361, v0.1.973), all 15 live suites passing (4K skips by its own assumption on the emulator)
 area: ci
 priority: high — Dewi, 2026-11-27: "if there are constantly red CIs, don't leave them unactioned"
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 **Outcome (2026-11-27/28), three dispatched runs:**
@@ -86,6 +86,8 @@ Fixed in two parts, one test and one support seam:
   from the network once the mode was pinned (every file it plays is local), so the call is gone, which also removes the 30 s `setUp` wait that hid this
   failure. Nothing calls `goUnmetered()` now; a future test that does need an unmetered network should `assumeTrue` its result (skip with a message) or
   `fail` it, according to what it asserts. A skip there would be visible in the report, unlike the old line.
+  Since 2026-12-24 there is no `goUnmetered()`: a test that needs to start on Wi-Fi calls `DeviceRadios.goOntoWifi()`, which fails it with the name
+  of the network the device is on ([ADR 273](../adr/0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md)).
 
 The wall-clock assertions of this class (`took Nms to play 8000ms`, allowed 10000) are noisy on this local emulator: in 7 default-size runs after the pin
 the video test's frames always drew (105 to 113 of 119 to 128 drawn frames from the sound), 3 runs were fully green, and 4 had one wall-clock miss (the

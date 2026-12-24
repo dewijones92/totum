@@ -1,66 +1,37 @@
 package com.dewijones92.totum.ui.queue
 
-import android.content.Context
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
-import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.ui.common.ItemActions
 import com.dewijones92.totum.ui.common.LocalSetPlayed
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
-internal fun PlaybackQueue.idsIn(groupId: String): List<String> =
-    state.value.entries.filter { it.group?.id == groupId }.map { it.item.item.id.value }
+internal fun QueueSnapshot.idsIn(groupId: String): List<String> =
+    entries.filter { it.group?.id == groupId }.map { it.item.item.id.value }
 
-internal fun shareGroup(actions: ItemActions, queue: PlaybackQueue, id: String) {
-    val members = queue.state.value.entries.filter { it.group?.id == id }
-    val title = members.firstOrNull()?.group?.title ?: id
-    actions.shareList(title, members.map { it.item.item })?.invoke()
-}
-
-internal fun sendGroupToPhone(actions: ItemActions, queue: PlaybackQueue, id: String) {
-    val members = queue.state.value.entries.filter { it.group?.id == id }
-    val title = members.firstOrNull()?.group?.title ?: id
-    actions.sendToPhone(title, members.map { it.item.item })?.invoke()
+internal fun QueueSnapshot.giveGroup(groupId: String, offer: (String, List<MediaItem>) -> (() -> Unit)?) {
+    val members = entries.filter { it.group?.id == groupId }
+    offer(members.firstOrNull()?.group?.title ?: groupId, members.map { it.item.item })?.invoke()
 }
 
 @Composable
-internal fun rememberStartGroupAgain(
-    queue: PlaybackQueue,
-    snackbar: SnackbarHostState,
-    scope: CoroutineScope,
-): (String) -> Unit {
+internal fun rememberStartGroupAgain(changes: QueueChanges): (String) -> Unit {
     val setPlayed = LocalSetPlayed.current
-    val context = LocalContext.current
-    return { groupId -> startAgain(queue, groupId, setPlayed, context, snackbar, scope) }
-}
-
-@Suppress("LongParameterList")
-private fun startAgain(
-    queue: PlaybackQueue,
-    groupId: String,
-    setPlayed: ((MediaItemId, Boolean) -> Unit)?,
-    context: Context,
-    snackbar: SnackbarHostState,
-    scope: CoroutineScope,
-) {
-    val ids = queue.idsIn(groupId)
-    if (setPlayed == null) {
-        Diag.warn("queue", "start again for group $groupId: nothing here can mark items unplayed")
-        return
-    }
-    ids.forEach { setPlayed(MediaItemId(it), false) }
-    Diag.log("queue", "start again: ${ids.size} item(s) of group $groupId marked unplayed, positions cleared")
-    scope.launch {
-        snackbar.showSnackbar(
-            context.resources.getQuantityString(R.plurals.queue_group_started_again, ids.size, ids.size)
-        )
+    val resources = LocalResources.current
+    return { groupId ->
+        val ids = changes.queue.now().idsIn(groupId)
+        if (setPlayed == null) {
+            Diag.warn("queue", "start again for group $groupId: nothing here can mark items unplayed")
+        } else {
+            ids.forEach { setPlayed(MediaItemId(it), false) }
+            Diag.log("queue", "start again: ${ids.size} item(s) of group $groupId marked unplayed, positions cleared")
+            changes.say(resources.getQuantityString(R.plurals.queue_group_started_again, ids.size, ids.size))
+        }
     }
 }
 

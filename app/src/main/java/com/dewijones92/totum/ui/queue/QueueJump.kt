@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
-import com.dewijones92.totum.data.queue.QueueSnapshot
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -72,14 +71,14 @@ internal suspend fun LazyListState.jumpTo(
 @Composable
 internal fun rememberJumpToPlaying(
     listState: LazyListState,
-    snapshot: QueueSnapshot,
+    surface: QueueSurface,
     collapsed: Set<String>,
     onCollapsedChange: (Set<String>) -> Unit,
 ): () -> Unit {
-    val latest by rememberUpdatedState(Triple(snapshot.entries, snapshot.currentIndex, collapsed))
-    return rememberJumpToPlayingRow(listState, PHONE_QUEUE, jumpWhenOpened = true) {
-        val (now, at, hidden) = latest
-        val entry = now.getOrNull(at)
+    val latest by rememberUpdatedState(surface.snapshot to collapsed)
+    return rememberJumpToPlayingRow(listState, surface.queue.name, jumpWhenOpened = true, ready = surface.jumpsOnOpen) {
+        val (snapshot, hidden) = latest
+        val entry = snapshot.current
         if (entry == null) {
             null
         } else {
@@ -88,7 +87,7 @@ internal fun rememberJumpToPlaying(
                 onCollapsedChange(shown)
                 Diag.log("queue", "expanded \"${entry.group?.title}\" to show the playing item")
             }
-            PlayingSpot(playingRowIndex(now, at, shown), entry.item.item.id.value)
+            PlayingSpot(playingRowIndex(snapshot.entries, snapshot.currentIndex, shown), entry.item.item.id.value)
         }
     }
 }
@@ -148,6 +147,5 @@ internal fun CollapseAllButton(allCollapsed: Boolean, onClick: () -> Unit) {
 }
 
 internal const val ROWS_ABOVE_THE_QUEUE = 1
-internal const val PHONE_QUEUE = "this phone"
 const val JUMP_TO_PLAYING_TAG = "queue-jump-to-playing"
 const val COLLAPSE_ALL_TAG = "queue-collapse-all"

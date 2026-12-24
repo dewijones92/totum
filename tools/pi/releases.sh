@@ -25,6 +25,16 @@
 # or unknown (no answer, nothing asked, "enabled" with a failing exit, or exit 124, 125, 126, 127 or 137 whatever
 # it printed first, since a partial answer cut off by timeout is no answer), and hold_answer
 # (the answer on one line). Only enabled goes on, so a hold fails safe; each caller says and exits its own way.
+#
+# Going back (ADR 267). update_record <name> prints the path of totum-update-<name> beside the last-ok record: pending
+# ("<release> starting|going-back", a release put in and not yet proved), bad-release ("<release> <tries> <time>"),
+# previous ("# <release> <image id>", then the compose file it ran with) and good-compose (the same for the last
+# release proved healthy, with no image). read_bad_release sets bad_release, bad_tries and bad_since, and read_pending
+# sets pending_release and pending_phase; both return 1 when there is no record they can read. record_release prints
+# the release in the first line of a previous or good-compose record (1: none). bad_retry_hours is how long after its
+# first failure a bad release gets its one more try.
+
+bad_retry_hours=6
 
 release_json() {
     ${python_cmd:-python3} -c '
@@ -96,6 +106,42 @@ update_state_file() {
 
 health_down_file() {
     printf '%s' "${TOTUM_HEALTH_DOWN_STATE:-$(dirname "$(update_state_file)")/totum-update-health-down}"
+}
+
+update_record() {
+    printf '%s/totum-update-%s' "$(dirname "$(update_state_file)")" "$1"
+}
+
+read_bad_release() {
+    bad_release=
+    bad_tries=0
+    bad_since=0
+    set -- $(cat "$1" 2>/dev/null)
+    is_release "${1:-}" || return 1
+    bad_release=$1
+    case ${2:-} in
+        [1-9]) bad_tries=$2 ;;
+        *) bad_tries=1 ;;
+    esac
+    case ${3:-} in
+        '' | *[!0-9]* | 0?* | ?????????????*) bad_since=$(date +%s) ;;
+        *) bad_since=$3 ;;
+    esac
+}
+
+read_pending() {
+    pending_release=
+    pending_phase=
+    set -- $(cat "$1" 2>/dev/null)
+    is_release "${1:-}" || return 1
+    pending_release=$1
+    pending_phase=${2:-starting}
+}
+
+record_release() {
+    set -- $(head -n 1 "$1" 2>/dev/null)
+    [ "${1:-}" = '#' ] && is_release "${2:-}" || return 1
+    printf '%s\n' "$2"
 }
 
 write_record() {

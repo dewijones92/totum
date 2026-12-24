@@ -8,10 +8,14 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -23,22 +27,29 @@ import kotlin.time.Duration.Companion.milliseconds
 @Suppress("TooManyFunctions")
 public class RoomDownloadStore(
     private val dao: DownloadDao,
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val clock: () -> Instant = Instant::now,
 ) : DownloadStore {
 
     override suspend fun learnFacts(resolved: MediaItem): Unit = dao.learnFacts(resolved)
 
-    override fun observeAll(): Flow<Map<MediaItemId, DownloadState>> =
-        dao.observeAll().map { rows -> rows.associate { MediaItemId(it.itemId) to it.toState() } }
-            .flowOn(Dispatchers.Default).conflate()
+    private val table = SharedDownloadRows(dao, scope)
 
-    override fun observeDownloaded(): Flow<List<DownloadedMedia>> =
-        dao.observeAll().map { rows -> rows.mapNotNull { it.toDownloaded() } }.flowOn(Dispatchers.Default).conflate()
+    override fun observeAll(): Flow<Map<MediaItemId, DownloadState>> =
+        table.observe().map { rows -> rows.associate { MediaItemId(it.itemId) to it.toState() } }.changesOnly()
+
+    override fun observeDownloaded(): Flow<List<DownloadedMedia>> = table.observe()
+        .map { rows -> rows.filter { it.status == STATUS_DOWNLOADED } }
+        .distinctUntilChanged()
+        .map { finished -> finished.mapNotNull { it.toDownloaded() } }
+        .changesOnly()
 
     override fun observeRecords(): Flow<List<DownloadRecord>> =
-        dao.observeAll().map { rows ->
+        table.observe().map { rows ->
             rows.mapNotNull { row -> playlistItemFrom(row)?.let { DownloadRecord(it, row.toState()) } }
-        }.flowOn(Dispatchers.Default).conflate()
+        }.changesOnly()
+
+    private fun <T> Flow<T>.changesOnly(): Flow<T> = distinctUntilChanged().flowOn(Dispatchers.Default).conflate()
 
     override suspend fun get(id: MediaItemId): DownloadState =
         dao.get(id.value)?.toState() ?: DownloadState.NotDownloaded
@@ -152,12 +163,16 @@ public class RoomDownloadStore(
 }
 
 internal fun encodeSkipSegments(segments: List<SkipSegment>): String =
-    segments.joinToString(",") { "${it.start.inWholeMilliseconds}-${it.end.inWholeMilliseconds}" }
+    segments.joinToString(",") { segment ->
+        val category = segment.category?.let { "-${it.id}" }.orEmpty()
+        "${segment.start.inWholeMilliseconds}-${segment.end.inWholeMilliseconds}$category"
+    }
 
 internal fun decodeSkipSegments(encoded: String?): List<SkipSegment> =
-    encoded.orEmpty().split(',').mapNotNull { pair ->
-        val (start, end) = pair.split('-').takeIf { it.size == 2 } ?: return@mapNotNull null
-        val startMs = start.toLongOrNull() ?: return@mapNotNull null
-        val endMs = end.toLongOrNull() ?: return@mapNotNull null
-        runCatching { SkipSegment(startMs.milliseconds, endMs.milliseconds) }.getOrNull()
+    encoded.orEmpty().split(',').mapNotNull { stored ->
+        val parts = stored.split('-')
+        val startMs = parts[0].toLongOrNull() ?: return@mapNotNull null
+        val endMs = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+        val category = parts.getOrNull(2)?.let(SkipCategory::fromId)
+        runCatching { SkipSegment(startMs.milliseconds, endMs.milliseconds, category) }.getOrNull()
     }

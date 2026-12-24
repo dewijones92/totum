@@ -16,10 +16,10 @@ import com.dewijones92.totum.data.phone.google.InMemoryGoogleTokenStore
 import com.dewijones92.totum.data.phone.google.PhotosPickerApi
 import com.dewijones92.totum.data.phone.google.PickMarker
 import com.dewijones92.totum.operations.Operations
+import com.dewijones92.totum.playback.PhoneFolders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
-import java.io.File
 
 class PhoneMediaServices(
     val device: PhoneMediaSource,
@@ -42,7 +42,7 @@ class PhoneMediaServices(
             scope: CoroutineScope,
             config: GooglePhotosConfig,
         ): PhoneMediaServices {
-            val imports = ImportedPhoneMedia(File(context.filesDir, "google-photos"))
+            val imports = ImportedPhoneMedia(PhoneFolders.googlePhotos(context))
             val browser = AndroidBrowserOpener(context)
             val oauth = GoogleOAuthClient(http, config, SharedPrefsGoogleTokenStore(context))
             val picker = pickerOf(

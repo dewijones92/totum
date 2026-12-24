@@ -3,6 +3,7 @@ package com.dewijones92.totum.ui.queue
 import androidx.compose.runtime.mutableStateOf
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -12,7 +13,7 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.queue.undoSort
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -122,11 +123,11 @@ class PutInOrderOnThePhoneTest {
         val picks = picks().apply { begin(emptyList(), "test") }
         picks.tap("d", "b", "c")
 
-        val done = picks.doneOnPhone(queue)
+        val done = picks.done { queue.edit(it) }
         advanceUntilIdle()
 
         assertEquals(listOf("now", "d", "b", "c", "a"), queue.ids())
-        assertEquals(3, done?.placed)
+        assertEquals(QueueEdit.InOrder(listOf("d", "b", "c")), done?.edit)
         assertFalse("Done leaves the mode", picks.active)
         assertEquals("now", queue.state.value.current?.item?.item?.id?.value)
         work.cancel()
@@ -154,7 +155,7 @@ class PutInOrderOnThePhoneTest {
         val before = queue.state.value
         val picks = picks().apply { begin(emptyList(), "test") }
 
-        assertNull(picks.doneOnPhone(queue))
+        assertNull(picks.done { queue.edit(it) })
 
         assertFalse(picks.active)
         assertEquals(before, queue.state.value)
@@ -168,17 +169,17 @@ class PutInOrderOnThePhoneTest {
             advanceUntilIdle()
             val picks = picks().apply { begin(emptyList(), "test") }
             picks.tap("d", "b")
-            val done = picks.doneOnPhone(queue)!!
+            val done = picks.done { queue.edit(it) }!!
             assertEquals(listOf("now", "d", "b", "a", "c"), queue.ids())
 
-            assertTrue(queue.undoSort(done.undo))
+            assertTrue(done.undo())
             assertEquals(listOf("now", "a", "b", "c", "d"), queue.ids())
 
             picks.begin(emptyList(), "test")
             picks.tap("c")
-            val second = picks.doneOnPhone(queue)!!
+            val second = picks.done { queue.edit(it) }!!
             queue.enqueue(item("late"))
-            assertFalse(queue.undoSort(second.undo))
+            assertFalse(second.undo())
             work.cancel()
         }
 

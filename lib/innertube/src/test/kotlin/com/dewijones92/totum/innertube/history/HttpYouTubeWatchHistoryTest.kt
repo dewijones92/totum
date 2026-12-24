@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Breadcrumbs
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.OAuthTokens
 import com.dewijones92.totum.innertube.auth.RefreshToken
+import com.dewijones92.totum.innertube.auth.TokenRefreshResult
 import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.auth.fake.FakeYouTubeAuth
 import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
@@ -50,8 +51,13 @@ class HttpYouTubeWatchHistoryTest {
         checkNotNull(javaClass.getResourceAsStream("/history_tv_sample.json")) { "fixture missing" }
             .bufferedReader().readText()
 
-    private fun historyOn(server: MockWebServer) = HttpYouTubeWatchHistory(
-        account = YouTubeAccount(FakeYouTubeAuth(), InMemoryTokenStore(TOKENS), nowEpochSeconds = { 0 }),
+    private fun historyOn(
+        server: MockWebServer,
+        tokens: OAuthTokens? = TOKENS,
+        auth: FakeYouTubeAuth = FakeYouTubeAuth(),
+        nowEpochSeconds: Long = 0,
+    ) = HttpYouTubeWatchHistory(
+        account = YouTubeAccount(auth, InMemoryTokenStore(tokens), nowEpochSeconds = { nowEpochSeconds }),
         client = OkHttpClient(),
         innerTube = InnerTubeClient(OkHttpClient(), browseUrl = server.url("/youtubei/v1/browse").toString()),
         signatureTimestamps = SignatureTimestampSource { SignatureTimestamp(20662) },
@@ -74,11 +80,54 @@ class HttpYouTubeWatchHistoryTest {
             server.enqueue(MockResponse.Builder().code(200).body(it).build())
         }
 
-        val watched = historyOn(server).watchedPositions()
+        val watched = (historyOn(server).watchedPositions() as WatchedPositions.Read).positions
 
         assertEquals(firstIds.size * 3, watched.size)
         assertTrue(watched.keys.containsAll(firstIds))
         assertEquals(3, server.requestCount)
+    }
+
+    private fun fails() = server.enqueue(MockResponse.Builder().code(500).body("busy").build())
+
+    @Test
+    fun `a first page that fails is not read, which is not the same as an empty history`() = runBlocking {
+        fails()
+
+        val answer = historyOn(server).watchedPositions()
+
+        assertTrue("got $answer", answer is WatchedPositions.NotRead)
+    }
+
+    @Test
+    fun `a second page that fails gives the first page's positions, marked as part of the answer`() = runBlocking {
+        val first = historyFixture()
+        val more = ",\"continuations\":[{\"nextContinuationData\":{\"continuation\":\"PAGE2\"}}]}"
+        val body = first.trimEnd().removeSuffix("}") + more
+        server.enqueue(MockResponse.Builder().code(200).body(body).build())
+        fails()
+
+        val answer = historyOn(server).watchedPositions()
+
+        assertTrue("got $answer", answer is WatchedPositions.PartlyRead)
+        val read = answer as WatchedPositions.PartlyRead
+        assertEquals(VideoTileParser.watchedPositions(first).keys, read.positions.keys)
+        assertTrue(read.reason, read.reason.startsWith("page 2"))
+    }
+
+    @Test
+    fun `signed out says so, and asks YouTube nothing`() = runBlocking {
+        assertEquals(WatchedPositions.SignedOut, historyOn(server, tokens = null).watchedPositions())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a token that could not be refreshed is not read, not signed out`() = runBlocking {
+        val auth = FakeYouTubeAuth().apply { refreshResult = TokenRefreshResult.Failure("no network") }
+
+        val answer = historyOn(server, auth = auth, nowEpochSeconds = 9_999).watchedPositions()
+
+        assertTrue("got $answer", answer is WatchedPositions.NotRead)
+        assertEquals(0, server.requestCount)
     }
 
     /** The `/player` reply that hands back this video's tracking URLs. */

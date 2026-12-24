@@ -2,6 +2,7 @@ package com.dewijones92.totum.screens
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.ItemFace
 import com.dewijones92.totum.domain.ItemShield
@@ -17,6 +18,7 @@ import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.playback.cast.ScreenRowPlayed
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.queue.edit
 import com.dewijones92.totum.ui.common.lengthChipText
 import com.dewijones92.totum.ui.common.mediaItemFacts
 import com.dewijones92.totum.ui.common.withLearnedLength
@@ -341,7 +343,7 @@ class PhoneScreenQueueTest {
     fun `a row that moved since the page read it still plays the item the page showed`() = runTest(dispatcher) {
         val (queue, screens) = loaded(30)
         queue.removeAt(29)
-        queue.move(20, 0)
+        queue.edit(QueueEdit.MoveToEdge(listOf("ep:20"), top = true))
         advanceUntilIdle()
 
         assertNull(screens.play(20, "ep:20"))

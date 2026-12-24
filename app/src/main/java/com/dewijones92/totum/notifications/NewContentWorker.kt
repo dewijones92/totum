@@ -37,8 +37,9 @@ public class NewContentWorker(
             )
             // Both leave the items unseen deliberately, so the next run finds them again.
             when (val outcome = check.run()) {
-                is NewContentCheck.Outcome.NothingNew -> JobOutcome.Done("nothing new")
-                is NewContentCheck.Outcome.Notified -> JobOutcome.Done("${outcome.items} new item(s) notified")
+                is NewContentCheck.Outcome.NothingNew -> JobOutcome.Done("nothing new" + unread(outcome.failedSources))
+                is NewContentCheck.Outcome.Notified ->
+                    JobOutcome.Done("${outcome.items} new item(s) notified" + unread(outcome.failedSources))
                 is NewContentCheck.Outcome.Undelivered ->
                     JobOutcome.Failed("${outcome.items} new item(s) could not be notified", retry = true)
                 is NewContentCheck.Outcome.Failed ->
@@ -46,6 +47,8 @@ public class NewContentWorker(
             }
         }
     }
+
+    private fun unread(sources: Int) = if (sources == 0) "" else ", but $sources source(s) could not be read"
 
     public companion object {
         internal val JOB = PeriodicJob("new-content-refresh", Duration.ofHours(6), NetworkType.CONNECTED)

@@ -2,7 +2,7 @@
 title: A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it
 kind: adr
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 251. A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it
@@ -12,7 +12,8 @@ updated: 2026-12-23
 - Related: [ADR 76](0076-kid-lock-pins-the-app-to-a-bare-video.md) (the kid lock: it pins the whole app to a
   bare video, is reached from a controls tile, and is not persisted — but its unlock, a 3-second hold on the
   top-left corner, is this lock's unlock too); the stage's adjustment gestures (`VideoGestures.kt`, brightness
-  on the left half, volume on the right)
+  on the left half, volume on the right); [ADR 261](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) (the switch for those two swipes alone, which
+  came back the next day as a button beside this one, because it does a different job)
 - Changes: a new `ui/player/GestureLock.kt` (the state and its store), `AppContainer.gestureLock`, the
   fullscreen stage in `VideoStage.kt` (the hold that locks, the sheet that takes every touch, the unlock
   corner, the badge), and the pass-through in `FullPlayer.kt` / `PlayerActions.kt` / `AppShell.kt`

@@ -3,7 +3,7 @@ package com.dewijones92.totum.cli.serve.targets
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.TargetState
 
-internal class TargetReadTally(private val every: Int = LOG_EVERY) {
+internal class TargetReadTally(private val what: String = "GET /targets", private val every: Int = LOG_EVERY) {
     private var reads = 0
     private var readsNamingRevisions = 0
     private var revisionsNotUnderstood = 0
@@ -34,7 +34,7 @@ internal class TargetReadTally(private val every: Int = LOG_EVERY) {
     private fun report() {
         Diag.log(
             "targets",
-            "dewidebug GET /targets: $reads read(s) so far, $readsNamingRevisions of them named revisions the phone " +
+            "dewidebug $what: $reads read(s) so far, $readsNamingRevisions of them named revisions the phone " +
                 "holds ($revisionsNotUnderstood revision(s) not understood); decks answered without entries: " +
                 "$decksWithoutEntries ($entriesNotSentAgain entries not sent again), in full: $decksInFull " +
                 "($entriesSent entries); $bytes bytes of answer sent in all",

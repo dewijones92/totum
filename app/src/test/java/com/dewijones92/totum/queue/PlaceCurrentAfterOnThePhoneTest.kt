@@ -2,6 +2,7 @@ package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
+import com.dewijones92.totum.data.queue.QueueEdit
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
@@ -57,8 +58,7 @@ class PlaceCurrentAfterOnThePhoneTest {
 
     private fun PlaybackQueue.ids() = state.value.entries.map { it.item.item.id.value }
 
-    private fun PlaybackQueue.after(id: String) =
-        placeCurrentAfter(MediaItemId(id), "this phone", "a test")
+    private fun PlaybackQueue.after(id: String) = edit(QueueEdit.CurrentAfter(id))
 
     private suspend fun PlaybackQueue.playing(id: String, vararg rest: String): PlaybackQueue {
         enqueueAll((listOf(id) + rest).map(::podcast))
@@ -75,7 +75,7 @@ class PlaceCurrentAfterOnThePhoneTest {
         val done = q.after("a")
         advanceUntilIdle()
 
-        assertTrue(done.why, done.moved)
+        assertTrue(done.changed)
         assertEquals(listOf("x", "a", "b", "y"), q.ids())
         assertEquals("b", q.state.value.current?.item?.item?.id?.value)
         assertEquals(2, q.state.value.currentIndex)
@@ -92,7 +92,7 @@ class PlaceCurrentAfterOnThePhoneTest {
         val done = q.after("a")
         advanceUntilIdle()
 
-        assertTrue(done.why, done.moved)
+        assertTrue(done.changed)
         assertEquals(listOf("a", "b", "x", "y"), q.ids())
         assertEquals(1, q.state.value.currentIndex)
     }
@@ -114,15 +114,14 @@ class PlaceCurrentAfterOnThePhoneTest {
     }
 
     @Test
-    fun `asking to put the playing item after itself moves nothing and says why`() = runTest(dispatcher) {
+    fun `asking to put the playing item after itself moves nothing`() = runTest(dispatcher) {
         val q = queue().playing("a", "b")
         advanceUntilIdle()
 
         val done = q.after("a")
         advanceUntilIdle()
 
-        assertFalse(done.moved)
-        assertTrue(done.why, done.why.contains("playing item itself"))
+        assertFalse(done.changed)
         assertEquals(listOf("a", "b"), q.ids())
     }
 
@@ -134,7 +133,7 @@ class PlaceCurrentAfterOnThePhoneTest {
         advanceUntilIdle()
         assertEquals(listOf("x", "a", "b", "y"), q.ids())
 
-        assertTrue(q.undoSort(done.undo))
+        assertTrue(done.undo())
         advanceUntilIdle()
         assertEquals(listOf("b", "x", "a", "y"), q.ids())
         assertEquals(0, q.state.value.currentIndex)
@@ -143,6 +142,6 @@ class PlaceCurrentAfterOnThePhoneTest {
         advanceUntilIdle()
         q.enqueue(podcast("late"))
         advanceUntilIdle()
-        assertFalse(q.undoSort(again.undo))
+        assertFalse(again.undo())
     }
 }

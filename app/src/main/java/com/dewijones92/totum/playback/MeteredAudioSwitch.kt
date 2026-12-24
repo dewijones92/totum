@@ -1,5 +1,6 @@
 package com.dewijones92.totum.playback
 
+import android.os.SystemClock
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.MediaItemId
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,9 @@ import kotlinx.coroutines.launch
  * **Hysteresis is the whole risk.** A connection bouncing between Wi-Fi and mobile — a lift, a
  * train, the end of the drive — would otherwise thrash a re-prepare every few seconds and stutter
  * playback continuously. So metered has to HOLD for [holdMs] before anything happens, which turns
- * the flapping case into a no-op rather than the worst experience in the app.
+ * the flapping case into a no-op rather than the worst experience in the app. The hold is time measured
+ * from the first look that saw mobile data, not a count of looks: until 2026-12-24 the first look counted
+ * as a whole interval, so three looks passed for 15 seconds after little more than 10.
  *
  * It samples on a clock rather than collecting a flow, for the same reason [StallWatchdog] does:
  * connectivity is a level, not an event, and the interesting case is a state that persists.
@@ -35,6 +38,7 @@ import kotlinx.coroutines.launch
  *   no mobile data, so its picture is never taken away, not even over the daily limit.
  * @param switchToAudio re-plays the current item as audio from where it is.
  * @param announce tells the person what happened, and how to undo it.
+ * @param now milliseconds on a clock that only goes forward, whatever the time of day is changed to.
  */
 internal class MeteredAudioSwitch(
     private val metered: () -> Boolean,
@@ -47,8 +51,10 @@ internal class MeteredAudioSwitch(
     private val holdMs: Long = HOLD_MS,
     private val overLimit: () -> Boolean = { false },
     private val announceOverLimit: (MediaItemId) -> Unit = {},
+    private val now: () -> Long = SystemClock::uptimeMillis,
 ) {
-    private var meteredForMs = 0L
+    /** When a look first saw mobile data on this stretch of it, or null on Wi-Fi. */
+    private var meteredSince: Long? = null
 
     /**
      * The item switched on this stretch of mobile data, or null before the first switch.
@@ -76,13 +82,14 @@ internal class MeteredAudioSwitch(
             // Back on Wi-Fi. Deliberately does NOT switch video back on: the screen lighting up
             // with video nobody asked for is worse than staying where you are, and the person can
             // choose it in one tap. Dewi's call, 2026-08-04.
-            if (meteredForMs > 0) Diag.log("data", "back on unmetered network — the switch is re-armed")
-            meteredForMs = 0
+            if (meteredSince != null) Diag.log("data", "back on unmetered network — the switch is re-armed")
+            meteredSince = null
             switched = null
             lastStoodDown = null
             return
         }
-        meteredForMs += checkEveryMs
+        val lookedAt = now()
+        val meteredForMs = lookedAt - (meteredSince ?: lookedAt.also { meteredSince = it })
         if (meteredForMs < holdMs) return
 
         val id = playingVideoId() ?: return

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.DownloadState
@@ -68,8 +69,7 @@ import com.dewijones92.totum.music.discoverSeed
  * fastest thing to recognise in a list and it was the smallest thing in the row. 120x68 is close to
  * what YouTube and Pocket Casts use, and the ratio is kept exactly so nothing is cropped.
  */
-private val THUMBNAIL_WIDTH = 128.dp
-private val THUMBNAIL_HEIGHT = 72.dp
+private val THUMBNAIL_SIZE = DpSize(width = 128.dp, height = 72.dp)
 private val UNPLAYED_DOT = 12.dp
 
 /**
@@ -217,7 +217,7 @@ fun MediaItemRow(
             // than its artwork needed.
             .padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        ThumbnailWithProgress(item, face, playState, thumbnailOverlay)
+        ArtworkWithProgress(item, face, playState, THUMBNAIL_SIZE, overlay = thumbnailOverlay)
         Spacer(Modifier.width(12.dp))
         TitleAndSubtitle(item, face, subtitleLines, pillar, playState, downloadState, followMark, Modifier.weight(1f))
         RowEnd(id, face.title, hasMenu, { showSheet = true }) {
@@ -296,28 +296,38 @@ private fun (() -> Unit)?.onlyWhenTheControlIsTaken(
 private fun (() -> Unit)?.onlyWhenDownloaded(state: DownloadState): (() -> Unit)? =
     this?.takeIf { state is DownloadState.Downloaded }
 
-/** The artwork with a progress sliver beneath it, so "you are here" needs no words. */
+/**
+ * The artwork with a progress sliver beneath it, so "you are here" needs no words. The rows and the cards
+ * share it; [roomForProgress] keeps the sliver's height free when there is none, for cards side by side.
+ */
 @Composable
-private fun ThumbnailWithProgress(
+internal fun ArtworkWithProgress(
     item: MediaItem,
     face: ItemFace,
     playState: PlayState,
-    overlay: (@Composable BoxScope.() -> Unit)?,
+    size: DpSize,
+    roomForProgress: Boolean = false,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val live = liveNow(item.id, item.contentKind)
+    val drawsProgress = !live && (playState as? PlayState.InProgress)?.fraction != null
     Column {
         Box {
             MediaThumbnail(
                 url = item.withArtworkFrom(LocalSourceArtwork.current).thumbnailUrl,
                 contentDescription = face.title,
-                modifier = Modifier.size(width = THUMBNAIL_WIDTH, height = THUMBNAIL_HEIGHT),
+                modifier = Modifier.size(size),
                 durationLabel = item.lengthChipLabel(face),
                 blurred = face.blurThumbnail,
             )
             if (playState == PlayState.Unplayed) UnplayedDot(Modifier.align(Alignment.TopStart).padding(6.dp))
             overlay?.invoke(this)
         }
-        if (!live) PlayProgressSliver(playState, Modifier.width(THUMBNAIL_WIDTH))
+        if (drawsProgress) {
+            PlayProgressSliver(playState, Modifier.width(size.width))
+        } else if (roomForProgress) {
+            Spacer(Modifier.height(PLAY_PROGRESS_ROOM))
+        }
     }
 }
 
@@ -348,7 +358,7 @@ private fun TitleAndSubtitle(
         // has to, so neither the view count nor the date can be swallowed by a long channel name —
         // which is what happened when all three shared a single capped line.
         FactLines(subtitleLines, followMark)
-        MediaItemStatus(shownAs(item, pillar), playState, downloadState, StatusRowSpacing, homeJobOf(item.id))
+        MediaItemStatus(item, pillar, playState, downloadState, ShownOn.ROW, StatusRowSpacing)
         DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
     }
 }

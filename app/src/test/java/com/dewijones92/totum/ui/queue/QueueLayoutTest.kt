@@ -2,12 +2,12 @@ package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.queueGroupHeaderKey
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
-import com.dewijones92.totum.queue.queueGroupHeaderKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.random.Random

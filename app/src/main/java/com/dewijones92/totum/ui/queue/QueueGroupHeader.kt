@@ -1,6 +1,5 @@
 package com.dewijones92.totum.ui.queue
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,17 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.queue.GroupDestination
 import com.dewijones92.totum.domain.TimeLeft
 import com.dewijones92.totum.music.DISCOVER_GROUP_PREFIX
 import com.dewijones92.totum.music.RADIO_GROUP_PREFIX
-import com.dewijones92.totum.queue.GroupDestination
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SortAndFilterSheet
 import com.dewijones92.totum.ui.common.destructiveTexts
@@ -46,6 +44,7 @@ internal data class GroupHeaderModel(
     val isFirstRun: Boolean,
     val title: String,
     val count: Int,
+    val hidden: Int = 0,
     val collapsed: Boolean,
     val containsNowPlaying: Boolean,
     val draggable: Boolean,
@@ -53,9 +52,11 @@ internal data class GroupHeaderModel(
     val downloading: Boolean = true,
     val timeLeft: TimeLeft? = null,
     val liveRadio: Boolean = false,
+    val topsUp: Boolean = true,
+    val addedKnown: Boolean = true,
 ) {
     val offersTune: Boolean get() = liveRadio && isFirstRun
-    val endless: Boolean get() = groupId.startsWith(RADIO_GROUP_PREFIX)
+    val endless: Boolean get() = topsUp && groupId.startsWith(RADIO_GROUP_PREFIX)
     val discover: Boolean get() = groupId.startsWith(DISCOVER_GROUP_PREFIX)
 }
 
@@ -65,7 +66,7 @@ internal data class GroupHeaderActions(
     val onMove: (GroupDestination) -> Unit,
     val onShuffle: () -> Unit,
     val onShuffleAndPlay: () -> Unit,
-    val onSetDownload: (Boolean) -> Unit = {},
+    val onSetDownload: ((Boolean) -> Unit)? = null,
     val onPullNew: (() -> Unit)? = null,
     val onSort: ((MediaSort) -> Unit)? = null,
     val onSelect: (() -> Unit)? = null,
@@ -79,7 +80,20 @@ internal data class GroupHeaderActions(
 )
 
 @Composable
-internal fun GroupHeader(model: GroupHeaderModel, actions: GroupHeaderActions, drag: QueueRowDrag?) {
+internal fun GroupHeader(
+    model: GroupHeaderModel,
+    actions: GroupHeaderActions,
+    drag: QueueRowDrag?,
+    closesThePanel: Boolean = true,
+) {
+    val lifted = drag?.isDragging == true
+    val place = GroupPlace(
+        groupId = model.groupId,
+        heading = true,
+        first = true,
+        last = closesThePanel || lifted,
+        holdsPlaying = model.containsNowPlaying,
+    )
     var foldedByDrag by remember { mutableStateOf(false) }
     val expandOrCollapse = stringResource(
         if (model.collapsed) R.string.queue_group_expand_action else R.string.queue_group_collapse_action,
@@ -87,18 +101,15 @@ internal fun GroupHeader(model: GroupHeaderModel, actions: GroupHeaderActions, d
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .graphicsLayer { shadowElevation = if (drag?.isDragging == true) DRAG_ELEVATION else 0f }
-            .background(
-                when {
-                    drag?.isDragging == true -> MaterialTheme.colorScheme.surface
-                    model.containsNowPlaying -> MaterialTheme.colorScheme.primaryContainer
-                    else -> Color.Transparent
-                },
-            )
+            .graphicsLayer {
+                shadowElevation = if (lifted) DRAG_ELEVATION else 0f
+                shape = panelShape(place)
+            }
             .fillMaxWidth()
+            .groupPanel(place)
             .clickable(onClickLabel = expandOrCollapse, onClick = actions.onToggle)
             .then(if (model.isFirstRun) Modifier.testTag(queueGroupHeaderTag(model.groupId)) else Modifier)
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = PANEL_GAP + 6.dp, bottom = 6.dp),
     ) {
         Icon(
             imageVector = if (model.collapsed) Icons.Filled.ChevronRight else Icons.Filled.ExpandMore,
@@ -149,7 +160,6 @@ internal fun UngroupedHeader(count: Int, containsNowPlaying: Boolean, playing: B
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .background(if (containsNowPlaying) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .fillMaxWidth()
             .testTag(QUEUE_UNGROUPED_HEADER_TAG)
             .padding(start = 44.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
@@ -218,10 +228,9 @@ private fun GroupTitle(model: GroupHeaderModel, modifier: Modifier) {
                 modifier = Modifier.testTag(QUEUE_GROUP_TIME_LEFT_TAG),
             )
         }
-        val hidden = if (model.containsNowPlaying) model.count - 1 else model.count
-        if (model.collapsed && hidden > 0) {
+        if (model.hidden > 0) {
             Text(
-                text = pluralStringResource(R.plurals.queue_group_hidden, hidden, hidden),
+                text = pluralStringResource(R.plurals.queue_group_hidden, model.hidden, model.hidden),
                 style = MaterialTheme.typography.bodySmall,
                 color = groupInk(model, muted = true),
             )
@@ -239,7 +248,7 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
     if (sorting) {
         actions.onSort?.let { sort ->
             SortAndFilterSheet(
-                MediaSort.offered(addedKnown = true),
+                MediaSort.offered(model.addedKnown),
                 MediaSort.AS_LISTED,
                 { it.labelRes },
                 sort,
@@ -265,10 +274,9 @@ private fun GroupMenu(model: GroupHeaderModel, actions: GroupHeaderActions) {
             if (model.count > 1) MenuItem(R.string.queue_group_shuffle, close, actions.onShuffle)
             if (model.count > 1 && actions.onSort != null) MenuItem(R.string.queue_group_sort, close) { sorting = true }
             actions.onPullNew?.let { MenuItem(R.string.queue_group_pull_new, close, it) }
-            if (model.downloading) {
-                MenuItem(R.string.queue_group_stop_download, close) { actions.onSetDownload(false) }
-            } else {
-                MenuItem(R.string.queue_group_download, close) { actions.onSetDownload(true) }
+            actions.onSetDownload?.let { set ->
+                val label = if (model.downloading) R.string.queue_group_stop_download else R.string.queue_group_download
+                MenuItem(label, close) { set(!model.downloading) }
             }
             actions.onPickDownloads?.let { MenuItem(R.string.queue_group_download_pick, close, it) }
             actions.onKeepAtHome?.let { keep -> KeepAtHomeItems(actions.homeAhead, keep, close) }

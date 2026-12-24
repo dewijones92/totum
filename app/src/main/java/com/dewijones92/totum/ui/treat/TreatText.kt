@@ -57,6 +57,7 @@ internal fun treatFailureText(failure: TreatFailure): String = when (failure) {
             stringResource(R.string.treat_failed_tv, failure.tv, failure.seen.joinToString())
         }
     is TreatFailure.WontTake -> stringResource(R.string.treat_failed_wont, failure.tv, failure.why)
+    is TreatFailure.NoClearAnswer -> stringResource(R.string.treat_failed_no_answer, failure.tv, failure.why)
     is TreatFailure.TimerNotSet -> stringResource(R.string.treat_failed_timer, failure.tv, failure.why)
 }
 
