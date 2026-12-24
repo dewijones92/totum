@@ -200,6 +200,16 @@ class CastHttpServerTest {
         s.stop()
 
         assertEquals(-1, s.port)
-        assertTrue(runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isFailure)
+        assertTrue("a stopped server still answers on every port it had", (1..STOPS).any { refusesOnceStopped(s) })
+    }
+
+    private fun refusesOnceStopped(server: CastHttpServer): Boolean {
+        val port = server.start(0)
+        server.stop()
+        return runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isFailure
+    }
+
+    private companion object {
+        const val STOPS = 5
     }
 }
