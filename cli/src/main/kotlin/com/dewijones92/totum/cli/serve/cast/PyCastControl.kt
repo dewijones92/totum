@@ -57,6 +57,8 @@ internal class PyCastControl(
 
     override var onSeekRefused: (positionMs: Long, why: String) -> Unit = { _, _ -> }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit = {}
+
     @Volatile override var model: String? = null
         private set
 
@@ -164,7 +166,10 @@ internal class PyCastControl(
 
     private fun status(event: CastEvent.Status) {
         val playing = event.state == "PLAYING"
-        latest = CastReading(event.positionMs, event.durationMs, playing, clock())
+        val before = latest?.playsNow
+        val now = CastReading(event.positionMs, event.durationMs, playing, clock(), paused = event.state == "PAUSED")
+        latest = now
+        now.playsNow?.takeIf { it != before }?.let(onPlaysNow)
         if (event.state == "IDLE" && loaded && event.idle != null) {
             if (!endsLoaded(event)) return
             val failed = event.idle == "ERROR"

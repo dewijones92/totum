@@ -48,6 +48,8 @@ import com.dewijones92.totum.domain.picture
 import com.dewijones92.totum.domain.skipsSilence
 import com.dewijones92.totum.playback.CaptionChoice
 import com.dewijones92.totum.playback.cast.PictureStallJudge
+import com.dewijones92.totum.playback.cast.control.PauseMirror
+import com.dewijones92.totum.playback.cast.control.PauseVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -148,6 +150,8 @@ internal class TargetDeck(
     )
 
     private val skips = DeckSkips(target.id, scope, clock, sounds::segmentsFor, ::lookForASkip)
+    private val pauses = PauseMirror(clock)
+    private val pauseWaits = LogOnChange("targets")
 
     init {
         restore()
@@ -597,6 +601,7 @@ internal class TargetDeck(
     }
 
     private fun seekTo(ms: Long) {
+        pauses.asked()
         player.seek(ms)
         lastSeekAskedMs = ms
         placeMs = ms
@@ -643,9 +648,50 @@ internal class TargetDeck(
         if (!playing) return
         reportProgress(finished = false)
         captureThePlace()
+        pauses.asked()
         player.pause(true)
         playing = false
         advancingWhilePausedLogged = false
+    }
+
+    suspend fun deviceSays(playingThere: Boolean) {
+        pauses.told(playingThere)
+        lock.withLock { followTheDevice("it said so") }
+    }
+
+    private suspend fun followTheDevice(how: String) {
+        if (starting || resolving != null || pending != null || !holdsItem()) return
+        val item = queue.current?.itemId()
+        val place = playerPlace()
+        if (loadingPlace.isLoading) return
+        when (val verdict = pauses.judge(player.playsNow, playing)) {
+            PauseVerdict.Agrees -> Unit
+            is PauseVerdict.Wait -> pauseWaits.log(
+                "device",
+                "$item ${player.playsNow} $playing",
+                "dewidebug ${target.id}: the device says playing=${player.playsNow} and the deck " +
+                    "playing=$playing for $item; not followed yet: ${verdict.why}",
+            )
+            is PauseVerdict.Follow -> follow(verdict.playing, "$item at ${place ?: placeMs}ms, $how")
+        }
+    }
+
+    private suspend fun follow(playingThere: Boolean, what: String) {
+        Diag.log(
+            "targets",
+            "${target.id}: ${if (playingThere) "resumed" else "paused"} on the device itself, so the deck follows " +
+                "[$what; the deck believed playing=$playing]",
+        )
+        if (!playingThere) {
+            reportProgress(finished = false)
+            captureThePlace()
+        }
+        playing = playingThere
+        advancingWhilePausedLogged = false
+        lastSeenMs = null
+        movedAtMs = clock()
+        if (problem?.trouble?.kind == TroubleKind.STALLED) problem = null
+        save()
     }
 
     private suspend fun switchedOff() {
@@ -1132,6 +1178,7 @@ internal class TargetDeck(
         if (!lock.tryLock()) return
         try {
             if (resolving == null && heldLinkStillThereLocked(probe)) {
+                followTheDevice("seen by the watch")
                 watchLocked()
                 dwellLocked()
             }
@@ -1297,6 +1344,7 @@ internal class TargetDeck(
         )
         if (note != null) {
             pictureJudge.loaded(clock(), from)
+            pauses.loaded()
             loadingPlace.begin(from, player.positionMs, "the picture was stepped down")
             lastSeenMs = null
             movedAtMs = clock()
@@ -1424,6 +1472,7 @@ internal class TargetDeck(
         }
         val held = holdsItem()
         if (held && sound == loadedSound) {
+            pauses.asked()
             player.pause(false)
             playing = true
             lastSeenMs = null
@@ -1593,6 +1642,7 @@ internal class TargetDeck(
             forgetPlayerRead("a load from ${startAtMs}ms")
             forgetSeekAsked("a load from ${startAtMs}ms")
             val playBegan = clock()
+            pauses.loaded()
             player.play(
                 PlayRequest(
                     stream.url,

@@ -154,6 +154,14 @@ internal class ChromecastPlayer(
             }
         }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit
+        get() = control.onPlaysNow
+        set(value) {
+            control.onPlaysNow = value
+        }
+
+    override val playsNow: Boolean? get() = control.reading()?.playsNow
+
     override fun stepPictureDown(fromMs: Long?): String? = synchronized(itemLock) {
         val id = mediaId
         val request = lastRequest

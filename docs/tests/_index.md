@@ -1814,3 +1814,4 @@ tests, and CI only ever saw them with the fix. What each would have failed on is
 | No subtitles on the TV says which reason | `:cli` `DeckCaptionsTest`, `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`, instrumented `RemoteQueueTest` | the button vanished |
 | A backup on the phone's storage is not called Drive, and warns | `:app` `BackupPlaceTest`, `DriveBackupTest`, instrumented `ABackupOnlyOnThisPhoneSaysSoTest` | always "Drive folder" |
 | No credential store is in Android's own backup | `:app` `CredentialsStayOutOfAndroidsOwnBackupTest` | the rules file was the empty sample |
+| A pause or a resume on the device itself reaches the app; buffering, loading and an old answer do not | `:core:cast` `PauseMirrorTest`, `:cli` `TargetDeckFollowsTheDeviceTest`, `CastControlTest`, `:core:playback` `CastControlPlayerTest`, `airplay_helper_test.py` | "playing" for 20 s, then stalled |

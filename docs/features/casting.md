@@ -499,3 +499,9 @@ Not seen on the Pi or the LG after the change; before-numbers on the Pi are in t
 The Pi skips SponsorBlock segments on every target, in the categories chosen on the phone, and the phone marks them on the seek bar
 as it does its own ([ADR 259](../adr/0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md)). An older Pi does not skip. A changed category reaches the Pi with the next queue
 sent. Not skipped on a target: a show's own intro and outro, and anything live.
+
+## Paused or resumed with the TV's own remote (2026-12-24)
+
+The app follows a pause or a resume made on the device: a TV over Chromecast, AirPlay, DLNA or Kodi, a Jellyfin app, a browser page,
+and a device the phone casts to by itself. Speakers cannot be paused except from Totum. See
+[ADR 217](../adr/0217-a-seek-on-a-processed-speaker-restarts-it-from-the-new-place-and-a-tvs-natural-end-counts-when-the-deck-thought-it-paused.md)'s amendment of the same day.
