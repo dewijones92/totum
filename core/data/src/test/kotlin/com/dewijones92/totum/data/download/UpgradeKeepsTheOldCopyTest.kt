@@ -4,6 +4,7 @@ import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.asPlayable
 import kotlinx.coroutines.CompletableDeferred
@@ -116,6 +117,25 @@ class UpgradeKeepsTheOldCopyTest {
         assertFalse(halfFetched.exists())
         assertFalse(origin.exists())
         strategy.videoEnds.complete(null)
+    }
+
+    @Test
+    fun `a stream half copied out when the app stopped is cleared, and the finished copy stays`() = runTest {
+        val (_, store) = soundOnDisk(SoundThenHeldVideo())
+        val sound = store.get(item.item.id)
+        val halfCopied = File("${sound.file().path}$STREAM_COPY_SUFFIX").apply { writeText("half") }
+
+        DefaultDownloadManager(
+            temp.root,
+            store,
+            SoundThenHeldVideo(),
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        )
+        advanceUntilIdle()
+
+        assertFalse(halfCopied.exists())
+        assertEquals(sound, store.get(item.item.id))
+        assertEquals("the sound", sound.file().readText())
     }
 
     @Test

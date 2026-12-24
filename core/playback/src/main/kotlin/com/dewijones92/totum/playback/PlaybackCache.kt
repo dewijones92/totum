@@ -174,7 +174,7 @@ internal object PlaybackCache {
             val cacheable = PlaybackCacheKeys.cacheable(dataSpec.uri.toString())
             (if (cacheable) PlaybackCacheReport.opensCached else PlaybackCacheReport.opensDirect).incrementAndGet()
             runCatching { logOpen(store, dataSpec, cacheable) }
-            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri)
+            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri.toString())
             val chosen = if (cacheable) cached else direct
             current = chosen
             return chosen.open(dataSpec)

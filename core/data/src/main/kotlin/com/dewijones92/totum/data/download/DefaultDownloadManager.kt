@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -285,6 +286,13 @@ public class DefaultDownloadManager(
                 }
             downloadDir.listFiles { file -> file.name.endsWith(INCOMING_SUFFIX) }?.forEach { half ->
                 Diag.warn("download", "a file being sent in when the process stopped left ${half.name}; cleared")
+                half.delete()
+            }
+            downloadDir.listFiles { file -> file.name.endsWith(STREAM_COPY_SUFFIX) }?.forEach { half ->
+                Diag.warn(
+                    "download",
+                    "dewidebug a stream being copied out when the app stopped left ${half.name}; cleared",
+                )
                 half.delete()
             }
             recoverStranded()

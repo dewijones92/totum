@@ -2,13 +2,13 @@
 title: One fetch per item, a playing stream is its own download, and nothing swaps a healthy stream for a file
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # 186. One fetch per item: a playing stream is its own download, and nothing swaps a healthy stream for a file
 
 - Status: Accepted
-- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided)
+- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided; amended 2026-12-24: a stream belongs to the item it was handed to the player for)
 
 ## Context
 
@@ -205,3 +205,35 @@ after. It is the one exception to "one fetch" and it is deliberate.
 - **Not proven on a device.** The decision, the intent window and the downloader's behaviour are unit-tested with fakes; no phone or emulator run has
   shown `route=hls`, the beside line and the download completing while the video plays. The next report says it: the `fetching … beside its stream` line,
   then `[download] start`, then `Downloaded`, with `[tee] … downloading it on its own: no audio stream of it is playing through the cache` between.
+
+
+## Amended 2026-12-24: a stream belongs to the item it was handed to the player for
+
+Point 3 filed a stream under the `id=` of its address, taking it for the video id. In YouTube's real stream addresses that is an opaque
+`o-…` id. So the download, which asks by video id, never found the stream: `no audio stream of it is playing through the cache`, the item was
+held while it played and its sound was fetched a second time afterwards. The tests missed it because their addresses carried the item's own
+id. A phone report of 24 December shows it happening.
+
+- **Matched by what the player was given.** `MergingAudioVideoFactory` builds every source the phone's player reads (a play, the armed next
+  item, a preload) and has both the item's id and its addresses. It tells `PlaybackTee.handed`, and `StreamOwners` keeps the cache key of each
+  YouTube stream (its id, itag, length and `xtags`) with the item, for the last 128 streams. When a sound opens through the cache it is
+  offered to the item its key was handed over for.
+- **Exact or nothing.** Another format, length, dubbed track or stream id does not match. A stream the player was not handed is offered to no
+  item, whatever its address says, and the item is held and fetched as before.
+- **The cache keys do not change**, so what is already cached stays usable. Nothing on the phone was ever filed under an `o-…` id except
+  the playback cache's own entries, which are evicted as always. No download, record or file name is touched.
+- **Half a copy never stays.** The copy goes to a `.tee` file beside the download first. It is now deleted when the copy fails, and at
+  start-up when the app stopped during it. The old file is replaced only by a whole one, as before.
+- **A paused player cannot hold the download up.** A paused player with a full buffer keeps its read of the rest of the stream open, and the
+  filler waits behind that. If nothing moves for 15 s while the item is not playing, the filler gives up (`nothing moved for 15000ms`) and
+  the item is downloaded on its own, as it was at a pause before (`StandstillWatch`). That is a second fetch, on purpose: a phone about to
+  lose its signal needs the copy more. While the item plays, the filler goes on waiting for the player.
+- **Logged under `tee`:** `… streams through the playback cache … [matched because the player was handed this exact stream, o-…, for it]`;
+  `an audio stream opened that the player was not handed for any item it remembers`; and an item that plays the same stream as another.
+
+**What this switches on.** As far as the reports show, point 3 has not worked on a phone until now. An item playing YouTube's sound is no longer held: its
+download is made while it plays, and is whole once the player has read far enough, or 15 s into a pause. The next item can be
+offered once its sound starts to load ahead; if that early load keeps the stream open, it too is downloaded on its own after 15 s.
+
+**Not proven.** No phone has made a download this way. If YouTube gives a video a new `o-…` id at the next lookup, the bytes held under the
+old one are not reused, so an item looked up again part-way is fetched again from there; `x the file` in the completion line shows it.

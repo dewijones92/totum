@@ -1902,3 +1902,17 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
 
 Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
+
+## A stream is its item's download (24 Dec 2026)
+
+ADR 186 amended. The addresses in these tests carry an `o-…` id, as YouTube's do.
+
+| What | Test |
+|---|---|
+| A sound is offered to the item it was handed to the player for, alone or beside a picture, also when signed again; another stream id, format, length or dubbed track, a stream never handed over and a podcast are not | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (8) |
+| The last 128 streams are remembered, one in use is kept, and a stream handed over for a second item says whose it was | `:core:playback` `StreamOwnersTest` (3) |
+| A real player over the real cache, through the app's own source factory: one fetch, and the file is the stream; two streams of the same length and format each become their own item's file | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (instrumented; 4 changed, 2 new) |
+| A paused player that keeps the stream open does not hold the download up: the wait ends after a set time with nothing moving, not while bytes arrive or the item plays, and a failure or a cancel passes through | `:core:playback` `StandstillWatchTest` (5), and on a real player in the instrumented test above |
+| A half-made copy is cleared at start-up and the finished one stays | `:core:data` `UpgradeKeepsTheOldCopyTest` (1 new) |
+
+Not covered: YouTube's real addresses, a real phone, and a copy that fails because storage ran out.

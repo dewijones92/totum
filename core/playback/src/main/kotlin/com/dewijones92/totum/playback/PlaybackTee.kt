@@ -1,7 +1,7 @@
 package com.dewijones92.totum.playback
 
-import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceInputStream
@@ -13,6 +13,7 @@ import androidx.media3.datasource.cache.CacheWriter
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.domain.ByteRange
 import com.dewijones92.totum.domain.PlayerSpot
+import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.StreamTee
 import com.dewijones92.totum.domain.StreamTeeFiller
 import com.dewijones92.totum.domain.StreamTeePlan
@@ -34,11 +35,14 @@ import java.util.concurrent.atomic.AtomicLong
 @OptIn(markerClass = [UnstableApi::class])
 public object PlaybackTee : StreamTee {
 
-    private data class Offer(val key: String, val uri: Uri, val length: Long, val itag: String)
+    private data class Offer(val key: String, val url: String, val length: Long, val itag: String)
 
+    private val owners = StreamOwners()
     private val offers = ConcurrentHashMap<String, Offer>()
     private val teeable = MutableStateFlow<Set<String>>(emptySet())
     private val networkBytes = ConcurrentHashMap<String, AtomicLong>()
+
+    @Volatile private var unowned: String? = null
 
     @Volatile private var spotOf: (String) -> PlayerSpot? = { null }
 
@@ -58,24 +62,44 @@ public object PlaybackTee : StreamTee {
     }
 
     public fun networkBytesFor(itemId: String): Long =
-        networkBytes.filterKeys { it.startsWith("yt:$itemId:") }.values.sumOf { it.get() }
+        offers[itemId]?.let { networkBytes[it.key]?.get() } ?: 0L
 
-    internal fun noteOpen(uri: Uri) {
-        val key = PlaybackCacheKeys.key(uri.toString())?.takeIf { it.startsWith("yt:") } ?: return
-        if (uri.getQueryParameter("mime").orEmpty().startsWith("audio").not()) return
+    internal fun handed(itemId: String, vararg urls: String?) {
+        urls.forEach { url ->
+            val before = owners.handed(itemId, url) ?: return@forEach
+            Diag.log("tee", "dewidebug $itemId: plays the same stream that was handed to the player for $before")
+        }
+    }
+
+    internal fun noteOpen(url: String) {
+        val key = StreamOwners.youTubeKey(url) ?: return
+        if (url.substringAfter('?', "").split('&').none { it.startsWith("mime=audio") }) return
         val parts = key.split(':')
-        val id = parts.getOrNull(ID_PART) ?: return
+        val streamId = parts.getOrNull(ID_PART).orEmpty().take(STREAM_ID_CHARS)
         val itag = parts.getOrNull(ITAG_PART) ?: return
         val length = parts.getOrNull(LENGTH_PART)?.toLongOrNull()?.takeIf { it > 0 } ?: return
-        val earlier = offers.put(id, Offer(key, uri, length, itag))
+        val id = owners.ownerOf(key) ?: return sayUnowned(key, "stream $streamId, itag $itag, $length bytes")
+        val earlier = offers.put(id, Offer(key, url, length, itag))
         if (earlier?.key != key) {
             teeable.value = offers.keys.toSet()
             Diag.log(
                 "tee",
                 "dewidebug $id: its audio (itag $itag, $length bytes) streams through the playback cache, " +
-                    "so its download can be made from those bytes instead of fetching them again",
+                    "so its download can be made from those bytes instead of fetching them again " +
+                    "[matched because the player was handed this exact stream, $streamId, for it" +
+                    "${earlier?.let { "; it replaces itag ${it.itag}, ${it.length} bytes" }.orEmpty()}]",
             )
         }
+    }
+
+    private fun sayUnowned(key: String, what: String) {
+        if (unowned == key) return
+        unowned = key
+        Diag.log(
+            "tee",
+            "dewidebug an audio stream opened that the player was not handed for any item it remembers ($what), " +
+                "so no download is made from it",
+        )
     }
 
     public fun whyNotTeeable(itemId: String): String =
@@ -99,11 +123,20 @@ public object PlaybackTee : StreamTee {
         val source = sourceOf ?: return TeeOutcome.Failed("no cache source is installed")
         val buffer = ByteArray(BUFFER_BYTES)
         var teeBytes = 0L
+        val watch = StandstillWatch(STANDSTILL_MS, STANDSTILL_CHECK_MS) { spotOf(itemId)?.playing == true }
         val filler = StreamTeeFiller(
             plan = StreamTeePlan(offer.length),
             held = { heldRanges(store, offer.key) },
             spot = { spotOf(itemId) },
-            fetch = { range -> teeBytes += runInterruptible { fetchRange(source(), offer, range, buffer) } },
+            fetch = { range ->
+                val moved = AtomicLong()
+                watch.run(moved::get) { runInterruptible { fetchRange(source(), offer, range, buffer, moved) } }
+                    ?: throw IOException(
+                        "nothing moved for ${STANDSTILL_MS}ms while it is not playing: the player still holds " +
+                            "the rest of the stream open",
+                    )
+                teeBytes += moved.get()
+            },
             wait = { delay(WAIT_MS) },
             log = { Diag.log("tee", "dewidebug $itemId: $it") },
             progress = { held -> progress(held, offer.length) },
@@ -125,19 +158,29 @@ public object PlaybackTee : StreamTee {
     private fun heldRanges(store: Cache, key: String): List<ByteRange> =
         store.getCachedSpans(key).filter { it.isCached }.map { ByteRange(it.position, it.position + it.length) }
 
-    private fun fetchRange(source: CacheDataSource, offer: Offer, range: ByteRange, buffer: ByteArray): Long {
-        val spec = DataSpec.Builder().setUri(offer.uri).setKey(offer.key)
+    private fun fetchRange(
+        source: CacheDataSource,
+        offer: Offer,
+        range: ByteRange,
+        buffer: ByteArray,
+        moved: AtomicLong,
+    ) {
+        val spec = DataSpec.Builder().setUri(offer.url.toUri()).setKey(offer.key)
             .setPosition(range.start).setLength(range.length).build()
-        var fetched = 0L
-        CacheWriter(source, spec, buffer) { _, _, newBytes -> fetched += newBytes }.cache()
-        return fetched
+        CacheWriter(source, spec, buffer) { _, _, newBytes -> moved.addAndGet(newBytes) }.cache()
     }
 
     private fun copyOut(source: CacheDataSource, offer: Offer, target: File) {
-        val spec = DataSpec.Builder().setUri(offer.uri).setKey(offer.key).setPosition(0).setLength(offer.length).build()
+        val spec = DataSpec.Builder().setUri(offer.url.toUri()).setKey(offer.key)
+            .setPosition(0).setLength(offer.length).build()
         target.parentFile?.mkdirs()
-        val temp = File(target.parentFile, "${target.name}.tee")
-        DataSourceInputStream(source, spec).use { input -> temp.outputStream().use { input.copyTo(it) } }
+        val temp = File(target.parentFile, target.name + STREAM_COPY_SUFFIX)
+        try {
+            DataSourceInputStream(source, spec).use { input -> temp.outputStream().use { input.copyTo(it) } }
+        } catch (e: IOException) {
+            temp.delete()
+            throw e
+        }
         if (temp.length() != offer.length) {
             val got = temp.length()
             temp.delete()
@@ -171,7 +214,10 @@ public object PlaybackTee : StreamTee {
     private const val ID_PART = 1
     private const val ITAG_PART = 2
     private const val LENGTH_PART = 3
+    private const val STREAM_ID_CHARS = 12
     private const val BUFFER_BYTES = 64 * 1024
     private const val WAIT_MS = 2_000L
+    private const val STANDSTILL_MS = 15_000L
+    private const val STANDSTILL_CHECK_MS = 1_000L
     private const val UNKNOWN = -1L
 }
