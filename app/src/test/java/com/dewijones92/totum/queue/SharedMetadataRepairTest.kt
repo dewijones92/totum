@@ -433,69 +433,6 @@ class SharedMetadataRepairTest {
         assertTrue("adopted on $adoptedOn", adoptedOn.all { it.startsWith("pretend-main") })
     }
 
-    private fun albumTrack(id: String) = PlayableItem(
-        placeholder.item.copy(
-            id = MediaItemId(id),
-            sourceId = SourceId("music:album:MPREb_a"),
-            title = "Track $id",
-            contentKind = MediaContentKind.MUSIC,
-        ),
-        placeholder.handle,
-    )
-
-    @Test
-    fun `a queued and a downloaded album track that name nobody both learn their artist`() = runTest {
-        val queued = albumTrack("queued00001")
-        val saved = albumTrack("saved000001")
-        val downloads = FakeDownloadManager()
-        downloads.download(saved, audioOnly = true)
-        val learned = mutableListOf<MediaItem>()
-        SharedMetadataRepair(
-            MutableStateFlow(QueueSnapshot(entries = listOf(QueueEntry(queued)))),
-            downloads,
-            { null },
-            learned::add,
-            {},
-            backgroundScope,
-            io = EmptyCoroutineContext,
-            artistOf = { "Nina Simone" },
-        ).start()
-        runCurrent()
-
-        assertEquals(
-            setOf("queued00001" to "Nina Simone", "saved000001" to "Nina Simone"),
-            learned.map { it.id.value to it.author }.toSet(),
-        )
-        assertEquals("Nina Simone", downloads.observeRecords().first().single().item.item.author)
-    }
-
-    @Test
-    fun `an artist nobody can name is asked for twice, then left alone`() = runTest {
-        val asked = mutableListOf<Long>()
-        val learned = mutableListOf<MediaItem>()
-        SharedMetadataRepair(
-            MutableStateFlow(QueueSnapshot(entries = listOf(QueueEntry(albumTrack("nobody00001"))))),
-            FakeDownloadManager(),
-            { null },
-            learned::add,
-            {},
-            backgroundScope,
-            io = EmptyCoroutineContext,
-            retryDelayMs = 1_000,
-            now = { testScheduler.currentTime },
-            artistOf = {
-                asked += testScheduler.currentTime
-                null
-            },
-        ).start()
-        runCurrent()
-        advanceTimeBy(1_000_000)
-        runCurrent()
-
-        assertEquals(listOf(0L, 1_000L), asked)
-        assertTrue(learned.isEmpty())
-    }
-
     @Test
     fun `thirty files of one torrent ask for its poster once`() = runTest {
         val rows = (1..30).map { torrentRow("aa", it, "A.Film.2025.1080p") }

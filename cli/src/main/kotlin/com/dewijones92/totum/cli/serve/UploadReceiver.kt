@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 internal class UploadReceiver(
     private val manager: DefaultDownloadManager,
@@ -35,7 +36,7 @@ internal class UploadReceiver(
             "home",
             "\"${item.item.title}\": receiving ${fileBytes / MB} MB from the phone (limit ${limit / MB} MB)"
         )
-        val copied = withContext(Dispatchers.IO) { copyCapped(body, target, fileBytes) }
+        val copied = withContext(Dispatchers.IO) { receiveInto(target, body, fileBytes) }
         if (copied != fileBytes) {
             target.delete()
             return refuse(BAD_REQUEST, "❌ The upload stopped after $copied of $fileBytes bytes", id)
@@ -52,22 +53,24 @@ internal class UploadReceiver(
         return Received.Refused(code, why)
     }
 
-    private fun copyCapped(input: InputStream, target: File, bytes: Long): Long {
-        var copied = 0L
+    private fun receiveInto(target: File, input: InputStream, bytes: Long): Long =
         try {
-            target.outputStream().buffered().use { out ->
-                val buffer = ByteArray(COPY_BUFFER)
-                while (copied < bytes) {
-                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), bytes - copied).toInt())
-                    if (read < 0) break
-                    out.write(buffer, 0, read)
-                    copied += read
-                }
-            }
+            target.outputStream().buffered().use { out -> copyCapped(input, out, bytes) }
         } catch (e: IOException) {
+            val here = target.length()
             target.delete()
-            Diag.warn("home", "an upload broke off after $copied of $bytes bytes; the part here is deleted", e)
+            Diag.warn("home", "an upload broke off after $here of $bytes bytes; the part here is deleted", e)
             throw e
+        }
+
+    private fun copyCapped(input: InputStream, out: OutputStream, bytes: Long): Long {
+        var copied = 0L
+        val buffer = ByteArray(COPY_BUFFER)
+        while (copied < bytes) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), bytes - copied).toInt())
+            if (read < 0) break
+            out.write(buffer, 0, read)
+            copied += read
         }
         return copied
     }

@@ -1898,7 +1898,7 @@ Gradle, no emulator): CI runs them.
 | Who paused, in the trail and the report; a resume asking where else the item was watched | JVM unit | `:core:playback` `WhoPausedIsInTheTrailTest`, `AResumeAsksWhereElseItWasWatchedTest` |
 | A live manifest on the loopback is not called the torrent server | JVM unit | `:core:playback` `PlaybackRouteTest` |
 | Shuffling from the album page and the artist page ends repeat one | JVM unit | `:app` `ShufflingMusicEndsRepeatOneTest` |
-| A music row that names nobody takes the page's artist; a stored one is repaired, or asked for twice | JVM unit | `:lib:innertube` `MusicPageParserTest`; `:app` `SharedMetadataRepairTest` |
+| A music row that names nobody takes the page's artist; a stored one is repaired, or asked for twice | JVM unit | `:lib:innertube` `MusicPageParserTest`; `:app` `AlbumTracksLearnTheirArtistTest` |
 | Subtitles off: through a backup, and through a restart | JVM unit + instrumented | `:app` `PreferenceBackupTest`, `SubtitlesOffSurvivesARestartTest` |
 | A restore merging alarms and quiet hours | JVM unit | `:app` `AlarmsAndQuietHoursMergeOnARestoreTest` |
 | What the backup row says of its last check | instrumented | `:app` `TheBackupRowSaysHowTheLastCheckWentTest` |

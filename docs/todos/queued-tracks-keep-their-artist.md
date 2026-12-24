@@ -47,5 +47,5 @@ the album does not list takes the album artist, a failed lookup retries twice th
 
 ## Tests written 2026-12-24
 
-`MusicPageParserTest` (an album track, and an artist's top song, whose row names nobody) and `SharedMetadataRepairTest` (a queued
+`MusicPageParserTest` (an album track, and an artist's top song, whose row names nobody) and `AlbumTracksLearnTheirArtistTest` (a queued
 and a downloaded track learn their artist; one nobody can name is asked for twice, then left alone). Nothing is owed.

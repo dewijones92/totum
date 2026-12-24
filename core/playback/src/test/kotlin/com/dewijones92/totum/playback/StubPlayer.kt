@@ -3,8 +3,6 @@ package com.dewijones92.totum.playback
 import androidx.media3.common.Player
 import java.lang.reflect.Proxy
 
-internal object Unanswered
-
 internal fun stubPlayer(answer: (method: String, args: List<Any?>) -> Any?): Player =
     Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
         val given = answer(method.name, args?.toList().orEmpty())
@@ -20,3 +18,5 @@ internal fun stubPlayer(answer: (method: String, args: List<Any?>) -> Any?): Pla
             }
         }
     } as Player
+
+internal object Unanswered
