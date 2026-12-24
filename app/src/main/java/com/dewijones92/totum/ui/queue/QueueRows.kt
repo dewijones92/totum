@@ -215,10 +215,15 @@ private fun playNextOf(surface: QueueSurface, entry: QueueEntry): (() -> Unit)? 
     }
 }
 
-private fun Modifier.lifted(lifted: Boolean): Modifier = graphicsLayer {
-    shadowElevation = if (lifted) DRAG_ELEVATION else 0f
-    scaleX = if (lifted) DRAG_SCALE else 1f
-    scaleY = scaleX
+@Composable
+private fun Modifier.lifted(lifted: Boolean): Modifier {
+    val card = queueCardShape()
+    return graphicsLayer {
+        shadowElevation = if (lifted) DRAG_ELEVATION else 0f
+        shape = card
+        scaleX = if (lifted) DRAG_SCALE else 1f
+        scaleY = scaleX
+    }
 }
 
 @Composable

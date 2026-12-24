@@ -38,6 +38,7 @@ device, that device's colour), the others are neutral, and songs in no group sit
   (`groupPlaces`) and one look (`Modifier.groupPanel`).
 - **A filtered row** has no header above it, so it says "📂 In <group>". TalkBack hears the group on every row of a panel.
 - **Dragging:** a lifted row leaves the panel until it is dropped. The panel never changes a row's height.
+  The lifted row's shadow is its card's shape, not the width of the screen.
 - Logged: `dewidebug the queue draws N group panel(s), N group(s) folded; what is playing is in <group id>, which hides N`.
 - Tests: `GroupPlacesTest` (JVM), `WhatIsInAGroupLooksInItTest` (instrumented, with pictures).
 

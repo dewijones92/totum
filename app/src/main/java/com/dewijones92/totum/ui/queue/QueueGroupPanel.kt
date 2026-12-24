@@ -61,11 +61,12 @@ internal fun panelShape(place: GroupPlace, side: Dp = PANEL_SIDE): Shape {
 internal fun Modifier.cardOnPanel(place: GroupPlace?): Modifier = if (place == null) {
     this
 } else {
-    background(
-        MaterialTheme.colorScheme.surface,
-        InsetShape(MaterialTheme.shapes.large, ROW_CARD_MARGIN_H, ROW_CARD_MARGIN_V, ROW_CARD_MARGIN_V),
-    )
+    background(MaterialTheme.colorScheme.surface, queueCardShape())
 }
+
+@Composable
+internal fun queueCardShape(): Shape =
+    InsetShape(MaterialTheme.shapes.large, ROW_CARD_MARGIN_H, ROW_CARD_MARGIN_V, ROW_CARD_MARGIN_V)
 
 @Composable
 internal fun Modifier.saysItsGroup(title: String?): Modifier {
