@@ -114,7 +114,7 @@ class RoomSourceGroupStoreTest {
     }
 
     @Test
-    fun `removed members go back to the slots they left, whichever is undone first`() = runTest {
+    fun `removed members go back to the slots they left whichever is undone first`() = runTest {
         val id = store.create("Mixed")
         listOf(channel, podcast, third).forEach { store.toggleMember(id, it) }
         val first = checkNotNull(store.removeMember(id, channel.id))
@@ -139,7 +139,7 @@ class RoomSourceGroupStoreTest {
     }
 
     @Test
-    fun `restoring a member that is already back changes nothing, and removing a stranger gives no slot`() = runTest {
+    fun `restoring a member already back changes nothing and removing a stranger gives no slot`() = runTest {
         val id = store.create("Mixed")
         listOf(channel, podcast).forEach { store.toggleMember(id, it) }
         val slot = checkNotNull(store.removeMember(id, channel.id))
