@@ -20,7 +20,8 @@ public interface YouTubePlaylists {
 }
 
 public sealed interface PlaylistsResult {
-    public data class Success(val playlists: List<Playlist>) : PlaylistsResult
+    /** [complete] is false when only part of the list could be read. */
+    public data class Success(val playlists: List<Playlist>, val complete: Boolean = true) : PlaylistsResult
     public data object SignedOut : PlaylistsResult
     public data class Failure(val detail: String) : PlaylistsResult
 }

@@ -468,6 +468,7 @@ import com.dewijones92.totum.video.SharedPrefsDecodeLimits
 import com.dewijones92.totum.video.SignedInTvPlayer
 import com.dewijones92.totum.video.StreamChoices
 import com.dewijones92.totum.video.StreamStatus
+import com.dewijones92.totum.video.UnsentPositions
 import com.dewijones92.totum.video.VideoCaptionOffers
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -991,12 +992,15 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
-    private val accountProgressStore: PlaybackProgressStore by lazy {
+    private val accountProgressStore: PlaybackProgressStore get() = jellyfinResumeStore
+
+    private val jellyfinResumeStore: JellyfinResumeStore by lazy {
         JellyfinResumeStore(
             inner = AccountPlaybackProgressStore(playbackProgressStore, accountResumePositions, playedByHand),
             api = { jellyfin },
             offline = ::isOffline,
             scope = applicationScope,
+            unsent = UnsentPositions.saved(context),
         )
     }
 
@@ -2472,6 +2476,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         // subscribed because NetworkStatus.awaitOnline returns at once while online, and a kick costs
         // a network round trip per held item, so only a genuine offline-to-online edge earns one.
         progressOutboxDrain.kick()
+        applicationScope.launch { jellyfinResumeStore.sendUnsent("the app started") }
         applicationScope.launch {
             var wasOnline = networkHealth.now().online
             while (true) {
@@ -2480,6 +2485,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 if (online && !wasOnline) {
                     Diag.log("yt-sync", "network is back — trying to send held progress")
                     progressOutboxDrain.kick()
+                    launch { jellyfinResumeStore.sendUnsent("the network is back") }
                 }
                 wasOnline = online
             }

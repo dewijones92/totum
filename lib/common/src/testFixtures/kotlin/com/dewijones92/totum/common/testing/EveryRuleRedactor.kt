@@ -104,6 +104,10 @@ public class EveryRuleRedactor(
 
         private val HEX_SECRET = Regex(HEX_ID_AFTER_TORRENT)
 
+        private const val SK_KEY =
+            """(?:(?<![A-Za-z0-9])|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2}))""" +
+                """sk-[A-Za-z0-9_-]{20,}"""
+
         private val SHARED_RULES: List<Rule> = listOf(
             Rule(Regex("""(?i)(https?|ftp)://[^\s/@:"'<>]+:[^\s/@"'<>]+@"""), "$1://"),
             Rule(
@@ -117,7 +121,7 @@ public class EveryRuleRedactor(
             Rule(Regex("""\b1//[A-Za-z0-9_-]{20,}"""), REDACTED),
             Rule(Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""), REDACTED),
             Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), REDACTED),
-            Rule(Regex("""\bsk-[A-Za-z0-9_-]{20,}"""), REDACTED),
+            Rule(Regex(SK_KEY), REDACTED),
             Rule(
                 Regex(
                     """(?i)\b((?:[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)[\w-]*)""" +

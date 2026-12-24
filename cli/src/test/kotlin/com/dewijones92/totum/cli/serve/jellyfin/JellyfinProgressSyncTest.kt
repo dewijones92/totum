@@ -44,6 +44,7 @@ class JellyfinProgressSyncTest {
     private val writes = mutableListOf<String>()
     private var users = """[{"Id":"$me","Name":"home","Policy":{"IsDisabled":false}}]"""
     private var userItemsRouteExists = true
+    private var itemsAnswer = true
 
     private val fake = Interceptor { chain ->
         val request = chain.request()
@@ -54,6 +55,7 @@ class JellyfinProgressSyncTest {
             builder.code(code).message("x").body(text.toResponseBody("application/json".toMediaType())).build()
         when {
             path == "/Users" -> json(200, users)
+            path == "/Items" && !itemsAnswer -> json(500, "")
             path == "/Items" -> {
                 val ids = request.url.queryParameter("Ids").orEmpty().split(',')
                 val items = ids.mapNotNull { id ->
@@ -163,6 +165,13 @@ class JellyfinProgressSyncTest {
         assertTrue(writes.isEmpty())
         assertEquals(60_000L, now.positionMs)
         assertEquals(600_000_000L, held.getValue(film).ticks)
+    }
+
+    @Test
+    fun `a position is not written when Jellyfin's own, maybe newer, cannot be read`() {
+        itemsAnswer = false
+        assertNull(sync().write(JellyfinProgress(film, positionMs = 10_000, atMs = at("2026-12-11T09:00:00Z"))))
+        assertTrue(writes.isEmpty())
     }
 
     @Test
