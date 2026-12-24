@@ -324,7 +324,7 @@ class MusicDiscoverTest {
 
     @Test
     fun `with nobody else credited, it falls back to the seed song's own radio and says so`() = runTest {
-        val others = (1..3).map { song("X", it) }
+        val others = listOf("X", "Y", "Z").map { song(it, 1) }
         val rig = composerRig(this, listOf(ArtistLink("S", "Artist S")), radioSongs = others)
         val ended = mutableListOf<OperationEnd>()
         val watcher = launchEnded(rig, ended)
