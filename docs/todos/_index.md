@@ -19,6 +19,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 
 | Item | Area | Priority | Status |
 |---|---|---|---|
+| [👯 Two feeds that share an episode id take it from each other](two-feeds-that-share-an-episode-id.md) | podcasts | low | open 2026-12-24 (logged since ADR 262, no schema change; wait for the log line in a report) |
 | [📉 Diagnostics and gate follow-ups (the freshen's cadence, the group page lane, two slots for the sweep)](diagnostics-and-gate-follow-ups.md) | diagnostics/network | low | open 2026-12-11 (wave F pack F2; ADR 238 built and unit-tested, not seen on a phone; the freshen cannot finish 1,634 feeds in 8 minutes at 2 a second, Dewi's call) |
 | [The morning job runs an hour off on the two nights the clocks change](morning-job-an-hour-off-when-the-clocks-change.md) | platform | low | done 2026-12-12 (wave F pack F5, ADR 240: the aim is worked out in the device's zone; the 08:30 and 06:30 cases were seen red in `MorningWorkerTest` first; not seen on a phone) |
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |

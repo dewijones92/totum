@@ -9,6 +9,7 @@ import com.dewijones92.totum.playback.PlaybackProgressStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -39,6 +40,9 @@ public class RoomPlaybackProgressStore(
     override suspend fun durationMs(itemId: MediaItemId): Long? = dao.get(itemId.value)?.durationMs
 
     override suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = dao.get(itemId.value)?.updatedAtEpochMs
+
+    override suspend fun savedTimes(): Map<MediaItemId, Long> =
+        dao.observeAll().first().associate { MediaItemId(it.mediaItemId) to it.updatedAtEpochMs }
 
     /**
      * Saving is a read-modify-write — it compares against what is held to spot a rewind, and reads
@@ -123,6 +127,23 @@ public class RoomPlaybackProgressStore(
         // something unplayed mid-playback used to have the row reappear a few seconds later.
         if (played) markPlayed(itemId, dao.get(itemId.value)?.durationMs) else dao.delete(itemId.value)
     }
+
+    override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean =
+        writes.withLock {
+            val held = dao.get(itemId.value)
+            if (held != null && held.updatedAtEpochMs > savedAtEpochMs) return@withLock false
+            val at = minOf(savedAtEpochMs, now())
+            when (state) {
+                PlayState.Unplayed -> dao.delete(itemId.value)
+                PlayState.Played -> dao.upsert(
+                    PlaybackProgressEntity(itemId.value, held?.durationMs ?: 0, held?.durationMs, at, at),
+                )
+                is PlayState.InProgress -> dao.upsert(
+                    PlaybackProgressEntity(itemId.value, state.positionMs, state.durationMs ?: held?.durationMs, at),
+                )
+            }
+            true
+        }
 
     private suspend fun markPlayed(itemId: MediaItemId, durationMs: Long?) {
         val at = now()

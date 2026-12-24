@@ -3,7 +3,7 @@ title: Settings that stay put
 kind: feature
 status: shipped
 area: playback
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # Nothing changes unless you change it
@@ -25,6 +25,7 @@ because to a person they are one complaint.
 | Quality (height) | across items, for the sitting | `StreamChoices` |
 | Audio track (language) | across items, for the sitting | `StreamChoices` |
 | Brightness | within fullscreen, for the sitting | `ChosenBrightness` — see below |
+| Brightness and volume swipes on or off | across items and restarts | `GestureLock`, see [the swipes switch](gesture-lock.md#the-swipes-switch) |
 
 ## The speed had two separate bugs
 

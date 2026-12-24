@@ -20,6 +20,7 @@ public object FirstUses {
         SEGMENT_SKIPPED_ON_A_DEVICE("the Pi skipped a SponsorBlock segment on a TV or speaker"),
         RADIO_VARIETY("a radio picked with the variety dial above Familiar"),
         RADIO_RETUNED("a playing radio re-tuned from the queue"),
+        SWIPES_SWITCHED("the brightness and volume swipes switched off or on in the fullscreen player"),
     }
 
     public data class Use(val feature: Feature, val atMs: Long, val inputs: String, val outcome: String)

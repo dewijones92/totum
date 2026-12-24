@@ -377,6 +377,10 @@
     <string name="settings_check_content_summary">Runs the same check the app does every 6 hours, and says what it found.</string>
     <string name="settings_check_content_running">⏳ Checking…</string>
     <string name="settings_check_content_nothing">📭 Nothing new since the last check.</string>
+    <plurals name="settings_check_content_unread">
+        <item quantity="one">⚠️ %1$d source could not be checked, so there may be more.</item>
+        <item quantity="other">⚠️ %1$d sources could not be checked, so there may be more.</item>
+    </plurals>
     <plurals name="settings_check_content_found">
         <item quantity="one">🔔 Notified you about %1$d new item.</item>
         <item quantity="other">🔔 Notified you about %1$d new items.</item>
@@ -458,7 +462,7 @@
     <string name="backup_restoring">Restoring a backup</string>
     <string name="backup_making">Making a backup</string>
     <string name="export_working">Exporting your subscriptions</string>
-    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d. Restart Totum to see a restored queue.</string>
+    <string name="backup_restored">✅ Restored. Subscriptions: %1$d · Playlists: %2$d · Play positions: %3$d · Newer places kept: %4$d. Restart Totum to see a restored queue.</string>
     <string name="channel_tab_search">Search</string>
     <string name="channel_search_hint">Search this channel</string>
     <string name="library_storage">💾 Using %1$s</string>
@@ -680,6 +684,16 @@
     <string name="gesture_lock_hint">🔒 Screen locked\nTo unlock, hold the top-left corner for 3 seconds</string>
     <string name="gesture_lock_off">🔓 Screen unlocked: taps and swipes work again</string>
     <string name="gesture_lock_badge">🔒 Screen locked</string>
+    <string name="swipes_switch_is_on">Brightness and volume swipes are on</string>
+    <string name="swipes_switch_is_off">Brightness and volume swipes are off</string>
+    <string name="swipes_switch_turn_off">Turn the brightness and volume swipes off</string>
+    <string name="swipes_switch_turn_on">Turn the brightness and volume swipes on</string>
+    <string name="swipes_switch_holding_off">⏳ Turning the brightness and volume swipes off\nKeep holding: %1$d</string>
+    <string name="swipes_switch_holding_on">⏳ Turning the brightness and volume swipes on\nKeep holding: %1$d</string>
+    <string name="swipes_switch_hint_off">✋ Hold for 5 seconds to turn the brightness and volume swipes off</string>
+    <string name="swipes_switch_hint_on">✋ Hold for 5 seconds to turn the brightness and volume swipes on</string>
+    <string name="swipes_switch_now_off">🚫 Brightness and volume swipes are off</string>
+    <string name="swipes_switch_now_on">✅ Brightness and volume swipes are on</string>
     <string name="pin_added">📌 Pinned \"%1$s\"</string>
     <string name="pin_removed">📍 Unpinned \"%1$s\"</string>
     <string name="group_member_removed">🧹 Removed \"%1$s\" from the group</string>

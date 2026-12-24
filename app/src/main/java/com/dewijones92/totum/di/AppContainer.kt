@@ -1947,7 +1947,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                         targets = targets.targets.value,
                         nowMs = System.currentTimeMillis(),
                         deviceMarks = deviceMarks.marks.value,
-                    ) + SafeXml.diagnostics() + processExits.diagnostics()
+                    ) + SafeXml.diagnostics() + processExits.diagnostics() + gestureLock.diagnostics()
                 },
             ),
         )
@@ -2481,6 +2481,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 // The held tracking URLs carry the OLD account's identity, and a session is
                 // reused for the life of the process without revalidation.
                 youTubeWatchHistory.forgetSessions()
+                accountResumePositions.signedOut()
+                SeenProgress.reset()
                 // The OUTBOX is deliberately kept. A forced sign-out (a revoked refresh token)
                 // is the likely way to get here and is almost always followed by signing back
                 // into the SAME account, where clearing would destroy real listening — in

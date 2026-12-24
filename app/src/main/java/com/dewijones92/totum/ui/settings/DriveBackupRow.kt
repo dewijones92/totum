@@ -186,7 +186,7 @@ const val DRIVE_BACKUP_TAG = "drive-backup"
 
 internal fun BackupService.RestoreSummary.readable(): String =
     "$subscriptions subscriptions, $playlists playlists, $groupMembers group members, " +
-        "$history history items, $progressEntries positions"
+        "$history history items, $progressEntries positions, kept $keptNewer newer places"
 
 private const val DRIVE_BACKUP_KEY = "drive-backup"
 private const val DRIVE_RESTORE_KEY = "drive-restore"
