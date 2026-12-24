@@ -2,7 +2,7 @@
 title: Subtitles off stays off until turned on
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 123. Subtitles off stays off until turned on
@@ -45,7 +45,7 @@ that did not.
 - `CaptionPreferenceTest` inverts its "off lasts one item" case and gains the store-backed cases (off survives a
   restart; turning them on brings the last language back).
 
-## Tests still to write
+## Tests
 
-Settings round trip of `captions` through `SharedPrefsAppPreferences`, the backup export and restore of the two
-keys, and a device check that off survives a restart and a gapless hand-over.
+`CaptionPreferenceTest`, and since 2026-12-24 `SubtitlesOffSurvivesARestartTest` and `PreferenceBackupTest` for the settings and
+the backup. Still owed: a device check that off survives a gapless hand-over.

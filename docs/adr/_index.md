@@ -279,4 +279,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 268 | [A queue group is one panel, from its header to its last row on screen](0268-a-queue-group-is-one-panel-from-its-header-to-its-last-row.md) | Accepted |
 | 271 | [A tick, a poll and a badge read only what they use](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md) | Accepted |
 | 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
+| 274 | [What was found, missed or shared is said in full, and a feed is read in the encoding it was sent in](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) | Accepted |
 | 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |

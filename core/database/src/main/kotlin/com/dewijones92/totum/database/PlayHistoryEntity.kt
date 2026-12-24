@@ -6,7 +6,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
+import com.dewijones92.totum.domain.MediaItem
 import kotlinx.coroutines.flow.Flow
 
 /** A recently-played item (denormalized, same columns as a playlist item + when it was played). */
@@ -55,6 +58,14 @@ public interface PlayHistoryDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertIfAbsent(entity: PlayHistoryEntity)
+
+    @Update
+    public suspend fun update(entity: PlayHistoryEntity)
+
+    @Transaction
+    public suspend fun learnFacts(resolved: MediaItem) {
+        all().find { it.itemId == resolved.id.value }?.learning(resolved)?.let { update(it) }
+    }
 
     /** Drops all but the [limit] most-recent, so history stays bounded. */
     @Query(

@@ -30,6 +30,7 @@ import com.dewijones92.totum.innertube.music.YouTubeMusicLibrary
 import com.dewijones92.totum.innertube.playlists.Playlist
 import com.dewijones92.totum.music.MusicFavourites
 import com.dewijones92.totum.ui.common.FactEmoji
+import com.dewijones92.totum.ui.common.ListLoading
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
@@ -87,7 +88,7 @@ private fun MusicHome(container: AppContainer) {
                 container.applicationScope.launch { container.playbackQueue.playNow(playable) }
             }
             when {
-                state.loading -> item { MusicLoading() }
+                state.loading -> item { ListLoading() }
                 state.signedOut -> item { Hint(stringResource(R.string.music_sign_in_for_library)) }
                 state.failed -> item { MusicFailed(viewModel::refresh) }
             }

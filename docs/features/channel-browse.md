@@ -3,7 +3,7 @@ title: Explore channel content (InnerTube tabs)
 kind: feature
 status: shipped
 area: channel
-updated: 2026-11-20
+updated: 2026-12-24
 ---
 
 # Explore channel content
@@ -99,8 +99,10 @@ The rows here showed no tick, bar or started dot for videos the account had watc
 channel's rows did inside a group (triage finding 95, [ADR 96](../adr/0096-a-group-asks-the-account-how-far-each-video-was-watched.md)).
 Loading the Videos tab, on opening and on every stale refresh, now also asks the account for that channel through
 `ChannelAccountProgress` (`video/`), the one read a group uses; the list is not held back and the rows pick the marks up
-live. Only the Videos tab's first TV page is asked; Shorts, later pages and a handle-only channel are listed in
-[consistency-leftovers](../todos/consistency-leftovers.md). Log: `[account-progress] "<channel>": account tiles=N progressKnown=M …`,
+live. Since 2026-12-24 the Shorts tab asks for the channel's Shorts as the account when it loads, each later page of Videos or
+Shorts asks the account for one more page while it has one, and a handle-only channel is asked once its id is resolved. The
+Live tab and the channel's search ask nothing of their own. Log: `[account-progress] "<channel>" uploads, first page: account
+tiles=N progressKnown=M more=… …`, `"<channel>" uploads: the account has no further page to ask`,
 and `[channel] "<channel>" account progress could not be read` when it fails. Test: `ChannelAccountProgressTest`.
 
 ## Playlists open from every channel (2026-09-06)
@@ -123,8 +125,27 @@ only while the channel has streams ([ADR 178](../adr/0178-a-channels-past-stream
   channel), so a first page counts only when the selected tab's endpoint ends `/streams`. The tab list in any first page
   says whether a Live tab exists, and a channel known to have none is never asked.
 - The filter and the list shape (`ShapeControl`) work on it like on Videos and Shorts. Shuffle all walks it
-  ([shuffle-all.md](shuffle-all.md)); a handle-only channel has no Live tab, as it has no Shorts.
+  ([shuffle-all.md](shuffle-all.md)). A handle-only channel had none until 2026-12-24, below.
 
 Log (`channel`): `"<channel>" Live tab shown, N stream(s) (more=…)` / `hidden, no streams`, `<id> lists a Live tab`,
 `<id> has no Live tab: YouTube answered with another tab`, and every 50 channels a count of tab lists read and Live first
 pages skipped. Tests: `HttpYouTubeChannelStreamsTest`, `ChannelTabsReloadTest` (six new).
+
+## A channel known only by its handle has every tab (2026-12-24)
+
+A pasted `/@handle` address carries no `UC…` id, so its page had a Videos list with no dates (yt-dlp's), no Live tab, empty
+Shorts and Playlists, and a search box that did nothing. yt-dlp's answer has carried the id all along. Now, once it is known:
+
+- the Videos list is read again from InnerTube, so it has dates and later pages; yt-dlp's list stays if InnerTube gives none;
+- the Live tab is asked for next, after Videos as for every channel;
+- Shorts, Playlists and the channel's search use the same id. Picked while the id is still being resolved, they wait for that
+  one lookup.
+
+The lookup is a yt-dlp extraction, so it runs once each time the page is opened, however much is typed in the search box and
+whichever tabs are picked (`ChannelViewModel.idOnceLookedUp`, `MediaSource.VideoChannel.atChannelId`). When it fails, every tab
+and the search say so with "Try again", which looks the channel up once more and then loads that tab
+(`ChannelViewModel.retry`). Once the id is known, a refresh asks InnerTube, and yt-dlp only if InnerTube fails or lists nothing. Every channel's
+failed tab has that "Try again" now, the same look the music pages have (`ListFailed`). Log (`channel`):
+`resolved <title> to UC…`, `"<channel>" shorts waited for the channel's id: …`, `Live tab not asked for: the channel's id is not
+known yet`, `"<channel>" search retried by hand (id …)`. Tests: `ChannelTabsReloadTest` (ten new), `ChannelSearchBoxTest`
+(instrumented: the failed state), `ChannelIdentityTest` (three new).

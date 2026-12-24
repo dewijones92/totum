@@ -35,9 +35,17 @@ public class FakeYouTubeFeeds(
     public val channelsBrowsed: MutableList<String> = mutableListOf()
     public var channels: MutableMap<String, FeedResult> = mutableMapOf()
 
-    override suspend fun channel(channelId: String): FeedResult {
+    override suspend fun channel(channelId: String, after: PageToken?): FeedResult {
         channelsBrowsed += channelId
-        return channels[channelId] ?: default
+        return after?.let { pages[it.value] } ?: channels[channelId] ?: default
+    }
+
+    public val channelShortsBrowsed: MutableList<String> = mutableListOf()
+    public var channelShorts: MutableMap<String, FeedResult> = mutableMapOf()
+
+    override suspend fun channelShorts(channelId: String, after: PageToken?): FeedResult {
+        channelShortsBrowsed += channelId
+        return after?.let { pages[it.value] } ?: channelShorts[channelId] ?: default
     }
 
     private suspend fun fetch(feed: AccountFeed, after: PageToken?): FeedResult {

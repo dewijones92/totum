@@ -7,6 +7,8 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PublishedAge
+import com.dewijones92.totum.domain.atChannelId
+import com.dewijones92.totum.domain.youTubeChannelId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,7 +24,7 @@ import java.time.LocalDate
  * live, and there is one fetch path to keep working rather than two.
  */
 public class ChannelSourceItems(
-    private val pageOf: suspend (MediaSource.VideoChannel) -> List<MediaItem>,
+    private val pageOf: suspend (MediaSource.VideoChannel) -> ChannelPage,
     private val feedOf: suspend (MediaSource.VideoChannel) -> List<MediaItem>?,
     private val dayOf: suspend (MediaItemId) -> LocalDate? = { null },
     private val clock: () -> Instant = Instant::now,
@@ -66,14 +68,15 @@ public class ChannelSourceItems(
 
     override suspend fun itemsFor(source: MediaSource): List<MediaItem> = coroutineScope {
         val channel = source as? MediaSource.VideoChannel ?: return@coroutineScope emptyList()
-        val progress = async { readAccountProgress(channel) }
-        val items = itemsOf(channel)
+        val early = if (channel.youTubeChannelId != null) async { readAccountProgress(channel) } else null
+        val page = pageOf(channel)
+        val progress = early ?: async { readAccountProgress(channel.atChannelId(page.channelId)) }
+        val items = itemsOf(channel, page.items)
         progress.await()
         items
     }
 
-    private suspend fun itemsOf(channel: MediaSource.VideoChannel): List<MediaItem> {
-        val page = pageOf(channel)
+    private suspend fun itemsOf(channel: MediaSource.VideoChannel, page: List<MediaItem>): List<MediaItem> {
         val feed = runCatching { feedOf(channel) }
             .onFailure { Diag.warn("group", "\"${channel.title}\" feed could not be read; page dates only", it) }
             .getOrNull()
@@ -99,12 +102,14 @@ public class ChannelSourceItems(
     }
 }
 
+public class ChannelPage(public val items: List<MediaItem>, public val channelId: String? = null)
+
 private const val LOOKUPS_AT_ONCE = 4
 private const val LOOKUPS_PER_CHANNEL = 25
 
-private suspend fun pageOf(channels: ChannelRepository, channel: MediaSource.VideoChannel): List<MediaItem> =
+private suspend fun pageOf(channels: ChannelRepository, channel: MediaSource.VideoChannel): ChannelPage =
     when (val result = channels.fetchChannelVideos(channel.channelUrl)) {
-        is ChannelVideosResult.Success -> result.videos
+        is ChannelVideosResult.Success -> ChannelPage(result.videos, result.channelId)
         is ChannelVideosResult.Failure -> throw GroupMemberUnreadable(result.toString())
     }
 

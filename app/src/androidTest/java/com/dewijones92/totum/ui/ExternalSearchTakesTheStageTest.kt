@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.R
@@ -104,7 +103,7 @@ class ExternalSearchTakesTheStageTest {
         composeTestRule.onAllNodesWithText(text(R.string.destination_search)).onFirst().assertIsDisplayed()
 
         // Closing search hands the stage back to the tab, not to the player.
-        Espresso.pressBack()
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Exit fullscreen").assertDoesNotExist()
     }

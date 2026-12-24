@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -66,6 +67,7 @@ class TripModeTest {
         val store: InMemoryTripStore = InMemoryTripStore(),
     ) {
         val queueState = MutableStateFlow(QueueSnapshot(queue))
+        val queueLoaded = MutableStateFlow(true)
         val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
         val cancelled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         var unmetered = true
@@ -82,6 +84,7 @@ class TripModeTest {
             store = store,
             ports = TripPorts(
                 queue = queueState,
+                queueLoaded = queueLoaded,
                 changes = changes,
                 states = { states },
                 unmetered = { unmetered },
@@ -378,6 +381,40 @@ class TripModeTest {
     }
 
     @Test
+    fun `the late verdict waits for the saved queue to load`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig("a", "b", store = stale)
+        val saved = rig.queueState.value
+        rig.queueState.value = QueueSnapshot(emptyList())
+        rig.queueLoaded.value = false
+
+        rig.trip.start()
+        runCurrent()
+        assertTrue("nothing to say about a queue that is not there yet", rig.announced.isEmpty())
+
+        rig.queueState.value = saved
+        rig.queueLoaded.value = true
+        runCurrent()
+
+        assertEquals(2, rig.announced.single().wanted)
+    }
+
+    @Test
+    fun `a saved queue that never loads gives no verdict, even if it loads much later`() = tripTest {
+        val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
+        val rig = rig("a", store = stale)
+        rig.queueLoaded.value = false
+
+        rig.trip.start()
+        advanceTimeBy(30_001)
+        rig.queueLoaded.value = true
+        runCurrent()
+
+        assertTrue(rig.announced.isEmpty())
+        assertFalse(stale.read().armed)
+    }
+
+    @Test
     fun `a departure that passed while the app was closed with nothing wanted announces nothing`() = tripTest {
         val stale = InMemoryTripStore().also { it.write(TripSettings(START - HOUR, 4)) }
         val rig = rig(store = stale)
@@ -391,6 +428,7 @@ class TripModeTest {
 
     private fun resumedPorts(rig: Rig) = TripPorts(
         queue = rig.queueState,
+        queueLoaded = rig.queueLoaded,
         changes = rig.changes,
         states = { emptyMap() },
         unmetered = { true },
