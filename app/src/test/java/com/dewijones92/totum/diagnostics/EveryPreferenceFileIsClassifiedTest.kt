@@ -1,11 +1,11 @@
 package com.dewijones92.totum.diagnostics
 
-import com.dewijones92.totum.data.diagnostics.StateDump
+import com.dewijones92.totum.data.diagnostics.PreferenceFiles
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** A new preference file goes in `KEPT_FILES` or `CREDENTIAL_FILES` of [StateDump]. Until then no dump holds it. */
+/** A new preference file goes in `KEPT` or `CREDENTIALS` of [PreferenceFiles]. Until then no dump holds it. */
 class EveryPreferenceFileIsClassifiedTest {
 
     private val sources: List<Source> = listOf(
@@ -37,8 +37,8 @@ class EveryPreferenceFileIsClassifiedTest {
                 TOTUM_NAMES.findAll(source.code).map { it.groupValues[1] }
         }.toSet()
 
-        assertEquals("in neither list", emptyList<String>(), names.filterNot(StateDump::isClassified).sorted())
-        assertEquals("kept, but nothing opens it", emptyList<String>(), (StateDump.KEPT_FILES - names).sorted())
+        assertEquals("in neither list", emptyList<String>(), names.filterNot(PreferenceFiles::isClassified).sorted())
+        assertEquals("kept, but nothing opens it", emptyList<String>(), (PreferenceFiles.KEPT - names).sorted())
     }
 
     @Test

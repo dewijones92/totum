@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.ask.state.AppStateInputs
 import com.dewijones92.totum.data.ask.state.StateJson
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.diagnostics.PreferenceFiles
 import com.dewijones92.totum.data.diagnostics.StateDump
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonArray
@@ -21,7 +22,7 @@ import java.io.ByteArrayOutputStream
 public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<String, Any?>>, installId: String) {
 
     private val kept = preferences.filterKeys { file ->
-        StateDump.CREDENTIAL_FILES.none { file == it || file.startsWith("${it}_") }
+        PreferenceFiles.CREDENTIALS.none { file == it || file.startsWith("${it}_") }
     }
     private val inputs = given.copy(
         secrets = given.secrets + (preferences - kept.keys).values.flatMap { it.values }.filterIsInstance<String>(),

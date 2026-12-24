@@ -148,7 +148,7 @@ class StateDumpTest {
         )
 
         val text = gunzip(dump.gzipped)
-        assertEquals(listOf("somebody_elses_file"), dump.unclassifiedFiles)
+        assertEquals(listOf("somebody_elses_file"), dump.leftOut.unclassifiedFiles)
         listOf("somebody_elses_file", "made-up-name", "made-up-value").forEach {
             assertFalse("\"$it\" is in the dump", text.contains(it))
         }
@@ -158,7 +158,7 @@ class StateDumpTest {
 
     @Test
     fun `no file is both kept and a credential file`() {
-        assertEquals(emptyList<String>(), StateDump.CREDENTIAL_FILES.filter { it in StateDump.KEPT_FILES })
+        assertEquals(emptyList<String>(), PreferenceFiles.CREDENTIALS.filter { it in PreferenceFiles.KEPT })
     }
 
     @Test

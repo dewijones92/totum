@@ -157,7 +157,7 @@ state as a lens (`docs/how-to/batch-process.md`).
   was 256), counted before it is parsed, and the container has 512 MB of memory.
 - **A screenshot is `screenshot-<n>` with the type its own bytes show**, on the server and in the scripts, which save to a
   private folder outside any repo unless told otherwise.
-- **A dump holds only preference files on a list.** `StateDump.KEPT_FILES` names them, beside `CREDENTIAL_FILES`. A file in
+- **A dump holds only preference files on a list.** `PreferenceFiles.KEPT` names them, beside `CREDENTIALS`. A file in
   neither (a library's, or a new one of ours) is left out, and the log names it. `EveryPreferenceFileIsClassifiedTest` reads
   the source for every file the app opens and fails until a new one is put in a list.
 
