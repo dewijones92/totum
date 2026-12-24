@@ -1815,3 +1815,21 @@ Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-
 | An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
 | What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
 | Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+
+## Pictures saved with downloads (24 Dec 2026)
+
+Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md). Not run by the builder (no Gradle, no emulator here): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| One file per picture, shared by many; sizes of one video are one picture; the cap; what is removed | JVM unit | `:core:data` `SavedPicturesTest` |
+| Which picture an item needs, and where it stands in the queue | JVM unit | `:core:data` `NeededPicturesTest` |
+| Saved with a download, removed with its last user, order, resume, the mobile-data rule, a 404 asked once, a failing network left alone | JVM unit | `:core:data` `PictureKeeperTest` |
+| Answers read over HTTP: too big, not a picture, gone, refused | JVM unit | `:core:data` `HttpPictureSourceTest` |
+| When a picture that failed on screen is asked for again; failures counted by cause with no link | JVM unit | `:app` `PictureRetryTest` |
+| Library's storage counts the pictures | JVM unit | `:app` `LibraryViewModelTest` |
+| A downloaded item's picture in the Queue with the radios off and the image cache emptied. Picture through `TestShots` | instrumented | `:app` `ADownloadsPictureIsDrawnWithNoNetworkTest` |
+| A picture on screen that failed is drawn when the network is back, without scrolling | instrumented | `:app` `AFailedPictureIsTriedAgainTest` |
+| The media notification's loader uses the saved file | instrumented | `:core:playback` `TheNotificationUsesTheSavedPictureTest` |
+
+Not covered: the lock screen itself, and `SavedPicturesWorker` (it needs WorkManager).

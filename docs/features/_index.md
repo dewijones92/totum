@@ -109,6 +109,7 @@ alone until they need more.
 | Explore channel content (InnerTube tabs: Videos/Shorts/Playlists) | channel | shipped | [channel-browse.md](channel-browse.md) |
 | One visual language across the app | ui | shipped | [visual-language.md](visual-language.md) |
 | The player screen, tinted by what is playing | player | shipped | [player-redesign.md](player-redesign.md) |
+| 🖼️ Pictures saved with downloads: a downloaded item's picture is kept on the phone and drawn when the network cannot give it; one that failed on screen is asked for again | downloads | built 2026-12-24, not yet seen on a phone (ADR 265) | [saved-pictures.md](saved-pictures.md) |
 | Managing downloads (cancel, retry, sort by size, see failures) | downloads | shipped | [download-management.md](download-management.md) |
 | Search results arrive per section (no longer blocked by torrent search) | search | shipped | [search-sections.md](search-sections.md) |
 | Search results as tabs (Videos, Torrents, Audiobooks, Podcasts, Songs, Albums and artists) with counts and a still-searching dot | search | built 2026-11-06 | [search-sections.md](search-sections.md) |

@@ -267,3 +267,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 255 | [A yellow banner hides itself after five seconds and a red one stays](0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md) | Accepted |
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
+| 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
