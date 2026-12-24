@@ -7,11 +7,13 @@ import com.dewijones92.totum.data.podcast.PodcastRepository
 import com.dewijones92.totum.data.podcast.SubscribeResult
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.operations.Operation
 import com.dewijones92.totum.operations.Operations
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.podcasts.PodcastsViewModel.Subscribing
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 
@@ -35,6 +38,7 @@ import org.junit.Test
 class PodcastsViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val downloads = FakeDownloadManager()
     private lateinit var viewModel: PodcastsViewModel
 
     @Before
@@ -54,7 +58,7 @@ class PodcastsViewModelTest {
         return PodcastsViewModel(
             repository,
             controller,
-            FakeDownloadManager(),
+            downloads,
             PlaybackQueue(controller, launcher, CoroutineScope(dispatcher)),
             operations,
         )
@@ -98,6 +102,26 @@ class PodcastsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(Subscribing.Error.AlreadySubscribed, viewModel.uiState.value.subscribing)
+    }
+
+    @Test
+    fun `a download's progress reaches the page without sorting every episode again`() = runTest(dispatcher) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.subscribe("https://podcast.example.com/feed.xml")
+        viewModel.setSort(MediaSort.TITLE)
+        advanceUntilIdle()
+        val before = viewModel.uiState.value
+
+        repeat(5) { tick ->
+            downloads.setDownloading(MediaItemId("another"), tick * 10L, 100)
+            advanceUntilIdle()
+        }
+
+        val after = viewModel.uiState.value
+        assertEquals(1, after.episodes.size)
+        assertEquals(MediaSort.TITLE, after.sort)
+        assertEquals(1, after.downloadStates.size)
+        assertSame("the episodes were sorted again", before.episodes, after.episodes)
     }
 
     @Test

@@ -275,5 +275,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
 | 265 | [A download's picture is saved with it and drawn when the network cannot give it](0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md) | Accepted |
 | 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |
+| 267 | [The Pi goes back to its last healthy release when an update is not healthy](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) | Accepted |
+| 271 | [A tick, a poll and a badge read only what they use](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md) | Accepted |
 | 273 | [The emulator tests run in two shards, and a count proves none dropped out](0273-the-emulator-tests-run-in-two-shards-and-a-count-proves-none-dropped-out.md) | Accepted |
 | 276 | [Each media controller gets the commands it has a button for, and a phone file is shared by its folder and its type](0276-each-media-controller-gets-the-commands-it-has-a-button-for-and-a-phone-file-is-shared-by-its-folder-and-its-type.md) | Accepted |

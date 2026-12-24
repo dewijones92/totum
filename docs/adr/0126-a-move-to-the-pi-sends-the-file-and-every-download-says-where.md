@@ -59,3 +59,6 @@ Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-mai
 
 Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the 2 s poll holds only while the Pi answers. It used to go on without end when the Pi
 vanished with a job running, because the last list heard still said "busy".
+
+Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): an answer to that poll no longer runs every health check and hashes
+every file. Its size and its pace are [still open](../todos/the-phone-asks-the-pi-for-every-job-every-2-seconds.md).

@@ -3,6 +3,7 @@ package com.dewijones92.totum.queue
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.download.DownloadManager
+import com.dewijones92.totum.data.download.DownloadRecord
 import com.dewijones92.totum.data.history.PlayHistoryStore
 import com.dewijones92.totum.data.playlist.LocalPlaylistStore
 import com.dewijones92.totum.data.queue.QueueSnapshot
@@ -36,10 +37,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.EnumMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.pow
 import kotlin.random.Random
@@ -80,6 +84,38 @@ internal class SavedRows(
     }
 }
 
+internal data class HeldItems(val all: List<PlayableItem>, val running: List<PlayableItem>)
+
+internal fun repairCandidates(snapshot: QueueSnapshot, held: HeldItems): List<PlayableItem> {
+    val wanted = Wanted()
+    val near = snapshot.place.let { it + NEAR.first..it + NEAR.last }
+    snapshot.entries.forEachIndexed { i, entry -> wanted.add(entry.item, listed = i in near, length = i in near) }
+    held.all.forEach { wanted.add(it, listed = true, length = false) }
+    held.running.forEach { if (it.needsALength) wanted.lengths += it }
+    return wanted.inOrder()
+}
+
+private class Wanted {
+    private val titles = ArrayList<PlayableItem>()
+    private val dates = ArrayList<PlayableItem>()
+    private val views = ArrayList<PlayableItem>()
+    private val artists = ArrayList<PlayableItem>()
+    private val posters = ArrayList<PlayableItem>()
+    val lengths = ArrayList<PlayableItem>()
+
+    fun add(item: PlayableItem, listed: Boolean, length: Boolean) {
+        if (item.needsATitle) titles += item
+        if (item.needsAnArtist) artists += item
+        if (item.needsAPoster) posters += item
+        if (listed && item.needsADate) dates += item
+        if (listed && item.needsViews) views += item
+        if (length && item.needsALength) lengths += item
+    }
+
+    fun inOrder(): List<PlayableItem> =
+        (titles + dates + views + artists + posters + lengths).distinctBy { it.item.id }
+}
+
 internal class SharedMetadataRepair(
     private val queue: StateFlow<QueueSnapshot>,
     private val downloads: DownloadManager,
@@ -104,22 +140,15 @@ internal class SharedMetadataRepair(
     // The queue's collector and the saved rows both use this map: safe only while both stay on the main thread.
     private val tries = HashMap<MediaItemId, Tries>()
 
+    private val changes = AtomicInteger()
+    private val scans = AtomicInteger()
+
     fun start() {
         scope.launch {
-            combine(queue, downloads.observeRecords()) { snapshot, records ->
-                val near = snapshot.entries.withIndex()
-                    .filter { (i, _) -> i - snapshot.place in NEAR }
-                    .map { it.value.item }
-                val titles = (snapshot.entries.map { it.item } + records.map { it.item })
-                    .filter { it.item.hasPlaceholderTitle && it.handle is PlayHandle.Video }
-                val dates = (near + records.map { it.item }).filter { it.needsADate }
-                val views = (near + records.map { it.item }).filter { it.needsViews }
-                val artists = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAnArtist }
-                val posters = (snapshot.entries.map { it.item } + records.map { it.item }).filter { it.needsAPoster }
-                val running = records.filter { it.state is DownloadState.Downloading }.map { it.item }
-                val lengths = (near + running).filter { it.needsALength }
-                (titles + dates + views + artists + posters + lengths).distinctBy { it.item.id }
-            }.distinctUntilChanged().collectLatest { candidates -> repairAll(candidates) }
+            combine(queue, downloads.observeRecords().map { heldItems(it) }.distinctUntilChanged()) { snapshot, held ->
+                scans.incrementAndGet()
+                repairCandidates(snapshot, held)
+            }.distinctUntilChanged().flowOn(io).collectLatest { candidates -> repairAll(candidates) }
         }
         saved?.let { rows -> scope.launch { repairSaved(rows) } }
     }
@@ -135,6 +164,17 @@ internal class SharedMetadataRepair(
             "${lacking.size} starred, playlist and History row(s) lack views or a date, asking about ${asked.size}",
         )
         if (asked.isNotEmpty()) repairAll(asked, rows::mayGoOn)
+    }
+
+    private fun heldItems(records: List<DownloadRecord>): HeldItems {
+        val seen = changes.incrementAndGet()
+        if (seen % CHANGES_PER_LOG == 0) {
+            Diag.log("metadata", "$seen download change(s) seen, the queue scanned ${scans.get()} time(s)")
+        }
+        return HeldItems(
+            all = records.map { it.item },
+            running = records.filter { it.state is DownloadState.Downloading }.map { it.item },
+        )
     }
 
     private suspend fun repairAll(candidates: List<PlayableItem>, mayGoOn: () -> Boolean = { true }) {
@@ -396,22 +436,25 @@ internal fun CoroutineScope.startSharedMetadataRepair(
 internal val MediaItem.saysNoDate: Boolean
     get() = publishedAt == null && publishedText == null && contentKind != MediaContentKind.MUSIC
 
-private val PlayableItem.needsADate: Boolean
+internal val PlayableItem.needsATitle: Boolean
+    get() = item.hasPlaceholderTitle && handle is PlayHandle.Video
+
+internal val PlayableItem.needsADate: Boolean
     get() = handle is PlayHandle.Video && item.saysNoDate && !item.hasPlaceholderTitle
 
 internal val PlayableItem.saysNoViews: Boolean
     get() = handle is PlayHandle.Video && item.viewsText == null && !item.hasPlaceholderTitle
 
-private val PlayableItem.needsViews: Boolean
+internal val PlayableItem.needsViews: Boolean
     get() = saysNoViews
 
 private val MediaItem.saysNoArtist: Boolean
     get() = author == null && (contentKind == MediaContentKind.MUSIC || sourceId.value.startsWith("music:"))
 
-private val PlayableItem.needsAnArtist: Boolean
+internal val PlayableItem.needsAnArtist: Boolean
     get() = item.saysNoArtist && !item.hasPlaceholderTitle
 
-private val PlayableItem.needsAPoster: Boolean
+internal val PlayableItem.needsAPoster: Boolean
     get() = item.sourceId == TorrentIds.SOURCE && item.contentKind != MediaContentKind.AUDIOBOOK &&
         item.thumbnailUrl == null && !item.author.isNullOrBlank()
 
@@ -424,7 +467,7 @@ private enum class Need(val label: String) {
     LENGTH("length"),
 }
 
-private val PlayableItem.needsALength: Boolean
+internal val PlayableItem.needsALength: Boolean
     get() = handle is PlayHandle.Video && item.wantsALength && !item.hasPlaceholderTitle
 
 private val PlayableItem.need: Need
@@ -439,7 +482,7 @@ private val PlayableItem.need: Need
 
 private val PlayableItem.maxTries: Int get() = if (need == Need.TITLE) MAX_TRIES else DATE_TRIES
 
-private val NEAR = -5..30
+internal val NEAR = -5..30
 private const val SAVED_WAIT_MS = 60_000L
 private const val SAVED_A_RUN = 20
 private const val SAVED_JOB = "saved-rows"
@@ -450,3 +493,4 @@ private const val DATE_TRIES = 2
 private const val BACK_OFF = 4.0
 private const val BATCH_SIZE = 20
 private const val BATCH_GAP_MS = 1_000L
+private const val CHANGES_PER_LOG = 1_000

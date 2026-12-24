@@ -119,3 +119,6 @@ and moves in the queue. Measured on `totum-api35` with Perfetto (main-thread cal
 
 Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the bottom bar's episode and group flows are remembered (each recomposition built a new
 one and read the whole table again), and `RoomSubscriptionStore` maps episodes on `Dispatchers.Default`.
+
+Amended 2026-12-24 ([ADR 271](0271-a-tick-a-poll-and-a-badge-read-only-what-they-use.md)): a download's tick no longer scans the queue for missing facts or
+sorts the list on screen again (`SortedOnce`), and the downloads table is read once per change for all its watchers.

@@ -127,6 +127,7 @@ internal class HomeDownloads(
     readTimeoutS: Long = READ_TIMEOUT_S,
     private val torrentReadTimeoutS: Long = TORRENT_READ_TIMEOUT_S,
     private val mediaTools: MediaTools? = null,
+    private val finished: FinishedFiles = FinishedFiles(),
     clock: () -> Long = System::currentTimeMillis,
 ) : Home {
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
@@ -272,7 +273,8 @@ internal class HomeDownloads(
     override suspend fun jobs(): HomeJobs {
         val records = holds.forgetGone(manager.observeRecords().first())
         val plans = manager.retryPlans().first()
-        val jobs = records.map { it.toJob(plans[it.item.item.id]) }
+        finished.keepOnly(records.mapNotNullTo(HashSet()) { (it.state as? DownloadState.Downloaded)?.localPath })
+        val jobs = records.map { it.toJob(plans[it.item.item.id], finished) }
         val signedIn = account.isSignedIn()
         return HomeJobs(
             jobs,
@@ -425,7 +427,7 @@ internal class HomeDownloads(
     }
 }
 
-internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
+internal fun DownloadRecord.toJob(plan: RetryPlan?, finished: FinishedFiles = FinishedFiles()): HomeJob {
     val base = HomeJob(
         item.item.id.value,
         item.toBackup(),
@@ -453,15 +455,19 @@ internal fun DownloadRecord.toJob(plan: RetryPlan?): HomeJob {
                 )
             }
         }
-        is DownloadState.Downloaded -> base.copy(
-            state = HomeJobState.DONE,
-            audioOnly = state.audioOnly,
-            height = state.height,
-            bytes = File(state.localPath).length(),
-            totalBytes = File(state.localPath).length(),
-            finishedAtEpochMs = downloadedAt?.toEpochMilli() ?: modifiedAt(item.item.id.value, File(state.localPath)),
-            fileKey = JellyfinHolds.fileKeyOf(state.localPath),
-        )
+        is DownloadState.Downloaded -> {
+            val file = finished.look(state.localPath)
+            base.copy(
+                state = HomeJobState.DONE,
+                audioOnly = state.audioOnly,
+                height = state.height,
+                bytes = file.bytes,
+                totalBytes = file.bytes,
+                finishedAtEpochMs = downloadedAt?.toEpochMilli()
+                    ?: modifiedAt(item.item.id.value, File(state.localPath)),
+                fileKey = file.key,
+            )
+        }
         is DownloadState.Failed -> if (plan == null) {
             base.copy(state = HomeJobState.FAILED, error = state.reason)
         } else {

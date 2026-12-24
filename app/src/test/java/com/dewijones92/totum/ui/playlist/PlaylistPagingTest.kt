@@ -7,12 +7,14 @@ import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
+import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.innertube.feeds.FeedVideo
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.playlists.PlaylistVideosResult
 import com.dewijones92.totum.innertube.playlists.fake.FakeYouTubePlaylists
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
+import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -158,6 +161,27 @@ class PlaylistPagingTest {
         val state = model.uiState.value
         assertEquals(listOf("a"), state.videos.map { it.id.value })
         assertFalse("spinner must clear", state.loadingMore)
+    }
+
+    @Test
+    fun `a download's progress reaches the page without sorting it again`() = runTest(dispatcher) {
+        playlists.videos = success(listOf(video("b"), video("a")), next = null)
+        val model = viewModel()
+        backgroundScope.launch { model.uiState.collect {} }
+        model.setSort(MediaSort.TITLE)
+        advanceUntilIdle()
+        val before = model.uiState.value
+
+        repeat(5) { tick ->
+            downloads.setDownloading(MediaItemId("a"), tick * 10L, 100)
+            advanceUntilIdle()
+        }
+
+        val after = model.uiState.value
+        assertEquals(listOf("a", "b"), after.videos.map { it.id.value })
+        assertEquals(MediaSort.TITLE, after.sort)
+        assertEquals(1, after.offline.inProgress)
+        assertSame("the list was sorted again", before.videos, after.videos)
     }
 
     private fun success(videos: List<FeedVideo>, next: String?) =

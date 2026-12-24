@@ -6,6 +6,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.podcast.fake.FakePodcastRepository
 import com.dewijones92.totum.data.subscription.FeedSync
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
@@ -75,6 +76,51 @@ class RoomSubscriptionStoreTest {
 
         assertEquals(Instant.parse("2026-12-04T21:00:00Z"), read.getValue(expiring.id).availableUntil)
         assertEquals(null, read.getValue(MediaItemId("no-end")).availableUntil)
+    }
+
+    @Test
+    fun oneSourcesItemsComeInTheOrderTheWholeListGivesThem() = runTest {
+        val other = podcastSource.copy(id = SourceId("feed-2"), feedUrl = HttpUrl.of("https://example.com/2.xml"))
+        fun dated(id: String, source: SourceId, at: Instant?) =
+            episode.copy(id = MediaItemId(id), sourceId = source, publishedAt = at)
+        val day = Instant.parse("2026-12-01T09:00:00Z")
+        podcasts.saveSource(
+            podcastSub,
+            listOf(
+                dated("undated", podcastSource.id, null),
+                dated("b-same-day", podcastSource.id, day),
+                dated("a-same-day", podcastSource.id, day),
+                dated("newest", podcastSource.id, day.plusSeconds(60)),
+            ),
+        )
+        podcasts.saveSource(Subscription(other, day), listOf(dated("theirs", other.id, day.plusSeconds(120))))
+        channels.saveSource(channelSub, listOf(video))
+
+        val mine = podcasts.itemsOf(podcastSource.id)
+
+        assertEquals(listOf("newest", "a-same-day", "b-same-day", "undated"), mine.map { it.id.value })
+        assertEquals(podcasts.observeItems().first().filter { it.sourceId == podcastSource.id }, mine)
+        assertEquals(emptyList<Any>(), podcasts.itemsOf(channelSource.id))
+    }
+
+    @Test
+    fun onlyWhatWasPublishedAfterTheEdgeIsReadForTheBadge() = runTest {
+        val edge = Instant.parse("2026-10-25T12:00:00Z")
+        fun dated(id: String, at: Instant?) = episode.copy(id = MediaItemId(id), publishedAt = at)
+        podcasts.saveSource(
+            podcastSub,
+            listOf(
+                dated("on-the-edge", edge),
+                dated("just-inside", edge.plusMillis(1)),
+                dated("just-outside", edge.minusMillis(1)),
+                dated("undated", null),
+            ),
+        )
+        channels.saveSource(channelSub, listOf(video.copy(publishedAt = edge.plusSeconds(60))))
+
+        val recent = podcasts.observePublishedSince(edge).first()
+
+        assertEquals(listOf(PublishedItem(MediaItemId("just-inside"), edge.plusMillis(1))), recent)
     }
 
     /**
