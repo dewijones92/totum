@@ -19,7 +19,7 @@ const log = pino({ level: 'silent' });
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const settings = {
   applicationId: 'app-123',
-  privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+  privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }),
   redirectUrl: 'https://aerarium.example.com/api/eb/callback',
 };
 const U1 = '11111111-1111-1111-1111-111111111111';
