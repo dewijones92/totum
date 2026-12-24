@@ -493,3 +493,8 @@ segment <n>, <ms>ms into the track, after segment <m> [kept=â€¦ producingFrom=â€
 Not seen on the Pi or the LG after the change; before-numbers on the Pi are in the ADR. Tests: `ProcessedAudioKeepTest` (`:core:cast`),
 `SegmentCacheTest` and `CastSeekFromCacheTest` (`:cli`, a real ffmpeg on a generated tone).
 
+## Only the last device chosen takes over (2026-12-24, [ADR 201](../adr/0201-nearby-device-discovery-and-shared-kotlin-dlna-and-airplay.md) amended)
+
+A DLNA or AirPlay device that answers after another was chosen, or after a disconnect, changes nothing and is let go. In a
+report: `nearby connect to "<name>" given up before it finished: <why>`, then `nearby "<name>" answered too late`. Tests:
+`ConnectAttemptsTest`. Not tried on a real slow TV.

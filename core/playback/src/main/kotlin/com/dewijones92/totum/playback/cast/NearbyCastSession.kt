@@ -15,10 +15,8 @@ import com.dewijones92.totum.playback.cast.discovery.DiscoveredDevice
 import com.dewijones92.totum.playback.cast.discovery.DiscoveredProtocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Owns direct-from-phone DLNA and AirPlay sessions inside `PlaybackService`, modeled on [PcScreens].
@@ -39,7 +37,7 @@ internal class NearbyCastSession(
     @Volatile
     private var activeDevice: DiscoveredDevice? = null
 
-    private var connectJob: Job? = null
+    private val attempts = ConnectAttempts(ioScope) { action -> main.post(action) }
 
     private val controlPlayer = CastControlPlayer(
         urlFor = { item, control -> streams.urlForNearby(item, control.model ?: activeDevice?.model, control.format) },
@@ -57,7 +55,7 @@ internal class NearbyCastSession(
                 "host=${device.host}:${device.port} model=${device.model ?: "?"} " +
                 "hasCreds=${credentials != null} requestItemIfIdle=$requestItemIfIdle",
         )
-        connectJob?.cancel()
+        attempts.abandon("\"${device.name}\" was chosen")
         status.nearbyProblem(null)
         val control = controlFactory(device, credentials)
         if (control == null) {
@@ -66,21 +64,17 @@ internal class NearbyCastSession(
             status.nearby(deviceName = null, problem = problem, volumePercent = null)
             return
         }
-        connectJob = ioScope.launch {
-            val reachable = runCatching { control.reachable() }.getOrElse { err ->
-                Diag.warn(TAG, "dewidebug nearby reachable() threw for \"${device.name}\": ${err.message}", err)
-                false
-            }
-            if (!reachable) {
-                val why = control.whyUnreachable ?: "could not reach ${device.name}"
-                Diag.warn(TAG, "dewidebug nearby connect failed for \"${device.name}\": $why")
-                runCatching { control.release() }
+        attempts.begin(
+            device.name,
+            control,
+            onReached = { activate(device, control, requestItemIfIdle) },
+            onFailed = { why ->
                 status.nearby(deviceName = null, problem = "❌ ${device.name}: $why", volumePercent = null)
-                return@launch
-            }
-            main.post { activate(device, control, requestItemIfIdle) }
-        }
+            },
+        )
     }
+
+    fun abandonConnect(why: String) = attempts.abandon(why)
 
     private fun activate(device: DiscoveredDevice, control: CastControl, requestItemIfIdle: Boolean) {
         if (session.current() === player && activeDevice != null && activeDevice?.id != device.id) {
@@ -110,8 +104,7 @@ internal class NearbyCastSession(
     }
 
     fun disconnect(reason: String = "user disconnected") {
-        connectJob?.cancel()
-        connectJob = null
+        attempts.abandon(reason)
         val disconnectOnMain = {
             val name = activeDevice?.name
             activeDevice = null
@@ -131,8 +124,7 @@ internal class NearbyCastSession(
         if (activeDevice == null) return
         val name = activeDevice?.name
         activeDevice = null
-        connectJob?.cancel()
-        connectJob = null
+        attempts.abandon("another player took over")
         Diag.log(TAG, "dewidebug nearby detached because another player took over (was \"$name\")")
         controlPlayer.detach(stopAndRelease = true)
         status.nearby(deviceName = null, problem = null, volumePercent = null)
@@ -167,7 +159,7 @@ internal class NearbyCastSession(
     }
 
     fun release() {
-        connectJob?.cancel()
+        attempts.abandon("the playback service is closing")
         ioScope.cancel()
         player.stopWatching()
         controlPlayer.shutdown()
