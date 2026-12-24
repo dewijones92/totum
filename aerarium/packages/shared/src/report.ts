@@ -35,6 +35,7 @@ export type WeeklyReport = z.infer<typeof WeeklyReport>;
 export interface ReportAccount {
   id: string;
   kind: AccountKind;
+  counted: boolean;
   balanceAt: (day: string) => number | null;
 }
 
@@ -89,7 +90,7 @@ export function weeklyReport(input: ReportInput): WeeklyReport {
 
   let markets = 0;
   let debtPaidDown = 0;
-  for (const a of input.accounts) {
+  for (const a of input.accounts.filter((x) => x.counted)) {
     const b0 = a.balanceAt(before);
     const b1 = a.balanceAt(end);
     if (b0 === null || b1 === null) continue;

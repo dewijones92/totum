@@ -49,6 +49,9 @@ export const Account = z.object({
 });
 export type Account = z.infer<typeof Account>;
 
+export const LeftOutReason = z.enum(['excluded', 'no-balance', 'other-currency']);
+export type LeftOutReason = z.infer<typeof LeftOutReason>;
+
 export const NewManualAccount = z.object({
   name: z.string().trim().min(1).max(80),
   kind: AccountKind,

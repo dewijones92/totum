@@ -1,4 +1,4 @@
-import { LIABILITY_KINDS, type Account } from './domain.ts';
+import { LIABILITY_KINDS, type Account, type LeftOutReason } from './domain.ts';
 import { minor, money, type Minor, type Money } from './money.ts';
 
 export interface NetWorth {
@@ -7,7 +7,7 @@ export interface NetWorth {
   assets: Minor;
   liabilities: Minor;
   counted: number;
-  leftOut: { accountId: string; reason: 'excluded' | 'no-balance' | 'other-currency' }[];
+  leftOut: { accountId: string; reason: LeftOutReason }[];
 }
 
 export function signedBalance(account: Account): number {
@@ -21,6 +21,13 @@ export function displayBalance(account: Account): Money | null {
   return money(signedBalance(account), account.balance.currency);
 }
 
+export function leftOutReason(account: Account, currency = 'GBP'): LeftOutReason | null {
+  if (!account.includeInNetWorth) return 'excluded';
+  if (!account.balance) return 'no-balance';
+  if (account.balance.currency !== currency) return 'other-currency';
+  return null;
+}
+
 export function computeNetWorth(accounts: readonly Account[], currency = 'GBP'): NetWorth {
   let household = 0;
   let yours = 0;
@@ -29,16 +36,9 @@ export function computeNetWorth(accounts: readonly Account[], currency = 'GBP'):
   let counted = 0;
   const leftOut: NetWorth['leftOut'] = [];
   for (const a of accounts) {
-    if (!a.includeInNetWorth) {
-      leftOut.push({ accountId: a.id, reason: 'excluded' });
-      continue;
-    }
-    if (!a.balance) {
-      leftOut.push({ accountId: a.id, reason: 'no-balance' });
-      continue;
-    }
-    if (a.balance.currency !== currency) {
-      leftOut.push({ accountId: a.id, reason: 'other-currency' });
+    const reason = leftOutReason(a, currency);
+    if (reason) {
+      leftOut.push({ accountId: a.id, reason });
       continue;
     }
     const v = signedBalance(a);

@@ -49,6 +49,12 @@ Later, not v1: a bank's own read-scoped token as a fallback for one the aggregat
   next-day data from the national smart-meter system. If revived: Home Assistant collects, Aerarium reads with a
   read-only token and adds cost and tariff; phase 2 or later. The deal scout's next-day usage feed is unaffected.
 
+## For Dewi to choose
+
+- **Should an account set to 🚫 Not counted still count as spending?** Today it does: payments from it are in the weekly
+  report's spending, income and interest, and its bills are in 📤 Outgoings. Only net worth, markets and debt leave it
+  out. The other way would leave the account out of everything. Nothing changes until Dewi picks one.
+
 ## Waiting on others
 
 - [TypeScript 7](typescript-7.md): waiting for typescript-eslint support; Renovate will not raise it again by itself.

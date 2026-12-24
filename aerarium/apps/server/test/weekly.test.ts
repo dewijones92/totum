@@ -35,6 +35,34 @@ describe('weekly report job', () => {
   });
 });
 
+describe('accounts the weekly report looks at', () => {
+  it('leaves an uncounted and a non-pound investment out of markets, as net worth does', async () => {
+    const t = testApp();
+    const add = async (name: string, currency: string) => {
+      const res = await t.call('POST', '/api/accounts/manual', {
+        name,
+        kind: 'investment',
+        owner: 'mine',
+        currency,
+        balanceMinor: 100_000,
+        asOf: '2026-10-18',
+      });
+      const { id } = res.body as { id: string };
+      await t.call('POST', `/api/accounts/${id}/balance`, {
+        balanceMinor: 110_000,
+        asOf: '2026-10-25',
+      });
+      return id;
+    };
+    await add('Example fund', 'GBP');
+    await add('Example dollars', 'USD');
+    const hidden = await add('Example uncounted fund', 'GBP');
+    await t.call('PATCH', `/api/accounts/${hidden}`, { includeInNetWorth: false });
+    const r = (await t.call('POST', '/api/reports/run')).body as WeeklyReport;
+    expect(r).toMatchObject({ weekEnd: '2026-10-25', markets: 10_000 });
+  });
+});
+
 describe('headline', () => {
   const base: WeeklyReport = {
     weekStart: '2026-10-26',

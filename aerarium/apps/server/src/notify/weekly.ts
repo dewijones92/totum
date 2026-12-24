@@ -1,6 +1,7 @@
 import {
   addDays,
   formatMoney,
+  leftOutReason,
   londonDay,
   money,
   previousWeek,
@@ -45,6 +46,7 @@ export function buildWeekly(d: WeeklyDeps, weekEnd: string): WeeklyReport {
     accounts: d.accounts.list().map((a) => ({
       id: a.id,
       kind: a.kind,
+      counted: leftOutReason(a) === null,
       balanceAt: (day) => d.accounts.balanceOn(a.id, day),
     })),
     transactions: d.transactions.list({ since, limit: 50_000 }),
