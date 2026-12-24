@@ -1918,7 +1918,7 @@ Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anythin
 
 | What | Kind | Where |
 |---|---|---|
-| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree, the plain gathering and every rule gave (`WholeTreeDump`, `PlainGathering`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; none of the secrets listed in `LargeLibrary.planted`, and no key in an address, is in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
+| A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree, the plain gathering and every rule gave (`WholeTreeDump`, `PlainGathering`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; none of the secrets listed in `LargeLibrary.planted` (values in quotes and a short IPv6 address among them), and no key in an address, is in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
 | The three things ADR 266 rewrote in the gathering (an item's groups, hidden titles in usage events and in the event log, and their redaction) give what working each out from the start gave (`PlainGathering`); a hidden title is found in capitals, small letters and look-alike letters | JVM unit | `:core:data` `StateGatheringTest` |
 | Leaving out the rules that cannot match redacts the same: 60,000 random joins of awkward pieces (`AwkwardText`), both kinds of redactor | JVM unit | `:lib:common` `SkippedRulesChangeNothingTest` |
 | The same on Android, whose regular expressions treat other alphabets differently (8,000 joins) | instrumented | `:app` `RedactionOnThePhoneTest` |
@@ -1928,9 +1928,8 @@ Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anythin
 | A build the app did not live through is handed out once after a restart, with the reports it was for; a stopped, failed or finished one is not | JVM unit | `:app` `StateBuildJournalTest` |
 | Low memory costs a report no attempt; two unfinished builds, or one and two failures, use up the five attempts, and a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
 
-Not covered: a build on a real phone, and Android really setting `lowMemory`. The rules do not take out a secret in quotes
-(`client_secret="…"`, `api-key:'…'`) or a shortened IPv6 address (`2001:db8::1`); `LargeLibrary` plants both and no test looks for them.
-The rest of a gathered row is not compared with old code, because ADR 266 did not change how it is made.
+Not covered: a build on a real phone, and Android really setting `lowMemory`. The rest of a gathered row is not compared
+with old code, because ADR 266 did not change how it is made.
 
 ## A second bug hunt by reading the code (24 Dec 2026)
 

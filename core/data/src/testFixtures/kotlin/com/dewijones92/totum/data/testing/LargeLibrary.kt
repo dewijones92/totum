@@ -69,7 +69,7 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "\uD83C\uDFBE set point \uD83D\uDD25 3:2 | 12.5.2026",
         "half a pair \uD83C alone",
         "quote \" slash \\ tab\t null\u0001 end",
-        "client_secret=\"quoted\" api-key:'single'",
+        "client_secret=\"in double quotes\" api-key:'in single quotes'",
         "S02E03 at 21:03:48.123 build 1.2.3.4.5",
         "http://[2001:db8::1]:8080/path?key=1",
     )
@@ -101,6 +101,9 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "retired-3",
         "retired-4",
         "path?key=1",
+        "2001:db8::1",
+        "in double quotes",
+        "in single quotes",
         "dropped by its name",
         "made-up-access-value",
     )
