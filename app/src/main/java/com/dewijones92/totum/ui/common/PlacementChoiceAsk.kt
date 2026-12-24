@@ -3,6 +3,8 @@ package com.dewijones92.totum.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.queue.PlacementChooser
 
 const val PLACEMENT_CHOICE_TAG = "placement-choice"
@@ -65,13 +68,14 @@ internal fun PlacementChoiceAsk(chooser: PlacementChooser) {
         ask = ask,
         randomStartsDefault = chooser.rememberedRandomStarts,
         includeShortsDefault = chooser.rememberedIncludeShorts,
+        varietyDefault = chooser.rememberedVariety,
         onDismiss = {
             asking = null
             chooser.dismissed(ask)
         },
-        onPick = { placement, randomStarts, includeShorts ->
+        onPick = { placement, randomStarts, includeShorts, variety ->
             asking = null
-            chooser.choose(ask, placement, randomStarts, includeShorts)
+            chooser.choose(ask, placement, randomStarts, includeShorts, variety)
         },
     )
 }
@@ -81,23 +85,28 @@ internal fun PlacementChoiceDialog(
     ask: PlacementChooser.Ask,
     randomStartsDefault: Boolean,
     includeShortsDefault: Boolean,
+    varietyDefault: RadioVariety,
     onDismiss: () -> Unit,
-    onPick: (PlayPlacement, Boolean, Boolean) -> Unit,
+    onPick: (PlayPlacement, Boolean, Boolean, RadioVariety) -> Unit,
 ) {
     var randomStarts by remember(ask) { mutableStateOf(randomStartsDefault) }
     var includeShorts by remember(ask) { mutableStateOf(includeShortsDefault) }
+    var variety by remember(ask) { mutableStateOf(varietyDefault) }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(PLACEMENT_CHOICE_TAG),
         title = { Text(stringResource(R.string.placement_ask_title, ask.title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 ask.count?.let { Text(pluralStringResource(R.plurals.placement_ask_count, it, it)) }
                 if (ask.shuffles) RandomStartsCheckbox(randomStarts) { randomStarts = it }
                 if (ask.offersShorts) IncludeShortsCheckbox(includeShorts) { includeShorts = it }
+                if (ask.offersVariety) {
+                    RadioVarietyDial(variety, { variety = it }, Modifier.padding(bottom = 8.dp))
+                }
                 PlayPlacement.entries.forEach { placement ->
                     PlacementButton(placement, placement == ask.remembered) {
-                        onPick(placement, randomStarts, includeShorts)
+                        onPick(placement, randomStarts, includeShorts, variety)
                     }
                 }
                 Text(

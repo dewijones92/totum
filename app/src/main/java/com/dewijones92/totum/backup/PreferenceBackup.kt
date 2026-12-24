@@ -2,6 +2,7 @@ package com.dewijones92.totum.backup
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.RepeatMode
 import com.dewijones92.totum.domain.SkipCategory
@@ -54,6 +55,7 @@ internal fun AppPreferences.asBackupSettings(): BackupService.BackupSettings =
                 KEY_PODCAST_ALERTS to podcastEpisodeAlerts.toString(),
                 KEY_SOURCE_SKIPS to encodeSourceSkips(sourceSkips),
                 KEY_PLAY_PLACEMENT to playPlacement.name,
+                KEY_RADIO_VARIETY to radioVariety.name,
                 KEY_SHUFFLE_INCLUDE_SHORTS to shuffleIncludeShorts.toString(),
                 KEY_SHUFFLE_RANDOM_STARTS to shuffleRandomStarts.toString(),
                 KEY_DATA_LIMIT_MB to dataLimitMb.toString(),
@@ -107,6 +109,7 @@ private fun AppPreferences.restorePlayback(restore: SettingsRestore) {
         skips.forEach { (source, skip) -> setSourceSkips(source, skip) }
     }
     restore.key(KEY_PLAY_PLACEMENT, { it.named<PlayPlacement>() }, ::setPlayPlacement)
+    restore.key(KEY_RADIO_VARIETY, { it.named<RadioVariety>() }, ::setRadioVariety)
     restore.key(KEY_SHUFFLE_INCLUDE_SHORTS, String::flag, ::setShuffleIncludeShorts)
     restore.key(KEY_SHUFFLE_RANDOM_STARTS, String::flag, ::setShuffleRandomStarts)
     restore.key(KEY_SILENCE_MODE, { it.named<SilenceMode>() }, ::setSilenceMode)
@@ -267,6 +270,7 @@ private const val KEY_PODCAST_ALERTS = "podcastEpisodeAlerts"
 private const val KEY_INBOX_SOURCES = "inboxSources"
 private const val KEY_SOURCE_SKIPS = "sourceSkips"
 private const val KEY_PLAY_PLACEMENT = "playPlacement"
+private const val KEY_RADIO_VARIETY = "radioVariety"
 private const val KEY_SHUFFLE_INCLUDE_SHORTS = "shuffleIncludeShorts"
 private const val KEY_SHUFFLE_RANDOM_STARTS = "shuffleRandomStarts"
 private const val KEY_DATA_LIMIT_MB = "dataLimitMb"

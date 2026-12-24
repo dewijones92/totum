@@ -1,6 +1,7 @@
 package com.dewijones92.totum.queue
 
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.settings.InMemoryAppPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -254,6 +255,40 @@ class PlacementChooserTest {
 
         assertEquals(Triple(PlayPlacement.AFTER_CURRENT, false, false), got)
     }
+
+    @Test
+    fun `a radio's question offers how varied it is, and the answer is remembered before the radio starts`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            var varietyAtTheStart: RadioVariety? = null
+            val station = launch {
+                chooser.pick("radio start", "A song", offersVariety = true)
+                varietyAtTheStart = prefs.settings.value.radioVariety
+            }
+
+            assertTrue(shown.single().offersVariety)
+            chooser.choose(shown.single(), PlayPlacement.NOW, variety = RadioVariety.ADVENTUROUS)
+
+            station.join()
+            assertEquals(RadioVariety.ADVENTUROUS, varietyAtTheStart)
+            assertEquals(RadioVariety.ADVENTUROUS, chooser.rememberedVariety)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `a question that does not offer how varied it is never changes it`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = mutableListOf<PlacementChooser.Ask>()
+            val collecting = launch { chooser.asks.toList(shown) }
+            chooser.ask("album play", "An album") {}
+
+            chooser.choose(shown.single(), PlayPlacement.NOW, variety = RadioVariety.ADVENTUROUS)
+
+            assertFalse(shown.single().offersVariety)
+            assertEquals(RadioVariety.BALANCED, prefs.settings.value.radioVariety)
+            collecting.cancel()
+        }
 
     @Test
     fun `a station that asks waits for the pick and gets it back, remembered for next time`() =

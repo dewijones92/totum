@@ -429,6 +429,8 @@ class TargetsRepository(
         }
     }
 
+    override fun elsewhere(): String? = destinationNow()?.let { targetOf(it)?.label ?: it }
+
     override fun take(items: List<PlayableItem>, mode: QueueMode, group: QueueGroup?, startAt: MediaItemId?): Boolean {
         val id = destinationNow()
         if (id == null) {
