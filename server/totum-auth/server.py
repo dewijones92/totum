@@ -5,16 +5,22 @@ signing in through totumauth.<domain>, which Google gates; the token is shown to
 and only its SHA-256 is stored, with the device's name and when it was last used. A device unused for
 TOKEN_DAYS days is forgotten. The old shared token is accepted until /data/legacy-retired exists.
 
+An app that sends a state and a challenge to /signin gets a link holding that state and a code. It swaps
+the code at /auth/exchange, with the verifier the challenge was made from, for its token. A code works
+once, for CODE_SECONDS seconds. An app that sends neither gets its token in the link, as before.
+
     python3 server.py                 serve
     python3 server.py devices         list devices
     python3 server.py revoke <id>     sign one device out
     python3 server.py retire-legacy   stop accepting the old shared token
 """
+import base64
 import hashlib
 import hmac
 import html
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -29,6 +35,12 @@ MAX_DEVICES = 20
 TOUCH_EVERY_S = 600
 LOG_EVERY_S = 600
 DAY_S = 86400
+CODE_SECONDS = 300
+MAX_CODES = 20
+MAX_BODY = 4096
+EXCHANGE = "/auth/exchange"
+STATE = re.compile(r"[A-Za-z0-9_-]{16,128}")
+CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def log(message):
@@ -37,6 +49,10 @@ def log(message):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def clean_name(name):
+    return (name or "").strip()[:60] or "a device"
 
 
 def read_secret(name):
@@ -92,7 +108,7 @@ class Devices:
             self._save()
 
     def mint(self, name):
-        name = (name or "a device").strip()[:60] or "a device"
+        name = clean_name(name)
         token = secrets.token_hex(32)
         now = self.clock()
         with self.lock:
@@ -155,6 +171,34 @@ class Devices:
             ]
 
 
+class Codes:
+    """Sign-ins the browser has finished and the app has not collected yet. In memory only."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.waiting = {}
+
+    def issue(self, name, challenge):
+        code = secrets.token_urlsafe(32)
+        now = self.clock()
+        with self.lock:
+            self.waiting = {k: v for k, v in self.waiting.items() if v[2] > now}
+            while len(self.waiting) >= MAX_CODES:
+                self.waiting.pop(next(iter(self.waiting)))
+            self.waiting[digest(code)] = (name, challenge, now + CODE_SECONDS)
+        return code
+
+    def redeem(self, code, verifier):
+        """The device name the code was issued for, or None. A code is spent by the first try."""
+        with self.lock:
+            name, challenge, until = self.waiting.pop(digest(code), (None, "", 0))
+        if name is None or self.clock() >= until:
+            return None
+        made = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        return name if hmac.compare_digest(made, challenge) else None
+
+
 class Gate:
     """The decision /check makes, separate from HTTP so it can be tested without a socket."""
 
@@ -163,7 +207,7 @@ class Gate:
         self.legacy_token = legacy_token
         self.legacy_retired = legacy_retired
         self.clock = clock
-        self.counts = {"device": 0, "legacy": 0, "refused": 0}
+        self.counts = {"device": 0, "legacy": 0, "exchange": 0, "refused": 0}
         self.logged_at = clock()
 
     def check(self, header_token, original_uri):
@@ -175,6 +219,8 @@ class Gate:
             for offered in (header_token, query):
                 if offered and hmac.compare_digest(offered, self.legacy_token):
                     return self._count("legacy", None)
+        if original_uri == EXCHANGE:
+            return self._count("exchange", None)
         return self._count("refused", None)
 
     def _count(self, outcome, device):
@@ -188,13 +234,20 @@ class Gate:
 
 
 def signin_page(token, prowlarr_key, device):
-    link = "totum://auth?token=%s&key=%s&device=%s" % (token, quote(prowlarr_key), quote(device["id"]))
+    return link_page("totum://auth?token=%s&key=%s&device=%s" % (token, quote(prowlarr_key), quote(device["id"])), device["name"])
+
+
+def code_page(state, code, name):
+    return link_page("totum://auth?state=%s&code=%s" % (quote(state), quote(code)), name)
+
+
+def link_page(link, name):
     safe = html.escape(link, quote=True)
     return (
         '<!doctype html><meta charset="utf-8"><title>Totum</title>'
         f'<meta http-equiv="refresh" content="0;url={safe}">'
         '<body style="font-family:system-ui;padding:2rem">'
-        f'<p>Signing Totum in as &ldquo;{html.escape(device["name"])}&rdquo;&hellip;</p>'
+        f'<p>Signing Totum in as &ldquo;{html.escape(name)}&rdquo;&hellip;</p>'
         f'<p><a href="{safe}">Tap here if it does not open automatically.</a></p></body>'
     ).encode()
 
@@ -210,7 +263,9 @@ def legacy_page(token, prowlarr_key):
     ).encode()
 
 
-def handler_for(gate, devices, signin_secret, prowlarr_key):
+def handler_for(gate, devices, signin_secret, prowlarr_key, codes=None):
+    codes = codes or Codes()
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -238,7 +293,7 @@ def handler_for(gate, devices, signin_secret, prowlarr_key):
                 outcome, device = gate.check(self.headers.get("X-Totum-Token", ""), self.headers.get("X-Original-URI", ""))
                 if outcome == "refused":
                     return self._send(401)
-                return self._send(204, headers=[("X-Totum-Device", device["id"] if device else "legacy")])
+                return self._send(204, headers=[("X-Totum-Device", device["id"] if device else outcome)])
             if url.path == "/signin":
                 offered = self.headers.get("X-Totum-Signin-Gate", "")
                 if not signin_secret or not hmac.compare_digest(offered, signin_secret):
@@ -250,6 +305,8 @@ def handler_for(gate, devices, signin_secret, prowlarr_key):
                         return self._send(200, legacy_page(gate.legacy_token, prowlarr_key), "text/html; charset=utf-8")
                     log("signin naming no device refused: nothing minted")
                     return self._send(400, b"Sign in from the Totum app: it names this device.")
+                if "state" in query or "challenge" in query:
+                    return self._sign_in_with_a_code(query)
                 token, device = devices.mint(query.get("device", [""])[0])
                 return self._send(200, signin_page(token, prowlarr_key, device), "text/html; charset=utf-8")
             if url.path == "/auth/devices":
@@ -260,8 +317,36 @@ def handler_for(gate, devices, signin_secret, prowlarr_key):
                 return self._send(200, body, "application/json")
             return self._send(404)
 
+        def _sign_in_with_a_code(self, query):
+            state, challenge = (query.get(k, [""])[0] for k in ("state", "challenge"))
+            if not STATE.fullmatch(state) or not CHALLENGE.fullmatch(challenge):
+                log("signin refused: its state or challenge is not one the app makes")
+                return self._send(400, b"Start the sign-in again from the Totum app.")
+            name = clean_name(query.get("device", [""])[0])
+            log(f"signin for \"{name}\": a code is waiting for the app")
+            return self._send(200, code_page(state, codes.issue(name, challenge), name), "text/html; charset=utf-8")
+
+        def _exchange(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if not 0 < length <= MAX_BODY:
+                return self._send(400)
+            form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+            name = codes.redeem(form.get("code", [""])[0], form.get("code_verifier", [""])[0])
+            if name is None:
+                log("exchange refused: the code is unknown, spent, too old or not this app's")
+                body = json.dumps({"error": "\u231b That sign-in has run out. Start it again."}).encode()
+                return self._send(400, body, "application/json")
+            token, device = devices.mint(name)
+            body = json.dumps({"token": token, "key": prowlarr_key, "device": device["id"]}).encode()
+            return self._send(200, body, "application/json")
+
         def do_POST(self):
             url = urlsplit(self.path)
+            if url.path == EXCHANGE:
+                return self._exchange()
             device = self._device()
             if not device:
                 return self._send(401)

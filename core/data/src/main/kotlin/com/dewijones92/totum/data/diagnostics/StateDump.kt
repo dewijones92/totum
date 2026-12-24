@@ -47,6 +47,7 @@ public object StateDump {
         "totum_airplay_credentials",
         "totum_test_holds",
         "totum_diagnostics",
+        "totum_home_sign_in",
     )
 
     public class Built(

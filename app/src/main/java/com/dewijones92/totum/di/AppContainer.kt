@@ -79,6 +79,8 @@ import com.dewijones92.totum.data.home.FileLastHeard
 import com.dewijones92.totum.data.home.FileOutbox
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.data.home.HomeJobsClient
+import com.dewijones92.totum.data.home.HomeSignIn
+import com.dewijones92.totum.data.home.HomeSignInClient
 import com.dewijones92.totum.data.home.JellyfinApi
 import com.dewijones92.totum.data.home.JellyfinClient
 import com.dewijones92.totum.data.home.TargetsClient
@@ -243,6 +245,8 @@ import com.dewijones92.totum.groups.GroupNews
 import com.dewijones92.totum.groups.GroupNewsNotifier
 import com.dewijones92.totum.groups.PublishDays
 import com.dewijones92.totum.groups.diagnostics
+import com.dewijones92.totum.homeserver.HomeServerSignIn
+import com.dewijones92.totum.homeserver.PrefsHomeSignInStore
 import com.dewijones92.totum.importexport.SubscriptionImporter
 import com.dewijones92.totum.inbox.PhoneInboxHub
 import com.dewijones92.totum.innertube.actions.HttpYouTubeActions
@@ -565,6 +569,9 @@ interface AppContainer {
 
     /** Adds a torrent to the home server and turns it into queue items; null when unconfigured. */
     val homeTorrentServer: HomeTorrentServer?
+
+    /** Signs this phone in to the home server. */
+    val homeServerSignIn: HomeServerSignIn
     val torrentSubtitles: TorrentSidecarSubtitles?
     val torrentsSeen: TorrentsSeen?
 
@@ -1126,6 +1133,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * therefore a property of the HTTP client rather than something this class knows about.
      */
     override val homeTorrentServer: HomeTorrentServer? by lazy { homeTorrentServerOf(appPreferences, httpClient) }
+
+    override val homeServerSignIn: HomeServerSignIn by lazy {
+        HomeServerSignIn(
+            HomeSignIn(PrefsHomeSignInStore(context)),
+            HomeSignInClient(httpClient),
+            appPreferences,
+            operations,
+            applicationScope,
+            context.getString(R.string.home_server_signing_in),
+        )
+    }
     override val torrentsSeen: TorrentsSeen? by lazy { TorrentsSeen(File(context.filesDir, "torrents-seen.json")) }
 
     override val torrentSubtitles: TorrentSidecarSubtitles? by lazy {

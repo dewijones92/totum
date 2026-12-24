@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 import os
 import sys
@@ -11,6 +13,10 @@ from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(__file__))
 import server  # noqa: E402
+
+
+def challenge_of(verifier):
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
 
 
 class Clock:
@@ -92,8 +98,9 @@ class HttpTest(unittest.TestCase):
     def tearDown(self):
         self.httpd.shutdown()
 
-    def call(self, path, method="GET", headers=None):
-        request = urllib.request.Request(self.base + path, method=method, headers=headers or {})
+    def call(self, path, method="GET", headers=None, form=None):
+        data = urllib.parse.urlencode(form).encode() if form is not None else None
+        request = urllib.request.Request(self.base + path, data=data, method=method, headers=headers or {})
         try:
             with urllib.request.urlopen(request) as reply:
                 return reply.status, reply.read().decode()
@@ -123,6 +130,68 @@ class HttpTest(unittest.TestCase):
         self.assertIn("totum://auth?token=", page)
         self.assertIn("key=PROWLARR", page)
         self.assertIn("Pixel 7", page)
+
+
+    def finish_in_the_browser(self, verifier="v" * 64, name="Pixel%207"):
+        path = f"/signin?device={name}&state={'s' * 22}&challenge={challenge_of(verifier)}"
+        code, page = self.call(path, headers={"X-Totum-Signin-Gate": "GATE"})
+        self.assertEqual(200, code)
+        return page
+
+    def code_in(self, page):
+        return page.split("code=")[1].split('"')[0]
+
+    def swap(self, code, verifier):
+        return self.call(server.EXCHANGE, "POST", form={"code": code, "code_verifier": verifier})
+
+    def test_a_link_with_a_code_carries_the_apps_state_and_no_token_or_key(self):
+        page = self.finish_in_the_browser()
+        self.assertIn("totum://auth?state=" + "s" * 22 + "&amp;code=", page)
+        self.assertNotIn("token=", page)
+        self.assertNotIn("PROWLARR", page)
+        self.assertEqual([], self.devices.listing())
+
+    def test_the_app_swaps_its_code_for_a_token_that_works(self):
+        code, body = self.swap(self.code_in(self.finish_in_the_browser()), "v" * 64)
+        self.assertEqual(200, code)
+        answer = json.loads(body)
+        self.assertEqual("PROWLARR", answer["key"])
+        self.assertEqual(204, self.call("/check", headers={"X-Totum-Token": answer["token"]})[0])
+        self.assertEqual(["Pixel 7"], [d["name"] for d in self.devices.listing()])
+
+    def test_a_code_works_once_and_only_with_its_own_verifier(self):
+        code = self.code_in(self.finish_in_the_browser())
+        self.assertEqual(200, self.swap(code, "v" * 64)[0])
+        self.assertEqual(400, self.swap(code, "v" * 64)[0])
+        self.assertEqual(400, self.swap(self.code_in(self.finish_in_the_browser()), "w" * 64)[0])
+        self.assertEqual(1, len(self.devices.listing()))
+
+    def test_a_state_or_challenge_the_app_would_not_make_is_refused(self):
+        for query in ("state=abc&challenge=" + "c" * 43, "state=" + "s" * 22, "state=" + "s" * 22 + "&challenge=x"):
+            self.assertEqual(400, self.call("/signin?device=x&" + query, headers={"X-Totum-Signin-Gate": "GATE"})[0])
+        self.assertEqual([], self.devices.listing())
+
+    def test_the_exchange_is_the_one_path_the_gate_lets_through_without_a_token(self):
+        self.assertEqual(204, self.call("/check", headers={"X-Original-URI": "/auth/exchange"})[0])
+        for other in ("/auth/exchange/", "/auth/exchange?x=1", "/auth/exchange/../ts/", "/auth/devices", "//auth/exchange"):
+            self.assertEqual(401, self.call("/check", headers={"X-Original-URI": other})[0], other)
+
+
+class CodesTest(unittest.TestCase):
+    def test_a_code_is_good_for_five_minutes_and_the_oldest_makes_room(self):
+        clock = Clock()
+        codes = server.Codes(clock=clock)
+        kept = codes.issue("a", challenge_of("v"))
+        clock.now += server.CODE_SECONDS - 1
+        self.assertEqual("a", codes.redeem(kept, "v"))
+        late = codes.issue("b", challenge_of("v"))
+        clock.now += server.CODE_SECONDS
+        self.assertIsNone(codes.redeem(late, "v"))
+        first = codes.issue("first", challenge_of("v"))
+        for n in range(server.MAX_CODES):
+            codes.issue(str(n), challenge_of("v"))
+        self.assertEqual(server.MAX_CODES, len(codes.waiting))
+        self.assertIsNone(codes.redeem(first, "v"))
 
 
 class OldAppSignInTest(unittest.TestCase):

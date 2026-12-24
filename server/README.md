@@ -22,7 +22,9 @@ State lives outside the repo, in `/var/lib/prowlarr`, `/var/lib/torrserver`, `/v
 - `totum.` asks totum-auth on every request: `/var/lib/totum-auth/snippets/totum-guard.partial` is an `auth_request`
   to its `/check`. A device's token is only accepted as the `X-Totum-Token` header; a token in a link is refused.
 - `totumauth.` (behind the Google gate) proxies to its `/signin` with a secret header from
-  `/var/lib/totum-auth/snippets/totum-token.partial`, so nothing else on `bin_private` can mint tokens.
+  `/var/lib/totum-auth/snippets/totum-token.partial`, so nothing else on `bin_private` can mint tokens. It must pass the whole query:
+  a newer app sends a `state` and a `challenge`, gets a code in the link, and swaps it at `totum.<domain>/auth/exchange` (a POST with a
+  body; the one address `/check` allows without a token). Restarting the service forgets codes not yet swapped.
 - Devices: `sudo docker exec totum-auth python server.py devices`, `... revoke <id>`. The old shared token
   (`/var/lib/totum-auth/token`) is accepted until `... retire-legacy`.
 - Both partials are single-file mounts: rewrite them in place (`cat new > file`, keeping the inode), then

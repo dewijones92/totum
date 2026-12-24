@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.fragment.app.FragmentActivity
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.data.home.SignInParts
 import com.dewijones92.totum.data.phone.SharedFiles
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.CrashActivity
@@ -131,33 +132,26 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Stores the token the home server's sign-in page handed back.
+     * Hands on the link the home server's sign-in page sent back; `HomeSignIn` decides whether it counts.
      *
      * Returns true when the intent was that and nothing else should look at it. Checked before
      * the share handler because a `totum://auth` URL is a VIEW intent too, and the share path
      * would otherwise try to resolve it as a video.
      */
-    private fun handleAuthIntent(intent: Intent): Boolean {
+    private fun handleAuthIntent(intent: Intent, restored: Boolean): Boolean {
         val data = intent.data?.takeIf { it.scheme == "totum" && it.host == "auth" } ?: return false
-        val token = data.getQueryParameter("token").orEmpty()
-        // The Prowlarr key rides the same deep link as the token, because it is the same secret
-        // in every way that matters: the gate has already established who is asking, and making
-        // someone copy a key by hand from a server that just authenticated them is busywork.
-        val prowlarrKey = data.getQueryParameter("key").orEmpty()
-        // VALUES are never logged. Whether each arrived is, because "did sign-in work?" is the
-        // first question when the home server section is empty — and a token without a key is a
-        // specific, silent half-failure worth telling apart from both of them missing.
-        Diag.log(
-            "torrent",
-            "home server sign-in returned token=${token.isNotBlank()} prowlarrKey=${prowlarrKey.isNotBlank()}",
-        )
-        if (token.isNotBlank()) container.appPreferences.setHomeServerToken(token)
-        if (prowlarrKey.isNotBlank()) {
-            val base = container.appPreferences.settings.value.homeServerBase
-            container.appPreferences.setHomeServer(base, prowlarrKey)
-        }
         // Consumed, so a rotation or process restart cannot re-apply it.
         setIntent(Intent())
+        val arrival = intent.arrival(restored)
+        if (arrival != ShareArrival.FRESH) {
+            Diag.log("auth", "ignored a replayed home server sign-in link [${arrival.why}]")
+            return true
+        }
+        val part = { name: String -> data.getQueryParameter(name).orEmpty() }
+        val link = SignInParts(state = part("state"), code = part("code"), token = part("token"), key = part("key"))
+        container.homeServerSignIn.arrived(link) { why ->
+            runOnUiThread { Toast.makeText(applicationContext, why, Toast.LENGTH_LONG).show() }
+        }
         return true
     }
 
@@ -194,7 +188,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handledAsNotALink(intent: Intent, via: String, restored: Boolean): Boolean =
-        handleAuthIntent(intent) ||
+        handleAuthIntent(intent, restored) ||
             SearchRequests.handleDeepLink(intent, via, arrival = { intent.arrival(restored) }) {
                 setIntent(Intent())
             } ||
