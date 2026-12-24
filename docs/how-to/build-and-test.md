@@ -1,7 +1,7 @@
 ---
 title: The gate, the opt-in suites and suppressing a warning
 kind: reference
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Build and test
@@ -16,7 +16,7 @@ The rule itself is in `CLAUDE.md` ("Build & test"), which every session loads an
 ```
 
 - A builder brief names that full gate, not an `:app`-only shortcut: unprefixed tasks run in every module, as CI does. CI's "Quality gates + build" runs the same checks, but builds `:cli:installDist` only on main, so a broken CLI build shows up before a merge only if you run it.
-- **A changed screen is looked at in CI.** `TestShots.take("lock-badge")` in an instrumented test keeps a screenshot, and the claim `- lock-badge (screenshot): …` under "📸 Evidence" in the pull request has the reviewer look at it. A `(test "…")` claim is looked up in the results of every module. [How that works](https://github.com/dewijones92/semel-scriptum-ubique-valet#readme). To see the shots of a local run, add `-e shots 1` to the `am instrument` command in [emulator.md](emulator.md), then `adb pull /sdcard/Android/data/com.dewijones92.totum/files/shots`. In CI, Gradle copies them back itself.
+- **A changed screen is looked at in CI.** `TestShots.take("lock-badge")` in an instrumented test keeps a screenshot, and the claim `- lock-badge (screenshot): …` under "📸 Evidence" in the pull request has the reviewer look at it. A `(test "…")` claim is looked up in the results of every module. [How that works](https://github.com/dewijones92/semel-scriptum-ubique-valet#readme). To see the shots of a local run, add `-e shots 1` to the `am instrument` command in [emulator.md](emulator.md), then `adb pull /sdcard/Android/data/com.dewijones92.totum/files/shots`. In CI, Gradle copies them back itself. The evidence step holds 50 files; past that, CI leaves out pictures no claim names, and its log says which.
 - **Kept local because CI cannot do it:** the soak (real YouTube, signed in, home network).
 - **`preflight.py` is part of the gate, not an extra** (Dewi, 2026-08-18: *"shift left to catch stuff faster"*): it catches what `detekt lint test koverVerify` cannot (a live test missing from the CI exclusion list; a shell variable that does not survive `android-emulator-runner`, which runs **each line** of `script:` in its own shell). Run `tools/ci/install-hooks.sh` once per clone (`core.hooksPath -> .githooks`) so it runs on every `git push`; the hook is deliberately **only** the sub-second checks (`--no-verify` bypasses it).
 - The live YouTube instrumented phase runs **nightly and by hand** (`gh workflow run ci.yml --ref main`), not on push. A live e2e goes behind `tools/ci/live-test-via-home.sh`, which is allowed to skip.
