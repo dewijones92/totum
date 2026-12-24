@@ -367,6 +367,30 @@ describe('Open Banking routes', () => {
   });
 });
 
+describe('a provider that fails on the way back from sign-in', () => {
+  it('sends you back to Connections with a plain sentence', async () => {
+    const calls: Call[] = [];
+    const works = fakeEb(calls);
+    const t = testApp({
+      enableBanking: {
+        client: new EnableBankingClient(settings, log, (url, init) =>
+          new URL(url).pathname === '/sessions'
+            ? Promise.resolve(new Response('{"code":500,"trace":"raw"}', { status: 500 }))
+            : works(url, init),
+        ),
+        maxConsentDays: 90,
+      },
+    });
+    await t.call('POST', '/api/eb/start', { name: 'Example Bank', country: 'GB' });
+    const { state } = calls.find((c) => c.path === '/auth')!.body as { state: string };
+    const res = await t.app.request(`/api/eb/callback?code=c&state=${state}`);
+    expect(res.status).toBe(302);
+    const location = decodeURIComponent(res.headers.get('location') ?? '');
+    expect(location).toMatch(/^\/connections\?failed=The bank connection did not answer/);
+    expect(location).not.toContain('raw');
+  });
+});
+
 describe('renewing consent', () => {
   it('keeps the same accounts and does not duplicate history when the bank issues new account uids', async () => {
     const calls: Call[] = [];
@@ -449,5 +473,137 @@ describe('edge cases the review found', () => {
     const r = await new EnableBankingConnector(client, log, 730, 1).sync(connection(), now);
     expect(r.warnings?.[0]).toMatch(/stopped after 1 pages with more to read/);
     expect(r.config).toMatchObject({ syncedThrough: { 'hash-current': '2026-10-30' } });
+  });
+});
+
+describe('several logins at one bank', () => {
+  const acc = (n: number, hash: string | null, name = `Account ${String(n)}`) => ({
+    uid: `${String(n).repeat(8)}-1111-1111-1111-111111111111`,
+    identification_hash: hash,
+    name,
+    currency: 'GBP',
+    cash_account_type: 'CACC',
+  });
+
+  function bank() {
+    const calls: Call[] = [];
+    const other = fakeEb(calls);
+    let next: ReturnType<typeof acc>[] = [];
+    const t = testApp({
+      enableBanking: {
+        client: new EnableBankingClient(settings, log, (url, init) =>
+          new URL(url).pathname === '/sessions'
+            ? Promise.resolve(
+                new Response(
+                  JSON.stringify({
+                    session_id: SESSION,
+                    aspsp: { name: 'Example Bank', country: 'GB' },
+                    access: { valid_until: '2027-01-30T12:00:00Z' },
+                    accounts: next,
+                  }),
+                ),
+              )
+            : other(url, init),
+        ),
+        maxConsentDays: 90,
+      },
+    });
+    const signIn = async (accounts: ReturnType<typeof acc>[], reconnect?: string) => {
+      next = accounts;
+      if (reconnect) await t.call('POST', `/api/connections/${reconnect}/reconnect`);
+      else await t.call('POST', '/api/eb/start', { name: 'Example Bank', country: 'GB' });
+      const { state } = calls.filter((c) => c.path === '/auth').at(-1)!.body as { state: string };
+      const res = await t.app.request(`/api/eb/callback?code=c&state=${state}`);
+      await new Promise((r) => setTimeout(r, 20));
+      return res.headers.get('location') ?? '';
+    };
+    const keys = () =>
+      t.connections
+        .synced()
+        .map((c) => [
+          c.label,
+          (c.config['accounts'] as { key: string }[]).map((a) => a.key).join(' '),
+        ]);
+    return { t, signIn, keys };
+  }
+
+  it('keeps both, and reads an account they share only once', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'mine'), acc(2, 'joint')]);
+    const location = await signIn([acc(3, 'theirs'), acc(4, 'joint')]);
+    expect(location).toContain('renewed=0');
+    expect(keys()).toEqual([
+      ['Example Bank', 'mine joint'],
+      ['Example Bank (2)', 'theirs'],
+    ]);
+    expect(t.accounts.list()).toHaveLength(3);
+    expect(t.accounts.list().every((a) => a.missingSince === null)).toBe(true);
+  });
+
+  it('renews the login that is asked for, even when an account closed and another opened', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'a'), acc(2, 'b')]);
+    const [c] = t.connections.synced();
+    await signIn([acc(3, 'a'), acc(4, 'c')], c!.id);
+    expect(keys()).toEqual([['Example Bank', 'a c']]);
+    const gone = t.accounts.list().filter((a) => a.missingSince !== null);
+    expect(gone.map((a) => a.name)).toEqual(['Account 2']);
+  });
+
+  it('adds a login instead of replacing one when Reconnect is answered with another', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'a')]);
+    const [c] = t.connections.synced();
+    await signIn([acc(2, 'z')], c!.id);
+    expect(keys()).toEqual([
+      ['Example Bank', 'a'],
+      ['Example Bank (2)', 'z'],
+    ]);
+  });
+
+  it('changes nothing when Connect finds only accounts that are connected already', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'mine'), acc(2, 'joint')]);
+    const location = await signIn([acc(3, 'joint')]);
+    expect(decodeURIComponent(location)).toContain('press Reconnect');
+    expect(keys()).toEqual([['Example Bank', 'mine joint']]);
+    expect(t.accounts.list().every((a) => a.missingSince === null)).toBe(true);
+  });
+
+  it('refuses that at a bank that gives accounts no lasting id too', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, null, 'Example current'), acc(2, null, 'Example joint')]);
+    const location = await signIn([acc(3, null, 'Example joint')]);
+    expect(decodeURIComponent(location)).toContain('press Reconnect');
+    expect(keys()).toHaveLength(1);
+    expect(t.accounts.list()).toHaveLength(2);
+  });
+
+  it('never gives two logins the same name', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'a')]);
+    await signIn([acc(2, 'b')]);
+    const first = t.connections.synced().find((c) => c.label === 'Example Bank');
+    await t.call('DELETE', `/api/connections/${first!.id}`);
+    await signIn([acc(3, 'c')]);
+    expect(keys()).toHaveLength(2);
+    expect(keys()).toContainEqual(['Example Bank', 'c']);
+    expect(keys()).toContainEqual(['Example Bank (2)', 'b']);
+  });
+
+  it('still renews at a bank that gives accounts no lasting id', async () => {
+    const { signIn, keys } = bank();
+    await signIn([acc(1, null, 'Example current')]);
+    const location = await signIn([acc(2, null, 'Example current')]);
+    expect(location).toContain('renewed=1');
+    expect(keys()).toHaveLength(1);
+  });
+
+  it('changes nothing when the bank shares no accounts', async () => {
+    const { t, signIn, keys } = bank();
+    await signIn([acc(1, 'a')]);
+    expect(await signIn([])).toMatch(/^\/connections\?failed=/);
+    expect(keys()).toEqual([['Example Bank', 'a']]);
+    expect(t.accounts.list()).toMatchObject([{ missingSince: null }]);
   });
 });

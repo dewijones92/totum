@@ -24,6 +24,7 @@ class RingService : Service() {
     private val voice by lazy { AlarmVoice(this, tag) }
     private val buzzer by lazy { Buzzer(this, tag) }
     private var line: String? = null
+    private var silenced = true
     private val speakAgain = object : Runnable {
         override fun run() {
             line?.let { if (!voice.busy) voice.say(Utterance.Speech(it)) }
@@ -34,11 +35,22 @@ class RingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) return stop()
-        val id = intent?.getStringExtra(EXTRA_ID) ?: return stop()
+        val id = intent?.getStringExtra(EXTRA_ID)
+        val time = intent?.getStringExtra(EXTRA_TIME)?.let(LocalTime::parse)
+        when {
+            intent?.action == ACTION_STOP || id == null || time == null -> carryOnWithout(id, startId)
+            !sound(id, time) -> {
+                ringers.remove(id)
+                carryOnWithout(id, startId)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun sound(id: String, time: LocalTime): Boolean {
         val container = (application as TotumApplication).container
-        val alarm = container.dailyAlarms.view.value.alarms.firstOrNull { it.id == id } ?: return stop()
-        val time = intent.getStringExtra(EXTRA_TIME)?.let(LocalTime::parse) ?: alarm.defaultTime
+        val alarm = container.dailyAlarms.view.value.alarms.firstOrNull { it.id == id } ?: return false
+        silenced = false
         val notification = DailyAlarmNotifications(this).ring(alarm, time)
         val foreground = runCatching {
             startForegroundTyped(
@@ -54,7 +66,7 @@ class RingService : Service() {
                 it
             )
         }.isSuccess
-        Diag.log(tag, "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground")
+        Diag.log(tag, "dewidebug dailyalarm ring start ${alarm.id} at $time foreground=$foreground all=$sounding")
         tone.start()
         buzzer.buzz("dailyalarm ${alarm.id}", RING_WAVEFORM, repeatFrom = 0)
         line = spokenLine(alarm.label, time)
@@ -67,22 +79,40 @@ class RingService : Service() {
                     "dewidebug dailyalarm ring screen not started directly (${it.message}); full-screen intent instead"
                 )
             }
-        return START_NOT_STICKY
+        return true
     }
 
-    private fun stop(): Int {
+    private fun carryOnWithout(id: String?, startId: Int) {
+        voice.stop()
+        var next = ringers.latest()
+        while (next != null && !sound(next.alarmId, next.time)) {
+            ringers.remove(next.alarmId)
+            next = ringers.latest()
+        }
+        if (next == null) {
+            silence(startId)
+        } else {
+            Diag.log(tag, "dewidebug dailyalarm ring stopped for $id; still ringing ${next.alarmId}")
+        }
+    }
+
+    private fun silence(startId: Int) {
+        silenced = true
         handler.removeCallbacks(speakAgain)
         line = null
         tone.stop()
         voice.stop()
         buzzer.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(startId)
         Diag.log(tag, "dewidebug dailyalarm ring stopped")
-        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        if (!silenced) {
+            Diag.warn(tag, "dewidebug dailyalarm ring service destroyed while ringing $sounding; the next check rings")
+            ringers.clear()
+        }
         handler.removeCallbacks(speakAgain)
         tone.stop()
         voice.stop()
@@ -97,17 +127,26 @@ class RingService : Service() {
         private const val FIRST_SPEAK_MS = 1_500L
         private const val SPEAK_EVERY_MS = 9_000L
         private val RING_WAVEFORM = Waveforms.once(longArrayOf(800, 400, 800, 1_200))
+        private val ringers = Ringers()
+
+        val sounding: Set<String> get() = ringers.ids
 
         fun start(context: Context, alarmId: String, time: LocalTime) {
             val intent = Intent(context, RingService::class.java)
                 .putExtra(EXTRA_ID, alarmId)
                 .putExtra(EXTRA_TIME, time.toString())
+            ringers.add(alarmId, time)
             runCatching { context.startForegroundService(intent) }
-                .onFailure { Diag.warn(DailyAlarmController.TAG, "dewidebug dailyalarm ring service refused", it) }
+                .onFailure {
+                    ringers.remove(alarmId)
+                    Diag.warn(DailyAlarmController.TAG, "dewidebug dailyalarm ring service refused $alarmId", it)
+                }
         }
 
-        fun stop(context: Context) {
-            runCatching { context.startService(Intent(context, RingService::class.java).setAction(ACTION_STOP)) }
+        fun stop(context: Context, alarmId: String) {
+            ringers.remove(alarmId)
+            val intent = Intent(context, RingService::class.java).setAction(ACTION_STOP).putExtra(EXTRA_ID, alarmId)
+            runCatching { context.startService(intent) }
                 .onFailure { Diag.warn(DailyAlarmController.TAG, "dewidebug dailyalarm ring service stop failed", it) }
         }
     }

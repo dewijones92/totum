@@ -83,6 +83,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The same level, target and arch as the emulator step below, which then finds them installed.
+      - name: Download the emulator (retried, a download can arrive corrupt)
+        timeout-minutes: 17
+        run: tools/ci/install-emulator-sdk.sh 35 google_apis x86_64
+
       - name: Run the Exsurge instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:

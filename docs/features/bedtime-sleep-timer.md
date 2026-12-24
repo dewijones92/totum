@@ -3,7 +3,7 @@ title: Bedtime sleep timer — the sleep timer arms itself at night, and every s
 kind: feature
 area: player
 status: built 2026-11-06, Batch A (tests written 2026-11-07) — ships switched off; the fade is on (20 s) for every sleep timer
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 🌙 Bedtime sleep timer
@@ -93,3 +93,9 @@ at the end of the chapter playing now through the same fade as every other sleep
 - Tests: `ChapterBoundariesTest`, `SleepTimerChapterTest` (seen failing with the new method returning false),
   `EndOfChapterSleepTest`.
 - A Pi target's sleep timer does not offer it ([todo](../todos/chapter-sleep-on-targets.md)). Not heard on a device.
+
+## A timer that ends while the stream buffers (2026-12-24, [ADR 133](../adr/0133-bedtime-arms-the-sleep-timer-and-every-sleep-timer-fades.md) amended)
+
+It pauses what the player means to be playing, not only what is audibly moving, so a stream that is buffering when the timer
+ends stays stopped. In a report: `[sleep] sleep timer done, <why>: pausing <item>` or `nothing was playing to pause`, with
+the state it saw. Tests: `SleepTimerWhileBufferingTest`, and a rescue under way in `APauseDuringARescueSurvivesItTest`.
