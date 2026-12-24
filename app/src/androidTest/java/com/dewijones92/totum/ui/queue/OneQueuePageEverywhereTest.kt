@@ -144,7 +144,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         compose.waitForIdle()
     }
 
-    private fun drag(tag: String, rows: Float) {
+    private fun drag(tag: String, rows: Float, beforeLettingGo: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
         val grip = compose.onNodeWithTag(tag, useUnmergedTree = true)
         grip.performTouchInput { down(center) }
@@ -154,6 +154,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
             grip.performTouchInput { moveBy(Offset(0f, step)) }
             compose.mainClock.advanceTimeBy(FRAME_MS * 2)
         }
+        beforeLettingGo()
         grip.performTouchInput { up() }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
@@ -178,7 +179,14 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     fun aRowIsDraggedAndTheMoveIsMadeOnceOnDrop() {
         show()
         compose.scrollListToText("Item beta", hasTestTag(QUEUE_LIST_TAG))
-        drag(queueRowGripTag("beta"), rows = -1f)
+        drag(queueRowGripTag("beta"), rows = -1f) {
+            val shown = listOf("beta", "alpha")
+                .map { compose.onNodeWithTag(queueRowGripTag(it), useUnmergedTree = true) }
+                .map { it.fetchSemanticsNode().boundsInRoot.center.y }
+            assertTrue("the row has already changed places on the screen: $shown", shown[0] < shown[1])
+            assertEquals("the queue is untouched while the row is held", start.entries.map { it.id() }, ids())
+            assertEquals("nothing is sent while the row is held", 0, pi.controls.size)
+        }
 
         becomes("now", "delta", "g1", "g2", "g3", "beta", "alpha")
         if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
