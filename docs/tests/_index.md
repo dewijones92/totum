@@ -1800,3 +1800,17 @@ The eight-day test's old failures are now server errors, because only those exem
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
 looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.
+
+**Phone reports of December 2026 (PR of 24 Dec 2026).** None of these was run against the old code: this machine cannot run
+tests, and CI only ever saw them with the fix. What each would have failed on is read from the old code, not observed:
+
+| What | Test | Old behaviour |
+|---|---|---|
+| A target whose place enters a segment seeks once, to its end; a stale place after the seek does not seek again; a seek back in skips again; no segments, no polling; live, paused and loading left alone | `:cli` `TargetDeckSkipsTest` | the deck had no segments |
+| The categories and the segments cross the wire, and either side may lack them | `:core:data` `TargetStateWireTest`, `:app` `TargetsRepositoryTest`, `TargetPlaybackStateTest` | no such fields |
+| A 2160p Main10 film is judged by its own profile, and unknown is allowed | `:core:domain` `VideoProfileTest`, `:core:video` `WhatThisDeviceCannotShowTest`, instrumented `TheDecoderIsAskedAboutTheProfileTest` | asked by type and size only |
+| A failed picture never offers a speaker, and a TV that is on comes before Listen | `WayOutTest`, `PlaybackProblemTest` | the soundbar could be offered, Listen always first |
+| A film beyond the device warns before a download or a play, and both can go on | `DownloadChooserTest`, `AFilmBeyondThisDeviceIsWarnedAboutTest`, instrumented `ADownloadBeyondThisDeviceTest` | no warning |
+| No subtitles on the TV says which reason | `:cli` `DeckCaptionsTest`, `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`, instrumented `RemoteQueueTest` | the button vanished |
+| A backup on the phone's storage is not called Drive, and warns | `:app` `BackupPlaceTest`, `DriveBackupTest`, instrumented `ABackupOnlyOnThisPhoneSaysSoTest` | always "Drive folder" |
+| No credential store is in Android's own backup | `:app` `CredentialsStayOutOfAndroidsOwnBackupTest` | the rules file was the empty sample |

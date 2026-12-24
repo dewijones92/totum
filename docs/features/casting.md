@@ -494,3 +494,8 @@ segment <n>, <ms>ms into the track, after segment <m> [kept=â€¦ producingFrom=â€
 Not seen on the Pi or the LG after the change; before-numbers on the Pi are in the ADR. Tests: `ProcessedAudioKeepTest` (`:core:cast`),
 `SegmentCacheTest` and `CastSeekFromCacheTest` (`:cli`, a real ffmpeg on a generated tone).
 
+## SponsorBlock on the TV and the speakers (2026-12-24)
+
+The Pi skips SponsorBlock segments on every target, in the categories chosen on the phone, and the phone marks them on the seek bar
+as it does its own ([ADR 259](../adr/0259-one-decider-skips-sponsorblock-segments-with-two-callers-the-phones-player-and-the-pis-deck.md)). An older Pi does not skip. A changed category reaches the Pi with the next queue
+sent. Not skipped on a target: a show's own intro and outro, and anything live.
