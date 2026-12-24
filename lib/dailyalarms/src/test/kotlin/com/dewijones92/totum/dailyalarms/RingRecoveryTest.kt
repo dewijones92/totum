@@ -127,7 +127,7 @@ class RingRecoveryTest {
     @Test
     fun `a one-off cut off while ringing rings again, or is kept as missed`() {
         assertEquals(1, tick(Ringing(monday, halfFive), at(17, 40), deploy).rings)
-        assertEquals(Done(monday, Outcome.MISSED), tick(Ringing(monday, halfFive), at(9, 0, tuesday), deploy).state)
+        assertEquals(Done(tuesday, Outcome.MISSED), tick(Ringing(monday, halfFive), at(9, 0, tuesday), deploy).state)
     }
 
     @Test

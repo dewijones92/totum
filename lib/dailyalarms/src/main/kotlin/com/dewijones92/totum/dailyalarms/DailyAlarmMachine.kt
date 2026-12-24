@@ -256,7 +256,7 @@ public object DailyAlarmMachine {
 
         private fun missed(date: LocalDate, time: LocalTime, due: Instant): DayState {
             noteMissed(date, time, due)
-            return Done(date, Outcome.MISSED)
+            return Done(if (alarm.isOneOff) today else date, Outcome.MISSED)
         }
 
         private fun noteMissed(date: LocalDate, time: LocalTime, due: Instant) {

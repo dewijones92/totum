@@ -220,6 +220,33 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `a one-off cut off in the night is still shown as missed after every tick of the next morning's start`() {
+        val evening = LocalTime.of(23, 0)
+        val cutOff = listOf(
+            DayState.Set(monday, evening),
+            DayState.Ringing(monday, evening),
+            DayState.Snoozed(monday, evening, monday.atTime(23, 5).atZone(zone).toInstant()),
+        )
+        cutOff.forEach { state ->
+            val once = DailyAlarm.oneOff("once-1", "Deploy", monday, evening)
+            store.alarms = listOf(once)
+            store.states = mapOf(once.id to state)
+            now = monday.plusDays(1).atTime(9, 0).atZone(zone).toInstant()
+            val alarms = controller()
+
+            alarms.tickAll("startup")
+            alarms.tickAll("system:BOOT_COMPLETED")
+
+            val found = DayState.Done(monday.plusDays(1), Outcome.MISSED)
+            assertEquals("$state", found, alarms.view.value.state(once.id))
+            assertEquals("$state", listOf(once), alarms.view.value.oneOffs)
+            now = monday.plusDays(2).atTime(9, 0).atZone(zone).toInstant()
+            alarms.tickAll("the day after")
+            assertTrue("$state", alarms.view.value.oneOffs.isEmpty())
+        }
+    }
+
+    @Test
     fun `cancelling a one-off removes it and keeps the daily alarms`() {
         val alarms = controller()
         at(10)
