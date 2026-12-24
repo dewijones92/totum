@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.playlist.addAll
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.PlaylistId
@@ -95,7 +96,7 @@ fun LocalPlaylistDetailScreen(
             )
             if (!viewModel.isStarred) {
                 val landing = remember(id, name) {
-                    PlaylistLanding(name) { added -> added.forEach { container.localPlaylistStore.addItem(id, it) } }
+                    PlaylistLanding(name) { added -> container.localPlaylistStore.addAll(id, name, added) }
                 }
                 val addFiles = rememberAddFilesLauncher(container, landing)
                 TextButton(onClick = addFiles, modifier = Modifier.padding(horizontal = 8.dp)) {
