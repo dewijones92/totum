@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -40,6 +42,23 @@ class RoomUndoTest {
 
     @After
     fun closeDatabase() = database.close()
+
+    @Test
+    fun everyPlaylistsMembersAreReadInOrderAndAddingSaysWhatWasNew() = runTest {
+        val road = playlists.create("Road")
+        val sleep = playlists.create("Sleep")
+        assertTrue(playlists.addItem(road, video("b")))
+        assertTrue(playlists.addItem(road, video("a")))
+        assertFalse(playlists.addItem(road, video("b")))
+        val elsewhere = PlayHandle.External(HttpUrl.of("https://www.bbc.co.uk/iplayer/episode/x"))
+        playlists.addItem(sleep, video("tv").copy(handle = elsewhere))
+
+        val members = playlists.observeMembers().first()
+
+        assertEquals(listOf("b", "a"), members.getValue(road).map { it.id.value })
+        assertTrue(members.getValue(road).all { it.fetchable })
+        assertFalse(members.getValue(sleep).single().fetchable)
+    }
 
     @Test
     fun aDeletedPlaylistComesBackWithItsItemsAndItsPlaceInTheList() = runTest {

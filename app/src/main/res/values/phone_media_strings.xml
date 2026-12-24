@@ -30,10 +30,6 @@
         <item quantity="one">✅ Added 1 file</item>
         <item quantity="other">✅ Added %1$d files</item>
     </plurals>
-    <plurals name="phone_added_into_title">
-        <item quantity="one">✅ Added 1 file to %2$s</item>
-        <item quantity="other">✅ Added %1$d files to %2$s</item>
-    </plurals>
     <string name="phone_added_none_title">❌ Nothing was added</string>
     <string name="phone_added_partial">⚠️ Some files could not be added:</string>
     <string name="phone_added_item">✅ %1$s</string>

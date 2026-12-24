@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_on_phone">📱 %1$d of %2$d on this phone</string>
+    <string name="offline_on_phone_so_far">📱 %1$d of the first %2$d on this phone</string>
+    <plurals name="offline_all">
+        <item quantity="one">📱 On this phone</item>
+        <item quantity="other">📱 All %1$d on this phone</item>
+    </plurals>
+    <plurals name="offline_coming">
+        <item quantity="one">⬇️ 1 downloading</item>
+        <item quantity="other">⬇️ %1$d downloading</item>
+    </plurals>
+    <plurals name="offline_cannot">
+        <item quantity="one">🚫 1 can\'t be downloaded</item>
+        <item quantity="other">🚫 %1$d can\'t be downloaded</item>
+    </plurals>
+    <string name="offline_cut_short">⚠️ The rest of the list couldn\'t be read, so these are only the ones found.</string>
+
+    <string name="download_all">⬇️ Download all</string>
+    <string name="download_all_here">✅ All on this phone</string>
+    <string name="download_all_coming">⏳ Downloading…</string>
+    <string name="download_all_cannot">🚫 None can be downloaded</string>
+
+    <string name="collection_finding">Finding everything in “%1$s”</string>
+    <plurals name="collection_confirm">
+        <item quantity="one">Download 1 item of “%2$s” for offline?</item>
+        <item quantity="other">Download %1$d items of “%2$s” for offline?</item>
+    </plurals>
+    <string name="collection_confirm_home">🏠 Onto the Pi, as you chose before.</string>
+    <string name="collection_empty">📭 “%1$s” is empty.</string>
+    <string name="collection_all_here">✅ All of “%1$s” is already on this phone.</string>
+    <string name="collection_all_coming">⏳ The rest of “%1$s” is already downloading.</string>
+    <string name="collection_none_can">🚫 Nothing more in “%1$s” can be downloaded.</string>
+    <string name="collection_unread">❌ Couldn\'t read “%1$s”, so nothing was downloaded. Try again.</string>
+    <plurals name="collection_part_here">
+        <item quantity="one">⚠️ Couldn\'t read all of “%1$s”: only 1 found, and it is here or downloading. Try again.</item>
+        <item quantity="other">⚠️ Couldn\'t read all of “%1$s”: only %2$d found, all here or downloading. Try again.</item>
+    </plurals>
+    <plurals name="playlists_chosen">
+        <item quantity="one">1 playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+
+    <string name="playlist_added">✅ Added %1$d to “%2$s”</string>
+    <plurals name="playlist_added_none_new">
+        <item quantity="one">👌 Already in “%2$s”</item>
+        <item quantity="other">👌 All %1$d are already in “%2$s”</item>
+    </plurals>
+    <plurals name="playlist_added_already">
+        <item quantity="one">1 already there</item>
+        <item quantity="other">%1$d already there</item>
+    </plurals>
+    <plurals name="playlist_added_could_not">
+        <item quantity="one">🚫 1 could not be added</item>
+        <item quantity="other">🚫 %1$d could not be added</item>
+    </plurals>
+    <string name="playlist_added_nothing">❌ Nothing could be added to “%1$s”</string>
+    <string name="playlist_added_open">Open</string>
+
+    <string name="playlist_empty_hint">💡 To fill it: press and hold a song, video or episode in any list, tick the others you want, then tap “Add to playlist”.</string>
+    <string name="starred_empty_hint">💡 To fill it: open the ⋮ menu on anything and star it.</string>
+    <string name="playlist_empty_search">🔍 Search for something to add</string>
+</resources>

@@ -1819,3 +1819,16 @@ tests, and CI only ever saw them with the fix. What each would have failed on is
 | A cast's sound is probed before any request arrives, and not again after | `:core:cast` `ACastIsMadeReadyBeforeItIsAskedForTest` | probed on the TV's first request |
 | A slow player is killed soon and is gone before the next starts | `:cli` `MpvPlayerTest` | waited 2 s, and not for the kill |
 | The times of the last start are filled, sent and logged once | `:cli` `TargetDeckStartTimesTest`, `:core:data` `TargetStateWireTest`, `:app` `TargetAnswerLogTest` | only in the Pi's log |
+
+## Playlists made from picked songs, and downloaded whole (24 Dec 2026)
+
+Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md). Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| Missing only, phone files as present, items that cannot be fetched, repeats across playlists counted once | JVM unit | `:core:domain` `OfflineCountTest` |
+| A list read to its last page, a failing page, a repeating page, going on from pages already read | JVM unit | `:lib:common` `PageWalkTest` |
+| One question for a batch: songs and remembered choices by one hold, a mix by the episode sheet; nothing missing says why; a list cut short says so; a second tap ignored | JVM unit | `:app` `CollectionDownloadsTest`, `DownloadAllLabelTest` |
+| An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
+| What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
+| Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |

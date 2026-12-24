@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -126,7 +127,10 @@ private fun PickerBody(
     LazyColumn(Modifier.fillMaxWidth().testTag(EPISODE_LIST_TAG)) {
         item(key = "on-phone") {
             val onPhone = ask.items.count { known[it.item.id] is DownloadState.Downloaded }
-            Text(stringResource(R.string.episodes_on_phone, onPhone, ask.items.size))
+            Text(
+                ask.whole?.let { wholeListText(LocalResources.current, it) }
+                    ?: stringResource(R.string.episodes_on_phone, onPhone, ask.items.size),
+            )
         }
         if (place != null) item(key = "place") { PlaceChips(place, onPlace) }
         if (ask.offersAChoice) item(key = "choice") { ChoiceChips(choice, qualities, onChoice) }
