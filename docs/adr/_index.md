@@ -262,4 +262,5 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 250 | [The Pi updates itself to each Latest release when it is idle](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) | Accepted |
 | 251 | [A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) | Accepted |
 | 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |
+| 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |

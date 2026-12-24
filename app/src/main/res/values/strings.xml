@@ -1202,6 +1202,23 @@
     <string name="placement_now_spoken">Play now</string>
     <string name="placement_after_spoken">Play after the current item</string>
     <string name="placement_end_spoken">Add to the end of the queue</string>
+    <string name="radio_variety_title">📻 How varied should it be?</string>
+    <string name="radio_variety_familiar">🏠 Familiar</string>
+    <string name="radio_variety_familiar_spoken">Familiar</string>
+    <string name="radio_variety_familiar_explained">The closest matches, in YouTube\'s own order. Mostly the same songs each time.</string>
+    <string name="radio_variety_balanced">🎚️ Balanced</string>
+    <string name="radio_variety_balanced_spoken">Balanced</string>
+    <string name="radio_variety_balanced_explained">Close matches with some surprises mixed in. Songs you heard this week take a rest.</string>
+    <string name="radio_variety_adventurous">🎲 Adventurous</string>
+    <string name="radio_variety_adventurous_spoken">Adventurous</string>
+    <string name="radio_variety_adventurous_explained">Mostly new artists and lesser-known songs. Songs you heard this month take a rest.</string>
+    <string name="radio_tune">🎛️ Tune</string>
+    <string name="radio_tune_spoken">Tune %1$s</string>
+    <string name="radio_tune_title">🎛️ Tune %1$s</string>
+    <string name="radio_tune_explained">ℹ️ The song playing now carries on. The radio\'s songs after it are swapped for new ones.</string>
+    <string name="radio_tune_apply">🎛️ Re-tune</string>
+    <string name="radio_mood_title">🎭 Mood</string>
+    <string name="radio_mood_any">✨ Any</string>
     <string name="placement_last_chosen_state">Last chosen</string>
     <string name="placement_last_chosen_hint">✅ The filled button is what you chose last time</string>
     <string name="shuffle_all_of">Shuffle all of %1$s</string>
@@ -1359,6 +1376,13 @@
     <plurals name="ops_discover_done">
         <item quantity="one">🔭 %2$s: 1 song to start, more as you listen</item>
         <item quantity="other">🔭 %2$s: %1$d songs to start, more as you listen</item>
+    </plurals>
+    <string name="ops_tune_radio">🎛️ Re-tuning %1$s</string>
+    <string name="ops_tune_radio_nothing_because">📭 %1$s: nothing changed (%2$s)</string>
+    <string name="ops_tune_radio_stopped">⏹️ %1$s: stopped, so nothing changed</string>
+    <plurals name="ops_tune_radio_done">
+        <item quantity="one">✅ %2$s: 1 new song up next</item>
+        <item quantity="other">✅ %2$s: %1$d new songs up next</item>
     </plurals>
     <plurals name="ops_found">
         <item quantity="one">🔎 1 found so far</item>

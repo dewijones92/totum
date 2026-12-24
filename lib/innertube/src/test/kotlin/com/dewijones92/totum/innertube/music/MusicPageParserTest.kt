@@ -134,6 +134,28 @@ class MusicPageParserTest {
     }
 
     @Test
+    fun `a radio's chips are read as stations and moods, and Save, which is no station, is left out`() {
+        val chips = MusicPageParser.radio(fixture("radio.json")).chips
+
+        assertEquals(RadioSeed(null, "RDAMVMBNMKGYiJpvg", "ggUMRWdBWUFRJTNEJTNE"), chips.all)
+        assertEquals("RDATpYvBNMKGYiJpvg", chips.popular?.playlistId)
+        assertEquals("RDATiXvBNMKGYiJpvg", chips.discover?.playlistId)
+        assertEquals("RDATpXvBNMKGYiJpvg", chips.deepCuts?.playlistId)
+        assertEquals(
+            listOf("Romance", "Chill", "Upbeat", "R&B", "Jazz", "Focus", "1960s", "1950s", "Psychedelic soul"),
+            chips.moods.map { it.name },
+        )
+        assertEquals("RDATmXvBNMKGYiJpvg", chips.moods.first { it.name == "Chill" }.seed.playlistId)
+        assertTrue(chips.moods.all { it.seed.videoId == null && it.seed.params != null })
+    }
+
+    @Test
+    fun `a reply with no chips says so`() {
+        assertTrue(MusicPageParser.radio(fixture("radio-continuation.json")).chips.isEmpty)
+        assertTrue(MusicPageParser.radio("not json").chips.isEmpty)
+    }
+
+    @Test
     fun `a radio continuation reads the next batch and the next token`() {
         val batch = MusicPageParser.radio(fixture("radio-continuation.json"))
 
