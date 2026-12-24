@@ -172,7 +172,7 @@ fun AppContainer.discoverEngine(): Discover {
     val taste = DiscoverTasteSource(
         history = { playHistoryStore.observe().first() },
         starred = { stars.starred.first() },
-        listens = { statsLog.all() },
+        listens = { statsLog.all("music picks") },
         recentActions = { recentActions.recent.value },
         followed = follows,
     )

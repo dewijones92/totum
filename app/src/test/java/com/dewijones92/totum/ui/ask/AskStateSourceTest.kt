@@ -55,7 +55,7 @@ class AskStateSourceTest {
             downloaded = { emptyList() },
             records = { emptyList() },
             locked = { emptySet() },
-            stats = { stats },
+            stats = { take -> stats.forEach(take) },
             trail = trail,
             channels = { emptyList() },
             appVersion = "9.9",

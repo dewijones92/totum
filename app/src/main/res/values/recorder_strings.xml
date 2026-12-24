@@ -44,5 +44,9 @@
     <string name="recorder_share_title">📤 Share the recording</string>
     <string name="recorder_failed_title">❌ Recording failed</string>
     <string name="recorder_failed_text">❌ %1$s</string>
+    <string name="recorder_stopped_no_room">⚠️ It stopped by itself: the phone is almost full.</string>
+    <string name="recorder_stopped_could_not_go_on">⚠️ It stopped by itself: the phone could not go on recording.</string>
+    <string name="recorder_lost">Nothing could be kept of the %1$s that was recorded: %2$s</string>
+    <string name="recorder_not_in_gallery_yet">The recording is made, but it could not be put in the gallery. Totum tries again the next time it starts.</string>
     <string name="recorder_empty">📭 The recording was too short to keep.</string>
 </resources>

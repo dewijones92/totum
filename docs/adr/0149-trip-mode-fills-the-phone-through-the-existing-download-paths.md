@@ -2,7 +2,7 @@
 title: Trip mode fills the phone over Wi-Fi through the existing download paths
 kind: adr
 status: accepted
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 149. Trip mode fills the phone over Wi-Fi through the existing download paths
@@ -101,3 +101,9 @@ the trip and then announces the verdict through the same `announceDeparture` as 
 late verdict (`TripModeTest`: announced once, and nothing when nothing was wanted). And a verdict where everything wanted
 is on the phone but under 2 GB is free was titled "Not all ready: 12 of 12 are on the phone"; `TripVerdict.readiness` has
 its own case, `EVERYTHING_BUT_LOW_SPACE`, titled "All 12 items are on the phone, but under 2 GB is free" (`TripVerdictTest`).
+
+## Amendment, 24 December 2026: a change in the queue does not lose the notice
+
+Every change of the queue or the downloads restarts the pass (`collectLatest`). One that came while the departure verdict was being
+worked out cancelled it, `announceDeparture` took the cancellation for a failed verdict, and the trip was switched off with nothing
+said. The cancellation now goes on up, so the trip stays armed and the restarted pass gives the notice.
