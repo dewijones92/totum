@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 public data class Backup(
     val version: Int = CURRENT_VERSION,
-    /** When it was taken, for the user's benefit rather than ours. */
+    /** When it was taken: what the user picks by, and the age of any progress entry with no time of its own. */
     val createdAtEpochMs: Long = 0,
     val appVersion: String = "",
     val subscriptions: List<BackupSubscription> = emptyList(),
@@ -114,13 +114,18 @@ public data class BackupItem(
     val viewsText: String? = null,
 )
 
-/** How far through something you got, or that you finished it. */
+/**
+ * How far through something you got, or that you finished it. [updatedAtEpochMs] is when the
+ * device saved it, which decides whether a restore may replace what a phone holds; null in a file
+ * from before it was recorded.
+ */
 @Serializable
 public data class BackupProgress(
     val itemId: String,
     val positionMs: Long,
     val durationMs: Long? = null,
     val completedAtEpochMs: Long? = null,
+    val updatedAtEpochMs: Long? = null,
 )
 
 @Serializable

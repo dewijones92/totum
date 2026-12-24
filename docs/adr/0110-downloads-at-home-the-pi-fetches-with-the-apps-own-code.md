@@ -2,7 +2,7 @@
 title: Downloads at home — the Pi fetches with the app's own code
 kind: adr
 status: accepted
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # 110. Downloads at home: the Pi fetches with the app's own code
@@ -109,3 +109,6 @@ Amended 2026-11-13 ([ADR 168](0168-home-torrents-hold-together-retries-shown-mai
 Amended 2026-12-04 ([ADR 209](0209-every-row-and-the-item-page-say-where-copies-are-and-what-they-are.md)): `HomeJob`
 carries an optional `height`, the height of the finished video copy measured by ffprobe, and the phone no longer hides a
 running or failed Pi job just because it holds its own copy. Both sides tolerate the field's absence, so deploy order is any.
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the phone asks slowly after three failed reads of the job list, whatever the
+failure, and hardly at all while it is offline.

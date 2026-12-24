@@ -10,8 +10,9 @@ public data class StrandedDownloads(
     val restarted: List<MediaItemId> = emptyList(),
     val failed: List<MediaItemId> = emptyList(),
     val dropped: List<MediaItemId> = emptyList(),
+    val withdrawn: List<MediaItemId> = emptyList(),
 ) {
-    val count: Int get() = restarted.size + failed.size + dropped.size
+    val count: Int get() = restarted.size + failed.size + dropped.size + withdrawn.size
 
     public companion object {
         public val NONE: StrandedDownloads = StrandedDownloads()
