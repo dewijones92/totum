@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -67,6 +68,7 @@ class TuneTheRadioTest {
     @Test
     fun theTuneButtonOpensTheSheetAndRetuningPassesOnBothAnswers() {
         show(RadioTuning("radio:RDAMVMlive", "Radio · Feeling Good", moods, mood = null))
+        composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).assertIsDisplayed()
         TestShots.take("radio-tune-header")
 
         composeTestRule.onNodeWithTag(QUEUE_GROUP_TUNE_TAG).performClick()
@@ -79,7 +81,7 @@ class TuneTheRadioTest {
         composeTestRule.onNodeWithTag(radioVarietyTag(RadioVariety.ADVENTUROUS)).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(tuneMoodTag("Sleep")).performScrollTo().performClick()
         composeTestRule.onNodeWithTag(tuneMoodTag("Sleep")).assertIsSelected()
-        composeTestRule.onNodeWithTag(TUNE_APPLY_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag(TUNE_APPLY_TAG).assertIsDisplayed().performClick()
 
         composeTestRule.waitForIdle()
         assertEquals(RadioVariety.ADVENTUROUS to "Sleep", applied)

@@ -96,21 +96,25 @@ internal fun TuneSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp)
-                .testTag(TUNE_SHEET_TAG),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).testTag(TUNE_SHEET_TAG),
         ) {
-            Text(stringResource(R.string.radio_tune_title, tuning.title), style = MaterialTheme.typography.titleMedium)
-            RadioVarietyDial(chosen, onChoose = { chosen = it })
-            if (tuning.moods.isNotEmpty()) MoodChips(tuning.moods, mood) { mood = it }
-            Text(
-                stringResource(R.string.radio_tune_explained),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    stringResource(R.string.radio_tune_title, tuning.title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                RadioVarietyDial(chosen, onChoose = { chosen = it })
+                if (tuning.moods.isNotEmpty()) MoodChips(tuning.moods, mood) { mood = it }
+                Text(
+                    stringResource(R.string.radio_tune_explained),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Button(
                 onClick = { onApply(chosen, mood) },
                 modifier = Modifier.fillMaxWidth().testTag(TUNE_APPLY_TAG),
