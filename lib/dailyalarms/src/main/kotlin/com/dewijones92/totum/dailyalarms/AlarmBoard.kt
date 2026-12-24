@@ -118,11 +118,13 @@ private class BoardRows(
     private val today: LocalDate,
     private val zone: ZoneId,
 ) {
-    fun rowFor(state: DayState): BoardRow? =
-        if (state is DayState.Reminding) row(state.date, state.time, RowStatus.Reminding, now) else settledRow(state)
+    fun rowFor(state: DayState): BoardRow? = when (state) {
+        is DayState.Reminding -> row(state.date, state.time, RowStatus.Reminding, now)
+        is DayState.Ringing -> row(state.date, state.time, RowStatus.Ringing, now)
+        else -> settledRow(state)
+    }
 
     private fun settledRow(state: DayState): BoardRow? = when {
-        state is DayState.Ringing -> row(state.date, state.time, RowStatus.Ringing, now)
         state is DayState.Set && state.date >= today -> row(state.date, state.time, RowStatus.Set)
         state is DayState.Asking && state.date == today -> row(today, timeOn(today), RowStatus.Asking)
         state is DayState.Snoozed && (state.date == today || now.isBefore(state.until)) ->
