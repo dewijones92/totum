@@ -1983,7 +1983,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             client = transferClient,
             scope = applicationScope,
             sendToHome = { appPreferences.settings.value.sendReportsToHome },
-            dump = { stateDumps.gzipped() },
+            dump = { who -> stateDumps.gzipped(who) },
             unfinishedBuildFor = { stateBuilds.takeUnfinished() },
             wentWithoutState = { report -> stateBuilds.wentWithout(report) },
             hasNetwork = networkStatus::isOnline,

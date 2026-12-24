@@ -120,7 +120,7 @@ class DiagnosticsUploaderTest {
         passBudgetMs: Long = 60_000,
         sendBudget: SendBudget = SendBudget.DEFAULT,
         unfinishedBuildFor: () -> List<String> = { emptyList() },
-        dump: suspend () -> ByteArray? = {
+        dump: suspend (BuildFor) -> ByteArray? = {
             dumpAsked++
             dumpBytes
         },
@@ -340,7 +340,7 @@ class DiagnosticsUploaderTest {
         val files = listOf(report("diagnostics"), report("crash"))
         files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
         var asked = 0
-        val low: suspend () -> ByteArray? = {
+        val low: suspend (BuildFor) -> ByteArray? = {
             asked++
             throw MemoryIsLow("Android says so")
         }
@@ -354,6 +354,46 @@ class DiagnosticsUploaderTest {
         assertEquals(List(2) { Receipt(REPORT_ID, stateAttempts = 0) }, files.map(::receipt))
         repeat(2) { answer(202) }
         assertEquals(2, uploader(files).upload(becauseSomeoneAsked = false).sent)
+    }
+
+    @Test
+    fun `details that wait for memory are never given as a reason that a report waits`() = runBlocking {
+        acceptReport()
+        val phone = uploader(listOf(report("diagnostics")), dump = { throw MemoryIsLow("a full phone") })
+
+        phone.upload(becauseSomeoneAsked = true)
+
+        val waiting = phone.waiting.value
+        assertEquals(0 to 1, waiting.reports to waiting.statesOnly)
+        assertNull(waiting.why)
+        assertEquals(WaitReason.LOW_MEMORY, waiting.detailsWhy)
+        assertFalse(waiting.sendingNow)
+    }
+
+    @Test
+    fun `a person's own report gets its state before a newer crash, and is asked for as a person's`() = runBlocking {
+        val files = listOf(report("diagnostics"), report("crash"))
+        files.forEach { ReportReceipt(it).write(Receipt(REPORT_ID, stateAttempts = 0)) }
+        val askedFor = mutableListOf<BuildFor>()
+
+        uploader(files, dump = {
+            askedFor += it
+            error("not now")
+        }).upload(becauseSomeoneAsked = false)
+
+        assertEquals(listOf(BuildFor.A_PERSONS_REPORT, BuildFor.THE_BACKGROUND), askedFor)
+    }
+
+    @Test
+    fun `a build that grew too big uses up an attempt, a phone with no room does not`() = runBlocking {
+        val file = report("diagnostics")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+
+        uploader(listOf(file), dump = { throw MemoryIsLow("") }).upload(becauseSomeoneAsked = false)
+        assertEquals(0, receipt(file)?.stateAttempts)
+
+        uploader(listOf(file), dump = { throw BuildGrewTooBig("756 MB") }).upload(becauseSomeoneAsked = false)
+        assertEquals(1, receipt(file)?.stateAttempts)
     }
 
     private fun appStarts(notes: File, failing: Boolean = false): Pair<StateBuildJournal, DiagnosticsUploader> {
@@ -913,7 +953,8 @@ class DiagnosticsUploaderTest {
             repeat(2) { answer(202) }
             phone.drain(DrainTrigger.TAP)
 
-            assertEquals(WaitingReports.NONE, phone.waiting.value)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(DetailsEnd.SENT, phone.waiting.value.detailsEnd)
         }
 
     @Test

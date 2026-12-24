@@ -35,7 +35,6 @@
     <string name="crash_copy_what">crash details</string>
     <string name="crash_send_pi">🏠 Send to my Pi</string>
     <string name="crash_sending">⏳ Sending to your Pi…</string>
-    <string name="crash_sent">✅ Sent to your Pi</string>
     <string name="crash_continue">Continue to Totum</string>
     <string name="settings_send_reports_home">🏠 Send diagnostics and crash reports to my home server</string>
     <string name="settings_send_reports_home_summary">On: reports reach your Pi by themselves. Off: nothing goes to it unless you tap send, and Report on GitHub is offered instead.</string>
@@ -48,13 +47,69 @@
     <string name="settings_send_state_low_memory">⚠️ The phone is low on memory, so nothing was sent. Try again in a while.</string>
     <string name="settings_send_state_refused">❌ Your Pi did not take the state. Try again.</string>
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
-    <string name="report_toast_sent">📨 Report sent</string>
+    <string name="report_toast_sent">✅ Report sent. 📤 Extra details are on their way</string>
+    <string name="report_status_sent">✅ Report sent</string>
+    <string name="report_status_all_sent">✅ Report and details sent</string>
+    <string name="report_status_details_left_out">✅ Report sent. ⚠️ The extra details could not be added</string>
+    <plurals name="report_status_details_on_their_way">
+        <item quantity="one">✅ Report sent. 📤 Extra details are on their way</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details are on their way</item>
+    </plurals>
+    <plurals name="report_status_details_by_itself">
+        <item quantity="one">✅ Report sent. 📤 Extra details follow by themselves</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details follow by themselves</item>
+    </plurals>
+    <plurals name="report_status_details_part_sent">
+        <item quantity="one">✅ Report sent. 📤 Extra details are %2$d%% sent and go on from there</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details are %2$d%% sent and go on from there</item>
+    </plurals>
+    <plurals name="report_status_details_low_memory">
+        <item quantity="one">✅ Report sent. 📤 Extra details follow by themselves when the phone has memory to spare</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details follow by themselves when the phone has memory to spare</item>
+    </plurals>
+    <plurals name="report_status_details_no_network">
+        <item quantity="one">✅ Report sent. 📤 Extra details follow by themselves when there\'s signal</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details follow by themselves when there\'s signal</item>
+    </plurals>
+    <plurals name="report_status_details_pi_no_reply">
+        <item quantity="one">✅ Report sent. 📤 Your Pi did not answer, so extra details follow by themselves later</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Your Pi did not answer, so extra details follow by themselves later</item>
+    </plurals>
+    <plurals name="report_status_details_pi_error">
+        <item quantity="one">✅ Report sent. 📤 Your Pi answered with an error, so extra details follow by themselves later</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Your Pi answered with an error, so extra details follow by themselves later</item>
+    </plurals>
+    <plurals name="report_status_details_not_gathered">
+        <item quantity="one">✅ Report sent. 📤 Extra details could not be gathered yet. The phone tries again by itself</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details could not be gathered yet. The phone tries again by itself</item>
+    </plurals>
+    <plurals name="report_status_details_by_hand">
+        <item quantity="one">✅ Report sent. 📤 Extra details did not go. Sending by itself is off, so tap send to send them</item>
+        <item quantity="other">✅ %1$d reports sent. 📤 Extra details did not go. Sending by itself is off, so tap send to send them</item>
+    </plurals>
+    <plurals name="settings_waiting_reports_no_network">
+        <item quantity="one">📤 %1$d report waiting (%2$d KB), it will send when there\'s signal</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d KB), they will send when there\'s signal</item>
+    </plurals>
+    <plurals name="settings_waiting_reports_pi_no_reply">
+        <item quantity="one">⚠️ %1$d report waiting (%2$d KB), your Pi did not answer. It will try again by itself</item>
+        <item quantity="other">⚠️ %1$d reports waiting (%2$d KB), your Pi did not answer. They will try again by themselves</item>
+    </plurals>
+    <plurals name="settings_waiting_reports_pi_error">
+        <item quantity="one">⚠️ %1$d report waiting (%2$d KB), your Pi answered with an error. It will try again by itself</item>
+        <item quantity="other">⚠️ %1$d reports waiting (%2$d KB), your Pi answered with an error. They will try again by themselves</item>
+    </plurals>
+    <plurals name="report_delivered_title">
+        <item quantity="one">✅ %1$d report reached your Pi</item>
+        <item quantity="other">✅ %1$d reports reached your Pi</item>
+    </plurals>
+    <plurals name="report_delivered_text">
+        <item quantity="one">📨 It had been waiting on this phone</item>
+        <item quantity="other">📨 They had been waiting on this phone</item>
+    </plurals>
     <string name="report_refused">❌ Your Pi refused the report, so it is set aside on the phone and will not be sent again</string>
     <string name="report_waiting_by_itself">📤 Report waiting, it will try again by itself</string>
     <string name="report_waiting_no_network">📤 Report waiting, will send when there\'s signal</string>
-    <string name="report_waiting_out_of_memory">⚠️ Report saved, but the phone ran out of memory gathering its state. It will try again by itself</string>
-    <string name="report_waiting_low_memory">📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself</string>
-    <string name="report_waiting_state_not_gathered">⚠️ Report saved, but its state could not be gathered on the phone. It will try again by itself</string>
     <string name="report_waiting_part_sent">📤 Report waiting, part of it is sent. The rest goes on from there by itself</string>
     <string name="report_sending_percent">📤 %1$d%% sent</string>
     <string name="report_waiting_pi_no_reply">⚠️ Report waiting, your Pi did not answer. It will try again by itself</string>
@@ -62,7 +117,7 @@
     <string name="report_waiting_by_hand">📤 Report waiting. Sending by itself is off, so tap send when you have signal</string>
     <plurals name="settings_waiting_reports_by_itself">
         <item quantity="one">📤 %1$d report waiting (%2$d KB), it will try again by itself</item>
-        <item quantity="other">📤 %1$d reports waiting (%2$d KB), it will try again by itself</item>
+        <item quantity="other">📤 %1$d reports waiting (%2$d KB), they will try again by themselves</item>
     </plurals>
     <plurals name="settings_waiting_reports_by_hand">
         <item quantity="one">📤 %1$d report waiting (%2$d KB). Sending by itself is off, so tap send when you have signal</item>
@@ -72,26 +127,7 @@
         <item quantity="one">📤 %1$d report waiting, %2$d%% sent. It goes on from there by itself</item>
         <item quantity="other">📤 %1$d reports waiting, one of them %2$d%% sent. It goes on from there by itself</item>
     </plurals>
-    <plurals name="settings_waiting_states_part_sent">
-        <item quantity="one">📤 %1$d report is still sending its state, %2$d%% sent. It goes on from there by itself</item>
-        <item quantity="other">📤 %1$d reports are still sending their state, %2$d%% sent. It goes on from there by itself</item>
-    </plurals>
-    <plurals name="settings_waiting_states_by_itself">
-        <item quantity="one">📤 %1$d report is still waiting to send its state, it will try again by itself</item>
-        <item quantity="other">📤 %1$d reports are still waiting to send their state, it will try again by itself</item>
-    </plurals>
-    <plurals name="settings_waiting_states_by_hand">
-        <item quantity="one">📤 %1$d report is still waiting to send its state. Sending by itself is off, so tap send when you have signal</item>
-        <item quantity="other">📤 %1$d reports are still waiting to send their state. Sending by itself is off, so tap send when you have signal</item>
-    </plurals>
-    <string name="report_delivered_title">✅ Diagnostics reached your Pi</string>
-    <plurals name="report_delivered_text">
-        <item quantity="one">✅ %1$d report reached your Pi</item>
-        <item quantity="other">✅ %1$d reports reached your Pi</item>
-    </plurals>
     <string name="report_toast_not_saved">❌ Couldn\'t save the report</string>
-    <string name="settings_diagnostics_sent_ok">📨 Report sent</string>
-    <string name="settings_diagnostics_not_saved">❌ Couldn\'t save the report</string>
     <string name="settings_report_gesture">🐞 Hold the top-right corner to send a report</string>
     <string name="settings_report_gesture_summary">Holding the top-right corner of any screen for about a second and a half takes a screenshot, then asks what went wrong. Off in the kid lock.</string>
     <string name="send_report_note_gesture">Sent from the top-right corner hold</string>
