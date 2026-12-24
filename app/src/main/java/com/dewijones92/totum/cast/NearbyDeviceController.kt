@@ -126,6 +126,7 @@ class NearbyDeviceController(
                 "dewidebug nearby opening protocol chooser for \"${device.name}\": " +
                     options.joinToString { it.protocol.name },
             )
+            playbackController.abandonNearbyConnect("\"${device.name}\" was tapped, which asks how to connect")
             _protocolChoiceState.value = NearbyProtocolChoice(
                 device = device,
                 options = options,

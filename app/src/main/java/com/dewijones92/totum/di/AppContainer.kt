@@ -61,11 +61,10 @@ import com.dewijones92.totum.data.diagnostics.ProcessExits
 import com.dewijones92.totum.data.download.DefaultDownloadManager
 import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.download.DownloadedCaptions
-import com.dewijones92.totum.data.download.HomeCopyFirst
 import com.dewijones92.totum.data.download.HttpDownloadStrategy
 import com.dewijones92.totum.data.download.LockingDownloadManager
 import com.dewijones92.totum.data.download.SkipSegmentsOnDisk
-import com.dewijones92.totum.data.download.TeeDownloadStrategy
+import com.dewijones92.totum.data.download.phoneDownloadRoutes
 import com.dewijones92.totum.data.feed.FeedCache
 import com.dewijones92.totum.data.group.ChannelSourceItems
 import com.dewijones92.totum.data.group.GroupFeed
@@ -1520,20 +1519,18 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             downloadDir = downloadDir,
             store = downloadStore,
             // Videos resolve+merge through the engine (bundled ffmpeg); podcast enclosures are a plain HTTP fetch.
-            strategy = TeeDownloadStrategy(
-                fallback = HomeCopyFirst(
-                    atHome = { item -> homeDownloads.atHome(item) },
-                    http = HttpDownloadStrategy(transferClient),
-                    next = videoAndPodcastDownloads(
-                        engine = ytDlpEngine,
-                        preferredAudioLanguages = streamChoices::preferredAudioLanguages,
-                        resolver = videoResolver,
-                        transferClient = transferClient,
-                        sabr = AndroidSabrRoute,
-                        codecs = phoneCodecs,
-                    ),
-                ),
+            strategy = phoneDownloadRoutes(
+                atHome = { item -> homeDownloads.atHome(item) },
+                http = HttpDownloadStrategy(transferClient),
                 tee = PlaybackTee,
+                onItsOwn = videoAndPodcastDownloads(
+                    engine = ytDlpEngine,
+                    preferredAudioLanguages = streamChoices::preferredAudioLanguages,
+                    resolver = videoResolver,
+                    transferClient = transferClient,
+                    sabr = AndroidSabrRoute,
+                    codecs = phoneCodecs,
+                ),
             ),
             scope = applicationScope,
             onDownloaded = { item -> skipSegmentsOnDisk.refresh(item.item.id) },
@@ -1617,7 +1614,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * fix: the audio half is applied while resolving and the quality half after, and they have to
      * be talking about the same choice.
      */
-    private val streamChoices by lazy { StreamChoices(::deviceLanguages) }
+    val streamChoices by lazy { StreamChoices(::deviceLanguages) }
 
     override val sleepTimer: SleepTimer by lazy {
         SleepTimer(playbackController, applicationScope, fade = { bedtime.fade })
@@ -2987,7 +2984,7 @@ private fun startHomeAhead(c: DefaultAppContainer) {
 }
 
 private fun startQueueAutoDownloader(c: DefaultAppContainer) {
-    PlaybackTee.attach { id ->
+    PlaybackTee.attach(languages = c.streamChoices::preferredAudioLanguages) { id ->
         c.playbackController.state.value?.takeIf { it.itemId.value == id }?.let {
             PlayerSpot(it.positionMs, it.durationMs, playing = it.wantsToPlay && !it.hasEnded)
         }

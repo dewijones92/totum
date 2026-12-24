@@ -340,6 +340,34 @@ class ABadConnectionPausesADownloadTest {
     }
 
     @Test
+    fun `a Wi-Fi only download that can never land gives up at once on mobile data, it does not pause`() = runTest {
+        listOf("ERROR: Video unavailable", "[Errno 28] No space left on device").forEach { why ->
+            val local = InMemoryDownloadStore()
+            val connectivity = ControllableConnectivity(Signal(online = true, metered = false))
+            var calls = 0
+            val strategy = DownloadStrategy { _, _, _ ->
+                calls++
+                connectivity.comeBack(metered = true)
+                flowOf(DownloadState.Failed(why))
+            }
+            val manager = DefaultDownloadManager(
+                tempFolder.newFolder(),
+                local,
+                strategy,
+                backgroundScope,
+                connectivity = connectivity,
+                clockMs = { testScheduler.currentTime },
+            )
+
+            withDownloadOrigin(DownloadOrigin.WIFI_ONLY) { manager.download(item) }
+            runCurrent()
+
+            assertEquals(why, DownloadState.Failed(why), local.get(item.id))
+            assertEquals(why, 1, calls)
+        }
+    }
+
+    @Test
     fun `a hand-started download still retries over mobile data`() = runTest {
         val connectivity = ControllableConnectivity(Signal(online = true, metered = false))
         var calls = 0

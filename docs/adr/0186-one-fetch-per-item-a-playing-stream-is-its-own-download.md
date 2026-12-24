@@ -2,13 +2,13 @@
 title: One fetch per item, a playing stream is its own download, and nothing swaps a healthy stream for a file
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # 186. One fetch per item: a playing stream is its own download, and nothing swaps a healthy stream for a file
 
 - Status: Accepted
-- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided)
+- Date: 2026-11-20 (amended 2026-11-27: the cast relay does not block on the cache; a video played as an HLS playlist cannot be teed, and the hold says why; amended 2026-11-28: that video is fetched beside its stream, and the hold starts when the play is decided; amended 2026-12-24: a stream belongs to the item it was handed to the player for)
 
 ## Context
 
@@ -205,3 +205,59 @@ after. It is the one exception to "one fetch" and it is deliberate.
 - **Not proven on a device.** The decision, the intent window and the downloader's behaviour are unit-tested with fakes; no phone or emulator run has
   shown `route=hls`, the beside line and the download completing while the video plays. The next report says it: the `fetching … beside its stream` line,
   then `[download] start`, then `Downloaded`, with `[tee] … downloading it on its own: no audio stream of it is playing through the cache` between.
+
+
+## Amended 2026-12-24: a stream belongs to the item it was handed to the player for
+
+Point 3 filed a stream under the `id=` of its address, taking it for the video id. In YouTube's real stream addresses that is an opaque
+`o-…` id. So the download, which asks by video id, never found the stream: `no audio stream of it is playing through the cache`, the item was
+held while it played and its sound was fetched a second time afterwards. The tests missed it because their addresses carried the item's own
+id. A phone report of 24 December shows it happening.
+
+- **Matched by what the player was given.** `MergingAudioVideoFactory` builds every source the phone's player reads (a play, the armed next
+  item, a preload) and has both the item's id and its addresses. It tells `PlaybackTee.handed`, and `StreamOwners` keeps the cache key of each
+  YouTube stream (its id, itag, length and `xtags`) with the item, for the last 128 streams. When a sound opens through the cache it is
+  offered to the item its key was handed over for.
+- **Exact or nothing.** Another format, length, dubbed track or stream id does not match. A stream the player was not handed is offered to no
+  item, whatever its address says, and the item is held and fetched as before.
+- **The cache keys do not change**, so what is already cached stays usable. Nothing on the phone was ever filed under an `o-…` id except
+  the playback cache's own entries, which are evicted as always. No download, record or file name is touched.
+- **Half a copy never stays.** The copy goes to a `.tee` file beside the download first. It is now deleted when the copy fails, and at
+  start-up when the app stopped during it. The old file is replaced only by a whole one, as before.
+- **A paused player cannot hold the download up.** A paused player with a full buffer keeps its read of the rest of the stream open, and the
+  filler waits behind that. If nothing moves for 15 s while the item is not playing, the filler gives up (`nothing moved for 15000ms`) and
+  the item is downloaded on its own, as it was at a pause before (`StandstillWatch`). That is a second fetch, on purpose: a phone about to
+  lose its signal needs the copy more. While the item plays, the filler goes on waiting for the player.
+- **Logged under `tee`:** `… streams through the playback cache … [matched because the player was handed this exact stream, o-…, for it]`;
+  `an audio stream opened that the player was not handed for any item it remembers`; and an item that plays the same stream as another.
+
+**What this switches on.** As far as the reports show, point 3 has not worked on a phone until now. An item playing YouTube's sound is no longer held: its
+download is made while it plays, and is whole once the player has read far enough, or 15 s into a pause. The next item can be
+offered once its sound starts to load ahead; if that early load keeps the stream open, it too is downloaded on its own after 15 s.
+
+**Not proven.** No phone has made a download this way. If YouTube gives a video a new `o-…` id at the next lookup, the bytes held under the
+old one are not reused, so an item looked up again part-way is fetched again from there; `x the file` in the completion line shows it.
+
+### What the copy may be made from, and where it stops (same day)
+
+Matching made point 3 work for the first time, so its limits were read through in the code before it ships.
+
+- **Only a sound a download would choose** (`DownloadWorth`). The copy is refused for a format that is not one of YouTube's full-quality
+  sounds (itags 140, 141, 171, 172, 251, 774; not 139, 249, 250, 599 or 600, nor one not listed), for an altered version (any `xtags` beyond
+  the track's language and kind, such as `drc=1`), and for a track in a language other than the first one a download looks for. Between 140
+  and 251, which YouTube gives the same quality level, the copy keeps the one that played; yt-dlp alone would prefer 251. A track that names
+  a language the video has no dub for is refused too: it is fetched again, as before. A refused item is held and downloaded on its own.
+- **It ends.** A sound over 512 MB, half the playback cache, is not copied. Should the cache drop parts while the copy is filled, the filler
+  stops before more than a tenth of the file is fetched twice. Before, it fetched them again with no end.
+- **It keeps to its download's network.** An automatic or Wi-Fi-only download was checked before it started, never during. The copy now asks before
+  every 256 KB, and again before it falls back to its own download (`FetchPermit`, from the same rule the retry loop uses). Without an
+  allowed connection it frees its slot and waits for Wi-Fi like any download, and goes on from what the cache holds. A download the
+  person asked for uses mobile data as before. The retry loop now counts any failure on a network that download may not use as a pause, not a try.
+- **A finished copy at home comes first** (`phoneDownloadRoutes`). The stream was asked before the Pi. A sound that had streamed here was then made
+  from YouTube's bytes even when it was being copied or moved from the Pi; and a move deletes the Pi's file only when the phone's has the same size,
+  so it never finished. The order is now the Pi, the stream, the item's own download.
+- **It needs room twice**: what the cache still lacks, and the file. Without both, the ordinary download runs, which needs it once.
+- **Unchanged after checking.** A video download never comes from the sound. Neither kind of download cuts sponsor segments today, and both are
+  recorded as not cut, so the player skips them. The file is the stream byte for byte and as long as YouTube says. An ordinary itag 140
+  file has its container tidied by yt-dlp and this one does not; the signed-in route has always stored such files as they come. No
+  codec, size or duration is stored for a download: they are read from the file. The daily mobile-data limit governs what streams, not downloads.

@@ -42,6 +42,7 @@ internal object PlaybackCache {
     private const val MB_SHIFT = PlaybackCacheReport.MB_SHIFT
     private const val KB_SHIFT = 10
     private const val MAX_BYTES = 1L shl 30
+    const val LONGEST_COPIED_BYTES = MAX_BYTES / 2
     private const val LOG_EVERY_BYTES = 4L shl 20
     private const val LOG_KEY_EVERY_MS = 5_000L
     private const val KEYS_REMEMBERED = 256
@@ -174,7 +175,7 @@ internal object PlaybackCache {
             val cacheable = PlaybackCacheKeys.cacheable(dataSpec.uri.toString())
             (if (cacheable) PlaybackCacheReport.opensCached else PlaybackCacheReport.opensDirect).incrementAndGet()
             runCatching { logOpen(store, dataSpec, cacheable) }
-            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri)
+            if (cacheable) PlaybackTee.noteOpen(dataSpec.uri.toString())
             val chosen = if (cacheable) cached else direct
             current = chosen
             return chosen.open(dataSpec)
