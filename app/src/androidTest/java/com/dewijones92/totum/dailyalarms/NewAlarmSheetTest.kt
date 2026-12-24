@@ -4,6 +4,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -15,7 +16,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.dewijones92.totum.R
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +99,38 @@ class NewAlarmSheetTest {
 
     private fun awaitOneOff(alarms: DailyAlarmController) =
         composeTestRule.waitUntil(SAVE_WAIT_MS) { alarms.view.value.oneOffs.isNotEmpty() }
+
+    @Test
+    fun aTimeTodayThatHasGoneSaysSoBeforeSetIsTapped() {
+        pageAt(hour = 18, minute = 47)
+        composeTestRule.onNodeWithTag(NEW_ALARM_TAG).performClick()
+        composeTestRule.onNodeWithText(words(R.string.oneoff_pick_time)).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("time-picker-ok").performClick()
+
+        composeTestRule.onNodeWithTag(NEW_ALARM_TODAY_TAG).performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag(NEW_ALARM_SET_TAG).performScrollTo()
+        composeTestRule.onNodeWithText(words(R.string.oneoff_gone)).assertIsDisplayed()
+        TestShots.take("alarm-time-has-gone")
+    }
+
+    @Test
+    fun theCalendarCanBeLeftWithoutPickingADay() {
+        pageAt(hour = 7)
+        composeTestRule.onNodeWithTag(NEW_ALARM_TAG).performClick()
+        composeTestRule.onNodeWithText("+15 min").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("07:15", substring = true).assertExists()
+
+        composeTestRule.onNodeWithTag(NEW_ALARM_PICK_DATE_TAG).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("day-picker-ok").assertIsEnabled()
+        TestShots.take("alarm-calendar")
+        composeTestRule.onNodeWithTag("day-picker-cancel").performClick()
+
+        composeTestRule.onNodeWithTag("day-picker-cancel").assertDoesNotExist()
+        composeTestRule.onNodeWithText("07:15", substring = true).assertExists()
+    }
+
+    private fun words(id: Int) = composeTestRule.activity.getString(id)
 
     @Test
     fun setStaysOffUntilATimeIsChosen() {

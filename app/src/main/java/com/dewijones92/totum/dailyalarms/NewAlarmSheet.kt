@@ -14,8 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -25,8 +23,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,11 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.reminders.kit.DayPickDialog
 import com.dewijones92.totum.reminders.kit.TimePickDialog
-import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -53,6 +49,8 @@ const val NEW_ALARM_TAG = "oneoff-new"
 const val NEW_ALARM_TITLE_TAG = "oneoff-title"
 const val NEW_ALARM_SET_TAG = "oneoff-set"
 const val NEW_ALARM_PICK_TIME_TAG = "new-pick-time"
+const val NEW_ALARM_TODAY_TAG = "oneoff-today"
+const val NEW_ALARM_PICK_DATE_TAG = "oneoff-pick-date"
 private const val MINUTES_AN_HOUR = 60L
 
 fun Resources.dayPhrase(date: LocalDate, today: LocalDate): String = when (date) {
@@ -127,7 +125,7 @@ internal fun NewAlarmSheet(
                 onDay = { day = it.toString() },
                 onPickDate = { pickingDate = true },
             )
-            WhenItRings(choice, now.toLocalDate())
+            WhenItRings(choice, now)
             SetOrCancel(alarms, choice, onDone)
         }
     }
@@ -139,7 +137,11 @@ internal fun NewAlarmSheet(
         }) { picking = false }
     }
     if (pickingDate) {
-        DayPicker(chosenDay ?: now.toLocalDate(), onPick = { day = it.toString() }) { pickingDate = false }
+        DayPickDialog(chosenDay ?: now.toLocalDate(), first = now.toLocalDate(), onPick = {
+            day = it.toString()
+            pickingDate = false
+            Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm new sheet picked the day $it (time=$time)")
+        }) { pickingDate = false }
     }
 }
 
@@ -205,6 +207,7 @@ private fun DayChips(chosen: LocalDate?, today: LocalDate, onDay: (LocalDate) ->
             selected = chosen == today,
             onClick = { onDay(today) },
             label = { Text(stringResource(R.string.oneoff_today)) },
+            modifier = Modifier.testTag(NEW_ALARM_TODAY_TAG),
         )
         FilterChip(
             selected = chosen == today.plusDays(1),
@@ -215,21 +218,23 @@ private fun DayChips(chosen: LocalDate?, today: LocalDate, onDay: (LocalDate) ->
             selected = chosen != null && chosen > today.plusDays(1),
             onClick = onPickDate,
             label = { Text(stringResource(R.string.oneoff_pick_date)) },
+            modifier = Modifier.testTag(NEW_ALARM_PICK_DATE_TAG),
         )
     }
 }
 
 @Composable
-private fun WhenItRings(choice: NewAlarmChoice, today: LocalDate) {
+private fun WhenItRings(choice: NewAlarmChoice, now: LocalDateTime) {
     val resources = LocalResources.current
     val target = choice.target
     val time = choice.time
     Text(
         when {
+            choice.hasGone(now) -> stringResource(R.string.oneoff_gone)
             choice.repeat == Repeat.ONCE && target != null -> stringResource(
                 R.string.oneoff_when,
                 DailyAlarmNotifications.hhmm(target.toLocalTime()),
-                resources.dayPhrase(target.toLocalDate(), today),
+                resources.dayPhrase(target.toLocalDate(), now.toLocalDate()),
             )
             choice.repeat != Repeat.ONCE && time != null && choice.days.isNotEmpty() -> stringResource(
                 R.string.new_alarm_repeats,
@@ -268,21 +273,4 @@ private fun SetOrCancel(alarms: DailyAlarmController, choice: NewAlarmChoice, on
             )
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-    )
-    DatePickerDialog(
-        onDismissRequest = onClose,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                onClose()
-            }) { Text(stringResource(R.string.oneoff_ok)) }
-        },
-    ) { DatePicker(state) }
 }

@@ -26,6 +26,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 /** What a feed's own address may reach from the Pi (ADR 110). 127.0.0.1 stands for outside, 127.0.0.2 for the home. */
 class HomeFeedAddressesTest {
@@ -141,6 +143,38 @@ class HomeFeedAddressesTest {
         assertEquals(silent, home.soundOf(episode(silent)))
     }
 
+    private fun noSecureConnectionAt(host: String) = ServerSocket(0, BACKLOG, InetAddress.getByName(host)).also {
+        thread(isDaemon = true) {
+            runCatching {
+                while (true) it.accept().use { caller -> caller.getOutputStream().write("not TLS\n".toByteArray()) }
+            }
+        }
+    }
+
+    @Test
+    fun `an address at home is not handed over when no secure connection to it can be made`() = runBlocking {
+        val home = home()
+        noSecureConnectionAt("127.0.0.2").use { device ->
+            val address = "https://127.0.0.2:${device.localPort}/ep.mp3"
+            assertNull(home.soundOf(episode(address)))
+
+            outside.enqueue(movedTo(address))
+            assertNull("nor when an address outside leads there", home.soundOf(episode(outsideUrl)))
+        }
+        noSecureConnectionAt("127.0.0.1").use { server ->
+            val address = "https://127.0.0.1:${server.localPort}/ep.mp3"
+            assertEquals("outside, that is the player's to report", address, home.soundOf(episode(address)))
+        }
+    }
+
+    @Test
+    fun `an address at home where nothing answers is not handed over`() = runBlocking {
+        val silent = insideUrl
+        inside.close()
+
+        assertNull(home().soundOf(episode(silent)))
+    }
+
     @Test
     fun `an item at the home server's own address plays from the copy here, and its job is accepted`() = runBlocking {
         val server = "http://127.0.0.1:${outside.port}"
@@ -190,5 +224,6 @@ class HomeFeedAddressesTest {
     private companion object {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 50L
+        const val BACKLOG = 5
     }
 }

@@ -83,7 +83,7 @@ class ListenRecorderTest {
         controller.emitState(state("ep2", playing = true))
         advanceTimeBy(2_000)
 
-        val listen = log.all().filterIsInstance<StatEvent.Listen>().single()
+        val listen = log.all("a test").filterIsInstance<StatEvent.Listen>().single()
         assertEquals("ep1", listen.itemId)
         assertEquals(ListenKind.PODCAST, listen.kind)
         assertTrue("heard ${listen.heardMs}", listen.heardMs in 38_000..41_000)
@@ -106,7 +106,7 @@ class ListenRecorderTest {
         recorder(second, again).start()
         advanceTimeBy(1_000)
 
-        val recovered = second.all().filterIsInstance<StatEvent.Listen>().single()
+        val recovered = second.all("a test").filterIsInstance<StatEvent.Listen>().single()
         assertEquals("ep1", recovered.itemId)
         assertTrue("heard ${recovered.heardMs}", recovered.heardMs >= 30_000)
     }
@@ -125,7 +125,7 @@ class ListenRecorderTest {
         controller.emitState(state("m2", playing = true))
         advanceTimeBy(2_000)
 
-        val listen = log.all().filterIsInstance<StatEvent.Listen>().single()
+        val listen = log.all("a test").filterIsInstance<StatEvent.Listen>().single()
         assertEquals("A beat B in the final", listen.title)
     }
 }

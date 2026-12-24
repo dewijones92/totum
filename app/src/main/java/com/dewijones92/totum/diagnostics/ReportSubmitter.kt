@@ -31,11 +31,14 @@ public sealed interface ReportFate {
     ) : ReportFate
     public data class Refused(val setAside: Int) : ReportFate
     public data object NotWritten : ReportFate
+
+    /** Nothing was left to send, which does not say what became of what was there before. */
+    public data object NothingLeft : ReportFate
 }
 
 public fun UploadOutcome.fate(byItself: Boolean = true): ReportFate = when {
     refused > 0 -> ReportFate.Refused(refused)
-    kept == 0 -> ReportFate.Sent
+    kept == 0 -> if (sent > 0) ReportFate.Sent else ReportFate.NothingLeft
     else -> ReportFate.WillRetry(kept, byItself, why)
 }
 
@@ -114,6 +117,7 @@ public class ReportSubmitter(
             }
             when (val done = fate) {
                 ReportFate.Sent -> OperationEnd.Done(1)
+                ReportFate.NothingLeft -> OperationEnd.Done(0)
                 is ReportFate.WillRetry -> OperationEnd.Failed("will retry (${done.waiting} waiting)")
                 is ReportFate.Refused -> OperationEnd.Failed("refused by your Pi, set aside")
                 ReportFate.NotWritten -> OperationEnd.Failed("not saved")

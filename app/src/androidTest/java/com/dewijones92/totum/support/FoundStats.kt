@@ -14,7 +14,7 @@ internal class FoundStats private constructor(
 ) {
 
     fun putBack(app: AppContainer): String? {
-        runBlocking { app.statsLog.all() }
+        runBlocking { app.statsLog.all("a test") }
         var cut = 0
         dir.listFiles { file -> file.name.startsWith(EVENTS_PREFIX) }.orEmpty().forEach { file ->
             val was = lengths[file.name]
@@ -40,7 +40,7 @@ internal class FoundStats private constructor(
         private const val PENDING = "pending-listen.json"
 
         fun take(context: Context, app: AppContainer): FoundStats {
-            runBlocking { app.statsLog.all() }
+            runBlocking { app.statsLog.all("a test") }
             val dir = File(context.filesDir, DIR)
             val files = dir.listFiles { file -> file.name.startsWith(EVENTS_PREFIX) }.orEmpty()
             return FoundStats(

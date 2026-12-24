@@ -1,7 +1,5 @@
 package com.dewijones92.totum.ui.kidtv
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,6 +33,7 @@ import com.dewijones92.totum.ui.cast.needsLocalNetwork
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.ChoiceRow
 import com.dewijones92.totum.ui.common.PinChoiceRow
+import com.dewijones92.totum.ui.common.rememberAskOrOpenSettings
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -112,7 +111,7 @@ private fun TvChoices(kidTv: KidTv, chosenTv: String?) {
             scanning = false
         }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberAskOrOpenSettings(LOCAL_NETWORK) { granted ->
         Diag.log("kidlock", "local network access ${if (granted) "granted" else "refused"} on the Kid TV page")
         if (granted) scan()
     }
@@ -137,7 +136,7 @@ private fun TvChoices(kidTv: KidTv, chosenTv: String?) {
         )
     }
     OutlinedButton(
-        onClick = { if (needsLocalNetwork(context)) ask.launch(LOCAL_NETWORK) else scan() },
+        onClick = { if (needsLocalNetwork(context)) ask() else scan() },
         enabled = !scanning,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("kidtv-scan"),
     ) {

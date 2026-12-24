@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.View
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -18,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.mediarouter.app.MediaRouteButton
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.rememberAskOrOpenSettings
 import com.google.android.gms.cast.framework.CastButtonFactory
 import com.google.android.gms.cast.framework.CastContext
 
@@ -44,11 +43,11 @@ fun CastButton(modifier: Modifier = Modifier, onDark: Boolean = false) {
     }
     if (!available) return
     val button = remember { arrayOfNulls<MediaRouteButton>(1) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val ask = rememberAskOrOpenSettings(LOCAL_NETWORK) { granted ->
         Diag.log("cast", "local network access ${if (granted) "granted" else "refused"} when Cast was tapped")
         if (granted) button[0]?.let { it.post { it.performClick() } }
     }
-    val askNow = rememberUpdatedState { ask.launch(LOCAL_NETWORK) }
+    val askNow = rememberUpdatedState(ask)
     AndroidView(
         factory = { ctx ->
             // The AppCompat attributes MediaRouter needs come from the activity theme

@@ -66,7 +66,8 @@ remembers each key for 30 days (`post_keys`) and answers a repeat with the id it
 nothing. A linked state was already idempotent by report id. An old sink ignores the header, and a new sink accepts a post without
 one, so the order of deploys does not matter.
 
-**Reports first, newest first; states after.** Every pending report is posted before any state, newest first. A pass whose
+**Reports first, newest first; states after.** Every pending report is posted before any state, newest first; the states
+then go newest first too, a person's report before the others (ADR 269). A pass whose
 reports got no answer at all builds and sends no state (it would only fail too). A timeout on one item does not stop the others.
 A pass has a time budget of 8 minutes, then stops and says how many it left. Two states in a row that get no reply end the state
 part of a pass.
