@@ -1833,6 +1833,8 @@ Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-draw
 | One file per picture, shared by many; sizes of one video are one picture; the cap; what is removed | JVM unit | `:core:data` `SavedPicturesTest` |
 | Which picture an item needs, and where it stands in the queue | JVM unit | `:core:data` `NeededPicturesTest` |
 | Saved with a download, removed with its last user, order, resume, the mobile-data rule, a 404 asked once, a failing network left alone | JVM unit | `:core:data` `PictureKeeperTest` |
+| The real download manager finishes a download and its picture is saved | JVM unit | `:core:data` `AFinishedDownloadsPictureIsSavedTest` |
+| Pictures wait while the player buffers or the phone is nearly full, and come once it plays | JVM unit | `:app` `PicturesWaitForThePlayerTest` |
 | Answers read over HTTP: too big, not a picture, gone, refused | JVM unit | `:core:data` `HttpPictureSourceTest` |
 | When a picture that failed on screen is asked for again; failures counted by cause with no link | JVM unit | `:app` `PictureRetryTest` |
 | Pictures use mobile data only under the daily limit and with "Wi-Fi only" off | JVM unit | `:app` `PicturesMayUseMobileDataTest` |
