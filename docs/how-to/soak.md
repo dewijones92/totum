@@ -96,8 +96,9 @@ unattended playing for each, which takes about an hour and a half. It is not a p
 
 **What it plays.** `tools/soak/media.py` makes every file on the runner and serves it from there, with a link that can be slowed or
 cut. Each emulator plays on its Wi-Fi in aeroplane mode, because the app rightly plays by other rules on mobile data (no gapless
-streams, for one); the soak stops if it ever leaves the Wi-Fi. It is started without a working DNS server, and the driver stops
-if it can reach YouTube, or if the device is signed in to it. Nothing is asked of YouTube, so no sign-in or token is needed.
+streams, for one); the soak stops if it ever leaves the Wi-Fi. It is started without a working DNS server, and the driver
+stops unless Android says YouTube has no address, or if the device is signed in to it. The app's own tries to ask YouTube
+something go nowhere, so no sign-in or token is needed.
 
 **What it runs**, as four jobs side by side:
 
@@ -111,11 +112,16 @@ A pass is a podcast; H.264 with its sound in the same file and in a separate one
 end and AC-3 5.1 sound; seeks; a weak link; a link that goes for 12 s; a 75 s pause; the picture off behind the home screen and a
 dark screen; a queue with gapless off and on; silence skipping to the last pause of a file; and speed changes.
 
-**How to read it.** The tables are on the run's page and in its `soak-*` artifacts. "❌ worse" means every pass of the new build
-was worse than every pass of the old one by more than that number's slack, or that something which must not happen (a failed
-start, a crash, a lost hand-over, an item cut short) happened more often. "👀 look" means only the middle value was, or that
-there were fewer than three passes, too few to tell. Read both against the Noise table first: a number that is marked there too
-says nothing about the change.
+**How to read it.** The tables are on the run's page and in its `soak-*` artifacts.
+
+- "❌ worse": every pass of the new build was worse than every pass of the old one by more than that number's slack. For something
+  that must not happen (a failed start, a lost seek or hand-over, an item cut short), it happened more often by over one pass in
+  two; for a crash or an ANR, more often at all.
+- "👀 look": only the middle value was worse, something that must not happen grew by less than that, or there were fewer than three
+  passes, too few to tell.
+- An unattended job fails on a crash, an ANR, a failed start or a new process.
+
+Read them against the Noise table first: a number that is marked there too says nothing about the change.
 
 **What it does not show:** YouTube itself (its links, its refusals, its formats as they are today), a phone's own hardware decoders,
 sound as it is heard, Bluetooth, casting to a real TV, or a real mobile network. The emulator decodes in software and the

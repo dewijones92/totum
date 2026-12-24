@@ -429,6 +429,11 @@ def on_wifi(connectivity):
     return bool(agent and "Transports: WIFI" in agent.group(0) and re.search(r"\bNOT_METERED\b", agent.group(0)))
 
 
+def has_no_address(ping):
+    """Whether ping says the name has no address. An emulator may answer no ping even with the internet open."""
+    return bool(re.search(r"unknown host|not known|no address associated|name resolution", ping, re.IGNORECASE))
+
+
 def stop_if_metered(trail):
     """Numbers from mobile data cannot be compared with numbers from Wi-Fi, so none are taken."""
     seen = next((e for e in trail.since(0) if "metered=true" in e[2]), None)
@@ -460,9 +465,10 @@ def device_ready():
             sys.exit("this emulator never settled on its Wi-Fi; on mobile data the app plays by other rules")
         time.sleep(2)
     say("settled on Wi-Fi, in aeroplane mode")
-    reached = shell("ping", "-c", "1", "-W", "3", "www.youtube.com")
-    if "bytes from" in reached:
-        sys.exit("this emulator can reach YouTube; the soak must run without the internet (-dns-server)")
+    ping = shell("sh", "-c", "ping -c 1 -W 3 www.youtube.com 2>&1").strip()
+    say(f"looking for YouTube: {ping}")
+    if not has_no_address(ping):
+        sys.exit("this emulator may reach YouTube; the soak must run without the internet (-dns-server)")
 
 
 def install(apk):
@@ -548,7 +554,8 @@ def run(args):
 TOLERANCES = {"Ms": lambda usual: max(300, usual * 0.25), "Percent": lambda usual: 2,
               "memoryMb": lambda usual: max(30, usual * 0.15), "droppedFrames": lambda usual: max(15, usual * 0.5)}
 MUST_NOT_GROW = ("failed", "crashes", "anrs", "neverCameBack", "noPicture", "handoversLost", "notGapless", "endedEarly",
-                 "soundLostWhileAway", "pictureNeverBack")
+                 "soundLostWhileAway", "pictureNeverBack", "movedWhilePaused", "seeksLost")
+NOT_ONCE = ("crashes", "anrs")
 
 
 ENOUGH_PASSES = 3
@@ -571,7 +578,7 @@ def judge(metric, before, after):
     usual = statistics.median(known_before)
     if metric in MUST_NOT_GROW:
         grown = sum(known_after) / len(known_after) - sum(known_before) / len(known_before)
-        return "worse" if grown > 0.5 else "look" if grown > 0 else ""
+        return "worse" if grown > (0 if metric in NOT_ONCE else 0.5) else "look" if grown > 0 else ""
     if statistics.median(known_after) <= usual + tolerance(metric, usual):
         return ""
     enough = min(len(known_before), len(known_after)) >= ENOUGH_PASSES
@@ -675,7 +682,7 @@ def long(args):
     with open(os.path.join(args.out, f"long-{args.label}.md"), "w") as summary:
         summary.write(text)
     print(text)
-    return 1 if died["crashes"] or died["anrs"] else 0
+    return 1 if died["crashes"] or died["anrs"] or failures or not report["sameProcess"] else 0
 
 
 def main():

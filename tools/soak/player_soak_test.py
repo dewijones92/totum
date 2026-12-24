@@ -46,6 +46,13 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual("look", player_soak.judge("failed", [0, 0, 0], [0, 1, 0]))
         self.assertEqual("worse", player_soak.judge("failed", [0, 0, 0], [1, 1, 0]))
 
+    def test_one_more_crash_is_worse(self):
+        self.assertEqual("worse", player_soak.judge("crashes", [0, 0, 0, 0], [0, 1, 0, 0]))
+
+    def test_moving_while_paused_and_losing_one_seek_are_worse(self):
+        for metric in ("movedWhilePaused", "seeksLost"):
+            self.assertEqual("worse", player_soak.judge(metric, [0, 0, 0, 0], [1, 1, 1, 1]), metric)
+
     def test_too_few_passes_never_say_worse(self):
         self.assertEqual("look", player_soak.judge("pictureMs", [480], [1300]))
 
@@ -63,6 +70,13 @@ class NetworkTest(unittest.TestCase):
         self.assertTrue(player_soak.on_wifi(self.dump(101)))
         self.assertFalse(player_soak.on_wifi(self.dump(100)))
         self.assertFalse(player_soak.on_wifi(self.dump("none")))
+
+
+class InternetTest(unittest.TestCase):
+    def test_only_a_name_with_no_address_counts_as_out_of_reach(self):
+        self.assertTrue(player_soak.has_no_address("ping: unknown host www.youtube.com"))
+        self.assertFalse(player_soak.has_no_address("PING www.youtube.com (192.0.2.7) 56(84) bytes of data.\n1 packets transmitted, 0 received"))
+        self.assertFalse(player_soak.has_no_address(""))
 
 
 class QueuedIdTest(unittest.TestCase):
