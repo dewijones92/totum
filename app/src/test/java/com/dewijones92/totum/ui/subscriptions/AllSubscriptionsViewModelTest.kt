@@ -16,12 +16,14 @@ import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.operations.Operation
 import com.dewijones92.totum.operations.Operations
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -151,6 +153,71 @@ class AllSubscriptionsViewModelTest {
         runCurrent()
         assertEquals(emptyList<Operation>(), operations.running.value)
         assertEquals("the check itself has stopped", null, viewModel.checking.value)
+    }
+
+    private class BackgroundCheck {
+        val gate = CompletableDeferred<Unit>()
+        val asked = mutableListOf<HttpUrl>()
+        val operations = Operations()
+        val uploads = ChannelLatestUploads(
+            fetcher = { url ->
+                asked += url
+                gate.await()
+                FetchResult.Failure("offline")
+            },
+            store = InMemoryChannelLatestStore(),
+            concurrency = 1,
+            io = EmptyCoroutineContext,
+        )
+    }
+
+    private fun TestScope.listOpenedDuring(check: BackgroundCheck): AllSubscriptionsViewModel {
+        backgroundScope.launch { check.uploads.refresh(listOf("UCone", "UCtwo")) }
+        runCurrent()
+        val viewModel = AllSubscriptionsViewModel(
+            FakePodcastRepository(),
+            MutableStateFlow(listOf(channel)),
+            cacheWith(emptyList()),
+            channelUploads = check.uploads,
+            checkScope = backgroundScope,
+            computation = dispatcher,
+            operations = check.operations,
+            checkWords = ChannelCheckWords("Checking channels") { done, all -> "$done of $all" },
+        )
+        viewModel.checkChannels()
+        runCurrent()
+        return viewModel
+    }
+
+    @Test
+    fun `a check already running in the background is on the strip until it ends, once`() = runTest(dispatcher) {
+        val check = BackgroundCheck()
+        val viewModel = listOpenedDuring(check)
+        viewModel.checkChannels(force = true)
+        runCurrent()
+
+        assertEquals("0 of 2", check.operations.running.value.single().detail)
+
+        check.gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptyList<Operation>(), check.operations.running.value)
+        assertEquals(2, check.asked.size)
+    }
+
+    @Test
+    fun `Cancel stops a check that was already running in the background`() = runTest(dispatcher) {
+        val check = BackgroundCheck()
+        val viewModel = listOpenedDuring(check)
+
+        check.operations.cancel(check.operations.running.value.single().id)
+        runCurrent()
+        check.gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("the second channel is never asked about", 1, check.asked.size)
+        assertEquals(null, viewModel.checking.value)
+        assertEquals(emptyList<Operation>(), check.operations.running.value)
     }
 
     @Test

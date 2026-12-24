@@ -28,6 +28,7 @@ import com.dewijones92.totum.operations.showing
 import com.dewijones92.totum.operations.tracking
 import com.dewijones92.totum.ui.videos.FeedChoice
 import com.dewijones92.totum.ui.videos.cacheKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,6 +117,9 @@ class AllSubscriptionsViewModel(
     fun checkChannels(force: Boolean = false) {
         val uploads = channelUploads ?: return
         val scope = checkScope ?: return
+        if (operations?.isRunning(CHECK_KEY) == true) {
+            return Diag.log("subs", "channel check already on the strip (force=$force): not starting a second")
+        }
         scope.launch {
             val channels = withTimeoutOrNull(CHANNELS_WAIT_MS) { subscribedChannels.first { it.isNotEmpty() } }
             if (channels == null) {
@@ -138,9 +142,20 @@ class AllSubscriptionsViewModel(
                     }
                 }
                 val summary = check()
+                if (summary == ChannelCheckSummary.AlreadyRunning) followTheRunningCheck(uploads)
                 counting.cancel()
                 OperationEnd.Done((summary as? ChannelCheckSummary.Done)?.due ?: 0)
             }
+        }
+    }
+
+    private suspend fun followTheRunningCheck(uploads: ChannelLatestUploads) {
+        Diag.log("subs", "a background channel check was already running: it is on the strip until it ends")
+        try {
+            uploads.awaitRunning()
+        } catch (cancelled: CancellationException) {
+            uploads.stopRunning("cancelled from the progress strip")
+            throw cancelled
         }
     }
 

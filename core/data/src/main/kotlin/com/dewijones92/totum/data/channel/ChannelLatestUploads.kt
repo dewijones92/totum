@@ -95,6 +95,9 @@ public class ChannelLatestUploads(
     }
 
     private val running = Mutex()
+
+    @Volatile
+    private var current: Run? = null
     private val failedAt = ConcurrentHashMap<String, Instant>()
     private val answeredServerError: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -137,9 +140,19 @@ public class ChannelLatestUploads(
                 heldAfterServerErrors(force) ?: check(channelIds.distinct(), force, atMost)
             }
         } finally {
+            current = null
             _progress.value = null
             running.unlock()
         }
+    }
+
+    public suspend fun awaitRunning(): Unit = running.withLock { }
+
+    public fun stopRunning(why: String) {
+        val run = current
+        val reached = run?.let { "${it.done.get()} of ${it.due} done" } ?: "none running"
+        Diag.log(TAG, "channel check asked to stop ($why): $reached")
+        if (run != null && run.stoppedEarly == null) run.stoppedEarly = why
     }
 
     private suspend fun recall() {
@@ -227,6 +240,7 @@ public class ChannelLatestUploads(
                 "in their turn with their server errors not counted towards a wall)",
         )
         val run = Run(due.size, now, clock.millis(), knownFailing)
+        current = run
         val known = store.observe().first().associate { it.channelId to it.latest }
         _progress.value = ChannelCheckProgress(0, due.size)
         val gate = Semaphore(concurrency)

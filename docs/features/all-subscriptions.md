@@ -44,7 +44,10 @@ one and refreshes every podcast feed too** (until 2026-09-25 it refreshed only Y
 gesture on a two-pillar list; logged as `pull to refresh: shows updated=… failed=…`). With no subscribed
 channels a check waits 10 s for them and then logs `no channel check` rather than waiting for ever.
 Progress is on the shared progress strip since 2026-12-24 ("Checking channels for their latest upload", "N of M channels"),
-so it stays in sight on every tab and has a Cancel; what was checked before a Cancel is kept.
+so it stays in sight on every tab and has a Cancel; what was checked before a Cancel is kept. A check already running in the
+background when the list is opened is put on the strip too, until it ends, and Cancel there stops it: the feeds being read
+finish and no more are asked (`ChannelLatestUploads.awaitRunning`, `stopRunning`). A background check while the list has not
+been opened stays off the strip.
 
 **The podcast half of that refresh is conditional since 2026-12-12** ([ADR 240](../adr/0240-one-seam-for-notification-and-intent-identity-one-for-feed-dates-validated-podcast-refreshes-and-a-pi-too-old-says-so.md)
 section 2): each feed's `ETag` and `Last-Modified` are kept (Room v32) and sent back, a feed that answers 304 is left exactly as
