@@ -73,7 +73,10 @@ internal class JellyfinProgressSync(
     fun write(sent: JellyfinProgress): JellyfinProgress? {
         val uid = userId() ?: return null
         if (!JELLYFIN_ID.matches(sent.id)) return null
-        val current = read(listOf(sent.id))?.firstOrNull { it.id == sent.id }
+        val held = read(listOf(sent.id)) ?: return null.also {
+            Diag.warn(TAG, "not written: Jellyfin's own position could not be read, and it may be newer [phone=$sent]")
+        }
+        val current = held.firstOrNull { it.id == sent.id }
         if (current != null && newerElsewhere(sent, current)) {
             Diag.log(
                 TAG,
