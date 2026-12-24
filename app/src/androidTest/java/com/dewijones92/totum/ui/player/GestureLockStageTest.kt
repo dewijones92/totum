@@ -10,15 +10,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.getSystemService
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.dewijones92.totum.R
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.playback.PlaybackState
@@ -80,8 +83,7 @@ class GestureLockStageTest {
                     onSeekTo = {},
                     onSeekBackward = {},
                     onSeekForward = {},
-                    gestureLocked = locked,
-                    onToggleGestureLock = { locked = !locked },
+                    lock = GestureLockControls(locked, toggle = { locked = !locked }, takeTip = { false }),
                 )
             }
         }
@@ -166,6 +168,35 @@ class GestureLockStageTest {
         tapTheVideoAwayFromEveryControl()
         composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
         seekBar().assertExists()
+    }
+
+    @Test
+    fun theLockButtonLocksAndSaysHowToUnlock() {
+        show()
+        val howToUnlock = composeTestRule.activity.getString(R.string.gesture_lock_hint)
+        val locked = composeTestRule.activity.getString(R.string.gesture_lock_badge)
+        TestShots.take("lock-button")
+
+        composeTestRule.onNodeWithTag(GESTURE_LOCK_BUTTON_TAG).assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        seekBar().assertDoesNotExist()
+        badge().assertIsDisplayed().assertTextEquals(howToUnlock)
+        TestShots.take("lock-hint")
+
+        composeTestRule.mainClock.advanceTimeBy(GESTURE_LOCK_HINT_MS)
+        badge().assertTextEquals(locked)
+        tapTheVideoAwayFromEveryControl()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        badge().assertTextEquals(howToUnlock)
+
+        composeTestRule.mainClock.advanceTimeBy(GESTURE_LOCK_HINT_MS)
+        badge().assertTextEquals(locked)
+        stage().performTouchInput { click(Offset(width * CORNER_X, height * CORNER_Y)) }
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        badge().assertTextEquals(howToUnlock)
+
+        holdOnTheStage(CORNER_X, CORNER_Y) { !badgeExists() }
+        badge().assertDoesNotExist()
     }
 
     private companion object {

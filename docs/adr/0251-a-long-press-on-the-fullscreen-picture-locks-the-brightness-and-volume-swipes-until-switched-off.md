@@ -73,6 +73,13 @@ start reads it back: on means on until the corner hold turns it off.
 7. **Turning the device does not leave fullscreen while locked** (`fullscreenModeAfter`). Fullscreen opened by
    turning to landscape normally closes on turning back, and the windowed player has no lock, so a child
    turning the tablet would have been out with every control live. Unlocking in portrait closes it then.
+8. **Amended 2026-12-24: the lock can be seen.** Dewi installed the first version and could not find it,
+   because nothing on the screen said it was there. A padlock button now sits in the fullscreen controls
+   beside the way out of fullscreen, and one tap locks; the hold still works. A one-off tip points at the
+   button. The badge says how to unlock as the lock lands and at every touch while locked; that replaces the
+   toast at lock time, which was shown once and is cut to two lines by Android. Unlocking stays the corner
+   hold alone: a child who can tap a button must not be able to tap the lock off. A player with no lock
+   (another device's) gets no button and no hold.
 
 ## Consequences
 

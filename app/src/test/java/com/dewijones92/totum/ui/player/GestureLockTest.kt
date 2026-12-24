@@ -24,6 +24,10 @@ class GestureLockTest {
             saves++
             held = locked
         }
+
+        override fun tipShown(): Boolean = true
+
+        override fun saveTipShown() = Unit
     }
 
     @Test
@@ -65,6 +69,16 @@ class GestureLockTest {
         GestureLock(store).set(true, "a long-press")
 
         assertTrue(GestureLock(store).locked.value)
+    }
+
+    @Test
+    fun `the tip about the button is given once, and not again after a restart`() {
+        val store = InMemoryGestureLockStore()
+        val lock = GestureLock(store)
+
+        assertTrue(lock.takeTip())
+        assertFalse(lock.takeTip())
+        assertFalse(GestureLock(store).takeTip())
     }
 
     @Test
