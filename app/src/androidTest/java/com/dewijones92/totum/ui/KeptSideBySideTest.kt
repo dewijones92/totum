@@ -23,11 +23,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.home.PiKnowledge
+import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.di.fake.FakeAppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
@@ -197,6 +199,25 @@ class KeptSideBySideTest {
         compose.onAllNodesWithText(words(R.string.kept_not_saved), useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("🏠 On the Pi · Video", useUnmergedTree = true).assertCountEquals(1)
         TestShots.take("kept-up-next-and-playlist")
+    }
+
+    @Test
+    fun anUpNextRowSaysItsGroupAndWhereItIsKeptInLargeLetters() {
+        val group = QueueGroup("album:side", "Songs for a walk")
+        container.playbackQueue.playAll(listOf(saved, unsaved, film), group)
+        shown(zoom = 1f, fontScale = 2f) {
+            val queue by container.playbackQueue.state.collectAsState()
+            UpNextSection(upNextControls(container.playbackQueue, queue.upNext))
+        }
+        compose.waitForNode(hasText(unsaved.item.title), WAIT_MS)
+        TestShots.take("kept-up-next-group-large-letters")
+
+        compose.typeInListFilter("canal") { compose.waitForIdle() }
+
+        compose.onNodeWithText(unsaved.item.title)
+            .assert(hasText(context.getString(R.string.queue_row_in_group, group.title)))
+            .assert(hasText(words(R.string.kept_not_saved)))
+        TestShots.take("kept-up-next-both-lines-large-letters")
     }
 
     @Test

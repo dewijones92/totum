@@ -2,7 +2,7 @@
 title: The queue says whose each run is, and which group is playing
 kind: adr
 status: accepted
-updated: 2026-10-16
+updated: 2026-12-24
 ---
 
 # 63. The queue says whose each run is, and which group is playing
@@ -22,6 +22,9 @@ part of it ("I don't want it added to e.g. Peep Show group obviously"). And the 
   only where a run starts. A queue with no groups shows none. This is display only: nothing about grouping changes.
 - The group holding the playing item has a tinted header (primary container) titled "▶️ <group>" with a second line,
   "🔊 Playing now" or "⏸️ Paused here" (`queue-group-playing`). A collapsed group keeps saying so.
+
+Amended 2026-12-24 ([ADR 268](0268-a-queue-group-is-one-panel-from-its-header-to-its-last-row.md)): the tint covers the whole
+group, header and rows, and "➕ Added by you" is never tinted.
 
 ## Consequences
 

@@ -21,8 +21,9 @@ internal fun ItemCardFacts(
     shownOn: ShownOn,
     playState: PlayState = playStateOf(item.id),
     kindInWords: Boolean = false,
+    moreLines: List<String> = emptyList(),
 ) {
-    (makerFact(item, pillar) ?: filmYearFact(item))?.let { FactLines(listOf(it), followMark = null) }
+    FactLines(listOfNotNull(makerFact(item, pillar) ?: filmYearFact(item)) + moreLines, followMark = null)
     MediaItemStatus(item, pillar, playState, downloadStateOf(item.id), shownOn, StatusRowSpacing, kindInWords)
     DeviceMarkBadge(item.id, Modifier.padding(top = 4.dp))
 }

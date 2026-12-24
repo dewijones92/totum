@@ -87,7 +87,9 @@
     <string name="queue_empty_headline">📭 Nothing queued yet</string>
     <string name="queue_empty">▶️ Tap anything to play it, and it lands here.</string>
     <string name="queue_now_playing">▶️ Now playing</string>
-    <string name="queue_now_playing_in_collapsed">📂 In %1$s, collapsed above</string>
+    <string name="queue_now_playing_from_group">▶️ Now playing from this group</string>
+    <string name="queue_row_in_group">📂 In %1$s</string>
+    <string name="queue_row_in_group_spoken">In the group %1$s</string>
     <string name="queue_clear_all">🧹 Clear all</string>
     <string name="queue_put_in_order">Put in order</string>
     <string name="queue_put_in_order_from_here">🔢 Put in order from here</string>
