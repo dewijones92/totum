@@ -49,6 +49,7 @@
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
     <string name="report_toast_sent">✅ Report sent. 📤 Extra details are on their way</string>
     <string name="report_status_sent">✅ Report sent</string>
+    <string name="report_status_nothing_waiting">✅ No report is left to send</string>
     <string name="report_status_all_sent">✅ Report and details sent</string>
     <string name="report_status_details_left_out">✅ Report sent. ⚠️ The extra details could not be added</string>
     <plurals name="report_status_details_on_their_way">

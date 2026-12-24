@@ -28,9 +28,7 @@ internal sealed interface ReportStatus {
             waiting.reports > 0 -> reportsWaiting(waiting)
             waiting.statesOnly > 0 -> detailsWaiting(waiting)
             last == null -> null
-            waiting.detailsEnd == DetailsEnd.SENT -> Line(R.string.report_status_all_sent)
-            waiting.detailsEnd == DetailsEnd.LEFT_OUT -> Line(R.string.report_status_details_left_out)
-            else -> Line(last.rowText())
+            else -> Line(waiting.newest?.text() ?: last.rowText())
         }
 
         private fun reportsWaiting(waiting: WaitingReports): ReportStatus {
@@ -57,6 +55,14 @@ internal sealed interface ReportStatus {
             }
         }
     }
+}
+
+@StringRes
+private fun ReportEnd.text(): Int = when (this) {
+    ReportEnd.SENT -> R.string.report_status_sent
+    ReportEnd.SENT_WITH_DETAILS -> R.string.report_status_all_sent
+    ReportEnd.SENT_WITHOUT_DETAILS -> R.string.report_status_details_left_out
+    ReportEnd.REFUSED -> R.string.report_refused
 }
 
 @PluralsRes

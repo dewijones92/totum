@@ -18,7 +18,7 @@ internal class ReportStanding(
 
     @Volatile var detailsWhy: WaitReason? = null
 
-    @Volatile var detailsEnd: DetailsEnd? = null
+    @Volatile private var newest: Pair<String, ReportEnd>? = null
 
     private val passes = AtomicInteger()
     private val waitingNow = MutableStateFlow(WaitingReports.NONE)
@@ -33,12 +33,18 @@ internal class ReportStanding(
         refresh()
     }
 
+    /** A report's file name begins with when it was written, so an older report never speaks for a newer one. */
+    @Synchronized fun ended(name: String, how: ReportEnd) {
+        if (name >= newest?.first.orEmpty()) newest = name to how
+    }
+
     fun refresh() {
         waitingNow.value = waitingFrom(pending())
     }
 
     private fun waitingFrom(files: List<File>): WaitingReports {
-        if (files.isEmpty() || !signedIn()) return WaitingReports.NONE.copy(detailsEnd = detailsEnd)
+        if (!signedIn()) return WaitingReports.NONE
+        if (files.isEmpty()) return WaitingReports.NONE.copy(newest = newest?.second)
         val (states, fresh) = files.partition { ReportReceipt(it).read() != null }
         val owed = states.size
         val shown = if (fresh.isEmpty()) setOf(PartSentLog.STATE) else fresh.map { it.name }.toSet()
@@ -49,7 +55,7 @@ internal class ReportStanding(
             willSendByItself = byItself(),
             why = why,
             detailsWhy = detailsWhy,
-            detailsEnd = detailsEnd,
+            newest = newest?.second,
             sendingNow = passes.get() > 0,
             percentSent = partSent.all().filter { it.unfinished && it.name in shown }.maxOfOrNull { it.percent },
         )

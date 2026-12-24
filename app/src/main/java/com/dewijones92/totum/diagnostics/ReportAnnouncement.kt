@@ -14,6 +14,7 @@ internal fun ReportFate.toastText(): Int = when (this) {
     is ReportFate.WillRetry -> waitingText()
     is ReportFate.Refused -> R.string.report_refused
     ReportFate.NotWritten -> R.string.report_toast_not_saved
+    ReportFate.NothingLeft -> R.string.report_status_nothing_waiting
 }
 
 @StringRes

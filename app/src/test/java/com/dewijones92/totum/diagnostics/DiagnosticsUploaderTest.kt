@@ -954,7 +954,45 @@ class DiagnosticsUploaderTest {
             phone.drain(DrainTrigger.TAP)
 
             assertFalse(phone.waiting.value.any)
-            assertEquals(DetailsEnd.SENT, phone.waiting.value.detailsEnd)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+        }
+
+    @Test
+    fun `an older report whose details are given up, or a later one that brings none, does not speak for the newest`() =
+        runBlocking {
+            val expired = report("crash").also { it.setLastModified(1) }
+            ReportReceipt(expired).write(Receipt(ID_OLDEST, stateAttempts = 0))
+            val persons = report("diagnostics")
+            val files = mutableListOf(expired, persons)
+            val phone = uploader(files)
+            acceptReport()
+            answer(202)
+
+            phone.drain(DrainTrigger.TAP)
+
+            assertFalse("the old one was given up", expired.exists())
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+            files += report("non-fatal")
+            acceptReport()
+            phone.drain(DrainTrigger.TAP)
+            assertFalse(phone.waiting.value.any)
+            assertEquals(ReportEnd.SENT_WITH_DETAILS, phone.waiting.value.newest)
+        }
+
+    @Test
+    fun `a report refused at launch is still called refused when a later tap finds nothing left to send`() =
+        runBlocking {
+            answer(413)
+            val phone = uploader(listOf(report("crash")))
+
+            phone.drain(DrainTrigger.LAUNCH)
+            val tapped = phone.drain(DrainTrigger.TAP).outcome.fate()
+
+            assertEquals(ReportFate.NothingLeft, tapped)
+            assertEquals(
+                ReportStatus.Line(R.string.report_refused),
+                ReportStatus.of(tapped, phone.waiting.value),
+            )
         }
 
     @Test

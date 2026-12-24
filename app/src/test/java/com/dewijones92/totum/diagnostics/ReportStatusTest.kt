@@ -20,7 +20,7 @@ class ReportStatusTest {
     @Test
     fun `nothing is said when nothing waits and this screen has sent nothing`() {
         assertNull(ReportStatus.of(null, nothing))
-        assertNull(ReportStatus.of(null, nothing.copy(detailsEnd = DetailsEnd.SENT)))
+        assertNull(ReportStatus.of(null, nothing.copy(newest = ReportEnd.SENT_WITH_DETAILS)))
     }
 
     @Test
@@ -61,13 +61,35 @@ class ReportStatusTest {
     fun `when the details are over the line says whether they went`() {
         assertEquals(
             Line(R.string.report_status_all_sent),
-            ReportStatus.of(ReportFate.Sent, nothing.copy(detailsEnd = DetailsEnd.SENT)),
+            ReportStatus.of(ReportFate.Sent, nothing.copy(newest = ReportEnd.SENT_WITH_DETAILS)),
         )
         assertEquals(
             Line(R.string.report_status_details_left_out),
-            ReportStatus.of(ReportFate.Sent, nothing.copy(detailsEnd = DetailsEnd.LEFT_OUT)),
+            ReportStatus.of(ReportFate.Sent, nothing.copy(newest = ReportEnd.SENT_WITHOUT_DETAILS)),
         )
         assertEquals(Line(R.string.report_status_sent), ReportStatus.of(ReportFate.Sent, nothing))
+    }
+
+    @Test
+    fun `a tap that finds nothing left to send never says sent, but what became of the newest report if known`() {
+        val fate = UploadOutcome(sent = 0, kept = 0).fate()
+
+        assertEquals(Line(R.string.report_status_nothing_waiting), ReportStatus.of(fate, nothing))
+        assertEquals(
+            Line(R.string.report_refused),
+            ReportStatus.of(fate, nothing.copy(newest = ReportEnd.REFUSED)),
+        )
+        assertEquals(Line(R.string.report_status_sent), ReportStatus.of(fate, nothing.copy(newest = ReportEnd.SENT)))
+    }
+
+    @Test
+    fun `a report that went after its screen was told it waits is no longer called waiting`() {
+        val told = ReportFate.WillRetry(1, why = WaitReason.NO_NETWORK)
+
+        assertEquals(
+            Line(R.string.report_status_all_sent),
+            ReportStatus.of(told, nothing.copy(newest = ReportEnd.SENT_WITH_DETAILS)),
+        )
     }
 
     @Test

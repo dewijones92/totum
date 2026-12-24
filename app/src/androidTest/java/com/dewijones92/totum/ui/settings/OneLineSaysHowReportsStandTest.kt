@@ -10,7 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import com.dewijones92.totum.diagnostics.DetailsEnd
+import com.dewijones92.totum.diagnostics.ReportEnd
 import com.dewijones92.totum.diagnostics.ReportFate
 import com.dewijones92.totum.diagnostics.WaitReason
 import com.dewijones92.totum.diagnostics.WaitingReports
@@ -34,8 +34,8 @@ class OneLineSaysHowReportsStandTest {
             details.copy(detailsWhy = WaitReason.LOW_MEMORY),
             details.copy(detailsWhy = WaitReason.NO_NETWORK),
             details.copy(percentSent = 60),
-            WaitingReports.NONE.copy(detailsEnd = DetailsEnd.SENT),
-            WaitingReports.NONE.copy(detailsEnd = DetailsEnd.LEFT_OUT),
+            WaitingReports.NONE.copy(newest = ReportEnd.SENT_WITH_DETAILS),
+            WaitingReports.NONE.copy(newest = ReportEnd.SENT_WITHOUT_DETAILS),
             report.copy(why = WaitReason.NO_NETWORK),
         )
         compose.setContent {

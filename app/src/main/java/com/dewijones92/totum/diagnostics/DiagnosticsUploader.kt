@@ -413,7 +413,9 @@ public class DiagnosticsUploader(
             if (!reply.refusesThisReport) pass.why = waitReasonFor(reply)
             if (reply.refusesThisReport) {
                 val why = "the sink refused it with HTTP ${reply.code}, which it would refuse again"
-                if (DiagnosticsStore.setAside(file, why) != null) {
+                val aside = DiagnosticsStore.setAside(file, why) != null
+                if (aside && kind in STATE_KINDS) standing.ended(file.name, ReportEnd.REFUSED)
+                if (aside) {
                     pass.refused++
                     tellWhenSettled.remove(file.name)?.invoke(UploadOutcome(sent = 0, kept = 0, refused = 1))
                 }
@@ -421,7 +423,6 @@ public class DiagnosticsUploader(
             return false
         }
         pass.delivered++
-        standing.detailsEnd = null
         partSent.forget(file.name)
         // Somebody told "will retry" already gets the ordinary notice now that it has gone.
         val toldNow = tellWhenSettled.remove(file.name)?.invoke(UploadOutcome(sent = 1, kept = 0)) == true
@@ -431,6 +432,7 @@ public class DiagnosticsUploader(
             Diag.log("diagnostics", "no state sent for ${file.name}: a $kind report brings none")
             return true
         }
+        standing.ended(file.name, ReportEnd.SENT)
         val accepted = Receipt(reply.reportId(), stateAttempts = 0)
         Diag.log(
             "diagnostics",
@@ -519,7 +521,7 @@ public class DiagnosticsUploader(
             )
             file.delete()
             receipt.delete()
-            standing.detailsEnd = DetailsEnd.LEFT_OUT
+            standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
             return Settled(settled = true, noReply = false)
         }
         Diag.log(
@@ -529,11 +531,11 @@ public class DiagnosticsUploader(
         )
         when (val verdict = tryState(file, held, pass)) {
             is StateVerdict.Sent -> {
-                standing.detailsEnd = DetailsEnd.SENT
+                standing.ended(file.name, ReportEnd.SENT_WITH_DETAILS)
                 Diag.log("diagnostics", "state ${verdict.bytes} bytes sent for report $label")
             }
             is StateVerdict.GiveUp -> {
-                standing.detailsEnd = DetailsEnd.LEFT_OUT
+                standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
                 Diag.warn(
                     "diagnostics",
                     "state for report $label: ${verdict.why}; the report stays without its state",
@@ -583,7 +585,7 @@ public class DiagnosticsUploader(
             return Settled(settled = false, noReply = verdict.noReply, why = verdict.reason)
         }
         wentWithoutState(file.name)
-        standing.detailsEnd = DetailsEnd.LEFT_OUT
+        standing.ended(file.name, ReportEnd.SENT_WITHOUT_DETAILS)
         Diag.warn(
             "diagnostics",
             "giving up on the state for report $label after $attempt attempts (last: ${verdict.why}); " +
