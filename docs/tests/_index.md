@@ -662,7 +662,7 @@ flow with no e2e is a flow whose next regression is found by Dewi on a plane.
 | Giving up on a failed stream does NOT move the queue on when "auto-play next" is off | `StreamRecoveryTest` | every commit — end-of-item advance and the stall watchdog honoured the setting; recovery did not |
 | A row given no download callbacks still downloads through the app-wide actions | `MediaItemRowKeepsActionsTest` (emulator) | every commit — Related, Notifications and Search drew a control with `{}` behind it |
 | A shared link that cannot be resolved is queued by its id, not lost; a non-video link is dropped with a line | `SharedLinkTest` | every commit — report 0.1.477: shared offline, 53s of retries, vanished |
-| A share with no link says "No link in what was shared"; the log describes a share by type, stream and text length only | `SharedLinkTest` (`describeShare`, `shareFeedback`) | every commit — finding 151 |
+| A share with no link says "No link in what was shared", and a link Totum cannot open says that; the log describes a share by type, stream and text length only | `SharedLinkTest` | every commit — finding 151 |
 | The screen stays on for a playing video, and for a paused full-screen one only while charging | `ScreenAwakeTest` (the rule; the helper and the Shorts reel need a device) | every commit — Batch B |
 | Exsurge keeps the last 20 settings changes with source, diff and time, across a restart, and notices a change made behind its back | `:app` `ExsurgeControllerTest`, `:lib:exsurge` `SettingsLogTest` (opt-in exsurge phase) | `-Ptotum.exsurgeTests` — finding 160, ADR 162 |
 | Restart clock from the Exsurge summons page | `ExsurgeTakeoverFlowTest` (instrumented, compiled not run) | owed on a device — ADR 117 |
@@ -1857,3 +1857,20 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
+## Fourth bug hunt (24 Dec 2026)
+
+Written with [ADR 274](../adr/0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md) and [ADR 196](../adr/0196-the-treat-button-puts-a-film-on-the-tv-for-a-while-and-the-pi-ends-it.md)'s amendment. Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| The treat's timer goes with the play and is set on the Pi before anything plays; lost answers, timers and stops are looked for until the treat has an end | JVM unit | `:app` `TreatTest`, `TargetsRepositoryTest`; `:cli` `TargetDeckTreatEndsEarlyTest`; `:core:data` `TargetQueueRequestWireTest` |
+| A second new-episodes notice covers both lots, counts an episode once, and counts past the ids and lines it keeps | JVM unit | `:app` `NewContentNoticeTest` |
+| A later check leaves another show's unread notice alone | instrumented | `ANewEpisodeNoticeKeepsTheOnesBeforeItTest` |
+| Which encoding text is read in: byte order mark, server, its own label, a label that cannot be right | JVM unit | `:lib:common` `LabelledTextTest` |
+| A string is parsed as its characters whatever it is labelled; a blank line or byte order mark first; neither gets a DOCTYPE or an entity past the checks, on both parsers | JVM unit | `:lib:common` `SafeXmlTest` (3 new) |
+| A feed in ISO-8859-1 or windows-1251 with no charset from the server keeps its letters, end to end | JVM unit (MockWebServer) | `:core:data` `OkHttpTextFetcherTest` (3 new), `SubscriptionImportParserTest` (2 new) |
+| The late trip verdict waits for the saved queue, and gives up after 30 s | JVM unit | `:app` `TripModeTest` (2 new) |
+| A half-walked artist list is partial, stale and walked again; a refresh that misses some adds and stays partial | JVM unit | `:app` `WalkAllSongsTest`, `ShuffleAllPlaysAtOnceTest` (2 new) |
+
+Not covered: the notice's look on a phone, the share message as a toast, a real TV, and the import screen's own file read.

@@ -2,7 +2,7 @@
 title: Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
 kind: adr
 status: accepted
-updated: 2026-12-02
+updated: 2026-12-24
 ---
 
 # 201. Nearby device discovery on any Wi-Fi and shared pure-Kotlin DLNA and AirPlay controls
@@ -155,3 +155,8 @@ Android's XML toggles has said so since the RSS parser).
 refused. **Not run on the real Pixel 7:** the Harmony-like factory imitates the two behaviours in the crash report, not the
 whole of Android's parser.
 
+## Amendment 2026-12-24: a string is parsed as characters
+
+`SafeXml.parse` of a string no longer turns it into UTF-8 bytes for the parser to read by the document's own label. It drops
+leading whitespace and a byte order mark, checks the text and parses those same characters. The checks, features and
+resolver are unchanged, and so is the bytes overload. Why, and where the text is decoded: [ADR 274](0274-a-found-thing-is-said-in-full-and-text-is-read-as-the-characters-it-was-sent-as.md).
