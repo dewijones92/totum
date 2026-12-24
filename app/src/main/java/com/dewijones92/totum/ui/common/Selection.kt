@@ -304,7 +304,8 @@ fun mediaBulkActions(
                 when (val state = downloads[item.id]) {
                     is DownloadState.Downloading -> false
                     is DownloadState.Downloaded ->
-                        state.audioOnly && !downloadAudioOnly && item.pillar == MediaKind.VIDEO
+                        state.audioOnly && !downloadAudioOnly && item.pillar == MediaKind.VIDEO &&
+                            item.contentKind != MediaContentKind.MUSIC
                     else -> true
                 }
             }

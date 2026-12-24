@@ -85,17 +85,12 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
                                 container.applicationScope,
                                 current.album,
                             )
+                            val download = downloadAllButton(offline, songsOnly = true) {
+                                val title = current.album.title
+                                container.collectionDownloads.ask(title, "an album page", viewModel.playables())
+                            }
                             MusicButtons(
-                                albumButtons(current.album, viewModel, context, container.placementChooser) +
-                                    listOfNotNull(
-                                        downloadAllButton(offline, songsOnly = true) {
-                                            container.collectionDownloads.ask(
-                                                current.album.title,
-                                                "an album page",
-                                                viewModel.playables(),
-                                            )
-                                        },
-                                    ) +
+                                albumButtons(current.album, viewModel, context, container.placementChooser, download) +
                                     listOfNotNull(save?.saveButton()) +
                                     pinButtons(current.album.asPin()),
                             )
@@ -177,6 +172,7 @@ private fun albumButtons(
     viewModel: MusicAlbumViewModel,
     context: Context,
     placement: PlacementChooser,
+    download: MusicButton?,
 ): List<MusicButton> =
     listOfNotNull(
         MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) {
@@ -194,6 +190,7 @@ private fun albumButtons(
             viewModel.addToEnd()
             toast(context, context.getString(R.string.music_album_added, album.title))
         },
+        download,
         album.radio?.let {
             MusicButton(R.string.music_radio, Icons.Outlined.Radio) {
                 viewModel.startRadio()
