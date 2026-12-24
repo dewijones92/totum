@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dewijones92.totum.R
 import com.dewijones92.totum.theme.TotumTheme
+import com.dewijones92.totum.ui.TestShots
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +109,7 @@ class NewAlarmSheetTest {
         composeTestRule.onNodeWithTag(NEW_ALARM_TODAY_TAG).performScrollTo().performClick()
 
         composeTestRule.onNodeWithText(words(R.string.oneoff_gone)).assertExists()
+        TestShots.take("alarm-time-has-gone")
     }
 
     @Test
@@ -119,6 +121,7 @@ class NewAlarmSheetTest {
 
         composeTestRule.onNodeWithTag(NEW_ALARM_PICK_DATE_TAG).performScrollTo().performClick()
         composeTestRule.onNodeWithTag("day-picker-ok").assertIsEnabled()
+        TestShots.take("alarm-calendar")
         composeTestRule.onNodeWithTag("day-picker-cancel").performClick()
 
         composeTestRule.onNodeWithTag("day-picker-cancel").assertDoesNotExist()
