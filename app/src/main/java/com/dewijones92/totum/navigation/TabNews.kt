@@ -23,7 +23,7 @@ object TabNews {
     fun recent(podcasts: PodcastRepository, now: () -> Instant = Instant::now): Flow<List<PublishedItem>> = flow {
         var said = false
         podcasts.observeEpisodesSince(now().minus(WINDOW)).collect { episodes ->
-            if (!said) Diag.log("nav", "🆕 the Podcasts badge watches ${episodes.size} episode(s) from the last 60 days")
+            if (!said) Diag.log("nav", "🆕 the Podcasts badge watches ${episodes.size} episode(s) of the last 60 days")
             said = true
             emit(episodes)
         }
