@@ -8,12 +8,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.domain.PlayerSpot
@@ -85,6 +87,10 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
     }
 
+    private fun completed(id: String, target: File): TeeOutcome = runBlocking {
+        withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target, mayFetch = { true }) { _, _ -> } }
+    }
+
     private fun <T> onMain(block: () -> T): T {
         val result = AtomicReference<T>()
         val done = CountDownLatch(1)
@@ -107,10 +113,15 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }.array()
     }
 
+    private fun sourcesOver(factory: DataSource.Factory) =
+        MergingAudioVideoFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(factory))
+
+    private fun playable(id: String, url: String) = MediaItem.Builder().setMediaId(id).setUri(url).build()
+
     private fun scenario(playForMs: Long, keepPlaying: Boolean, label: String, paceMs: Long = FAST_PACE_MS) {
         val id = "tee${System.nanoTime()}"
         val data = wav(SECONDS)
-        val url = "https://rr1.googlevideo.com/videoplayback?id=$id&itag=251&clen=${data.size}" +
+        val url = "https://rr1.googlevideo.com/videoplayback?id=o-$id&itag=251&clen=${data.size}" +
             "&mime=audio%2Fwebm&expire=1"
         val upstream = CountingUpstream(data, paceMs)
         val store = SimpleCache(
@@ -122,7 +133,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         val spot = AtomicReference<PlayerSpot?>(null)
         val player = onMain {
             ExoPlayer.Builder(context).build().apply {
-                setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(url)))
+                setMediaSource(sourcesOver(factory).createMediaSource(playable(id, url)))
                 prepare()
                 playWhenReady = true
             }
@@ -147,7 +158,7 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
         }
 
         val target = File(context.cacheDir, "tee-$id.media")
-        val outcome = runBlocking { withTimeout(COMPLETE_TIMEOUT_MS) { PlaybackTee.complete(id, target) { _, _ -> } } }
+        val outcome = completed(id, target)
         if (keepPlaying) {
             onMain {
                 main.removeCallbacks(ticker)
@@ -192,7 +203,106 @@ class AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest {
     fun aPausedStreamOnASlowConnectionIsCompletedByTheTeeAlone() =
         scenario(PLAY_MS, keepPlaying = false, label = "slow-left", paceMs = SLOW_PACE_MS)
 
+    @Test
+    fun aPausedPlayerThatKeepsTheStreamOpenDoesNotHoldUpTheDownload() {
+        val id = "paused${System.nanoTime()}"
+        val data = wav(SECONDS)
+        val url = "https://rr1.googlevideo.com/videoplayback?id=o-$id&itag=251&clen=${data.size}&mime=audio%2Fwebm"
+        val store = SimpleCache(
+            File(context.cacheDir, "tee-test-$id"),
+            NoOpCacheEvictor(),
+            StandaloneDatabaseProvider(context),
+        )
+        val factory = PlaybackCache.factory(store, CountingUpstream(data, FAST_PACE_MS))
+        val smallBuffer = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(SMALL_BUFFER_MS, SMALL_BUFFER_MS, START_BUFFER_MS, START_BUFFER_MS)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        val player = onMain {
+            ExoPlayer.Builder(context).setLoadControl(smallBuffer).build().apply {
+                setMediaSource(sourcesOver(factory).createMediaSource(playable(id, url)))
+                prepare()
+                playWhenReady = true
+            }
+        }
+        Thread.sleep(PLAY_MS)
+        onMain { player.pause() }
+        PlaybackTee.attach { asked ->
+            PlayerSpot(PLAY_MS, SECONDS * 1_000L, playing = false).takeIf { asked == id }
+        }
+
+        val target = File(context.cacheDir, "tee-$id.media")
+        val outcome = completed(id, target)
+        onMain { player.release() }
+        store.release()
+
+        assertTrue(
+            "it gave up in time, so the ordinary download runs, or it is whole: $outcome",
+            outcome is TeeOutcome.Failed || target.readBytes().contentEquals(data),
+        )
+    }
+
+    @Test
+    fun twoItemsWhoseStreamsLookAlikeEachGetTheirOwnSound() {
+        val stamp = System.nanoTime()
+        val sounds = listOf("first", "second").mapIndexed { index, name ->
+            "$name$stamp" to ByteArray(LOOKALIKE_BYTES) { (it * (index + 3)).toByte() }
+        }.toMap()
+        val urls = sounds.keys.associateWith {
+            "https://rr1.googlevideo.com/videoplayback?id=o-$it&itag=251&clen=$LOOKALIKE_BYTES&mime=audio%2Fwebm"
+        }
+        val upstream = DataSource.Factory {
+            val served = sounds.mapValues { (_, data) -> ByteArrayDataSource(data) }
+            object : BaseDataSource(true) {
+                private var current: ByteArrayDataSource? = null
+
+                override fun open(dataSpec: DataSpec): Long {
+                    val asked = dataSpec.uri.getQueryParameter("id").orEmpty().removePrefix("o-")
+                    return served.getValue(asked).also { current = it }.open(dataSpec)
+                }
+
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                    checkNotNull(current).read(buffer, offset, length)
+
+                override fun getUri(): Uri? = current?.uri
+
+                override fun close() {
+                    current?.close()
+                }
+            }
+        }
+        val store = SimpleCache(
+            File(context.cacheDir, "tee-test-alike-$stamp"),
+            NoOpCacheEvictor(),
+            StandaloneDatabaseProvider(context),
+        )
+        val factory = PlaybackCache.factory(store, upstream)
+        PlaybackTee.attach { null }
+        val sources = sourcesOver(factory)
+        urls.forEach { (id, url) -> onMain { sources.createMediaSource(playable(id, url)) } }
+        urls.values.reversed().forEach { url ->
+            val source = factory.createDataSource()
+            source.open(DataSpec(Uri.parse(url)))
+            source.read(ByteArray(1_000), 0, 1_000)
+            source.close()
+        }
+
+        val files = sounds.keys.associateWith { File(context.cacheDir, "tee-$it.media") }
+        val outcomes = files.map { (id, file) ->
+            completed(id, file)
+        }
+        store.release()
+
+        assertTrue("both completed: $outcomes", outcomes.all { it is TeeOutcome.Completed })
+        files.forEach { (id, file) ->
+            assertTrue("$id has its own sound", file.readBytes().contentEquals(sounds.getValue(id)))
+        }
+    }
+
     private companion object {
+        const val LOOKALIKE_BYTES = 600_000
+        const val SMALL_BUFFER_MS = 4_000
+        const val START_BUFFER_MS = 500
         const val SAMPLE_RATE = 44_100
         const val CHANNELS = 2
         const val SECONDS = 90

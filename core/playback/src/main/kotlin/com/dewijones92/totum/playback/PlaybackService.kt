@@ -1010,8 +1010,9 @@ internal class MergingAudioVideoFactory(
     }
 
     private fun sourceFor(mediaItem: MediaItem): MediaSource {
-        heldSourceFor(mediaItem)?.let { return it }
         val audioUrl = mediaItem.requestMetadata.extras?.getString(EXTRA_AUDIO_URL)
+        PlaybackTee.handed(mediaItem.mediaId, mediaItem.localConfiguration?.uri?.toString(), audioUrl)
+        heldSourceFor(mediaItem)?.let { return it }
         val video = default.createMediaSource(mediaItem)
         if (audioUrl.isNullOrEmpty()) return video
         val audio = default.createMediaSource(MediaItem.fromUri(audioUrl))

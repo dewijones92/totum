@@ -1976,11 +1976,32 @@ was:<null>`), and nothing else did. For the slow TV, the old logic was put into 
 | A sleep timer that ends during a rescue is not undone by it | `:app` `APauseDuringARescueSurvivesItTest` (1 new) |
 | A nearby device that answers or fails after another was chosen, or after a disconnect, changes nothing and is released, also when the switch was already queued | `:core:playback` `ConnectAttemptsTest` |
 | Tapping a Chromecast, or an AirPlay device that needs a PIN, gives up the nearby device still connecting (added after the red run, so not seen failing) | `:app` `NearbyDeviceControllerTest` (2 new) |
+| So does tapping a device that asks which protocol to use, as the chooser opens (not seen failing) | `:app` `NearbyDeviceControllerTest` (1 extended) |
 | A look-ahead that fell back to SABR is not kept; an ordinary one is | `:core:video` `ARescueIsNotCachedTest` (2 new) |
 | Whoever waited on a cancelled lookup still gets the video, several share one replacement, and a lookup that found nothing is not repeated | `:core:video` `VideoResolverSharingTest` (3 new) |
 | An empty torrent file list is not kept, never replaces a full one, and does not lengthen the next wait | `:core:data` `TorrentSidecarSubtitlesWaitTest` (3 new) |
 
 Not covered: `NearbyCastSession` itself (it needs Android's main looper), a real slow TV, a real stalled stream and a real torrent.
+
+## A stream is its item's download (24 Dec 2026)
+
+ADR 186 amended. The addresses in these tests carry an `o-…` id, as YouTube's do.
+
+| What | Test |
+|---|---|
+| A sound is offered to the item it was handed to the player for, alone or beside a picture, also when signed again; another stream id, format, length or dubbed track, a stream never handed over and a podcast are not | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (8) |
+| The last 128 streams are remembered, one in use is kept, and a stream handed over for a second item says whose it was | `:core:playback` `StreamOwnersTest` (3) |
+| A real player over the real cache, through the app's own source factory: one fetch, and the file is the stream; two streams of the same length and format each become their own item's file | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (instrumented; 4 changed, 2 new) |
+| A paused player that keeps the stream open does not hold the download up: the wait ends after a set time with nothing moving, not while bytes arrive or the item plays, and a failure or a cancel passes through | `:core:playback` `StandstillWatchTest` (5), and on a real player in the instrumented test above |
+| A half-made copy is cleared at start-up and the finished one stays | `:core:data` `UpgradeKeepsTheOldCopyTest` (1 new) |
+| Only a full-quality, unaltered sound in the language a download looks for, short enough for the cache and with room for the file, becomes a download | `:core:playback` `DownloadWorthTest` (7) |
+| A poorer sound is not offered and the reason is told; the offer follows what plays now | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (2 more) |
+| A cache that drops what was fetched ends the copy with at most a tenth fetched twice; one small loss does not; the copy stops when its network is not allowed and goes on from there; a whole stream needs no network | `:core:domain` `StreamTeeFillerTest` (5 new) |
+| An automatic or Wi-Fi-only copy that leaves Wi-Fi waits for it, again and again, and starts no download of its own on mobile data; one asked for by hand goes on | `:core:data` `ACopyOfAStreamKeepsToItsNetworkTest` (4) |
+| A finished copy on the Pi is copied from the Pi though the item streamed here; without one the stream is used | `:core:data` `ACopyAtHomeComesBeforeAStreamTest` (2) |
+| A Wi-Fi-only download that can never land, or has no space, gives up at once on mobile data instead of pausing | `:core:data` `ABadConnectionPausesADownloadTest` (1 new) |
+
+Not covered: YouTube's real addresses, a real phone, the real cache dropping parts, and storage running out during a copy.
 
 ## The redactor goes over the report too (ADR 159, 24 Dec 2026)
 

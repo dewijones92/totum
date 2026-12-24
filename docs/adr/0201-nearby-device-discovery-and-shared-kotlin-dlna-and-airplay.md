@@ -168,7 +168,8 @@ Choosing a PC screen, or the phone, from the screen button gives a pending attem
 
 A tap in our own list gives a pending attempt up at once, whatever the tapped device is (`abandonNearbyConnect`). That covers
 the two that send the playback service nothing else at that moment: a Chromecast, and an AirPlay device that asks for a PIN
-first. A device that is already connected stays connected until the new one takes over.
+first. A device that offers several protocols gives it up as its chooser opens, also when the chooser is then dismissed.
+A device that is already connected stays connected until the new one takes over.
 
 **Not covered,** so a nearby device still connecting can take over afterwards:
 

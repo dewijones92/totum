@@ -34,7 +34,12 @@ class TeeDownloadStrategyTest {
     private class FakeTee(var teeable: Boolean, var outcome: TeeOutcome) : StreamTee {
         var completed = 0
         override fun canTee(itemId: String) = teeable
-        override suspend fun complete(itemId: String, target: File, progress: (Long, Long) -> Unit): TeeOutcome {
+        override suspend fun complete(
+            itemId: String,
+            target: File,
+            mayFetch: () -> Boolean,
+            progress: (Long, Long) -> Unit,
+        ): TeeOutcome {
             completed++
             progress(10, 100)
             return outcome

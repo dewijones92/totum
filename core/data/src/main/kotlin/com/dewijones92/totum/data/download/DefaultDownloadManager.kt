@@ -11,6 +11,7 @@ import com.dewijones92.totum.domain.DownloadedMedia
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.STREAM_COPY_SUFFIX
 import com.dewijones92.totum.domain.cause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -100,11 +101,12 @@ public class DefaultDownloadManager(
 
     private suspend fun fetchIn(
         item: PlayableItem,
-        media: MediaItem,
         target: File,
         audioOnly: Boolean,
         maxHeight: Int?,
+        origin: DownloadOrigin,
     ): Attempt {
+        val media = item.item
         var lastProgressAt = Long.MIN_VALUE
         var heldBack = 0
         var bytesKept = 0L
@@ -112,7 +114,8 @@ public class DefaultDownloadManager(
         var totalBytes: Long? = null
         var retryable: DownloadState.Failed? = null
         val writes = DownloadWrites(store, item)
-        strategy.download(item, target, audioOnly, maxHeight).flowOn(PoliteGate.background()).collect { emitted ->
+        val context = PoliteGate.background() + FetchPermit { retryLoop.mayFetchNow(origin) }
+        strategy.download(item, target, audioOnly, maxHeight).flowOn(context).collect { emitted ->
             val state = emitted.measured(media)
             if (state is DownloadState.Downloading) {
                 moved.seen(state.downloadedBytes)
@@ -288,6 +291,13 @@ public class DefaultDownloadManager(
                 Diag.warn("download", "a file being sent in when the process stopped left ${half.name}; cleared")
                 half.delete()
             }
+            downloadDir.listFiles { file -> file.name.endsWith(STREAM_COPY_SUFFIX) }?.forEach { half ->
+                Diag.warn(
+                    "download",
+                    "dewidebug a stream being copied out when the app stopped left ${half.name}; cleared",
+                )
+                half.delete()
+            }
             recoverStranded()
         }
     }
@@ -423,7 +433,9 @@ public class DefaultDownloadManager(
         maxHeight: Int?,
         origin: DownloadOrigin,
     ) {
-        val failed = retryLoop.run(media, origin) { fetchIn(item, media, target, audioOnly, maxHeight) } ?: return
+        val failed = retryLoop.run(media, origin) {
+            fetchIn(item, target, audioOnly, maxHeight, origin)
+        } ?: return
         giveUp(item, media, audioOnly, failed)
     }
 

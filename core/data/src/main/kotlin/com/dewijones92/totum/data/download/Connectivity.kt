@@ -21,3 +21,9 @@ public interface Connectivity {
 }
 
 public enum class DownloadOrigin { HAND, AUTOMATIC, WIFI_ONLY }
+
+internal fun DownloadOrigin.mayUse(signal: Signal, automaticMayUse: (Signal) -> Boolean): Boolean = when (this) {
+    DownloadOrigin.HAND -> true
+    DownloadOrigin.WIFI_ONLY -> !signal.metered
+    DownloadOrigin.AUTOMATIC -> automaticMayUse(signal)
+}

@@ -68,7 +68,7 @@ internal class DownloadRetryLoop(
             if (failed.failure.cause == DownloadFailureCause.NETWORK && connectivity.now().online) {
                 health.noteTrouble(LinkTrouble.DOWNLOAD_NETWORK_FAILURE)
             }
-            when (val next = policy.decide(failed.failure, connectivity.now().online, tally)) {
+            when (val next = policy.decide(failed.failure, mayFetchNow(origin), tally)) {
                 is RetryDecision.PauseForSignal -> pausedForSignal(media, failed, tally, next)
                 is RetryDecision.WaitThenRetry -> waitThenRetry(media, failed, tally, next)
                 is RetryDecision.GiveUp -> {
@@ -77,6 +77,11 @@ internal class DownloadRetryLoop(
                 }
             }
         }
+    }
+
+    fun mayFetchNow(origin: DownloadOrigin): Boolean {
+        val signal = connectivity.now()
+        return signal.online && origin.mayUse(signal, automaticMayUse)
     }
 
     private fun landed(media: MediaItem, tally: AttemptTally) {
@@ -210,9 +215,7 @@ internal class DownloadRetryLoop(
             val signal = connectivity.now()
             val phase = when {
                 !signal.online -> DownloadPhase.WaitingForSignal(since, kept)
-                origin == DownloadOrigin.WIFI_ONLY && signal.metered -> DownloadPhase.WaitingForWifi(since, kept)
-                origin == DownloadOrigin.AUTOMATIC && !automaticMayUse(signal) ->
-                    DownloadPhase.WaitingForWifi(since, kept)
+                !origin.mayUse(signal, automaticMayUse) -> DownloadPhase.WaitingForWifi(since, kept)
                 else -> break
             }
             if (phase != announced) {
