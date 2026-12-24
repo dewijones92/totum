@@ -377,6 +377,10 @@
     <string name="settings_check_content_summary">Runs the same check the app does every 6 hours, and says what it found.</string>
     <string name="settings_check_content_running">⏳ Checking…</string>
     <string name="settings_check_content_nothing">📭 Nothing new since the last check.</string>
+    <plurals name="settings_check_content_unread">
+        <item quantity="one">⚠️ %1$d source could not be checked, so there may be more.</item>
+        <item quantity="other">⚠️ %1$d sources could not be checked, so there may be more.</item>
+    </plurals>
     <plurals name="settings_check_content_found">
         <item quantity="one">🔔 Notified you about %1$d new item.</item>
         <item quantity="other">🔔 Notified you about %1$d new items.</item>
