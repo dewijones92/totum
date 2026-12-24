@@ -15,7 +15,7 @@ public object TeeVerdict {
             "it is a live stream, which is never cached, so there is nothing to copy [route=$route]"
         route == "the torrent server" ->
             "it streams from the torrent server on loopback, which is never cached [route=$route]"
-        route == "a local file" -> "it plays from a local file, not a stream [route=$route]"
+        route == LOCAL_FILE -> "it plays from a local file, not a stream [route=$route]"
         else ->
             "no audio stream of it has opened through the playback cache (a muxed stream, a podcast enclosure " +
                 "whose cache key lives for one launch, or an audio stream not opened yet) [route=$route]"
