@@ -168,7 +168,7 @@ Chaquopy and Exsurge exceptions) and wins if the two ever disagree.
   video but queued as a podcast enclosure. Anything holding a `PlayHandle`
   reads `PlayHandle.pillar` instead — it knows exactly rather than guessing.
 - **ffmpeg IS bundled** as a minimal static binary (`libffmpeg.so` in
-  `app/src/main/jniLibs/<abi>`, ~7MB; built from FFmpeg 7.1.1 by
+  `app/src/main/jniLibs/<abi>`, ~7MB; built from FFmpeg 7.1.6 by
   `tools/ffmpeg/build-ffmpeg-android.sh`, remux-only — no decoders/encoders).
   **ffprobe is bundled too** (`libffprobe.so`, another ~7MB per ABI): yt-dlp's
   ModifyChapters postprocessor — the one that cut SponsorBlock segments out of
