@@ -30,6 +30,7 @@ import com.dewijones92.totum.moments.MomentActions
 import com.dewijones92.totum.music.ArtistCredits
 import com.dewijones92.totum.music.discoverSeed
 import com.dewijones92.totum.notforme.NotForMeRejecter
+import com.dewijones92.totum.pins.PinHoldings
 import com.dewijones92.totum.playback.ItemAction
 import com.dewijones92.totum.settings.DownloadChoice
 import com.dewijones92.totum.targets.TargetsRepository
@@ -118,6 +119,7 @@ internal fun ProvideItemActions(
         LocalMoments provides remember(container) { momentsHostOf(container) },
         LocalPins provides rememberPinActions(container),
         LocalRecent provides container.recentActions,
+        LocalPinHoldings provides remember(container) { pinHoldingsOf(container) },
         LocalFavourites provides remember(container) {
             FavouritesHost(container.musicFavourites, container.applicationScope)
         },
@@ -304,6 +306,14 @@ private class ContainerItemActions(
 }
 
 internal class ItemLinks(val copy: (String, String) -> Unit, val share: (String, String) -> Unit)
+
+private fun pinHoldingsOf(container: AppContainer) = PinHoldings(
+    episodes = container.podcastRepository.observeEpisodes(),
+    downloaded = container.downloadManager.observeDownloaded(),
+    downloadStates = container.downloadManager.observeDownloads(),
+    playStates = container.rowPlayStates,
+    scope = container.applicationScope,
+)
 
 private fun momentsHostOf(container: AppContainer): MomentsHost {
     val moments = MomentActions(container.playbackController, container.playbackQueue, container.playbackProgressStore)

@@ -703,6 +703,26 @@ Never a report body or a token.
 Tests: `DiagnosticsUploaderTest`, `ReportSinkTest`, `ReportDrainTest`, `StateCacheTest`, `DiagnosticsStorePruneTest`,
 `tools/crashlog-server/tests/test_ingest_gzip_and_keys.py`.
 
+### In parts, from where it stopped (2026-12-24, ADR 263)
+
+This changes four things said above: a bad link no longer uses up a state's attempts, a pass cannot outlast its 8 minutes, the
+wait between background passes stops at 15 minutes, and "sent" is about the person's own report. See
+[ADR 263](../adr/0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) for the protocol and the numbers.
+
+| Piece | Where | Job |
+|---|---|---|
+| `PartUpload` | `:app` `diagnostics/` | one body, a slice at a time, going on from what the sink says it holds; knows nothing of HTTP |
+| `PartSizer`, `PartPacer` | `:app` | how big the next part is, and how soon it may start under nginx's limit |
+| `PartSentLog` | `:app` | `part-sent.tsv`: how far each upload got, across a restart |
+| `ReportSink` | `:app` | one plain post for a small body, parts for a big one, whole again for an old sink |
+| `BackgroundDrain.next` | `:app` | when the next background pass runs |
+| `parts.py` | `tools/crashlog-server` | the slices held on the Pi, and their bounds |
+
+One log line per upload in parts: `dewidebug state in parts: N bytes, went on from M, the sink last said it holds H; P part(s)
+landed, F failed, W told to wait, part sizes …, T ms; <why it ended>`. State block: `reports.waiting`, `reports.partSent`.
+Tests: `ReportPartsTest`, `ReportsGetThroughABadLinkTest`, `PartPiecesTest`, `ReportDrainTest`, `ReportSubmitterTest`,
+`tools/crashlog-server/tests/test_parts.py`.
+
 ### One wording, a crash queues its drain, a refusal is set aside (batch C, 2026-12-04)
 
 - **One family of words.** Every place that says a report is kept on the phone uses the same strings (`report_strings.xml`:
@@ -757,7 +777,7 @@ for the numbers and the reasons. **What a dump holds and what is redacted did no
 | `StateDumpSource` | `:app` | one build at a time on a quiet thread; waits up to 30 s for memory, stops when it runs low |
 | `BuildMeter` | `:app` | time, processor time and most memory of each stage |
 | `SharedBuild` | `:app` | a build outlives its pass by 10 s, and is shared by whoever asks meanwhile |
-| `StateBuildJournal` | `:app` | `diagnostics/state-builds.notes`: a build began and how it ended; after two the app did not live through, the report goes without its state |
+| `StateBuildJournal` | `:app` | `diagnostics/state-builds.notes`: a build began and how it ended; one the app did not live through costs its reports three of their five attempts, so after two they go without their state |
 
 In a report's state block: `stateDump.last` (how the last build went, with its numbers), `stateDump.lastUnfinished` (the stage
 and memory of the last build the app ended during) and `stateDump.sentWithout`. In the log, tag `diagnostics`: `state dump built

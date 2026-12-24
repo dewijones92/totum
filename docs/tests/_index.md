@@ -1816,6 +1816,12 @@ Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-
 | An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
 | What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
 | Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+| An upload in parts (ADR 263): a drop or a lost reply at each request, a restart, an old sink, a bare 503, a 401, a hash that does not match, parts that shrink and grow, the pace against a stand-in with nginx's own limits, a try that ends in time | JVM unit | `:app` `ReportPartsTest`, `PartPiecesTest` (stand-ins: `SinkStandIn`, `LinkStandIn`) |
+| A report and its state arriving whole over a link that keeps dropping and a phone that keeps restarting; "sent" said before the state goes; a new report going ahead of a state; a notice for a report its sender was told will retry | JVM, end to end on the phone's side | `:app` `ReportsGetThroughABadLinkTest` |
+| The sink's half: slices, gaps, repeats, a lost final reply, hostile headers, every bound | Python | `tools/crashlog-server/tests/test_parts.py` |
+| Pins rearranged (ADR 264): a move either way, a pin added or removed mid-drag, what is written down, the app icon's shortcut; a backup's order landing on a new phone and on one with pins of its own; when the menu offers Rearrange | JVM unit | `:app` `PinMoveTest`, `PinBackupTest`, `PinMenuTest` |
+| What a pinned show or album holds, that a download getting further does not redraw it, and that a card's maker line is the row's first line | JVM unit | `:app` `PinHoldingsTest`, `MediaItemSubtitleTest` |
+| A pin's card: copy, maker, played, downloading, titles in line, large letters, a show, a playlist; Rearrange from the header and both menus; dragging, Move up and Move down. Pictures through `TestShots` | instrumented | `:app` `PinCardsTest`, `PinRearrangeTest` |
 
 ## Three format gaps (24 Dec 2026)
 
@@ -1843,7 +1849,7 @@ Not covered: a real broadcast recording, a real TV's strip, and a phone whose ow
 | Memory and time of the large library's dump on the emulator, held to a bound, and its text to the hash recorded with the old code | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
 | A build waits for memory, begins none while it stays low, stops part-way when it runs low or nobody wants it, is returned when it got to its end, and says each stage's time and memory; one at a time | JVM unit | `:app` `StateDumpSourceTest` |
 | A build outlives the pass that asked for it, stops after its grace, and is shared by the next pass | JVM unit | `:app` `SharedBuildTest` |
-| Two builds the app did not live through, counted for each report across restarts; a stopped one does not count | JVM unit | `:app` `StateBuildJournalTest` |
-| Low memory costs a report no attempt; no build after two unfinished ones, but a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
+| A build the app did not live through is handed out once after a restart, with the reports it was for; a stopped, failed or finished one is not | JVM unit | `:app` `StateBuildJournalTest` |
+| Low memory costs a report no attempt; two unfinished builds, or one and two failures, use up the five attempts, and a saved state still goes; a state finished after its pass was stopped is sent by the next | JVM unit | `:app` `DiagnosticsUploaderTest` |
 
 Not covered: a build on a real phone, and Android really setting `lowMemory`.

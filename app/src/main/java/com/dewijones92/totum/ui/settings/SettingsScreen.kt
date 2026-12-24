@@ -406,6 +406,20 @@ private fun waitingText(line: WaitingLine, waiting: WaitingReports): String = wh
         pluralStringResource(R.plurals.settings_waiting_reports_by_itself, waiting.reports, waiting.reports, waiting.kb)
     WaitingLine.REPORTS_BY_HAND ->
         pluralStringResource(R.plurals.settings_waiting_reports_by_hand, waiting.reports, waiting.reports, waiting.kb)
+    WaitingLine.REPORTS_PART_SENT ->
+        pluralStringResource(
+            R.plurals.settings_waiting_reports_part_sent,
+            waiting.reports,
+            waiting.reports,
+            waiting.percentSent ?: 0,
+        )
+    WaitingLine.STATES_PART_SENT ->
+        pluralStringResource(
+            R.plurals.settings_waiting_states_part_sent,
+            waiting.statesOnly,
+            waiting.statesOnly,
+            waiting.percentSent ?: 0,
+        )
     WaitingLine.STATES_BY_ITSELF ->
         pluralStringResource(R.plurals.settings_waiting_states_by_itself, waiting.statesOnly, waiting.statesOnly)
     WaitingLine.STATES_BY_HAND ->

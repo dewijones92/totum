@@ -28,6 +28,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.GZIPInputStream
 
 @Suppress("LargeClass")
@@ -42,6 +43,7 @@ class DiagnosticsUploaderTest {
     private var sinkBefore: Diag.Sink? = null
     private val scheduled = mutableListOf<Scheduled>()
     private val announced = mutableListOf<Int>()
+    private val wentWithout = mutableListOf<String>()
 
     private data class Scheduled(
         val reason: String,
@@ -116,7 +118,7 @@ class DiagnosticsUploaderTest {
         now: () -> Long = System::currentTimeMillis,
         passBudgetMs: Long = 60_000,
         sendBudget: SendBudget = SendBudget.DEFAULT,
-        noMoreBuildsFor: (String) -> String? = { null },
+        unfinishedBuildFor: () -> List<String> = { emptyList() },
         dump: suspend () -> ByteArray? = {
             dumpAsked++
             dumpBytes
@@ -131,7 +133,8 @@ class DiagnosticsUploaderTest {
         signedIn = { signedIn },
         sendToHome = { sendToHome },
         dump = dump,
-        noMoreBuildsFor = noMoreBuildsFor,
+        unfinishedBuildFor = unfinishedBuildFor,
+        wentWithoutState = { wentWithout += it },
         stateLimitBytes = stateLimitBytes,
         hasNetwork = hasNetwork,
         stateCacheFile = stateCacheFile,
@@ -256,7 +259,7 @@ class DiagnosticsUploaderTest {
         val outcome = uploader(listOf(file)).upload(becauseSomeoneAsked = false)
 
         assertTrue(file.exists())
-        assertEquals(Receipt(REPORT_ID, stateAttempts = 1), receipt(file))
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
         assertEquals(UploadOutcome(sent = 0, kept = 1, why = WaitReason.PI_ERROR), outcome)
         assertTrue(logged.any { "HTTP 503" in it && REPORT_ID in it && "kept pending" in it })
     }
@@ -352,33 +355,69 @@ class DiagnosticsUploaderTest {
         assertEquals(2, uploader(files).upload(becauseSomeoneAsked = false).sent)
     }
 
-    @Test
-    fun `a report whose state builds the app did not live through goes without one, and no build is tried`() =
-        runBlocking {
-            acceptReport()
-            val file = report("crash")
+    private fun appStarts(notes: File, failing: Boolean = false): Pair<StateBuildJournal, DiagnosticsUploader> {
+        val journal = StateBuildJournal(notes)
+        val uploader = uploader(
+            folder.root.listFiles { file -> file.extension == "json" }.orEmpty().toList(),
+            unfinishedBuildFor = journal::takeUnfinished,
+            dump = {
+                dumpAsked++
+                if (failing) error("the database is closed") else dumpBytes
+            },
+        )
+        return journal to uploader
+    }
 
-            val outcome = uploader(listOf(file), noMoreBuildsFor = { "the app ended 2 times" })
-                .upload(becauseSomeoneAsked = false)
+    @Test
+    fun `after two builds the app did not live through a report goes without its state, and no third is tried`() =
+        runBlocking {
+            val file = report("crash")
+            val notes = File(folder.root, DiagnosticsStore.STATE_BUILDS_NAME)
+            ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 0))
+            StateBuildJournal(notes).begin(listOf(file.name), "")
+            val (secondRun, uploader) = appStarts(notes, failing = true)
+            uploader.upload(becauseSomeoneAsked = false)
+            assertEquals(Receipt(REPORT_ID, stateAttempts = 4), receipt(file))
+            ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 3))
+            secondRun.begin(listOf(file.name), "")
+            dumpAsked = 0
+
+            val outcome = appStarts(notes).second.upload(becauseSomeoneAsked = false)
 
             assertEquals(UploadOutcome(sent = 1, kept = 0), outcome)
             assertEquals(0, dumpAsked)
-            assertEquals(1, server.requestCount)
+            assertEquals(0, server.requestCount)
             assertFalse(file.exists())
-            assertTrue(logged.any { "the app ended 2 times; the report stays without its state" in it })
+            assertEquals(listOf(file.name), wentWithout)
         }
 
     @Test
-    fun `a state already saved is sent even when no more builds are tried`() = runBlocking {
+    fun `failed gathers and one the app did not live through share the same five attempts`() = runBlocking {
+        val file = report("crash")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 1))
+
+        val outcome = uploader(
+            listOf(file),
+            unfinishedBuildFor = { listOf(file.name) },
+            dump = { error("the database is closed") },
+        ).upload(becauseSomeoneAsked = false)
+
+        assertEquals(1, outcome.sent)
+        assertFalse(file.exists())
+        assertEquals(listOf(file.name), wentWithout)
+    }
+
+    @Test
+    fun `a state already saved is sent even when every attempt to gather one is used up`() = runBlocking {
         val saved = File(folder.root, "state-cache.gz").apply { writeBytes(dumpBytes) }
-        acceptReport()
+        val file = report("crash")
+        ReportReceipt(file).write(Receipt(REPORT_ID, stateAttempts = 6))
         answer(202)
 
-        uploader(listOf(report("crash")), stateCacheFile = saved, noMoreBuildsFor = { "the app ended 2 times" })
-            .upload(becauseSomeoneAsked = false)
+        uploader(listOf(file), stateCacheFile = saved).upload(becauseSomeoneAsked = false)
 
-        val (_, state) = requests(2)
-        assertEquals(dumpBytes.toList(), state.body?.toByteArray()?.toList())
+        assertEquals(dumpBytes.toList(), next().body?.toByteArray()?.toList())
+        assertEquals(emptyList<String>(), wentWithout)
     }
 
     @Test
@@ -559,25 +598,44 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
-    fun `a state that keeps failing while the phone is online is given up on after its attempts, loudly`() =
-        runBlocking {
-            acceptReport()
-            val file = report("diagnostics")
-            repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS) { attempt ->
-                if (attempt > 0) assertTrue("still pending before attempt ${attempt + 1}", file.exists())
-                if (attempt == 0) answer(503) else answer(502)
-                uploader(listOf(file)).upload(becauseSomeoneAsked = false)
-            }
-
-            assertFalse(file.exists())
-            assertNull(receipt(file))
-            assertTrue(
-                logged.any {
-                    "giving up" in it && REPORT_ID in it && "${DiagnosticsUploader.MAX_STATE_ATTEMPTS} attempts" in it
-                },
-            )
-            assertEquals(1 + DiagnosticsUploader.MAX_STATE_ATTEMPTS, server.requestCount)
+    fun `a state that keeps failing to be gathered is given up on after its attempts, loudly`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+        repeat(DiagnosticsUploader.MAX_STATE_ATTEMPTS) { attempt ->
+            assertTrue("still pending before attempt ${attempt + 1}", file.exists())
+            uploader(listOf(file), dump = { error("the database is closed") }).upload(becauseSomeoneAsked = false)
         }
+
+        assertFalse(file.exists())
+        assertNull(receipt(file))
+        assertTrue(
+            logged.any {
+                "giving up" in it && REPORT_ID in it && "${DiagnosticsUploader.MAX_STATE_ATTEMPTS} attempts" in it
+            },
+        )
+        assertEquals("only the report was ever posted", 1, server.requestCount)
+    }
+
+    @Test
+    fun `a state is never given up on because the Pi is busy, broken or silent`() = runBlocking {
+        acceptReport()
+        val file = report("diagnostics")
+        val codes = listOf(503, 502, 429, 500, 504)
+        codes.forEach { code ->
+            answer(code)
+            uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+        }
+        server.enqueue(MockResponse.Builder().code(202).headersDelay(3, TimeUnit.SECONDS).build())
+        uploader(listOf(file), sendBudget = quickTimeouts).upload(becauseSomeoneAsked = false)
+
+        assertTrue(file.exists())
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
+        assertEquals(2 + codes.size, server.requestCount)
+
+        answer(202)
+        uploader(listOf(file)).upload(becauseSomeoneAsked = false)
+        assertFalse(file.exists())
+    }
 
     @Test
     fun `attempts made while the phone has no network do not use up the cap on a state`() = runBlocking {
@@ -663,7 +721,7 @@ class DiagnosticsUploaderTest {
         uploader(listOf(file), signedIn = false).upload(becauseSomeoneAsked = true)
 
         assertEquals(2, server.requestCount)
-        assertEquals(Receipt(REPORT_ID, stateAttempts = 1), receipt(file))
+        assertEquals(Receipt(REPORT_ID, stateAttempts = 0), receipt(file))
     }
 
     @Test
@@ -698,15 +756,19 @@ class DiagnosticsUploaderTest {
 
     @Test
     fun `a pass that has used up its time stops and says how many it left`() = runBlocking {
-        var clock = 0L
-        repeat(4) { acceptReport() }
+        val clock = AtomicLong(1_000_000)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                clock.addAndGet(100)
+                return MockResponse.Builder().code(202).body("""{"id":"$REPORT_ID"}""").build()
+            }
+        }
         val files = List(4) { report("non-fatal") }
 
-        val outcome = uploader(files, passBudgetMs = 250, now = { clock.also { clock += 100 } })
-            .upload(becauseSomeoneAsked = false)
+        val outcome = uploader(files, passBudgetMs = 150, now = clock::get).upload(becauseSomeoneAsked = false)
 
-        assertTrue("some went", outcome.sent in 1..3)
-        assertEquals(4, outcome.sent + outcome.kept)
+        assertEquals("two were posted before the time was up", 2, outcome.sent)
+        assertEquals(2, outcome.kept)
         assertTrue(logged.any { "time budget" in it && "left" in it })
     }
 

@@ -15,7 +15,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,7 +121,7 @@ class StateDumpSourceTest {
 
         assertTrue(failure.toString(), failure is MemoryIsLow)
         assertTrue(logged.toString(), logged.any { "state dump not built: stopped at the stage \"rows\"" in it })
-        assertNull(journal.giveUpOn("a.json"))
+        assertTrue(journal.diagnostics().getValue("stateDump.last").startsWith("⏹️"))
     }
 
     @Test

@@ -269,4 +269,6 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
 | 258 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0258-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |
 | 261 | [A 5-second hold on a button in the fullscreen controls switches the brightness and volume swipes off and on](0261-a-5-second-hold-switches-the-brightness-and-volume-swipes-off-and-on.md) | Accepted |
+| 263 | [A report goes in parts and goes on from where it stopped](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md) | Accepted |
+| 264 | [A pin says what its row says, and pins can be rearranged](0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md) | Accepted |
 | 266 | [A state dump is written a row at a time, gives way to the phone, and is not tried for ever](0266-a-state-dump-is-written-a-row-at-a-time-gives-way-and-is-not-tried-for-ever.md) | Accepted |

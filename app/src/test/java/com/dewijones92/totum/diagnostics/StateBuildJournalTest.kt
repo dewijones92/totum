@@ -1,8 +1,6 @@
 package com.dewijones92.totum.diagnostics
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,46 +21,40 @@ class StateBuildJournalTest {
     }
 
     @Test
-    fun `after two builds the app did not live through, the report goes without its state`() {
-        appEndsDuringABuild("a.json")
-        assertNull(appStarts().giveUpOn("a.json"))
-        appEndsDuringABuild("a.json")
-
-        val journal = appStarts()
-        val why = journal.giveUpOn("a.json")
-
-        assertNotNull(why)
-        assertTrue(why, "the app ended 2 times" in why!!)
-        assertTrue("a.json" in appStarts().diagnostics().getValue("stateDump.sentWithout"))
-    }
-
-    @Test
-    fun `each report counts only the builds that were for it`() {
-        appEndsDuringABuild("a.json")
+    fun `a build the app did not live through is handed out once, with the reports it was for`() {
         appEndsDuringABuild("a.json", "b.json")
 
-        val journal = appStarts()
-
-        assertNull(journal.giveUpOn("b.json"))
-        assertNotNull(journal.giveUpOn("a.json"))
-        assertNull(journal.giveUpOn("a.json"))
+        assertEquals(listOf("a.json", "b.json"), appStarts().takeUnfinished())
+        assertEquals(emptyList<String>(), appStarts().takeUnfinished())
     }
 
     @Test
-    fun `a build that was stopped or failed does not count, and one that finished starts the count again`() {
+    fun `one that nobody asked about yet is not forgotten by another start`() {
         appEndsDuringABuild("a.json")
+        appStarts()
+
+        assertEquals(listOf("a.json"), appStarts().takeUnfinished())
+    }
+
+    @Test
+    fun `a build that was stopped, failed or finished is not unfinished`() {
         appStarts().run {
             begin(listOf("a.json"), "")
             stopped("memory was low")
         }
-        assertNull(appStarts().giveUpOn("a.json"))
+        assertEquals(emptyList<String>(), appStarts().takeUnfinished())
         appStarts().run {
             begin(listOf("a.json"), "")
             finished("built")
         }
-        appEndsDuringABuild("a.json")
+        assertEquals(emptyList<String>(), appStarts().takeUnfinished())
+    }
 
-        assertNull(appStarts().giveUpOn("a.json"))
+    @Test
+    fun `a report that went without its state is named in the next report`() {
+        appStarts().wentWithout("a.json")
+
+        assertTrue("a.json" in appStarts().diagnostics().getValue("stateDump.sentWithout"))
     }
 
     @Test
@@ -82,7 +74,7 @@ class StateBuildJournalTest {
 
         val journal = appStarts()
 
-        assertNull(journal.giveUpOn("a.json"))
+        assertEquals(emptyList<String>(), journal.takeUnfinished())
         assertEquals("▫️ none", journal.diagnostics()["stateDump.lastUnfinished"])
     }
 

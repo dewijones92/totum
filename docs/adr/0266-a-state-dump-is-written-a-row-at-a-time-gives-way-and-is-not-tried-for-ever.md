@@ -11,6 +11,8 @@ updated: 2026-12-24
 - Date: 2026-12-24
 - Extends: [ADR 159](0159-a-crash-screen-and-a-state-dump-for-every-report.md) (the state dump),
   [ADR 206](0206-diagnostics-reach-the-pi-on-their-own-when-there-is-signal.md) (one drain, the saved state)
+- Keeps the rule of [ADR 263](0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md): only a dump that could not be
+  gathered counts towards a report's five attempts, never a bad link
 - Related: [ADR 252](0252-android-s-record-of-why-the-process-ended-is-read-at-every-start-and-an-unexpected-end-is-reported.md) (Android's record of why the app ended)
 - Source: finding 349. Dewi asked for the fix; how it is done is Claude's call.
 
@@ -50,11 +52,13 @@ Read from the code, the work was:
 4. **A finished build is kept.** The build belongs to the app, not to the pass that asked (`SharedBuild`). When the pass is
    stopped the build has 10 more seconds; then it stops at the next row. If it finishes it is saved, and the next pass sends it.
    A pass that asks meanwhile gets the same build.
-5. **Two builds the app did not live through are enough.** `StateBuildJournal` notes on disk that a build began, for which
-   reports, and the stage it reached. If the next process finds that note, each of those reports counts one unfinished build. At
-   two the report goes without its state, the log says so, and the next report's state block does too (`stateDump.sentWithout`).
-   A build that was stopped, or failed with an exception, does not count. Any process end counts, also an app update or a
-   restart of the phone, because the note cannot tell them apart. The worst that can do is cost one report its state.
+5. **Two builds the app did not live through are enough, on the one counter there is.** `StateBuildJournal` notes on disk that
+   a build began, for which reports, and the stage it reached. If the next process finds that note, the build counts as **three
+   of the five attempts** of each of those reports (`Receipt.stateAttempts`), because it cost the person the app. So two use
+   them up, and so does one with two ordinary failures. The report then goes without its state, the log says so, and the next
+   report's state block does too (`stateDump.sentWithout`). A state that is already saved is still sent. Any process end counts,
+   also an app update or a restart of the phone, because the note cannot tell them apart. The worst that can do is cost a
+   report its state.
 6. **It measures itself.** One log line and `stateDump.last` in the state block give the time and processor time of each
    stage, and the Java and native heap before and at most.
 
