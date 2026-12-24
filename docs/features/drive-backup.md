@@ -67,6 +67,12 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
 - **Prompt** at every launch until set up or "Don't ask again" (hidden under instrumentation). On a phone with no
   history and no playlists it offers a **restore** instead: choose the folder (or the file) the other phone backs
   up to; Totum restores the latest and keeps backing up there.
+- **A restore that fails (2026-12-24, [ADR 277](../adr/0277-a-place-that-already-holds-a-backup-is-never-written-over-by-a-phone-that-did-not-restore-it.md)):**
+  the prompt says why and offers 🔄 Try again, another folder or file, or 🌱 Start fresh. Until one of them works the place is not
+  set up and nothing is written there. A folder that could not be listed is never taken for an empty one.
+- **A backup already there is kept (2026-12-24, ADR 277):** before this phone's first write to a folder it never restored from or
+  wrote to, the latest and daily copies there become `totum-backup-kept-….json`, which the seven-day tidy leaves alone and Restore…
+  lists last. One file that already holds a backup is refused ("⛔ Not used: …") and another place is asked for.
 - **The real place (2026-12-24):** the row names where the backup is from the picked address's provider: Google Drive, this
   phone, a memory card or USB drive, or another app. On this phone it adds "⚠️ This backup is only on this phone" and offers
   "Use one Drive file". Before, every folder was called a Drive folder.
@@ -89,7 +95,9 @@ folder through the same picker: the prompt offered a restore, the backup was cho
 up continued to that folder. That run is what found the lost settings above. The earlier line here said it was not
 verified, which was true until then. **Not verified:** Google Drive itself, which has still not been seen on a device.
 
-Tests: `BackupPlaceTest` (each provider's words, nothing logged holds the address), `ABackupOnlyOnThisPhoneSaysSoTest`
+Tests: `AFailedRestoreKeepsTheGoodBackupTest` (every way a first restore fails, start fresh, Settings, a phone set up before the rule),
+`SafListingTest`, `ABackupAlreadyInAPickedFolderIsKeptTest` (instrumented, a stand-in provider: rename, copy, still loading, an error),
+`ARestoreThatFailedSaysWhatToDoTest` (instrumented, the dialogs and their pictures), `BackupPlaceTest` (each provider's words, nothing logged holds the address), `ABackupOnlyOnThisPhoneSaysSoTest`
 (instrumented, the warning and its picture), `CredentialsStayOutOfAndroidsOwnBackupTest`, `DriveBackupTest`, `BackupSchedulerTest`, `BackupServiceTest` (groups and history, queue left out),
 `PreferenceBackupTest` (every setting round-trips, older backups and unreadable values leave the phone's own, the
 secrets and SABR are never exported, every setting is decided), `BackupExtraTest` (`withExtra`: exported, restored and

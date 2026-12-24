@@ -1,29 +1,59 @@
 package com.dewijones92.totum.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.dewijones92.totum.R
-import com.dewijones92.totum.backup.drive.DriveBackup
+import com.dewijones92.totum.backup.drive.BackupLocation
+import com.dewijones92.totum.backup.drive.LaunchBackup
+import com.dewijones92.totum.backup.drive.LaunchStep
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.diagnostics.runningUnderInstrumentation
 import com.dewijones92.totum.stars.observeYourPlaylists
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Ask { NOTHING, BACK_UP, RESTORE }
+
+@Stable
+private class LaunchRun(private val scope: CoroutineScope, private val onEnded: (LaunchStep) -> Unit) {
+    var working by mutableStateOf(false)
+        private set
+    var trouble by mutableStateOf<LaunchStep.Trouble?>(null)
+
+    fun go(step: suspend () -> LaunchStep) {
+        working = true
+        scope.launch {
+            try {
+                val next = step()
+                Diag.log("backup", "launch prompt: $next")
+                trouble = next as? LaunchStep.Trouble
+                if (trouble == null) onEnded(next)
+            } finally {
+                working = false
+            }
+        }
+    }
+}
 
 @Composable
 fun DriveBackupPrompt(container: AppContainer) {
@@ -40,12 +70,41 @@ fun DriveBackupPrompt(container: AppContainer) {
         }
         Diag.log("backup", "launch prompt: $ask (setUp=${drive.isSetUp} neverAsk=${drive.neverAsk})")
     }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val backingUp = stringResource(R.string.drive_backup_working)
+    val restoring = stringResource(R.string.drive_backup_restoring)
+    val restored = stringResource(R.string.drive_backup_restored)
+    val launch = remember(drive) { LaunchBackup(drive, container.operations, backingUp, restoring) }
+    val run = remember(drive) {
+        LaunchRun(scope) { ended ->
+            ask = Ask.NOTHING
+            if (ended is LaunchStep.Restored) {
+                val told = String.format(restored, ended.summary.readable())
+                Toast.makeText(context, told, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val pickers = rememberDriveLocationPickers { location ->
-        val restoring = ask == Ask.RESTORE
-        ask = Ask.NOTHING
-        drive.chose(location)
-        scope.launch { if (restoring) restoreLatest(drive) else drive.backUpNow("location chosen at launch") }
+        val backUpThere = ask != Ask.RESTORE || run.trouble is LaunchStep.NeedsAnotherPlace
+        run.go {
+            if (backUpThere) launch.backUp(location, "location chosen at launch") else launch.restore(location)
+        }
+    }
+    if (run.working) return
+    run.trouble?.let { now ->
+        LaunchTroubleDialog(
+            trouble = now,
+            pickers = pickers,
+            onTryAgain = { location -> run.go { launch.restore(location) } },
+            onStartFresh = { location -> run.go { launch.startFresh(location) } },
+            onNotNow = {
+                run.trouble = null
+                ask = Ask.NOTHING
+                Diag.log("backup", "launch prompt: not now, after $now")
+            },
+        )
+        return
     }
     val showing = ask ?: return
     if (showing == Ask.NOTHING) return
@@ -91,14 +150,55 @@ private fun AskDialog(restore: Boolean, pickers: DriveLocationPickers, onNotNow:
     )
 }
 
-private suspend fun restoreLatest(drive: DriveBackup) {
-    val latest = drive.copies().firstOrNull { it.first.name == DriveBackup.LATEST } ?: drive.copies().firstOrNull()
-    if (latest == null) {
-        Diag.warn("backup", "restore at launch: no backup found in the chosen folder; backing up there instead")
-        drive.backUpNow("nothing to restore; first backup")
-        return
-    }
-    drive.restore(latest.first, latest.second)
+@Composable
+internal fun LaunchTroubleDialog(
+    trouble: LaunchStep.Trouble,
+    pickers: DriveLocationPickers,
+    onTryAgain: (BackupLocation) -> Unit,
+    onStartFresh: (BackupLocation) -> Unit,
+    onNotNow: () -> Unit,
+) {
+    val failed = trouble as? LaunchStep.RestoreFailed
+    AlertDialog(
+        modifier = Modifier.testTag(DRIVE_BACKUP_TROUBLE_TAG),
+        onDismissRequest = onNotNow,
+        title = {
+            val title =
+                if (failed != null) R.string.drive_backup_trouble_title else R.string.drive_backup_another_place_title
+            Text(stringResource(title))
+        },
+        text = {
+            val body = when (trouble) {
+                is LaunchStep.RestoreFailed -> stringResource(R.string.drive_backup_trouble_body, trouble.why)
+                is LaunchStep.NeedsAnotherPlace ->
+                    stringResource(R.string.drive_backup_another_place_body, trouble.where)
+            }
+            Text(body, Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            Column {
+                failed?.let {
+                    TextButton(onClick = { onTryAgain(it.location) }) {
+                        Text(stringResource(R.string.drive_backup_try_again))
+                    }
+                }
+                TextButton(onClick = pickers.folder) {
+                    Text(stringResource(R.string.drive_backup_choose_another_folder))
+                }
+                TextButton(onClick = if (failed != null) pickers.existingFile else pickers.file) {
+                    val existing = R.string.drive_backup_choose_another_file
+                    Text(stringResource(if (failed != null) existing else R.string.drive_backup_new_file))
+                }
+                failed?.let {
+                    TextButton(onClick = { onStartFresh(it.location) }) {
+                        Text(stringResource(R.string.drive_backup_start_fresh))
+                    }
+                }
+                TextButton(onClick = onNotNow) { Text(stringResource(R.string.drive_backup_not_now)) }
+            }
+        },
+    )
 }
 
 const val DRIVE_BACKUP_PROMPT_TAG = "drive-backup-prompt"
+const val DRIVE_BACKUP_TROUBLE_TAG = "drive-backup-trouble"

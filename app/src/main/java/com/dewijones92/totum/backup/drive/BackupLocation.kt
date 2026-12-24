@@ -15,13 +15,24 @@ interface BackupLocationStore {
     var neverAsk: Boolean
 
     fun set(location: BackupLocation?)
+
+    fun isOurs(location: BackupLocation): Boolean
+
+    fun makeOurs(location: BackupLocation)
 }
 
 class InMemoryBackupLocationStore(override var current: BackupLocation? = null) : BackupLocationStore {
     override var neverAsk: Boolean = false
+    private val ours = listOfNotNull(current?.uri).toMutableSet()
 
     override fun set(location: BackupLocation?) {
         current = location
+    }
+
+    override fun isOurs(location: BackupLocation): Boolean = location.uri in ours
+
+    override fun makeOurs(location: BackupLocation) {
+        ours += location.uri
     }
 }
 
@@ -38,8 +49,21 @@ class SharedPrefsBackupLocationStore(context: Context) : BackupLocationStore {
             Diag.log("backup", "never ask about Drive backup: $value")
         }
 
+    private val ours: Set<String>
+        get() = prefs.getStringSet(KEY_OURS, null) ?: setOfNotNull(current?.uri)
+
+    override fun isOurs(location: BackupLocation): Boolean = location.uri in ours
+
+    override fun makeOurs(location: BackupLocation) {
+        if (isOurs(location)) return
+        val now = ours + location.uri
+        prefs.edit { putStringSet(KEY_OURS, now) }
+    }
+
     override fun set(location: BackupLocation?) {
+        val before = ours
         prefs.edit {
+            putStringSet(KEY_OURS, before)
             if (location == null) {
                 remove(
                     KEY_URI
@@ -53,6 +77,7 @@ class SharedPrefsBackupLocationStore(context: Context) : BackupLocationStore {
     private companion object {
         const val KEY_URI = "uri"
         const val KEY_FOLDER = "isFolder"
+        const val KEY_OURS = "ours"
         const val KEY_NEVER_ASK = "neverAsk"
     }
 }

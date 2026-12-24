@@ -1883,3 +1883,14 @@ later: the YouTube history tests, the Room tests, the delete during recovery, an
 
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
+## Bug hunt 5: backup, alarms, Exsurge, stats, large text (24 Dec 2026)
+
+Not run by the builder (no Gradle, no emulator): CI runs them. None has been seen red.
+
+| What | Kind | Test |
+|---|---|---|
+| A first restore that cannot be listed, opened, read or finished is told, sets nothing up and writes nothing; try again; start fresh keeps every copy for good; one file is refused, from the prompt and from Settings; a phone set up before the rule; a cancelled restore (ADR 277) | JVM unit | `:app` `AFailedRestoreKeepsTheGoodBackupTest`, `DriveBackupCheckTest` (1 changed) |
+| No answer, still loading and an error are never an empty folder | JVM unit | `:app` `SafListingTest` |
+| The same against Android's own document calls: rename, copy where renaming is refused, waiting for a folder that loads, one file with no room | instrumented (a stand-in provider) | `:app` `ABackupAlreadyInAPickedFolderIsKeptTest` |
+| The failed-restore dialog says why and each button does its own thing; pictures `backup-restore-failed`, `backup-needs-another-place` | instrumented | `:app` `ARestoreThatFailedSaysWhatToDoTest` |

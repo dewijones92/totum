@@ -3,7 +3,7 @@ title: Backups are test-read weekly
 kind: feature
 status: built 2026-11-06; tests written in part (`DriveBackupCheckTest`; the Settings row text and a real Drive location are still owed)
 area: backup
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Backups are test-read weekly
@@ -18,7 +18,7 @@ Dewi, 2026-11-06. Weekly (`backup-check`, a [periodic job](periodic-jobs.md)) `D
 location's copies, reads the newest (`copies()` order: latest and dailies by modified time) and decodes it with
 `BackupCodec.decode`. It **never restores** (`service.restore` is not called).
 
-Outcomes (`BackupCheck`): `Readable(copy, where, bytes)`, `Unreadable(why, where)` (no copy found, could not be opened,
+Outcomes (`BackupCheck`): `Readable(copy, where, bytes)`, `Unreadable(why, where)` (the place could not be listed, no copy found, could not be opened,
 read back empty, not a backup, or from a newer Totum), `NotSetUp` (the job is skipped and records nothing).
 
 ## What the person sees
