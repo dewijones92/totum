@@ -2,12 +2,12 @@
 title: The Pi updates itself to each Latest release when it is idle
 kind: adr
 status: accepted
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # 250. The Pi updates itself to each Latest release when it is idle
 
-- Status: Accepted
+- Status: Accepted; "No rollback" and exit 7 on a server that is down superseded by [ADR 267](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md) (2026-12-24)
 - Date: 2026-12-18
 - Supersedes: the "run by hand … no timer" part of [ADR 235](0235-the-pi-and-phone-say-when-they-drift-and-share-resume-pre-summaries-and-an-inbox.md)
   section 1 (the idle guard itself stays)
@@ -343,7 +343,7 @@ Options weighed with Dewi:
   leaves the Pi alone ("the Pi is ahead") until Latest passes it.
 - **Only `totum-fetch`.** `ai-service`, `totum-auth`, TorrServer, Prowlarr and the rest are still deployed by hand as
   `server/README.md` says, and `updatepi.sh` still updates their images weekly.
-- **No rollback.** A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
+- **No rollback** (superseded by [ADR 267](0267-the-pi-goes-back-to-its-last-healthy-release-when-an-update-is-not-healthy.md): it goes back by itself). A Latest release that breaks the Pi stays until a newer one, or a release deployed by hand. After a
   rollback by hand, the timer would put Latest straight back, so `server/README.md` gives the hold, **before** the roll
   back, in this order: `sudo systemctl disable --now totum-update.timer`; `journalctl -u totum-update -n 5 --no-pager`;
   `sudo systemctl stop totum-update.service` only if the journal, re-read just before the stop, shows a run waiting for

@@ -22,6 +22,7 @@ internal class HomeHealth(
         val ai: suspend () -> AiState,
         val jellyfin: (suspend () -> Boolean)? = null,
         val youTube: Politeness? = null,
+        val wentBack: () -> List<HomeProblem> = { emptyList() },
     )
 
     enum class AiState { SIGNED_IN, NOT_SIGNED_IN, UNKNOWN, UNREACHABLE, LOCAL }
@@ -73,6 +74,7 @@ internal class HomeHealth(
                     )
                 )
             }
+            addAll(probes.wentBack())
             addAll(stalled(jobs))
             addAll(filing.current())
             probes.youTube?.let { addAll(youTubeBackOffs(it, youTubeSignedIn)) }
