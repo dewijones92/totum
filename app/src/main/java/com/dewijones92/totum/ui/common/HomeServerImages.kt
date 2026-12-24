@@ -6,17 +6,25 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.dewijones92.totum.data.torrent.sendingTheHomeToken
 import com.dewijones92.totum.phonemedia.PhoneThumbnailFetcher
+import com.dewijones92.totum.pictures.PicturesOnThisPhone
+import com.dewijones92.totum.pictures.SavedPictureFetcher
 import okhttp3.OkHttpClient
 
 internal fun homeServerImageClient(): OkHttpClient = OkHttpClient.Builder()
     .sendingTheHomeToken()
     .build()
 
-internal fun homeServerAwareImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context)
+internal fun homeServerAwareImageLoader(context: PlatformContext, pictures: PicturesOnThisPhone?): ImageLoader {
+    val network = OkHttpNetworkFetcherFactory(callFactory = { pictures?.client ?: homeServerImageClient() })
+    return ImageLoader.Builder(context)
         .components {
             add(PhoneThumbnailFetcher.Factory(context))
-            add(OkHttpNetworkFetcherFactory(callFactory = { homeServerImageClient() }))
+            if (pictures != null) {
+                add(SavedPictureFetcher.Factory(pictures.saved, network, pictures::link, pictures.loads))
+            }
+            add(network)
         }
+        .apply { if (pictures != null) eventListener(pictures.loads.listener) }
         .crossfade(true)
         .build()
+}

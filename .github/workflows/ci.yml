@@ -229,7 +229,7 @@ jobs:
           MOST: 50
         run: |
           mkdir -p evidence
-          find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
+          find . -path '*/build/outputs/connected_android_test_additional_output/*' \( -name '*.png' -o -name '*.txt' \) -exec cp -t evidence {} +
           echo "dewidebug $(ls evidence | wc -l) screenshot(s):" evidence/*
           over=$(( $(ls evidence | wc -l) - MOST ))
           for shot in evidence/*.png; do
