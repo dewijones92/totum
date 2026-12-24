@@ -813,6 +813,7 @@ Tests: `LargeStateDumpTest`, `StateGatheringTest`, `SkippedRulesChangeNothingTes
 | … but sending by itself is off | ✅ Report sent. 📤 Extra details did not go. Sending by itself is off, so tap send to send them |
 | Everything is there | ✅ Report and details sent |
 | The details were given up | ✅ Report sent. ⚠️ The extra details could not be added |
+| The Pi refused the newest report, also while an older one waits for its details | ❌ Your Pi refused the report, so it is set aside on the phone and will not be sent again |
 | The report itself has not gone | 📤 1 report waiting (9 KB), it will send when there's signal (or the reason that applies) |
 
 `WaitingReports.why` is about reports and `detailsWhy` about details, so a reason about details is never given for a report. The

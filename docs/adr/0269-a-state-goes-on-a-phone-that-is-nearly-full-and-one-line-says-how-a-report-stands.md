@@ -64,9 +64,10 @@ memory, so its state waits".
    that a report waits. Settings and the crash screen show the same line; the toast says "✅ Report sent. 📤 Extra details are on
    their way". When they are there: "✅ Report and details sent". When they were given up: "⚠️ The extra details could not be
    added". The phone remembers what became of the newest report that brings details, by name, so an older report's details never
-   speak for it, and a report refused earlier is still called refused. A tap that finds nothing left to send says "✅ No report is
-   left to send", unless what became of the newest is known. With no signal the details "follow by themselves when there's
-   signal". The notice for a late report no longer says the same thing in its title and its text.
+   speak for it. A newest report that was refused earlier is still called refused, also while an older one waits for its details.
+   A tap that finds nothing left to send says "✅ No report is left to send", unless what became of the newest is known.
+   With no signal the details "follow by themselves when there's signal". The notice for a late report no longer says the
+   same thing in its title and its text.
 6. **A dump says how the builds went.** The last five builds and the last time none was begun are kept, also the failed ones,
    and are in the next dump (`builds`, its last field, with the numbers of the build that wrote it) and in the next report's
    state block (`stateDump.earlier`, `stateDump.notBegun`). Each line has the memory available at the start, at least and at the

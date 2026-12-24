@@ -26,6 +26,7 @@ internal sealed interface ReportStatus {
         fun of(last: ReportFate?, waiting: WaitingReports): ReportStatus? = when {
             last is ReportFate.Refused || last is ReportFate.NotWritten -> Line(last.rowText())
             waiting.reports > 0 -> reportsWaiting(waiting)
+            last != null && waiting.newest == ReportEnd.REFUSED -> Line(R.string.report_refused)
             waiting.statesOnly > 0 -> detailsWaiting(waiting)
             last == null -> null
             else -> Line(waiting.newest?.text() ?: last.rowText())
