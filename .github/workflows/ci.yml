@@ -304,7 +304,15 @@ jobs:
         run: tools/ci/apt-install.sh ffmpeg
 
       - name: Preflight (workflow + CI lists)
-        run: python3 tools/ci/preflight.py
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python3 tools/ci/preflight.py 2>&1 | tee evidence/preflight.txt
+
+      # Preflight runs these too, but says only how many there were. This names each one, as evidence.
+      - name: The sign-in service's tests by name
+        shell: bash
+        run: python3 server/totum-auth/server_test.py -v 2>&1 | tee evidence/sign-in-service.txt
 
       - name: Static analysis (detekt)
         run: ./gradlew detekt --no-daemon --continue
@@ -327,7 +335,7 @@ jobs:
           python3 tools/ci/test-summary.py "Unit tests" \
             $(ls -d */build/test-results */*/build/test-results 2>/dev/null)
 
-      - name: Keep the unit tests as evidence for the pull request
+      - name: Keep the unit tests and the logs as evidence for the pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
         with:
