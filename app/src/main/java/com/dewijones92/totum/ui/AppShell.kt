@@ -283,7 +283,7 @@ private fun rememberNewEpisodes(container: AppContainer, selected: TopLevelDesti
     val context = LocalContext.current
     val store = remember { TabSeenStore(context.applicationContext) }
     val seen by store.seen.collectAsStateWithLifecycle()
-    val loaded by container.podcastRepository.observeEpisodes()
+    val loaded by remember(container) { container.podcastRepository.observeEpisodes() }
         .collectAsStateWithLifecycle<List<com.dewijones92.totum.domain.MediaItem>?>(initialValue = null)
     val episodes = loaded
     val current by rememberUpdatedState(episodes)
@@ -312,7 +312,9 @@ private fun rememberNewEpisodes(container: AppContainer, selected: TopLevelDesti
         look("tab opened")
         onDispose { look("tab left") }
     }
-    val count = TabNews.newEpisodes(episodes.orEmpty(), podcastsSeen, Instant.now())
+    val count = remember(episodes, podcastsSeen, selected) {
+        TabNews.newEpisodes(episodes.orEmpty(), podcastsSeen, Instant.now())
+    }
     LaunchedEffect(
         count
     ) { if (count > 0) Diag.log("nav", "Podcasts badge: $count episode(s) arrived since last looked") }
@@ -331,7 +333,8 @@ private fun BottomBar(
 ) {
     val starting by container.playbackQueue.starting.collectAsStateWithLifecycle()
     val news by container.groupNews.states.collectAsStateWithLifecycle()
-    val groups by container.sourceGroupStore.observeGroups().collectAsStateWithLifecycle(initialValue = emptyList())
+    val groups by remember(container) { container.sourceGroupStore.observeGroups() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val fresh = groups.sumOf { news[it.id.value]?.fresh?.size ?: 0 }
     val newEpisodes = rememberNewEpisodes(container, selected)
     val badges = TabNews.badges(

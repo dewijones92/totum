@@ -12,7 +12,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
@@ -36,6 +39,7 @@ public class RoomSubscriptionStore(
 
     override fun observeItems(): Flow<List<MediaItem>> =
         dao.observeEpisodes(sourceType.key).map { items -> items.map { it.toMediaItem() } }
+            .flowOn(Dispatchers.Default).conflate()
 
     override suspend fun contains(id: SourceId): Boolean = dao.countFeeds(id.value) > 0
 
