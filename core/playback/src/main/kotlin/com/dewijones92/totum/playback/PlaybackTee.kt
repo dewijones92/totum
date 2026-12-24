@@ -166,7 +166,7 @@ public object PlaybackTee : StreamTee {
         )
         return try {
             val outcome = filler.run()
-            if (!outcome.complete) return TeeOutcome.Failed("the filler ended without the whole stream")
+            if (!outcome.complete) throw IOException("the cache kept dropping parts of the stream while it was filled")
             copyOut(source(), offer, target)
             TeeOutcome.Completed(offer.length, teeBytes, networkBytes[offer.key]?.get() ?: UNKNOWN)
         } catch (e: CancellationException) {

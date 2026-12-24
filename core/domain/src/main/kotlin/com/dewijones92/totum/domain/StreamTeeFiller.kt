@@ -15,8 +15,11 @@ public class StreamTeeFiller(
         var chunks = 0
         var bytes = 0L
         var waits = 0
+        var everHeld = emptyList<ByteRange>()
+        var fetchedAgain = 0L
         while (true) {
             val now = held()
+            everHeld = plan.merged(everHeld + now)
             progress(now.sumOf { it.length })
             val holes = plan.holes(now)
             if (holes.isEmpty()) {
@@ -35,13 +38,27 @@ public class StreamTeeFiller(
                 wait()
                 continue
             }
+            fetchedAgain += chunk.lengthWithin(everHeld)
+            if (fetchedAgain > plan.length / MOST_FETCHED_AGAIN) {
+                log(
+                    "giving up: the cache keeps dropping parts of the stream while it is filled, so $fetchedAgain " +
+                        "bytes would be fetched twice [length=${plan.length} fetched=$bytes chunks=$chunks]",
+                )
+                return Outcome(false, chunks, bytes, waits)
+            }
             fetch(chunk)
+            everHeld = plan.merged(everHeld + chunk)
             chunks++
             bytes += chunk.length
         }
     }
 
+    private fun ByteRange.lengthWithin(ranges: List<ByteRange>): Long = ranges.sumOf {
+        (minOf(it.endExclusive, endExclusive) - maxOf(it.start, start)).coerceAtLeast(0)
+    }
+
     private companion object {
+        const val MOST_FETCHED_AGAIN = 10
         const val LOG_WAITS_EVERY = 30
     }
 }

@@ -32,6 +32,8 @@ public class StreamTeePlan(
         return holes
     }
 
+    public fun merged(ranges: List<ByteRange>): List<ByteRange> = holes(holes(ranges))
+
     public fun playheadBytes(spot: PlayerSpot): Long? {
         val duration = spot.durationMs?.takeIf { it > 0 } ?: return null
         return (length.toDouble() * spot.positionMs / duration).toLong().coerceIn(0, length)
