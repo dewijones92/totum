@@ -80,6 +80,26 @@ class AnUnplayableVideoSaysWhyWordsTest {
     }
 
     @Test
+    fun aFilmPlayingWithoutSoundIsNotCalledUnplayable() {
+        val tap = RefusedTap("Heat", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = null))
+
+        assertEquals(
+            "🔇 “Heat” plays without sound: no decoder for AC-4 on this phone",
+            context.refusalMessage(tap, signedIn = true),
+        )
+    }
+
+    @Test
+    fun aFilmPlayingItsOtherSoundTrackSaysWhichAndWhy() {
+        val tap = RefusedTap("Heat", null, problem = PlaybackProblem.NoDecoderForSound("AC-4", instead = "AAC"))
+
+        assertEquals(
+            "🔇 No decoder for AC-4 on this phone, so “Heat” plays its AAC sound track instead",
+            context.refusalMessage(tap, signedIn = true),
+        )
+    }
+
+    @Test
     fun anyOtherFailureNamesTheError() {
         val tap = RefusedTap("Heat", null, problem = PlaybackProblem.Failed("ERROR_CODE_IO_FILE_NOT_FOUND"))
 
