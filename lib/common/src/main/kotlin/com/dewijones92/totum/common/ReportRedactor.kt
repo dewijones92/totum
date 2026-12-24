@@ -114,13 +114,21 @@ public class ReportRedactor(
 
         private val HEX_SECRET = Regex(HEX_ID_AFTER_TORRENT)
 
+        /**
+         * An `sk-` key, but not a word that ends in "sk" ("ask-the-doctor…"). In JSON or in an address the key can
+         * come straight after an escape (`\n`, `%3D`) whose last character is a letter or a digit too.
+         */
+        private const val SK_KEY =
+            """(?:(?<![A-Za-z0-9])|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2}))""" +
+                """sk-[A-Za-z0-9_-]{20,}"""
+
         private val SHAPES = listOf(
             Regex("""(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"""),
             Regex("""eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}"""),
             Regex("""ya29\.[A-Za-z0-9._-]{16,}"""),
             Regex("""1//[A-Za-z0-9._-]{20,}"""),
             Regex("""AIza[A-Za-z0-9_-]{30,}"""),
-            Regex("""\bsk-[A-Za-z0-9_-]{20,}"""),
+            Regex(SK_KEY),
             Regex("""://[^/\s:@]+:[^/\s@]+@"""),
         )
 
@@ -137,7 +145,7 @@ public class ReportRedactor(
             Rule(Regex("""\b1//[A-Za-z0-9_-]{20,}"""), REDACTED),
             Rule(Regex("""\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"""), REDACTED),
             Rule(Regex("""\bAIza[A-Za-z0-9_-]{30,}"""), REDACTED),
-            Rule(Regex("""\bsk-[A-Za-z0-9_-]{20,}"""), REDACTED),
+            Rule(Regex(SK_KEY), REDACTED),
             Rule(
                 Regex(
                     """(?i)\b((?:[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|cookie)[\w-]*)""" +

@@ -193,6 +193,15 @@ class ReportRedactorTest {
     }
 
     @Test
+    fun `a real key is seen straight after an escape in JSON or in an address`() {
+        val key = "sk-abcdefghijklmnopqrstuvwx"
+        for (before in listOf("""the key:\n""", """\t""", """\u003d""", "key%3D", "key_")) {
+            assertTrue(before, ReportRedactor.looksSecret(before + key))
+            assertFalse(before, redactor.redact(before + key).contains(key))
+        }
+    }
+
+    @Test
     fun `keyed secrets are redacted with a colon or an equals sign`() {
         val out = redactor.redact(
             "password: hunter2hunter2 and AIzaSyA-1234567890abcdefghijklmnopqrstuv " +
