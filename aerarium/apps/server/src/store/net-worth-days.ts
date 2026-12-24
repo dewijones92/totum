@@ -15,7 +15,8 @@ export class NetWorthDaysStore {
       .prepare(
         `INSERT INTO net_worth_days (day, household, yours, recorded_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (day) DO UPDATE SET household = excluded.household, yours = excluded.yours,
-           recorded_at = excluded.recorded_at`,
+           recorded_at = excluded.recorded_at
+         WHERE net_worth_days.household <> excluded.household OR net_worth_days.yours <> excluded.yours`,
       )
       .run(day, household, yours, now);
   }

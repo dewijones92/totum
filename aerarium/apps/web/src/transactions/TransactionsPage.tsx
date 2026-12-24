@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
-import { useAsync } from '../ui/use-async.ts';
+import { useAsync, useDebounced } from '../ui/use-async.ts';
 
 const LIMIT = 300;
 
 export function TransactionsPage() {
-  const [q, setQ] = useState('');
+  const [typed, setTyped] = useState('');
+  const q = useDebounced(typed);
   const [account, setAccount] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
   const accounts = useAsync(() => api.accounts(), 'tx-accounts');
@@ -30,10 +31,10 @@ export function TransactionsPage() {
         <label>
           <span>{strings.transactions.search}</span>
           <input
-            value={q}
+            value={typed}
             placeholder={tips.txSearch}
             onChange={(e) => {
-              setQ(e.target.value);
+              setTyped(e.target.value);
             }}
           />
         </label>
