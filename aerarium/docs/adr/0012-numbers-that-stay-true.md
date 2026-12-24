@@ -39,7 +39,7 @@ weekly report's markets and debt. Whether an uncounted account's spending counts
 [backlog](../todos/_index.md).
 
 **A balance is never dated ahead.** The server and the form refuse a typed one after today. One already stored is kept and
-ignored until its day comes. A bank that dates a balance ahead has it filed under today.
+ignored until its day comes, so an account with no other balance shows none until then. A bank that dates a balance ahead has it filed under today.
 
 **A large payment waits a day before it is told.** The check runs after all syncs on what was stored a day ago, so the
 other half of a transfer has had four syncs to arrive. The cost: a real large payment is told a day later.

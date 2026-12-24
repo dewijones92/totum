@@ -33,10 +33,7 @@ const SELECT = `
   FROM accounts a
   JOIN connections c ON c.id = a.connection_id
   LEFT JOIN balances b ON b.account_id = a.id
-    AND b.as_of = COALESCE(
-      (SELECT MAX(as_of) FROM balances WHERE account_id = a.id AND as_of <= ?),
-      (SELECT MIN(as_of) FROM balances WHERE account_id = a.id)
-    )
+    AND b.as_of = (SELECT MAX(as_of) FROM balances WHERE account_id = a.id AND as_of <= ?)
 `;
 
 function toAccount(r: AccountRow): Account {

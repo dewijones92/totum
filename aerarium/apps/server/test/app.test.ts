@@ -155,6 +155,27 @@ describe('manual accounts', () => {
     expect(t.accounts.balanceHistory(id)).toHaveLength(3);
   });
 
+  it('does not count a balance before its day comes, even when it is the only one', async () => {
+    const t = testApp();
+    const id = t.accounts.upsert(
+      {
+        connectionId: 'manual',
+        externalId: 'example',
+        name: 'Example savings',
+        kind: 'savings',
+        currency: 'GBP',
+      },
+      '2026-10-31T00:00:00Z',
+    );
+    t.accounts.recordBalance(id, '2026-11-02', minor(1_000_000), 'GBP', '2026-10-31T00:00:00Z');
+    const worth = async () =>
+      ((await t.call('GET', '/api/dashboard')).body as Dashboard).netWorth.household;
+    expect(await worth()).toBe(0);
+    expect(t.accounts.get(id)).toMatchObject({ balance: null, balanceAsOf: null });
+    t.advance(24 * 3_600_000);
+    expect(await worth()).toBe(1_000_000);
+  });
+
   it('answers 404 for an unknown account', async () => {
     const t = testApp();
     expect((await t.call('PATCH', '/api/accounts/nope', { owner: 'joint' })).status).toBe(404);
