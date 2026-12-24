@@ -1821,7 +1821,7 @@ Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-jo
 
 | What | Kind | Test |
 |---|---|---|
-| A progress write that throws is skipped and the download lands; a final write, a failure row and start-up recovery are written again; a sibling job survives | JVM unit | `:core:data` `AFailedStoreWriteDoesNotLoseADownloadTest` |
+| A progress write that throws is skipped and the download lands; a final write, a failure row and start-up recovery are written again; one deleted while recovery waits stays deleted; a sibling job survives | JVM unit | `:core:data` `AFailedStoreWriteDoesNotLoseADownloadTest` |
 | A throwing job leaves the server's scope and its siblings running; a server that throws ends the process with 1; `/health` answers 503 on both listeners once the scope has ended; a poster that cannot be saved | JVM unit (real HTTP on loopback) | `:cli` `OneFailedJobDoesNotStopTheServerTest`, `LoopbackListenerTest`, `PosterRepairTest` |
 | Unsubscribing while the feed is being fetched | JVM unit + instrumented (Room) | `:core:data` `RefreshReportingTest`; `:core:database` `RoomSubscriptionStoreTest` |
 | A save that takes another feed's episode says how many and whose, with no title | instrumented (Room) | `:core:database` `RoomSubscriptionStoreTest` |

@@ -290,6 +290,7 @@ public class DefaultDownloadManager(
         val restarted = mutableListOf<MediaItemId>()
         val failed = mutableListOf<MediaItemId>()
         val dropped = mutableListOf<MediaItemId>()
+        val withdrawn = mutableListOf<MediaItemId>()
         store.observeAll().first()
             .filterValues { it is DownloadState.Downloading }
             .keys.forEach { id ->
@@ -299,17 +300,26 @@ public class DefaultDownloadManager(
                     Diag.warn("download", "dropping interrupted download ${id.value}: no record of what it was")
                     untilWritten("dropping ${id.value}") { store.remove(id) }
                     dropped += id
-                } else if (resumeOrFail(request)) {
-                    restarted += id
                 } else {
-                    failed += id
+                    when (resumeOrFail(request)) {
+                        Recovered.RESTARTED -> restarted += id
+                        Recovered.LEFT_FAILED -> failed += id
+                        Recovered.WITHDRAWN -> withdrawn += id
+                    }
                 }
             }
-        StrandedDownloads(restarted, failed, dropped)
+        StrandedDownloads(restarted, failed, dropped, withdrawn)
     }
 
-    private suspend fun isStranded(id: MediaItemId): Boolean = runningLock.withLock {
-        id !in stopping && !running.containsKey(id) && store.get(id) is DownloadState.Downloading
+    private enum class Recovered { RESTARTED, LEFT_FAILED, WITHDRAWN }
+
+    private suspend fun isStranded(id: MediaItemId): Boolean = ifStranded(id) {}
+
+    private suspend fun ifStranded(id: MediaItemId, act: suspend () -> Unit): Boolean = runningLock.withLock {
+        val stranded =
+            id !in stopping && !running.containsKey(id) && store.get(id) is DownloadState.Downloading
+        if (stranded) act()
+        stranded
     }
 
     private suspend fun takeRunning(id: MediaItemId): Job? = runningLock.withLock {
@@ -320,7 +330,7 @@ public class DefaultDownloadManager(
         withContext(NonCancellable) { runningLock.withLock { stopping -= id } }
     }
 
-    private suspend fun resumeOrFail(request: DownloadRequest): Boolean {
+    private suspend fun resumeOrFail(request: DownloadRequest): Recovered {
         val id = request.item.item.id
         val title = request.item.item.title
         val attempt = notes.resumedOnceMore(id)
@@ -329,10 +339,10 @@ public class DefaultDownloadManager(
                 "download",
                 "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
             )
-            untilWritten("the interruption of \"$title\"") {
-                store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly)
+            val written = untilWritten("the interruption of \"$title\"") {
+                ifStranded(id) { store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly) }
             }
-            return false
+            return if (written) Recovered.LEFT_FAILED else withdrawn(title)
         }
         val height = notes.height(id)
         Diag.log(
@@ -341,11 +351,18 @@ public class DefaultDownloadManager(
                 "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
         )
         val origin = notes.originOf(id)
-        untilWritten("clearing the interrupted row of \"$title\"") { store.remove(id) }
-        untilWritten("the fresh start of \"$title\"") {
-            withDownloadOrigin(origin) { download(request.item, request.audioOnly, height) }
+        val started = untilWritten("the fresh start of \"$title\"") {
+            ifStranded(id) { claim(request.item, request.audioOnly, height, origin) }
         }
-        return true
+        return if (started) Recovered.RESTARTED else withdrawn(title)
+    }
+
+    private fun withdrawn(title: String): Recovered {
+        Diag.log(
+            "download",
+            "dewidebug \"$title\": deleted, cancelled or asked for again while its recovery waited; left as it is",
+        )
+        return Recovered.WITHDRAWN
     }
 
     override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
@@ -385,13 +402,18 @@ public class DefaultDownloadManager(
                 Diag.log("download", "already fetching \"${media.title}\" — not starting a second")
                 return
             }
-            notes.asked(media.id, maxHeight)
             val origin = currentDownloadOrigin()
             Diag.log("download", "dewidebug \"${media.title}\": starting with origin=$origin, from the asking call")
-            notes.origin(media.id, origin)
-            forgetCancelOnTap(media, origin)
-            running[media.id] = fetch(item, audioOnly, maxHeight, origin)
+            claim(item, audioOnly, maxHeight, origin)
         }
+    }
+
+    private suspend fun claim(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?, origin: DownloadOrigin) {
+        val media = item.item
+        notes.asked(media.id, maxHeight)
+        notes.origin(media.id, origin)
+        forgetCancelOnTap(media, origin)
+        running[media.id] = fetch(item, audioOnly, maxHeight, origin)
     }
 
     private fun forgetCancelOnTap(media: MediaItem, origin: DownloadOrigin) {

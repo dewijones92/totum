@@ -29,7 +29,9 @@ which file it was half of. A refresh saved a feed without asking whether it was 
    (`withGuardedWork`), so a job that throws is logged and its siblings carry on. A guard alone would leave a download's row
    "Downloading" with no job behind it, so the job looks after its own writes: a failed progress write is skipped and counted;
    a failed final write, or one in start-up recovery, is tried again after 1, 5, 15 and then every 60 s inside the job
-   (`untilWritten`), catching `IOException` only. `/health` answers 503 when that scope has ended, and the process exits with 1
+   (`untilWritten`), catching `IOException` only, which is what the Pi's store throws; the phone's Room store throws its own
+   error, so nothing changes there. Recovery asks before each try, under the lock a delete takes, whether the row is still
+   stranded, so a download deleted during the wait stays deleted. `/health` answers 503 when that scope has ended, and the process exits with 1
    when the server throws, so Docker starts it again.
 2. **A refresh saves only what is still subscribed.** `SubscriptionStore.saveIfSubscribed` checks and saves in one
    transaction. `saveSource` still inserts, because subscribing and restoring need it to.

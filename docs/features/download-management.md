@@ -425,4 +425,6 @@ item counts as failed. Test: `EpisodeBatchEndTest`.
 
 A podcast host may replace a file under the same address, and a copy at home can stand in for the web's. The part keeps a note
 of the size and version it was cut from; a rest that does not match is not joined on, and the next attempt starts over. Also,
-on the Pi and the phone, a finished download whose row could not be written is written again until it is.
+on the Pi, a finished download whose row could not be written is written again until it is, and one deleted while its recovery
+waits for room stays deleted. On the phone a full disk is Room's own error, not an `IOException`, so there the row still waits
+for `recoverStranded()`.

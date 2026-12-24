@@ -123,6 +123,29 @@ class AFailedStoreWriteDoesNotLoseADownloadTest {
         server.coroutineContext[Job]?.cancel()
     }
 
+    @Test
+    fun `a download deleted while its recovery waits for room does not come back`() = runTest {
+        val server = serverScope()
+        var fetched = 0
+        kept.put(item.asPlayable(), DownloadState.Downloading(0, null), audioOnly = false)
+        store.refuse = { true }
+        val manager = manager(server) { _, target, _ ->
+            fetched++
+            flowOf(DownloadState.Downloaded(target.absolutePath))
+        }
+        runCurrent()
+        assertTrue("recovery really was waiting", store.refused > 0)
+
+        manager.delete(item.id)
+        store.refuse = { false }
+        advanceTimeBy(WRITE_WAITS_MS.sum() * 2)
+
+        assertEquals(0, fetched)
+        assertEquals(DownloadState.NotDownloaded, kept.get(item.id))
+        assertTrue(server.isActive)
+        server.coroutineContext[Job]?.cancel()
+    }
+
     private class FullDisk(private val inner: DownloadStore) : DownloadStore by inner {
         var refuse: (DownloadState) -> Boolean = { false }
         var refused = 0
