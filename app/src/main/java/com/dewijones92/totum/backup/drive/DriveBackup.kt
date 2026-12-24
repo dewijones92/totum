@@ -117,9 +117,9 @@ class DriveBackup(
             }
         val (copy, folder) = newest
         val text = runCatching { folder.read(copy.name) }.getOrElse { error ->
-            return@withContext BackupCheck.Unreadable("${copy.name} could not be opened: ${error.told()}", folder.where).also {
-                Diag.warn(TAG, "backup check ($why): ${copy.name} not opened from ${folder.logged}: ${error.told()}")
-            }
+            val told = "${copy.name} could not be opened: ${error.told()}"
+            Diag.warn(TAG, "backup check ($why): $told [${folder.logged}]")
+            return@withContext BackupCheck.Unreadable(told, folder.where)
         } ?: return@withContext BackupCheck.Unreadable("${copy.name} is empty or missing", folder.where).also {
             Diag.warn(TAG, "backup check ($why): ${copy.name} read back as nothing from ${folder.logged}")
         }
