@@ -10,6 +10,7 @@ updated: 2026-12-24
 - Status: Accepted
 - Date: 2026-12-24
 - Amends: [ADR 202](0202-two-release-channels-canary-prereleases-and-a-stable-latest-promoted-by-the-emulator-tests.md) (which jobs a promotion needs)
+- Extended: 24 December 2026, [the emulator is checked before the tests](#the-emulator-is-checked-before-the-tests)
 - Dewi asked for quicker and less flaky checks with no gate weakened. How it is split and counted is Claude's call.
 
 ## Context
@@ -36,6 +37,43 @@ The emulator job took 30 minutes, 22 to 25 of them tests, and was the slowest ch
   shard uploads `instrumented-reports-<number>` and its own evidence, so the 50-picture limit holds for each, and a
   claimed picture may be in either.
 
+## The emulator is checked before the tests
+
+Three shards failed on the evening of 24 Dec 2026, each on a pull request whose change had nothing to do with it:
+
+- **#124, shard 2 (run 51634610572): no internet.** Wi-Fi had no IPv4 address, no DHCP answer was logged and Android's
+  own check of the internet failed. That was so 3 minutes before the first test that switches Wi-Fi off, which got the
+  blame. 15 tests failed, 12 of them after 85 to 168 s of asking for a network: 23 minutes between them.
+- **#117, shard 2 (run 51634016885): the focus was elsewhere.** Every keyboard focus line in the shard's log names
+  `com.android.settings` and none names Totum, so an Android Settings window most likely had it from the start. The one
+  test that presses Back then failed.
+- **#122, shard 1 (run 51636172523): the video had stopped before the phone was turned.** Neither the picture nor the
+  sound decoder logged any output in the two rotation tests, while the test that failed blamed the turn. Why both
+  stopped is not known.
+
+So:
+
+- **`tools/ci/emulator-ready.py` runs before any test, on each shard.** It sets the emulator up (what the workflow's own
+  lines did), then waits for two things: internet that Android itself has checked (60 s at most), and the home screen in
+  front (20 s at most). A good emulator goes on as soon as both are there.
+- **One repair for each, never a second.** Without internet the emulator is stopped and started again (a start takes
+  about 35 s): in #124 switching Wi-Fi off and on again, many times, did not help. With something else in front, Home is
+  pressed.
+- **If that does not help, the job stops, red**, before a test has run, as "The emulator is at fault, not this change",
+  with the network or the window named. It is not passed over: a shard that tests nothing must not look green.
+- **An answer it cannot read is not a broken emulator.** Both facts come from the text of `dumpsys`, whose form may
+  change. Then it warns, "Emulator not checked", keeps the text in the reports, and the tests run.
+- **Every repair is counted**: a warning called "Emulator repaired" on the run, and a line in the job summary. The log of
+  the start is kept in the reports as `build/ci-logs/logcat-start.txt`; it used to be thrown away.
+- **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
+  and fail with that reason, instead of waiting for it each time.
+- **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
+  player's state, position, buffered time, decoder and error.
+- **No test is run again and no wait is longer.** The check is of the emulator, never of a test.
+
+`turningThePhoneBeforeTheFirstFrameStillShowsThePicture` answers the question #122 raised, whether a phone turned at the
+very start of a video can be left without a picture: it holds the clip's frames back until the phone has been turned.
+
 ## Consequences
 
 - The first run's shards took 19.6 and 17.5 minutes, side by side, against a median of 29.7 for the one job. That is about 7
@@ -54,3 +92,6 @@ Not seen yet:
 
 - Re-running only a failed shard, where the count has to find the other shard's results from the attempt before.
 - The emulator download trying again after a real corrupt download. Its script has tests against a stand-in.
+- `exsurge.yml` has its own copy of the set-up lines and does not have this check. To do: let it run `emulator-ready.py`
+  too, once that has proved itself here.
+- `emulator-ready.py` repairing a real emulator. Its tests use a stand-in, as a broken start cannot be asked for.
