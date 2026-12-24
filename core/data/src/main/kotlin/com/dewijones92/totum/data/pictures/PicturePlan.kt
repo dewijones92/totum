@@ -6,12 +6,12 @@ public data class PictureLimits(
     val lanes: Int = 2,
     val lanesOnMobileData: Int = 1,
     val nextOnMobileData: Int = 50,
-    val freshForMs: Long = 24 * 60 * 60_000L,
-    val biggestBytes: Long = 8L * 1024 * 1024,
-    val biggestOnMobileDataBytes: Long = 300L * 1024,
-    val keepUnneededMs: Long = 10 * 60_000L,
+    val freshForMs: Long = FRESH_HOURS * MINUTES_AN_HOUR * MINUTE_MS,
+    val biggestBytes: Long = BIGGEST_MB * KIB * KIB,
+    val biggestOnMobileDataBytes: Long = BIGGEST_ON_MOBILE_DATA_KB * KIB,
+    val keepUnneededMs: Long = KEEP_UNNEEDED_MINUTES * MINUTE_MS,
     val stopAfterTroubles: Int = 3,
-    val sayEveryMs: Long = 30 * 60_000L,
+    val sayEveryMs: Long = SAY_EVERY_MINUTES * MINUTE_MS,
 )
 
 internal enum class PictureStanding(val words: String) {
@@ -91,3 +91,12 @@ internal class PictureJudge(
         .filter { it > now() && it != PictureFailures.NEVER }
         .minOrNull() ?: PictureFailures.NEVER
 }
+
+private const val KIB = 1024L
+private const val MINUTE_MS = 60_000L
+private const val MINUTES_AN_HOUR = 60
+private const val FRESH_HOURS = 24
+private const val BIGGEST_MB = 8
+private const val BIGGEST_ON_MOBILE_DATA_KB = 300
+private const val KEEP_UNNEEDED_MINUTES = 10
+private const val SAY_EVERY_MINUTES = 30
