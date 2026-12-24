@@ -37,6 +37,17 @@ class RadioRecovery(
         return false
     }
 
+    /**
+     * Call before switching the radios off on purpose. A network that is working by then came back late, after
+     * [bringBack] had given up, so the next [bringBack] has to wait for it as usual: it needs seconds to return.
+     */
+    fun noticeNetwork() {
+        if (gaveUp && hasNetwork()) {
+            gaveUp = false
+            log("network back by itself, later than it was waited for")
+        }
+    }
+
     private fun waitForNetwork(): Boolean {
         var waited = 0L
         while (waited < WAIT_MS) {

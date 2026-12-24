@@ -95,4 +95,30 @@ class RadioRecoveryTest {
         assertFalse(recovery.bringBack())
         assertTrue("it gave up only for as long as the network was gone", device.clockMs > waitedMs)
     }
+
+    @Test
+    fun aNetworkSeenWorkingBeforeItIsSwitchedOffIsWaitedForAgain() {
+        val device = Device(comesBackOnEnableNumber = RadioRecovery.ATTEMPTS + 2)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        device.online = true
+
+        recovery.noticeNetwork()
+        device.online = false
+
+        assertTrue("it came back late, and a test that switches it off needs the usual wait", recovery.bringBack())
+    }
+
+    @Test
+    fun aNetworkThatIsStillGoneBeforeTheRadiosGoOffIsNotWaitedForAgain() {
+        val device = Device(comesBackOnEnableNumber = null)
+        val recovery = device.recovery()
+        recovery.bringBack()
+        val waitedMs = device.clockMs
+
+        recovery.noticeNetwork()
+
+        assertFalse(recovery.bringBack())
+        assertEquals(waitedMs, device.clockMs)
+    }
 }

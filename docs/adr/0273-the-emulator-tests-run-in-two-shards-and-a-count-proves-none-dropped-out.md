@@ -80,7 +80,7 @@ So:
 - **A test about leaving Wi-Fi starts on Wi-Fi** (`DeviceRadios.goOntoWifi`), or fails with the name of the network the
   device is on. `goOnline` is content with mobile data, which is right for a test that only needs a network.
 - **`DeviceRadios` waits for a dead network once.** When every attempt to get it back has failed, later tests look once
-  and fail with that reason, instead of waiting for it each time.
+  and fail with that reason, instead of waiting for it each time. One that comes back late is waited for as usual again.
 - **A test's own player is watched** (`WatchedPlayer`): a player error fails the test, and a missing first frame says the
   player's state, position, buffered time, decoder and error.
 - **No test is run again and no wait is longer.** The check is of the emulator, never of a test.

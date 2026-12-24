@@ -30,6 +30,8 @@ object DeviceRadios {
 
     /** Both radios off, waiting until the OS stops reporting a validated network. */
     fun goOffline() {
+        online.noticeNetwork()
+        unmetered.noticeNetwork()
         shell("svc wifi disable")
         shell("svc data disable")
         // The callbacks are asynchronous; acting before the OS has settled races the very state
