@@ -134,37 +134,37 @@ public class RoomSubscriptionStore(
         }
         return Subscription(source = source, subscribedAt = Instant.ofEpochMilli(subscribedAtEpochMs))
     }
-
-    private fun EpisodeEntity.toMediaItem() = MediaItem(
-        id = MediaItemId(id),
-        sourceId = SourceId(feedId),
-        title = title,
-        publishedAt = publishedAtEpochMs?.let(Instant::ofEpochMilli),
-        duration = durationSeconds?.seconds,
-        author = author,
-        publisher = publisher,
-        description = description,
-        thumbnailUrl = thumbnailUrl?.let(HttpUrl::parse),
-        mediaUrl = mediaUrl?.let(::scrubbedRead)?.let(HttpUrl::parse),
-        chapters = ChapterJson.decode(chapters),
-        availableUntil = availableUntilEpochMs?.let(Instant::ofEpochMilli),
-    )
-
-    private fun MediaItem.toEntity() = EpisodeEntity(
-        id = id.value,
-        feedId = sourceId.value,
-        title = title,
-        author = author,
-        publisher = publisher,
-        publishedAtEpochMs = publishedAt?.toEpochMilli(),
-        durationSeconds = duration?.inWholeSeconds,
-        description = description,
-        thumbnailUrl = thumbnailUrl?.value,
-        mediaUrl = mediaUrl?.storedValue(),
-        chapters = ChapterJson.encode(chapters),
-        availableUntilEpochMs = availableUntil?.toEpochMilli(),
-    )
 }
+
+private fun EpisodeEntity.toMediaItem() = MediaItem(
+    id = MediaItemId(id),
+    sourceId = SourceId(feedId),
+    title = title,
+    publishedAt = publishedAtEpochMs?.let(Instant::ofEpochMilli),
+    duration = durationSeconds?.seconds,
+    author = author,
+    publisher = publisher,
+    description = description,
+    thumbnailUrl = thumbnailUrl?.let(HttpUrl::parse),
+    mediaUrl = mediaUrl?.let(::scrubbedRead)?.let(HttpUrl::parse),
+    chapters = ChapterJson.decode(chapters),
+    availableUntil = availableUntilEpochMs?.let(Instant::ofEpochMilli),
+)
+
+private fun MediaItem.toEntity() = EpisodeEntity(
+    id = id.value,
+    feedId = sourceId.value,
+    title = title,
+    author = author,
+    publisher = publisher,
+    publishedAtEpochMs = publishedAt?.toEpochMilli(),
+    durationSeconds = duration?.inWholeSeconds,
+    description = description,
+    thumbnailUrl = thumbnailUrl?.value,
+    mediaUrl = mediaUrl?.storedValue(),
+    chapters = ChapterJson.encode(chapters),
+    availableUntilEpochMs = availableUntil?.toEpochMilli(),
+)
 
 private fun LogOnChange.taken(by: SourceId, taken: List<EpisodesOfFeed>) {
     if (taken.isEmpty()) return
