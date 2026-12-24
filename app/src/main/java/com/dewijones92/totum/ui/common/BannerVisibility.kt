@@ -180,6 +180,8 @@ class BannerVisibility(
         while (left > 0) {
             if (cover.value != BannerCover.NONE) {
                 cover.first { it == BannerCover.NONE }
+                // Its problem ended while it was covered, and that has been recorded: nothing is left to count.
+                if (!lastSeen[tag].isSameProblemAs(content)) return
                 val time = formatTime(wallClock())
                 val seen = counting[tag]?.seen == true
                 counting[tag] = Counting(BannerCover.NONE, seen = true)

@@ -153,6 +153,21 @@ class BannerVisibilityTest {
     }
 
     @Test
+    fun `a problem that ends in the background mid-countdown is still recorded as ended on return`() = runTest {
+        watching("ended-away", warning)
+        pass(2_000)
+        covered(BannerCover.BACKGROUND)
+        banners.gone("ended-away")
+
+        covered(BannerCover.NONE)
+        pass(WARNING_BANNER_VISIBLE_MS)
+
+        val state = Vitals.snapshot().getValue("banner.ended-away")
+        assertTrue(state, state.startsWith("not up, ended at"))
+        assertTrue(said.last(), said.last().contains("gone: its problem ended while it showed"))
+    }
+
+    @Test
     fun `the app stopping says background with no recomposition, pausing the countdown until it starts`() = runTest {
         val app = TestApp().apply { registry.currentState = Lifecycle.State.RESUMED }
         val stop = cover.followLifecycle(app.lifecycle) { false }
