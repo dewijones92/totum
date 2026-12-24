@@ -4,7 +4,7 @@ kind: todo
 area: playback
 priority: high
 status: shipped — unit-tested, and proven on a device with the radios actually toggled
-updated: 2026-10-22
+updated: 2026-12-24
 ---
 
 # Drop to audio when Wi-Fi drops mid-video
@@ -51,6 +51,11 @@ level, and the interesting case is a state that persists.
   later, because the stretch had long passed the hold: *"it kept weirdly switching back to audio"*. Putting the
   picture back by hand now holds until Wi-Fi returns. The per-item "keep video" override this replaced was never
   wired to anything; only its tests called it.
+- **A video playing from a file on the phone keeps its picture** (2026-12-24), over the daily limit too. The switch
+  exists to save mobile data and a file costs none, but it only asked "is the connection metered and is a picture
+  playing?". Report 20261224T094124 (0.1.1288): a downloaded video was turned to sound 5 s after Dewi chose Watch.
+  Whether the bytes come from the phone is `PlayRoutes.playsFromThisPhone`, the route recorded as the play is handed
+  over. It does not use up the stretch's one switch, so a streamed video after it still goes to sound.
 - **A failed switch is never announced.** Video is still running, and saying otherwise would be a
   lie in a notification.
 - **Its own notification channel**, so it can be silenced alone. A notification you cannot turn off
@@ -73,8 +78,11 @@ the feature would have looked fine in unit tests and done nothing on a phone.
 The clip is a 90-second black 320x240 H.264 with silent audio, ~69KB, generated with ffmpeg rather
 than sourced, so the repository carries no real media.
 
-**What this does NOT prove:** that less data is used. The clip is local, so nothing is downloaded
-either way. The saving was measured separately (15.2 MB/min against 2.1); what was unproven was the
+Since 2026-12-24 those two cases stream the clip from a server inside the test, and a third plays it from a file and
+expects the picture to stay.
+
+**What this does NOT prove:** that less data is used. The server is on the device, so nothing crosses the mobile
+network either way. The saving was measured separately (15.2 MB/min against 2.1); what was unproven was the
 machinery, and that is what runs here.
 
 ## Still to do
