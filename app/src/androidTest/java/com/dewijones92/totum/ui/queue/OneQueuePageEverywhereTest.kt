@@ -40,6 +40,7 @@ import com.dewijones92.totum.ui.TestShots
 import com.dewijones92.totum.ui.common.HOLD_TO_CONFIRM_TAG
 import com.dewijones92.totum.ui.common.ProvidePlayStates
 import com.dewijones92.totum.ui.common.RANDOM_STARTS_TAG
+import com.dewijones92.totum.ui.common.SHUFFLE_ASK_GO_TAG
 import com.dewijones92.totum.ui.scrollListTo
 import com.dewijones92.totum.ui.scrollListToText
 import com.dewijones92.totum.ui.typeInListFilter
