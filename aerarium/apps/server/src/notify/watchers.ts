@@ -1,4 +1,10 @@
-import { formatMoney, money, type HealthReport, type HealthState } from '@aerarium/shared';
+import {
+  AWAITING_APPROVAL,
+  formatMoney,
+  money,
+  type HealthReport,
+  type HealthState,
+} from '@aerarium/shared';
 import type { Logger } from '../log.ts';
 import type { SettingsStore } from '../store/settings.ts';
 import type { Notifier } from './notifier.ts';
@@ -37,7 +43,7 @@ export function diffHealth(
   const out: HealthChange[] = [];
   for (const [key, now] of current) {
     const before = previous[key] ?? null;
-    if (before === now.state) continue;
+    if (before === now.state || now.reason === AWAITING_APPROVAL) continue;
     const loud = now.state === 'fail' || before === 'fail';
     if (!loud) continue;
     out.push({ key, label: now.label, from: before, to: now.state, reason: now.reason });
@@ -83,7 +89,8 @@ export class HealthWatcher {
     }
     const next: Record<string, HealthState> = {};
     for (const [k, v] of current) {
-      const kept = undelivered.has(k) ? undelivered.get(k) : v.state;
+      const settled = v.reason === AWAITING_APPROVAL ? (previous[k] ?? v.state) : v.state;
+      const kept = undelivered.has(k) ? undelivered.get(k) : settled;
       if (kept) next[k] = kept;
     }
     this.d.settings.set('health-states', next);

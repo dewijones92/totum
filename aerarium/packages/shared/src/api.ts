@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Account, Connection, IsoDate, Owner, SyncRun } from './domain.ts';
+import { Account, Connection, IsoDate, LeftOutReason, Owner, SyncRun } from './domain.ts';
 import { Category, Recurring } from './analysis.ts';
 import { Minor } from './money.ts';
 
@@ -12,7 +12,7 @@ export const NetWorthDto = z.object({
   leftOut: z.array(
     z.object({
       accountId: z.string(),
-      reason: z.enum(['excluded', 'no-balance', 'other-currency']),
+      reason: LeftOutReason,
     }),
   ),
 });

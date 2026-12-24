@@ -1,9 +1,13 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { loadConfig } from '../src/config.ts';
 import { ReadOnlyHttp } from '../src/http/read-only.ts';
 import { LogOnlyNotifier, type Notifier } from '../src/notify/notifier.ts';
-import { testApp } from './helpers.ts';
+import { openDb, type Db } from '../src/store/db.ts';
+import { installedAt, testApp } from './helpers.ts';
 
 const log = pino({ level: 'silent' });
 const HOUR = 3_600_000;
@@ -116,6 +120,35 @@ describe('hardening from the review', () => {
     expect(sent.filter((m) => m.includes('broken'))).toHaveLength(1);
   });
 
+  it('keeps the weekly message Matrix failed to deliver, across a restart, and sends it once', async () => {
+    const sent: string[] = [];
+    let up = false;
+    const notifier: Notifier = {
+      kind: 'matrix',
+      send: (text) => {
+        if (up) sent.push(text);
+        return Promise.resolve(up);
+      },
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'aerarium-restart-'));
+    let now = new Date('2026-11-01T12:00:00Z');
+    const start = (db: Db) =>
+      testApp({ db, notifier, now: () => now, publicUrl: 'https://aerarium.example.com' });
+    const before = start(installedAt(openDb(dir), now));
+    now = new Date('2026-11-02T08:00:00Z');
+    await before.scheduler.tick();
+    await before.scheduler.tick();
+    expect(sent).toEqual([]);
+    before.db.close();
+
+    up = true;
+    const after = start(openDb(dir));
+    await after.scheduler.tick();
+    await after.scheduler.tick();
+    after.db.close();
+    expect(sent).toEqual([expect.stringContaining('week to 2026-11-01')]);
+  });
+
   it('alerts a large transaction found by Sync now, not only by the scheduler', async () => {
     const notifier = new LogOnlyNotifier(log);
     const t = testApp({ fakeProviders: true, notifier, publicUrl: 'https://aerarium.example.com' });
@@ -123,6 +156,8 @@ describe('hardening from the review', () => {
     const { id } = (await t.call('POST', '/api/dev/fake/connect')).body as { id: string };
     await t.call('POST', `/api/connections/${id}/sync`);
     await new Promise((r) => setTimeout(r, 20));
+    t.advance(25 * HOUR);
+    await t.scheduler.tick();
     expect(notifier.sent.filter((m) => m.startsWith('💷'))).toHaveLength(1);
   });
 });
