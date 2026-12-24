@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Breadcrumbs
@@ -176,6 +177,7 @@ fun ShellBanners(
     QueueNoticeToasts(container.playbackQueue)
     OperationResultToasts(container.operations)
     WhatsNewCardHost(container.whatsNew)
+    CheckForAnUpdateAtTheFront(container)
     Column {
         OutOfDateBanner(container.appUpdate, container.appInstaller)
         val first = update !is UpdateStatus.OutOfDate
@@ -198,6 +200,14 @@ fun ShellBanners(
         if (!selected.hasItsOwnDevicePicker) {
             PlayOnRow(container.targets, padStatusBar = first && aboveIsEmpty && !homeIsUp)
         }
+    }
+}
+
+@Composable
+private fun CheckForAnUpdateAtTheFront(container: AppContainer) {
+    LifecycleStartEffect(container) {
+        container.applicationScope.launch { container.appUpdate.checkAtTheFront() }
+        onStopOrDispose { }
     }
 }
 
