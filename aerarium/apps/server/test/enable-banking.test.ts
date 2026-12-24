@@ -586,10 +586,9 @@ describe('several logins at one bank', () => {
     const first = t.connections.synced().find((c) => c.label === 'Example Bank');
     await t.call('DELETE', `/api/connections/${first!.id}`);
     await signIn([acc(3, 'c')]);
-    expect(keys().sort()).toEqual([
-      ['Example Bank', 'c'],
-      ['Example Bank (2)', 'b'],
-    ]);
+    expect(keys()).toHaveLength(2);
+    expect(keys()).toContainEqual(['Example Bank', 'c']);
+    expect(keys()).toContainEqual(['Example Bank (2)', 'b']);
   });
 
   it('still renews at a bank that gives accounts no lasting id', async () => {
