@@ -26,7 +26,7 @@ public class TeeDownloadStrategy(
         val id = item.item.id.value
         val why = when {
             !audioOnly -> "a video download was chosen, which is not the audio the player streams"
-            !tee.canTee(id) -> "no audio stream of it is playing through the cache"
+            !tee.canTee(id) -> "no sound of it that a download may be made from is playing through the cache"
             else -> null
         }
         if (why != null) {

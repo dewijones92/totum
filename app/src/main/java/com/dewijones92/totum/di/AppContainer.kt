@@ -1584,7 +1584,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * fix: the audio half is applied while resolving and the quality half after, and they have to
      * be talking about the same choice.
      */
-    private val streamChoices by lazy { StreamChoices(::deviceLanguages) }
+    val streamChoices by lazy { StreamChoices(::deviceLanguages) }
 
     override val sleepTimer: SleepTimer by lazy {
         SleepTimer(playbackController, applicationScope, fade = { bedtime.fade })
@@ -2933,7 +2933,7 @@ private fun startHomeAhead(c: DefaultAppContainer) {
 }
 
 private fun startQueueAutoDownloader(c: DefaultAppContainer) {
-    PlaybackTee.attach { id ->
+    PlaybackTee.attach(languages = c.streamChoices::preferredAudioLanguages) { id ->
         c.playbackController.state.value?.takeIf { it.itemId.value == id }?.let {
             PlayerSpot(it.positionMs, it.durationMs, playing = it.wantsToPlay && !it.hasEnded)
         }

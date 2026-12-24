@@ -37,12 +37,18 @@ public object PlaybackTee : StreamTee {
 
     private data class Offer(val key: String, val url: String, val length: Long, val itag: String)
 
+    private data class Refusal(val key: String, val why: String)
+
     private val owners = StreamOwners()
     private val offers = ConcurrentHashMap<String, Offer>()
     private val teeable = MutableStateFlow<Set<String>>(emptySet())
     private val networkBytes = ConcurrentHashMap<String, AtomicLong>()
 
+    private val refusals = ConcurrentHashMap<String, Refusal>()
+
     @Volatile private var unowned: String? = null
+
+    @Volatile private var wantedLanguages: () -> List<String> = { emptyList() }
 
     @Volatile private var spotOf: (String) -> PlayerSpot? = { null }
 
@@ -52,7 +58,8 @@ public object PlaybackTee : StreamTee {
 
     public val teeableNow: StateFlow<Set<String>> = teeable.asStateFlow()
 
-    public fun attach(spot: (String) -> PlayerSpot?) {
+    public fun attach(languages: () -> List<String> = { emptyList() }, spot: (String) -> PlayerSpot?) {
+        wantedLanguages = languages
         spotOf = spot
     }
 
@@ -79,6 +86,11 @@ public object PlaybackTee : StreamTee {
         val itag = parts.getOrNull(ITAG_PART) ?: return
         val length = parts.getOrNull(LENGTH_PART)?.toLongOrNull()?.takeIf { it > 0 } ?: return
         val id = owners.ownerOf(key) ?: return sayUnowned(key, "stream $streamId, itag $itag, $length bytes")
+        val sound = OfferedSound(itag, length, xtags = parts.drop(XTAGS_PART).joinToString(":"))
+        DownloadWorth.refusal(sound, wantedLanguages(), PlaybackCache.LONGEST_COPIED_BYTES)?.let { why ->
+            return refuse(id, key, why, "stream $streamId, itag $itag, $length bytes")
+        }
+        refusals.remove(id)
         val earlier = offers.put(id, Offer(key, url, length, itag))
         if (earlier?.key != key) {
             teeable.value = offers.keys.toSet()
@@ -92,6 +104,16 @@ public object PlaybackTee : StreamTee {
         }
     }
 
+    private fun refuse(id: String, key: String, why: String, what: String) {
+        if (offers.remove(id) != null) teeable.value = offers.keys.toSet()
+        if (refusals.put(id, Refusal(key, why))?.key == key) return
+        Diag.log(
+            "tee",
+            "dewidebug $id: its download is not made from the sound that plays, because $why ($what); " +
+                "it is downloaded on its own",
+        )
+    }
+
     private fun sayUnowned(key: String, what: String) {
         if (unowned == key) return
         unowned = key
@@ -103,7 +125,8 @@ public object PlaybackTee : StreamTee {
     }
 
     public fun whyNotTeeable(itemId: String): String =
-        TeeVerdict.why(PlayRoutes.of(itemId), offers.containsKey(itemId))
+        refusals[itemId]?.let { "the sound that plays is not one a download may be made from: ${it.why}" }
+            ?: TeeVerdict.why(PlayRoutes.of(itemId), offers.containsKey(itemId))
 
     override fun canTee(itemId: String): Boolean = offers.containsKey(itemId)
 
@@ -214,6 +237,7 @@ public object PlaybackTee : StreamTee {
     private const val ID_PART = 1
     private const val ITAG_PART = 2
     private const val LENGTH_PART = 3
+    private const val XTAGS_PART = 4
     private const val STREAM_ID_CHARS = 12
     private const val BUFFER_BYTES = 64 * 1024
     private const val WAIT_MS = 2_000L

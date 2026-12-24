@@ -99,4 +99,33 @@ class AStreamIsOfferedToTheItemThatPlaysItTest {
 
         assertFalse(PlaybackTee.canTee("episode"))
     }
+
+    @Test
+    fun `a poorer sound than a download would take is not offered, and the reason is told`() {
+        val poor = address("o-seven", itag = 249)
+        PlaybackTee.handed("video-seven", poor, null)
+
+        PlaybackTee.noteOpen(poor)
+
+        assertFalse(PlaybackTee.canTee("video-seven"))
+        assertTrue(PlaybackTee.whyNotTeeable("video-seven"), "itag 249" in PlaybackTee.whyNotTeeable("video-seven"))
+    }
+
+    @Test
+    fun `the offer follows what plays now, from a good sound to a levelled one and back`() {
+        val good = address("o-eight")
+        val levelled = address("o-eight", length = 5_000_100, extra = "&xtags=drc%3D1")
+        PlaybackTee.handed("video-eight", good, null)
+        PlaybackTee.handed("video-eight", levelled, null)
+
+        PlaybackTee.noteOpen(good)
+        assertTrue(PlaybackTee.canTee("video-eight"))
+
+        PlaybackTee.noteOpen(levelled)
+        assertFalse(PlaybackTee.canTee("video-eight"))
+        assertFalse("video-eight" in PlaybackTee.teeableNow.value)
+
+        PlaybackTee.noteOpen(good)
+        assertTrue(PlaybackTee.canTee("video-eight"))
+    }
 }
