@@ -100,13 +100,12 @@ fun RemoteQueue(targets: TargetsRepository, id: String, modifier: Modifier = Mod
                     if (place?.first == true) {
                         GroupPanelHeading(entry.groupTitle ?: place.groupId, place.asHeading, dot = colour)
                     }
-                    val playing = index == state.at
                     RemoteRow(
                         targets,
                         state.target.id,
                         index,
                         entry,
-                        playing = playing,
+                        playing = index == state.at,
                         deckPlaying = state.playing,
                         progress = state.progressOrNull(),
                         picks = picks,
