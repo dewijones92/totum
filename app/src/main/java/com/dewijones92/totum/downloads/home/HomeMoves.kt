@@ -2,16 +2,21 @@ package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.backup.titleOf
+import com.dewijones92.totum.data.download.DownloadManager
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.titleOf
+import kotlinx.coroutines.flow.first
+import java.io.File
 
 internal class HomeMoves(
     private val moving: KeptAtHome,
     private val notices: HomeNotices,
+    private val downloads: DownloadManager,
     private val deleteOnPhone: (MediaItemId) -> Unit,
 ) {
 
@@ -37,14 +42,14 @@ internal class HomeMoves(
         Diag.warn(TAG, "\"${item.title}\": not moved, the phone copy stays")
     }
 
-    fun finish(now: Map<MediaItemId, HomeJob>, onPhone: Map<MediaItemId, DownloadState>) {
+    suspend fun finish(now: Map<MediaItemId, HomeJob>, onPhone: Map<MediaItemId, DownloadState>) {
         moving.ids.value.forEach { raw ->
             val id = MediaItemId(raw)
             settle(raw, now[id], onPhone[id])
         }
     }
 
-    private fun settle(raw: String, job: HomeJob?, local: DownloadState?) {
+    private suspend fun settle(raw: String, job: HomeJob?, local: DownloadState?) {
         if (job != null) seen += raw
         when (job?.state) {
             HomeJobState.DONE -> {
@@ -76,13 +81,28 @@ internal class HomeMoves(
             "$raw: move dropped, it was left from an earlier run, so nothing is sending the picture, and home has " +
                 "only the sound; the phone copy stays",
         )
-        notices.refused(ItemShields.titleOf(job.item), "sending stopped when the app closed; the phone keeps its video")
+        sayTheAppClosed(ItemShields.titleOf(job.item), keeps = "video")
     }
 
-    private fun dropIfGone(raw: String) {
-        if (raw !in seen && raw in begunNow) return
+    private suspend fun dropIfGone(raw: String) {
+        val leftOver = raw !in seen
+        if (leftOver && raw in begunNow) return
         moving.release(raw)
-        val why = if (raw in seen) "its job went from home" else "it was left from an earlier run"
+        val why = if (leftOver) "it was left from an earlier run" else "its job went from home"
         Diag.warn(TAG, "$raw: move dropped, $why; the phone copy stays")
+        if (leftOver) sayItWasNeverSent(raw)
     }
+
+    /** Only a file still on the phone was being sent. Without one the Pi was asked to fetch it, and still may. */
+    private suspend fun sayItWasNeverSent(raw: String) {
+        val copy = downloads.observeDownloaded().first().firstOrNull { it.item.id.value == raw }
+        if (copy == null || !File(copy.localPath).isFile) {
+            Diag.log(TAG, "$raw: no file of it on the phone, so nothing is said about the dropped move")
+            return
+        }
+        sayTheAppClosed(ItemShields.titleOf(copy.item), keeps = if (copy.audioOnly) "sound" else "video")
+    }
+
+    private fun sayTheAppClosed(title: String, keeps: String) =
+        notices.refused(title, "sending stopped when the app closed; the phone keeps its $keeps")
 }

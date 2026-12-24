@@ -167,7 +167,7 @@ class HomeDownloads(
     private val wake = Channel<String>(Channel.CONFLATED)
     private val pace = HomePace(pacing, phone.online, TAG)
     private val notReadLog = LogOnChange(TAG)
-    private val moves = HomeMoves(phone.moving, notices) { deleteOnPhoneOnly(it) }
+    private val moves = HomeMoves(phone.moving, notices, downloads) { deleteOnPhoneOnly(it) }
     private val uploader = PhoneUploads(client, operations, notices, moves) { refresh(it) }
     private val phoneMoves = PhoneMoves(phone.movingToPhone, { cancel(it) })
 

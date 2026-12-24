@@ -54,6 +54,8 @@ body, a connection that breaks), `AdoptingAFileSentInTest` and `HomeUploadFrameT
 strip, asked twice).
 
 Three faults found while writing them, all fixed with their tests: a move of a **video** deleted the phone's copy when the Pi
-already listed a finished **sound-only** copy of it; a move left over from before the app closed would then have waited for ever, and now ends
-with a message, the phone keeping its video; and an upload whose connection broke left its half file on the Pi's disk
-until the next start. Left out: one real move from the phone to the Pi through nginx.
+already listed a finished **sound-only** copy of it; a move left over from before the app closed would then have waited for
+ever, or, with nothing on the Pi, ended without a word, and now ends with a message, the phone keeping its copy; and an
+upload whose connection broke left its half file on the Pi's disk until the next start. Known and left alone: when the
+phone's file is missing, the Pi holds only the sound and the Pi's own fetch from the web fails, the move waits until the app
+is next started. Left out: one real move from the phone to the Pi through nginx.

@@ -226,6 +226,44 @@ class MovingAPhoneDownloadToThePiTest {
     }
 
     @Test
+    fun `with nothing on the Pi, a move left from before the app closed ends and says so once`() = runTest {
+        mapOf(false to "video", true to "sound").forEach { (audioOnly, kept) ->
+            notices.said.clear()
+            pi.listed = emptyList()
+            onThePhone(audioOnly)
+            moving.keep(id.value)
+            val home = home(this)
+
+            repeat(2) { home.refresh("the app is open again") }
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("refused A film: sending stopped when the app closed; the phone keeps its $kept"),
+                notices.said,
+            )
+            assertTrue(moving.ids.value.isEmpty())
+
+            listed(HomeJobState.DONE, audioOnly)
+            home.refresh("the Pi got it some other way")
+            advanceUntilIdle()
+            assertTrue("a move that was called off still deleted", phoneStillHasIt())
+        }
+    }
+
+    @Test
+    fun `a move left from before the app closed claims nothing about a file the phone no longer has`() = runTest {
+        phone.place(DownloadedMedia(film, File(temp.root, "gone.mp4").path, audioOnly = false))
+        moving.keep(id.value)
+        val home = home(this)
+
+        home.refresh("the app is open again")
+        advanceUntilIdle()
+
+        assertTrue(notices.said.toString(), notices.said.isEmpty())
+        assertTrue(moving.ids.value.isEmpty())
+    }
+
+    @Test
     fun `a file too big for the Pi is refused on the phone, before a byte is sent`() = runTest {
         onThePhone(bytes = 2_000)
         pi.uploadLimit = 1_999
