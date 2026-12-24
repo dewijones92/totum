@@ -146,9 +146,7 @@ public object PlaybackTee : StreamTee {
         val offer = offers[itemId] ?: return TeeOutcome.Failed("no audio stream of $itemId has been opened")
         val store = cacheOf?.invoke() ?: return TeeOutcome.Failed("the playback cache is not open")
         val source = sourceOf ?: return TeeOutcome.Failed("no cache source is installed")
-        val free = target.absoluteFile.parentFile?.apply { mkdirs() }?.usableSpace ?: 0L
-        DownloadWorth.roomRefusal(offer.length, heldRanges(store, offer.key).sumOf { it.length }, free)
-            ?.let { return TeeOutcome.Failed(it) }
+        noRoomFor(offer, store, target)?.let { return TeeOutcome.Failed(it) }
         val buffer = ByteArray(BUFFER_BYTES)
         var teeBytes = 0L
         val watch = StandstillWatch(STANDSTILL_MS, STANDSTILL_CHECK_MS) { spotOf(itemId)?.playing == true }
@@ -156,15 +154,7 @@ public object PlaybackTee : StreamTee {
             plan = StreamTeePlan(offer.length),
             held = { heldRanges(store, offer.key) },
             spot = { spotOf(itemId) },
-            fetch = { range ->
-                val moved = AtomicLong()
-                watch.run(moved::get) { runInterruptible { fetchRange(source(), offer, range, buffer, moved) } }
-                    ?: throw IOException(
-                        "nothing moved for ${STANDSTILL_MS}ms while it is not playing: the player still holds " +
-                            "the rest of the stream open",
-                    )
-                teeBytes += moved.get()
-            },
+            fetch = { range -> teeBytes += fetchWatched(source(), offer, range, buffer, watch) },
             wait = { delay(WAIT_MS) },
             mayFetch = mayFetch,
             log = { Diag.log("tee", "dewidebug $itemId: $it") },
@@ -195,6 +185,27 @@ public object PlaybackTee : StreamTee {
 
     private fun heldRanges(store: Cache, key: String): List<ByteRange> =
         store.getCachedSpans(key).filter { it.isCached }.map { ByteRange(it.position, it.position + it.length) }
+
+    private fun noRoomFor(offer: Offer, store: Cache, target: File): String? {
+        val free = target.absoluteFile.parentFile?.apply { mkdirs() }?.usableSpace ?: 0L
+        return DownloadWorth.roomRefusal(offer.length, heldRanges(store, offer.key).sumOf { it.length }, free)
+    }
+
+    private suspend fun fetchWatched(
+        source: CacheDataSource,
+        offer: Offer,
+        range: ByteRange,
+        buffer: ByteArray,
+        watch: StandstillWatch,
+    ): Long {
+        val moved = AtomicLong()
+        watch.run(moved::get) { runInterruptible { fetchRange(source, offer, range, buffer, moved) } }
+            ?: throw IOException(
+                "nothing moved for ${STANDSTILL_MS}ms while it is not playing: the player still holds " +
+                    "the rest of the stream open",
+            )
+        return moved.get()
+    }
 
     private fun fetchRange(
         source: CacheDataSource,
