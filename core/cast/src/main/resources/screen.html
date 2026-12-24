@@ -73,6 +73,8 @@
   .more[hidden], #qshow[hidden] { display: none; }
   #qstatus { margin: 0; padding: 6px 12px; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
   #qshow { position: fixed; top: 12px; right: 12px; }
+  #stage.on ~ #qshow { opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #stage.on ~ #bar.shown ~ #qshow { opacity: 1; pointer-events: auto; }
   @media (max-width: 760px) {
     body.queue { --side: 0px; --below: 45vh; }
     #side { top: auto; left: 0; width: auto; height: 45vh; border-left: 0; border-top: 1px solid #e1e3e8; }
@@ -234,6 +236,7 @@
     hideBarTimer = setTimeout(() => bar.classList.remove('shown'), 3000);
   }
   document.addEventListener('mousemove', showBar);
+  document.addEventListener('keydown', showBar);
   video.addEventListener('timeupdate', drawBar);
   video.addEventListener('durationchange', drawBar);
   const playingHere = () => stage.classList.contains('on');

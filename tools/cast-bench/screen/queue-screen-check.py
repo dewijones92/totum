@@ -46,6 +46,21 @@ TOP_ROW = """(() => {
   return { item: li.dataset.key, offset: li.getBoundingClientRect().top - top };
 })()"""
 
+QUEUE_BUTTON = """(() => {
+  const button = document.getElementById('qshow'), r = button.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { opacity: getComputedStyle(button).opacity, bar: getComputedStyle(document.getElementById('bar')).opacity,
+           clickable: button.contains(hit), here: document.getElementById('stage').classList.contains('on') };
+})()"""
+
+
+def queue_button_becomes(page, opacity, clickable, here):
+    wanted = {"opacity": opacity, "bar": opacity, "clickable": clickable, "here": here}
+    waited(page, f"(() => {{ const now = {QUEUE_BUTTON}, wanted = {json.dumps(wanted)};"
+                 " return Object.keys(wanted).every((k) => now[k] === wanted[k]); })()", timeout=6000)
+    now = page.evaluate(QUEUE_BUTTON)
+    return now == wanted, str(now)
+
 
 def hook(name):
     root = urlparse(base)
@@ -283,6 +298,21 @@ with sync_playwright() as p:
     page.click("#qhide")
     check("the panel can be hidden", not page.evaluate("document.body.classList.contains('queue')")
           and page.is_visible("#qshow"))
+    hook("play-here")
+    waited(page, "document.getElementById('stage').classList.contains('on')")
+    page.mouse.move(600, 300)
+    ok, button = queue_button_becomes(page, "1", clickable=True, here=True)
+    check("while a video plays here, moving the mouse shows the 📜 Queue button with the bar", ok, button)
+    ok, button = queue_button_becomes(page, "0", clickable=False, here=True)
+    check("and it fades with the bar, leaving nothing over the picture", ok, button)
+    page.keyboard.press("Tab")
+    ok, button = queue_button_becomes(page, "1", clickable=True, here=True)
+    check("a key press brings both back", ok, button)
+    hook("stop-here")
+    waited(page, "!document.getElementById('stage').classList.contains('on')"
+                 " && !document.getElementById('bar').classList.contains('shown')")
+    ok, button = queue_button_becomes(page, "1", clickable=True, here=False)
+    check("with no video here the button stays, however long the mouse is still", ok, button)
     page.click("#qshow")
     check("and shown again", page.evaluate("document.body.classList.contains('queue')"))
 

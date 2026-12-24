@@ -18,7 +18,8 @@ nothing loaded, so ▶️ must start the queue's current item, which then takes 
 to resolve, ignoring a second ▶️ meanwhile as the phone does), /standin/bump (the queue changed somewhere else),
 /standin/drop (the first item left the queue, so every row moved up by one), /standin/empty (the next ▶️ with nothing
 loaded is refused as an empty queue is), /standin/blip (the next poll fails as after a network blip, so the page says
-hello again) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
+hello again), /standin/play-here and /standin/stop-here (the phone sends the page a video, which never arrives, and
+stops it) and /standin/starts (how many starts it was asked for and how many repeats it ignored).
 /standin/thumb/<n>.svg is the made-up picture of item n; item 4002's title is shielded and its picture marked blurred.
 Everything the page asks for is printed, with keys and links shortened.
 """
@@ -113,6 +114,10 @@ def queue_command(query):
     return 200, {"asked": True}
 
 
+def send_to_page(command):
+    commands.append({"n": len(commands) + 1, "command": command})
+
+
 def standin_hook(path):
     with lock:
         if path == "/standin/idle":
@@ -125,6 +130,11 @@ def standin_hook(path):
             queue.update(refuse_start=True)
         elif path == "/standin/blip":
             queue.update(blip=True)
+        elif path == "/standin/play-here":
+            send_to_page({"do": "load", "load": 1, "url": "http://127.0.0.1:18787/never-loaded", "direct": True, "pos": 0,
+                          "play": True, "rate": 1.0, "title": "A home film", "subs": None})
+        elif path == "/standin/stop-here":
+            send_to_page({"do": "stop"})
         elif path != "/standin/starts":
             return 404, {"error": "no such hook"}
     say(f"test hook {path}: version={queue['version']} idle={queue['idle']} blip={queue['blip']} "
