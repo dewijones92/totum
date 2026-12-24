@@ -22,6 +22,7 @@ import com.dewijones92.totum.durations.LengthBackfill
 import com.dewijones92.totum.innertube.music.YouTubeMusicCatalogue
 import com.dewijones92.totum.innertube.related.RelatedResult
 import com.dewijones92.totum.innertube.related.YouTubeRelated
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.settings.NetworkStatus
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import kotlinx.coroutines.CancellationException
@@ -46,7 +47,25 @@ import kotlin.time.Duration
 
 internal class WatchFacts(val publishedAt: Instant?, val viewsText: String?)
 
-internal class SavedRows(private val playlists: LocalPlaylistStore, private val history: PlayHistoryStore) {
+internal class SavedRows(
+    private val playlists: LocalPlaylistStore,
+    private val history: PlayHistoryStore,
+    private val runs: LastRuns,
+    private val metered: () -> Boolean,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+
+    fun whyNotNow(): String? {
+        val sinceLastMs = runs.get(SAVED_JOB)?.let { now() - it.ranAtMs }
+        return when {
+            sinceLastMs != null && sinceLastMs in 0 until SAVED_EVERY_MS ->
+                "asked ${sinceLastMs / MS_PER_MINUTE} min ago"
+            metered() -> "the connection is metered"
+            else -> null
+        }
+    }
+
+    fun asking(detail: String) = runs.succeeded(SAVED_JOB, detail)
 
     suspend fun all(): List<PlayableItem> = history.observe().first() +
         playlists.observePlaylists().first().flatMap { playlists.observeItems(it.id).first() }
@@ -78,6 +97,7 @@ internal class SharedMetadataRepair(
 ) {
     private class Tries(val count: Int, val nextAt: Long)
 
+    // The queue's collector and the saved rows both use this map: safe only while both stay on the main thread.
     private val tries = HashMap<MediaItemId, Tries>()
 
     fun start() {
@@ -102,14 +122,13 @@ internal class SharedMetadataRepair(
 
     private suspend fun repairSaved(rows: SavedRows) {
         delay(SAVED_WAIT_MS)
+        rows.whyNotNow()?.let { return Diag.log("metadata", "saved rows: not asked this time, $it") }
         val lacking = off { rows.all() }
             .filter { it.need == Need.DATE || it.need == Need.VIEWS }
             .distinctBy { it.item.id }
         val asked = lacking.shuffled(random).take(SAVED_A_RUN)
-        Diag.log(
-            "metadata",
-            "saved rows: ${lacking.size} starred, playlist and History row(s) lack views or a date, " +
-                "asking about ${asked.size} this run",
+        rows.asking(
+            "${lacking.size} starred, playlist and History row(s) lack views or a date, asking about ${asked.size}",
         )
         if (asked.isNotEmpty()) repairAll(asked)
     }
@@ -413,6 +432,9 @@ private val PlayableItem.maxTries: Int get() = if (need == Need.TITLE) MAX_TRIES
 private val NEAR = -5..30
 private const val SAVED_WAIT_MS = 60_000L
 private const val SAVED_A_RUN = 20
+private const val SAVED_JOB = "saved-rows"
+private const val MS_PER_MINUTE = 60_000L
+private const val SAVED_EVERY_MS = 24 * 60 * MS_PER_MINUTE
 private const val MAX_TRIES = 5
 private const val DATE_TRIES = 2
 private const val BACK_OFF = 4.0

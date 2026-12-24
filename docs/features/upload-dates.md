@@ -193,7 +193,7 @@ Where views were still dropped, and what fills them now:
 | Related, Up next, Explore | the lockup gives `107K`, not `107K views` | a bare count beside the date part is the views (`LockupParser`) |
 | Rows from links, notification taps, shares, Send to Pi, plays | the resolver items carried none | `PlayerDetails.viewsText`, `MediaMetadata.viewCount`, `withStreamFrom` |
 | Stored queue rows and downloads | saved without | `SharedMetadataRepair` `Need.VIEWS`, from the date's own `/next` read |
-| Starred, playlist and History rows | saved without | the same repair, twenty rows a run a minute after the start, and every saved copy learns what any repair learned |
+| Starred, playlist and History rows | saved without | the same repair, twenty rows at most once a day, a minute after the start and never on mobile data, and every saved copy learns what any repair learned |
 | Group newest items, New uploads, Long ones | `ChannelFeedParser` skipped `media:statistics` | read with `formatViewCount` (RSS has no duration) |
 | Radio and Discover songs | no plays column | the same repair, never a date |
 

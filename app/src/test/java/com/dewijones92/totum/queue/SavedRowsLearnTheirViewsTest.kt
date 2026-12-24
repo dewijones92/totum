@@ -10,6 +10,8 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
+import com.dewijones92.totum.jobs.InMemoryLastRunStore
+import com.dewijones92.totum.jobs.LastRuns
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +33,8 @@ class SavedRowsLearnTheirViewsTest {
     private val playlists = InMemoryLocalPlaylistStore()
     private val history = InMemoryPlayHistoryStore()
     private val asked = mutableListOf<String>()
+    private val runStore = InMemoryLastRunStore()
+    private var metered = false
 
     private fun video(id: String, views: String? = null, publishedAt: Instant? = day): PlayableItem {
         val link = HttpUrl.of("https://www.youtube.com/watch?v=$id")
@@ -73,7 +77,13 @@ class SavedRowsLearnTheirViewsTest {
             answer(it.value)
         },
         io = EmptyCoroutineContext,
-        saved = SavedRows(playlists, history),
+        saved = SavedRows(
+            playlists,
+            history,
+            LastRuns(runStore) { testScheduler.currentTime },
+            { metered },
+            { testScheduler.currentTime },
+        ),
     ).start()
 
     @Test
@@ -127,6 +137,43 @@ class SavedRowsLearnTheirViewsTest {
         runCurrent()
 
         assertEquals(listOf("gone", "gone"), asked)
+    }
+
+    @Test
+    fun `the app started again the same day asks nothing, and a day later it asks again`() = runTest {
+        val long = playlists.create("Long")
+        repeat(50) { playlists.addItem(long, video("video-$it")) }
+        repair { WatchFacts(day, "1K views") }
+        advanceTimeBy(ONE_MINUTE_MS + 1)
+        runCurrent()
+        assertEquals(20, asked.size)
+
+        repair { WatchFacts(day, "1K views") }
+        advanceTimeBy(ONE_DAY_MS / 2)
+        runCurrent()
+        assertEquals(20, asked.size)
+
+        advanceTimeBy(ONE_DAY_MS / 2)
+        repair { WatchFacts(day, "1K views") }
+        advanceTimeBy(ONE_MINUTE_MS + 1)
+        runCurrent()
+        assertEquals(40, asked.distinct().size)
+    }
+
+    @Test
+    fun `on mobile data nothing is asked and the day is not used up`() = runTest {
+        history.record(video("played"))
+        metered = true
+        repair { WatchFacts(day, "24K views") }
+        advanceTimeBy(ONE_MINUTE_MS + 1)
+        runCurrent()
+        assertEquals(emptyList<String>(), asked)
+
+        metered = false
+        repair { WatchFacts(day, "24K views") }
+        advanceTimeBy(ONE_MINUTE_MS + 1)
+        runCurrent()
+        assertEquals(listOf("played"), asked)
     }
 
     private companion object {

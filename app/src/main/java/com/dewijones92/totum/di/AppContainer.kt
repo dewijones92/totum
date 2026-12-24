@@ -2057,7 +2057,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 musicCatalogue,
                 lengthBackfill
             ) { homeTorrentServer },
-            SavedRows(localPlaylistStore, playHistoryStore),
+            SavedRows(localPlaylistStore, playHistoryStore, lastRuns, { networkHealth.now().metered }),
         )
         startLearningLengthsFromPlayback(playbackController, playbackQueue, lengthBackfill, applicationScope)
         startQueueAutoDownloader(this)
