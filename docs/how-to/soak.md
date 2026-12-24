@@ -1,7 +1,7 @@
 ---
 title: Soaking a playback or extraction change against the build before
 kind: reference
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Soak procedure
@@ -86,3 +86,39 @@ service switches the video track off (`video track off: no surface for …`). Th
 first 3 s still write. A row also carries `videoParked` (printed `parked=`), and a parked row is never called "no picture". A
 soak therefore says nothing about decoding frames; look at the picture on a screen for that. If `stallsAfterStart` rises
 together with `parked=1`, the switch itself is making the player buffer.
+
+## On GitHub
+
+`player-soak.yml` compares two builds of the player on GitHub's own emulators, with no laptop and no sign-in. Start it by hand
+for any playback change: Actions, "Player soak", Run workflow, or
+`gh workflow run player-soak.yml -f before=main -f after=<branch>`. Three passes of each build and an hour of unattended
+playing for each take about two and a half hours. It is not a pull request check.
+
+**What it plays.** `tools/soak/media.py` makes every file on the runner and serves it from there, with a link that can be slowed or
+cut. The emulator is started without a working DNS server and the driver stops if it can reach YouTube, or if the device is
+signed in to it. Nothing is asked of YouTube, so no sign-in or token is needed.
+
+**What it runs**, as four jobs side by side:
+
+| Job | What it does |
+|---|---|
+| Noise | the "before" build against itself: how much two runs of one build differ here |
+| Before against after | the two builds turn about (before, after, before, after…), after a warm-up pass that is thrown away |
+| Unattended, before and after | an hour of playing for each build: memory, threads, open files, crashes and ANRs after each round |
+
+A pass is a podcast; H.264 with its sound in the same file and in a separate one; VP9 with Opus; a film with its track list at the
+end and AC-3 5.1 sound; seeks; a weak link; a link that goes for 12 s; a 75 s pause; the picture off behind the home screen and a
+dark screen; a queue with gapless off and on; silence skipping to the last pause of a file; and speed changes.
+
+**How to read it.** The tables are on the run's page and in its `soak-*` artifacts. "❌ worse" means every pass of the new build was
+worse than every pass of the old one by more than that number's slack, or that something which must not happen (a failed start, a
+crash, a lost hand-over, an item cut short) happened more often. "👀 look" means only the middle value was. Read both against the
+Noise table first: a number that is "worse" there says nothing about the change.
+
+**What it does not show:** YouTube itself (its links, its refusals, its formats as they are today), a phone's own hardware decoders,
+sound as it is heard, Bluetooth, casting to a real TV, or a real mobile network. The emulator decodes in software and the
+runner has no sound card. For a change to extraction or resolving, use the soak above.
+
+Run by hand against a throwaway emulator: `tools/soak/player_soak.py run --before A.apk --after B.apk --media <folder> --out <folder>
+--only queue_gapless_on silence`. Both builds need `PlayerDebugReceiver`; the workflow copies this branch's one into both, so an
+older build can be the baseline.
