@@ -396,6 +396,7 @@ class ListFilterTest {
                     onAddToPlaylist = {},
                     onOpenPlaylist = {},
                     onLoadMore = onLoadMore,
+                    onRetry = {},
                     sourceKey = key,
                 )
             }

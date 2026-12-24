@@ -49,6 +49,7 @@ import com.dewijones92.totum.ui.common.FilterField
 import com.dewijones92.totum.ui.common.FilterToggle
 import com.dewijones92.totum.ui.common.InboxToggle
 import com.dewijones92.totum.ui.common.KeepsEachPlace
+import com.dewijones92.totum.ui.common.ListFailed
 import com.dewijones92.totum.ui.common.ListFilter
 import com.dewijones92.totum.ui.common.ListMessage
 import com.dewijones92.totum.ui.common.ListShape
@@ -129,6 +130,7 @@ fun ChannelScreen(
         onAddToPlaylist = addToPlaylist,
         onOpenPlaylist = onOpenPlaylist,
         onLoadMore = viewModel::loadMore,
+        onRetry = viewModel::retry,
         modifier = modifier,
         sourceKey = source.id.value,
     )
@@ -169,6 +171,7 @@ internal fun ChannelContent(
     onAddToPlaylist: (MediaItem) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     sourceKey: String = state.title,
     headerAction: @Composable () -> Unit = {},
@@ -215,9 +218,16 @@ internal fun ChannelContent(
                         onDeleteDownload,
                         onAddToPlaylist,
                         onLoadMore,
+                        onRetry,
                         place = "channel ${state.tab.name.lowercase()}", sourceKey = sourceKey, shape = shape,
                     )
-                    ChannelTab.PLAYLISTS -> PlaylistTab(playlistsFilter, state.playlists, onOpenPlaylist, onLoadMore)
+                    ChannelTab.PLAYLISTS -> PlaylistTab(
+                        playlistsFilter,
+                        state.playlists,
+                        onOpenPlaylist,
+                        onLoadMore,
+                        onRetry,
+                    )
                     ChannelTab.SEARCH -> SearchTab(
                         state,
                         onSearch,
@@ -226,6 +236,7 @@ internal fun ChannelContent(
                         onDeleteDownload,
                         onAddToPlaylist,
                         onLoadMore,
+                        onRetry,
                         sourceKey,
                     )
                 }
@@ -244,6 +255,7 @@ private fun SearchTab(
     onDeleteDownload: (MediaItem) -> Unit,
     onAddToPlaylist: (MediaItem) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     sourceKey: String,
 ) {
     Column {
@@ -265,6 +277,7 @@ private fun SearchTab(
             onDeleteDownload,
             onAddToPlaylist,
             onLoadMore,
+            onRetry,
             place = "channel search", sourceKey = "$sourceKey/${state.searchQuery}",
         )
     }
@@ -309,6 +322,7 @@ private fun MediaItemTab(
     onDeleteDownload: (MediaItem) -> Unit,
     onAddToPlaylist: (MediaItem) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     place: String = "channel tab",
     sourceKey: String? = null,
     shape: ListShape? = null,
@@ -319,7 +333,7 @@ private fun MediaItemTab(
     LoadMoreUnlessFiltered(listFilter, listState, tab.canLoadMore, shown.size, onLoadMore)
     when {
         tab.loading && tab.items.isEmpty() -> CenteredProgress()
-        tab.error -> ListMessage(stringResource(R.string.feed_error))
+        tab.error -> ListFailed(stringResource(R.string.feed_error), onRetry)
         tab.loaded && tab.items.isEmpty() -> ListMessage(stringResource(R.string.feed_empty))
         else -> SelectableMediaList(place, tab.items, shown, { it }, key = sourceKey) {
             Column {
@@ -353,13 +367,14 @@ private fun PlaylistTab(
     tab: TabState<Playlist>,
     onOpen: (Playlist) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val shown = listFilter.filter(tab.items, { listOf(it.title) }, pausesPaging = tab.canLoadMore)
     LoadMoreUnlessFiltered(listFilter, listState, tab.canLoadMore, tab.items.size, onLoadMore)
     when {
         tab.loading && tab.items.isEmpty() -> CenteredProgress()
-        tab.error -> ListMessage(stringResource(R.string.feed_error))
+        tab.error -> ListFailed(stringResource(R.string.feed_error), onRetry)
         tab.loaded && tab.items.isEmpty() -> ListMessage(stringResource(R.string.feed_empty))
         else -> Column {
             FilterField(listFilter, shown.size, tab.items.size, hosted = true)

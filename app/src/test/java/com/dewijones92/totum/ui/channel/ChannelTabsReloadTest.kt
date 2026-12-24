@@ -570,7 +570,7 @@ class ChannelTabsReloadTest {
         }
 
     @Test
-    fun `a handle that could not be resolved shows an error on Shorts and is asked again when picked again`() =
+    fun `a handle that could not be resolved shows an error on Shorts and Try again looks it up once more`() =
         runTest(dispatcher) {
             script.shorts = { ok("s1") }
             val model = viewModel(handleOnly)
@@ -582,13 +582,94 @@ class ChannelTabsReloadTest {
             script.resolve = { resolvesTo(RESOLVED_ID) }
             script.videos = { ok("a") }
             script.streams = { ok("l1") }
-            model.selectTab(ChannelViewModel.Tab.SHORTS)
+            model.retry()
             testScheduler.advanceUntilIdle()
 
+            assertEquals(2, script.resolveCalls)
             assertEquals(listOf("video s1"), model.titles(ChannelViewModel.Tab.SHORTS))
             assertEquals(listOf("video a"), model.titles(ChannelViewModel.Tab.VIDEOS))
             assertTrue(ChannelViewModel.Tab.LIVE in model.uiState.value.tabs)
         }
+
+    @Test
+    fun `typing a search and changing tabs on a handle that cannot be resolved looks it up once`() =
+        runTest(dispatcher) {
+            val model = viewModel(handleOnly)
+            testScheduler.advanceUntilIdle()
+
+            listOf("c", "ca", "cat", "cats").forEach { typed ->
+                model.search(typed)
+                testScheduler.advanceUntilIdle()
+                assertTrue(model.uiState.value.searchResults.error)
+            }
+            ChannelViewModel.Tab.entries.forEach { tab ->
+                model.selectTab(tab)
+                testScheduler.advanceUntilIdle()
+            }
+            model.selectTab(ChannelViewModel.Tab.VIDEOS)
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(1, script.resolveCalls)
+            assertTrue(model.uiState.value.videos.error)
+            assertTrue(model.uiState.value.shorts.error)
+            assertTrue(model.uiState.value.playlists.error)
+        }
+
+    @Test
+    fun `Try again on a failed search looks the handle up once more and then searches`() = runTest(dispatcher) {
+        val model = viewModel(handleOnly)
+        model.selectTab(ChannelViewModel.Tab.SEARCH)
+        model.search("cats")
+        testScheduler.advanceUntilIdle()
+        assertTrue(model.uiState.value.searchResults.error)
+
+        script.resolve = { resolvesTo(RESOLVED_ID) }
+        model.retry()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, script.resolveCalls)
+        assertFalse(model.uiState.value.searchResults.error)
+        assertEquals(listOf("video found cats"), model.uiState.value.searchResults.items.map { it.title })
+    }
+
+    @Test
+    fun `opening the page again looks an unresolved handle up once more, for every failed tab together`() =
+        runTest(dispatcher) {
+            script.shorts = { ok("s1") }
+            val model = viewModel(handleOnly)
+            model.selectTab(ChannelViewModel.Tab.SHORTS)
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, script.resolveCalls)
+
+            script.resolve = { resolvesTo(RESOLVED_ID) }
+            model.refreshOnEntry()
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(2, script.resolveCalls)
+            assertEquals(listOf("video s1"), model.titles(ChannelViewModel.Tab.SHORTS))
+        }
+
+    @Test
+    fun `once a handle is resolved a refresh and Try again go to InnerTube without yt-dlp`() = runTest(dispatcher) {
+        script.resolve = { resolvesTo(RESOLVED_ID) }
+        script.videos = { ok("a") }
+        val model = viewModel(handleOnly)
+        testScheduler.advanceUntilIdle()
+
+        clockMs = STALE_MS
+        script.videos = { ok("b") }
+        model.refreshOnEntry()
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("video b"), model.titles(ChannelViewModel.Tab.VIDEOS))
+
+        script.videos = { ok("c") }
+        model.retry()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("video c"), model.titles(ChannelViewModel.Tab.VIDEOS))
+        assertEquals(3, script.videoCalls)
+        assertEquals(1, script.resolveCalls)
+    }
 
     @Test
     fun `a resolved handle keeps yt-dlp's list when InnerTube cannot give the videos`() = runTest(dispatcher) {

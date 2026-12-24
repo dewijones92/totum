@@ -37,6 +37,7 @@
     <string name="feed_watch_later">Watch Later</string>
     <string name="feed_history">History</string>
     <string name="feed_error">📡 Couldn\'t load this feed. Check your connection and try again.</string>
+    <string name="list_retry">Try again</string>
     <string name="tag_live">🔴 LIVE</string>
     <string name="tag_was_live">⏺️ WAS LIVE</string>
     <string name="tag_starts_soon">🔴 STARTS SOON</string>
@@ -720,7 +721,6 @@
     <string name="music_start_discover">🔭 Discover from this</string>
     <string name="music_mix">Mix</string>
     <string name="music_could_not_load">📡 Couldn\'t load this. Check your connection and try again.</string>
-    <string name="music_retry">Try again</string>
     <string name="music_about">About</string>
     <string name="music_show_fewer">Show fewer</string>
     <plurals name="music_show_all">

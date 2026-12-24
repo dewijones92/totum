@@ -305,8 +305,25 @@ class ChannelViewModel(
         content.update { it.copy(tab = tab) }
         // Nothing to load until there is a query to load it for.
         val lens = refreshable.firstOrNull { it.tab == tab } ?: return
-        val loaded = lens.state(content.value).loaded
-        if (loaded) refreshIfStale(tab, "on selecting it") else loadTab(tab, refreshing = false)
+        val state = lens.state(content.value)
+        when {
+            !state.loaded -> loadTab(tab, refreshing = false)
+            tab == Tab.VIDEOS && knownId == null ->
+                Diag.log("channel", "\"${source.title}\" not looked up again on selecting Videos: that takes a retry")
+            else -> refreshIfStale(tab, "on selecting it")
+        }
+    }
+
+    fun retry() {
+        val tab = uiState.value.tab
+        val id = knownId
+        Diag.log("channel", "\"${source.title}\" ${tab.name.lowercase()} retried by hand (id ${id ?: "unresolved"})")
+        if (tab == Tab.VIDEOS || id == null) loadVideos(refreshing = true)
+        when (tab) {
+            Tab.VIDEOS -> Unit
+            Tab.SEARCH -> search(content.value.searchQuery)
+            Tab.SHORTS, Tab.LIVE, Tab.PLAYLISTS -> loadTab(tab, refreshing = true)
+        }
     }
 
     /**
@@ -322,7 +339,7 @@ class ChannelViewModel(
         }
         viewModelScope.launch {
             content.update { it.copy(searchResults = it.searchResults.copy(loading = true, error = false)) }
-            val id = idOrAsk("search")
+            val id = idOnceLookedUp("search")
             if (content.value.searchQuery.trim() != trimmed) return@launch
             val page = id?.let { videoPage(reader.innerTube.search(it, trimmed)) }
             // Dropped if the query moved on while this was in flight.
@@ -362,9 +379,8 @@ class ChannelViewModel(
         return knownId?.let { uploads(it) }?.takeIf { it.items.isNotEmpty() } ?: Page.last(listed)
     }
 
-    private suspend fun idOrAsk(what: String): String? {
+    private suspend fun idOnceLookedUp(what: String): String? {
         knownId?.let { return it }
-        if (videosLoad?.isActive != true) loadVideos(refreshing = true)
         videosLoad?.join()
         return knownId.also {
             Diag.log("channel", "\"${source.title}\" $what waited for the channel's id: ${it ?: "still unresolved"}")
@@ -445,7 +461,7 @@ class ChannelViewModel(
 
     private fun loadShorts(refreshing: Boolean) {
         reload(shortsTab, refreshing, "InnerTube") {
-            idOrAsk("shorts")?.let { id ->
+            idOnceLookedUp("shorts")?.let { id ->
                 readAccountProgress(ChannelAccountProgress.Part.SHORTS)
                 videoPage(reader.innerTube.shorts(id))
             }
@@ -473,7 +489,7 @@ class ChannelViewModel(
 
     private fun loadPlaylists(refreshing: Boolean) {
         reload(playlistsTab, refreshing, "InnerTube") {
-            idOrAsk("playlists")?.let { (reader.innerTube.playlists(it) as? ChannelPlaylists.Success)?.page }
+            idOnceLookedUp("playlists")?.let { (reader.innerTube.playlists(it) as? ChannelPlaylists.Success)?.page }
         }
     }
 
