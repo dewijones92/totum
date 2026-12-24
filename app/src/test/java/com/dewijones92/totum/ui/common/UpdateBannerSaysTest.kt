@@ -102,6 +102,20 @@ class UpdateBannerSaysTest {
     }
 
     @Test
+    fun `when the newest has nothing to download no button claims to try again, and the one in hand stays`() {
+        val why = "the release has no totum.apk to download"
+
+        assertEquals(
+            listOf(BannerButton.Update, BannerButton.Install(older.version)),
+            says(UpdateInstall.Failed(newest, why, inHand = older), canFetch = false).buttons,
+        )
+        assertEquals(
+            listOf(BannerButton.Update),
+            says(UpdateInstall.Refused(newest, why), canFetch = false).buttons,
+        )
+    }
+
+    @Test
     fun `with nothing started the newest is offered, or the old Update button where it cannot be fetched here`() {
         assertEquals(listOf(BannerButton.Download, BannerButton.Elsewhere), says(UpdateInstall.Idle).buttons)
         assertEquals(listOf(BannerButton.Update), says(UpdateInstall.Idle, canFetch = false).buttons)

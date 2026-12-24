@@ -38,10 +38,12 @@ internal fun updateBannerSays(
     is UpdateInstall.Refused -> brokenSays(
         line(R.string.out_of_date_refused, install.release.version, install.why),
         install.inHand,
+        canFetch,
     )
     is UpdateInstall.Failed -> brokenSays(
         line(R.string.out_of_date_failed, install.release.version, install.why),
         install.inHand,
+        canFetch,
     )
 }
 
@@ -75,10 +77,17 @@ private fun readySays(install: UpdateInstall.Ready, latest: Release?): UpdateBan
     )
 }
 
-private fun brokenSays(problem: BannerLine, inHand: Release?): UpdateBannerSays = UpdateBannerSays(
-    listOfNotNull(problem, inHand?.let { line(R.string.out_of_date_in_hand, it.version) }),
-    listOfNotNull(BannerButton.Retry, inHand?.let { BannerButton.Install(it.version) }, BannerButton.Elsewhere),
-)
+private fun brokenSays(problem: BannerLine, inHand: Release?, canFetch: Boolean): UpdateBannerSays {
+    val installInHand = inHand?.let { BannerButton.Install(it.version) }
+    return UpdateBannerSays(
+        listOfNotNull(problem, inHand?.let { line(R.string.out_of_date_in_hand, it.version) }),
+        if (canFetch) {
+            listOfNotNull(BannerButton.Retry, installInHand, BannerButton.Elsewhere)
+        } else {
+            listOfNotNull(BannerButton.Update, installInHand)
+        },
+    )
+}
 
 private fun line(@StringRes id: Int, vararg args: Any): BannerLine =
     BannerLine(id, args.map { if (it is AppVersion) it.toString() else it })
