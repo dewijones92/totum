@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,6 +36,12 @@ class RoomSourceGroupStoreTest {
         SourceId("https://example.com/feed.xml"),
         "A podcast",
         HttpUrl.of("https://example.com/feed.xml"),
+    )
+
+    private val third = MediaSource.VideoChannel(
+        SourceId("https://www.youtube.com/channel/UCccc"),
+        "Another channel",
+        HttpUrl.of("https://www.youtube.com/channel/UCccc"),
     )
 
     @Before
@@ -104,6 +111,44 @@ class RoomSourceGroupStoreTest {
         // Directly, because an orphaned membership is invisible through the store: it would
         // only surface later, attached to a new group that happened to reuse the id.
         assertEquals(emptyList<SourceGroupMemberEntity>(), database.sourceGroupDao().observeMembers().first())
+    }
+
+    @Test
+    fun `removed members go back to the slots they left, whichever is undone first`() = runTest {
+        val id = store.create("Mixed")
+        listOf(channel, podcast, third).forEach { store.toggleMember(id, it) }
+        val first = checkNotNull(store.removeMember(id, channel.id))
+        val second = checkNotNull(store.removeMember(id, podcast.id))
+
+        store.restoreMember(id, channel, first)
+        store.restoreMember(id, podcast, second)
+
+        assertEquals(listOf(channel, podcast, third), store.observeGroups().first().single().sources)
+    }
+
+    @Test
+    fun `a slot taken since is given back and the newcomer moves down`() = runTest {
+        val id = store.create("Mixed")
+        listOf(channel, podcast).forEach { store.toggleMember(id, it) }
+        val slot = checkNotNull(store.removeMember(id, podcast.id))
+        store.toggleMember(id, third)
+
+        store.restoreMember(id, podcast, slot)
+
+        assertEquals(listOf(channel, podcast, third), store.observeGroups().first().single().sources)
+    }
+
+    @Test
+    fun `restoring a member that is already back changes nothing, and removing a stranger gives no slot`() = runTest {
+        val id = store.create("Mixed")
+        listOf(channel, podcast).forEach { store.toggleMember(id, it) }
+        val slot = checkNotNull(store.removeMember(id, channel.id))
+        store.toggleMember(id, channel)
+
+        store.restoreMember(id, channel, slot)
+
+        assertEquals(listOf(podcast, channel), store.observeGroups().first().single().sources)
+        assertNull(store.removeMember(id, third.id))
     }
 
     @Test

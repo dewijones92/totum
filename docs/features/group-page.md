@@ -3,7 +3,7 @@ title: A group page shows its last list while refreshing
 kind: feature
 status: built 2026-11-06
 area: video
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # A group page shows its last list while refreshing
@@ -36,7 +36,14 @@ that a cold start shows the list at once.
 
 ## Tests owed (2026-11-06 consistency sweep)
 
-Unticking a channel in the edit sheet offers Undo on the sheet's own snackbar and ticks it again (instrumented).
+Unticking a channel in the edit sheet offers Undo on the sheet's own snackbar and ticks it again: written 2026-12-24,
+`GroupEditSheetTest` (instrumented).
+
+## 2026-12-24: Undo puts a channel back where it stood
+
+Undo after unticking a channel in the edit sheet used to add it at the end of the group. The store now hands back the slot
+the channel left and puts it back there, whichever of several removals is undone first; if another channel has taken the
+slot since, that one moves down. Log (`group`): `"<channel>" removed from slot N of "<group>"`, `put back in slot N of …`.
 
 ## 2026-11-13: the page filters, and the edit sheet finds every match
 

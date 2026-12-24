@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -126,7 +126,8 @@ Recorded exceptions from that pass:
   one item and no address worth copying (its chapters have the full menu).
 - **A torrent pack's menu has no Copy link** (already recorded under the groups above): a pack has no public address.
   Its Star stars every file and its Not for me suppresses the pack by its show title.
-- **Group membership Undo re-adds the channel at the end of the group**, not in its old slot (the store appends by position).
+- ~~Group membership Undo re-adds the channel at the end of the group~~: **no longer an exception since 2026-12-24**; it goes
+  back to the slot it left (`SourceGroupStore.restoreMember`).
 
 Recorded exceptions from the Pi-plays-everywhere review, 2026-11-07 (the coordinator's calls; Dewi delegated them):
 

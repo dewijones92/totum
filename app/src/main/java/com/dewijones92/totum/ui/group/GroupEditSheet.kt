@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.group.MemberSlot
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.FuzzyMatch
 import com.dewijones92.totum.domain.MediaSource
@@ -46,6 +47,8 @@ import com.dewijones92.totum.domain.fuzzyFiltered
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.ui.common.rememberRemoveWithUndo
 import com.dewijones92.totum.ui.common.rememberSnackbarOffers
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,25 +62,21 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    val flip: (MediaSource, String) -> Unit = { source, how ->
-        scope.launch {
-            val now = store.toggleMember(group.id, source)
-            Diag.log(
-                "group",
-                "\"${group.name}\": ${source.title} ${if (now) "added" else "removed"} from its page ($how)",
-            )
-        }
-    }
+    val actions = remember(store) { GroupActions(store) }
     val removeWithUndo = rememberRemoveWithUndo(
         offers = rememberSnackbarOffers(snackbar),
         undoLabel = stringResource(R.string.undo),
         tag = "group",
-        removedMessage = { source: MediaSource -> resources.getString(R.string.group_member_removed, source.title) },
-        remove = { source: MediaSource -> source.also { flip(it, "unticked") } },
-        restore = { source: MediaSource -> flip(source, "undo") },
+        removedMessage = { gone: RemovedMember ->
+            resources.getString(R.string.group_member_removed, gone.source.title)
+        },
+        remove = { source: MediaSource -> RemovedMember(source, scope.async { actions.remove(group, source) }) },
+        restore = { gone: RemovedMember ->
+            scope.launch { gone.slot.await()?.let { actions.putBack(group, gone.source, it) } }
+        },
     )
     val toggle: (MediaSource) -> Unit = { source ->
-        if (source.id in group) removeWithUndo(source) else flip(source, "ticked")
+        if (source.id in group) removeWithUndo(source) else scope.launch { actions.toggle(group, source) }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -120,6 +119,8 @@ internal fun GroupEditSheet(container: AppContainer, group: SourceGroup, onDismi
         }
     }
 }
+
+private class RemovedMember(val source: MediaSource, val slot: Deferred<MemberSlot?>)
 
 private fun LazyListScope.findChannel(
     query: String,
