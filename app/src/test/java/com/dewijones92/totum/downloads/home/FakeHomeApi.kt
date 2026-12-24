@@ -36,14 +36,19 @@ internal class FakeHomeApi : HomeJobsApi {
         }
         return HomeAnswer.Ok(job.item.itemId)
     }
-    override suspend fun jobs(): HomeAnswer<HomeJobs> =
-        if (away) {
+    var jobsAsked = 0
+    var jobsRefusal: HomeAnswer.No? = null
+    override suspend fun jobs(): HomeAnswer<HomeJobs> {
+        jobsAsked++
+        jobsRefusal?.let { return it }
+        return if (away) {
             gone()
         } else {
             HomeAnswer.Ok(
                 HomeJobs(listed, freeBytes, true, problems, piVersion = piVersion, uploadLimitBytes = uploadLimit),
             )
         }
+    }
     val cancelled = mutableListOf<String>()
     override suspend fun cancel(id: String): HomeAnswer<Unit> {
         cancelled += id

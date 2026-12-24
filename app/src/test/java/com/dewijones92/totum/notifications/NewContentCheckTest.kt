@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /**
  * The one check both the six-hourly worker and the "check now" button run.
@@ -49,7 +50,7 @@ class NewContentCheckTest {
     fun `nothing new is reported as such`() = runTest {
         val check = NewContentCheck(refresher(*oneNewItem)) { true }
 
-        assertEquals(NewContentCheck.Outcome.NothingNew, check.run())
+        assertEquals(NewContentCheck.Outcome.NothingNew(), check.run())
     }
 
     @Test
@@ -100,5 +101,29 @@ class NewContentCheckTest {
             "notification manager unavailable",
             (outcome as NewContentCheck.Outcome.Failed).error.message,
         )
+    }
+
+    private val unreachable = SubscriptionItemsSource { throw IOException("the feed could not be read") }
+
+    @Test
+    fun `nothing new with a source that could not be read says so, and is not a failure`() = runTest {
+        val quiet = SubscriptionItemsSource { listOf(*oneNewItem) }
+        refresher(*oneNewItem).findNewContent().markDelivered()
+
+        val outcome = NewContentCheck(ContentRefresher(listOf(unreachable, quiet), tracker)) { true }.run()
+
+        assertEquals(NewContentCheck.Outcome.NothingNew(failedSources = 1), outcome)
+    }
+
+    @Test
+    fun `something new with a source that could not be read tells both`() = runTest {
+        refresher(*oneNewItem).findNewContent().markDelivered()
+        val more = SubscriptionItemsSource {
+            listOf(SourceUpdate(feed("a"), listOf(item("1", "a"), item("2", "a"))))
+        }
+
+        val outcome = NewContentCheck(ContentRefresher(listOf(unreachable, more), tracker)) { true }.run()
+
+        assertEquals(NewContentCheck.Outcome.Notified(items = 1, sources = 1, failedSources = 1), outcome)
     }
 }

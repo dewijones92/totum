@@ -3,7 +3,7 @@ title: Google Drive backup
 kind: feature
 status: built 2026-10-15 — verified on the emulator against a local folder, the fresh-phone restore included (2026-12-17); not yet seen with Google Drive on the phone
 area: backup
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # Google Drive backup
@@ -59,16 +59,24 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   while things keep changing (playback position). Signals: subscriptions, playlists (a playlist edit that leaves
   its item count unchanged, such as a reorder, waits for the next change), positions, groups, history, pins,
   Recently and settings. It runs on IO.
+- **The newest place wins (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** a place or finished mark the phone saved after the file's
+  stays, and the result says "kept N newer places". Marking an item unplayed leaves no time to compare, so the file's place
+  comes back.
 - **Restore** merges: nothing on the phone is removed, groups gain missing members, history gains missing items,
   and pins and Recently gain missing entries.
 - **Prompt** at every launch until set up or "Don't ask again" (hidden under instrumentation). On a phone with no
   history and no playlists it offers a **restore** instead: choose the folder (or the file) the other phone backs
   up to; Totum restores the latest and keeps backing up there.
+- **The real place (2026-12-24):** the row names where the backup is from the picked address's provider: Google Drive, this
+  phone, a memory card or USB drive, or another app. On this phone it adds "⚠️ This backup is only on this phone" and offers
+  "Use one Drive file". Before, every folder was called a Drive folder.
+- **Android's own backup (2026-12-24):** its cloud backup and its move to a new phone leave out every credential store, and
+  with them `totum_settings`; see [ADR 53](../adr/0053-google-drive-backup.md).
 - **Settings → Backup:** status (when it last ran and where, or why it failed), Back up now, Restore… (lists the
   copies), Turn off.
 - **Weekly check:** the newest copy is read and decoded without restoring it, and the row says "✅ Backup checked 2 days ago"
   or "❌ Backup could not be read: …" (a failure notifies); see [backup-checked](backup-checked.md).
-- **Reports:** `backup.location`, `backup.status`, `backup.neverAsk`; every backup and restore is logged under
+- **Reports:** `backup.location` (folder or single file, and the provider; never the address), `backup.status`, `backup.neverAsk`; every backup and restore is logged under
   `backup`. A restore logs one line listing the settings restored, those not in this backup and those skipped as
   unreadable (each skipped one also gets a warning naming its key), and each extra says whether the backup carries it
   ("this backup does not carry the last Play on… device").
@@ -81,7 +89,8 @@ folder through the same picker: the prompt offered a restore, the backup was cho
 up continued to that folder. That run is what found the lost settings above. The earlier line here said it was not
 verified, which was true until then. **Not verified:** Google Drive itself, which has still not been seen on a device.
 
-Tests: `DriveBackupTest`, `BackupSchedulerTest`, `BackupServiceTest` (groups and history, queue left out),
+Tests: `BackupPlaceTest` (each provider's words, nothing logged holds the address), `ABackupOnlyOnThisPhoneSaysSoTest`
+(instrumented, the warning and its picture), `CredentialsStayOutOfAndroidsOwnBackupTest`, `DriveBackupTest`, `BackupSchedulerTest`, `BackupServiceTest` (groups and history, queue left out),
 `PreferenceBackupTest` (every setting round-trips, older backups and unreadable values leave the phone's own, the
 secrets and SABR are never exported, every setting is decided), `BackupExtraTest` (`withExtra`: exported, restored and
 logged, an unreadable value logged not thrown, the log lines read whatever the extra is called).

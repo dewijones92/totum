@@ -154,6 +154,14 @@ internal class ChromecastPlayer(
             }
         }
 
+    override var onPlaysNow: (playing: Boolean) -> Unit
+        get() = control.onPlaysNow
+        set(value) {
+            control.onPlaysNow = value
+        }
+
+    override val playsNow: Boolean? get() = control.reading()?.playsNow
+
     override fun stepPictureDown(fromMs: Long?): String? = synchronized(itemLock) {
         val id = mediaId
         val request = lastRequest
@@ -304,7 +312,12 @@ internal class ChromecastPlayer(
             timeline()?.sourceFor(tvMs * MICROS_PER_MS)?.div(MICROS_PER_MS) ?: tvMs
         }
 
-    override val durationMs: Long? get() = control.reading()?.durationMs
+    override val durationMs: Long?
+        get() {
+            val told = control.reading()?.durationMs ?: return null
+            val cut = timeline() ?: return told
+            return cut.sourceDurationMicros().takeIf { it > 0 }?.div(MICROS_PER_MS)
+        }
 
     private fun timeline() = mediaId?.let(streams::timelineFor)?.takeIf { it.cutsSilences }
 

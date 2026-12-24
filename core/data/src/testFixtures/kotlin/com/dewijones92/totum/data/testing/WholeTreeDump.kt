@@ -1,4 +1,4 @@
-package com.dewijones92.totum.data.diagnostics
+package com.dewijones92.totum.data.testing
 
 import com.dewijones92.totum.common.ReportRedactor
 import com.dewijones92.totum.common.testing.EveryRuleRedactor
@@ -8,13 +8,14 @@ import com.dewijones92.totum.data.ask.state.AppStateInputs
 import com.dewijones92.totum.data.ask.state.StateJson
 import com.dewijones92.totum.data.backup.BackupCodec
 import com.dewijones92.totum.data.backup.toBackup
+import com.dewijones92.totum.data.diagnostics.StateDump
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** A dump as it was made before ADR 266: every tree whole in memory, every rule run over every string. */
-internal class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<String, Any?>>, installId: String) {
+public class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map<String, Any?>>, installId: String) {
 
     private val kept = preferences.filterKeys { file ->
         StateDump.CREDENTIAL_FILES.none { file == it || file.startsWith("${it}_") }
@@ -24,12 +25,12 @@ internal class WholeTreeDump(given: AppStateInputs, preferences: Map<String, Map
     )
     private val redactor = EveryRuleRedactor(inputs.secrets, inputs.hosts, keepIdentifiers = true)
 
-    var droppedKeys = 0
+    public var droppedKeys: Int = 0
         private set
-    var redactedValues = 0
+    public var redactedValues: Int = 0
         private set
 
-    val text: String = StateJson.encodeToString(
+    public val text: String = StateJson.encodeToString(
         JsonElement.serializer(),
         clean(
             JsonObject(

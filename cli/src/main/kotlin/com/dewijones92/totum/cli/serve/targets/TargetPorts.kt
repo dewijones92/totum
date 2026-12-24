@@ -1,6 +1,8 @@
 package com.dewijones92.totum.cli.serve.targets
 
+import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
@@ -11,6 +13,7 @@ import com.dewijones92.totum.data.targets.TargetTrouble
 import com.dewijones92.totum.data.targets.TroubleKind
 import com.dewijones92.totum.data.targets.VolumeMode
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.playback.cast.CastItem
 
 internal data class PlayRequest(
@@ -25,7 +28,7 @@ internal data class PlayRequest(
     val still: Boolean = false,
 )
 
-internal class TargetStream(val url: String, val cast: CastItem? = null)
+internal class TargetStream(val url: String, val cast: CastItem? = null, val noCaptions: NoCaptions? = null)
 
 internal interface TargetPlayer {
     fun play(request: PlayRequest)
@@ -46,6 +49,10 @@ internal interface TargetPlayer {
     var onSeekRefused: (positionMs: Long, why: String) -> Unit
         get() = { _, _ -> }
         set(value) {}
+    var onPlaysNow: (playing: Boolean) -> Unit
+        get() = {}
+        set(value) {}
+    val playsNow: Boolean? get() = null
     val failure: String? get() = null
     val sourceUnreachable: Boolean get() = false
     val audioOutputFailed: Boolean get() = false
@@ -101,6 +108,9 @@ internal fun interface TargetSounds {
     fun refusedUntil(item: PlayableItem): Long? = null
 
     fun resumeFor(item: PlayableItem): Long? = null
+
+    suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup =
+        SegmentLookup.Answered(emptyList())
 }
 
 internal fun interface ProgressReporter {

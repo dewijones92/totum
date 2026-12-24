@@ -42,6 +42,7 @@ class PlayedByHandReporterTest {
         override suspend fun playState(itemId: MediaItemId): PlayState = rows.value[itemId] ?: PlayState.Unplayed
         override suspend fun save(itemId: MediaItemId, positionMs: Long, durationMs: Long?, chosen: Chosen) = Unit
         override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = rows.map { it }
+        override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long) = true
         override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
             rows.value = if (played) rows.value + (itemId to PlayState.Played) else rows.value - itemId
         }

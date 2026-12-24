@@ -14,7 +14,18 @@ public class CastReading(
     public val durationMs: Long?,
     public val playing: Boolean,
     public val atMs: Long,
+    public val paused: Boolean = false,
 ) {
+    public val playsNow: Boolean?
+        get() = when {
+            playing -> true
+            paused -> false
+            else -> null
+        }
+
+    public fun movedTo(positionMs: Long, atMs: Long): CastReading =
+        CastReading(positionMs, durationMs, playing, atMs, paused)
+
     public fun positionAt(now: Long): Long =
         if (playing) positionMs + (now - atMs).coerceAtLeast(0) else positionMs
 }
@@ -48,5 +59,8 @@ public interface CastControl {
         set(value) {}
     public var onSeekRefused: (positionMs: Long, why: String) -> Unit
         get() = { _, _ -> }
+        set(value) {}
+    public var onPlaysNow: (playing: Boolean) -> Unit
+        get() = {}
         set(value) {}
 }

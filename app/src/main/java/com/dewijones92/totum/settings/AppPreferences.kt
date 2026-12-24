@@ -7,10 +7,10 @@ import com.dewijones92.totum.BuildConfig
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.radio.RadioVariety
-import com.dewijones92.totum.data.sponsorblock.SkipCategory
 import com.dewijones92.totum.data.sponsorblock.SponsorBlockSegmentSource
 import com.dewijones92.totum.domain.MediaFilter
 import com.dewijones92.totum.domain.RepeatMode
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.SourceSkips
 import com.dewijones92.totum.domain.decodeSourceSkips

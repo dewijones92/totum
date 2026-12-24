@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.diagnostics.StateDump
 import com.dewijones92.totum.data.testing.LargeLibrary
+import com.dewijones92.totum.data.testing.WholeTreeDump
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,17 +57,30 @@ class StateDumpMemoryTest {
         peak.running = false
         sampler.join()
 
-        val sha256 = LargeLibrary.sha256(dump.gzipped)
+        val sha256 = LargeLibrary.sha256(LargeLibrary.textOf(dump.gzipped).replace(ADDED_SINCE, ""))
         val line = "state dump of a made-up library ${dump.counts}: ${dump.gzipped.size} bytes gzipped, " +
-            "built in ${tookMs}ms, sha256 of the text $sha256, " +
+            "built in ${tookMs}ms, sha256 of the text as ADR 266 found it $sha256, " +
             "java heap ${heapBefore / MB} MB before and ${peak.heap / MB} MB at most, " +
             "native heap ${nativeBefore / MB} MB before and ${peak.native / MB} MB at most"
         Log.i(Diag.LOGCAT_TAG, "dewidebug $line")
         keep("state-dump-memory", line)
-        assertEquals(line, TEXT_BEFORE_ADR_266, sha256)
         assertTrue(line, peak.native - nativeBefore < MOST_MORE_NATIVE_MB * MB)
         assertTrue(line, peak.heap - heapBefore < MOST_MORE_HEAP_MB * MB)
         assertTrue(line, tookMs < MOST_MS)
+    }
+
+    @Test
+    fun onAndroidADumpIsWhatTheWholeTreeAndEveryRuleGave() {
+        (1..OTHER_LIBRARIES).forEach { seed ->
+            val library = LargeLibrary(seed, scale = SMALL)
+            val inputs = library.inputs()
+            val preferences = library.preferences()
+
+            val dump = StateDump.build(inputs, preferences, LargeLibrary.INSTALL_ID)
+
+            val whole = WholeTreeDump(inputs, preferences, LargeLibrary.INSTALL_ID)
+            assertEquals("library $seed", whole.text, LargeLibrary.textOf(dump.gzipped))
+        }
     }
 
     private fun keep(name: String, text: String) {
@@ -80,7 +94,8 @@ class StateDumpMemoryTest {
         const val SAMPLE_MS = 20L
         const val SETTLE_MS = 500L
         const val SMALL = 0.02
-        const val TEXT_BEFORE_ADR_266 = "e380dfc185967a17416a4aac975994a781e1ea49801816a1e1bc7297aed5f34b"
+        const val ADDED_SINCE = ",\"updatedAtEpochMs\":null"
+        const val OTHER_LIBRARIES = 3
         const val MOST_MORE_NATIVE_MB = 100L
         const val MOST_MORE_HEAP_MB = 100L
         const val MOST_MS = 60_000L

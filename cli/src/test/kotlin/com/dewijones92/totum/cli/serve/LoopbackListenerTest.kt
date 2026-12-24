@@ -77,4 +77,15 @@ class LoopbackListenerTest {
         assertEquals(200, call(main, "GET", "/jobs").first)
         assertEquals(200, call(main, "GET", "/targets").first)
     }
+
+    @Test
+    fun `health fails on both listeners once the server's background work has ended`() {
+        scope.cancel()
+
+        listOf(main, loopback).forEach { server ->
+            val (code, body) = call(server, "GET", "/health")
+            assertEquals(503, code)
+            assertTrue(body, body.contains("\"ok\":false"))
+        }
+    }
 }

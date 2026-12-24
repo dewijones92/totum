@@ -1,14 +1,13 @@
 package com.dewijones92.totum.data.diagnostics
 
 import com.dewijones92.totum.data.testing.LargeLibrary
+import com.dewijones92.totum.data.testing.WholeTreeDump
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
 import java.lang.management.ManagementFactory
-import java.util.zip.GZIPInputStream
 
 class LargeStateDumpTest {
 
@@ -28,8 +27,7 @@ class LargeStateDumpTest {
         }
     }
 
-    private fun textOf(dump: StateDump.Built): String =
-        GZIPInputStream(ByteArrayInputStream(dump.gzipped)).use { it.readBytes().toString(Charsets.UTF_8) }
+    private fun textOf(dump: StateDump.Built): String = LargeLibrary.textOf(dump.gzipped)
 
     @Test
     fun `a large library's dump is what the whole tree gave, for less than half the memory`() {

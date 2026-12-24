@@ -1,6 +1,7 @@
 package com.dewijones92.totum.database
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.ChapterJson
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.subscription.FeedSync
@@ -11,7 +12,10 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
@@ -26,6 +30,8 @@ public class RoomSubscriptionStore(
     private val sourceType: SourceType,
 ) : SubscriptionStore {
 
+    private val takenLog = LogOnChange("podcast")
+
     public enum class SourceType(internal val key: String) { PODCAST("podcast"), CHANNEL("channel") }
 
     override fun observeSubscriptions(): Flow<List<Subscription>> =
@@ -33,19 +39,33 @@ public class RoomSubscriptionStore(
 
     override fun observeItems(): Flow<List<MediaItem>> =
         dao.observeEpisodes(sourceType.key).map { items -> items.map { it.toMediaItem() } }
+            .flowOn(Dispatchers.Default).conflate()
 
     override suspend fun contains(id: SourceId): Boolean = dao.countFeeds(id.value) > 0
 
     override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync) {
-        dao.upsertFeedWithEpisodes(
-            feed = subscription.source.toEntity(subscription.subscribedAt).copy(
-                etag = sync.validators.etag,
-                lastModified = sync.validators.lastModified,
-                syncGeneration = sync.generation,
-            ),
-            episodes = items.map { it.toEntity().copy(chaptersUrl = sync.chapterUrls[it.id]) },
-        )
+        val taken = dao.upsertFeedWithEpisodes(subscription.toEntity(sync), items.toEntities(sync))
+        takenLog.taken(subscription.source.id, taken)
     }
+
+    override suspend fun saveIfSubscribed(
+        subscription: Subscription,
+        items: List<MediaItem>,
+        sync: FeedSync,
+    ): Boolean {
+        val taken = dao.upsertIfSubscribed(subscription.toEntity(sync), items.toEntities(sync)) ?: return false
+        takenLog.taken(subscription.source.id, taken)
+        return true
+    }
+
+    private fun Subscription.toEntity(sync: FeedSync) = source.toEntity(subscribedAt).copy(
+        etag = sync.validators.etag,
+        lastModified = sync.validators.lastModified,
+        syncGeneration = sync.generation,
+    )
+
+    private fun List<MediaItem>.toEntities(sync: FeedSync) =
+        map { it.toEntity().copy(chaptersUrl = sync.chapterUrls[it.id]) }
 
     override suspend fun removeSource(id: SourceId) {
         dao.deleteFeed(id.value)
@@ -131,5 +151,15 @@ public class RoomSubscriptionStore(
         mediaUrl = mediaUrl?.storedValue(),
         chapters = ChapterJson.encode(chapters),
         availableUntilEpochMs = availableUntil?.toEpochMilli(),
+    )
+}
+
+private fun LogOnChange.taken(by: SourceId, taken: List<EpisodesOfFeed>) {
+    if (taken.isEmpty()) return
+    val from = taken.groupBy { it.feedId }.toSortedMap()
+        .map { (feed, counts) -> "${counts.sumOf { it.episodes }} from $feed" }
+    log(
+        by.value,
+        "dewidebug saving feed ${by.value} took episodes other feeds held under the same id: ${from.joinToString()}",
     )
 }

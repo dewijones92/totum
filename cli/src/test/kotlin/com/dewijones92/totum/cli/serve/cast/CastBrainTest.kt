@@ -210,6 +210,16 @@ class CastBrainTest {
     }
 
     @Test
+    fun `with silences cut the length is the source's, even when the TV gives the shorter one it played`() {
+        val (cutter, _) = cutting()
+        val endMs = streams.timelineFor("LG TV|cut1")!!.endTvUs!! / 1_000
+        control.reading = CastReading(positionMs = 1_000, durationMs = endMs, playing = true, atMs = 1_000)
+
+        assertTrue("tv=$endMs source=${cutter.durationMs}", cutter.durationMs!! > endMs + 1_000)
+        cutter.stop()
+    }
+
+    @Test
     fun `a cut end that races with the next item loading does not stop the new item`() {
         val (cutter, check) = cutting()
         val end = streams.timelineFor("LG TV|cut1")!!.endTvUs!!

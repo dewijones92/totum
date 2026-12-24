@@ -1804,6 +1804,25 @@ Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
 looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.
 
+**Phone reports of December 2026 (PR of 24 Dec 2026).** None of these was run against the old code: this machine cannot run
+tests, and CI only ever saw them with the fix. What each would have failed on is read from the old code, not observed:
+
+| What | Test | Old behaviour |
+|---|---|---|
+| A target whose place enters a segment seeks once, to its end; a stale place after the seek does not seek again; a seek back in skips again; no segments, no polling; live, paused and loading left alone | `:cli` `TargetDeckSkipsTest` | the deck had no segments |
+| The categories and the segments cross the wire, and either side may lack them | `:core:data` `TargetStateWireTest`, `:app` `TargetsRepositoryTest`, `TargetPlaybackStateTest` | no such fields |
+| A 2160p Main10 film is judged by its own profile, and unknown is allowed | `:core:domain` `VideoProfileTest`, `:core:video` `WhatThisDeviceCannotShowTest`, instrumented `TheDecoderIsAskedAboutTheProfileTest` | asked by type and size only |
+| A failed picture never offers a speaker, and a TV that is on comes before Listen | `WayOutTest`, `PlaybackProblemTest` | the soundbar could be offered, Listen always first |
+| A film beyond the device warns before a download or a play, and both can go on | `DownloadChooserTest`, `AFilmBeyondThisDeviceIsWarnedAboutTest`, instrumented `ADownloadBeyondThisDeviceTest` | no warning |
+| No subtitles on the TV says which reason | `:cli` `DeckCaptionsTest`, `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`, instrumented `RemoteQueueTest` | the button vanished |
+| A backup on the phone's storage is not called Drive, and warns | `:app` `BackupPlaceTest`, `DriveBackupTest`, instrumented `ABackupOnlyOnThisPhoneSaysSoTest` | always "Drive folder" |
+| No credential store is in Android's own backup | `:app` `CredentialsStayOutOfAndroidsOwnBackupTest` | the rules file was the empty sample |
+| A pause or a resume on the device itself reaches the app; buffering, loading and an old answer do not | `:core:cast` `PauseMirrorTest`, `:cli` `TargetDeckFollowsTheDeviceTest`, `CastControlTest`, `:core:playback` `CastControlPlayerTest`, `airplay_helper_test.py` | "playing" for 20 s, then stalled |
+| The TV is connected to without a search of the network when it answers, and searched for when it does not | `server/totum-cli/chromecast_helper_test.py` `ConnectTest` (against a stand-in for pychromecast) | always searched, 5 s |
+| A cast's sound is probed before any request arrives, and not again after | `:core:cast` `ACastIsMadeReadyBeforeItIsAskedForTest` | probed on the TV's first request |
+| A slow player is killed soon and is gone before the next starts | `:cli` `MpvPlayerTest` | waited 2 s, and not for the kill |
+| The times of the last start are filled, sent and logged once | `:cli` `TargetDeckStartTimesTest`, `:core:data` `TargetStateWireTest`, `:app` `TargetAnswerLogTest` | only in the Pi's log |
+
 ## Playlists made from picked songs, and downloaded whole (24 Dec 2026)
 
 Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md). Not run by the builder (no Gradle, no emulator): CI runs them.
@@ -1839,6 +1858,31 @@ Written with ADR 258 and ADR 139's amendment. The clips are synthetic, made by `
 
 Not covered: a real broadcast recording, a real TV's strip, and a phone whose own decoder list differs from the emulator's.
 
+## Nine faults found by reading (24 Dec 2026)
+
+Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md). Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| A progress write that throws is skipped and the download lands; a final write, a failure row and start-up recovery are written again; one deleted while recovery waits stays deleted; a sibling job survives | JVM unit | `:core:data` `AFailedStoreWriteDoesNotLoseADownloadTest` |
+| A throwing job leaves the server's scope and its siblings running; a server that throws ends the process with 1; `/health` answers 503 on both listeners once the scope has ended; a poster that cannot be saved | JVM unit (real HTTP on loopback) | `:cli` `OneFailedJobDoesNotStopTheServerTest`, `LoopbackListenerTest`, `PosterRepairTest` |
+| Unsubscribing while the feed is being fetched | JVM unit + instrumented (Room) | `:core:data` `RefreshReportingTest`; `:core:database` `RoomSubscriptionStoreTest` |
+| A save that takes another feed's episode says how many and whose, with no title | instrumented (Room) | `:core:database` `RoomSubscriptionStoreTest` |
+| Failed, partly read and signed-out answers of YouTube's history; what the app holds after each; a read begun before a sign-out; 30 s of leaving YouTube alone | JVM unit (MockWebServer for the HTTP class) | `:lib:innertube` `HttpYouTubeWatchHistoryTest`; `:app` `AccountResumePositionsTest` |
+| The pace of asking a Pi that vanished, answers 502, misses once, comes back, or cannot be reached offline | JVM unit (virtual time) | `:app` `AVanishedPiIsAskedSlowlyTest` |
+| A subscriptions check that failed is counted, not "nothing new" | JVM unit | `:app` `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`; `:core:data` `ContentRefresherTest` |
+| A rest with another total, start or version is not joined on; `If-Range` with a strong ETag or a date; the size check alone; a part from an older build; a rest that ends early; part and note deleted together; an episode replaced mid-download, through the manager and its retries | JVM unit (MockWebServer) | `:core:data` `AnInterruptedDownloadResumesTest`, `AFileThatChangesMidDownloadIsFetchedWholeTest`, `DownloadFilesDoNotCollideTest`, `UpgradeKeepsTheOldCopyTest` |
+| Newest wins on a restore: both directions, two restores in a row, a file with no times, finished entries, a time in the future | JVM unit + instrumented (Room) | `:app` `BackupServiceTest`; `:core:database` `TheNewestPlaceWinsARestoreTest`, `RoomPlaybackProgressStoreTest` |
+
+Seen red: the tests that compile against the old `main` were run there once in CI, and 20 failed: four of
+`AFailedStoreWriteDoesNotLoseADownloadTest`, eight of `AnInterruptedDownloadResumesTest`, three of `AVanishedPiIsAskedSlowlyTest`,
+and one each of `RefreshReportingTest`, `LoopbackListenerTest`, `PosterRepairTest`, `YouTubeSubscriptionItemsSourceTest` and
+`BackupServiceTest` (in a shorter form). Not seen red, because they need types or calls the old code lacks or were written
+later: the YouTube history tests, the Room tests, the delete during recovery, and the episode replaced mid-download.
+
+Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
+Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
+
 ## A state dump in little memory (ADR 266, 24 Dec 2026)
 
 | What | Kind | Where |
@@ -1846,7 +1890,7 @@ Not covered: a real broadcast recording, a real TV's strip, and a phone whose ow
 | A large made-up library's dump (6,900 queued, 1,640 followed, 800 downloads, 2,400 listens, 1,500 events; `LargeLibrary`) is character for character what the whole tree and every rule gave (`WholeTreeDump`, `EveryRuleRedactor`), allocates less than half as much, and takes under a minute; twelve other libraries too; no planted secret in it; a build stops at the very row where it is told to | JVM unit | `:core:data` `LargeStateDumpTest` |
 | Leaving out the rules that cannot match redacts the same: 60,000 random joins of awkward pieces (`AwkwardText`), both kinds of redactor | JVM unit | `:lib:common` `SkippedRulesChangeNothingTest` |
 | The same on Android, whose regular expressions treat other alphabets differently (8,000 joins) | instrumented | `:app` `RedactionOnThePhoneTest` |
-| Memory and time of the large library's dump on the emulator, held to a bound, and its text to the hash recorded with the old code | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
+| Memory and time of the large library's dump on the emulator, held to a bound; and three small libraries' dumps there are what the whole tree and every rule gave | instrumented | `:app` `StateDumpMemoryTest` (keeps `state-dump-memory.txt` as evidence) |
 | A build waits for memory, begins none while it stays low, stops part-way when it runs low or nobody wants it, is returned when it got to its end, and says each stage's time and memory; one at a time | JVM unit | `:app` `StateDumpSourceTest` |
 | A build outlives the pass that asked for it, stops after its grace, and is shared by the next pass | JVM unit | `:app` `SharedBuildTest` |
 | A build the app did not live through is handed out once after a restart, with the reports it was for; a stopped, failed or finished one is not | JVM unit | `:app` `StateBuildJournalTest` |

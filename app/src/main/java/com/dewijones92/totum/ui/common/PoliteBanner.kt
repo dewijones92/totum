@@ -206,7 +206,7 @@ private fun refusalWaysOf(container: AppContainer): RefusalWays {
     return RefusalWays(
         options = { container.targets.options.value },
         heldAtHome = { item -> container.homeDownloads.atHome(item) != null },
-        reach = { family -> codecs.reach(family) },
+        reach = { codec -> codecs.reach(codec) },
         playOn = { item, option ->
             container.targets.choose(option)
             container.applicationScope.launch { container.playbackQueue.playNow(item) }

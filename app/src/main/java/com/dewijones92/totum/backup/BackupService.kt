@@ -24,7 +24,6 @@ import com.dewijones92.totum.domain.PlayState
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
 import com.dewijones92.totum.domain.canonicalItemId
-import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.PlaybackProgressStore
 import com.dewijones92.totum.stars.STARRED_PLAYLIST
 import com.dewijones92.totum.stars.STARRED_PLAYLIST_NAME
@@ -75,22 +74,27 @@ class BackupService(
         extras.downloads?.let { "cancelledDownloads" to it.cancelledByUser },
     ) + extras.others
 
-    suspend fun create(includeQueue: Boolean = true): Backup = Backup(
-        createdAtEpochMs = now(),
-        appVersion = appVersion,
-        subscriptions = subscriptions.observeSubscriptions().first().map { it.toBackup() },
-        playlists = playlists.observePlaylists().first().map { playlist ->
-            BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
-        },
-        history = extras.history?.observe()?.first().orEmpty().map { it.toBackup() },
-        queue = if (includeQueue) queueStore.load().entries.map { it.item.toBackup() } else emptyList(),
-        progress = progress.observeStates().first().mapNotNull { (id, state) -> state.toBackup(id) },
-        settings = settings.export(),
-        groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
-            BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) })
-        },
-        cancelledDownloads = extras.downloads?.cancelledByUser?.value.orEmpty().map { it.value }.sorted(),
-    ).also { Diag.log("backup", "created: ${it.summary()}") }
+    suspend fun create(includeQueue: Boolean = true): Backup {
+        val savedTimes = progress.savedTimes()
+        return Backup(
+            createdAtEpochMs = now(),
+            appVersion = appVersion,
+            subscriptions = subscriptions.observeSubscriptions().first().map { it.toBackup() },
+            playlists = playlists.observePlaylists().first().map { playlist ->
+                BackupPlaylist(playlist.name, playlists.observeItems(playlist.id).first().map { it.toBackup() })
+            },
+            history = extras.history?.observe()?.first().orEmpty().map { it.toBackup() },
+            queue = if (includeQueue) queueStore.load().entries.map { it.item.toBackup() } else emptyList(),
+            progress = progress.observeStates().first().mapNotNull { (id, state) ->
+                state.toBackup(id, savedTimes[id])
+            },
+            settings = settings.export(),
+            groups = extras.groups?.observeGroups()?.first().orEmpty().map { group ->
+                BackupGroup(group.name, group.sources.map { it.toBackup(subscribedAtEpochMs = null) })
+            },
+            cancelledDownloads = extras.downloads?.cancelledByUser?.value.orEmpty().map { it.value }.sorted(),
+        ).also { Diag.log("backup", "created: ${it.summary()}") }
+    }
 
     /**
      * Applies [backup]. Additive: nothing already on the device is removed, because a
@@ -128,17 +132,7 @@ class BackupService(
 
         val restoredPlaylists = restorePlaylists(backup)
 
-        backup.progress.forEach { entry ->
-            val id = MediaItemId(canonicalItemId(entry.itemId))
-            if (entry.completedAtEpochMs != null) {
-                progress.setPlayed(id, played = true)
-            } else {
-                // A restore REINSTATES a recorded position rather than reporting a live one, so
-                // the floor must not judge it. Without this a rewind to the start survives being
-                // backed up and is dropped on the way in. Completed entries went to setPlayed above.
-                progress.save(id, entry.positionMs, entry.durationMs, Chosen.AS_A_RECORD)
-            }
-        }
+        val keptNewer = restoreProgress(backup)
 
         // Written straight to the store, so the in-memory PlaybackQueue — which hydrates
         // once at construction — does not see it until the next launch. The restore
@@ -153,12 +147,32 @@ class BackupService(
         return RestoreSummary(
             subscriptions = restoredSubscriptions,
             playlists = restoredPlaylists,
-            progressEntries = backup.progress.size,
+            progressEntries = backup.progress.size - keptNewer,
+            keptNewer = keptNewer,
             queueEntries = backup.queue.size,
             groupMembers = restoreGroups(backup.groups),
             history = restoreHistory(backup.history),
             cancelledDownloads = restoreCancelled(backup.cancelledDownloads),
         ).also { Diag.log("backup", "restored: $it") }
+    }
+
+    private suspend fun restoreProgress(backup: Backup): Int {
+        val keptNewer = backup.progress.count { entry ->
+            val state = when (entry.completedAtEpochMs) {
+                null -> PlayState.InProgress(entry.positionMs.coerceAtLeast(0), entry.durationMs)
+                else -> PlayState.Played
+            }
+            val savedAt = entry.updatedAtEpochMs ?: backup.createdAtEpochMs
+            !progress.restore(MediaItemId(canonicalItemId(entry.itemId)), state, savedAt)
+        }
+        Diag.log(
+            "backup",
+            "dewidebug progress: ${backup.progress.size - keptNewer} of ${backup.progress.size} place(s) restored, " +
+                "$keptNewer kept because this phone's was newer, " +
+                "${backup.progress.count { it.updatedAtEpochMs == null }} had no time of their own " +
+                "(judged by the backup's, ${backup.createdAtEpochMs})",
+        )
+        return keptNewer
     }
 
     private suspend fun restoreGroups(groups: List<BackupGroup>): Int {
@@ -200,6 +214,7 @@ class BackupService(
         val groupMembers: Int = 0,
         val history: Int = 0,
         val cancelledDownloads: Int = 0,
+        val keptNewer: Int = 0,
     )
 }
 
@@ -224,10 +239,11 @@ internal fun MediaSource.toBackup(subscribedAtEpochMs: Long?) = BackupSubscripti
     publisher = (this as? MediaSource.PodcastFeed)?.publisher,
 )
 
-private fun PlayState.toBackup(id: MediaItemId): BackupProgress? = when (this) {
+private fun PlayState.toBackup(id: MediaItemId, savedAt: Long?): BackupProgress? = when (this) {
     PlayState.Unplayed -> null
-    is PlayState.InProgress -> BackupProgress(id.value, positionMs, durationMs)
-    PlayState.Played -> BackupProgress(id.value, positionMs = 0, completedAtEpochMs = 1)
+    is PlayState.InProgress -> BackupProgress(id.value, positionMs, durationMs, updatedAtEpochMs = savedAt)
+    PlayState.Played ->
+        BackupProgress(id.value, positionMs = 0, completedAtEpochMs = savedAt ?: 1, updatedAtEpochMs = savedAt)
 }
 
 /** Null for a URL that no longer parses, rather than a subscription that can never load. */

@@ -261,14 +261,11 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         public const val NOW: Long = 1_793_000_000_000L
         public const val INSTALL_ID: String = "123e4567-e89b-12d3-a456-426614174000"
 
-        public fun sha256(gzipped: ByteArray): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            GZIPInputStream(ByteArrayInputStream(gzipped)).use { text ->
-                val buffer = ByteArray(64 * 1024)
-                generateSequence { text.read(buffer).takeIf { it >= 0 } }.forEach { digest.update(buffer, 0, it) }
-            }
-            return digest.digest().joinToString("") { "%02x".format(it) }
-        }
+        public fun textOf(gzipped: ByteArray): String =
+            GZIPInputStream(ByteArrayInputStream(gzipped)).use { it.readBytes().toString(Charsets.UTF_8) }
+
+        public fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
         private const val STARRED = "\u2B50 Starred"
         private const val MINUTE_MS = 60_000L

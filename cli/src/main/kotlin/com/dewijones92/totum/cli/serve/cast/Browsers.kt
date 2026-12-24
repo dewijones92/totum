@@ -191,7 +191,7 @@ internal class BrowserControl(
     }
 
     override fun seek(positionMs: Long) {
-        latest = latest?.let { CastReading(positionMs, it.durationMs, it.playing, clock()) }
+        latest = latest?.movedTo(positionMs, clock())
         screens.send(screenId, """{"do":"seek","pos":$positionMs}""")
     }
 
@@ -230,7 +230,16 @@ internal class BrowserControl(
         }
         stale.current()
         report.error?.let { Diag.warn(TAG, "$screenId reports an error: $it") }
-        latest = CastReading(report.positionMs, null, report.playing && !report.buffering, report.atMs)
+        val before = latest?.playsNow
+        val now = CastReading(
+            report.positionMs,
+            null,
+            playing = report.playing && !report.buffering,
+            atMs = report.atMs,
+            paused = !report.playing && !report.ended && report.error == null,
+        )
+        latest = now
+        now.playsNow?.takeIf { it != before }?.let(onPlaysNow)
         if (report.ended && endedFor != loads) {
             endedFor = loads
             Diag.log(TAG, "$screenId: load $loads reached its end at ${report.positionMs}ms")

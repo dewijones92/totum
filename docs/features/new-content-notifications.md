@@ -3,7 +3,7 @@ title: New-content notifications
 kind: feature
 area: notifications
 status: shipped
-updated: 2026-11-27
+updated: 2026-12-24
 ---
 
 # 🔔 New-content notifications
@@ -35,3 +35,7 @@ the group or member was first looked at …, older than 48 h …, group's notifi
 posted …)`). Opening still clears "🆕 N". `group` is a kept log tag. See
 [ADR 95](../adr/0095-groups-say-whats-new-and-live-in-the-library.md) and
 [ADR 192](../adr/0192-one-watch-page-parse-fills-views-everywhere.md). Tests: `GroupNewsTest`.
+
+**A source that could not be read (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md))** is counted in the job's outcome, and Settings → Check for new
+content says "⚠️ 1 source could not be checked, so there may be more". It used to say "nothing new". Tests:
+`YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`.

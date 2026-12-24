@@ -7,6 +7,9 @@ import com.dewijones92.totum.data.subscription.fake.InMemorySubscriptionStore
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.SourceId
 import com.dewijones92.totum.domain.Subscription
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,6 +115,39 @@ class RefreshReportingTest {
 
         assertTrue("two failures and no successes is allFailed", report.allFailed)
         assertEquals(2, report.failures.size)
+    }
+
+    @Test
+    fun `a feed unsubscribed while it is being fetched stays unsubscribed`() = runTest {
+        store.saveSource(feed("leaving"), emptyList())
+        store.saveSource(feed("staying"), emptyList())
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        val repo = DefaultPodcastRepository(
+            fetcher = HttpTextFetcher { url ->
+                if ("leaving" in url.value) {
+                    asked.complete(Unit)
+                    answer.await()
+                }
+                FetchResult.Success(VALID)
+            },
+            store = store,
+            clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        )
+
+        val refreshing = async { repo.refresh() }
+        asked.await()
+        repo.unsubscribe(SourceId("leaving"))
+        answer.complete(Unit)
+        val report = refreshing.await()
+
+        assertEquals(
+            "the refresh must not bring the feed back",
+            listOf(SourceId("staying")),
+            store.observeSubscriptions().first().map { it.source.id },
+        )
+        assertEquals(listOf(SourceId("staying")), report.updated)
+        assertTrue("an unsubscribed feed did not fail: ${report.failures}", report.failures.isEmpty())
     }
 
     @Test
