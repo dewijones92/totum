@@ -1,6 +1,5 @@
+import { londonDay as iso } from '@aerarium/shared';
 import type { Connector, FetchedTransaction, SyncResult } from './types.ts';
-
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 function history(now: Date): FetchedTransaction[] {
   const out: FetchedTransaction[] = [];

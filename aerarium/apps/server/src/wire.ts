@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { computeNetWorth } from '@aerarium/shared';
+import { computeNetWorth, londonDay } from '@aerarium/shared';
 import { createApp } from './app.ts';
 import { FakeConnector } from './connectors/fake.ts';
 import type { Connector } from './connectors/types.ts';
@@ -19,12 +19,13 @@ import { SyncEngine } from './sync/engine.ts';
 import { Scheduler } from './sync/scheduler.ts';
 import { Snapshots } from './store/snapshot.ts';
 import { ReportsStore } from './store/reports.ts';
-import { maybeWeekly, type WeeklyDeps } from './notify/weekly.ts';
+import { maybeWeekly, remakeLastWeek, type WeeklyDeps } from './notify/weekly.ts';
 import { Nudges } from './notify/nudges.ts';
 import { buildHealthReport } from './health.ts';
+import { Outbox } from './notify/outbox.ts';
 import { LogOnlyNotifier, type Notifier } from './notify/notifier.ts';
-import { describeLarge, HealthWatcher } from './notify/watchers.ts';
-import { findTransfers } from '@aerarium/shared';
+import { LargeTransactions } from './notify/large.ts';
+import { HealthWatcher } from './notify/watchers.ts';
 
 export interface WireOptions {
   db: Db;
@@ -55,7 +56,7 @@ export interface WireOptions {
 
 export function wire(o: WireOptions) {
   const clock = o.clock ?? (() => new Date());
-  const accounts = new AccountsStore(o.db);
+  const accounts = new AccountsStore(o.db, () => londonDay(clock()));
   const connections = new ConnectionsStore(o.db, o.secrets);
   const transactions = new TransactionsStore(o.db);
   const netWorthDays = new NetWorthDaysStore(o.db);
@@ -101,6 +102,7 @@ export function wire(o: WireOptions) {
       : []),
     ...(fake ? [fake] : []),
   ];
+  let storedSinceReport = true;
   const engine = new SyncEngine({
     db: o.db,
     accounts,
@@ -109,17 +111,20 @@ export function wire(o: WireOptions) {
     connectors: new Map(all.map((c) => [c.kind, c])),
     log: o.log,
     clock,
-    onRunSucceeded: (id, startedAt) => alertLarge(id, startedAt),
+    onStored: () => {
+      storedSinceReport = true;
+    },
   });
   const snapshots = o.snapshotsDir
     ? new Snapshots({ db: o.db, dir: o.snapshotsDir, log: o.log })
     : undefined;
   const snapshotNetWorth = (now: Date) => {
     const nw = computeNetWorth(accounts.list());
-    netWorthDays.record(now.toISOString().slice(0, 10), nw.household, nw.yours, now.toISOString());
+    netWorthDays.record(londonDay(now), nw.household, nw.yours, now.toISOString());
   };
   const notifier = o.notifier ?? new LogOnlyNotifier(o.log);
   const publicUrl = (o.publicUrl ?? '').replace(/\/$/, '');
+  const outbox = new Outbox({ settings, notifier, log: o.log });
   const healthWatcher = new HealthWatcher({ settings, notifier, log: o.log, publicUrl });
   const nudges = new Nudges({
     accounts,
@@ -136,7 +141,7 @@ export function wire(o: WireOptions) {
     transactions,
     netWorthDays,
     reports: new ReportsStore(o.db),
-    notifier,
+    outbox,
     log: o.log,
     publicUrl,
     personalSavingsAllowance: o.personalSavingsAllowance ?? 100_000,
@@ -157,24 +162,15 @@ export function wire(o: WireOptions) {
       },
       clock(),
     );
-  const largeMinor = o.largeTransactionMinor ?? 50_000;
-  const alertLarge = async (connectionId: string, runStartedAt: string) => {
-    const ids = accounts
-      .list()
-      .filter((a) => a.connectionId === connectionId)
-      .map((a) => a.id);
-    const weekAgo = new Date(clock().getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
-    const fresh = transactions.addedSince(ids, runStartedAt, weekAgo);
-    const transfers = findTransfers(transactions.list({ since: weekAgo, limit: 5000 }));
-    const names = new Map(accounts.list().map((a) => [a.id, a.name]));
-    const big = fresh.filter((t) => Math.abs(t.minor) >= largeMinor && !transfers.has(t.id));
-    o.log.info(
-      { connectionId, fresh: fresh.length, large: big.length, thresholdMinor: largeMinor },
-      'dewidebug large-transaction check',
-    );
-    for (const t of big)
-      await notifier.send(describeLarge({ ...t, accountName: names.get(t.accountId) ?? '—' }));
-  };
+  const large = new LargeTransactions({
+    accounts,
+    transactions,
+    settings,
+    outbox,
+    log: o.log,
+    thresholdMinor: o.largeTransactionMinor ?? 50_000,
+  });
+  large.startFrom(clock());
   const scheduler = new Scheduler({
     connections,
     engine,
@@ -190,7 +186,13 @@ export function wire(o: WireOptions) {
     },
     afterTick: async () => {
       await healthWatcher.check(healthReport());
-      await maybeWeekly(weekly, clock());
+      maybeWeekly(weekly, clock());
+      if (storedSinceReport) {
+        storedSinceReport = false;
+        remakeLastWeek(weekly, clock());
+      }
+      large.check(clock());
+      await outbox.flush();
       await nudges.notifyNew(clock());
     },
   });

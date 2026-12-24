@@ -1,6 +1,9 @@
+import type { Dashboard } from '@aerarium/shared';
 import { describe, expect, it } from 'vitest';
 import { pino } from 'pino';
 import { MONZO_ALLOWED, MonzoApi, MonzoConnector } from '../src/connectors/monzo.ts';
+import type { FetchLike } from '../src/http/read-only.ts';
+import { LogOnlyNotifier } from '../src/notify/notifier.ts';
 import type { ConnectionRecord } from '../src/store/connections.ts';
 import { testApp } from './helpers.ts';
 
@@ -93,7 +96,9 @@ describe('MonzoConnector', () => {
     expect(r.accounts.map((a) => [a.externalId, a.kind, a.balance?.minor])).toEqual([
       ['acc_1', 'current', 12345],
       ['pot_1', 'savings', 5000],
+      ['pot_x', 'savings', 0],
     ]);
+    expect(r.accounts.map((a) => a.closed ?? false)).toEqual([false, false, true]);
     expect(r.transactions).toHaveLength(101);
     expect(r.transactions[0]).toMatchObject({
       externalId: 'tx_0000',
@@ -175,6 +180,60 @@ describe('Monzo routes', () => {
     expect(t.connections.synced().map((c) => c.kind)).toEqual(['monzo']);
     const replay = await t.app.request(`/api/monzo/callback?code=abc&state=${state}`);
     expect(replay.headers.get('location')).toMatch(/^\/connections\?failed=/);
+  });
+
+  const signIn = async (fetchImpl: FetchLike, notifier: LogOnlyNotifier) => {
+    const t = testApp({
+      publicUrl: 'https://aerarium.example.com',
+      monzoFetch: fetchImpl,
+      notifier,
+    });
+    await t.call('POST', '/api/monzo/credentials', { clientId: 'c', clientSecret: 's' });
+    const back = async () => {
+      const { url } = (await t.call('POST', '/api/monzo/start')).body as { url: string };
+      const state = new URL(url).searchParams.get('state')!;
+      const res = await t.app.request(`/api/monzo/callback?code=abc&state=${state}`);
+      return res.headers.get('location') ?? '';
+    };
+    return { t, back };
+  };
+
+  it('sends you back to Connections with a plain sentence when Monzo fails on the way back', async () => {
+    const down = () => Promise.resolve(new Response('<html>upstream 503</html>', { status: 503 }));
+    const { t, back } = await signIn(down, new LogOnlyNotifier(log));
+    const location = decodeURIComponent(await back());
+    expect(location).toMatch(/^\/connections\?failed=Monzo did not answer as expected/);
+    expect(location).not.toContain('upstream');
+    expect(t.connections.synced()).toEqual([]);
+  });
+
+  it('waits a day for the approval in the Monzo app before calling it broken', async () => {
+    const opts = { forbid: true };
+    const notifier = new LogOnlyNotifier(log);
+    const { t, back } = await signIn(fakeMonzo([], opts), notifier);
+    const loud = () => notifier.sent.filter((m) => /broken|working again/.test(m));
+    await back();
+    await t.scheduler.tick();
+    expect(t.healthReport().sources).toMatchObject([
+      { state: 'warn', reasons: [{ code: 'awaiting-approval' }] },
+    ]);
+    expect(loud()).toEqual([]);
+
+    t.advance(25 * 3_600_000);
+    await t.scheduler.tick();
+    expect(t.healthReport().sources).toMatchObject([
+      { state: 'fail', reasons: [{ code: 'last-run-failed' }] },
+    ]);
+    expect(loud()).toHaveLength(1);
+
+    await back();
+    await t.scheduler.tick();
+    expect(loud()).toHaveLength(1);
+    opts.forbid = false;
+    await t.engine.run(t.connections.synced()[0]!, 'approved');
+    await t.scheduler.tick();
+    expect(loud()).toHaveLength(2);
+    expect(loud()[1]).toContain('🟢 Aerarium: Monzo is working again');
   });
 
   it('is unavailable without PUBLIC_URL', async () => {
@@ -265,5 +324,115 @@ describe('Monzo edge cases the review found', () => {
       ['acc_1', 'tx_0002', -2000],
       ['pot_1', 'tx_0002:pot', 2000],
     ]);
+  });
+});
+
+describe('payments just after midnight in summer', () => {
+  const july = new Date('2026-07-02T08:00:00Z');
+  const secrets = { accessToken: 'a', refreshToken: 'r', expiresAt: '2026-07-03T00:00:00Z' };
+  const fetchOne = (url: string) => {
+    const u = new URL(url);
+    const body =
+      u.pathname === '/accounts'
+        ? { accounts: [{ id: 'acc_1', description: 'Example current' }] }
+        : u.pathname === '/balance'
+          ? { balance: 1, currency: 'GBP' }
+          : u.pathname === '/pots'
+            ? { pots: [] }
+            : { transactions: [tx(1, { created: '2026-07-01T23:30:00Z' })] };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  };
+
+  it('are booked on the day it was in London', async () => {
+    const r = await new MonzoConnector(new MonzoApi(() => creds, log, fetchOne), log).sync(
+      connection(secrets),
+      july,
+    );
+    expect(r.transactions.map((t) => t.bookedOn)).toEqual(['2026-07-02']);
+  });
+
+  it('are not stored a second time when an older version stored them a day early', async () => {
+    const t = testApp({
+      now: () => july,
+      connectors: [new MonzoConnector(new MonzoApi(() => creds, log, fetchOne), log)],
+    });
+    const id = t.connections.create(
+      { kind: 'monzo', label: 'Monzo', secrets },
+      '2026-07-01T00:00:00Z',
+    );
+    const accountId = t.accounts.upsert(
+      { connectionId: id, externalId: 'acc_1', name: 'x', kind: 'current', currency: 'GBP' },
+      '2026-07-01T00:00:00Z',
+    );
+    t.transactions.insertNew(
+      [
+        {
+          accountId,
+          externalId: 'tx_0001',
+          bookedOn: '2026-07-01',
+          minor: -101,
+          currency: 'GBP',
+          description: 'SHOP 1',
+          counterparty: 'Example Shop',
+        },
+      ],
+      '2026-07-02T00:00:00Z',
+    );
+    expect(await t.engine.run(t.connections.get(id)!, 'test')).toMatchObject({ kind: 'ok' });
+    expect(t.transactions.list({ limit: 10 }).map((x) => x.externalId)).toEqual(['tx_0001']);
+  });
+});
+
+describe('a pot deleted in the Monzo app', () => {
+  const secrets = { accessToken: 'a', refreshToken: 'r', expiresAt: '2027-11-02T00:00:00Z' };
+  const move = (i: number, amount: number, created: string) =>
+    tx(i, { amount, created, merchant: null, metadata: { pot_id: 'pot_1' }, settled: created });
+
+  it('ends at zero, its last move is a transfer, and one never seen is not added', async () => {
+    let deleted = false;
+    const fetchPot = (url: string) => {
+      const { pathname } = new URL(url);
+      const body =
+        pathname === '/accounts'
+          ? { accounts: [{ id: 'acc_1', description: 'Example current' }] }
+          : pathname === '/balance'
+            ? { balance: deleted ? 12_000 : 10_000, currency: 'GBP' }
+            : pathname === '/pots'
+              ? {
+                  pots: [
+                    { id: 'pot_1', name: 'Holiday', balance: 2000, currency: 'GBP', deleted },
+                    { id: 'pot_0', name: 'Old', balance: 0, currency: 'GBP', deleted: true },
+                  ],
+                }
+              : {
+                  transactions: [
+                    move(1, -2000, '2026-10-30T10:00:00Z'),
+                    ...(deleted ? [move(2, 2000, '2026-11-01T10:00:00Z')] : []),
+                  ],
+                };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    };
+    const t = testApp({
+      connectors: [new MonzoConnector(new MonzoApi(() => creds, log, fetchPot), log)],
+    });
+    const id = t.connections.create({ kind: 'monzo', label: 'Monzo', secrets }, now.toISOString());
+    const worth = async () =>
+      ((await t.call('GET', '/api/dashboard')).body as Dashboard).netWorth.household;
+
+    await t.scheduler.tick();
+    expect(await worth()).toBe(12_000);
+    expect(t.connections.lastRun(id)).toMatchObject({ outcome: 'ok', accountsSeen: 2 });
+
+    deleted = true;
+    t.advance(7 * 3_600_000);
+    await t.scheduler.tick();
+    expect(await worth()).toBe(12_000);
+    expect(t.accounts.list().map((a) => [a.name, a.balance?.minor, a.missingSince])).toEqual([
+      ['Example current', 12_000, null],
+      ['Holiday (pot)', 0, null],
+    ]);
+    const rows = (await t.call('GET', '/api/transactions')).body as { transfer: boolean }[];
+    expect(rows.map((r) => r.transfer)).toEqual([true, true, true, true]);
+    expect(t.healthReport().sources).toMatchObject([{ state: 'ok' }]);
   });
 });

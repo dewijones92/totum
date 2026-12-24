@@ -67,6 +67,46 @@ class DailyAlarmControllerTest {
     }
 
     @Test
+    fun `an alarm ringing when Totum was stopped rings again once, and can then be dismissed`() {
+        store.alarms = listOf(DailyAlarm(id = "pickup", enabled = true))
+        store.states = mapOf("pickup" to DayState.Ringing(monday, LocalTime.of(17, 30)))
+        at(17, 35)
+        val alarms = controller()
+
+        alarms.tickAll("startup")
+        alarms.tickAll("system:MY_PACKAGE_REPLACED")
+        at(17, 36)
+        alarms.dispatch("pickup", AlarmEvent.Tick, "alarm")
+
+        assertEquals("rung once, not at every tick", listOf(LocalTime.of(17, 30)), ports.rings)
+        alarms.dispatch("pickup", AlarmEvent.Dismiss, "ring screen")
+        assertEquals(DayState.Done(monday, Outcome.RANG), alarms.view.value.state("pickup"))
+        assertTrue(ports.sounding.isEmpty())
+    }
+
+    @Test
+    fun `dismissing one of two alarms leaves the other sounding, and the screen moves to it`() {
+        val alarms = controller()
+        alarms.update("test") { emptyList() }
+        at(10)
+        alarms.addOneOff("Oven", monday, LocalTime.of(11, 0), "sheet")
+        alarms.addOneOff("Bins", monday, LocalTime.of(11, 0), "sheet")
+        val (oven, bins) = alarms.view.value.alarms.map { it.id }
+        at(11)
+        alarms.tickAll("alarm")
+        assertEquals(setOf(oven, bins), ports.sounding)
+        assertEquals("Oven", alarms.view.value.ringingAlarm(oven)?.label)
+
+        alarms.dispatch(oven, AlarmEvent.Dismiss, "ring screen")
+
+        assertEquals(setOf(bins), ports.sounding)
+        assertTrue(alarms.ringingNow)
+        assertEquals("Bins", alarms.view.value.ringingAlarm(oven)?.label)
+        alarms.dispatch(bins, AlarmEvent.Dismiss, "ring screen")
+        assertEquals(null, alarms.view.value.ringingAlarm(oven))
+    }
+
+    @Test
     fun `removing an alarm withdraws everything it had posted`() {
         val alarms = controller()
         alarms.update("test") { listOf(it.single().copy(enabled = true), DailyAlarm(id = "dropoff", enabled = true)) }
@@ -177,6 +217,33 @@ class DailyAlarmControllerTest {
         now = ZonedDateTime.of(2026, 10, 6, 7, 0, 0, 0, zone).toInstant()
         alarms.tickAll("next morning")
         assertTrue(alarms.view.value.oneOffs.isEmpty())
+    }
+
+    @Test
+    fun `a one-off cut off in the night is still shown as missed after every tick of the next morning's start`() {
+        val evening = LocalTime.of(23, 0)
+        val cutOff = listOf(
+            DayState.Set(monday, evening),
+            DayState.Ringing(monday, evening),
+            DayState.Snoozed(monday, evening, monday.atTime(23, 5).atZone(zone).toInstant()),
+        )
+        cutOff.forEach { state ->
+            val once = DailyAlarm.oneOff("once-1", "Deploy", monday, evening)
+            store.alarms = listOf(once)
+            store.states = mapOf(once.id to state)
+            now = monday.plusDays(1).atTime(9, 0).atZone(zone).toInstant()
+            val alarms = controller()
+
+            alarms.tickAll("startup")
+            alarms.tickAll("system:BOOT_COMPLETED")
+
+            val found = DayState.Done(monday.plusDays(1), Outcome.MISSED)
+            assertEquals("$state", found, alarms.view.value.state(once.id))
+            assertEquals("$state", listOf(once), alarms.view.value.oneOffs)
+            now = monday.plusDays(2).atTime(9, 0).atZone(zone).toInstant()
+            alarms.tickAll("the day after")
+            assertTrue("$state", alarms.view.value.oneOffs.isEmpty())
+        }
     }
 
     @Test
@@ -364,11 +431,16 @@ class DailyAlarmControllerTest {
             boards += board
         }
         val ringLabels = mutableListOf<String>()
+        val sounding = mutableSetOf<String>()
         override fun ring(alarm: DailyAlarm, time: LocalTime) {
             ringLabels += alarm.label
             rings += time
+            sounding += alarm.id
         }
-        override fun stopRinging(alarmId: String) = Unit
+        override fun stopRinging(alarmId: String) {
+            sounding -= alarmId
+        }
+        override fun isSounding(alarmId: String) = alarmId in sounding
         val nudges = mutableListOf<Int>()
         val reminderStops = mutableListOf<String>()
         override fun remind(alarm: DailyAlarm, time: LocalTime, nudge: Int) {
