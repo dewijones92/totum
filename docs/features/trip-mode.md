@@ -78,4 +78,7 @@ item, tracked as a download batch).
 
 `TripVerdictTest` and three `TripModeTest` cases cover the departure verdict (9 December 2026).
 
+**24 December 2026:** a change in the queue or the downloads at the very moment of departure used to end the trip without its notice;
+the notice now comes from the next look, logged as `the verdict was interrupted; the next look gives it` (`TripModeTest`, 2 new).
+
 Still owed: a Compose test of the tile and page, and a live run on a phone and a Pi.
