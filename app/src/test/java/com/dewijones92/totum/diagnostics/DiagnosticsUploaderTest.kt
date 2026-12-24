@@ -1,5 +1,6 @@
 package com.dewijones92.totum.diagnostics
 
+import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.HomeServerAuth
 import kotlinx.coroutines.CompletableDeferred
