@@ -21,6 +21,9 @@ internal object DiagnosticsStore {
     internal const val MAX_AGE_DAYS = 14L
     internal const val STATE_CACHE_NAME = "state-cache.gz"
     internal const val PART_SENT_NAME = "part-sent.tsv"
+
+    /** Not a ".json" name: [pendingIn] would send it as a report. */
+    internal const val STATE_BUILDS_NAME = "state-builds.notes"
     internal const val REFUSED_DIR = "refused"
     internal const val WRITING_SUFFIX = ".partial"
     internal const val PARTIAL_MAX_AGE_HOURS = 1L
