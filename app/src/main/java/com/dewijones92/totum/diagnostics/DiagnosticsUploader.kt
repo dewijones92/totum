@@ -415,8 +415,13 @@ public class DiagnosticsUploader(
     }
 
     private fun cleaned(file: File): String {
-        val report = ReportCleaner(redactor()).clean(file.readText())
-        Diag.log("diagnostics", "report ${file.name}: ${report.changedValues} value(s) redacted on the way out")
+        val rules = runCatching { redactor() }
+        val report = ReportCleaner { text -> rules.getOrThrow().redact(text) }.clean(file.readText())
+        Diag.log(
+            "diagnostics",
+            "report ${file.name}: ${report.changedValues} value(s) redacted on the way out, " +
+                "${report.uncheckedValues} left out because they could not be checked",
+        )
         return report.text
     }
 

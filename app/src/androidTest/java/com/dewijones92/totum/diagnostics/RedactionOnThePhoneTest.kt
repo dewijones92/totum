@@ -4,7 +4,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dewijones92.totum.common.ReportRedactor
 import com.dewijones92.totum.common.testing.AwkwardText
 import com.dewijones92.totum.common.testing.EveryRuleRedactor
+import com.dewijones92.totum.common.testing.QuotedAndShort
+import com.dewijones92.totum.data.diagnostics.ReportCleaner
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -24,7 +27,31 @@ class RedactionOnThePhoneTest {
         }
     }
 
+    @Test
+    fun valuesInQuotesAndShortAddressesGoAsTheyDoOnTheJvm() {
+        listOf(false, true).forEach { keepIdentifiers ->
+            val redactor = ReportRedactor(keepIdentifiers = keepIdentifiers)
+            (QuotedAndShort.EXPECTED + QuotedAndShort.LONG).forEach { (given, expected) ->
+                assertEquals(given.take(SHOWN_CHARS), expected, redactor.redact(given))
+            }
+        }
+    }
+
+    /** Whether Android's engine manages this one or gives up on it, the report arrives and the value does not. */
+    @Test
+    fun aLongValueOfNothingButEscapesNeverStopsTheReport() {
+        val value = "Zq\\\\\\\"".repeat(LONG_PIECES)
+
+        val cleaned = ReportCleaner(ReportRedactor(keepIdentifiers = true))
+            .clean("""{"kind":"crash","trail":"token=\"$value\"","title":"ok"}""").text
+
+        assertTrue(cleaned.take(SHOWN_CHARS), cleaned.startsWith("""{"kind":"crash","trail":""") && "Zq" !in cleaned)
+        assertTrue(cleaned.takeLast(SHOWN_CHARS), cleaned.endsWith(""","title":"ok"}"""))
+    }
+
     private companion object {
+        const val SHOWN_CHARS = 80
+        const val LONG_PIECES = 40_000
         const val SAMPLES = 8_000
         const val MOST_SHOWN = 5
     }

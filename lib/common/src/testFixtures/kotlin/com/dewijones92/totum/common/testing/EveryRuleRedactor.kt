@@ -51,7 +51,7 @@ public class EveryRuleRedactor(
         /** A value in quotes under such a name, also in JSON and in JSON written inside a string. */
         private const val QUOTED_SECRET =
             """(?i)\b([\w-]*(?:$NAMES_A_SECRET)[\w-]*(?:\\*["'])?\s*[:=]\s*(\\*["']))(?!<redacted>)""" +
-                """(?:(?!\2)(?:\\.|[^\\\r\n]))++"""
+                """(?:[^\\"'\r\n]+|(?!\2)(?:\\.|["']))++"""
 
         private const val SHORT_IPV6 =
             """(?i)(?<!\w)(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::""" +

@@ -90,6 +90,7 @@ rather than a disclosure of viewing habits.
 **The one redactor goes over every report as it is sent (2026-12-24, [ADR 159](../adr/0159-a-crash-screen-and-a-state-dump-for-every-report.md)).**
 `ReportCleaner` keeps every field and takes keys, sign-ins, email addresses, network addresses and the query of an address
 out of the text. Titles, ids and paths stay. The log line `value(s) redacted on the way out` counts them.
+A value the redactor fails on reads "⚠️ left out: it could not be checked", and the report still goes.
 
 ## Screenshots (2026-10-15)
 

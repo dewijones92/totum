@@ -1,5 +1,6 @@
 package com.dewijones92.totum.common
 
+import com.dewijones92.totum.common.testing.QuotedAndShort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -215,17 +216,9 @@ class ReportRedactorTest {
     }
 
     @Test
-    fun `a short secret in quotes is removed, in text, in JSON and in JSON inside a string`() {
-        val samples = mapOf(
-            """password="p q" ok""" to """password="<redacted>" ok""",
-            """api_key: 'k1', ok""" to """api_key: '<redacted>', ok""",
-            """{"homeToken":"t1","title":"ok"}""" to """{"homeToken":"<redacted>","title":"ok"}""",
-            """{"secret":"a\"b","title":"ok"}""" to """{"secret":"<redacted>","title":"ok"}""",
-            """{\"secret\":\"s1\",\"title\":\"ok\"}""" to """{\"secret\":\"<redacted>\",\"title\":\"ok\"}""",
-        )
-
+    fun `a short secret in quotes and a short address are removed, and what only looks like one stays`() {
         listOf(redactor, ReportRedactor(keepIdentifiers = true)).forEach { either ->
-            samples.forEach { (given, expected) ->
+            QuotedAndShort.EXPECTED.forEach { (given, expected) ->
                 assertEquals(expected, either.redact(given))
                 assertEquals(expected, either.redact(expected))
             }
@@ -234,7 +227,7 @@ class ReportRedactorTest {
 
     @Test
     fun `a very long quoted secret is removed whole`() {
-        assertEquals("""token="<redacted>"""", redactor.redact("""token="${"ab ".repeat(100_000)}""""))
+        QuotedAndShort.LONG.forEach { (given, expected) -> assertEquals(expected, redactor.redact(given)) }
     }
 
     @Test

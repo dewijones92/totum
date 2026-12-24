@@ -46,6 +46,33 @@ class ReportCleanerTest {
     }
 
     @Test
+    fun `a value the redactor fails on is left out by name, and the rest of the report goes`() {
+        val fails = ReportCleaner { text -> if ("made-up" in text) throw StackOverflowError(text) else text }
+
+        val cleaned = fails.clean("""{"kind":"crash","events":["one","a made-up value"],"heapUsedMb":61}""")
+
+        assertEquals(
+            """{"kind":"crash","events":["one","⚠️ left out: it could not be checked """ +
+                """(15 characters, StackOverflowError)"],"heapUsedMb":61}""",
+            cleaned.text,
+        )
+        assertEquals(1, cleaned.uncheckedValues)
+        assertEquals(0, cleaned.changedValues)
+    }
+
+    @Test
+    fun `text that is not JSON and that the redactor fails on is replaced by a report that says so`() {
+        val cleaned = ReportCleaner { throw StackOverflowError(it) }.clean("made-up text")
+
+        assertEquals(
+            """{"kind":"unchecked","note":"⚠️ left out: it could not be checked """ +
+                """(12 characters, StackOverflowError)"}""",
+            cleaned.text,
+        )
+        assertEquals(1, cleaned.uncheckedValues)
+    }
+
+    @Test
     fun `a report that is not JSON is cleaned as text`() {
         assertEquals("""{"note":"<secret>""", cleaner.clean("""{"note":"made-up-home-token""").text)
         assertEquals("token=<redacted>", cleaner.clean("token=t1").text.trim('"'))
