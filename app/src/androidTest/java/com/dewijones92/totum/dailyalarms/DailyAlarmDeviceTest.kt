@@ -147,6 +147,25 @@ class DailyAlarmDeviceTest {
     }
 
     @Test
+    fun aReminderKeepsQuietInATestRunUnlessTheTestAsksForIt() {
+        val byItself = DailyAlarm.FRIDGE.copy(id = "by-itself")
+        val askedFor = DailyAlarm.FRIDGE.copy(id = "asked-for")
+        val noRing = { error("a reminder does not ring") }
+        try {
+            AndroidDailyAlarmPorts(context, interruption = noRing).remind(byItself, LocalTime.of(21, 0), nudge = 1)
+            AndroidDailyAlarmPorts(context, underInstrumentation = { false }, interruption = noRing)
+                .remind(askedFor, LocalTime.of(21, 0), nudge = 1)
+
+            assertNotNull("asked for", waitFor(DailyAlarmNotifications.reminderKey(askedFor.id)))
+            val quiet = DailyAlarmNotifications.reminderKey(byItself.id)
+            assertTrue("by itself", manager.activeNotifications.none { it.id == quiet.id && it.tag == quiet.tag })
+        } finally {
+            notifications.hideReminder(byItself.id)
+            notifications.hideReminder(askedFor.id)
+        }
+    }
+
+    @Test
     fun theMorningQuestionKeepsTheScreenAwake() {
         ActivityScenario.launch<QuestionActivity>(Intent(context, QuestionActivity::class.java)).use { scenario ->
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()

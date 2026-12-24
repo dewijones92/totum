@@ -3,7 +3,7 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # Daily alarms
@@ -96,6 +96,8 @@ adding a time without the five-tap trip through Edit.
   it still nags within that hour. On the board: *21:00 Close the fridge · today · 📌 reminder*, then *🔔 now, until done* with
   **✅ Close the fridge: done**; while set, **Skip 21:00**. No status-bar alarm-clock icon and no ten-minute herald.
 - **Close the fridge** at 21:00 every day is added once, switched on. Delete it and it stays deleted.
+- **In an instrumented test run no alarm or reminder sounds by itself** (`AndroidDailyAlarmPorts`, 2026-12-24): the
+  fridge reminder paused the podcast a CI test was timing. A test that wants one asks for it.
 - **An alarm earlier than its first ask** (say 07:00 with the 08:00 ask) rings without asking, set from midnight;
   the board says *⏰ rings, no question*.
 - **The board heading** stays on an asking or set alarm; a reminder set for tonight only heads it when nothing else
