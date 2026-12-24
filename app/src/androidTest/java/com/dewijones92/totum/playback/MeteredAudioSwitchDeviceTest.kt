@@ -82,6 +82,7 @@ class MeteredAudioSwitchDeviceTest {
             awaitControllerConnected()
             // Video mode, or there is no video to drop and the whole test is vacuous.
             container.appPreferences.setPlaybackMode(PlaybackMode.VIDEO)
+            container.appPreferences.setAutoDownloadQueue(false)
             queue.clear()
             controller.player?.stop()
             controller.player?.clearMediaItems()

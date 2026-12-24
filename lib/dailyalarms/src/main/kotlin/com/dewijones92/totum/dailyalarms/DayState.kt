@@ -28,7 +28,11 @@ public sealed interface DayState {
 
     @Serializable
     @SerialName("ringing")
-    public data class Ringing(val date: LocalDate, val time: LocalTime) : DayState
+    public data class Ringing(
+        val date: LocalDate,
+        val time: LocalTime,
+        val snoozedUntil: Instant? = null,
+    ) : DayState
 
     @Serializable
     @SerialName("snoozed")

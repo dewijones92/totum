@@ -1,12 +1,13 @@
-import { formatMoney, KeyDateKind, money, parseMajorToMinor } from '@aerarium/shared';
+import { formatMoney, KeyDateKind, londonDay, money, parseMajorToMinor } from '@aerarium/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { api } from '../api/client.ts';
 import { strings, tips } from '../strings.ts';
+import { ErrorLine, errorText } from '../ui/ErrorLine.tsx';
 import { useAsync } from '../ui/use-async.ts';
 import { ReminderList } from './ReminderLine.tsx';
 
 const gbp = (minor: number) => formatMoney(money(minor));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonDay(new Date());
 
 export function RemindersPage() {
   const nudges = useAsync(() => api.nudges(), 'nudges');
@@ -31,7 +32,7 @@ export function RemindersPage() {
       console.info('dewidebug reminders action', { what });
       refresh();
     } catch (err) {
-      setError(strings.common.error(err instanceof Error ? err.message : String(err)));
+      setError(errorText(err));
     }
   };
   const addDate = (e: SyntheticEvent) => {
@@ -64,6 +65,7 @@ export function RemindersPage() {
     <section>
       <h1>{strings.reminders.title}</h1>
       {error ? <p className="error">{error}</p> : null}
+      <ErrorLine error={nudges.error ?? dates.error} />
       <h2>{strings.reminders.comingUp}</h2>
       {nudges.data ? <ReminderList items={nudges.data.reminders} /> : null}
 

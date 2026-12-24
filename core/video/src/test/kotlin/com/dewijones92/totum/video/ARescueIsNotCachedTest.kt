@@ -15,6 +15,7 @@ import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -172,6 +173,37 @@ class ARescueIsNotCachedTest {
             FROM_EXTRACTION,
             second?.item?.title,
         )
+    }
+
+    @Test
+    fun `a look-ahead that fell back to SABR is not kept for the play that follows`() = runTest {
+        val calls = AtomicInteger()
+        val resolver = VideoResolver(
+            engine = RefusingThenWorkingEngine(calls),
+            skipSegments = SkipSegmentSource { emptyList() },
+            playerStreams = { sabrCapableResponse() },
+        )
+
+        val ahead = resolver.prefetch(url, source)
+        assertNotNull("the fixture must recover over SABR", ahead)
+        assertTrue("a SABR result has no ladder", ahead!!.qualities.isEmpty())
+
+        val played = resolver.resolve(url, source, asked = "play")
+
+        assertEquals("the play was served the look-ahead's SABR result", FROM_EXTRACTION, played?.item?.title)
+    }
+
+    @Test
+    fun `an ordinary look-ahead is still kept for the play that follows`() = runTest {
+        val calls = AtomicInteger()
+        val resolver = resolver(calls)
+
+        val ahead = resolver.prefetch(url, source)
+        val played = resolver.resolve(url, source, asked = "play")
+
+        assertEquals(FROM_EXTRACTION, ahead?.item?.title)
+        assertSame(ahead, played)
+        assertEquals("the play must not pay for a second extraction", 1, calls.get())
     }
 
     /** Refuses once (so SABR recovers it), then succeeds — proving the second play really re-extracted. */

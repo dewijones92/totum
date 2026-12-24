@@ -17,7 +17,13 @@ function RecurringCard({ r }: { r: RecurringDto }) {
         <span>{strings.cadences[r.cadence]}</span>
         <span>{strings.categories[r.category]}</span>
         <span>{strings.outgoings.perMonth(gbp(r.monthlyMinor))}</span>
-        <span>{r.lapsed ? strings.outgoings.lapsed : strings.outgoings.next(r.nextDue)}</span>
+        <span>
+          {r.lapsed
+            ? strings.outgoings.lapsed
+            : r.late
+              ? strings.outgoings.late(r.nextDue)
+              : strings.outgoings.next(r.nextDue)}
+        </span>
         <span>{strings.outgoings.last(r.lastOn)}</span>
         <span>{strings.outgoings.times(r.count)}</span>
         <span className="muted">{r.accountName}</span>

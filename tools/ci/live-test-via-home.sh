@@ -154,7 +154,7 @@ trap 'kill "$HEARTBEAT_PID" 2>/dev/null; sudo wg-quick down wg0 >/dev/null 2>&1 
 # :app only. A bare `connectedDebugAndroidTest` runs every module, and :core:database has no
 # class by this name, so the filter matches nothing there and the runner reports
 # `initializationError` — a real red build caused entirely by asking the wrong module.
-# The same ONE list ci.yml excludes, so a test cannot be skipped there and unrun here.
+# The same ONE list instrumented-shard.sh excludes, so a test cannot be skipped there and unrun here.
 # NOT `package=` plus `class=`: AndroidJUnitRunner INTERSECTS those rather than unioning them, and the
 # combination ran a single test while silently skipping the rest — green, with no live coverage.
 # `manual:` entries are excluded from CI but not run HERE either — see the file's own header.
