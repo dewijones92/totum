@@ -1,6 +1,7 @@
 package com.dewijones92.totum.cli.serve.jellyfin
 
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
+import com.dewijones92.totum.cli.serve.filing.JellyfinReply
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
 import com.dewijones92.totum.data.jellyfin.JellyfinProgress
@@ -93,13 +94,7 @@ internal class JellyfinProgressSync(
                 "LastPlayedDate" to JsonPrimitive(at),
             ),
         ).toString()
-        val first = jellyfin.call("/UserItems/${sent.id}/UserData?userId=$uid", body, TAG)
-        val reply = if (first != null && (first.code == NOT_FOUND || first.code == METHOD_NOT_ALLOWED)) {
-            Diag.log(TAG, "Jellyfin answered ${first.code} to /UserItems; trying the older /Users/$uid/Items route")
-            jellyfin.call("/Users/$uid/Items/${sent.id}/UserData", body, TAG)
-        } else {
-            first
-        }
+        val reply = post(uid, sent.id, body)
         if (reply == null || !reply.ok) {
             val said = "${reply?.code ?: "unreachable"} ${reply?.body?.take(LOGGED).orEmpty()}"
             Diag.warn(TAG, "Jellyfin did not take ${sent.id}'s position: $said")
@@ -107,6 +102,13 @@ internal class JellyfinProgressSync(
         }
         Diag.log(TAG, "wrote ${sent.id} to Jellyfin [phone=$sent previous=$current]")
         return read(listOf(sent.id))?.firstOrNull { it.id == sent.id } ?: sent
+    }
+
+    private fun post(uid: String, id: String, body: String): JellyfinReply? {
+        val first = jellyfin.call("/UserItems/$id/UserData?userId=$uid", body, TAG)
+        if (first == null || (first.code != NOT_FOUND && first.code != METHOD_NOT_ALLOWED)) return first
+        Diag.log(TAG, "Jellyfin answered ${first.code} to /UserItems; trying the older /Users/$uid/Items route")
+        return jellyfin.call("/Users/$uid/Items/$id/UserData", body, TAG)
     }
 
     private fun newerElsewhere(sent: JellyfinProgress, current: JellyfinProgress): Boolean {
