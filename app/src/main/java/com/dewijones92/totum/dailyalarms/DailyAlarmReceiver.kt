@@ -12,8 +12,10 @@ import java.time.LocalTime
 
 class DailyAlarmReceiver : BroadcastReceiver() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        val alarms = (context.applicationContext as TotumApplication).container.dailyAlarms
+    override fun onReceive(context: Context, intent: Intent) =
+        handle(context, intent, (context.applicationContext as TotumApplication).container.dailyAlarms)
+
+    internal fun handle(context: Context, intent: Intent, alarms: DailyAlarmController) {
         val action = intent.action.orEmpty()
         val id = intent.getStringExtra(EXTRA_ID)
         Diag.log(DailyAlarmController.TAG, "dewidebug dailyalarm receiver action=$action id=$id")
