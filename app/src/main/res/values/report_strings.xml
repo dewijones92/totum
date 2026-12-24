@@ -45,6 +45,7 @@
     <string name="settings_send_state_sent">✅ State sent to your Pi (%1$d KB)</string>
     <string name="settings_send_state_no_sign_in">⚠️ Not signed in to your home server, so nothing was sent.</string>
     <string name="settings_send_state_not_gathered">❌ The state could not be gathered. The event log says why.</string>
+    <string name="settings_send_state_low_memory">⚠️ The phone is low on memory, so nothing was sent. Try again in a while.</string>
     <string name="settings_send_state_refused">❌ Your Pi did not take the state. Try again.</string>
     <string name="settings_send_state_test_run">⚠️ A test run sends nothing.</string>
     <string name="report_toast_sent">📨 Report sent</string>

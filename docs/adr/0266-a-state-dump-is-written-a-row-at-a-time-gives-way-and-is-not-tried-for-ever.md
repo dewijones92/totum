@@ -49,6 +49,7 @@ Read from the code, the work was:
    row if it is set. A state that was not built for lack of memory stays owed and **does not count** towards the five
    attempts, so a person's own report gets its state in the end (the existing seven days still hold). The reason shown is
    `WaitReason.LOW_MEMORY`. `onTrimMemory` is not used: since Android 14 the "running low" levels are not delivered.
+   "Send my state" keeps nothing owed, so there the person is told that memory is the reason (`StateSend.LowMemory`).
 4. **A finished build is kept.** The build belongs to the app, not to the pass that asked (`SharedBuild`). When the pass is
    stopped the build has 10 more seconds; then it stops at the next row. If it finishes it is saved, and the next pass sends it.
    A pass that asks meanwhile gets the same build.

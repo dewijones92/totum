@@ -950,6 +950,14 @@ class DiagnosticsUploaderTest {
     }
 
     @Test
+    fun `send my state says when low memory is why nothing was gathered`() = runBlocking {
+        val lowOnMemory = uploader(emptyList(), dump = { throw MemoryIsLow("Android says so") })
+
+        assertEquals(StateSend.LowMemory, lowOnMemory.sendState())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `send my state says when the dump could not be gathered or the sink said no`() = runBlocking {
         assertEquals(StateSend.NotGathered, uploader(emptyList(), dump = { null }).sendState())
         assertEquals(StateSend.NotGathered, uploader(emptyList(), dump = { error("boom") }).sendState())

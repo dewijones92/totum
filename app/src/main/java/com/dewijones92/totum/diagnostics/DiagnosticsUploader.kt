@@ -631,7 +631,10 @@ public class DiagnosticsUploader(
     internal suspend fun sendState(): StateSend {
         if (underInstrumentation()) return refused(StateSend.TestRun, "this is a test run")
         if (!signedIn()) return refused(StateSend.NotSignedIn, "not signed in to a home server")
-        val bytes = gather() ?: return refused(StateSend.NotGathered, "nothing was gathered")
+        val bytes = gather() ?: return when (gatherFailure) {
+            is MemoryIsLow -> refused(StateSend.LowMemory, "the phone is low on memory")
+            else -> refused(StateSend.NotGathered, "nothing was gathered")
+        }
         if (bytes.size > stateLimitBytes) {
             return refused(
                 StateSend.Refused,
@@ -762,6 +765,7 @@ public sealed interface StateSend {
     public data object NotSignedIn : StateSend
     public data object TestRun : StateSend
     public data object NotGathered : StateSend
+    public data object LowMemory : StateSend
     public data object Refused : StateSend
 }
 

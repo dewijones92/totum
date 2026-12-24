@@ -784,6 +784,8 @@ and memory of the last build the app ended during) and `stateDump.sentWithout`. 
 in …`, `state dump not built: stopped at the stage "…"`, `Android says memory is low; the state build waits for it to pass`,
 `nobody waits for the state build any more …`, `the app ended while a state was being built …`. While the phone is low on
 memory the report row says "📤 Report saved. The phone is low on memory, so its state waits. It will try again by itself".
+"📤 Send my state to Claude" and its Quick Settings tile keep nothing owed, so they say "⚠️ The phone is low on memory, so nothing
+was sent. Try again in a while."
 Tests: `LargeStateDumpTest`, `SkippedRulesChangeNothingTest`, `StateDumpSourceTest`, `SharedBuildTest`, `StateBuildJournalTest`,
 `DiagnosticsUploaderTest`; instrumented `StateDumpMemoryTest`, `RedactionOnThePhoneTest`.
 
