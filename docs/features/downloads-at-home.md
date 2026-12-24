@@ -48,6 +48,8 @@ phone now, or when you turn on the setting below. ADR 110.
   or episode (ADR 111).
 - A queue group's ⋮ → 🏠 Keep the next 2 (or 5) on the Pi: the next unplayed members go home and are topped up as you
   listen; on the 📥 New group or a shuffled channel this fetches new uploads at home as they arrive (`HomeAhead`).
+- An episode whose address leads into the home network is not fetched: the row says "🏠 … is on the home network, so it is not
+  fetched for a feed", and it is not retried. A feed served at home is allowed by naming it in `TOTUM_REWRITE` (ADR 110).
 - Settings → Downloads → 🏠 Copy Pi downloads to the phone (off by default: everything stays home until asked; on copies it on Wi-Fi by itself). The queue's automatic
   download skips anything already at home.
 - **A copy that failed is not asked for again on every refresh** (2026-12-08, ADR 226): the follower that copies finished

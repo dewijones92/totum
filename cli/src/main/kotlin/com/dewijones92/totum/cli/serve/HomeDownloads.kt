@@ -87,6 +87,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.InputStream
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -128,6 +129,7 @@ internal class HomeDownloads(
     private val torrentReadTimeoutS: Long = TORRENT_READ_TIMEOUT_S,
     private val mediaTools: MediaTools? = null,
     clock: () -> Long = System::currentTimeMillis,
+    private val mayReach: (InetAddress) -> Boolean = ::isOutside,
 ) : Home {
     private val http = polite.gated(OkHttpClient.Builder().readTimeout(readTimeoutS, TimeUnit.SECONDS))
         .apply { transport?.let(::addInterceptor) }.build()
@@ -201,14 +203,16 @@ internal class HomeDownloads(
 
     private fun strategyFor(item: PlayableItem): DownloadStrategy {
         val torrent = item.item.isTorrent
+        val atHome = item.fetchUrl?.value?.let(rewrites::covers) == true
+        val client = if (torrent) torrentHttp else http
         val routes = videoAndPodcastDownloads(
             engine = engine,
             preferredAudioLanguages = { listOf("en") },
             resolver = resolverFor(decodersOf[item.item.id.value].orEmpty()),
-            transferClient = if (torrent) torrentHttp else http,
+            transferClient = if (atHome) client else client.outsideOnly(mayReach),
             sabr = SabrRoute.NONE,
         )
-        return if (torrent) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
+        return if (torrent && atHome) ResetsTorrentsOnFailure(routes, torrServer::reset) else routes
     }
 
     private fun resolverFor(decoders: List<PhoneDecoder>): VideoResolver = resolvers.getOrPut(decoders) {
@@ -367,6 +371,8 @@ internal class HomeDownloads(
         )
     }
 
+    private suspend fun mayBeHandedOver(url: String): Boolean = rewrites.covers(url) || http.staysOutside(url, mayReach)
+
     suspend fun soundOf(item: PlayableItem, picture: Boolean = false): String? {
         fileOf(item.item.id.value)?.let { file ->
             Diag.log("targets", "${item.item.id.value}: the copy at home, ${file.name}")
@@ -375,7 +381,7 @@ internal class HomeDownloads(
         val url = when (val handle = item.handle) {
             is PlayHandle.Video -> resolverFor(emptyList()).resolve(item, if (picture) "target-picture" else "speaker")
                 ?.let { if (picture) it.item.mediaUrl else it.audioOnlyUrl ?: it.item.mediaUrl }
-            is PlayHandle.Podcast -> handle.audioUrl ?: item.item.mediaUrl
+            is PlayHandle.Podcast -> (handle.audioUrl ?: item.item.mediaUrl)?.takeIf { mayBeHandedOver(it.value) }
             is PlayHandle.LocalVideo, is PlayHandle.External -> null
         }?.value?.let(rewrites::apply)
         val wait = url?.let { YoungStreamUrl.retryDelayMs(it, System.currentTimeMillis(), errorCount = 1) }
@@ -491,6 +497,9 @@ private fun modifiedAt(id: String, file: File): Long? {
 }
 
 internal class Rewrites(private val pairs: List<Pair<String, String>>) {
+    /** One of the home server's own addresses, by the owner's say-so (one may be named to stay as it is). */
+    fun covers(url: String): Boolean = pairs.any { url.startsWith(it.first) }
+
     fun apply(url: String): String {
         val (from, to) = pairs.firstOrNull { url.startsWith(it.first) } ?: return url
         return to + url.removePrefix(from)
