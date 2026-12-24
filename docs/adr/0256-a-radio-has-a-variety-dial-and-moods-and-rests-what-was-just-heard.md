@@ -107,3 +107,39 @@ Smaller calls, all Claude's:
   skip), put back, capped per artist, and what was left. `radio.live` in a report has the dial, mood and sources.
 - The numbers are a first guess. Those lines are what to tune them from.
 - If YouTube renames its chips, they are read as moods and the station falls back to the plain radio and to songs further out.
+
+## Amended 2026-12-24 (fresh openings, one version of a song, no junk uploads)
+
+**What was measured** (24 Dec 2026, a one-off GitHub Actions run of the shipped radio, run 51561521474: five public seeds, three
+starts at each stop, the first 12 songs of each start counted as heard). Songs that were already in an earlier list, of 20:
+
+| 🏠 Familiar | 🎚️ Balanced | 🎲 Adventurous |
+|---|---|---|
+| 10.1 | 3.2 | 3.0 |
+
+The dial works, and the lists showed three faults. All three fixes are in `RadioPicker`, above Familiar only. Familiar is still
+the radio from before.
+
+1. **An artist's radio always opened with the same song**: Arctic Monkeys' and Broadcast's each opened with one song 10 times of
+   10. YouTube Music's button for an artist's radio names a song, and Totum always kept that song first. Now only a radio started
+   from a song (`RadioSeed.openingSong`: its playlist is `RDAMVM` plus that song) opens with it, and a mix with its chosen songs.
+   Every other radio (an artist's, an album's, a playlist's, a pin of one) opens with a **fresh song by the seed's artist**, drawn
+   like the rest, or with whatever is first when there is none. The request to YouTube is the same.
+2. **The same song came twice under different uploads** (a track and its sped-up version, a track and its video). A station now
+   plays **one version of a song by the same lead artist**, within a batch and across top-ups, re-tunes and a restart. `songKey`
+   is the lead artist and the title without case, accents, punctuation, credits and version words, in brackets or at the end. A cover by
+   another artist stays. Numbers stay, and a title that is only a version word keeps it. The official track is
+   kept before the video, and the video before a user's upload. **Rest follows the song too**: the listening log has the title and the
+   artist, so hearing the track rests its video.
+3. **Junk uploads** (a dance tutorial, a "type beat", an hour-long session). Radio replies label each song
+   (`musicVideoType`), kept as `MusicSong.origin`. `ATV` (official track), `OMV` (official video) and **no label** count as official;
+   any other label is a user's upload. Uploads are left out, and come back last, after the resting songs, only while the batch has
+   fewer than 10 songs. The song a radio was started from always stays.
+
+Claude's calls: remixes, live and sped-up versions count as the same song when the lead artist is the same; a song left out as an
+upload or a double does not stop its official track from coming later; a station saved by an older build takes its songs from the
+queue.
+
+Not confirmed: our fixtures hold only `ATV` and `OMV`, so what YouTube calls a user's upload (`UGC`, by all accounts) was not seen in a
+reply. The log line counts every label by name, which will show it. It also has the doubles, the uploads left out and put back,
+and the opener with its reason.
