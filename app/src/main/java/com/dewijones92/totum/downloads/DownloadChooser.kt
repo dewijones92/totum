@@ -70,60 +70,58 @@ class DownloadChooser(
         val place = suggestedPlace()
         val limit = limitOf(item)?.takeIf { askWhere || place == DownloadPlace.PHONE }
         if (limit != null) Diag.log(TAG, "\"${item.title}\": asking first, its picture is beyond this device ($limit)")
-        if (!item.offersDownloadChoice(pillar)) {
-            val song = item.contentKind == MediaContentKind.MUSIC
-            val fixed = DownloadChoice.Sound.takeIf { song }
-            if (askWhere || limit != null) {
-                Diag.log(
-                    TAG,
-                    "\"${item.title}\": no sound-or-video choice; asking " +
-                        "(where=$askWhere suggested=$place beyondThisDevice=${limit != null})",
-                )
-                asking.tryEmit(
-                    Ask(
-                        item,
-                        pillar,
-                        videoOnly,
-                        askWhat = false,
-                        askWhere = askWhere,
-                        suggestedPlace = place,
-                        replacing = askAnyway,
-                        limit = limit,
-                    ),
-                )
-                return
-            }
+        val ask = Ask(
+            item,
+            pillar,
+            videoOnly,
+            askWhat = item.offersDownloadChoice(pillar),
+            askWhere = askWhere,
+            suggestedPlace = place,
+            replacing = askAnyway,
+            limit = limit,
+        )
+        val mustAsk = askWhere || limit != null
+        if (ask.askWhat) chooseSoundOrVideo(ask, mustAsk || askAnyway) else fetchWhole(ask, mustAsk)
+    }
+
+    private fun fetchWhole(ask: Ask, mustAsk: Boolean) {
+        val place = ask.suggestedPlace
+        if (mustAsk) {
             Diag.log(
                 TAG,
-                "\"${item.title}\" has no sound-or-video choice; downloading " +
-                    (if (song) "its sound, as every song is" else "the whole file") + " ${place.where()}",
+                "\"${ask.item.title}\": no sound-or-video choice; asking " +
+                    "(where=${ask.askWhere} suggested=$place beyondThisDevice=${ask.limit != null})",
             )
-            start(item, fixed, place, replacing = askAnyway)
+            asking.tryEmit(ask)
             return
         }
-        val remembered = prefs.settings.value.downloadChoice?.takeIf { !videoOnly || it is DownloadChoice.Video }
-        if (remembered != null && !askAnyway && !askWhere && limit == null) {
-            Diag.log(TAG, "\"${item.title}\": the remembered choice ${remembered.stored} ${place.where()}; not asking")
-            start(item, remembered, place)
+        val song = ask.item.contentKind == MediaContentKind.MUSIC
+        Diag.log(
+            TAG,
+            "\"${ask.item.title}\" has no sound-or-video choice; downloading " +
+                (if (song) "its sound, as every song is" else "the whole file") + " ${place.where()}",
+        )
+        start(ask.item, DownloadChoice.Sound.takeIf { song }, place, replacing = ask.replacing)
+    }
+
+    private fun chooseSoundOrVideo(ask: Ask, mustAsk: Boolean) {
+        val place = ask.suggestedPlace
+        val stored = prefs.settings.value.downloadChoice
+        val remembered = stored?.takeIf { !ask.videoOnly || it is DownloadChoice.Video }
+        if (remembered != null && !mustAsk) {
+            Diag.log(
+                TAG,
+                "\"${ask.item.title}\": the remembered choice ${remembered.stored} ${place.where()}; not asking",
+            )
+            start(ask.item, remembered, place)
             return
         }
         Diag.log(
             TAG,
-            "\"${item.title}\": asking (askAnyway=$askAnyway videoOnly=$videoOnly askWhere=$askWhere " +
-                "remembered=${prefs.settings.value.downloadChoice?.stored ?: "none"} suggested=$place)",
+            "\"${ask.item.title}\": asking (askAnyway=${ask.replacing} videoOnly=${ask.videoOnly} " +
+                "askWhere=${ask.askWhere} remembered=${stored?.stored ?: "none"} suggested=$place)",
         )
-        asking.tryEmit(
-            Ask(
-                item,
-                pillar,
-                videoOnly,
-                askWhat = true,
-                askWhere = askWhere,
-                suggestedPlace = place,
-                replacing = askAnyway,
-                limit = limit,
-            ),
-        )
+        asking.tryEmit(ask)
     }
 
     fun requestAllRemembered(items: List<MediaItem>): Boolean {

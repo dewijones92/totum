@@ -25,19 +25,21 @@ internal data class WayOutFacts(
 
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
     if (problem !is PlaybackProblem.CannotDecode || item == null) return null
-    val reach = facts.reach
-    val atHome = facts.heldAtHome || item.item.keptOnTheHomeServer
-    if (atHome) {
-        val needsScreen = problem.track == TrackKind.VIDEO
-        val ready = facts.options.filter {
-            !it.isPhone && it.plays.refusal(item) == null && (!needsScreen || it.target.kind.hasPicture)
-        }
-        val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
-        if (pick != null) return WayOut.PlayOn(pick)
+    return elsewhere(problem, item, facts) ?: smallerCopy(problem, item, facts)
+}
+
+private fun elsewhere(problem: PlaybackProblem.CannotDecode, item: PlayableItem, facts: WayOutFacts): WayOut? {
+    if (!facts.heldAtHome && !item.item.keptOnTheHomeServer) return null
+    val needsScreen = problem.track == TrackKind.VIDEO
+    val ready = facts.options.filter {
+        !it.isPhone && it.plays.refusal(item) == null && (!needsScreen || it.target.kind.hasPicture)
     }
-    val tooBig = problem.height?.let { height -> reach != null && height > reach } == true
-    if (problem.track == TrackKind.VIDEO && facts.downloaded && tooBig && !item.item.keptOnTheHomeServer) {
-        return WayOut.FetchCopy(checkNotNull(reach))
-    }
-    return null
+    val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
+    return pick?.let { WayOut.PlayOn(it) }
+}
+
+private fun smallerCopy(problem: PlaybackProblem.CannotDecode, item: PlayableItem, facts: WayOutFacts): WayOut? {
+    val fetchable = problem.track == TrackKind.VIDEO && facts.downloaded && !item.item.keptOnTheHomeServer
+    val reach = facts.reach?.takeIf { fetchable && (problem.height ?: 0) > it }
+    return reach?.let { WayOut.FetchCopy(it) }
 }

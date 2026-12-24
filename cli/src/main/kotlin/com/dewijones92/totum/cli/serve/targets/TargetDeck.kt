@@ -659,8 +659,10 @@ internal class TargetDeck(
         lock.withLock { followTheDevice("it said so") }
     }
 
+    private fun settledOnAnItem(): Boolean = holdsItem() && !starting && resolving == null && pending == null
+
     private suspend fun followTheDevice(how: String) {
-        if (starting || resolving != null || pending != null || !holdsItem()) return
+        if (!settledOnAnItem()) return
         val item = queue.current?.itemId()
         val place = playerPlace()
         if (loadingPlace.isLoading) return

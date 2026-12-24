@@ -57,14 +57,14 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
             }
             val wayOut = ways.wayOut(tap) { id -> downloadStates.value[id] is DownloadState.Downloaded }
             val rows = actions
-            val listen = tap.listen?.takeIf { rows?.audioMode == false }
             val shell = offers
-            val wayFirst = wayOut?.comesBeforeListen == true && tap.item != null
-            if (listen != null && shell != null && rows != null && !wayFirst) {
+            val listen = tap.listen?.takeIf { rows?.audioMode == false }
+            val listenFirst = wayOut?.comesBeforeListen != true || tap.item == null
+            if (listen != null && listenFirst && shell != null) {
                 Diag.log("ui", "snackbar with 🎧 Listen: $message [collector=${System.identityHashCode(collector)}]")
                 shell.offer(message, listenLabel, "listen", SnackbarDuration.Long) {
                     Diag.log("listen", "🎧 Listen tapped on the failure of ${listen.item.id.value}")
-                    rows.switchMode(listen.item)
+                    rows?.switchMode(listen.item)
                 }
             } else if (wayOut != null && shell != null && tap.item != null) {
                 val item = tap.item

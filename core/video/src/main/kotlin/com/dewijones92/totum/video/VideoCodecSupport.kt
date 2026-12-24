@@ -82,8 +82,8 @@ fun VideoCodecSupport.reach(codec: String): Int? =
 data class PictureLimit(val words: String, val width: Int, val height: Int, val reach: Int?)
 
 fun VideoCodecSupport.limitOn(codec: String?, width: Int?, height: Int?): PictureLimit? {
-    val words = videoWordsOf(codec)
-    if (codec == null || width == null || height == null || words == null) return null
+    if (codec == null || width == null || height == null) return null
+    val words = videoWordsOf(codec) ?: return null
     return if (canDecode(codec, width, height)) null else PictureLimit(words, width, height, reach(codec))
 }
 
