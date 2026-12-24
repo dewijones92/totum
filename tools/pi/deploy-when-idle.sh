@@ -42,7 +42,9 @@ set -f
 # Going back (ADR 267). Before the build it remembers what is running and healthy: the release /health reports, its
 # image (docker tag <image id> totum-fetch:previous, one tag that moves, so docker image prune keeps it) and the
 # compose file that release came up with (totum-update-good-compose when it is that release's, else the clone's before
-# the pull), all in .git/totum-update-previous. If it cannot, it builds and replaces nothing (exit 20). Just before
+# the pull), all in .git/totum-update-previous. If it cannot, it builds and replaces nothing (exit 20). A server that
+# answers /targets but not /health is asked three times, 5 s apart; then the timer's route stops there too, while a
+# deploy by hand says that there is no fresh way back and goes on, as that is how a person replaces one. Just before
 # docker compose up -d it writes .git/totum-update-pending. When up fails, or the release is not healthy in time, it
 # notes the release in .git/totum-update-bad-release and starts the remembered image with the remembered compose file
 # (up -d --no-build --force-recreate: no build, no network), waits for its /health the same way, and exits 18 or 19.
@@ -400,7 +402,7 @@ pi_reports() {
     health=$($curl_cmd -fsS --max-time 10 "$health_url" 2>&1 9>&-) || return 1
     reported=$(printf '%s' "$health" | release_number_json version) && return 0
     reported=
-    return 1
+    return 2
 }
 
 load_previous() {
@@ -417,12 +419,26 @@ load_previous() {
 }
 
 cannot_remember() {
-    say "cannot remember what is running, so there would be no way back: $1. Nothing was built or replaced, $container still runs $reported"
+    say "cannot remember what is running, so there would be no way back: $1. Nothing was built or replaced, $container still runs ${reported:-what it ran}"
     exit 20
 }
 
 remember_running() {
-    if ! pi_reports; then
+    remember_try=1
+    while :; do
+        pi_reports
+        remember_said=$?
+        if [ "$remember_said" -ne 1 ] || [ "$server_is_down" = 1 ] || [ "$remember_try" -ge 3 ]; then
+            break
+        fi
+        say "cannot read $health_url to remember what is running (try $remember_try of 3: $(one_line "$health" 100)), though $targets_url answers; trying again in 5s"
+        $sleep_cmd 5 9>&-
+        remember_try=$((remember_try + 1))
+    done
+    if [ "$remember_said" -ne 0 ]; then
+        if [ "$server_is_down" = 0 ] && [ "$only_if_pi_older" = 1 ]; then
+            cannot_remember "$targets_url answers, but $health_url gave no release ($(one_line "$health" 100), tries: $remember_try)"
+        fi
         if load_previous; then
             say "nothing healthy is running to remember ($health_url: $(one_line "$health" 100)); $back_release, remembered earlier, stays the one to go back to"
         else

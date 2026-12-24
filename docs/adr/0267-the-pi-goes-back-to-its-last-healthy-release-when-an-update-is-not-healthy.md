@@ -31,7 +31,10 @@ All of it is in `tools/pi/deploy-when-idle.sh`, `update-to-latest.sh` and `relea
    only matters in the minutes between a replacement and its health check.
    - **If it cannot be remembered** (a full disk, docker not answering), nothing is built or replaced: exit 20. A working
      server without a way back is worth more than a new release without one, and the unit shows it.
-   - A server that is not healthy is not remembered. What was remembered earlier stays.
+   - A server that is down is not remembered. What was remembered earlier stays.
+   - **`/targets` answers but `/health` does not** (a busy Pi can miss one request): it asks three times, 5 seconds apart.
+     On the timer's route it then stops, exit 20, as a live server would be replaced with no fresh way back. A deploy by
+     hand says so and goes on: that is how a person replaces a server whose `/health` is broken for good.
 2. **Go back when the new release is not healthy**, or `docker compose up` fails: tag the remembered image with its own
    release again, `docker compose -f previous --project-directory … up -d --no-build --force-recreate`, and wait for its
    `/health` as for any release. No build, no network, no git. **18**: it went back and answers. **19**: that failed too.
@@ -43,6 +46,8 @@ All of it is in `tools/pi/deploy-when-idle.sh`, `update-to-latest.sh` and `relea
      network looks like a bad release, and so does a full disk. With nobody merging for a while, no newer release would come
      to the rescue.
    - *Why only one, and late:* each try takes the server away for five minutes or more.
+   - A deploy that replaced the container ends the updater's "busy since" count, healthy or not. The skip can last for days,
+     and an old count would make one busy moment later look like 48 hours of it (exit 14).
    - Skipping exits 18, not 0. `systemctl --failed` shows only the last run, so a 0 a quarter of an hour later would hide it.
 4. **Down is not the same as unreadable.** The updater used to stop at an unreachable `/health` (exit 12 after 30 minutes).
    Now, once that grace is over, it asks GitHub and hands over a release that is newer than the container that is down, with

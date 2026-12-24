@@ -35,7 +35,8 @@ set -f
 # out of grace (one up for two runs in a row between falls is not caught; the restart count below is the backstop).
 # The Pi
 # busy counts as a good check, but busy on every run for 48 hours (TOTUM_BUSY_LIMIT_HOURS) since it was first seen
-# busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check) needs a person. A record that is
+# busy (totum-update-busy-since, TOTUM_BUSY_STATE, cleared by any other good check and by a deploy that replaced the
+# container, healthy or not) needs a person. A record that is
 # not digits, dated in the future, too large or with a leading zero is reset to now and said; a record that cannot
 # be written, or does not hold what was written when read back, fails the run.
 #
@@ -76,7 +77,7 @@ set -f
 # when Latest is newer than the release of the container that is down it hands it over with TOTUM_SERVER_DOWN=1;
 # deploy-when-idle.sh then checks for itself that the server is down. Otherwise it exits 12 (or 11 or 19) as the
 # server is still down; so does any fault on that route, however passing. A /health that answers an HTTP error is
-# never taken as down: past its grace it is exit 12 and GitHub is not asked.
+# never taken as down: GitHub is not asked, and it is exit 12 past its grace, or 11 or 19 at once when going back failed.
 #
 # The whole script is one { ... } group, so the shell has read all of it before a pull can replace this file.
 #
@@ -255,9 +256,13 @@ clear_record() {
     fi
 }
 
+not_held_back_by_use() {
+    clear_record "$busy_file" "a stale busy record would count a later busy spell from too early" "$1, so the Pi is no longer held back by being in use"
+}
+
 checked_ok() {
     if [ "${1:-}" != busy ]; then
-        clear_record "$busy_file" "a stale busy record would count a later busy spell from too early" "the Pi is no longer held back by being in use"
+        not_held_back_by_use "a good check found it not busy"
     fi
     if [ "$just_recovered" = 1 ]; then
         say "not recording a successful check in $state_file: $health_url answered on this run only, after being down; the next run that finds it answering records one"
@@ -309,6 +314,10 @@ health_down() {
         server_down=1
         say "$health_url has given no answer for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is down, so a newer release may replace it; asking GitHub"
         return
+    fi
+    if [ "$down_exit" -ne 12 ]; then
+        say "$health_url answers with an error and going back did not get a healthy server ($deploy_cmd --finish exited $down_exit), so this is no passing fault; look at: docker logs totum-fetch. Nothing was deployed, the next run tries again"
+        exit "$down_exit"
     fi
     if [ "$down_minutes" -ge "$grace_minutes" ]; then
         say "$health_url has been unreachable for $down_minutes min (limit $grace_minutes min, first seen down as recorded in $down_file): totum-fetch is not answering, which does not pass by itself; look at: docker logs totum-fetch. Nothing was deployed."
@@ -436,9 +445,11 @@ finish_pending() {
         11 | 19)
             say "deploy-when-idle could not get a healthy server back (exit $status); looking for a newer release that can replace it"
             down_exit=$status
+            not_held_back_by_use "the earlier run replaced the container"
             ;;
         18)
             say "deploy-when-idle finished it by going back to the release before; the next run looks for a newer one"
+            not_held_back_by_use "the container was replaced"
             exit 18
             ;;
         75) passing_fault "another deploy holds the deploy lock, so it is the one to finish that; leaving it to it" ;;
@@ -682,14 +693,17 @@ case $status in
         ;;
     11)
         say "deploy-when-idle rebuilt $latest but the container did not report it on $health_url in time (deployed but not healthy; if /health was unreadable it recorded it as first seen down in $down_file); this does not pass by itself, look at: docker logs totum-fetch"
+        not_held_back_by_use "the container was replaced"
         exit 11
         ;;
     18)
         say "$latest was not healthy, so deploy-when-idle went back and the release before it answers again; it is not tried again before $bad_retry_hours h have passed, and a newer Latest is taken at once. Failing so systemctl --failed shows it"
+        not_held_back_by_use "the container was replaced"
         exit 18
         ;;
     19)
         say "$latest was not healthy and going back failed too, so totum-fetch is down; the next run tries again to go back, and a newer Latest can replace it. Look at: docker logs totum-fetch"
+        not_held_back_by_use "the container was replaced"
         exit 19
         ;;
     *)

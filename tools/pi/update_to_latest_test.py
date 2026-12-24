@@ -1743,6 +1743,55 @@ class UpdateToLatestTest(unittest.TestCase):
                     self.assertEqual(handed, bool(self.deploys(calls)))
                     self.assertEqual(handed, "server-down=1" in calls)
 
+    def test_when_going_back_failed_a_server_that_answers_an_http_error_never_passes(self):
+        for code in ("11", "19"):
+            for down in (None, 60, 31 * 60):
+                with self.subTest(code=code, down=down):
+                    self.pi_on("0.1.1076", tag="v0.1.1131")
+                    self.rig.last_ok(60)
+                    self.rig.answer("health", "STATUS 500\nbroken")
+                    self.rig.pending.write_text("0.1.1130 going-back\n")
+                    if down:
+                        self.rig.down_since(down)
+
+                    done, calls = self.rig.run(FAKE_FINISH_EXIT=code)
+
+                    self.assertEqual(int(code), done.returncode, done.stdout + done.stderr)
+                    self.assertIn(f"--finish exited {code}), so this is no passing fault", done.stdout)
+                    self.assertEqual([], self.deploys(calls))
+                    self.assertGreater(self.rig.recorded_age(), 30, "no successful check is recorded")
+
+    def test_a_deploy_that_replaced_the_container_ends_the_busy_spell_even_when_it_was_not_healthy(self):
+        for code in ("11", "18", "19"):
+            with self.subTest(code=code):
+                self.pi_on("0.1.1076")
+                self.rig.last_ok(60)
+                self.rig.busy_since(72 * HOUR)
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT=code)
+
+                self.assertEqual(int(code), done.returncode, done.stdout + done.stderr)
+                self.assertFalse(self.rig.busy.exists())
+
+                done, calls = self.rig.run(FAKE_DEPLOY_EXIT="3")
+
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertIn("first seen busy with 0.1.1130 waiting", done.stdout)
+
+    def test_a_deploy_finished_by_going_back_ends_the_busy_spell_too(self):
+        for code in ("11", "18", "19"):
+            with self.subTest(code=code):
+                self.pi_on("0.1.1076")
+                self.rig.answer("health", "EXIT 7")
+                self.rig.busy_since(72 * HOUR)
+                self.rig.failed_here("0.1.1130", 1, 60)
+                self.rig.pending.write_text("0.1.1130 going-back\n")
+
+                done, calls = self.rig.run(FAKE_FINISH_EXIT=code)
+
+                self.assertEqual(int(code), done.returncode, done.stdout + done.stderr)
+                self.assertFalse(self.rig.busy.exists())
+
     def test_a_server_down_past_its_grace_takes_only_a_release_newer_than_the_one_that_is_down(self):
         for image, extra, handed, said in (
             ("totum-fetch:0.1.1076", {}, True, "the container that is down is on 0.1.1076"),

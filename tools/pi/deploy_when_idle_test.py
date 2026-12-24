@@ -15,6 +15,7 @@ PLAYING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":true,"sta
 STARTING = '{"targets":[{"target":{"id":"lg","label":"LG TV"},"playing":false,"starting":true}]}'
 HELD = 75
 PULL = "git pull --ff-only -q origin main"
+NO_RELEASE = '{"ok":true}'
 
 
 def health(version):
@@ -1023,6 +1024,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_each_health_request_and_sleep_is_capped_to_the_time_left(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
 
         done, calls = self.run_script("0.1.912", TOTUM_HEALTHY_MINUTES="1", TOTUM_HEALTHY_POLL_SECONDS="25")
@@ -1047,6 +1049,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_with_no_uptime_the_health_wait_is_timed_by_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         missing = self.dir / "no-uptime-here"
 
@@ -1065,6 +1068,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_uptime_that_appears_during_the_wait_is_not_mixed_with_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         late = self.dir / "uptime-later"
         self.fake(
@@ -1086,6 +1090,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
     def test_uptime_lost_during_the_wait_ends_it_rather_than_switching_to_the_wall_clock(self):
         self.quiet()
+        self.sequence("health", [NO_RELEASE])
         self.sequence("built", ["FAIL"])
         self.fake("sleep", f'echo "sleep $1" >> "{self.calls}"\nrm -f "{self.clock}"\nexit 0\n')
 
@@ -1319,6 +1324,7 @@ class DeployWhenIdleTest(unittest.TestCase):
 
         self.assertEqual(11, done.returncode, done.stdout + done.stderr)
         self.assertIn("nothing was remembered earlier, so if 0.1.1130 is not healthy there is no way back", done.stdout)
+        self.assertEqual(3, calls.count("curl health"), "a deploy by hand asks three times, then goes on")
         self.assertIn("there is nothing to go back to", done.stdout)
         self.assertEqual([], self.went_back(calls))
         self.assertEqual(["0.1.1130", "1"], self.bad_line())
@@ -1334,6 +1340,36 @@ class DeployWhenIdleTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertFalse(self.pending.exists())
         self.assertFalse(self.bad.exists(), "it was only slow, so it is not bad after all")
+
+    def test_a_live_server_whose_health_fails_once_is_still_remembered(self):
+        self.quiet()
+        self.sequence("health", [health("0.1.1076"), "FAIL", health("0.1.1076")])
+        self.sequence("built", ["FAIL"])
+
+        done, calls = self.update(TOTUM_ONLY_IF_PI_OLDER="1")
+
+        self.assertEqual(18, done.returncode, done.stdout + done.stderr)
+        self.assertIn("(try 1 of 3: curl: (7) Failed to connect)", done.stdout)
+        self.assertEqual(1, calls.count("sleep 5"))
+        self.assertEqual("0.1.1130 0.1.1076\n", self.note.read_text())
+
+    def test_on_the_timers_route_a_live_server_whose_release_stays_unread_is_never_replaced(self):
+        for later, reads in (("FAIL", 4), ("STATUS 500\nbroken", 4), (NO_RELEASE, 2)):
+            for down in ("0", "1"):
+                with self.subTest(later=later, down=down):
+                    self.setUp()
+                    self.quiet()
+                    self.sequence("health", [health("0.1.1076"), later])
+                    self.previous.write_text("# 0.1.1070 sha256:older\nolder compose\n")
+
+                    done, calls = self.update(TOTUM_ONLY_IF_PI_OLDER="1", TOTUM_SERVER_DOWN=down)
+
+                    self.assertEqual(20, done.returncode, done.stdout + done.stderr)
+                    self.assertIn("/targets answers, but http://127.0.0.1:8772/health gave no release", done.stdout)
+                    self.assertIn("Nothing was built or replaced, totum-fetch still runs what it ran", done.stdout)
+                    self.assertEqual(reads, calls.count("curl health"))
+                    self.assertFalse(self.deployed(calls))
+                    self.assertFalse(self.pending.exists())
 
     def test_what_is_running_that_cannot_be_remembered_is_never_replaced(self):
         def folder(record):

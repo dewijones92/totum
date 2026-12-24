@@ -128,7 +128,7 @@ image with that file, without a build or the network, and waits for its `/health
 |---|---|---|
 | 18 | It went back and the old release answers; or Latest is skipped because it was not healthy here | One more try after 6 hours, then only a newer Latest. The unit stays failed until one is deployed |
 | 19 | It went back and that failed too: the server is down | Every run tries again, and a newer Latest can replace it |
-| 20 | What is running could not be remembered (a full disk, docker not answering) | Nothing was replaced. Every run tries again |
+| 20 | What is running could not be remembered (a full disk, docker not answering, or `/health` silent three times while `/targets` answers) | Nothing was replaced. Every run tries again. By hand, a silent `/health` alone does not stop it: it says that there is no fresh way back and goes on |
 | 11 | Not healthy, and nothing to go back to, or something is playing through it | Every run looks again |
 
 The phone's home banner says it too. The records are in the clone's `.git`: `totum-update-pending` (a release put in and not
