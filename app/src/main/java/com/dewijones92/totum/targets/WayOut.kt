@@ -21,7 +21,9 @@ internal data class WayOutFacts(
 )
 
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
-    if (problem !is PlaybackProblem.CannotDecode || item == null) return null
+    val decode = problem as? PlaybackProblem.CannotDecode
+    val silent = problem is PlaybackProblem.NoDecoderForSound && problem.instead == null
+    if (item == null || decode == null && !silent) return null
     val reach = facts.reach
     val atHome = facts.heldAtHome || item.item.keptOnTheHomeServer
     if (atHome) {
@@ -29,8 +31,8 @@ internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayO
         val pick = ready.firstOrNull { it.power != TargetPower.ASLEEP } ?: ready.firstOrNull()
         if (pick != null) return WayOut.PlayOn(pick)
     }
-    val tooBig = problem.height?.let { height -> reach != null && height > reach } == true
-    if (problem.track == TrackKind.VIDEO && facts.downloaded && tooBig) {
+    val tooBig = decode?.height?.let { height -> reach != null && height > reach } == true
+    if (decode?.track == TrackKind.VIDEO && facts.downloaded && tooBig) {
         return WayOut.FetchCopy(checkNotNull(reach))
     }
     return null
