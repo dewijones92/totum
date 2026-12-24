@@ -1716,3 +1716,86 @@ classes.
 | A test that starts queue work waits in `@After` for that work's own end line, and the app now says when a share's work ends: `shared link done -> <url>: handed to the queue, played=<b> after <N>ms` (`MainActivity.playShared`). The rule's queue put-back puts the queue back again whenever it changes while it waits for the save, up to its 10 s deadline, logging `dewidebug the queue changed again after put-back #N`, and its failure now says how many put-backs it made, what the queue holds and whether the saved queue matches | instrumented `ReplayedShareIsIgnoredTest` (3); `LeavesTheAppAsItFound` (`support/FoundAppState.putTheQueueBack`) | `aNewShareIntoTheOpenActivityIsPlayed` passed and then failed the rule in 3 of 14 PR runs: "queue: the queue of 0 item(s) was not put back and saved" (`FoundAppState.kt:55`). The class comment said its links had no video id and never reached the queue; `noVideo0001` is 11 id characters, so `sharedWatchUrl` and `placeholderFor` accept it and each share launches `describe` (a resolve) then `playNow` on the app scope (`MainActivity.kt` `handleShareIntent`). The test ended the moment it saw the synchronous `shared link ->` lines, so the two `playNow`s (an insert, then `play-at`'s cursor move, then a play of a video that does not exist) landed whenever the resolves finished. One landing after the rule's single `reorder` left the queue changed for the rest of the 10 s wait. One still resolving when the rule first looked was not caught at all: the queue looked as found, the rule returned, and the share landed afterwards on the device. The saved half was not the cause: `RoomQueueStore.save` is not debounced, and `PlaybackQueue` sends every state to it through a conflated channel read by one consumer, so the last save is the last state |
 | The share test no longer waits on a live resolve: each share's work is launched through `SharesInFlight` (`SharedLink.kt`), and `@After` gives the shares 10 s, then cancels what is left with its reason and joins it for up to 60 s, so every one says its done line (a cancelled one says `cancelled (<why>), <how far it got>`) and nothing can reach the queue after the test. A share inside a call that cannot be interrupted (a yt-dlp extraction in Python) can outlast the join; `cancelAndJoinAll` then logs how many are still running and the test fails saying so, rather than hanging | JVM `SharesInFlightTest` (3: the reason reaches the share and the join waits for a slow `finally`, each seen red against a tracker that dropped it; an uninterruptible share is left running once the bound passes; a finished share is not counted); instrumented `ReplayedShareIsIgnoredTest` (3) | Main run [50165947156](https://github.com/dewijones92/totum/actions/runs/50165947156) (17 Dec, after #64): `aShareIsPlayedOnceThoughTheActivityIsRebuilt` failed the 150 s wait above: "0 of 1 played share(s) said 'shared link done ->'". Its queue work had been placed and `play-at` moved the cursor, but `playNow` was still in `play`, resolving `noVideo0001` live from CI; YouTube's refusals put the one gate into back-off ([ADR 51](../adr/0051-a-polite-youtube-client.md), minutes), so no fixed wait bounds it. The next test took 60 s. In the green runs the class takes 3 to 8 s a test |
 | `DiagnosticsStore.write` writes `<name>.partial` and renames it into place, so `pending()` never lists a report before it is whole (see [crash-reporting](../features/crash-reporting.md)); the tests are unchanged | JVM `DiagnosticsStoreWriteTest` (3); instrumented `QuickReportOverlayTest` (both send tests), `DiagnosticsNoteBoxTest`, `DiagnosticsContentTest`, which all read a report the moment it is listed | `holdingTheCornerTakesAScreenshotAndTheNoteSendsWithIt` failed once with `JSONException: End of input at character 0` at `QuickReportOverlayTest.kt:98`: `File.writeText` creates the file and then writes it, and the test's wait for a new pending file was answered in between. `DiagnosticsUploader` reads the same list, so a drain could post a fragment, which the sink stores as it came and the phone then deletes |
+
+## Why the process ended, and the channel check across restarts (22 Dec 2026, ADRs 252 and 253)
+
+JVM only; no test here runs on a phone or the emulator. The channel-check tests use Dewi's scale (1,638 channels, slices of
+400). Red means run against the code before the fix, with only the new constructor parameters stubbed so the test compiled.
+
+| What | Test | Red against the old code |
+|---|---|---|
+| A restart does not retry channels that failed within the 30-minute retry window (failures kept in a `ChannelCheckMemory`) | `:core:data` `ChannelCheckSurvivesRestartsTest` | "a channel that failed two minutes ago, before the restart, is not asked again" |
+| A run of 5xx answers stops the run early: ten in a row since the last success, the rest not asked | same | "asked 400 of 400 while every answer was a 503" |
+| After a wall, the next unforced run and a restarted process ask nothing for 30 minutes, then ask again | same | `expected:<[]> but was:<[UC0000, UC0001, …]>` |
+| A forced run still asks after a wall, and still stops at the next one | same | failed (bare `AssertionError`) |
+| A success breaks the run of server errors (four 503s then a success, repeated, asks all 400) | same | passes on the old code: a guard that the stop is not over-eager |
+| Progress done before an interruption is kept: rows saved every 5 s, failures remembered | same | "only 0 of the 38 checked channels were saved before the process died" |
+| A long run logs a counted progress line every 30 s, with memory | same | "0 progress lines" |
+| The failures file round-trips and skips a garbage or missing line, counting the skipped lines in one warning | `:core:data` `FileChannelCheckMemoryTest` (3) | new code; the counted warning seen red (no warning) after CodeRabbit's review |
+| A held run is said in words by the freshen | `:app` `FreshenChannelsTest` (1 new) | new case |
+| Android's exit records: the first read handles every record in one report, later reads only newer ones, the unexpected set, "other" and low memory reported only while perceptible or more important (each side tested), a reported Java crash not reported twice, force stop and update logged only, lines in words with no enum names, traces for the newest three, a failed write keeps the marker, the state block's per-item detail, not reading says why, first use | `:core:data` `ProcessExitsTest` (16 of 21) | new code; the low-memory rule is a policy change, not run red |
+| The reported-crashes file keeps the newest, skips a garbage line, matches by pid when the death comes at most 10 minutes after the note | `:core:data` `ProcessExitsTest` (1) | new code |
+
+Until 22 Dec this table said "swipe-away … logged only" was tested; only force stop (reason 10) was. A swipe away from Recents is
+the same reason 10 (sub-reason `SUBREASON_REMOVE_TASK`, read in the API 37 source of `ApplicationExitInfo`), and now has its own
+test below.
+
+**After the Opus review of the branch (22 Dec 2026).** Red here means against the branch's first version, with only the new
+parameters stubbed (`io`, `held` as an always-null flow, `reportedCrashes`):
+
+| What | Test | Red against the first version |
+|---|---|---|
+| The failure memory and the memory line never run on the caller's (main) thread | `ChannelCheckSurvivesRestartsTest` | "file and memory work ran on the caller's (main) thread: [fake-main @coroutine#1]" (the first version of this test compared the whole thread name, which coroutine debug mode suffixes, and passed on the old code: fixed before it counted) |
+| 12 always-503 channels among 1,000 cannot starve the healthy ones: runs at 0, +31, +62, +93 min with `atMost = 400` reach all 988 | same | "healthy channels checked by the fourth run (of 988) expected:<988> but was:<0>" |
+| A failure or wall stamped in the future counts as expired | same | "held by a wall stamped two hours from now: HeldAfterServerErrors(…08:08:41Z…)" |
+| A held check tells the page why and when it lifts; a later run clears it | same | "the run that met the wall expected:<HeldAfterServerErrors(…)> but was:<null>" |
+| An end stamped earlier than one handled (a clock jump) is handled once | `ProcessExitsTest` | "the earlier-stamped end is new expected:<[402]> but was:<[]>" |
+| A Java crash our handler wrote no report for is reported | same | "Java crashes with no report from our handler … expected:<[501, 77]> but was:<[]>" |
+| A freezer end is reported only while noticeable | same | "a frozen cached process tidied away expected:<LOG_ONLY> but was:<REPORT>" |
+| A swipe away from Recents is logged only, and the reason's words say so | same | the words lacked "swiped it away from Recents" (the handling already passed) |
+| Nothing from a tombstone's memory leaves the phone (`X-Totum-Token: abcdef123456` in a memory dump) | `ExitTracesTest` | "the token from the memory dump is in the report: a binary trace of 274 bytes … X-Totum-Token: abcdef123456" |
+| A text trace goes through the report redactor | same | "the token in the ANR text is in the report: …X-Totum-Token: abcdef123456…" |
+
+`ExitTracesTest` also keeps: an ANR's text, a cut said (its input changed from 50 `x`s, which the redactor now takes for a
+token, to spaced text), the read limit said, no trace said.
+
+**After the second Opus review (22 Dec 2026).** Red here means against the branch after the first review's fixes, with only
+`showHeld` stubbed as the plain `held` flow:
+
+| What | Test | Red against that version |
+|---|---|---|
+| A channel that failed once (40 min ago) and is the stalest of 1,638 checked 7 h ago is in the next 400 slice | `ChannelCheckSurvivesRestartsTest` | "the stalest channel, which failed once 40 minutes ago, was not asked" (remembered failures were sorted after every other due channel) |
+| A pull to refresh that gets answers ends the wall, so the next unforced check is not held | same | "held again after a pull that got answers: HeldAfterServerErrors(since=…06:08:41Z, until=…06:38:41Z)" |
+| The paused line goes away by itself once the hold lifts (`showHeld`, virtual time) | same | "still shown after it lifted at 2026-12-22T06:38:41Z" |
+| A crash note covers a death up to 10 minutes after it, never one before it, and only for its pid | `ProcessExitsTest` | "five minutes later" (the old match was 60 s either side) |
+| The `[exits]` line runs Android's description through the redactor | same | "the token is in the [exits] line: …" (a bearer token in the description; the first red run used an `X-Totum-Token` input, and the bearer input was then seen red on its own against the unredacted line) |
+| A native crash's trace is never read, even when it looks like text | same | "only the ANR's trace is read expected:<[802]> but was:<[802, 801]>" |
+
+The 12-in-1,000 liveness test above still passes once the sort is dropped. `FileReportedCrashes.note` and `all` are now
+`@Synchronized`; two threads crashing at once is not tested.
+
+**After CodeRabbit's review of PR #85 (22 Dec 2026).** Red here means against the branch at `7e138ce79`; the exit report's
+write was first added with the old behaviour (write, then prune) to see its tests fail:
+
+| What | Test | Red against that version |
+|---|---|---|
+| A pull that got answers ends the pause after a restart even when its note of that was never saved (the newest `checkedAt` after the wall voids it) | `ChannelCheckSurvivesRestartsTest` | "held after a restart although a pull a minute after the wall got answers: HeldAfterServerErrors(since=…06:08:41Z, …)" |
+| A forced pull that gets no answer during a pause puts the paused line back | same | "the pause still stands, so the page must still say so expected:<HeldAfterServerErrors(…)> but was:<null>" |
+| A failure more than 7 days old is forgotten in a long-lived process, so the channel's server errors count again | same | "asked before the wall, the eight-day-old failures counting expected:<10> but was:<20>" |
+| While one save is slow, no more requests than the concurrency (6) are out, so a wall still stops near ten | same (real threads, `runBlocking`) | "400 asked while one save was slow" |
+| Unreadable lines of the failures file are counted in one warning | `FileChannelCheckMemoryTest` | "[]" (no warning) |
+| The exit report's own state block carries this read and `exits.recent` | `ProcessExitsTest` | "not read yet in this process" |
+| A report that was not written counts nothing as reported, in the state block and the first use | same | "expected:<[]> but was:<[ProcessExit(… pid=104), …]>" |
+| An exit report is not written when 50 reports are waiting, or when it would take them past 40 MB, and says why; with room it is written and nothing is dropped | `:app` `DiagnosticsStoreWriteTest` (3) | "expected null, but was:<…/1765900000000-report.json>" (both caps) |
+
+**After the Opus review of PR #85 (24 Dec 2026).** Red here means against the branch at `4aa1b90e4`:
+
+| What | Test | Red against that version |
+|---|---|---|
+| Channels that only failed for want of a network still count towards a wall: offline, then 31 minutes later every feed answers 503 | `ChannelCheckSurvivesRestartsTest` | "asked 400 of 400 through a wall after an offline check" |
+
+The eight-day test's old failures are now server errors, because only those exempt a channel.
+
+Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
+note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
+looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.

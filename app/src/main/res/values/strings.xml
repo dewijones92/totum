@@ -68,6 +68,7 @@
     <string name="all_subscriptions_empty_supporting">➕ Follow a podcast, or sign in to YouTube, and every channel and show you follow appears here, newest upload first.</string>
     <string name="all_subscriptions_no_recent">📭 No uploads found</string>
     <string name="all_subscriptions_checking">⏳ Checking channels for their latest upload… %1$d of %2$d</string>
+    <string name="all_subscriptions_held">⚠️ Channel check paused: YouTube\'s channel feeds kept answering with server errors at %1$s, so channels are checked again after %2$s. Pull to refresh to try now.</string>
     <string name="history_empty">📭 Nothing played yet.</string>
     <string name="history_clear">🧹 Clear all</string>
     <string name="queue_title">Queue</string>

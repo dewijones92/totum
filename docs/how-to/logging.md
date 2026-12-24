@@ -57,7 +57,8 @@ The rule itself is in `CLAUDE.md` ("Log every decision a user would notice"), wh
     in words. It records nothing under instrumentation or on an emulator and the report says why; the proved set is kept in
     `files/first-uses.tsv`, so it means "first use on this install".
 - **A line that repeats a fact is logged when the fact changes** (11 Dec 2026, [ADR 238](../adr/0238-the-kept-log-ring-gives-each-tag-a-share-repeats-are-logged-on-change-and-background-work-has-its-own-tokens.md)).
-  The kept ring holds 1,000 lines of 25 tags for 12 hours, and in the field one repeating line (the player's "up next: N of M
+  The kept ring holds 1,000 lines of 27 tags (`Breadcrumbs.KEPT_TAGS`, counted 22 Dec 2026 when `exits` joined; 25 when
+  this was written) for 12 hours, and in the field one repeating line (the player's "up next: N of M
   will be skipped", cast discovery's merges, a platform fact logged every 100 parses) was 13-52% of it, so the "12-hour" ring
   spanned 44 minutes to 9 hours. Where the same decision is judged again and again, say it with
   `LogOnChange(tag).log(key, line)` (`:lib:common`; it logs only when `line` differs from the last one said under that `key`,

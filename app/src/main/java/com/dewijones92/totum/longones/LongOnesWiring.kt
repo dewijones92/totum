@@ -84,8 +84,13 @@ internal suspend fun freshenChannels(
     val summary = withTimeoutOrNull(FRESHEN_BUDGET_MS) { refresh(ids, CHANNELS_PER_RUN) }
     val after = staleCount(ids)
     val agesAfter = checkAges(ids)
-    val outcome = summary?.let { "finished: $it" }
-        ?: "stopped at the ${FRESHEN_BUDGET_MS / MS_PER_MINUTE}-minute budget; the rest are checked next run"
+    val outcome = when (summary) {
+        null -> "stopped at the ${FRESHEN_BUDGET_MS / MS_PER_MINUTE}-minute budget; the rest are checked next run"
+        is ChannelCheckSummary.HeldAfterServerErrors ->
+            "not run: the channel feeds answered a wall of server errors at ${summary.since}, " +
+                "so nothing is asked before ${summary.until}"
+        else -> "finished: $summary"
+    }
     val cycle = (ids.size + CHANNELS_PER_RUN - 1) / CHANNELS_PER_RUN
     val position = ((ids.size - before) / CHANNELS_PER_RUN + 1).coerceAtMost(cycle)
     Diag.log(
