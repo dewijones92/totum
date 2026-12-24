@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.Vitals
 import com.dewijones92.totum.data.content.ContentRefresher
 import com.dewijones92.totum.data.content.SourceUpdate
+import com.dewijones92.totum.operations.OperationEnd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -74,4 +75,11 @@ internal class NewContentCheck(
         Diag.log("content", "notified about $items new item(s) from ${batch.newContent.size} source(s)")
         return Outcome.Notified(items, batch.newContent.size, batch.failedSources)
     }
+}
+
+internal fun NewContentCheck.Outcome.end(said: String): OperationEnd = when (this) {
+    is NewContentCheck.Outcome.NothingNew ->
+        if (failedSources == 0) OperationEnd.Nothing else OperationEnd.NothingBecause(said)
+    is NewContentCheck.Outcome.Notified -> OperationEnd.Done(items, partial = failedSources > 0)
+    is NewContentCheck.Outcome.Undelivered, is NewContentCheck.Outcome.Failed -> OperationEnd.Failed(said)
 }

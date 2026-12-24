@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.settings
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +26,10 @@ import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.live.LiveNoticeLabels
 import com.dewijones92.totum.notifications.NewContentCheck
 import com.dewijones92.totum.notifications.NewContentNotifier
-import com.dewijones92.totum.operations.showing
+import com.dewijones92.totum.notifications.end
+import com.dewijones92.totum.operations.OperationKind
+import com.dewijones92.totum.operations.tracking
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 internal const val CHECK_CONTENT_KEY = "check-content"
@@ -42,7 +47,11 @@ internal const val CHECK_CONTENT_KEY = "check-content"
  * never granted, which is a thing the user can simply fix once told.
  */
 @Composable
-internal fun CheckForContentRow(container: AppContainer) {
+internal fun CheckForContentRow(
+    container: AppContainer,
+    tell: Context.(String) -> Unit = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+) {
+    val page = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext
     val label = stringResource(R.string.settings_check_content)
     val operations by container.operations.running.collectAsStateWithLifecycle()
@@ -66,7 +75,14 @@ internal fun CheckForContentRow(container: AppContainer) {
                             ).notify(it)
                         },
                     )
-                    result = context.describe(container.operations.showing(CHECK_CONTENT_KEY, label) { check.run() })
+                    var said = ""
+                    container.operations.tracking(CHECK_CONTENT_KEY, OperationKind.TASK, label) {
+                        val outcome = check.run()
+                        said = context.describe(outcome)
+                        outcome.end(said)
+                    }
+                    result = said
+                    if (!page.isActive) context.tell(said)
                 }
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),

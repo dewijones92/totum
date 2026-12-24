@@ -43,4 +43,5 @@ content says "⚠️ 1 source could not be checked, so there may be more". It us
 **Check now goes on when Settings is left (2026-12-24).** The check belonged to the page, so leaving it stopped the check
 and counted a failure. It now belongs to the app, shows in the progress strip with Cancel, and cannot be started twice.
 A stopped check (`NewContentCheck`) is no longer counted in `content.checkFailures` and marks nothing seen. The morning
-job's Run now button also carries on. Tests: `NewContentCheckTest` (1 new), `SettingsWorkOutlivesThePageTest`.
+job's Run now button also carries on. A check that ends after the page is left says its result in a toast, and one that failed or
+could not notify is recorded as failed, no longer as done. Tests: `NewContentCheckTest` (2 new), `SettingsWorkOutlivesThePageTest`.
