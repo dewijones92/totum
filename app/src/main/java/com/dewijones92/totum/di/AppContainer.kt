@@ -331,6 +331,7 @@ import com.dewijones92.totum.playback.Chosen
 import com.dewijones92.totum.playback.ExploreMode
 import com.dewijones92.totum.playback.MeteredAudioSwitch
 import com.dewijones92.totum.playback.NextUpPrefetcher
+import com.dewijones92.totum.playback.PhoneFolders
 import com.dewijones92.totum.playback.PlayRoutes
 import com.dewijones92.totum.playback.PlaybackController
 import com.dewijones92.totum.playback.PlaybackProgressStore
@@ -1375,7 +1376,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override fun freeDownloadSpaceBytes(): Long? =
         runCatching { StatFs(downloadDir.path).availableBytes }.getOrNull()
 
-    private val downloadDir = File(context.filesDir, "downloads")
+    private val downloadDir = PhoneFolders.downloads(context)
 
     override val driveBackup: DriveBackup by lazy { driveBackupFor(context, backupService) }
 

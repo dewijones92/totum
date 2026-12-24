@@ -1,5 +1,7 @@
 package com.dewijones92.totum.playback.cast
 
+import com.dewijones92.totum.domain.AUDIO_EXTENSIONS
+import com.dewijones92.totum.domain.VIDEO_EXTENSIONS
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +32,7 @@ class SharedMediaTest {
         port = port,
         later = { delay, run -> ticks += delay to run },
         now = clock::get,
+        sharesFrom = listOf(dir),
     )
 
     @After
@@ -83,11 +86,19 @@ class SharedMediaTest {
     }
 
     @Test
-    fun `a file with no known type is still served so the Pi can read its bytes`() {
-        val got = fetch(server.shareMedia(media("recording"))!!)
+    fun `only a file of a known media type is shared`() {
+        assertNull(server.shareMedia(media("recording")))
+        assertNull(server.shareMedia(media("notes.txt")))
+        assertNull(server.shareMedia(media("index.json")))
+    }
 
-        assertEquals(200, got.status)
-        assertEquals("application/octet-stream", got.type)
+    @Test
+    fun `every kind of file the app calls sound or video has a type to be shared as`() {
+        (VIDEO_EXTENSIONS + AUDIO_EXTENSIONS).forEach { extension ->
+            assertNotNull(extension, SharedFiles.typeOf(File("item.$extension"), Sharing.MEDIA))
+        }
+        assertEquals("video/mp2t", fetch(server.shareMedia(media("recording.ts"))!!).type)
+        assertEquals("audio/mp4", fetch(server.shareMedia(media("book.m4b"))!!).type)
     }
 
     @Test

@@ -28,6 +28,7 @@ class SharedPortTest {
         tvs = FakeCastTv(),
         tools = null,
         port = taken.localPort,
+        sharesFrom = listOf(dir),
     )
 
     @After
