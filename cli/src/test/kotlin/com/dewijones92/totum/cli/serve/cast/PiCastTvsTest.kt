@@ -37,6 +37,24 @@ class PiCastTvsTest {
     }
 
     @Test
+    fun `a video in a container Totum cannot send is a notice in the phone strip's words, naming the container`() {
+        tvs.expect("LG TV|a", lg)
+
+        tvs.videos(
+            mapOf("LG TV|a" to "in the MPEG-TS container, which Totum can't send"),
+            emptyMap(),
+            emptyMap(),
+            emptyMap(),
+        )
+
+        assertEquals(
+            "📺 LG TV can't show this video (in the MPEG-TS container, which Totum can't send), " +
+                "so it plays the sound only",
+            lg.notice,
+        )
+    }
+
+    @Test
     fun `a picture that is sent clears the notice a refusal left`() {
         tvs.expect("LG TV|a", lg)
         tvs.videos(mapOf("LG TV|a" to "4K AV1"), emptyMap(), emptyMap(), emptyMap())

@@ -1803,19 +1803,6 @@ Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
 looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.
 
-## Playlists made from picked songs, and downloaded whole (24 Dec 2026)
-
-Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md). Not run by the builder (no Gradle, no emulator): CI runs them.
-
-| What | Kind | Test |
-|---|---|---|
-| Missing only, phone files as present, items that cannot be fetched, repeats across playlists counted once | JVM unit | `:core:domain` `OfflineCountTest` |
-| A list read to its last page, a failing page, a repeating page, going on from pages already read | JVM unit | `:lib:common` `PageWalkTest` |
-| One question for a batch: songs and remembered choices by one hold, a mix by the episode sheet; nothing missing says why; a list cut short says so; a second tap ignored | JVM unit | `:app` `CollectionDownloadsTest`, `DownloadAllLabelTest` |
-| An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
-| What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
-| Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
-
 ## Pictures saved with downloads (24 Dec 2026)
 
 Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-drawn-when-the-network-cannot-give-it.md). Not run by the builder (no Gradle, no emulator here): CI runs them.
@@ -1833,3 +1820,32 @@ Written with [ADR 265](../adr/0265-a-downloads-picture-is-saved-with-it-and-draw
 | The media notification's loader uses the saved file | instrumented | `:core:playback` `TheNotificationUsesTheSavedPictureTest` |
 
 Not covered: the lock screen itself, and `SavedPicturesWorker` (it needs WorkManager).
+
+## Playlists made from picked songs, and downloaded whole (24 Dec 2026)
+
+Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md). Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| Missing only, phone files as present, items that cannot be fetched, repeats across playlists counted once | JVM unit | `:core:domain` `OfflineCountTest` |
+| A list read to its last page, a failing page, a repeating page, going on from pages already read | JVM unit | `:lib:common` `PageWalkTest` |
+| One question for a batch: songs and remembered choices by one hold, a mix by the episode sheet; nothing missing says why; a list cut short says so; a second tap ignored | JVM unit | `:app` `CollectionDownloadsTest`, `DownloadAllLabelTest` |
+| An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
+| What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
+| Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+
+## Three format gaps (24 Dec 2026)
+
+Written with ADR 258 and ADR 139's amendment. The clips are synthetic, made by `tools/formats/make-test-clips.sh`:
+
+| What | Test |
+|---|---|
+| A transport stream's frames that began before their format arrive whole, in order, with none lost or repeated: partly passed through, wholly passed through, a stream that ends early, and after a seek | `:core:playback` `FrameRateStampingTrackTest` (4 new) |
+| A real `.ts` plays its picture and sound to the end | `ATransportStreamPlaysTest` (instrumented) |
+| What happened to a file's sound: silent, another track plays, or nothing to say; told once per item, never while casting | `SoundDecoderWatchTest` |
+| The same on a real player: an MKV with WMA sound, and one with WMA then AAC | `ASoundWithNoDecoderIsToldTest` (instrumented) |
+| The words, no Listen offered, the way out only when silent, the strip | `:app` `AnUnplayableVideoSaysWhyWordsTest` and `NoSoundStripTest` (instrumented), `AnUnplayableVideoSaysWhyTest`, `WayOutTest` |
+| A video in TS, M2TS, FLV, MPEG-PS, WMV or AVI is refused by its container's name; audio-only TS, WMA and MP3 refuse nothing | `:core:cast` `CastStreamServerVideoTest` (2 new) |
+| The Pi's notice says it in the phone strip's words | `:cli` `PiCastTvsTest` |
+
+Not covered: a real broadcast recording, a real TV's strip, and a phone whose own decoder list differs from the emulator's.
