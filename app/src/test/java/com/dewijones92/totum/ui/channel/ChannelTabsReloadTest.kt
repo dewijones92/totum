@@ -140,7 +140,7 @@ class ChannelTabsReloadTest {
                 return script.resolve()
             }
         },
-        accountProgress = {},
+        accountProgress = { null },
     )
 
     private var clockMs = 0L

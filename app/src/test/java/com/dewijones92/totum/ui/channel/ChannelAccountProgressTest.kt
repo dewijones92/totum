@@ -1,6 +1,9 @@
 package com.dewijones92.totum.ui.channel
 
 import com.dewijones92.totum.common.HttpUrl
+import com.dewijones92.totum.common.Page
+import com.dewijones92.totum.common.PageToken
+import com.dewijones92.totum.common.isYouTubeChannelId
 import com.dewijones92.totum.data.channel.fake.FakeChannelRepository
 import com.dewijones92.totum.data.download.fake.FakeDownloadManager
 import com.dewijones92.totum.data.group.FakeSourceGroupStore
@@ -19,11 +22,15 @@ import com.dewijones92.totum.innertube.auth.YouTubeAccount
 import com.dewijones92.totum.innertube.auth.fake.FakeYouTubeAuth
 import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
 import com.dewijones92.totum.innertube.channel.fake.FakeYouTubeChannel
+import com.dewijones92.totum.innertube.feeds.FeedResult
+import com.dewijones92.totum.innertube.feeds.FeedVideo
+import com.dewijones92.totum.innertube.feeds.fake.FakeYouTubeFeeds
 import com.dewijones92.totum.innertube.history.fake.FakeYouTubeWatchHistory
 import com.dewijones92.totum.innertube.subscriptions.fake.FakeYouTubeSubscriptions
 import com.dewijones92.totum.playback.fake.FakePlaybackController
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.video.AccountSubscriptions
+import com.dewijones92.totum.video.ChannelAccountProgress
 import com.dewijones92.totum.video.VideoPlaybackLauncher
 import com.dewijones92.totum.video.VideoResolver
 import com.dewijones92.totum.ytdlp.fake.FakeYtDlpEngine
@@ -37,6 +44,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -62,13 +70,26 @@ class ChannelAccountProgressTest {
         HttpUrl.of("https://www.youtube.com/@handle"),
     )
 
+    private fun video(id: String) = FeedVideo(
+        videoId = id,
+        title = "video $id",
+        author = "A channel",
+        durationSeconds = 60,
+        thumbnailUrl = null,
+        watchUrl = HttpUrl.of("https://www.youtube.com/watch?v=$id"),
+    )
+
     private var clockMs = 0L
     private val asked = mutableListOf<String>()
 
     private fun viewModel(
         scope: CoroutineScope,
         source: MediaSource.VideoChannel,
-        progress: suspend (MediaSource.VideoChannel) -> Unit = { asked += it.title },
+        innerTube: FakeYouTubeChannel = FakeYouTubeChannel(),
+        progress: suspend (ChannelAccountProgress.Ask) -> PageToken? = {
+            asked += it.channel.title
+            null
+        },
     ): ChannelViewModel {
         val engine = FakeYtDlpEngine()
         val account = YouTubeAccount(
@@ -89,7 +110,7 @@ class ChannelAccountProgressTest {
         )
         return ChannelViewModel(
             source = source,
-            reader = ChannelViewModel.ChannelReader(FakeYouTubeChannel(), FakeChannelRepository(), progress),
+            reader = ChannelViewModel.ChannelReader(innerTube, FakeChannelRepository(), progress),
             queue = queue,
             accountSubscriptions = AccountSubscriptions(
                 FakeYouTubeSubscriptions(),
@@ -117,6 +138,72 @@ class ChannelAccountProgressTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("A handle"), asked)
+    }
+
+    @Test
+    fun `a channel reached by handle is asked about under its resolved id`() = runTest(dispatcher) {
+        val feeds = FakeYouTubeFeeds()
+        viewModel(backgroundScope, handleOnly, progress = ChannelAccountProgress(feeds)::readPage)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(feeds.channelsBrowsed.single().isYouTubeChannelId())
+    }
+
+    @Test
+    fun `the Shorts tab asks the account for the channel's Shorts when it is opened`() = runTest(dispatcher) {
+        val feeds = FakeYouTubeFeeds()
+        val model = viewModel(backgroundScope, channel, progress = ChannelAccountProgress(feeds)::readPage)
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList<String>(), feeds.channelShortsBrowsed)
+
+        model.selectTab(ChannelViewModel.Tab.SHORTS)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("UCaaaaaaaaaaaaaaaaaaaaaa"), feeds.channelShortsBrowsed)
+        assertEquals(1, feeds.channelsBrowsed.size)
+    }
+
+    @Test
+    fun `each later page asks the account for one more, and stops when the account has none`() = runTest(dispatcher) {
+        val asks = mutableListOf<String?>()
+        val answers = ArrayDeque(listOf(PageToken("second"), null))
+        val innerTube = FakeYouTubeChannel(
+            videos = listOf(video("a")),
+            videosNext = PageToken("p2"),
+            videoPages = mapOf(
+                "p2" to Page(listOf(video("b")), PageToken("p3")),
+                "p3" to Page(listOf(video("c")), null),
+            ),
+        )
+        val model = viewModel(backgroundScope, channel, innerTube) { ask ->
+            asks += ask.after?.value
+            answers.removeFirst()
+        }
+        backgroundScope.launch { model.uiState.collect {} }
+        testScheduler.advanceUntilIdle()
+
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+        model.loadMore()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(3, model.uiState.value.videos.items.size)
+        assertEquals(listOf(null, "second"), asks)
+    }
+
+    @Test
+    fun `a later account page that fails is asked for again on the next page`() = runTest(dispatcher) {
+        val feeds = FakeYouTubeFeeds()
+        val id = "UCaaaaaaaaaaaaaaaaaaaaaa"
+        feeds.channels[id] = FeedResult.Success(Page(emptyList(), PageToken("more")))
+        feeds.pages["more"] = FeedResult.Failure("offline")
+        val progress = ChannelAccountProgress(feeds)
+
+        assertEquals(PageToken("more"), progress.readPage(ChannelAccountProgress.Ask(channel)))
+        assertEquals(
+            PageToken("more"),
+            progress.readPage(ChannelAccountProgress.Ask(channel, after = PageToken("more"))),
+        )
     }
 
     @Test

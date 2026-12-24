@@ -99,8 +99,10 @@ The rows here showed no tick, bar or started dot for videos the account had watc
 channel's rows did inside a group (triage finding 95, [ADR 96](../adr/0096-a-group-asks-the-account-how-far-each-video-was-watched.md)).
 Loading the Videos tab, on opening and on every stale refresh, now also asks the account for that channel through
 `ChannelAccountProgress` (`video/`), the one read a group uses; the list is not held back and the rows pick the marks up
-live. Only the Videos tab's first TV page is asked; Shorts, later pages and a handle-only channel are listed in
-[consistency-leftovers](../todos/consistency-leftovers.md). Log: `[account-progress] "<channel>": account tiles=N progressKnown=M …`,
+live. Since 2026-12-24 the Shorts tab asks for the channel's Shorts as the account when it loads, each later page of Videos or
+Shorts asks the account for one more page while it has one, and a handle-only channel is asked once its id is resolved. The
+Live tab and the channel's search ask nothing of their own. Log: `[account-progress] "<channel>" uploads, first page: account
+tiles=N progressKnown=M more=… …`, `"<channel>" uploads: the account has no further page to ask`,
 and `[channel] "<channel>" account progress could not be read` when it fails. Test: `ChannelAccountProgressTest`.
 
 ## Playlists open from every channel (2026-09-06)

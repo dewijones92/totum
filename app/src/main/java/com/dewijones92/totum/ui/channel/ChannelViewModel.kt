@@ -78,7 +78,7 @@ class ChannelViewModel(
     class ChannelReader(
         val innerTube: YouTubeChannel,
         val fallback: ChannelRepository,
-        val accountProgress: suspend (MediaSource.VideoChannel) -> Unit,
+        val accountProgress: suspend (ChannelAccountProgress.Ask) -> PageToken?,
         val streamsListed: suspend (List<MediaItem>) -> Unit = {},
     )
 
@@ -151,6 +151,8 @@ class ChannelViewModel(
     private val knownId: String? get() = channelId ?: content.value.resolvedChannelId
 
     private var videosLoad: Job? = null
+
+    private val accountNext = mutableMapOf<ChannelAccountProgress.Part, PageToken>()
 
     val uiState: StateFlow<UiState> = combine(
         content,
@@ -342,7 +344,7 @@ class ChannelViewModel(
         val load = reload(videosTab, refreshing, if (knownId != null) "InnerTube" else "yt-dlp") {
             val id = knownId
             if (id != null) {
-                readAccountProgress()
+                readAccountProgress(ChannelAccountProgress.Part.UPLOADS)
                 uploads(id) ?: fallbackVideos()?.let { Page.last(it) }
             } else {
                 resolvedVideos()
@@ -356,7 +358,7 @@ class ChannelViewModel(
 
     private suspend fun resolvedVideos(): Page<MediaItem>? {
         val listed = fallbackVideos() ?: return null
-        readAccountProgress()
+        readAccountProgress(ChannelAccountProgress.Part.UPLOADS)
         return knownId?.let { uploads(it) }?.takeIf { it.items.isNotEmpty() } ?: Page.last(listed)
     }
 
@@ -369,10 +371,12 @@ class ChannelViewModel(
         }
     }
 
-    private fun readAccountProgress() {
+    private fun readAccountProgress(part: ChannelAccountProgress.Part, after: PageToken? = null) {
         viewModelScope.launch {
             try {
-                reader.accountProgress(source.atChannelId(content.value.resolvedChannelId))
+                val channel = source.atChannelId(content.value.resolvedChannelId)
+                val next = reader.accountProgress(ChannelAccountProgress.Ask(channel, part, after))
+                if (next == null) accountNext.remove(part) else accountNext[part] = next
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -383,6 +387,15 @@ class ChannelViewModel(
                 )
             }
         }
+    }
+
+    private fun readMoreAccountProgress(part: ChannelAccountProgress.Part) {
+        val after = accountNext.remove(part)
+        if (after == null) {
+            Diag.log("channel", "\"${source.title}\" ${part.name.lowercase()}: the account has no further page to ask")
+            return
+        }
+        readAccountProgress(part, after)
     }
 
     private fun <T> reload(lens: TabLens<T>, refreshing: Boolean, route: String, fetch: suspend () -> Page<T>?): Job? {
@@ -432,7 +445,10 @@ class ChannelViewModel(
 
     private fun loadShorts(refreshing: Boolean) {
         reload(shortsTab, refreshing, "InnerTube") {
-            idOrAsk("shorts")?.let { videoPage(reader.innerTube.shorts(it)) }
+            idOrAsk("shorts")?.let { id ->
+                readAccountProgress(ChannelAccountProgress.Part.SHORTS)
+                videoPage(reader.innerTube.shorts(id))
+            }
         }
     }
 
@@ -469,8 +485,14 @@ class ChannelViewModel(
     fun loadMore() {
         val id = knownId ?: return
         when (content.value.tab) {
-            Tab.VIDEOS -> pageMore(videosTab) { after -> videoPage(reader.innerTube.videos(id, after)) }
-            Tab.SHORTS -> pageMore(shortsTab) { after -> videoPage(reader.innerTube.shorts(id, after)) }
+            Tab.VIDEOS -> pageMore(videosTab) { after ->
+                readMoreAccountProgress(ChannelAccountProgress.Part.UPLOADS)
+                videoPage(reader.innerTube.videos(id, after))
+            }
+            Tab.SHORTS -> pageMore(shortsTab) { after ->
+                readMoreAccountProgress(ChannelAccountProgress.Part.SHORTS)
+                videoPage(reader.innerTube.shorts(id, after))
+            }
             Tab.LIVE -> pageMore(liveTab) { after ->
                 videoPage(reader.innerTube.streams(id, after))?.also { reader.streamsListed(it.items) }
             }
@@ -551,7 +573,7 @@ class ChannelViewModel(
                         reader = ChannelReader(
                             container.youTubeChannel,
                             container.channelRepository,
-                            ChannelAccountProgress(container.youTubeFeeds)::read,
+                            ChannelAccountProgress(container.youTubeFeeds)::readPage,
                             streamsListed = { items ->
                                 container.longOnes?.noteLiveStreams(items.map { it.id.value }, "Live tab")
                             },
