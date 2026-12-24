@@ -145,10 +145,9 @@ internal fun FullPlayerOverlay(
     onMore: (() -> Unit)?,
     toggles: PlaybackToggles,
     queue: QueueControls = QueueControls.None,
-    gestureLocked: Boolean = false,
-    onToggleGestureLock: () -> Unit = {},
+    lock: GestureLockControls? = null,
 ) {
-    var fullscreenMode by rememberFullscreenMode(state, gestureLocked)
+    var fullscreenMode by rememberFullscreenMode(state, gestureLocked = lock?.locked == true)
     val fullscreen = fullscreenMode != FullscreenMode.WINDOWED
     KeepScreenOnForVideo(
         playing = state.hasVideo && state.isPlaying,
@@ -184,8 +183,7 @@ internal fun FullPlayerOverlay(
                 onSeekTo = onSeekTo,
                 onSeekBackward = onSeekBackward,
                 onSeekForward = onSeekForward,
-                gestureLocked = gestureLocked,
-                onToggleGestureLock = onToggleGestureLock,
+                lock = lock,
             )
         } else {
             IdleBlackout(active = videoPlayer != null && state.isPlaying) {

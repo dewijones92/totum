@@ -2,8 +2,8 @@
 title: Padlock: a 3-second hold locks the whole screen until the top-left corner is held
 kind: feature
 area: player
-status: built 2026-12-23 (ADR 251; JVM tests and an instrumented stage test written; not run on a device)
-updated: 2026-12-23
+status: built 2026-12-23, button and tip 2026-12-24 (ADR 251; JVM and emulator tests; not tried on a real device)
+updated: 2026-12-24
 ---
 
 # 🔒 Padlock (gesture lock)
@@ -17,9 +17,13 @@ either shipped.)
 
 ## What a person sees
 
-- **Hold the fullscreen picture for 3 seconds** and the screen locks. A toast says so: "🔒 Screen locked:
-  taps and swipes do nothing — hold the top-left corner for 3 seconds to unlock". A shorter press, or one
-  that wanders, does nothing at all — there is no long-press toggle anymore.
+- **Tap the padlock button** in the fullscreen controls, beside the way out of fullscreen, and the screen
+  locks. The first unlocked fullscreen video on a device shows a one-off tip that points at it: "🔒 Tap the
+  padlock to lock the screen for a child".
+- **Or hold the fullscreen picture for 3 seconds.** A shorter press, or one that wanders, does nothing at
+  all — there is no long-press toggle anymore.
+- **The badge says how to unlock** for 5 seconds as the lock lands, and again whenever the locked screen is
+  touched: "🔒 Screen locked / To unlock, hold the top-left corner for 3 seconds".
 - **While it is on**, the screen takes no touches: taps summon no controls, the seek bar and the buttons
   cannot be reached, vertical drags change neither the brightness nor the volume, and back is ignored. The
   video plays on. A dark pill at the top centre of the picture reads "🔒 Screen locked" the whole time,
@@ -33,7 +37,7 @@ either shipped.)
   unlocked: taps and swipes work again". The corner is small and unmarked on purpose.
 - **It stays on** — across videos, out of and back into fullscreen, and across the app or the tablet
   restarting. There is no timeout and no auto-off. The corner hold is the only way off.
-- The windowed (small) player has no hold and no sheet: the lock is a fullscreen thing, and the flag is
+- The windowed (small) player has no button, no hold and no sheet: the lock is a fullscreen thing, and the flag is
   only ever read by the fullscreen stage, so it cannot trap anyone outside the player.
 
 ## Seams
@@ -42,8 +46,9 @@ either shipped.)
 change, no-op sets write nothing) over `GestureLockStore` — `SharedPrefsGestureLockStore` (own preferences
 file `totum_gesture_lock`) in the app, `InMemoryGestureLockStore` in tests and `FakeAppContainer`. The
 container exposes it as `AppContainer.gestureLock`, beside `kidLock`. `AppShell` collects the flow and
-passes `gestureLocked` / `onToggleGestureLock` down through `FullPlayerOverlay` (both overloads) to the
-fullscreen `VideoStageWithControls`. There, `Modifier.holdToLock` watches presses in the Initial pass
+passes one `GestureLockControls` down through `FullPlayerOverlay` (both overloads) to the fullscreen
+`VideoStageWithControls`; a player with no lock passes null and gets no button, hold or tip.
+`StageCornerButtons` draws the button. There, `Modifier.holdToLock` watches presses in the Initial pass
 without consuming them and fires after 3 s still-down and undrifted; locked, `GestureLockOverlay` — a sheet
 over the whole stage — consumes every touch, `GestureLockUnlockCorner` (72dp, top-left) is its one hole,
 the controls are hidden and their toggles go quiet, `BackHandler` ignores back, and
@@ -55,8 +60,9 @@ stays claimed while locked. `GestureLockBadge` is drawn while locked.
 
 `gesturelock` lines: `locked from <why>: the screen takes no touches until the top-left corner is held
 for 3 s`, `unlocked from <why>: the screen takes touches again`, `already locked|unlocked; asked again
-from <why>` for a set that changed nothing, and `back pressed while the screen is locked; ignored`. The
-toggle from the player passes the why "a 3-second hold on the fullscreen picture or its top-left corner".
+from <why>` for a set that changed nothing, `back pressed while the screen is locked; ignored`, and one
+line when the tip is shown. The why is the padlock button, the hold on the picture, or the hold on the
+top-left corner.
 
 ## Not done / needs a device
 
@@ -73,11 +79,12 @@ toggle from the player passes the why "a 3-second hold on the fullscreen picture
 `FullscreenModeTest` (4, JVM): turning opens and closes fullscreen; turning while locked does not close it, and
 unlocking in portrait does; fullscreen from the button stays; audio is not opened by turning.
 
-`GestureLockTest` (5, JVM): starts unlocked with an empty store; starts locked when the store says so (the
+`GestureLockTest` (6, JVM): the tip is given once, also after a restart; starts unlocked with an empty store; starts locked when the store says so (the
 restart case); a toggle writes through to the store at once, both ways; a fresh `GestureLock` over the
 same store sees what the last one left; setting the state it already has writes nothing.
 
-`GestureLockStageTest` (1, instrumented): on the real fullscreen stage, taps toggle the controls; a
+`GestureLockStageTest` (2, instrumented): the padlock button locks, the badge says how to unlock, goes short
+and says it again at a touch; and on the real fullscreen stage, taps toggle the controls; a
 3-second hold locks — the badge is up, a tap summons no controls, and swipes on either half change
 neither the music volume nor the window brightness — `TestShots.take("lock-badge")` is taken while
 locked, and a 3-second hold on the top-left corner unlocks, after which a tap brings the controls back.
