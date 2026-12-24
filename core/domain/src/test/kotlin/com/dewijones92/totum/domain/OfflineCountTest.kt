@@ -84,7 +84,8 @@ class OfflineCountTest {
     @Test
     fun `a programme that only plays elsewhere cannot be fetched, a song and an episode can`() {
         val watch = HttpUrl.of("https://www.youtube.com/watch?v=abcdefghijk")
-        val video = MediaItem(MediaItemId("v"), SourceId("s"), "v", publishedAt = null, duration = null, mediaUrl = watch)
+        val video =
+            MediaItem(MediaItemId("v"), SourceId("s"), "v", publishedAt = null, duration = null, mediaUrl = watch)
 
         assertTrue(PlayableItem(video, PlayHandle.Video(watch)).asMember.fetchable)
         assertTrue(PlayableItem(video, PlayHandle.Podcast()).asMember.fetchable)
