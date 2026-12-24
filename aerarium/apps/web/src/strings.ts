@@ -170,6 +170,7 @@ export const strings = {
     none: '📭 No regular payments found yet: they appear once a payee has been paid a few times on a regular rhythm.',
     lapsed: '💤 Stopped',
     next: (date: string) => `📅 Next about ${date}`,
+    late: (date: string) => `⏳ Expected ${date}, not seen yet`,
     last: (date: string) => `🕒 Last ${date}`,
     rise: (pct: number, from: string, to: string) => `⚠️ Up ${String(pct)}%: ${from} → ${to}`,
     fall: (pct: number, from: string, to: string) =>
