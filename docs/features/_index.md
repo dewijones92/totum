@@ -1,7 +1,7 @@
 ---
 title: Features
 kind: index
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Features
@@ -100,7 +100,7 @@ alone until they need more.
 | Import / export subscriptions (OPML / NewPipe / Takeout) | subscriptions | shipped | — |
 | 📤 Subscriptions as JSON: another app or an assistant asks (`totum://subscriptions` or the EXPORT_SUBSCRIPTIONS intent) and the list is built on-device and offered through the share sheet | subscriptions | built 2026-12-20; device checks owed | [subscriptions-export.md](subscriptions-export.md) |
 | Local cross-pillar playlists (mix podcasts + videos) | library | shipped | [../todos/local-cross-pillar-playlists.md](../todos/local-cross-pillar-playlists.md) |
-| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) | [local-playlists.md](local-playlists.md) |
+| 🎶 Playlists with phone files: Add files (picker, Open with, Share) and on a playlist page, plays as a group, 📤 Copy to the Pi; ⬇️ download a whole playlist or several, and an add says what it did | library | built 2026-12-12 (wave F pack F10; ADR 244; JVM tests only) and 2026-12-24 (ADR 257) | [local-playlists.md](local-playlists.md) |
 | Play history (recently played, both pillars) | library | shipped | [play-history.md](play-history.md) |
 | Source pages (channel page + podcast feed page, shared `SourceHeader`) | channel/podcasts | shipped | — |
 | Go to channel / podcast from any row (`SourceLocator`) | ui | shipped | [../todos/go-to-channel-action.md](../todos/go-to-channel-action.md) |

@@ -4,7 +4,7 @@ kind: todo
 area: library/pi
 priority: medium
 status: partly built 2026-12-12 (wave F pack F10, ADR 244: phone files in playlists, Add files, a playlist plays as a group, Copy to the Pi as a copy; JVM tests only). Still open: the Jellyfin library, a move, duplicates by content, the Pi playing a mixed playlist (see "Built" below)
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 ## Built 2026-12-12 ([ADR 244](../adr/0244-a-search-says-where-it-searches-from-a-picked-file-is-a-phone-file-and-a-phone-file-can-be-copied-to-the-pi.md), [local playlists](../features/local-playlists.md))
@@ -21,6 +21,7 @@ within the current queue ... maybe if I add audio files to Totum I have an optio
   without sending; the same bytes at two paths are two items (no content hash).
 - **Still open**: 1 and 8 and Dewi's Jellyfin decision (the copy lands in the Pi's downloads, not the Jellyfin music library, and no scan
   is asked for), 3 as a real move, 6 (a playlist holding a phone file still plays on the phone only; the phone row does not know the Pi has a copy), 7 (no tags or transcoding), 10 (the menu action is only on a row, not on a selection).
+- **Since 2026-12-24** ([ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md)): a playlist page downloads everything missing in one go and counts a phone file as on the phone.
 
 
 # 🎶 Playlists from phone files and Totum items, played as a group, with copy or move of phone audio to the Pi
