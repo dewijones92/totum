@@ -185,6 +185,7 @@ public data class TargetState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val revision: Long = 0,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val entriesUnchanged: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val skips: TargetSkips? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val lastStart: TargetStartTimes? = null,
 ) {
     val current: TargetEntry? get() = entries.getOrNull(at)
 }

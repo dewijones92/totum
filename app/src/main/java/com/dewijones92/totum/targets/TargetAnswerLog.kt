@@ -1,19 +1,30 @@
 package com.dewijones92.totum.targets
 
+import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.skipSegments
 import com.dewijones92.totum.data.targets.wanted
 import com.dewijones92.totum.domain.inWords
+import java.util.concurrent.ConcurrentHashMap
 
 internal class TargetAnswerLog {
     private val skips = LogOnChange("targets")
     private val captionLines = LogOnChange("targets")
+    private val starts = ConcurrentHashMap<String, Long>()
 
     fun note(state: TargetState) {
         noteSkips(state)
         noteCaptions(state)
+        noteStart(state)
+    }
+
+    private fun noteStart(state: TargetState) {
+        val id = state.target.id
+        val start = state.lastStart ?: return
+        if (starts.put(id, start.sentAtMs) == start.sentAtMs) return
+        Diag.log("targets", "dewidebug $id: the Pi's last start: ${start.itemId} ${start.inWords()}")
     }
 
     private fun noteCaptions(state: TargetState) {

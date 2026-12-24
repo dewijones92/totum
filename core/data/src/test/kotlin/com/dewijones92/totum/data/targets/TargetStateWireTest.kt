@@ -90,6 +90,21 @@ class TargetStateWireTest {
     }
 
     @Test
+    fun `the times of the last start travel with the state, and an older Pi's state has none`() {
+        val times = TargetStartTimes("aaaaaaaaaaa", 5_000, 100, 200, 50, 300, 250, 400, 950, 600)
+
+        val back = TargetsJson.decodeFromString(
+            TargetState.serializer(),
+            TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic, lastStart = times))
+        )
+        val quiet = TargetsJson.encodeToString(TargetState.serializer(), TargetState(mic))
+
+        assertEquals(times, back.lastStart)
+        assertFalse("nothing to say adds nothing to the wire: $quiet", "lastStart" in quiet)
+        assertNull(TargetsJson.decodeFromString(TargetState.serializer(), quiet).lastStart)
+    }
+
+    @Test
     fun `an older phone that names no categories gets the default ones, and none chosen means none`() {
         val old = TargetsJson.decodeFromString(
             TargetQueueRequest.serializer(),
