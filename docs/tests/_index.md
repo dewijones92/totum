@@ -1898,3 +1898,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Jellyfin's "Show more" with an item the first page already had: shown once, no crash | instrumented | `:app` `JellyfinScreenTest` (1 new) |
 | A sitting, a snooze and a one-off from Friday met on Monday: a new clock, no summons, nothing counted; a one-off due just after nine and a snooze across midnight still summon | JVM unit | `:lib:exsurge` `ExsurgeMachineTest` (5 new) |
 | Bedtime noticed after the phone slept all afternoon and something was started just before it; the quiet-hours chip right as soon as something plays | JVM unit | `:app` `BedtimeHubTest` (1 new), `QuietHoursAfterASleepTest` |
+| An alarm dismissed while the speech engine is still starting says nothing; the engine is let go with the ringer; the next alarm speaks its own line; an engine that will not start | JVM unit | `:app` `AlarmSpeechTest` |

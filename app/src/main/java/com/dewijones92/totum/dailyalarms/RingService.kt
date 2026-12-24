@@ -85,7 +85,7 @@ class RingService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(speakAgain)
         tone.stop()
-        voice.stop()
+        voice.shutdown()
         buzzer.stop()
         super.onDestroy()
     }

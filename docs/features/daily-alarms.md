@@ -3,7 +3,7 @@ title: Daily alarms and reminders — asked each morning or nagging until done, 
 kind: feature
 area: side-quest
 status: built 2026-10-07 — ships switched off; reminders and the one-tap page built 2026-10-29, the fridge reminder on by default
-updated: 2026-10-31
+updated: 2026-12-24
 ---
 
 # Daily alarms
@@ -36,6 +36,9 @@ settings, at the phone's normal brightness, through the kit's `KeepScreenAwake`.
 ## Where it lives
 
 - `lib/dailyalarms/` — `DailyAlarm`, `DailyAlarmMachine` (per-day states), `spokenLine`, `AlarmCodec`.
+- `reminders/kit/AlarmVoice.kt` — the clips and the spoken line; `AlarmSpeech` holds the one line that is wanted while the
+  phone's speech engine starts, so an alarm dismissed in that moment stays silent (2026-12-24), and the engine is let go when
+  the ringer ends.
 - `app/…/dailyalarms/` — `DailyAlarmController`, `AndroidDailyAlarmPorts`, `RingService`, `QuestionActivity`,
   `RingActivity`, `DailyAlarmNotifications`, `DailyAlarmReceiver`, `DailyAlarmTileService`,
   `DailyAlarmsScreen` / `DailyAlarmsActivity`, `AlarmCard`, `AlarmEditor`, `OneOffSection`, `NewAlarmSheet`,
