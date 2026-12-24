@@ -66,13 +66,13 @@ internal fun KindChips(kind: AlarmKind, tag: String, onKind: (AlarmKind) -> Unit
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = kind == AlarmKind.ALARM,
-            onClick = { onKind(AlarmKind.ALARM) },
+            onClick = { if (kind != AlarmKind.ALARM) onKind(AlarmKind.ALARM) },
             label = { Text(stringResource(R.string.dailyalarm_kind_alarm)) },
             modifier = Modifier.testTag("$tag-alarm"),
         )
         FilterChip(
             selected = kind == AlarmKind.REMINDER,
-            onClick = { onKind(AlarmKind.REMINDER) },
+            onClick = { if (kind != AlarmKind.REMINDER) onKind(AlarmKind.REMINDER) },
             label = { Text(stringResource(R.string.dailyalarm_kind_reminder)) },
             modifier = Modifier.testTag("$tag-reminder"),
         )

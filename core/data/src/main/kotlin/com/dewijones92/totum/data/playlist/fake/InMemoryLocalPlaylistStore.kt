@@ -26,7 +26,7 @@ public class InMemoryLocalPlaylistStore : LocalPlaylistStore {
     private var clock = 0L
 
     override fun observePlaylists(): Flow<List<LocalPlaylist>> = playlists.map { map ->
-        map.entries.map { (id, e) -> LocalPlaylist(PlaylistId(id), e.name, e.items.size) }
+        map.entries.reversed().map { (id, e) -> LocalPlaylist(PlaylistId(id), e.name, e.items.size) }
     }
 
     override fun observeItems(id: PlaylistId): Flow<List<PlayableItem>> =

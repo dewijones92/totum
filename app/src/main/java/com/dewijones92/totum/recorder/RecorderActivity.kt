@@ -28,7 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +44,6 @@ import com.dewijones92.totum.ui.settings.SwitchRow
 
 class RecorderActivity : ComponentActivity() {
     private val store by lazy { RecorderChoiceStore(this) }
-    private var asked = RecorderChoices()
-    private var chosen = RecorderChoices()
     private var overlayAllowed by mutableStateOf(false)
     private val permissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissions(it) }
@@ -62,7 +61,7 @@ class RecorderActivity : ComponentActivity() {
                 if (status is RecorderStatus.Recording) {
                     RunningDialog(onStop = ::stopRecording, onDismiss = ::finish)
                 } else {
-                    var choices by remember { mutableStateOf(store.read()) }
+                    var choices by rememberSaveable(stateSaver = choicesSaver) { mutableStateOf(store.read()) }
                     OptionsDialog(
                         choices = choices,
                         overlayAllowed = overlayAllowed,
@@ -99,7 +98,6 @@ class RecorderActivity : ComponentActivity() {
 
     private fun start(choices: RecorderChoices) {
         store.write(choices)
-        asked = choices
         val wanted = buildList {
             if (choices.mic) add(Manifest.permission.RECORD_AUDIO)
             if (choices.face) add(Manifest.permission.CAMERA)
@@ -111,23 +109,20 @@ class RecorderActivity : ComponentActivity() {
 
     private fun onPermissions(result: Map<String, Boolean>) {
         Diag.log(TAG, "dewidebug recorder permission answers=$result")
-        var effective = asked
-        if (effective.mic && !granted(Manifest.permission.RECORD_AUDIO)) {
-            effective = effective.copy(mic = false)
-            say(R.string.recorder_mic_refused)
+        val usable = usableNow()
+        usable.missing.forEach { missing ->
+            say(
+                when (missing) {
+                    RecorderMissing.MICROPHONE -> R.string.recorder_mic_refused
+                    RecorderMissing.CAMERA -> R.string.recorder_camera_refused
+                    RecorderMissing.OVERLAY -> R.string.recorder_overlay_missing
+                },
+            )
         }
-        if (effective.face && !granted(Manifest.permission.CAMERA)) {
-            effective = effective.copy(face = false)
-            say(R.string.recorder_camera_refused)
-        } else if (effective.face && !Settings.canDrawOverlays(this)) {
-            effective = effective.copy(face = false)
-            say(R.string.recorder_overlay_missing)
-        }
-        chosen = effective
         val manager = getSystemService(MediaProjectionManager::class.java)
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             manager.createScreenCaptureIntent(
-                if (effective.face) {
+                if (usable.choices.face) {
                     MediaProjectionConfig.createConfigForDefaultDisplay()
                 } else {
                     MediaProjectionConfig.createConfigForUserChoice()
@@ -136,21 +131,28 @@ class RecorderActivity : ComponentActivity() {
         } else {
             manager.createScreenCaptureIntent()
         }
-        Diag.log(TAG, "dewidebug recorder asking Android for screen capture consent effective=$effective")
+        Diag.log(TAG, "dewidebug recorder asking Android for screen capture consent usable=$usable")
         consent.launch(intent)
     }
 
     private fun onConsent(result: ActivityResult) {
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
-            Diag.log(TAG, "dewidebug recorder screen capture consent given; starting the recorder service")
-            RecorderService.start(this, result.resultCode, data, chosen)
+            val choices = usableNow().choices
+            Diag.log(TAG, "dewidebug recorder screen capture consent given; starting the service with $choices")
+            RecorderService.start(this, result.resultCode, data, choices)
         } else {
             Diag.log(TAG, "dewidebug recorder screen capture consent refused resultCode=${result.resultCode}")
             say(R.string.recorder_consent_refused)
         }
         finish()
     }
+
+    private fun usableNow(): UsableChoices = store.read().usable(
+        microphone = granted(Manifest.permission.RECORD_AUDIO),
+        camera = granted(Manifest.permission.CAMERA),
+        overlay = Settings.canDrawOverlays(this),
+    )
 
     private fun granted(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -169,6 +171,8 @@ class RecorderActivity : ComponentActivity() {
                 .putExtra(EXTRA_FROM, from)
     }
 }
+
+private val choicesSaver = Saver<RecorderChoices, String>(save = { encodeChoices(it) }, restore = ::decodeChoices)
 
 @Composable
 private fun RunningDialog(onStop: () -> Unit, onDismiss: () -> Unit) {

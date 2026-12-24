@@ -41,6 +41,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.reminders.kit.KeepScreenAwake
 import com.dewijones92.totum.stats.continueInSeconds
 import com.dewijones92.totum.theme.LocalLaurel
+import com.dewijones92.totum.ui.common.growingPill
 import kotlinx.coroutines.delay
 
 @Composable
@@ -111,7 +112,8 @@ fun UnlockNudgeScreen(
 private fun Buttons(waitSeconds: Int, onContinue: () -> Unit, onHome: () -> Unit) {
     OutlinedButton(
         onClick = onHome,
-        modifier = Modifier.fillMaxWidth().height(HOME_HEIGHT).testTag("unlock-nudge-home"),
+        shape = growingPill(HOME_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = HOME_HEIGHT).testTag("unlock-nudge-home"),
     ) {
         Text(
             stringResource(R.string.phone_use_nudge_home),
@@ -124,7 +126,8 @@ private fun Buttons(waitSeconds: Int, onContinue: () -> Unit, onHome: () -> Unit
     Button(
         onClick = onContinue,
         enabled = waitSeconds == 0,
-        modifier = Modifier.fillMaxWidth().height(CONTINUE_HEIGHT).testTag("unlock-nudge-continue"),
+        shape = growingPill(CONTINUE_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = CONTINUE_HEIGHT).testTag("unlock-nudge-continue"),
     ) {
         Text(
             if (waitSeconds == 0) {

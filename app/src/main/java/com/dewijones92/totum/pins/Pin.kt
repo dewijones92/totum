@@ -201,3 +201,8 @@ fun canonicalPinKey(key: String): String =
     if (key.startsWith(ITEM_PREFIX)) ITEM_PREFIX + canonicalItemId(key.removePrefix(ITEM_PREFIX)) else key
 
 fun Pin.titleThrough(shield: ItemShield): String = if (this is Pin.Item) shield.titleOf(item) else title
+
+fun Pin.artUrlThrough(shield: ItemShield): String? {
+    val item = (this as? Pin.Item)?.playable()?.item ?: return artUrl
+    return shield.face(item).artworkUrl?.value
+}

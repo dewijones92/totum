@@ -99,21 +99,34 @@ private fun Listing(
             null -> Unit
             is HomeAnswer.No -> Failed(shown.reason) { attempt++ }
             is HomeAnswer.Ok -> Items(container, api, shown.value, tools, loadingMore, onMore = {
-                val next = shown.value.next ?: return@Items
                 loadingMore = true
                 scope.launch {
-                    when (val more = readPage(container, api, parent, next, subject)) {
-                        is HomeAnswer.Ok -> answer = HomeAnswer.Ok(
-                            shown.value.copy(items = shown.value.items + more.value.items, next = more.value.next),
-                        )
-                        is HomeAnswer.No -> Diag.warn(
-                            "jellyfin",
-                            "more of ${parent ?: "top"} from $next: ${more.reason}"
-                        )
-                    }
+                    withNextPage(container, api, parent, shown.value, subject)?.let { answer = HomeAnswer.Ok(it) }
                     loadingMore = false
                 }
             }) { open(it) }
+        }
+    }
+}
+
+private suspend fun withNextPage(
+    container: AppContainer,
+    api: JellyfinApi,
+    parent: String?,
+    shown: JellyfinListing,
+    subject: String,
+): JellyfinListing? {
+    val next = shown.next ?: return null
+    return when (val more = readPage(container, api, parent, next, subject)) {
+        is HomeAnswer.Ok -> {
+            val items = (shown.items + more.value.items).distinctBy { it.id }
+            val repeated = shown.items.size + more.value.items.size - items.size
+            Diag.log("jellyfin", "dewidebug more of ${parent ?: "top"} from $next: $repeated repeated")
+            shown.copy(items = items, next = more.value.next)
+        }
+        is HomeAnswer.No -> {
+            Diag.warn("jellyfin", "more of ${parent ?: "top"} from $next: ${more.reason}")
+            null
         }
     }
 }
