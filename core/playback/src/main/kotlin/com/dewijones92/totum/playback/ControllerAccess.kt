@@ -43,7 +43,13 @@ internal object SessionCommandAccess {
         NearbyCastSession.ACTION_NEARBY_VOLUME,
     ) + (ItemAction.entries.map { it.command } - buttons)
 
-    val choosesItems: List<Int> = listOf(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
+    val screensOwn: List<Int> = listOf(
+        Player.COMMAND_SET_MEDIA_ITEM,
+        Player.COMMAND_CHANGE_MEDIA_ITEMS,
+        Player.COMMAND_SET_VIDEO_SURFACE,
+        Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS,
+        Player.COMMAND_SET_PLAYLIST_METADATA,
+    )
 
     fun commandsFor(isTheApp: Boolean): Set<String> = if (isTheApp) buttons + appOnly else buttons
 }
@@ -101,7 +107,7 @@ internal class ControllerAccess(private val ownUid: Int = Process.myUid()) {
         return true
     }
 
-    private fun outsidePlayerCommands() = (QueueSkipButtons.notQueueAware + SessionCommandAccess.choosesItems)
+    private fun outsidePlayerCommands() = (QueueSkipButtons.notQueueAware + SessionCommandAccess.screensOwn)
         .fold(ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()) { commands, absent -> commands.remove(absent) }
         .build()
 

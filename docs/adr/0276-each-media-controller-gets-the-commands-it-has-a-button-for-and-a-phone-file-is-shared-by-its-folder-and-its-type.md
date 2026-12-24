@@ -27,9 +27,9 @@ each kind of controller has, and which files a target may be given.
 2. **Every other controller gets the commands behind the buttons, and play, pause, stop, seek and speed.** The buttons are Previous and
    Next in the queue, Switch to music or talk, Save this moment and Download. `SessionCommandAccess.buttons` is built from the
    same enums that build the buttons, so a new button brings its command with it, and `SessionCommandAccess.appOnly` lists the rest.
-3. **The app's own screens choose the items.** The two player commands that set or change the list (`SessionCommandAccess.choosesItems`)
-   are the app's. The next and previous player commands are left out for every other controller too, because the queue is the app's and
-   the Previous and Next buttons ask it.
+3. **The app's own screens choose the items and hold the picture.** The player commands that set or change the list, name it, pick
+   the tracks or take the video surface (`SessionCommandAccess.screensOwn`) are the app's. The next and previous player commands are
+   left out for every other controller too, because the queue is the app's and the Previous and Next buttons ask it.
 4. **The state of a cast is told to the app's screens, one controller at a time.** `CastStatus` holds the TV, the screens and the nearby
    device; `ControllerAccess.tellTheApp` gives it to each of the app's controllers, and to a new one as it connects. It is never set as
    the session's own extras, because Media3 copies those to the platform session.
@@ -58,6 +58,8 @@ Also read in Media3 1.10.1 and this repo:
 - **The media notification and the lock screen** use play, pause, seek and the five buttons.
 - **Assistant and a car** can ask the platform session to play by a search, an id or an address. The session never answered those
   (Media3's default turns them down), and it no longer lists them.
+- **The picture, the tracks and the list's name** have no action on the platform session, so no system control can use them.
+  Picture-in-picture is the app's own activity, drawing through the app's own controller.
 - **The cast state** is read only by `Media3PlaybackController`. The notification's device name is on the item (ADR 188), not here.
 
 ## What the log says

@@ -107,11 +107,11 @@ class ControllersOutsideTheAppGetTheirButtonsTest {
     }
 
     @Test
-    fun onlyTheAppChoosesTheItems() {
+    fun onlyTheAppChoosesTheItemsAndHasThePicture() {
         val forTheApp = connect(theApp).availablePlayerCommands
         val forOthers = connect(outside).availablePlayerCommands
 
-        SessionCommandAccess.choosesItems.forEach { command ->
+        SessionCommandAccess.screensOwn.forEach { command ->
             assertTrue("$command", forTheApp.contains(command))
             assertFalse("$command", forOthers.contains(command))
         }
