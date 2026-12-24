@@ -11,27 +11,52 @@ public object StateScrub {
     public data class Scrubbed(val element: JsonElement, val droppedKeys: Int, val redactedValues: Int)
 
     public fun clean(element: JsonElement, redactor: ReportRedactor = IDENTIFIERS): Scrubbed {
-        val tally = Tally()
-        val cleaned = walk(element, redactor, tally)
-        return Scrubbed(cleaned, tally.keys, tally.values)
+        val scrubber = StateScrubber(redactor)
+        val cleaned = scrubber.clean(element)
+        return Scrubbed(cleaned, scrubber.droppedKeys, scrubber.redactedValues)
     }
 
     public val IDENTIFIERS: ReportRedactor = ReportRedactor(keepIdentifiers = true)
+}
 
-    private class Tally(var keys: Int = 0, var values: Int = 0)
+/**
+ * Cleans one piece of JSON after another and counts what it took out. Not for two threads at once.
+ *
+ * [times] is how often a string goes through the redactor: a state dump's own state has always gone through twice.
+ */
+internal class StateScrubber(
+    private val redactor: ReportRedactor,
+    private val times: Int = 1,
+    private val first: (String) -> String = { it },
+) {
+    private val secretKeys = HashMap<String, Boolean>()
 
-    private fun walk(element: JsonElement, redactor: ReportRedactor, tally: Tally): JsonElement = when (element) {
+    var droppedKeys: Int = 0
+        private set
+    var redactedValues: Int = 0
+        private set
+
+    fun keeps(key: String): Boolean =
+        !secretKeys.getOrPut(key) { ReportRedactor.isSecretKey(key) }.also { secret -> if (secret) droppedKeys++ }
+
+    fun clean(element: JsonElement): JsonElement = when (element) {
         is JsonObject -> JsonObject(
-            element.entries.filterNot { (key, _) -> ReportRedactor.isSecretKey(key).also { if (it) tally.keys++ } }
-                .associate { (key, value) -> key to walk(value, redactor, tally) },
+            LinkedHashMap<String, JsonElement>(element.size * 2).also { kept ->
+                element.forEach { (key, value) -> if (keeps(key)) kept[key] = clean(value) }
+            },
         )
-        is JsonArray -> JsonArray(element.map { walk(it, redactor, tally) })
-        is JsonPrimitive -> if (element.isString) {
-            val cleaned = redactor.redact(element.content)
-            if (cleaned != element.content) tally.values++
-            JsonPrimitive(cleaned)
-        } else {
-            element
+        is JsonArray -> JsonArray(element.map(::clean))
+        is JsonPrimitive -> if (element.isString) cleanText(element) else element
+    }
+
+    private fun cleanText(element: JsonPrimitive): JsonPrimitive {
+        var text = first(element.content)
+        for (time in 1..times) {
+            val cleaned = redactor.redact(text)
+            if (cleaned == text) break
+            redactedValues++
+            text = cleaned
         }
+        return if (text == element.content) element else JsonPrimitive(text)
     }
 }
