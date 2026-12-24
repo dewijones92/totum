@@ -134,5 +134,6 @@ private fun FeedVideo.asSearched(): SearchedVideo = SearchedVideo(
     watchUrl = watchUrl,
     viewsText = viewsText,
     membersOnly = membersOnly,
+    kind = kind,
     channelId = channelId,
 )

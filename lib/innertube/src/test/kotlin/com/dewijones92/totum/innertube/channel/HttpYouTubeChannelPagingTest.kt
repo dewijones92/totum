@@ -2,6 +2,7 @@ package com.dewijones92.totum.innertube.channel
 
 import com.dewijones92.totum.common.PageToken
 import com.dewijones92.totum.innertube.browse.InnerTubeClient
+import com.dewijones92.totum.innertube.feeds.FeedVideo
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -100,6 +101,25 @@ class HttpYouTubeChannelPagingTest {
         assertTrue(sent, sent.contains("\"browseId\":\"UC123\""))
         assertTrue(sent, sent.contains("\"params\""))
         assertFalse(sent, sent.contains("\"continuation\""))
+    }
+
+    @Test
+    fun `a channel search keeps the kind, the views, the membership and the channel`() = runBlocking {
+        val live = """{"videoRenderer":{"videoId":"liveliveliv","title":{"simpleText":"On air"},""" +
+            """"viewCountText":{"simpleText":"12 watching"},"thumbnailOverlays":[""" +
+            """{"thumbnailOverlayTimeStatusRenderer":{"style":"LIVE"}}],"ownerText":{"runs":[{"text":"A channel",""" +
+            """"navigationEndpoint":{"browseEndpoint":{"browseId":"UCaaaaaaaaaaaaaaaaaaaaaa"}}}]}}}"""
+        val short = """{"videoRenderer":{"videoId":"shortshorts","title":{"simpleText":"Quick"},""" +
+            """"badges":[{"metadataBadgeRenderer":{"style":"BADGE_MEMBERS_ONLY"}}],""" +
+            """"navigationEndpoint":{"reelWatchEndpoint":{}}}}"""
+        server.enqueue(MockResponse.Builder().body("""{"contents":[$live,$short]}""").build())
+
+        val found = (channel.search("UC123", "news") as ChannelVideos.Success).page.items
+
+        assertEquals(listOf(FeedVideo.Kind.LIVE, FeedVideo.Kind.SHORT), found.map { it.kind })
+        assertEquals("12 watching", found.first().viewsText)
+        assertEquals("UCaaaaaaaaaaaaaaaaaaaaaa", found.first().channelId)
+        assertEquals(listOf(false, true), found.map { it.membersOnly })
     }
 
     /** An unreadable response must end the tab rather than offer a page that can't load. */
