@@ -99,7 +99,7 @@ class LocalPlaylistDetailViewModel(
         val walk = pages.everything { liked -> onFound(here.size + liked) }
         return CollectionDownloads.Found(
             starredWithLikes(here, walk.items),
-            whole = walk.whole || pages.state.value.signedOut,
+            whole = walk.whole || (walk.items.isEmpty() && pages.state.value.signedOut),
         )
     }
 

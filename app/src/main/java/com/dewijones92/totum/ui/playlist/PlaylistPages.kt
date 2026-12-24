@@ -103,12 +103,16 @@ class PlaylistPages(
         }
     }
 
-    private suspend fun pageAfter(token: PageToken?): PageAnswer<MediaItem> =
-        when (val result = playlists.videosIn(browseId, token)) {
+    private suspend fun pageAfter(token: PageToken?): PageAnswer<MediaItem> {
+        val result = playlists.videosIn(browseId, token)
+        // The latest answer decides: someone who has signed in since the page opened is not signed out.
+        _state.update { it.copy(signedOut = result is PlaylistVideosResult.SignedOut) }
+        return when (result) {
             is PlaylistVideosResult.Success -> PageAnswer.Got(result.page.map(listed))
             PlaylistVideosResult.SignedOut -> PageAnswer.Failed(SIGNED_OUT)
             is PlaylistVideosResult.Failure -> PageAnswer.Failed(result.detail)
         }
+    }
 
     fun loadMore() {
         val current = _state.value

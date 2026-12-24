@@ -204,6 +204,29 @@ class WholePlaylistDownloadTest {
     }
 
     @Test
+    fun `signing in after starred was opened, a read that is cut short is a part, not the whole`() =
+        runTest(dispatcher) {
+            store.ensure(STARRED_PLAYLIST, STARRED_PLAYLIST_NAME)
+            store.addItem(STARRED_PLAYLIST, song("here"))
+            account.videos = PlaylistVideosResult.SignedOut
+            val model = starredPage()
+
+            account.videos = PlaylistVideosResult.Failure("no route to host")
+            assertFalse("signed in now, but the likes would not load", model.everything {}.whole)
+
+            account.videosByToken = mapOf(null to page("l1", next = "2"))
+            val part = model.everything {}
+            advanceUntilIdle()
+
+            assertEquals(listOf("here", "l1"), part.ids())
+            assertFalse(part.whole)
+            assertTrue(model.moreToRead.value)
+
+            account.videosByToken = mapOf("2" to PlaylistVideosResult.SignedOut)
+            assertFalse("signed out half-way through is a part too", model.everything {}.whole)
+        }
+
+    @Test
     fun `likes that will not load make starred a part, not the whole`() = runTest(dispatcher) {
         store.ensure(STARRED_PLAYLIST, STARRED_PLAYLIST_NAME)
         store.addItem(STARRED_PLAYLIST, song("here"))
