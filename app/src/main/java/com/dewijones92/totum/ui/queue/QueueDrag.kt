@@ -17,10 +17,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.queue.QueueDrag
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.dragMove
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.queue.QueueDrag
-import com.dewijones92.totum.queue.dragMove
 import com.dewijones92.totum.queue.moveGroupPast
 import com.dewijones92.totum.ui.common.GripHold
 import kotlinx.coroutines.flow.first

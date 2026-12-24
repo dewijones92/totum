@@ -4,22 +4,7 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
 import com.dewijones92.totum.data.queue.QueueSnapshot
-
-internal fun QueueSnapshot.sortedAfterCurrent(
-    sorter: (List<QueueEntry>) -> List<QueueEntry>,
-    inGroup: (QueueGroup?) -> Boolean = { true },
-): QueueSnapshot {
-    val start = (place + 1).coerceAtLeast(0)
-    val result = entries.toMutableList()
-    entries.withIndex()
-        .filter { it.index >= start && inGroup(it.value.group) }
-        .groupBy { it.value.group?.id }
-        .values
-        .forEach { slots ->
-            sorter(slots.map { it.value }).forEachIndexed { k, sorted -> result[slots[k].index] = sorted }
-        }
-    return copy(entries = result)
-}
+import com.dewijones92.totum.data.queue.sortedAfterCurrent
 
 class SortUndo internal constructor(
     internal val before: QueueSnapshot,

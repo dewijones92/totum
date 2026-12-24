@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
+import com.dewijones92.totum.data.queue.blocks
+import com.dewijones92.totum.data.queue.groupedBlockCount
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.DownloadState.NotDownloaded
@@ -18,8 +20,6 @@ import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.OfflineReadiness
 import com.dewijones92.totum.domain.playsWithNoSignal
 import com.dewijones92.totum.queue.GroupDownloads
-import com.dewijones92.totum.queue.blocks
-import com.dewijones92.totum.queue.groupedBlockCount
 import com.dewijones92.totum.queue.shuffleGroupOrder
 import com.dewijones92.totum.stats.UseKind
 import com.dewijones92.totum.ui.common.ShuffleAsk

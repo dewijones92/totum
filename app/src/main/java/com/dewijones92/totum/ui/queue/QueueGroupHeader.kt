@@ -32,10 +32,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.data.queue.GroupDestination
 import com.dewijones92.totum.domain.TimeLeft
 import com.dewijones92.totum.music.DISCOVER_GROUP_PREFIX
 import com.dewijones92.totum.music.RADIO_GROUP_PREFIX
-import com.dewijones92.totum.queue.GroupDestination
 import com.dewijones92.totum.ui.common.MediaSort
 import com.dewijones92.totum.ui.common.SortAndFilterSheet
 import com.dewijones92.totum.ui.common.destructiveTexts

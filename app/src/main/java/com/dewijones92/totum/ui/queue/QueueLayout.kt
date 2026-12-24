@@ -2,8 +2,8 @@ package com.dewijones92.totum.ui.queue
 
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.queueGroupHeaderKey
 import com.dewijones92.totum.domain.TimeLeft
-import com.dewijones92.totum.queue.queueGroupHeaderKey
 
 internal sealed interface QueueRowSpec {
     val key: String

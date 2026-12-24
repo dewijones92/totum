@@ -22,6 +22,7 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.queue.PHONE_QUEUE
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -148,6 +149,5 @@ internal fun CollapseAllButton(allCollapsed: Boolean, onClick: () -> Unit) {
 }
 
 internal const val ROWS_ABOVE_THE_QUEUE = 1
-internal const val PHONE_QUEUE = "this phone"
 const val JUMP_TO_PLAYING_TAG = "queue-jump-to-playing"
 const val COLLAPSE_ALL_TAG = "queue-collapse-all"

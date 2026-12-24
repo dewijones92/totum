@@ -15,7 +15,10 @@ import com.dewijones92.totum.data.queue.appendingAll
 import com.dewijones92.totum.data.queue.fake.InMemoryQueueStore
 import com.dewijones92.totum.data.queue.inserted
 import com.dewijones92.totum.data.queue.insertingAllNext
+import com.dewijones92.totum.data.queue.movingBefore
+import com.dewijones92.totum.data.queue.movingTo
 import com.dewijones92.totum.data.queue.placingNext
+import com.dewijones92.totum.data.queue.puttingBack
 import com.dewijones92.totum.data.queue.regrouping
 import com.dewijones92.totum.data.queue.relocatingNext
 import com.dewijones92.totum.data.queue.removing
@@ -926,6 +929,15 @@ class PlaybackQueue(
         return moved
     }
 
+    fun playInstead(id: MediaItemId) {
+        val entry = _state.value.entries.firstOrNull { it.item.item.id == id }
+        if (entry == null) {
+            Diag.log("queue", "play-instead: ${id.value} has already left the queue — nothing played")
+            return
+        }
+        scope.launch { playInsteadOfCurrent(entry) }
+    }
+
     suspend fun playInsteadOfCurrent(entry: QueueEntry): Boolean = withWaitingAttempt(entry.item.item) { waiting ->
         loadGuard.awaitLoad("play-instead ${entry.item.item.id.value}")
         val id = entry.item.item.id
@@ -1042,25 +1054,13 @@ class PlaybackQueue(
     fun restoreAt(index: Int, entry: QueueEntry) {
         mutate("restore-at-$index") { snapshot ->
             val id = entry.item.item.id
-            if (snapshot.entries.any { it.item.item.id == id }) {
-                Diag.log("queue", "restore ${id.value}: already back in the queue — undo ignored, newer add wins")
-                return@mutate snapshot
-            }
-            val at = index.coerceIn(0, snapshot.entries.size)
-            val stillPlayingIt = snapshot.currentIndex == NOTHING_PLAYING && _nowPlaying.value?.item?.id == id
-            val cursor = when {
-                stillPlayingIt -> at
-                snapshot.currentIndex != NOTHING_PLAYING && at <= snapshot.currentIndex -> snapshot.currentIndex + 1
-                else -> snapshot.currentIndex
-            }
-            if (stillPlayingIt) {
-                Diag.log("queue", "restore ${id.value}: still what is playing, so it is current at $at again")
-            }
-            snapshot.copy(
-                entries = snapshot.entries.take(at) + entry + snapshot.entries.drop(at),
-                currentIndex = cursor,
-                anchor = if (stillPlayingIt) null else snapshot.anchor,
-            )
+            val back = snapshot.puttingBack(entry, index)
+            val stillPlayingIt = back !== snapshot && snapshot.currentIndex == NOTHING_PLAYING &&
+                _nowPlaying.value?.item?.id == id
+            if (!stillPlayingIt) return@mutate back
+            val at = back.entries.indexOfFirst { it.item.item.id == id }
+            Diag.log("queue", "restore ${id.value}: still what is playing, so it is current at $at again")
+            back.copy(currentIndex = at, anchor = null)
         }
     }
 

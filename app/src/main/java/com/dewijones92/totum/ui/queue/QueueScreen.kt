@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.data.queue.GroupDestination
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueGroup
+import com.dewijones92.totum.data.queue.blocks
 import com.dewijones92.totum.data.torrent.extraDetailsOf
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.ItemFilters
@@ -52,10 +54,8 @@ import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.searchableText
 import com.dewijones92.totum.domain.unavailableOfflineNow
-import com.dewijones92.totum.queue.GroupDestination
 import com.dewijones92.totum.queue.GroupDownload
 import com.dewijones92.totum.queue.PlaybackQueue
-import com.dewijones92.totum.queue.blocks
 import com.dewijones92.totum.queue.moveAll
 import com.dewijones92.totum.queue.moveGroup
 import com.dewijones92.totum.queue.removeAll

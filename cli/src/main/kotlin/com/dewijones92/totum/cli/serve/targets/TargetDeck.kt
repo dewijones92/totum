@@ -6,12 +6,12 @@ import com.dewijones92.totum.data.backup.toPlayable
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.data.queue.QueueEntry
 import com.dewijones92.totum.data.queue.QueueSnapshot
+import com.dewijones92.totum.data.queue.orderedBy
 import com.dewijones92.totum.data.queue.placingCurrentAfter
 import com.dewijones92.totum.data.queue.placingInOrder
 import com.dewijones92.totum.data.queue.placingRun
 import com.dewijones92.totum.data.queue.removingAll
 import com.dewijones92.totum.data.queue.removingAt
-import com.dewijones92.totum.data.queue.restoringOrder
 import com.dewijones92.totum.data.targets.CaptionsAsk
 import com.dewijones92.totum.data.targets.KeepAwake
 import com.dewijones92.totum.data.targets.QueueMode
@@ -1648,7 +1648,7 @@ internal class TargetDeck(
     }
 
     private fun restoreOrder(ids: List<String>) {
-        queue = queue.restoringOrder(ids.map(::MediaItemId), target.id)
+        queue = queue.orderedBy(ids.map(::MediaItemId))
     }
 
     private suspend fun unloadRemoved(why: String) {
