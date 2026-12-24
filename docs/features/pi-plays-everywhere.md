@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -385,6 +385,15 @@ the phone records an item it reads playing (the first read after launch only lea
 - **Tests:** `TargetDeckRevisionTest`, `TargetDeckSourceDownBrakeTest`, `TargetRoutesTest` (`have`, both ways) (`:cli`);
   `TargetRevisionsTest`, `TargetsClientTest` (`:core:data`); `TargetsRepositoryRevisionTest` (`:app`); each seen red first.
   Not run against the real Pi or a real TV.
+
+## A device's queue takes every edit, and answers stay small (ADR 260, 24 Dec 2026)
+
+- `TargetAction.EDIT` carries a `QueueEdit`; `TargetAction.UNDO` names the revision to go back from. The answer's `queueEdits`
+  tells the phone what this Pi takes. The older actions stay, for older phones.
+- `POST /targets/<id>/queue` and `/control` take `have=<revision>@<id>` like `GET /targets`: unchanged entries are not sent back.
+- An answer of 8 KB or more is gzipped when the client accepts it.
+- A deck holds an item once.
+- Not run against the real Pi or a real device. The Pi must be deployed for the new edits.
 
 ## Not built (see the todo)
 

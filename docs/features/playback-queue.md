@@ -3,7 +3,7 @@ title: Playback queue
 kind: feature
 area: playback
 status: shipped
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Playback queue
@@ -11,6 +11,20 @@ updated: 2026-12-22
 One up-next list for both pillars (`app/…/queue/PlaybackQueue.kt`), persisted and restored at
 launch. This doc started on 2026-09-26 with the row actions; the rest of the queue's behaviour is
 still described in the code and in `offline-queue.md`.
+
+## One queue page, for the phone and every device (ADR 260, 24 Dec 2026)
+
+Dewi: *"I want the queue to have exactly the same functionality, moving items, groups etc, working exactly the same but just a
+different colour."*
+
+- The Queue tab shows one page (`QueuePage`) whichever device is chosen, in that device's colour. On a TV, a speaker or a browser
+  you can drag a row or a group, move to the top or bottom, play instead, shuffle, sort, filter, select several, fold groups,
+  put in order, clear all, and undo.
+- A change to a device shows at once, then goes to the Pi. If the Pi refuses it, the row goes back and a message says why.
+- Every change is one `QueueEdit`, made by the same code on the phone and on the Pi.
+- Not on a device: auto-download, Keep at home, Pull new, Send to phone, Send to, Tune, random starts, Explore, Listen/Watch.
+- Removing what a device is playing starts its next item. Clear all stops the device.
+- With a Pi not yet updated, order changes and removals work and the rest says "⚠️ The home server needs updating for this".
 
 ## Queue placement, 12 Dec 2026 (ADR 243)
 
@@ -20,9 +34,8 @@ Dewi's morning workflow, four changes that share one idea: the person says where
   Up next, has "Put what's playing after this one" on every row that is not the playing one. The playing entry moves to
   directly behind that row (a row above it takes it up, a row below takes it down), stays the playing entry and keeps its
   position, so playback is untouched. A group the move splits keeps its entries and labels. A snackbar offers Undo. The rule is
-  `QueueSnapshot.placingCurrentAfter` (`:core:data`), applied by the phone (`PlaybackQueue.placeCurrentAfter`) and by a Pi
-  deck (`TargetAction.PLACE_CURRENT_AFTER`, anchor in `itemId`, the playing item the phone saw in `playingId`; stale means a
-  409 and nothing moves). Seen only in tests so far (no emulator for this pack).
+  `QueueSnapshot.placingCurrentAfter` (`:core:data`), sent as `QueueEdit.CurrentAfter` on the phone and to a Pi deck alike
+  (the playing item the phone saw goes with it; stale means a 409 and nothing moves). Seen only in tests so far (no emulator for this pack).
 - **Play next moves what is already queued.** Play next on an item that is already in the queue (and not the playing one)
   moves it into the Play next chain and says "moved up to play next, was #5, now #2", from every entry point (row menu, item
   page, notification action, pin tile) and on a device. It used to toast "already queued" and offer Move up (the section
@@ -37,8 +50,8 @@ Dewi's morning workflow, four changes that share one idea: the person says where
 - Logged: `dewidebug current placed after`, `dewidebug put the playing item after`, `dewidebug play-next of <id>: already
   queued, moved from #a to #b`, `dewidebug play-from-here <entry point>`, `dewidebug the jump on open for <queue> waits`.
 - Tests: `PlacingCurrentAfterTest`, `PlaceCurrentAfterOnThePhoneTest`, `PlayNextMovesWhatIsQueuedTest`, `PlayFromHereTest`,
-  `RemoteQueueOpensOnPlayingTest`, `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`; instrumented
-  `RemoteQueueTest` (opens on the playing row, the row menu sends `PLACE_CURRENT_AFTER`).
+  `TargetDeckPlaceCurrentAfterTest`, `TargetDeckPlayNextStackTest`; instrumented
+  `RemoteQueueTest` (opens on the playing row, the row menu sends the edit).
 
 ## Play next stacks (ADR 195)
 
