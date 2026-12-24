@@ -1267,7 +1267,7 @@ Two details worth keeping:
 - **It can never fail the build.** It exits 0 always; the test task is what decides. A summariser
   that turns a green build red is a summariser people delete.
 
-It has its own tests (`tools/ci/test_summary_test.py`, run as part of the same CI step), and they
+It has its own tests (`tools/ci/test_summary_test.py`, run by preflight), and they
 earned it immediately: run as a step with the real `GITHUB_STEP_SUMMARY` set, they appended two
 bogus "No test results found" blocks to the actual job summary — the tests writing into the thing
 they were testing.
