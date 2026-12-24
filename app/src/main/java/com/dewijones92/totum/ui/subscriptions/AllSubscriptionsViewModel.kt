@@ -117,13 +117,14 @@ class AllSubscriptionsViewModel(
     fun checkChannels(force: Boolean = false) {
         val uploads = channelUploads ?: return
         val scope = checkScope ?: return
-        if (operations?.isRunning(CHECK_KEY) == true) {
-            return Diag.log("subs", "channel check already on the strip (force=$force): not starting a second")
-        }
         scope.launch {
             val channels = withTimeoutOrNull(CHANNELS_WAIT_MS) { subscribedChannels.first { it.isNotEmpty() } }
             if (channels == null) {
                 Diag.log("subs", "no channel check (force=$force): no subscribed channels after ${CHANNELS_WAIT_MS}ms")
+                return@launch
+            }
+            if (operations?.isRunning(CHECK_KEY) == true) {
+                Diag.log("subs", "channel check already on the strip (force=$force): not starting a second")
                 return@launch
             }
             val ids = channels.mapNotNull { it.youTubeChannelId }

@@ -206,6 +206,31 @@ class AllSubscriptionsViewModelTest {
     }
 
     @Test
+    fun `two checks asked for before the channels are known are one on the strip`() = runTest(dispatcher) {
+        val check = BackgroundCheck()
+        val channels = MutableStateFlow(emptyList<MediaSource.VideoChannel>())
+        val viewModel = AllSubscriptionsViewModel(
+            FakePodcastRepository(),
+            channels,
+            cacheWith(emptyList()),
+            channelUploads = check.uploads,
+            checkScope = backgroundScope,
+            computation = dispatcher,
+            operations = check.operations,
+            checkWords = ChannelCheckWords("Checking channels") { done, all -> "$done of $all" },
+        )
+        viewModel.checkChannels()
+        viewModel.checkChannels(force = true)
+        runCurrent()
+        assertEquals(emptyList<Operation>(), check.operations.running.value)
+
+        channels.value = listOf(channel)
+        runCurrent()
+
+        assertEquals("0 of 1", check.operations.running.value.single().detail)
+    }
+
+    @Test
     fun `Cancel stops a check that was already running in the background`() = runTest(dispatcher) {
         val check = BackgroundCheck()
         val viewModel = listOpenedDuring(check)
