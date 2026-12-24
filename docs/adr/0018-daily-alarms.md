@@ -64,6 +64,14 @@ due at once, dismissing one silenced the other, which stayed `Ringing` for ever.
 - **A ring is checked every minute for its half hour**, so a crash of Totum is noticed too. After that a repeating alarm
   wakes at its next day. A clock that says it is before the ring was due (a phone starting with a wrong clock) puts the
   alarm back to waiting.
+- **Android lets it ring after a reboot or an update.** An app is exempt from the background-start limit when it receives
+  `ACTION_BOOT_COMPLETED` or `ACTION_MY_PACKAGE_REPLACED`, and when an exact alarm wakes it
+  ([restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)).
+  Android 15 bars six foreground types from a boot receiver (`dataSync`, `camera`, `mediaPlayback`, `phoneCall`,
+  `mediaProjection`, `microphone`); `systemExempted` is not one
+  ([Android 15](https://developer.android.com/about/versions/15/behavior-changes-15)), and an app holding
+  `USE_EXACT_ALARM` may use it. If a start is refused all the same, the alarm does not count as sounding and is tried
+  again at the next tick, within a minute. The device test hands the boot action to the receiver; a real reboot is not tested.
 - **Each ring is stopped by its alarm's id.** What still sounds takes over the notification, the voice and the ring screen;
   playback resumes only when nothing sounds.
 - **Dismissing ends the day that rang**, not the day it is dismissed: after midnight it no longer cancels the new day's
