@@ -144,20 +144,36 @@ as well, the check came before the build that mattered; report it rather than re
 timer's first deploy, 0.1.1182 on 18 Dec 2026: the build ran in `docker compose build`, `up -d` showed no `Building`
 line, and `/health` answered 13 s later.)
 
-**To hold a release** (after rolling `totum-fetch` back by hand, say, so the timer does not put Latest straight back),
-switch the timer off:
+**To hold a release**, hold first and change the Pi only afterwards. Before rolling `totum-fetch` back by hand, say,
+hold, so the timer does not put Latest straight back, and roll back only once no run is replacing the container:
 
 ```bash
-sudo systemctl disable --now totum-update.timer
-journalctl -u totum-update -n 5 --no-pager      # is a run still going, and where?
+sudo systemctl disable --now totum-update.timer      # 1. hold: the timer starts no new run
+journalctl -u totum-update -n 5 --no-pager           # 2. is a run still going, and where?
+# 3. not pasted: stopping the service is a separate decision, below
+systemctl is-active totum-update.service             # 4. repeat until it says "inactive" or "failed"
+# 5. then roll back, or deploy by hand
 ```
 
-That is enough on its own: a run already going asks again before its pull and again before `docker compose up -d`
-(below), so it stops at the next of those. Stop the service by hand (`sudo systemctl stop totum-update.service`; the
-deploy lock is released when it dies) **only** if those last lines show it waiting for quiet ("busy: …", "waiting 60s,
-then checking again"), and **never** once it has said "deploying 0.1.N: git pull, docker compose build, …": the unit
-sets no `KillMode`, so a stop then can kill `docker compose up -d` in the middle of recreating the container and leave
-`totum-fetch` down.
+Step 1 is enough to stop a run already going, once the hold-aware scripts are on the Pi (below): it asks again before
+its pull and again before `docker compose up -d`, so it stops at the next of those.
+
+Step 3, stopping the service by hand (`sudo systemctl stop totum-update.service`; the deploy lock is released when it
+dies), only ends a wait for quiet sooner. Run it **only** if the journal shows the run waiting for quiet ("busy: …",
+"waiting 60s, then checking again"), and **never** once it has said "deploying 0.1.N: git pull, docker compose build,
+…": the unit sets no `KillMode`, so a stop then can kill `docker compose up -d` in the middle of recreating the
+container and leave `totum-fetch` down. Re-read the journal (step 2) immediately before the stop: a run that was
+waiting can start deploying between the two.
+
+Step 4: the unit is `Type=oneshot`, so `is-active` says `activating` while a run is going and `inactive` (or `failed`)
+once it has ended; `activating` means wait. A run that is deploying either stops at its check before `up -d` or,
+already past it, replaces the container ("totum-fetch is replaced by 0.1.N; waiting up to …") and then waits for
+`/health`: let it end before rolling back, or the roll back and that replacement race.
+
+**The automatic hold checks apply only once the hold-aware scripts are on the Pi.** The scripts run from the Pi's clone,
+so they arrive with the timer's own pull of the first release that contains them (a deploy pulls `main` into that
+clone); a run after that pull uses them. Until then the Pi's scripts do not ask, so `disable --now` stops only the
+timer: a run already going finishes regardless, deploy included, and step 4 is the only wait that holds.
 
 To resume, enable the timer again by its full path, since `disable` can remove the link as well:
 `sudo systemctl enable --now /home/pi/code/totum/server/systemd/totum-update.timer`. A held run records nothing, so
@@ -184,7 +200,8 @@ switches CI's kick off; a hold does not need it.
 
 **Recovery when `totum-fetch` is down.** The idle guard reads `/targets` before anything else, so with the container down
 every deploy stops at exit 7 ("cannot read …/targets") and nothing rebuilds it. The manual override needs nothing from the
-service, with the release to run (Latest's number, or the one it ran) as `TOTUM_VERSION`. Its `up -d --build` is equivalent
+service, with the release to run (Latest's number, or the one it ran, such as `0.1.1182`, in place of `0.1.N` below) as
+`TOTUM_VERSION`. Its `up -d --build` is equivalent
 to the deploy's two steps, `docker compose build` then `docker compose up -d`, without the quiet check between them:
 
 ```bash
@@ -281,8 +298,9 @@ gh api -X POST repos/dewijones92/totum/environments/totum-pi/deployment-branch-p
 # On the laptop: the private key into that environment, then switch it on
 gh secret set TOTUM_PI_KICK_SSH_KEY --env totum-pi < ~/totum-pi-kick
 gh variable set TOTUM_PI_KICK_ENABLED --body true
-# Test it from the laptop: one line back, "started totum-update.service for 0.1.N ..." (or why it refused)
-ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> kick 0.1.N
+# Test it from the laptop with a real release number, the current Latest in place of 0.1.1182 ("0.1.N" is refused as
+# not a release number): one line back, "started totum-update.service for 0.1.1182 ..." (or why it refused)
+ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> kick 0.1.1182
 ssh -i ~/totum-pi-kick -o IdentitiesOnly=yes pi@<the Pi> uptime     # must say "refused", proving the key runs nothing else
 journalctl -t totum-kick -n 20 --no-pager                              # on the Pi
 ```
@@ -313,7 +331,8 @@ new key is two commands away.
 The unit gives docker as `sudo --preserve-env=TOTUM_VERSION docker`: `/var/lib/totum-fetch/fetch.env` is root-only, so a plain
 `docker compose` as `pi` fails with `open /var/lib/totum-fetch/fetch.env: permission denied`, and a plain `sudo docker` drops
 `TOTUM_VERSION`, which compose then refuses. The same form works by hand, which is still the way to deploy a particular release
-(or a prerelease) now, without waiting for the timer:
+(or a prerelease) now, without waiting for the timer. Put the real release number, such as `0.1.1182`, in place of
+`0.1.N`: the script refuses anything that is not three numbers.
 
 ```bash
 cd ~/code/totum

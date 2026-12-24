@@ -7,7 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import com.dewijones92.totum.queue.DownloadRoom
 import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.common.DOWNLOAD_ROOM_BANNER_TAG
-import com.dewijones92.totum.ui.common.DownloadRoomBanner
+import com.dewijones92.totum.ui.common.StatusBanner
+import com.dewijones92.totum.ui.common.downloadRoomBannerContent
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,7 +21,13 @@ class DownloadRoomBannerTest {
     fun pausedAutomaticDownloadsSayHowMuchIsFreeAndHowMuchIsNeeded() {
         val gb = 1024L * 1024 * 1024
         composeTestRule.setContent {
-            TotumTheme { DownloadRoomBanner(DownloadRoom((1.4 * gb).toLong()), padStatusBar = false) }
+            TotumTheme {
+                StatusBanner(
+                    downloadRoomBannerContent(DownloadRoom((1.4 * gb).toLong())),
+                    DOWNLOAD_ROOM_BANNER_TAG,
+                    padStatusBar = false,
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("⚠️ Automatic downloads paused: 1.4 GB free, needs 2 GB").assertIsDisplayed()
@@ -31,7 +38,9 @@ class DownloadRoomBannerTest {
 
     @Test
     fun nothingIsShownWhenDownloadsAreNotPaused() {
-        composeTestRule.setContent { TotumTheme { DownloadRoomBanner(null, padStatusBar = false) } }
+        composeTestRule.setContent {
+            TotumTheme { StatusBanner(downloadRoomBannerContent(null), DOWNLOAD_ROOM_BANNER_TAG, padStatusBar = false) }
+        }
 
         composeTestRule.onNodeWithTag(DOWNLOAD_ROOM_BANNER_TAG).assertDoesNotExist()
     }

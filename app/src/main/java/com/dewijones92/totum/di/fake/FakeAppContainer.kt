@@ -219,6 +219,7 @@ class FakeAppContainer(
     override val lockingDownloads: LockingDownloadManager =
         LockingDownloadManager(downloadManager, InMemoryDownloadLocks()),
     override val kidLock: KidLock = KidLock(),
+    override val autoDownloadsPausedForRoom: StateFlow<DownloadRoom?> = MutableStateFlow(null),
     override val gestureLock: GestureLock = GestureLock(InMemoryGestureLockStore()),
     override val feedCache: FeedCache = NoOpFeedCache,
     override val channelLatestUploads: ChannelLatestUploads = ChannelLatestUploads(
@@ -560,8 +561,6 @@ class FakeAppContainer(
 
     override fun autoDownloadAllowedNow(): Boolean = true
 
-    override val autoDownloadsPausedForRoom: kotlinx.coroutines.flow.StateFlow<DownloadRoom?> =
-        kotlinx.coroutines.flow.MutableStateFlow(null)
     override fun refreshExtractorEngine() = Unit
 
     override fun startQueueAutoDownload() = Unit
