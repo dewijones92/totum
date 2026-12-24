@@ -30,8 +30,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.R
+import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.ui.common.LocalPins
+import com.dewijones92.totum.ui.common.SelectableMediaList
 
 @Composable
 internal fun MusicLoading() {
@@ -65,6 +67,25 @@ internal fun MusicSubTitle(text: String) {
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
     )
 }
+
+@Composable
+internal fun SelectableSongs(
+    place: String,
+    songs: List<MediaItem>,
+    shown: List<MediaItem>,
+    modifier: Modifier = Modifier,
+    key: Any? = null,
+    content: @Composable () -> Unit,
+) = SelectableMediaList(
+    place,
+    songs,
+    shown,
+    { it },
+    modifier,
+    key = key,
+    downloadAudioOnly = true,
+    content = content,
+)
 
 internal data class MusicButton(
     val labelRes: Int,

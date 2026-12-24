@@ -53,6 +53,7 @@ class EpisodeDownloads(
         val items: List<PlayableItem>,
         val details: Map<MediaItemId, TorrentFileDetail> = emptyMap(),
         val poster: Deferred<HttpUrl?>? = null,
+        val whole: WholeList? = null,
     ) {
         val offersAChoice: Boolean get() = items.any { it.handle is PlayHandle.Video && !it.isSong }
         val extras: Set<MediaItemId> get() = details.filterValues { it.role == TorrentFileRole.EXTRA }.keys
@@ -66,8 +67,9 @@ class EpisodeDownloads(
         items: List<PlayableItem>,
         details: Map<MediaItemId, TorrentFileDetail> = emptyMap(),
         poster: Deferred<HttpUrl?>? = null,
+        whole: WholeList? = null,
     ) {
-        val ask = Ask(title, items, details, poster)
+        val ask = Ask(title, items, details, poster, whole)
         Diag.log(
             TAG,
             "choose episodes of \"$title\": ${items.size} offered, ${items.size - ask.extras.size} ticked, " +
@@ -88,7 +90,7 @@ class EpisodeDownloads(
             Diag.log(TAG, "sending ${picked.size} of ${ask.items.size} from \"${ask.title}\" home as ${choice.stored}")
             _asking.value = null
             val send = { items: List<PlayableItem> ->
-                items.forEach { atHome.start(it, choice.takeIf { _ -> it.handle is PlayHandle.Video }) }
+                items.forEach { atHome.start(it, it.fetchedAs(choice)) }
             }
             val poster = ask.poster
             if (poster == null) {
@@ -199,7 +201,13 @@ class EpisodeDownloads(
     }
 }
 
-private val PlayableItem.isSong: Boolean get() = item.contentKind == MediaContentKind.MUSIC
+internal val PlayableItem.isSong: Boolean get() = item.contentKind == MediaContentKind.MUSIC
+
+private fun PlayableItem.fetchedAs(choice: DownloadChoice): DownloadChoice? = when {
+    handle !is PlayHandle.Video -> null
+    isSong -> DownloadChoice.Sound
+    else -> choice
+}
 
 private fun replacesSound(item: PlayableItem, state: DownloadState?, choice: DownloadChoice): Boolean =
     state is DownloadState.Downloaded && state.audioOnly && choice is DownloadChoice.Video &&

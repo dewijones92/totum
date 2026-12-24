@@ -6,7 +6,9 @@ import com.dewijones92.totum.data.phone.PickedFile
 import com.dewijones92.totum.data.phone.PickedFileLocator
 import com.dewijones92.totum.data.phone.PickedFiles
 import com.dewijones92.totum.data.phone.SharedFileOffer
+import com.dewijones92.totum.data.playlist.PlaylistAddition
 import com.dewijones92.totum.domain.PhoneMediaKind
+import com.dewijones92.totum.domain.PlaylistId
 import com.dewijones92.totum.operations.Ended
 import com.dewijones92.totum.operations.OperationEnd
 import com.dewijones92.totum.operations.OperationKind
@@ -105,12 +107,15 @@ class AddedFilesTest {
             listOf(song, photo),
             via = "playlist-picker",
             subject = "Adding 2 files",
-            into = PlaylistLanding("Car rides") { items -> landed += items.map { it.item.title } },
+            into = PlaylistLanding("Car rides") { items ->
+                landed += items.map { it.item.title }
+                PlaylistAddition(PlaylistId("car"), "Car rides", added = items.size, already = 0)
+            },
         )
         advanceUntilIdle()
 
         assertEquals(listOf("a"), landed)
-        assertEquals("Car rides", added.latest.value!!.intoPlaylist)
+        assertEquals("Car rides", added.latest.value!!.intoPlaylist?.name)
         assertEquals(1, added.latest.value!!.items.size)
     }
 
@@ -125,6 +130,7 @@ class AddedFilesTest {
             subject = "Adding 1 file",
             into = PlaylistLanding("X") {
                 touched = true
+                PlaylistAddition(PlaylistId("x"), "X", added = it.size, already = 0)
             }
         )
         advanceUntilIdle()

@@ -209,6 +209,7 @@ import com.dewijones92.totum.domain.pillar
 import com.dewijones92.totum.domain.titleIsKnown
 import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.domain.toPlayableOrNull
+import com.dewijones92.totum.downloads.CollectionDownloads
 import com.dewijones92.totum.downloads.DownloadCancel
 import com.dewijones92.totum.downloads.DownloadChooser
 import com.dewijones92.totum.downloads.EpisodeDownloads
@@ -589,6 +590,7 @@ interface AppContainer {
     val phoneInbox: PhoneInboxHub? get() = null
     val lengthBackfill: LengthBackfill? get() = null
     val downloadChooser: DownloadChooser
+    val collectionDownloads: CollectionDownloads
     val placementChooser: PlacementChooser
     val channelChooser: ChannelChooser
 
@@ -1450,6 +1452,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             homeDownloads,
             { networkHealth.now().metered },
             knownQualities = { item -> item.asPlayable().fetchUrl?.let(videoResolver::knownQualities).orEmpty() },
+        )
+    }
+
+    override val collectionDownloads: CollectionDownloads by lazy {
+        CollectionDownloads(
+            downloadManager,
+            episodeDownloads,
+            downloadChooser,
+            applicationScope,
+            operations,
+            finding = { title -> context.getString(R.string.collection_finding, title) },
         )
     }
 

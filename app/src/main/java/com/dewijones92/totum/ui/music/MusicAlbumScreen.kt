@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.MaterialTheme
@@ -36,26 +35,25 @@ import com.dewijones92.totum.R
 import com.dewijones92.totum.data.queue.PlayPlacement
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.domain.MediaKind
-import com.dewijones92.totum.domain.OfflineCount
 import com.dewijones92.totum.domain.isYouTubeVideoId
 import com.dewijones92.totum.innertube.music.MusicAlbum
 import com.dewijones92.totum.pins.Pin
 import com.dewijones92.totum.queue.PlacementChooser
 import com.dewijones92.totum.ui.common.BackHeader
 import com.dewijones92.totum.ui.common.FactEmoji
-import com.dewijones92.totum.ui.common.HoldToConfirmAsk
-import com.dewijones92.totum.ui.common.HoldToConfirmTexts
 import com.dewijones92.totum.ui.common.ListToolsActions
 import com.dewijones92.totum.ui.common.LocalItemActions
 import com.dewijones92.totum.ui.common.LocalOpenMusicPage
 import com.dewijones92.totum.ui.common.MediaItemRow
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MusicPage
+import com.dewijones92.totum.ui.common.OfflineLine
 import com.dewijones92.totum.ui.common.TrackLikeHeart
 import com.dewijones92.totum.ui.common.applyTo
 import com.dewijones92.totum.ui.common.artistsPage
+import com.dewijones92.totum.ui.common.downloadAllButton
+import com.dewijones92.totum.ui.common.isSelecting
 import com.dewijones92.totum.ui.common.listToolsField
-import com.dewijones92.totum.ui.common.rememberHoldToConfirmAsk
 import com.dewijones92.totum.ui.common.rememberListTools
 
 @Composable
@@ -74,43 +72,49 @@ fun MusicAlbumScreen(container: AppContainer, page: MusicPage.Album, onBack: () 
         BackHeader(title = kind?.let { stringResource(it.labelRes) } ?: page.title, onBack = onBack) {
             ListToolsActions(tools, everyTrack.size)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            when (val current = state) {
-                MusicAlbumViewModel.State.Loading -> item { MusicLoading() }
-                is MusicAlbumViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
-                is MusicAlbumViewModel.State.Loaded -> {
-                    item { AlbumHeader(current.album) }
-                    item {
-                        val save = rememberAlbumSave(
-                            container.musicFavourites,
-                            container.applicationScope,
-                            current.album,
-                        )
-                        val downloadAsk = rememberHoldToConfirmAsk()
-                        val asks = AlbumAsks(container.placementChooser, downloadAsk)
-                        MusicButtons(
-                            albumButtons(current.album, viewModel, context, offline, asks) +
-                                listOfNotNull(save?.saveButton()) +
-                                pinButtons(current.album.asPin()),
-                        )
-                    }
-                    item { OfflineLine(offline) }
-                    item { AboutText(current.album.description) }
-                    listToolsField(tools, tracks.size, everyTrack.size)
-                    items(tracks, key = { item -> item.id.value }) { item ->
-                        val index = current.tracks.indexOf(item)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MediaItemRow(
-                                item = item,
-                                subtitleLines = listOfNotNull(
-                                    "${index + 1}. " + (item.author ?: current.album.artist.orEmpty()),
-                                ),
-                                pillar = MediaKind.VIDEO,
-                                onPlay = { viewModel.play(fromIndex = index) },
-                                onDownload = actions?.let { a -> { a.download(item, audioOnly = true) } },
-                                modifier = Modifier.weight(1f),
+        SelectableSongs("album", everyTrack, tracks, Modifier.weight(1f), key = page.label) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                when (val current = state) {
+                    MusicAlbumViewModel.State.Loading -> item { MusicLoading() }
+                    is MusicAlbumViewModel.State.Failed -> item { MusicFailed(viewModel::load) }
+                    is MusicAlbumViewModel.State.Loaded -> {
+                        item { AlbumHeader(current.album) }
+                        item {
+                            val save = rememberAlbumSave(
+                                container.musicFavourites,
+                                container.applicationScope,
+                                current.album,
                             )
-                            if (isYouTubeVideoId(item.id.value)) TrackLikeHeart(item.id.value, item.title)
+                            val download = downloadAllButton(offline, songsOnly = true) {
+                                val title = current.album.title
+                                container.collectionDownloads.ask(title, "an album page", viewModel.playables())
+                            }
+                            MusicButtons(
+                                albumButtons(current.album, viewModel, context, container.placementChooser, download) +
+                                    listOfNotNull(save?.saveButton()) +
+                                    pinButtons(current.album.asPin()),
+                            )
+                        }
+                        item { OfflineLine(offline) }
+                        item { AboutText(current.album.description) }
+                        listToolsField(tools, tracks.size, everyTrack.size)
+                        items(tracks, key = { item -> item.id.value }) { item ->
+                            val index = current.tracks.indexOf(item)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MediaItemRow(
+                                    item = item,
+                                    subtitleLines = listOfNotNull(
+                                        "${index + 1}. " + (item.author ?: current.album.artist.orEmpty()),
+                                    ),
+                                    pillar = MediaKind.VIDEO,
+                                    onPlay = { viewModel.play(fromIndex = index) },
+                                    onDownload = actions?.let { a -> { a.download(item, audioOnly = true) } },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isYouTubeVideoId(item.id.value) && !isSelecting()) {
+                                    TrackLikeHeart(item.id.value, item.title)
+                                }
+                            }
                         }
                     }
                 }
@@ -167,32 +171,26 @@ private fun albumButtons(
     album: MusicAlbum,
     viewModel: MusicAlbumViewModel,
     context: Context,
-    offline: OfflineCount,
-    asks: AlbumAsks,
+    placement: PlacementChooser,
+    download: MusicButton?,
 ): List<MusicButton> =
     listOfNotNull(
         MusicButton(R.string.music_play, Icons.Filled.PlayArrow, primary = true) {
-            asks.placement.ask("album play", album.title) { placement ->
-                viewModel.play(placement = placement)
-                toast(context, context.getString(placement.albumToast(), album.title))
+            placement.ask("album play", album.title) { chosen ->
+                viewModel.play(placement = chosen)
+                toast(context, context.getString(chosen.albumToast(), album.title))
             }
         },
         MusicButton(R.string.music_shuffle, Icons.Filled.Shuffle) {
-            asks.placement.askToShuffle("album shuffle", album.title) { placement, startAtRandom ->
-                viewModel.shuffle(startAtRandom, placement)
+            placement.askToShuffle("album shuffle", album.title) { chosen, startAtRandom ->
+                viewModel.shuffle(startAtRandom, chosen)
             }
         },
         MusicButton(R.string.music_add_to_end, Icons.AutoMirrored.Filled.QueueMusic) {
             viewModel.addToEnd()
             toast(context, context.getString(R.string.music_album_added, album.title))
         },
-        MusicButton(R.string.music_download_album, Icons.Outlined.Download) {
-            val toFetch = (offline.total - offline.downloaded - offline.inProgress).takeIf { it > 0 } ?: offline.total
-            asks.download(albumDownloadTexts(context, toFetch, album.title)) {
-                val count = viewModel.download()
-                toast(context, context.resources.getQuantityString(R.plurals.music_album_downloading, count, count))
-            }
-        }.takeIf { !offline.complete },
+        download,
         album.radio?.let {
             MusicButton(R.string.music_radio, Icons.Outlined.Radio) {
                 viewModel.startRadio()
@@ -202,22 +200,6 @@ private fun albumButtons(
         MusicButton(R.string.music_discover, Icons.Outlined.TravelExplore) { viewModel.startDiscover() },
     )
 
-@Composable
-private fun OfflineLine(offline: OfflineCount) {
-    if (offline.total == 0 || (offline.downloaded == 0 && offline.inProgress == 0)) return
-    val text = if (offline.complete) {
-        stringResource(R.string.music_album_offline)
-    } else {
-        stringResource(R.string.music_album_offline_progress, offline.downloaded, offline.total, offline.inProgress)
-    }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = if (offline.complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-}
-
 private fun MusicAlbum.asPin(): Pin = Pin.Album(browseId, title, thumbnailUrl?.value)
 
 internal fun toast(context: Context, message: String) {
@@ -226,17 +208,7 @@ internal fun toast(context: Context, message: String) {
 
 private val ART_SIZE = 132.dp
 
-private class AlbumAsks(val placement: PlacementChooser, val download: HoldToConfirmAsk)
-
 private fun PlayPlacement.albumToast(): Int = when (this) {
     PlayPlacement.END -> R.string.music_album_added
     PlayPlacement.NOW, PlayPlacement.AFTER_CURRENT -> R.string.music_album_queued
 }
-
-private fun albumDownloadTexts(context: Context, count: Int, title: String) = HoldToConfirmTexts(
-    title = null,
-    body = context.resources.getQuantityString(R.plurals.album_download_confirm, count, count, title),
-    yes = context.getString(R.string.music_download_album),
-    hint = context.getString(R.string.hold_to_download),
-    no = context.getString(R.string.group_download_no),
-)

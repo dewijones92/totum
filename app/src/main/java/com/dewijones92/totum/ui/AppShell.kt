@@ -38,7 +38,6 @@ import com.dewijones92.totum.domain.MediaKind
 import com.dewijones92.totum.domain.MediaSource
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.ReelStart
-import com.dewijones92.totum.downloads.AnswerDownloadsRequests
 import com.dewijones92.totum.navigation.TabNews
 import com.dewijones92.totum.navigation.TabSeenStore
 import com.dewijones92.totum.navigation.TopLevelDestination
@@ -75,6 +74,7 @@ import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
 import com.dewijones92.totum.ui.player.rememberWatchActions
+import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
 import com.dewijones92.totum.ui.queue.DockShown
 import com.dewijones92.totum.ui.queue.GroupDownloadAsk
@@ -148,8 +148,9 @@ fun AppShell(
     AnswerOpenPlayerRequests(openPlayerRequest, controller, openPlayer)
     LaunchedEffect(openMusicPage) { openMusicPage?.let(tabs::open) }
     AnswerCastStarts(offers)
-    AnswerDownloadsRequests(consume = false) {
-        Diag.log("nav", "Downloads asked for: switching to the Library from ${selected.name}")
+    AnswerLibraryRequests { what ->
+        Diag.log("nav", "$what asked for: switching to the Library from ${selected.name}")
+        tabs.tabChosen()
         selected = TopLevelDestination.Library
         showFullPlayer = false
         shortsReel = null
