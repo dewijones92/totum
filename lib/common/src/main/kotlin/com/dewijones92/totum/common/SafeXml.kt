@@ -89,7 +89,12 @@ public object SafeXml {
         hasNul: Boolean,
         sizeInBytes: () -> Int,
     ) {
-        val reason = refusalReason(text, hasNul, doctype) ?: return
+        val refusal = if (hasNul) {
+            "it holds NUL bytes, so it may be UTF-16 text whose prolog cannot be read"
+        } else {
+            XmlProlog(text, doctype).refusal()
+        }
+        val reason = refusal ?: return
         val total = documentsRefused.incrementAndGet()
         Diag.warn(
             TAG,
@@ -97,11 +102,6 @@ public object SafeXml {
                 "[doctype policy=$doctype, refused so far=$total]",
         )
         throw Refused("$caller: XML refused because $reason")
-    }
-
-    private fun refusalReason(text: String, hasNul: Boolean, doctype: Doctype): String? = when {
-        hasNul -> "it holds NUL bytes, so it may be UTF-16 text whose prolog cannot be read"
-        else -> XmlProlog(text, doctype).refusal()
     }
 
     private fun tryFeature(caller: String, factory: DocumentBuilderFactory, name: String, value: Boolean) =
