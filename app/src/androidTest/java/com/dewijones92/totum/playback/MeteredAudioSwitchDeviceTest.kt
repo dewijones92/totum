@@ -149,6 +149,13 @@ class MeteredAudioSwitchDeviceTest {
                 PlaybackMode.AUDIO,
                 container.appPreferences.settings.value.playbackMode,
             )
+            val soundOnly = PlaybackWaits.awaitStateOf(controller, MediaItemId(CLIP_ID), START_TIMEOUT_MS) {
+                it.isPlaying && !it.hasVideo
+            }
+            assertTrue(
+                "after the switch the clip must go on playing with no picture. State: ${controller.state.value}",
+                soundOnly != null,
+            )
         }
 
     /**
