@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,8 @@ fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Mo
         unreadable = stringResource(R.string.backup_failed),
         tooNew = stringResource(R.string.backup_too_new),
         restored = { done -> context.restored(done) },
+        importing = stringResource(R.string.import_export_working),
+        importedOf = { done, all -> context.getString(R.string.import_export_done_of, done, all) },
     )
     val viewModel: ImportExportViewModel =
         viewModel(factory = ImportExportViewModel.factory(container, messages))
@@ -210,23 +211,17 @@ private fun ExportSection(onExport: () -> Unit) {
 }
 
 @Composable
-private fun ImportResult(state: State) {
+internal fun ImportResult(state: State) {
     when (state) {
         State.Idle -> Unit
-        State.Working -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            CircularProgressIndicator(modifier = Modifier.height(20.dp))
-            Text(stringResource(R.string.import_export_working), modifier = Modifier.padding(start = 12.dp))
-        }
-        is State.Imported -> StatusText(summaryText(state.summary))
+        is State.Imported -> StatusText(summaryText(state.summary, state.stopped))
         is State.Failed -> StatusText(state.detail)
     }
 }
 
 @Composable
-private fun summaryText(summary: ImportSummary): String = buildList {
+private fun summaryText(summary: ImportSummary, stopped: Boolean): String = buildList {
+    if (stopped) add(stringResource(R.string.import_export_result_stopped))
     add(stringResource(R.string.import_export_result_added, summary.podcastsAdded, summary.channelsAdded))
     if (summary.alreadyPresent > 0) add(stringResource(R.string.import_export_result_already, summary.alreadyPresent))
     if (summary.channelsSkippedSignedOut > 0) {
