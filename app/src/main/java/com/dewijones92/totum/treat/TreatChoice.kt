@@ -43,8 +43,10 @@ data class TreatRunning(
     val ask: TargetSleepAsk? = null,
     val itemIds: List<String> = emptyList(),
     val stopAsked: Boolean = false,
+    val shownTitle: String? = null,
 ) {
     val on: Boolean get() = !targetId.isNullOrBlank()
+    val named: String get() = shownTitle ?: title.orEmpty()
 }
 
 object TreatCodec {

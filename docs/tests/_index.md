@@ -2084,3 +2084,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | A chosen time that has gone, to the minute | JVM unit | `:app` `ATimeThatHasGoneTest` |
 | The ➕ sheet says a time has gone before Set is tapped; the calendar can be left with Cancel | instrumented | `:app` `NewAlarmSheetTest` (2 new) |
 | The alarm board: an alarm in the next six days says its weekday, one a week or more away says its date | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |
+| The treat button's tile, strip, notification and "nothing to play" use the shielded title, after a restart too; the record keeps the real one | JVM unit | `:app` `TreatTest` (2 new) |
