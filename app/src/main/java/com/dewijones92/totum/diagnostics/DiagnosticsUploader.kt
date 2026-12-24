@@ -82,6 +82,7 @@ public class DiagnosticsUploader(
     }
     private val reportLock = Mutex()
     private val stateLock = Mutex()
+
     /** Who is waiting to hear about a report by name; each answers whether it was still waiting. */
     private val tellWhenSettled = ConcurrentHashMap<String, (UploadOutcome) -> Boolean>()
     private val waitingNow = MutableStateFlow(WaitingReports.NONE)
