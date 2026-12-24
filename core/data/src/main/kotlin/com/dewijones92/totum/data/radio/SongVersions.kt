@@ -42,7 +42,7 @@ internal fun titleKey(title: String, lead: String?): String {
     val text = folded(title)
     val parts = withoutVersionNotes(text).split(BETWEEN_PARTS).map { it.trim() }.filter { it.isNotEmpty() }
     val later = parts.drop(1)
-    val credited = lead != null && !later.all(::isVersionNote) && isCredit(parts.first(), lead)
+    val credited = lead != null && !later.all(ONLY_A_VERSION::matches) && isCredit(parts.first(), lead)
     val named = if (credited) later else parts
     val kept = named.filterIndexed { at, part -> at == 0 || !isVersionNote(part) }
     return words(kept.joinToString(" ", transform = ::withoutTrailingVersion))
@@ -50,7 +50,7 @@ internal fun titleKey(title: String, lead: String?): String {
         .ifEmpty { title.trim().lowercase().replace(SPACES, " ") }
 }
 
-/** Nothing but a version, or a remixer's name before "remix": a part that also holds a song's name is not one. */
+/** For a part after the song's name. Straight after the artist's, "Calabria Remix" or "Live in the Moment" is one. */
 private fun isVersionNote(part: String): Boolean =
     ONLY_A_VERSION.matches(part) || SOMEONES_REMIX.containsMatchIn(part) || LIVE.containsMatchIn(part)
 

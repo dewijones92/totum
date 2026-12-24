@@ -64,6 +64,8 @@ class SongVersionsTest {
             "Interstellar",
         )
         assertAllDifferent("Sing King", "Adele - Hello Karaoke", "Adele - Someone Like You Karaoke")
+        assertAllDifferent("Dj Dark", "Dj Dark - Calabria Remix", "Dj Dark - Bam Bam Remix", "Dj Dark")
+        assertSameSong("Live in the Moment", "Portugal. The Man", "Portugal. The Man - Live in the Moment")
     }
 
     @Test
