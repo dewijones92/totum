@@ -324,7 +324,7 @@ class MusicDiscoverTest {
 
     @Test
     fun `with nobody else credited, it falls back to the seed song's own radio and says so`() = runTest {
-        val others = (1..3).map { song("X", it) }
+        val others = listOf("X", "Y", "Z").map { song(it, 1) }
         val rig = composerRig(this, listOf(ArtistLink("S", "Artist S")), radioSongs = others)
         val ended = mutableListOf<OperationEnd>()
         val watcher = launchEnded(rig, ended)
@@ -408,6 +408,26 @@ class MusicDiscoverTest {
         assertTrue("ended as $end", end is OperationEnd.Failed && "reach" in end.why)
         assertEquals("the seed page asked once, then once more", listOf("S", "S"), rig.catalogue.artistRequests)
         assertTrue(rig.recent.recent.value.isEmpty())
+        watcher.cancel()
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `a Discover has no dial, and asking to re-tune it changes nothing and says why`() = runTest {
+        val rig = Rig(this, catalogue(*wide))
+        rig.radio.startDiscover(DiscoverSeed("Seed", artistId = "S", artistName = "Artist S"))
+        advanceUntilIdle()
+        val before = rig.queue.state.value.entries.map { it.item.item.id }
+        val ended = mutableListOf<OperationEnd>()
+        val watcher = launchEnded(rig, ended)
+
+        val changed = rig.radio.retune(null)
+        advanceUntilIdle()
+
+        assertEquals(null, rig.radio.tuning.value)
+        assertFalse(changed)
+        assertEquals(before, rig.queue.state.value.entries.map { it.item.item.id })
+        assertTrue("ended as $ended", ended.single() is OperationEnd.NothingBecause)
         watcher.cancel()
         rig.work.cancel()
     }

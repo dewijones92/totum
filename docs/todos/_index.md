@@ -1,7 +1,7 @@
 ---
 title: Backlog
 kind: index
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Backlog
@@ -22,7 +22,7 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | [📉 Diagnostics and gate follow-ups (the freshen's cadence, the group page lane, two slots for the sweep)](diagnostics-and-gate-follow-ups.md) | diagnostics/network | low | open 2026-12-11 (wave F pack F2; ADR 238 built and unit-tested, not seen on a phone; the freshen cannot finish 1,634 feeds in 8 minutes at 2 a second, Dewi's call) |
 | [The morning job runs an hour off on the two nights the clocks change](morning-job-an-hour-off-when-the-clocks-change.md) | platform | low | done 2026-12-12 (wave F pack F5, ADR 240: the aim is worked out in the device's zone; the 08:30 and 06:30 cases were seen red in `MorningWorkerTest` first; not seen on a phone) |
 | [🔢 Put in order follow-ups](put-in-order-follow-ups.md) | queue | low | open 2026-12-11 (wave E pack N; ADR 233 built and unit-tested, not seen on a device; the Pi must be on this build, a device's Undo restores by ids, the player's Up next has no entry, header width unchecked) |
-| [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | radio variety built 2026-12-11 (wave E pack M, ADR 27: 3 songs per artist per batch, seed artist exempt); Discover "nothing" open, not reproducible from the report |
+| [🎲 Radio and mix are predictable; Discover says "couldn't find anything"](radio-variety-and-discover-nothing.md) | music | medium | radio variety built 2026-12-11 (ADR 27) and again 2026-12-24 with a dial, rests and moods (ADR 256; numbers to check against real reports); Discover "nothing" open, not reproducible from the report |
 | [🔔 Which notification actions Android shows, and in what order](notification-action-slots.md) | player | low | open 2026-12-11 (wave E pack I1; ADR 236; two playback overflow buttons, none seen on a device) |
 | [😴 End-of-chapter sleep, and a Moments tile, on a Pi target](chapter-sleep-on-targets.md) | player/targets | low | open 2026-12-11 (wave E pack I1; ADR 236; a protocol change, Dewi's call) |
 | [🐌 A throttled client could start the next item on another route](throttled-client-penalty-across-items.md) | playback | medium | open 2026-12-11 (wave E pack L; ADR 231 remembers a throttle per item only; the per-client counts decide whether to widen it) |

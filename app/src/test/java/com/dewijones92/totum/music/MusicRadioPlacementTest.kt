@@ -3,6 +3,7 @@ package com.dewijones92.totum.music
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.history.fake.InMemoryPlayHistoryStore
 import com.dewijones92.totum.data.queue.PlayPlacement
+import com.dewijones92.totum.data.radio.RadioVariety
 import com.dewijones92.totum.data.sponsorblock.SkipSegmentSource
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -82,7 +83,13 @@ class MusicRadioPlacementTest {
             ),
             scope = work,
         )
-        val radio = MusicRadio(catalogue, queue, work, placementChooser = chooser)
+        val radio = MusicRadio(
+            catalogue,
+            queue,
+            work,
+            placementChooser = chooser,
+            variety = { RadioVariety.FAMILIAR },
+        )
 
         init {
             work.launch {

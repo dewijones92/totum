@@ -70,7 +70,27 @@ public data class MusicArtist(
 /** A see-all page: an artist's every song, or every album or single. */
 public data class MusicListing(public val browseId: String, public val params: String?)
 
-public data class RadioBatch(public val songs: List<MusicSong>, public val continuation: String?)
+public data class RadioMood(public val name: String, public val seed: RadioSeed)
+
+public data class RadioChips(
+    public val all: RadioSeed? = null,
+    public val popular: RadioSeed? = null,
+    public val discover: RadioSeed? = null,
+    public val deepCuts: RadioSeed? = null,
+    public val moods: List<RadioMood> = emptyList(),
+) {
+    public val isEmpty: Boolean get() = this == NONE
+
+    public companion object {
+        public val NONE: RadioChips = RadioChips()
+    }
+}
+
+public data class RadioBatch(
+    public val songs: List<MusicSong>,
+    public val continuation: String?,
+    public val chips: RadioChips = RadioChips.NONE,
+)
 
 public sealed interface MusicResult<out T> {
     public data class Success<T>(public val value: T) : MusicResult<T>

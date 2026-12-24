@@ -1,4 +1,4 @@
-package com.dewijones92.totum.music
+package com.dewijones92.totum.data.radio
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.innertube.music.MusicSong
