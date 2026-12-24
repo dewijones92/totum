@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dewijones92.totum.MainActivity
 import com.dewijones92.totum.TotumApplication
 import com.dewijones92.totum.common.Breadcrumbs
+import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 import com.dewijones92.totum.domain.PlayHandle
@@ -15,6 +16,7 @@ import com.dewijones92.totum.support.DeviceRadios.goOnline
 import com.dewijones92.totum.support.DeviceRadios.shell
 import com.dewijones92.totum.support.LeavesTheAppAsItFound
 import com.dewijones92.totum.support.PlaybackWaits
+import com.dewijones92.totum.support.RangedMediaServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -39,8 +41,11 @@ import java.io.File
  * a mobile and a Wi-Fi network, so `svc wifi disable` falls back to mobile exactly as a phone does
  * when you walk out of the house — which is the scenario, not an approximation of it.
  *
- * **What this deliberately does NOT prove:** that less data is used. The clip is a local file, so
- * nothing is downloaded either way. The saving was measured separately and is not in doubt (15.2
+ * The clip is STREAMED, from a server inside this test, because a clip playing from a file on the phone
+ * keeps its picture (report 20261224T094124) and has its own case here.
+ *
+ * **What this deliberately does NOT prove:** that less data is used. The server is on the device, so
+ * nothing crosses the mobile network either way. The saving was measured separately and is not in doubt (15.2
  * MB/min against 2.1); what was unproven is the machinery, and that is what runs here.
  *
  * The clip is a 90-second black 320x240 H.264 with silent audio, ~69KB, generated with ffmpeg
@@ -63,6 +68,7 @@ class MeteredAudioSwitchDeviceTest {
     private val queue get() = container.playbackQueue
 
     private lateinit var clip: File
+    private lateinit var server: RangedMediaServer
 
     @Before
     fun setUp() {
@@ -70,6 +76,7 @@ class MeteredAudioSwitchDeviceTest {
         instrumentation.context.assets.open("clip.mp4").use { input ->
             clip.outputStream().use(input::copyTo)
         }
+        server = RangedMediaServer(clip.readBytes(), contentType = "video/mp4")
         goOnline()
         runBlocking(Dispatchers.Main) {
             awaitControllerConnected()
@@ -115,25 +122,21 @@ class MeteredAudioSwitchDeviceTest {
             controller.player?.clearMediaItems()
             container.appPreferences.setPlaybackMode(PlaybackMode.AUTO)
         }
+        server.close()
         clip.delete()
     }
 
     @Test
     fun `dropping onto mobile data while a video plays switches it to audio`() =
         runBlocking(Dispatchers.Main) {
-            queue.playNow(videoClip())
+            queue.playNow(streamedClip())
             assertTrue("the clip never started playing with video", awaitPlayingVideo())
 
             // Off Wi-Fi, onto mobile — the emulator keeps a cellular network up, so this is a
             // change of network rather than a loss of one.
             shell("svc wifi disable")
 
-            val switched = withTimeoutOrNull(SWITCH_TIMEOUT_MS) {
-                while (Breadcrumbs.snapshot().none { "switching to audio only" in it.message }) {
-                    delay(POLL_MS)
-                }
-                true
-            } ?: false
+            val switched = awaitTrail("switching to audio only")
 
             assertTrue(
                 "walking onto mobile data with a video playing must switch to audio. Trail: " +
@@ -154,7 +157,7 @@ class MeteredAudioSwitchDeviceTest {
      */
     @Test
     fun `a momentary drop onto mobile data changes nothing`() = runBlocking(Dispatchers.Main) {
-        queue.playNow(videoClip())
+        queue.playNow(streamedClip())
         assertTrue("the clip never started playing with video", awaitPlayingVideo())
 
         shell("svc wifi disable")
@@ -169,16 +172,46 @@ class MeteredAudioSwitchDeviceTest {
         )
     }
 
-    private fun videoClip() = PlayableItem(
+    /** The wait is for the switch's own words, so passing means it looked at the clip and left it alone. */
+    @Test
+    fun `a video playing from a file on the phone keeps its picture on mobile data`() = runBlocking(Dispatchers.Main) {
+        queue.playNow(downloadedClip())
+        assertTrue("the clip never started playing with video", awaitPlayingVideo())
+
+        shell("svc wifi disable")
+
+        assertTrue(
+            "the switch never considered the clip on mobile data. Trail: " +
+                Breadcrumbs.snapshot().map { it.message }.filter { "data" in it || "metered" in it },
+            awaitTrail("not switching, it plays from a file on this phone"),
+        )
+        assertEquals(
+            "a file on the phone costs no data, so its picture stays",
+            PlaybackMode.VIDEO,
+            container.appPreferences.settings.value.playbackMode,
+        )
+    }
+
+    private suspend fun awaitTrail(words: String): Boolean = withTimeoutOrNull(SWITCH_TIMEOUT_MS) {
+        while (Breadcrumbs.snapshot().none { words in it.message }) delay(POLL_MS)
+        true
+    } ?: false
+
+    private fun streamedClip() =
+        clipPlayedBy(PlayHandle.Podcast(), mediaUrl = HttpUrl.of(server.url("/clip.mp4")))
+
+    private fun downloadedClip() = clipPlayedBy(PlayHandle.Podcast(clip.absolutePath), mediaUrl = null)
+
+    private fun clipPlayedBy(handle: PlayHandle, mediaUrl: HttpUrl?) = PlayableItem(
         item = MediaItem(
             id = MediaItemId(CLIP_ID),
             sourceId = SourceId("test"),
             title = "a clip with a picture",
             publishedAt = null,
             duration = null,
-            mediaUrl = null,
+            mediaUrl = mediaUrl,
         ),
-        handle = PlayHandle.Podcast(clip.absolutePath),
+        handle = handle,
     )
 
     private suspend fun awaitPlayingVideo(): Boolean =

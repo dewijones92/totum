@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.radio
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.innertube.music.MusicSong
+import com.dewijones92.totum.innertube.music.SongOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -169,6 +170,148 @@ class RadioPickerTest {
         )
 
         assertEquals("seed", picked.ids().first())
+    }
+
+    @Test
+    fun `a radio not started from a song opens with a fresh song by the seed's artist`() {
+        val batch = songs(12) + (1..4).map { song("own$it", "Seed & Friend") }
+        val ask = RadioPickAsk(
+            RadioVariety.BALANCED,
+            seedArtists = setOf("seed"),
+            heard = heard("own1" to daysAgo(1), "own2" to daysAgo(1)),
+            opensWithSeedArtist = true,
+        )
+
+        val openers = (1..60).map { picker.pick(batch, ask) }
+
+        assertEquals(setOf("own3", "own4"), openers.map { it.ids().first() }.toSet())
+        assertEquals(setOf(RadioOpener.SEED_ARTIST), openers.map { it.opener }.toSet())
+        assertTrue("no song twice", openers.all { it.ids().distinct() == it.ids() })
+    }
+
+    @Test
+    fun `with nothing fresh by the seed's artist it opens with whatever is first, and says so`() {
+        val batch = songs(12) + song("own1", "Seed")
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(
+                RadioVariety.BALANCED,
+                seedArtists = setOf("seed"),
+                heard = heard("own1" to daysAgo(1)),
+                opensWithSeedArtist = true,
+            ),
+        )
+
+        assertEquals(12, picked.kept.size)
+        assertFalse("own1" in picked.ids())
+        assertEquals(RadioOpener.FIRST_LEFT, picked.opener)
+    }
+
+    @Test
+    fun `familiar opens as YouTube does even when asked for the seed's artist`() {
+        val batch = songs(3) + song("own1", "Seed")
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(RadioVariety.FAMILIAR, seedArtists = setOf("seed"), opensWithSeedArtist = true),
+        )
+
+        assertEquals(batch, picked.kept)
+        assertEquals(RadioOpener.YOUTUBES_ORDER, picked.opener)
+    }
+
+    private fun version(id: String, title: String, artist: String, origin: SongOrigin = SongOrigin.Track) =
+        song(id, artist).copy(title = title, origin = origin)
+
+    @Test
+    fun `one version of a song is kept, the official track first, and a cover by another artist stays`() {
+        val batch = songs(12) + listOf(
+            version("fast", "Mi Chico (Sped Up)", "DJ Goja"),
+            version("video", "Mi Chico (Official Video)", "DJ Goja, Melody", SongOrigin.OfficialVideo),
+            version("track", "Mi Chico", "DJ Goja & Melody"),
+            version("cover", "Mi Chico", "Somebody Else"),
+        )
+
+        val picked = picker.pick(batch, RadioPickAsk(RadioVariety.BALANCED))
+
+        assertEquals(setOf("track", "cover"), picked.ids().filterNot { it.startsWith("s") }.toSet())
+        assertEquals(2, picked.doubles)
+    }
+
+    @Test
+    fun `another version of the song it opens with, or of one the station had, is left out`() {
+        val batch = songs(12) + listOf(
+            version("video", "Dai Dai (Official Video)", "Shakira & Burna Boy", SongOrigin.OfficialVideo),
+            version("track", "Dai Dai", "Shakira"),
+            version("again", "Zoo (Live)", "Shakira"),
+        )
+
+        val picked = picker.pick(
+            batch,
+            RadioPickAsk(
+                RadioVariety.ADVENTUROUS,
+                opensWith = listOf("video"),
+                songsTaken = setOfNotNull(songKey("Zoo", "Shakira")),
+            ),
+        )
+
+        assertEquals("video", picked.ids().first())
+        assertTrue("${picked.ids()}", picked.ids().none { it == "track" || it == "again" })
+        assertEquals(2, picked.doubles)
+        assertEquals(RadioOpener.CHOSEN, picked.opener)
+    }
+
+    @Test
+    fun `familiar keeps every version, as before`() {
+        val batch = listOf(version("track", "Mi Chico", "DJ Goja"), version("fast", "Mi Chico (Sped Up)", "DJ Goja"))
+
+        val ask = RadioPickAsk(RadioVariety.FAMILIAR, songsTaken = batch.songKeys())
+
+        assertEquals(batch, picker.pick(batch, ask).kept)
+    }
+
+    private fun uploads(count: Int) = songs(count, "u").map { it.copy(origin = SongOrigin.Other("UGC")) }
+
+    @Test
+    fun `users' uploads are left out while enough other songs remain, and a song with no label stays`() {
+        val batch = uploads(5) + songs(10)
+
+        val picked = picker.pick(batch, RadioPickAsk(RadioVariety.ADVENTUROUS))
+
+        assertEquals(songs(10).map { it.videoId }.toSet(), picked.ids().toSet())
+        assertEquals(5, picked.uploadsLeftOut)
+        assertEquals(0, picked.uploadsPutBack)
+    }
+
+    @Test
+    fun `users' uploads come back when songs are short, after the official songs that were resting`() {
+        val batch = uploads(9) + songs(6)
+        val ask = RadioPickAsk(RadioVariety.BALANCED, heard = heard("s1" to daysAgo(1), "s2" to daysAgo(2)))
+
+        val picked = picker.pick(batch, ask)
+
+        assertEquals(listOf("s2", "s1", "u1", "u2", "u3", "u4"), picked.ids().drop(4))
+        assertEquals(2, picked.putBack)
+        assertEquals(5, picked.uploadsLeftOut)
+        assertEquals(4, picked.uploadsPutBack)
+    }
+
+    @Test
+    fun `a radio of nothing but users' uploads still plays, and a seed that is one still opens`() {
+        assertEquals(3, picker.pick(uploads(3), RadioPickAsk(RadioVariety.BALANCED)).kept.size)
+
+        val picked = picker.pick(songs(12) + uploads(2), RadioPickAsk(RadioVariety.BALANCED, opensWith = listOf("u2")))
+
+        assertEquals("u2", picked.ids().first())
+        assertFalse("u1" in picked.ids())
+    }
+
+    @Test
+    fun `familiar keeps users' uploads where YouTube put them`() {
+        val batch = uploads(3) + songs(12)
+
+        assertEquals(batch, picker.pick(batch, RadioPickAsk(RadioVariety.FAMILIAR)).kept)
     }
 
     private companion object {

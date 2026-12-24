@@ -1819,6 +1819,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             playingVideoId = {
                 playbackController.state.value?.takeIf { it.hasVideo && it.isPlaying }?.itemId
             },
+            playsFromThisPhone = { PlayRoutes.playsFromThisPhone(it.value) },
             switchToAudio = {
                 // The real "listen only" mode, not a private one — so the player's own toggle is
                 // the undo, and the choice survives to the next item as the person would expect.

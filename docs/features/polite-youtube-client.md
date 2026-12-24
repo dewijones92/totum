@@ -3,7 +3,7 @@ title: A polite YouTube client
 kind: feature
 status: built 2026-10-15; the Pi shares it since 2026-11-07 (unit-tested; not yet seen on the Pi or the phone)
 area: network/playback
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # A polite YouTube client
@@ -25,7 +25,14 @@ bot-blocked the home IP. See [ADR 51](../adr/0051-a-polite-youtube-client.md).
 - **Look-ahead** (`ReadyAhead`) is skipped while YouTube asks us to slow down.
 - **One visitor id per install** (`PrefsVisitorIdStore`) instead of a fresh one each launch.
 - **Banner** on every tab while either lasts: "🐢 YouTube says slow down" or "🤖 YouTube bot check", each
-  with the time it ends.
+  with the time it ends. Since 2026-12-18 ([ADR 255](../adr/0255-a-yellow-banner-hides-itself-after-five-seconds-and-a-red-one-stays.md))
+  it is yellow and **hides itself after 5 seconds on screen**, so a 429 during a video waits until the player closes (it
+  stays hidden over tab switches, returns from the
+  background and a renewal before the end, with its new time or reason; one renewed after its end, a change of kind,
+  slow-down to bot check or signed in to signed out, or a new app launch shows it again); the back-off itself is unchanged and
+  the `polite.*` keys below say whether it is still in force. `banner.polite-banner` in the report's `vitals` and the
+  `[banner]` log lines say whether the banner was shown or had hidden. Its words come from `politeBannerContent`
+  (`ui/common/PoliteBanner.kt`) and it is drawn by the one `StatusBanner`, called from `ShellBanners`.
 - **Diagnostics**: `polite.slowDown`, `polite.botBackOff`, and `polite.lastHour.<host>` (calls, 429s and
   other 4xx in the last hour, every host). Vitals `polite.calls`, `polite.waitedMs`,
   `polite.tooManyRequests`, `polite.botRefusals`, `polite.botBackOffSkips`. Gate waits are summarised at

@@ -23,6 +23,18 @@ class PlayRoutesTest {
     }
 
     @Test
+    fun `only a play from a file on the phone counts as playing from this phone`() {
+        PlayRoutes.record("from-disk", routeOf("file:/data/downloads/1.media", fromDisk = true))
+        PlayRoutes.record("from-the-web", routeOf("https://example.com/a.mp4", fromDisk = false))
+        PlayRoutes.record("from-a-torrent", routeOf("http://127.0.0.1:9000/a.mkv", fromDisk = false))
+
+        assertEquals(true, PlayRoutes.playsFromThisPhone("from-disk"))
+        assertEquals(false, PlayRoutes.playsFromThisPhone("from-the-web"))
+        assertEquals(false, PlayRoutes.playsFromThisPhone("from-a-torrent"))
+        assertEquals(false, PlayRoutes.playsFromThisPhone("no-route-recorded"))
+    }
+
+    @Test
     fun `a play that has been decided but not handed over does not inherit the route of an earlier play`() {
         PlayRoutes.record("replayed-later", "hls")
 

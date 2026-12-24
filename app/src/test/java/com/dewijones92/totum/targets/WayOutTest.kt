@@ -56,6 +56,7 @@ class WayOutTest {
         formatSupported = true,
         mimeType = "audio/eac3",
     )
+    private val silent = PlaybackProblem.NoDecoderForSound("AC-4", instead = null)
     private val tooBig = PlaybackProblem.CannotDecode(
         TrackKind.VIDEO,
         "VP9",
@@ -70,6 +71,16 @@ class WayOutTest {
         val way = way(stopped, item("torrent:abc"), listOf(phone, asleep, lounge))
 
         assertEquals(WayOut.PlayOn(lounge), way)
+    }
+
+    @Test
+    fun `a torrent that plays without sound is offered on a Pi device, and one playing another track is not`() {
+        val torrent = item("torrent:abc")
+        val options = listOf(phone, lounge)
+
+        assertEquals(WayOut.PlayOn(lounge), way(silent, torrent, options))
+        assertNull(way(silent.copy(instead = "AAC"), torrent, options))
+        assertNull(way(silent, item("plain"), options, reach = 1080, downloaded = true))
     }
 
     @Test
@@ -91,7 +102,7 @@ class WayOutTest {
     fun `a film is never offered on a speaker, whether its picture or its sound failed`() {
         val film = item("jellyfin:abc")
 
-        listOf(tooBig, stopped).forEach { problem ->
+        listOf(tooBig, stopped, silent).forEach { problem ->
             assertNull(way(problem, film, listOf(phone, soundbar)))
             assertEquals(WayOut.PlayOn(lounge), way(problem, film, listOf(phone, soundbar, lounge)))
             assertEquals(WayOut.PlayOn(asleep), way(problem, film, listOf(phone, soundbar, asleep)))
@@ -102,7 +113,10 @@ class WayOutTest {
     fun `a song or an episode whose sound failed may be offered on a speaker`() {
         val song = item("home-file", extension = "flac")
 
-        assertEquals(WayOut.PlayOn(soundbar), way(stopped, song, listOf(phone, soundbar, lounge), heldAtHome = true))
+        listOf(stopped, silent).forEach { problem ->
+            val way = way(problem, song, listOf(phone, soundbar, lounge), heldAtHome = true)
+            assertEquals(WayOut.PlayOn(soundbar), way)
+        }
     }
 
     @Test

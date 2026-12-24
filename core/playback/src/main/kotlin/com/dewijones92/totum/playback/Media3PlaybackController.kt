@@ -339,6 +339,9 @@ public class Media3PlaybackController(
                         report = { _events.tryEmit(it) },
                     ),
                 )
+                connected.addListener(
+                    SoundDecoderWatch(player = { controller }, report = { _events.tryEmit(it) }),
+                )
                 remoteEnd.onEnded = { ended -> announceEnd("the receiver dropped it", ended) }
                 connected.addListener(remoteEnd)
                 connected.currentMediaItem?.mediaId?.ifBlank { null }?.takeIf { !connected.playWhenReady }?.let {
@@ -1762,6 +1765,8 @@ public class Media3PlaybackController(
             hasVideo = HiddenPictureGate.hasVideo(currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO), picturePark),
             hasPictureTrack = currentTracks.containsType(C.TRACK_TYPE_VIDEO),
             picturePark = picturePark,
+            undecodableSound = (SoundChoice.of(currentTracks.soundTracksSeen()) as? SoundChoice.Silent)
+                ?.undecodable?.takeUnless { isOnAReceiver() },
             videoAspectRatio = videoSize.takeIf { it.width > 0 && it.height > 0 }
                 ?.let { it.width * it.pixelWidthHeightRatio / it.height },
             hasEnded = playbackState == Player.STATE_ENDED,

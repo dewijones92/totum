@@ -15,6 +15,7 @@ class MeteredAudioSwitchOverLimitTest {
     private var metered = true
     private var playing: MediaItemId? = item
     private var overLimit = true
+    private var onThisPhone = false
     private var switchSucceeds = true
     private var switches = 0
     private val announced = mutableListOf<MediaItemId>()
@@ -23,6 +24,7 @@ class MeteredAudioSwitchOverLimitTest {
     private fun TestScope.switcher() = MeteredAudioSwitch(
         metered = { metered },
         playingVideoId = { playing },
+        playsFromThisPhone = { onThisPhone },
         switchToAudio = {
             switches++
             if (switchSucceeds) playing = null
@@ -33,6 +35,17 @@ class MeteredAudioSwitchOverLimitTest {
         overLimit = { overLimit },
         announceOverLimit = { announcedOverLimit += it },
     ).also { it.start() }
+
+    @Test
+    fun `over the daily limit a video playing from a file on the phone still keeps its picture`() = runTest {
+        onThisPhone = true
+        switcher()
+
+        advanceTimeBy(60_000)
+
+        assertEquals(0, switches)
+        assertEquals(emptyList<MediaItemId>(), announcedOverLimit)
+    }
 
     @Test
     fun `over the daily limit the switch says the limit was reached, not the ordinary words`() = runTest {

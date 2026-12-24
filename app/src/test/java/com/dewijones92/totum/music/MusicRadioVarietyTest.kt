@@ -206,6 +206,38 @@ class MusicRadioVarietyTest {
         rig.work.cancel()
     }
 
+    private suspend fun TestScope.openersOfThreeStarts(from: RadioSeed): List<String> {
+        val opening = listOf(song("seed", "Seed Singer")) + songs("all", 30) +
+            (1..6).map { song("own$it", "Seed Singer") }
+        val rig = Rig(this, Stations(mapOf(from to listOf(page(opening, next = null)))))
+        val plays = mutableMapOf<String, SongPlay>()
+        val openers = (1..3).map {
+            rig.radio.start(from, "Seed Singer")
+            advanceUntilIdle()
+            val opener = rig.ids().first()
+            plays[opener] = SongPlay(now - 1_000, skipped = false)
+            rig.heard = RecentlyHeard(plays.toMap())
+            rig.queue.clear()
+            advanceUntilIdle()
+            opener
+        }
+        rig.work.cancel()
+        return openers
+    }
+
+    @Test
+    fun `an artist's radio opens with another of their songs each time once the last opener was heard`() = runTest {
+        val openers = openersOfThreeStarts(RadioSeed("seed", "RDEM-artist", "p"))
+
+        assertEquals("$openers", 3, openers.distinct().size)
+        assertTrue("$openers", openers.all { it == "seed" || it.startsWith("own") })
+    }
+
+    @Test
+    fun `a song's own radio opens with that song every time, however lately it was heard`() = runTest {
+        assertEquals(listOf("seed", "seed", "seed"), openersOfThreeStarts(seed))
+    }
+
     @Test
     fun `familiar asks once and keeps YouTube's order, whatever was heard`() = runTest {
         val catalogue = everyStation(count = 8)
@@ -326,6 +358,53 @@ class MusicRadioVarietyTest {
         rig.playLast()
         advanceUntilIdle()
         assertEquals(sleep.seed to "page-1", catalogue.asked.last())
+        rig.work.cancel()
+    }
+
+    private fun version(id: String, title: String) = song(id, "Shakira & Burna Boy").copy(title = title)
+
+    private fun versionsLater() = Stations(
+        mapOf(
+            seed to listOf(
+                page(listOf(version("seed", "Dai Dai")) + songs("all", 5), next = 1, chips),
+                page(listOf(version("video", "Dai Dai (Official Video)")) + songs("more", 5), next = 2),
+            ),
+            discover to listOf(page(listOf(version("live", "Dai Dai (Live)")) + songs("dis", 5), next = null)),
+            deepCuts to listOf(page(listOf(version("slow", "Dai Dai (Slowed)")) + songs("deep", 5), next = null)),
+            sleep.seed to listOf(page(listOf(version("mono", "Dai Dai - Mono")) + songs("sleep", 5), next = null)),
+        ),
+    )
+
+    @Test
+    fun `another version of a song the station has had stays out of its top-ups, after a restart too`() = runTest {
+        val file = savedRadio()
+        val catalogue = versionsLater()
+        val rig = Rig(this, catalogue, file = file)
+        rig.radio.start(seed, "Dai Dai")
+        advanceUntilIdle()
+        assertTrue(file.readText(), "shakira|dai dai" in file.readText())
+        rig.anotherRadio()
+        advanceUntilIdle()
+
+        rig.playLast()
+        advanceUntilIdle()
+
+        assertTrue("it topped up: ${catalogue.asked}", catalogue.asked.size > 2)
+        assertEquals(listOf("seed"), rig.ids().filter { it in setOf("seed", "video", "live", "slow") })
+        rig.work.cancel()
+    }
+
+    @Test
+    fun `another version of the song playing stays out of a re-tune`() = runTest {
+        val rig = Rig(this, versionsLater())
+        rig.radio.start(seed, "Dai Dai")
+        advanceUntilIdle()
+
+        assertTrue(rig.radio.retune("Sleep"))
+        advanceUntilIdle()
+
+        assertEquals("seed", rig.ids().first())
+        assertEquals(songs("sleep", 5).map { it.videoId }.toSet(), rig.ids().drop(1).toSet())
         rig.work.cancel()
     }
 

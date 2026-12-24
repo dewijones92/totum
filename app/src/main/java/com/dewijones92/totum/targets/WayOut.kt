@@ -26,8 +26,11 @@ internal data class WayOutFacts(
 )
 
 internal fun wayOutOf(problem: PlaybackProblem, item: PlayableItem?, facts: WayOutFacts): WayOut? {
-    if (problem !is PlaybackProblem.CannotDecode || item == null) return null
-    return homeDeviceFor(problem, item, facts)?.let { WayOut.PlayOn(it) } ?: smallerCopy(problem, item, facts)
+    val decode = problem as? PlaybackProblem.CannotDecode
+    val silent = problem is PlaybackProblem.NoDecoderForSound && problem.instead == null
+    if (item == null || decode == null && !silent) return null
+    return homeDeviceFor(problem, item, facts)?.let { WayOut.PlayOn(it) }
+        ?: decode?.let { smallerCopy(it, item, facts) }
 }
 
 private fun homeDeviceFor(problem: PlaybackProblem, item: PlayableItem, facts: WayOutFacts): PlayOnOption? {

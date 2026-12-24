@@ -322,6 +322,7 @@ public data class PlaybackState(
     val hasPictureTrack: Boolean = false,
     val picturePark: Boolean = false,
     val castLoading: Boolean = false,
+    val undecodableSound: String? = null,
     val live: Boolean = false,
     /** Skip (e.g. SponsorBlock) segments for the current item — drawn on the seek bar. */
     val skipSegments: List<SkipSegment> = emptyList(),

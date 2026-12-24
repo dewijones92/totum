@@ -121,7 +121,7 @@ internal fun Context.refusalMessage(
     reach: (PlaybackProblem.CannotDecode) -> Int? = { null },
 ): String {
     if (startsSoon != null) return startsSoonMessage(tap.title, startsSoon)
-    tap.problem?.let { return getString(R.string.refused_tap, tap.title, problemWords(it, reach)) }
+    tap.problem?.let { return problemMessage(tap.title, it, reach) }
     val why = getString(
         when (tap.reason) {
             Refusal.NotOnThisDevice -> R.string.refused_offline
@@ -133,12 +133,23 @@ internal fun Context.refusalMessage(
     return getString(R.string.refused_tap, tap.title, why)
 }
 
-private fun Context.problemWords(problem: PlaybackProblem, reach: (PlaybackProblem.CannotDecode) -> Int?): String =
-    when (problem) {
+private fun Context.problemMessage(
+    title: String,
+    problem: PlaybackProblem,
+    reach: (PlaybackProblem.CannotDecode) -> Int?,
+): String {
+    val why = when (problem) {
+        is PlaybackProblem.NoDecoderForSound -> return noDecoderForSoundMessage(title, problem)
         is PlaybackProblem.CannotDecode -> decodeWords(problem, reach)
         is PlaybackProblem.Failed -> getString(R.string.refused_player_error, problem.errorName)
         is PlaybackProblem.NoTrackList -> getString(R.string.refused_no_track_list)
     }
+    return getString(R.string.refused_tap, title, why)
+}
+
+private fun Context.noDecoderForSoundMessage(title: String, problem: PlaybackProblem.NoDecoderForSound): String =
+    problem.instead?.let { getString(R.string.sound_no_decoder_another_track, title, problem.format, it) }
+        ?: getString(R.string.sound_no_decoder_silent, title, problem.format)
 
 private fun Context.decodeWords(
     problem: PlaybackProblem.CannotDecode,
