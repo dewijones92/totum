@@ -153,6 +153,11 @@ Report 20261120T211551 and the Pi's logs of 20 to 26 November: a cast to the LG 
   only; the Pi keeps it only if one stream address answers 2xx there (`handover` log lines), else resolves for itself.
 - **Your place is carried.** The phone sends the place it would have resumed at; the Pi treats no `startAtMs` as "resume as usual"
   (the account's place from the player answer) and an explicit 0 as "from the start". The Pi's `from=` log line says which.
+- **Straight to the TV, and ready ahead** (24 Dec 2026). The helper connects to the known host and only searches the network
+  when that fails, and the stream's sound probe and picture index start when the cast opens, not when the TV asks.
+- **The phone's report says where the time went** (24 Dec 2026): `targets: dewidebug <id>: the Pi's last start: <item> playing
+  …ms after the Pi was asked: queue=… link=… (sinkWait=…) resolve=… (waited after the link=…) load=… firstPlace=…`, once per
+  start, for a TV and a speaker. No such line means the Pi is older than this.
 - Not yet seen on the real Pi: nothing here applies until the Pi runs this version.
 
 ## A generic Chromecast, and a TV that goes quiet (2026-11-20, [ADR 179](../adr/0179-a-silent-cast-moves-to-the-next-codec-and-an-unmeasured-tv-gets-h264-first.md))

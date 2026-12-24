@@ -1815,3 +1815,7 @@ tests, and CI only ever saw them with the fix. What each would have failed on is
 | A backup on the phone's storage is not called Drive, and warns | `:app` `BackupPlaceTest`, `DriveBackupTest`, instrumented `ABackupOnlyOnThisPhoneSaysSoTest` | always "Drive folder" |
 | No credential store is in Android's own backup | `:app` `CredentialsStayOutOfAndroidsOwnBackupTest` | the rules file was the empty sample |
 | A pause or a resume on the device itself reaches the app; buffering, loading and an old answer do not | `:core:cast` `PauseMirrorTest`, `:cli` `TargetDeckFollowsTheDeviceTest`, `CastControlTest`, `:core:playback` `CastControlPlayerTest`, `airplay_helper_test.py` | "playing" for 20 s, then stalled |
+| The TV is connected to without a search of the network when it answers, and searched for when it does not | `server/totum-cli/chromecast_helper_test.py` `ConnectTest` (against a stand-in for pychromecast) | always searched, 5 s |
+| A cast's sound is probed before any request arrives, and not again after | `:core:cast` `ACastIsMadeReadyBeforeItIsAskedForTest` | probed on the TV's first request |
+| A slow player is killed soon and is gone before the next starts | `:cli` `MpvPlayerTest` | waited 2 s, and not for the kill |
+| The times of the last start are filled, sent and logged once | `:cli` `TargetDeckStartTimesTest`, `:core:data` `TargetStateWireTest`, `:app` `TargetAnswerLogTest` | only in the Pi's log |
