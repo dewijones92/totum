@@ -16,12 +16,24 @@ import java.time.ZoneId
 
 public object DailyAlarmMachine {
     private val LATE_RING_GRACE: Duration = Duration.ofMinutes(30)
+    private val RING_CHECK: Duration = Duration.ofMinutes(1)
 
-    public fun apply(alarm: DailyAlarm, state: DayState, event: AlarmEvent, now: Instant, zone: ZoneId): AlarmResult =
-        Run(alarm, now, zone).handle(state, event)
+    public fun apply(
+        alarm: DailyAlarm,
+        state: DayState,
+        event: AlarmEvent,
+        now: Instant,
+        zone: ZoneId,
+        sounding: Boolean = false,
+    ): AlarmResult = Run(alarm, now, zone, sounding).handle(state, event)
 
     @Suppress("TooManyFunctions")
-    private class Run(private val alarm: DailyAlarm, private val now: Instant, private val zone: ZoneId) {
+    private class Run(
+        private val alarm: DailyAlarm,
+        private val now: Instant,
+        private val zone: ZoneId,
+        private val sounding: Boolean,
+    ) {
         private val effects = mutableListOf<AlarmEffect>()
         private val notes = mutableListOf<String>()
         private val today: LocalDate = now.atZone(zone).toLocalDate()
@@ -65,14 +77,25 @@ public object DailyAlarmMachine {
 
         private fun rolledOver(state: DayState): DayState = when (state) {
             is Asking -> rolledOverAsking(state)
-            is Set -> if (state.date < today && !alarm.isOneOff) {
-                Idle.also { effects += AlarmEffect.HideSet(id) }
-            } else {
-                state
-            }
+            is Set -> rolledOverSet(state)
             is Done -> if (state.date < today) Idle else state
             is Reminding -> rolledOverReminding(state)
-            Idle, is Ringing, is Snoozed -> state
+            is Ringing -> if (sounding) state else rolledOverRing(state, state.date, state.time, dueOf(state))
+            is Snoozed -> rolledOverRing(state, state.date, state.time, state.until)
+            Idle -> state
+        }
+
+        private fun rolledOverSet(state: Set): DayState {
+            if (state.date >= today || alarm.isOneOff) return state
+            val due = on(state.date, state.time)
+            if (!alarm.isReminder && !tooLate(due)) return state
+            effects += AlarmEffect.HideSet(id)
+            return Idle.also { noteMissed(state.date, state.time, due) }
+        }
+
+        private fun rolledOverRing(state: DayState, date: LocalDate, time: LocalTime, due: Instant): DayState {
+            if (date >= today || alarm.isOneOff || !tooLate(due)) return state
+            return Idle.also { noteMissed(date, time, due) }
         }
 
         private fun rolledOverAsking(state: Asking): DayState {
@@ -93,8 +116,8 @@ public object DailyAlarmMachine {
             Idle -> startOfDay()
             is Asking -> askAgain(state)
             is Set -> ringIfDue(state)
-            is Ringing -> state
-            is Snoozed -> if (now.isBefore(state.until)) state else ring(state.date, state.time)
+            is Ringing -> if (sounding) state else ringAgain(state)
+            is Snoozed -> ringAfterSnooze(state)
             is Reminding -> nudgeIfDue(state)
             is Done -> state
         }
@@ -204,19 +227,46 @@ public object DailyAlarmMachine {
             val due = on(state.date, state.time)
             if (now.isBefore(due)) return state
             effects += AlarmEffect.HideSet(id)
-            if (!now.isBefore(due + grace)) {
-                notes += "missed: woke at $now, ${Duration.between(due, now).toMinutes()} min after ${state.time}"
-                return Done(state.date, Outcome.MISSED)
-            }
-            return ring(state.date, state.time)
+            return if (tooLate(due)) missed(state.date, state.time, due) else ring(state.date, state.time)
         }
 
-        private fun ring(date: LocalDate, time: LocalTime): DayState {
+        private fun ringAfterSnooze(state: Snoozed): DayState = when {
+            now.isBefore(state.until) -> state
+            tooLate(state.until) -> missed(state.date, state.time, state.until)
+            else -> ring(state.date, state.time, snoozedUntil = state.until)
+        }
+
+        private fun ringAgain(state: Ringing): DayState {
+            val due = dueOf(state)
+            if (now.isBefore(due)) {
+                notes += "was ringing for ${state.time}, but the clock now says $now: waiting for $due"
+                return state.snoozedUntil?.let { Snoozed(state.date, state.time, it) } ?: Set(state.date, state.time)
+            }
+            if (tooLate(due)) return missed(state.date, state.time, due)
+            notes += "recovered: it was ringing, but nothing was sounding (the phone or Totum had stopped)"
+            return ring(state.date, state.time, state.snoozedUntil)
+        }
+
+        private fun ring(date: LocalDate, time: LocalTime, snoozedUntil: Instant? = null): DayState {
             if (alarm.isReminder) return nudge(Reminding(date, time, nudges = 0, next = null))
             effects += AlarmEffect.Ring(id, alarm.label, time)
             notes += "ringing for $time"
-            return Ringing(date, time)
+            return Ringing(date, time, snoozedUntil)
         }
+
+        private fun missed(date: LocalDate, time: LocalTime, due: Instant): DayState {
+            noteMissed(date, time, due)
+            return Done(date, Outcome.MISSED)
+        }
+
+        private fun noteMissed(date: LocalDate, time: LocalTime, due: Instant) {
+            val late = Duration.between(due, now).toMinutes()
+            notes += "missed: $time on $date was due at $due and it is now $now, $late min late"
+        }
+
+        private fun dueOf(state: Ringing): Instant = state.snoozedUntil ?: on(state.date, state.time)
+
+        private fun tooLate(due: Instant): Boolean = !now.isBefore(due + grace)
 
         private fun nudgeIfDue(state: Reminding): DayState {
             val due = state.next ?: return state
@@ -265,13 +315,16 @@ public object DailyAlarmMachine {
         }
 
         private fun nextWake(state: DayState): Instant? = when (state) {
-            Idle, is Done -> if (alarm.isOneOff) null else nextOccurrence(alarm.days, alarm::dayStartsAt, now, zone)
+            Idle, is Done -> nextDay()
             is Asking -> if (state.last) ringAt(state.date) else minOf(nextAsk(state), ringAt(state.date))
             is Set -> on(state.date, state.time)
-            is Ringing -> null
+            is Ringing -> if (tooLate(dueOf(state))) nextDay() else now + RING_CHECK
             is Snoozed -> state.until
-            is Reminding -> state.next
+            is Reminding -> state.next ?: nextDay()
         }
+
+        private fun nextDay(): Instant? =
+            if (alarm.isOneOff) null else nextOccurrence(alarm.days, alarm::dayStartsAt, now, zone)
 
         private fun nextAsk(state: Asking): Instant {
             val hourly = on(state.date, alarm.askAt) + Duration.ofMinutes(alarm.reaskMinutes.toLong() * state.asks)

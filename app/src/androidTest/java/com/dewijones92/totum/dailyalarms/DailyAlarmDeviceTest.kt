@@ -34,7 +34,8 @@ class DailyAlarmDeviceTest {
     @After
     fun tidy() {
         notifications.hideQuestion(alarm.id)
-        RingService.stop(context)
+        RingService.stop(context, alarm.id)
+        RingService.stop(context, DailyAlarm.FRIDGE_ID)
         putTheRealBoardBack()
     }
 
@@ -142,9 +143,28 @@ class DailyAlarmDeviceTest {
         assertEquals(Notification.CATEGORY_ALARM, ringing!!.category)
         assertNotNull(ringing.fullScreenIntent)
         assertEquals(listOf("Snooze 5 min", "Dismiss"), ringing.actions.map { it.title.toString() })
-        RingService.stop(context)
+        RingService.stop(context, alarm.id)
         assertEquals(null, waitFor(DailyAlarmNotifications.RING_ID, gone = true))
     }
+
+    @Test
+    fun stoppingOneOfTwoRingsLeavesTheOtherRinging() {
+        RingService.start(context, alarm.id, LocalTime.of(17, 30))
+        assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id)))
+        RingService.start(context, DailyAlarm.FRIDGE_ID, LocalTime.of(17, 30))
+        assertNotNull(waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(DailyAlarm.FRIDGE_ID)))
+
+        RingService.stop(context, DailyAlarm.FRIDGE_ID)
+
+        val left = waitFor(DailyAlarmNotifications.RING_ID, titled = labelOf(alarm.id))
+        assertEquals(labelOf(alarm.id), left?.extras?.getString("android.title"))
+        assertEquals(setOf(alarm.id), RingService.sounding)
+        RingService.stop(context, alarm.id)
+        assertEquals(null, waitFor(DailyAlarmNotifications.RING_ID, gone = true))
+    }
+
+    private fun labelOf(id: String): String =
+        (context as TotumApplication).container.dailyAlarms.view.value.alarms.first { it.id == id }.label
 
     @Test
     fun theMorningQuestionKeepsTheScreenAwake() {

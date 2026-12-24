@@ -2,7 +2,7 @@
 title: Daily alarms — asked each morning, rung by Totum itself
 kind: adr
 status: accepted
-updated: 2026-10-12
+updated: 2026-12-24
 ---
 
 # 18. Daily alarms — asked each morning, rung by Totum itself
@@ -32,7 +32,8 @@ the backlog item is [todos/daily-alarms](../todos/daily-alarms.md).
   until Dismiss; Snooze is 5 minutes, unlimited. It pauses Totum's playback and resumes it after.
 - **The alarm wins over Exsurge**: while one rings, Exsurge holds its takeover and voice (logged); its
   escalating calls bring the takeover back after.
-- A ring missed while the phone was off still rings if under 30 minutes late; later is recorded `MISSED`.
+- A ring missed while the phone was off still rings if under 30 minutes late; later is recorded `MISSED`. The same holds
+  for one that was cut off while ringing (amendment of 2026-12-24).
 - Settings → Daily alarms, and a Quick Settings tile showing today's state.
 
 ## Amendment (2026-10-12): set today from the page
@@ -46,6 +47,26 @@ is refused. Tapping it on an alarm that is off turns the alarm on in the same st
 (`DailyAlarmController.setToday`): switching it on through the settings path first ran a tick that
 posted the morning question, with its sound, just before the set cancelled it (found by review, shown
 by a test of the old sequence). A refused time leaves the alarm off and the page says so.
+
+## Amendment (2026-12-24): a ring that was cut off rings again
+
+A saved `Ringing` was left alone by the tick and by the new day, and had no next wake. So an alarm that was ringing when
+the phone died, restarted or updated Totum never rang again, on any day. And `RingService` knew only one alarm: with two
+due at once, dismissing one silenced the other, which stayed `Ringing` for ever.
+
+- **The machine is told whether the alarm is sounding** (`DailyAlarmPorts.isSounding`, answered by the alarms `RingService`
+  holds in memory, so nothing is after a restart). A `Ringing` that sounds is left alone. One that does not rings again
+  within the late-ring grace (30 minutes), and after that is `Done(its date, MISSED)`. A phone already stuck recovers
+  at its first tick, and gets that day's question or alarm.
+- **The grace is counted from when this ring was due**: its time, or the end of the last snooze (`Ringing.snoozedUntil`).
+  A snooze that ends while the phone is off follows the same rule; before, it rang however late the phone came back. It
+  holds across midnight too: an alarm set for 23:50 still rings at 00:05.
+- **A ring is checked every minute for its half hour**, so a crash of Totum is noticed too. After that a repeating alarm
+  wakes at its next day. A clock that says it is before the ring was due (a phone starting with a wrong clock) puts the
+  alarm back to waiting.
+- **Each ring is stopped by its alarm's id.** What still sounds takes over the notification, the voice and the ring screen;
+  playback resumes only when nothing sounds.
+- Reminders keep their own rule: a nag is put away at midnight. Exsurge keeps its own player and state (ADRs 2-4).
 
 ## Consequences
 
