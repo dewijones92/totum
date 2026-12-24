@@ -61,6 +61,8 @@ due at once, dismissing one silenced the other, which stayed `Ringing` for ever.
 - **The grace is counted from when this ring was due**: its time, or the end of the last snooze (`Ringing.snoozedUntil`).
   A snooze that ends while the phone is off follows the same rule; before, it rang however late the phone came back. It
   holds across midnight too: an alarm set for 23:50 still rings at 00:05.
+- **A missed one-off is kept for the day it is found**, not the day it was due. Android ticks more than once as the phone
+  starts, and the second tick deleted one missed the evening before, unseen (found by the review; ADR 91 promises it stays).
 - **A ring is checked every minute for its half hour**, so a crash of Totum is noticed too. After that a repeating alarm
   wakes at its next day. A clock that says it is before the ring was due (a phone starting with a wrong clock) puts the
   alarm back to waiting.
