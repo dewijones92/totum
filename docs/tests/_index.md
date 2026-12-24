@@ -1799,3 +1799,17 @@ The eight-day test's old failures are now server errors, because only those exem
 Not covered: `readProcessExits` (`app/…/diagnostics/ProcessExitsReader.kt`), `CrashReporter.reportExits` and the handler's crash
 note, which need `ApplicationExitInfo`, a `Context` or a real crash; the paused line on All subscriptions (a Compose screen,
 looked at once by hand on the emulator with a planted wall record); and the `exit` report as the sink receives it.
+
+**Three format gaps (24 Dec 2026; ADR 255 and ADR 139's amendment).** The clips are synthetic, made by `tools/formats/make-test-clips.sh`:
+
+| What | Test |
+|---|---|
+| A transport stream's frames that began before their format arrive whole, in order, with none lost or repeated: partly passed through, wholly passed through, a stream that ends early, and after a seek | `:core:playback` `FrameRateStampingTrackTest` (4 new) |
+| A real `.ts` plays its picture and sound to the end | `ATransportStreamPlaysTest` (instrumented) |
+| What happened to a file's sound: silent, another track plays, or nothing to say; told once per item, never while casting | `SoundDecoderWatchTest` |
+| The same on a real player: an MKV with WMA sound, and one with WMA then AAC | `ASoundWithNoDecoderIsToldTest` (instrumented) |
+| The words, no Listen offered, the way out only when silent, the strip | `:app` `AnUnplayableVideoSaysWhyWordsTest` and `NoSoundStripTest` (instrumented), `AnUnplayableVideoSaysWhyTest`, `WayOutTest` |
+| A video in TS, M2TS, FLV, MPEG-PS, WMV or AVI is refused by its container's name; audio-only TS, WMA and MP3 refuse nothing | `:core:cast` `CastStreamServerVideoTest` (2 new) |
+| The Pi's notice says it in the phone strip's words | `:cli` `PiCastTvsTest` |
+
+Not covered: a real broadcast recording, a real TV's strip, and a phone whose own decoder list differs from the emulator's.

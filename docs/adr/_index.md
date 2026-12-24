@@ -264,3 +264,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 252 | [Android's record of why the process ended is read at every start, and an unexpected end is reported](0252-android-s-record-of-why-the-process-ended-is-read-at-every-start-and-an-unexpected-end-is-reported.md) | Accepted |
 | 253 | [The channel check remembers failures across restarts, stops at a wall of server errors, saves as it goes and says how far it got](0253-the-channel-check-remembers-failures-across-restarts-stops-at-a-wall-of-server-errors-and-saves-as-it-goes.md) | Accepted |
 | 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |
+| 255 | [A sound with no decoder, and a video container a TV cannot be sent, both say so](0255-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md) | Accepted |

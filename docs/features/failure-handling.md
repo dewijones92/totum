@@ -3,7 +3,7 @@ title: Permanent vs transient failure, and playback that goes nowhere
 kind: feature
 status: shipped
 area: playback
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Knowing when to stop asking
@@ -285,6 +285,8 @@ could not play E-AC-3, which it had on 7 November. `ErroredFormat`/`CannotDecode
 | supported format, decoder stopped | "❌ Couldn't play “X”: this phone's E-AC-3 decoder stopped on this sound" |
 | a size beyond the codec's reach | "… VP9 at 3840×2160 is beyond this device, which reaches 1080p" |
 | not supported | "… this phone can't play this video (HEVC 10-bit)" (unchanged) |
+| the picture plays, its sound has no decoder | "🔇 “X” plays without sound: no decoder for AC-4 on this phone", and a strip while it plays ([ADR 255](../adr/0255-a-sound-with-no-decoder-and-a-container-a-tv-cannot-be-sent-both-say-so.md)) |
+| that sound has no decoder, another track plays | "🔇 No decoder for AC-4 on this phone, so “X” plays its AAC sound track instead" |
 
 Way out (`wayOutOf`, `targets/WayOut.kt`; one snackbar action, 🎧 Listen first): a torrent, Jellyfin item or Pi file is
 offered "▶️ Play on <first Pi device that is on>" through the Play on… seam; a downloaded video beyond the reach is offered
