@@ -444,6 +444,26 @@ class TargetsRepositoryTest {
     }
 
     @Test
+    fun `a timer asked for with a play goes in the same request`() = runTest {
+        selectTv()
+        val ask = TargetSleepAsk(SleepKind.AFTER_TIME, seconds = 900, treat = true)
+
+        repository.playOnly("lg-tv", listOf(item("a")), null, "a test", sleep = ask)
+
+        assertEquals(ask, api.queued.single().second.sleep)
+    }
+
+    @Test
+    fun `a stop that is lost leaves the target's timer alone, so something still ends it`() = runTest {
+        selectTv()
+        api.controlAnswer = HomeAnswer.No("no answer", unreachable = true)
+
+        repository.endPlayback("lg-tv")
+
+        assertEquals(listOf(TargetAction.STOP), api.controlled.map { it.second.action })
+    }
+
+    @Test
     fun `items that are not files on this phone never ask the phone to share anything`() = runTest {
         selectTv()
         phoneFiles.onHome = false

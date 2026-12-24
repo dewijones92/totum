@@ -20,6 +20,8 @@ to `shipped` and migrate it to `../features/` once it's a real feature on `main`
 | Item | Area | Priority | Status |
 |---|---|---|---|
 | [🏠 The phone asks the Pi for every job every 2 seconds](the-phone-asks-the-pi-for-every-job-every-2-seconds.md) | downloads/home | medium | open 2026-12-24 (about 320 KB an answer; build after pull request 97, which changes the polling) |
+| [Open a shared channel or playlist link on its page](open-a-shared-channel-or-playlist.md) | app | low | open 2026-12-24 (a message says it can't be opened, ADR 274) |
+| [Listening time is counted on the day a play began, not the day it was heard](listening-time-counted-on-the-day-it-was-heard.md) | stats | low | open 2026-12-24, waits for Dewi (it changes numbers already shown) |
 | [👯 Two feeds that share an episode id take it from each other](two-feeds-that-share-an-episode-id.md) | podcasts | low | open 2026-12-24 (logged since ADR 262, no schema change; wait for the log line in a report) |
 | [😴 A sleep countdown that ends between two items does not stop the next one](a-countdown-that-ends-between-two-items.md) | player | low | open 2026-12-24 (found by reading the code; not seen in a report) |
 | [🆕 The Podcasts badge knows an audiobook only by its missing dates](the-podcasts-badge-reads-every-episode.md) | podcasts | low | open 2026-12-24 (reading less is built, ADR 271; the audiobook rule and the timing are left) |

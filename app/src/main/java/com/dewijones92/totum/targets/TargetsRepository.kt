@@ -626,10 +626,12 @@ class TargetsRepository(
         items: List<PlayableItem>,
         group: QueueGroup?,
         why: String,
+        sleep: TargetSleepAsk? = null,
     ): HomeAnswer<TargetState> {
         Diag.log(
             "targets",
-            "$id: ${items.size} item(s) sent to play and nothing else, with no fall back to the phone ($why)",
+            "$id: ${items.size} item(s) sent to play and nothing else, with no fall back to the phone ($why)" +
+                sleep?.let { ", and a ${it.kind} timer of ${it.seconds}s goes with it" }.orEmpty(),
         )
         val request = TargetQueueRequest(
             items = items.map { it.toBackup() },
@@ -638,16 +640,22 @@ class TargetsRepository(
             groupTitle = group?.title,
             from = requester(),
             startItemId = items.firstOrNull()?.item?.id?.value,
+            sleep = sleep,
         )
         return queue(id, request)
     }
 
     suspend fun endPlayback(id: String): HomeAnswer<TargetState> {
-        val cancelled = control(id, TargetControl(TargetAction.SLEEP, sleep = TargetSleepAsk(SleepKind.OFF)))
-        if (cancelled is HomeAnswer.No) {
-            Diag.warn("targets", "$id: its timer could not be cancelled before stopping it: ${cancelled.reason}")
+        val stopped = control(id, TargetControl(TargetAction.STOP))
+        when (stopped) {
+            is HomeAnswer.No ->
+                Diag.warn("targets", "$id could not be stopped (${stopped.reason}); a timer it holds is left to end it")
+            is HomeAnswer.Ok -> if (stopped.value.sleep != null) {
+                val cancelled = control(id, TargetControl(TargetAction.SLEEP, sleep = TargetSleepAsk(SleepKind.OFF)))
+                Diag.log("targets", "$id stopped but still held a timer; cancelled=${cancelled is HomeAnswer.Ok}")
+            }
         }
-        return control(id, TargetControl(TargetAction.STOP))
+        return stopped
     }
 
     private suspend fun fallBack(

@@ -3,6 +3,7 @@ package com.dewijones92.totum.treat
 import android.content.Context
 import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.backup.withExtra
+import com.dewijones92.totum.data.targets.TargetSleepAsk
 import com.dewijones92.totum.reminders.kit.JsonPrefs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,6 +39,10 @@ data class TreatRunning(
     val title: String? = null,
     val endsAtMs: Long = 0,
     val end: TreatEnd = TreatEnd.SWITCH_OFF,
+    val timerSet: Boolean = true,
+    val ask: TargetSleepAsk? = null,
+    val itemIds: List<String> = emptyList(),
+    val stopAsked: Boolean = false,
 ) {
     val on: Boolean get() = !targetId.isNullOrBlank()
 }
