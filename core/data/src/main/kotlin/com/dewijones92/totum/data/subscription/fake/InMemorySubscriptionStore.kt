@@ -26,6 +26,8 @@ public class InMemorySubscriptionStore : SubscriptionStore {
     override fun observeItems(): Flow<List<MediaItem>> =
         sources.map { saved -> saved.values.flatMap { it.items } }
 
+    override suspend fun itemsOf(id: SourceId): List<MediaItem> = sources.value[id]?.items.orEmpty()
+
     override suspend fun contains(id: SourceId): Boolean = sources.value.containsKey(id)
 
     override suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync) {

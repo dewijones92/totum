@@ -45,6 +45,8 @@ public class DefaultPodcastRepository(
 
     override fun observeEpisodes(): Flow<List<MediaItem>> = store.observeItems()
 
+    override suspend fun episodesOf(id: SourceId): List<MediaItem> = store.itemsOf(id)
+
     override suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult {
         val id = MediaSource.PodcastFeed.idFor(feedUrl)
         if (store.contains(id)) return SubscribeResult.AlreadySubscribed(id)

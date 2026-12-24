@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,6 +41,10 @@ public class RoomSubscriptionStore(
     override fun observeItems(): Flow<List<MediaItem>> =
         dao.observeEpisodes(sourceType.key).map { items -> items.map { it.toMediaItem() } }
             .flowOn(Dispatchers.Default).conflate()
+
+    override suspend fun itemsOf(id: SourceId): List<MediaItem> = withContext(Dispatchers.Default) {
+        dao.episodesOf(id.value, sourceType.key).map { it.toMediaItem() }
+    }
 
     override suspend fun contains(id: SourceId): Boolean = dao.countFeeds(id.value) > 0
 

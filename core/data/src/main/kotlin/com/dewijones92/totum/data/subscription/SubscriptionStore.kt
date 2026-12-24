@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
 public interface SubscriptionStore {
     public fun observeSubscriptions(): Flow<List<Subscription>>
     public fun observeItems(): Flow<List<MediaItem>>
+
+    /** One source's items, in the order [observeItems] gives them, without reading everybody else's. */
+    public suspend fun itemsOf(id: SourceId): List<MediaItem>
     public suspend fun contains(id: SourceId): Boolean
     public suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync = FeedSync.NONE)
 

@@ -21,6 +21,14 @@ public interface PodcastDao {
     )
     public fun observeEpisodes(sourceType: String): Flow<List<EpisodeEntity>>
 
+    @Query(
+        "SELECT e.* FROM podcast_episodes e " +
+            "JOIN podcast_feeds f ON e.feedId = f.id " +
+            "WHERE e.feedId = :feedId AND f.sourceType = :sourceType " +
+            "ORDER BY e.publishedAtEpochMs DESC NULLS LAST, e.id",
+    )
+    public suspend fun episodesOf(feedId: String, sourceType: String): List<EpisodeEntity>
+
     @Query("SELECT COUNT(*) FROM podcast_feeds WHERE id = :id")
     public suspend fun countFeeds(id: String): Int
 

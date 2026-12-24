@@ -32,6 +32,8 @@ public class FakePodcastRepository(
 
     override fun observeEpisodes(): Flow<List<MediaItem>> = episodes
 
+    override suspend fun episodesOf(id: SourceId): List<MediaItem> = episodes.value.filter { it.sourceId == id }
+
     override suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult {
         val id = SourceId(feedUrl.value)
         if (subscriptions.value.any { it.source.id == id }) return SubscribeResult.AlreadySubscribed(id)

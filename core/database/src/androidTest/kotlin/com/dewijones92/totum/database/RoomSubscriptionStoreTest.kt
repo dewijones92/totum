@@ -77,6 +77,31 @@ class RoomSubscriptionStoreTest {
         assertEquals(null, read.getValue(MediaItemId("no-end")).availableUntil)
     }
 
+    @Test
+    fun oneSourcesItemsComeInTheOrderTheWholeListGivesThem() = runTest {
+        val other = podcastSource.copy(id = SourceId("feed-2"), feedUrl = HttpUrl.of("https://example.com/2.xml"))
+        fun dated(id: String, source: SourceId, at: Instant?) =
+            episode.copy(id = MediaItemId(id), sourceId = source, publishedAt = at)
+        val day = Instant.parse("2026-12-01T09:00:00Z")
+        podcasts.saveSource(
+            podcastSub,
+            listOf(
+                dated("undated", podcastSource.id, null),
+                dated("b-same-day", podcastSource.id, day),
+                dated("a-same-day", podcastSource.id, day),
+                dated("newest", podcastSource.id, day.plusSeconds(60)),
+            ),
+        )
+        podcasts.saveSource(Subscription(other, day), listOf(dated("theirs", other.id, day.plusSeconds(120))))
+        channels.saveSource(channelSub, listOf(video))
+
+        val mine = podcasts.itemsOf(podcastSource.id)
+
+        assertEquals(listOf("newest", "a-same-day", "b-same-day", "undated"), mine.map { it.id.value })
+        assertEquals(podcasts.observeItems().first().filter { it.sourceId == podcastSource.id }, mine)
+        assertEquals(emptyList<Any>(), podcasts.itemsOf(channelSource.id))
+    }
+
     /**
      * A feed's own publisher survives storage, so the show's page can name the network.
      *

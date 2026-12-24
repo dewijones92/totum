@@ -410,6 +410,7 @@ private class InMemoryPodcastStore : SubscriptionStore {
 
     override fun observeSubscriptions(): Flow<List<Subscription>> = subscriptions
     override fun observeItems(): Flow<List<MediaItem>> = episodes
+    override suspend fun itemsOf(id: SourceId): List<MediaItem> = episodes.value.filter { it.sourceId == id }
     override suspend fun contains(id: SourceId): Boolean =
         subscriptions.value.any { it.source.id == id }
 

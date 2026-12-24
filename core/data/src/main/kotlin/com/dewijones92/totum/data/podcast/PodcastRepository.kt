@@ -16,6 +16,9 @@ public interface PodcastRepository {
     /** Episodes across all subscribed feeds, newest first. */
     public fun observeEpisodes(): Flow<List<MediaItem>>
 
+    /** One feed's stored episodes, in [observeEpisodes]' order. Empty for a feed that is not subscribed. */
+    public suspend fun episodesOf(id: SourceId): List<MediaItem>
+
     /** Fetches, parses, and stores [feedUrl]. Idempotent per URL. */
     public suspend fun subscribe(feedUrl: HttpUrl): SubscribeResult
 
