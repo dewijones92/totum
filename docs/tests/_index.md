@@ -1914,5 +1914,9 @@ ADR 186 amended. The addresses in these tests carry an `o-…` id, as YouTube's 
 | A real player over the real cache, through the app's own source factory: one fetch, and the file is the stream; two streams of the same length and format each become their own item's file | `:core:playback` `AStreamIsFetchedOnceThoughItIsAlsoDownloadedTest` (instrumented; 4 changed, 2 new) |
 | A paused player that keeps the stream open does not hold the download up: the wait ends after a set time with nothing moving, not while bytes arrive or the item plays, and a failure or a cancel passes through | `:core:playback` `StandstillWatchTest` (5), and on a real player in the instrumented test above |
 | A half-made copy is cleared at start-up and the finished one stays | `:core:data` `UpgradeKeepsTheOldCopyTest` (1 new) |
+| Only a full-quality, unaltered sound in the language a download looks for, short enough for the cache and with room for the file, becomes a download | `:core:playback` `DownloadWorthTest` (7) |
+| A poorer sound is not offered and the reason is told; the offer follows what plays now | `:core:playback` `AStreamIsOfferedToTheItemThatPlaysItTest` (2 more) |
+| A cache that drops what was fetched ends the copy with at most a tenth fetched twice; one small loss does not; the copy stops when its network is not allowed and goes on from there; a whole stream needs no network | `:core:domain` `StreamTeeFillerTest` (5 new) |
+| An automatic or Wi-Fi-only copy that leaves Wi-Fi waits for it, again and again, and starts no download of its own on mobile data; one asked for by hand goes on | `:core:data` `ACopyOfAStreamKeepsToItsNetworkTest` (4) |
 
-Not covered: YouTube's real addresses, a real phone, and a copy that fails because storage ran out.
+Not covered: YouTube's real addresses, a real phone, the real cache dropping parts, and storage running out during a copy.

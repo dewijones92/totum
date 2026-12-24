@@ -29,6 +29,8 @@ file"*, one fetch, by default. Decision, design and measurements: [ADR 186](../a
   (ADR 72 says it can). A report with one item played twice, hours apart, shows it in the `[key=yt:…]` of the `cache` lines.
 - Whether the tee's late chunks keep working against YouTube's real, expiring address (the fall-back covers a refusal): read
   the `tee` lines of the next reports. Expected: `1.00x the file` on every teed download.
+- Which sounds are refused in practice (`its download is not made from the sound that plays, because …`). A video whose only full track is
+  in a language downloads do not look for first is fetched twice; if reports show many, the rule should know which tracks the video has.
 - A manual **video** download of the playing item still fetches its own bytes (a different format; logged, not held back).
 - Podcast enclosures and SABR/live streams are not teed (per-launch cache key, no length, or bypassing the cache); they only
   avoid the double fetch by waiting for a pause or stop.

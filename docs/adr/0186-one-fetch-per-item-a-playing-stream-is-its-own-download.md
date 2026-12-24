@@ -237,3 +237,24 @@ offered once its sound starts to load ahead; if that early load keeps the stream
 
 **Not proven.** No phone has made a download this way. If YouTube gives a video a new `o-…` id at the next lookup, the bytes held under the
 old one are not reused, so an item looked up again part-way is fetched again from there; `x the file` in the completion line shows it.
+
+### What the copy may be made from, and where it stops (same day)
+
+Matching made point 3 work for the first time, so its limits were read through in the code before it ships.
+
+- **Only a sound a download would choose** (`DownloadWorth`). The copy is refused for a format that is not one of YouTube's full-quality
+  sounds (itags 140, 141, 171, 172, 251, 774; not 139, 249, 250, 599 or 600, nor one not listed), for an altered version (any `xtags` beyond
+  the track's language and kind, such as `drc=1`), and for a track in a language other than the first one a download looks for. Between 140
+  and 251, which YouTube gives the same quality level, the copy keeps the one that played; yt-dlp alone would prefer 251. A track that names
+  a language the video has no dub for is refused too: it is fetched again, as before. A refused item is held and downloaded on its own.
+- **It ends.** A sound over 512 MB, half the playback cache, is not copied. Should the cache drop parts while the copy is filled, the filler
+  stops before more than a tenth of the file is fetched twice. Before, it fetched them again with no end.
+- **It keeps to its download's network.** An automatic or Wi-Fi-only download was checked before it started, never during. The copy now asks before
+  every 256 KB, and again before it falls back to its own download (`FetchPermit`, from the same rule the retry loop uses). Without an
+  allowed connection it frees its slot and waits for Wi-Fi like any download, and goes on from what the cache holds. A download the
+  person asked for uses mobile data as before. The retry loop now counts any failure on a network that download may not use as a pause, not a try.
+- **It needs room twice**: what the cache still lacks, and the file. Without both, the ordinary download runs, which needs it once.
+- **Unchanged after checking.** A video download never comes from the sound. Neither kind of download cuts sponsor segments today, and both are
+  recorded as not cut, so the player skips them. The file is the stream byte for byte and as long as YouTube says. An ordinary itag 140
+  file has its container tidied by yt-dlp and this one does not; the signed-in route has always stored such files as they come. No
+  codec, size or duration is stored for a download: they are read from the file. The daily mobile-data limit governs what streams, not downloads.
