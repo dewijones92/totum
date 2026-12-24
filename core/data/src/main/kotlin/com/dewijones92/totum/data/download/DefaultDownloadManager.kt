@@ -253,7 +253,12 @@ public class DefaultDownloadManager(
     private val upgrading = ConcurrentHashMap<MediaItemId, Kept>()
     private val runningLock = Mutex()
 
-    private val recovery = Mutex()
+    private val recovery = StrandedRecovery(
+        store,
+        notes,
+        ifStranded = { id, act -> ifStranded(id, act) },
+        startAgain = { request, height, origin -> claim(request.item, request.audioOnly, height, origin) },
+    )
 
     private val stopping = mutableSetOf<MediaItemId>()
 
@@ -286,34 +291,7 @@ public class DefaultDownloadManager(
         }
     }
 
-    override suspend fun recoverStranded(): StrandedDownloads = recovery.withLock {
-        val restarted = mutableListOf<MediaItemId>()
-        val failed = mutableListOf<MediaItemId>()
-        val dropped = mutableListOf<MediaItemId>()
-        val withdrawn = mutableListOf<MediaItemId>()
-        store.observeAll().first()
-            .filterValues { it is DownloadState.Downloading }
-            .keys.forEach { id ->
-                if (!isStranded(id)) return@forEach
-                val request = store.request(id)
-                if (request == null) {
-                    Diag.warn("download", "dropping interrupted download ${id.value}: no record of what it was")
-                    untilWritten("dropping ${id.value}") { store.remove(id) }
-                    dropped += id
-                } else {
-                    when (resumeOrFail(request)) {
-                        Recovered.RESTARTED -> restarted += id
-                        Recovered.LEFT_FAILED -> failed += id
-                        Recovered.WITHDRAWN -> withdrawn += id
-                    }
-                }
-            }
-        StrandedDownloads(restarted, failed, dropped, withdrawn)
-    }
-
-    private enum class Recovered { RESTARTED, LEFT_FAILED, WITHDRAWN }
-
-    private suspend fun isStranded(id: MediaItemId): Boolean = ifStranded(id) {}
+    override suspend fun recoverStranded(): StrandedDownloads = recovery.run()
 
     private suspend fun ifStranded(id: MediaItemId, act: suspend () -> Unit): Boolean = runningLock.withLock {
         val stranded =
@@ -328,41 +306,6 @@ public class DefaultDownloadManager(
 
     private suspend fun doneStopping(id: MediaItemId) {
         withContext(NonCancellable) { runningLock.withLock { stopping -= id } }
-    }
-
-    private suspend fun resumeOrFail(request: DownloadRequest): Recovered {
-        val id = request.item.item.id
-        val title = request.item.item.title
-        val attempt = notes.resumedOnceMore(id)
-        if (attempt > MAX_RESUMES) {
-            Diag.warn(
-                "download",
-                "\"$title\" was interrupted by the app stopping again (fresh start $attempt); left for Retry",
-            )
-            val written = untilWritten("the interruption of \"$title\"") {
-                ifStranded(id) { store.put(request.item, DownloadState.Failed(INTERRUPTED), request.audioOnly) }
-            }
-            return if (written) Recovered.LEFT_FAILED else withdrawn(title)
-        }
-        val height = notes.height(id)
-        Diag.log(
-            "download",
-            "\"$title\" was interrupted by the app stopping; starting it again (fresh start $attempt of " +
-                "$MAX_RESUMES) audioOnly=${request.audioOnly} maxHeight=${height ?: "best"}",
-        )
-        val origin = notes.originOf(id)
-        val started = untilWritten("the fresh start of \"$title\"") {
-            ifStranded(id) { claim(request.item, request.audioOnly, height, origin) }
-        }
-        return if (started) Recovered.RESTARTED else withdrawn(title)
-    }
-
-    private fun withdrawn(title: String): Recovered {
-        Diag.log(
-            "download",
-            "dewidebug \"$title\": deleted, cancelled or asked for again while its recovery waited; left as it is",
-        )
-        return Recovered.WITHDRAWN
     }
 
     override suspend fun download(item: PlayableItem, audioOnly: Boolean, maxHeight: Int?): Unit =
@@ -785,13 +728,6 @@ public class DefaultDownloadManager(
 
     private companion object {
         const val EVENT_BUFFER = 64
-
-        /**
-         * Why an in-flight download is failed at startup. Deliberately worded so that
-         * `DownloadState.Failed.isPermanent` does not match it: the app stopping says nothing at all
-         * about the media, so asking again is exactly the right thing to do.
-         */
-        const val INTERRUPTED = "the app stopped before the download finished"
     }
 }
 
@@ -799,6 +735,5 @@ public enum class Adopted { STORED, BUSY, FULLER_COPY_KEPT }
 
 private val CAUSES_THAT_KEEP_NOTHING = setOf(DownloadFailureCause.PERMANENT, DownloadFailureCause.OUT_OF_SPACE)
 private const val PROGRESS_WRITE_EVERY_MS = 1_000L
-private const val MAX_RESUMES = 2
 private const val NOTES_FILE = "download-notes.txt"
 private const val NANOS_PER_MS = 1_000_000L

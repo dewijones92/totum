@@ -1831,5 +1831,11 @@ Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-jo
 | A rest with another total, start or version is not joined on; `If-Range` with a strong ETag or a date; the size check alone; a part from an older build; a rest that ends early; part and note deleted together; an episode replaced mid-download, through the manager and its retries | JVM unit (MockWebServer) | `:core:data` `AnInterruptedDownloadResumesTest`, `AFileThatChangesMidDownloadIsFetchedWholeTest`, `DownloadFilesDoNotCollideTest`, `UpgradeKeepsTheOldCopyTest` |
 | Newest wins on a restore: both directions, two restores in a row, a file with no times, finished entries, a time in the future | JVM unit + instrumented (Room) | `:app` `BackupServiceTest`; `:core:database` `TheNewestPlaceWinsARestoreTest`, `RoomPlaybackProgressStoreTest` |
 
+Seen red: the tests that compile against the old `main` were run there once in CI, and 20 failed: four of
+`AFailedStoreWriteDoesNotLoseADownloadTest`, eight of `AnInterruptedDownloadResumesTest`, three of `AVanishedPiIsAskedSlowlyTest`,
+and one each of `RefreshReportingTest`, `LoopbackListenerTest`, `PosterRepairTest`, `YouTubeSubscriptionItemsSourceTest` and
+`BackupServiceTest` (in a shorter form). Not seen red, because they need types or calls the old code lacks or were written
+later: the YouTube history tests, the Room tests, the delete during recovery, and the episode replaced mid-download.
+
 Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
 Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.
