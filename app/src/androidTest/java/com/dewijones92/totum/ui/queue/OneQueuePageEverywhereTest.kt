@@ -212,7 +212,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     fun anOpenGroupIsDraggedPastTheRowBelowItAndIsOpenAgainAfterwards() {
         show()
         bringGroupToTheMiddle()
-        drag(queueGroupHandleTag(group.id), rows = 1.25f) {
+        drag(queueGroupHandleTag(group.id), rows = 1.75f) {
             compose.onAllNodesWithText("Item g1").assertCountEquals(0)
             assertEquals("the queue is untouched while the group is held", start.entries.map { it.id() }, ids())
         }
