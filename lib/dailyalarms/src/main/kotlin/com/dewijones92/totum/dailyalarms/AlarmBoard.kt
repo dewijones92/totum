@@ -125,8 +125,8 @@ private class BoardRows(
         state is DayState.Ringing -> row(state.date, state.time, RowStatus.Ringing, now)
         state is DayState.Set && state.date >= today -> row(state.date, state.time, RowStatus.Set)
         state is DayState.Asking && state.date == today -> row(today, timeOn(today), RowStatus.Asking)
-        state is DayState.Snoozed && state.date == today ->
-            row(today, state.time, RowStatus.Snoozed(state.until), state.until)
+        state is DayState.Snoozed && (state.date == today || now.isBefore(state.until)) ->
+            row(state.date, state.time, RowStatus.Snoozed(state.until), state.until)
         state is DayState.Done && state.date == today && state.outcome.skipped && now.isBefore(ringAt(today)) ->
             row(today, timeOn(today), RowStatus.Skipped)
         else -> next(handledToday = state is DayState.Done && state.date == today)

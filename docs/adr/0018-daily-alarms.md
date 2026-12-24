@@ -66,6 +66,8 @@ due at once, dismissing one silenced the other, which stayed `Ringing` for ever.
   alarm back to waiting.
 - **Each ring is stopped by its alarm's id.** What still sounds takes over the notification, the voice and the ring screen;
   playback resumes only when nothing sounds.
+- **Dismissing ends the day that rang**, not the day it is dismissed: after midnight it no longer cancels the new day's
+  alarm, and a new day that has already begun is set or asked at once.
 - Reminders keep their own rule: a nag is put away at midnight. Exsurge keeps its own player and state (ADRs 2-4).
 
 ## Consequences

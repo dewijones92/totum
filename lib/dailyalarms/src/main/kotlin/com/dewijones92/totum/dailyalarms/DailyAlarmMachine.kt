@@ -301,11 +301,8 @@ public object DailyAlarmMachine {
         }
 
         private fun dismiss(state: DayState): DayState = when (state) {
-            is Ringing, is Snoozed -> {
-                effects += AlarmEffect.StopRinging(id)
-                notes += "dismissed"
-                Done(today, Outcome.RANG)
-            }
+            is Ringing -> dismissed(state.date)
+            is Snoozed -> dismissed(state.date)
             is Reminding -> {
                 effects += AlarmEffect.StopReminding(id)
                 notes += "reminder done after ${state.nudges} nudge(s)"
@@ -314,13 +311,25 @@ public object DailyAlarmMachine {
             else -> state.also { notes += "dismiss ignored in $state" }
         }
 
+        private fun dismissed(date: LocalDate): DayState {
+            effects += AlarmEffect.StopRinging(id)
+            notes += if (date < today) "dismissed: it was $date's alarm, today's is still to come" else "dismissed"
+            return Done(date, Outcome.RANG)
+        }
+
         private fun nextWake(state: DayState): Instant? = when (state) {
-            Idle, is Done -> nextDay()
+            Idle -> if (todayHasStarted()) now else nextDay()
+            is Done -> if (state.date < today && todayHasStarted()) now else nextDay()
             is Asking -> if (state.last) ringAt(state.date) else minOf(nextAsk(state), ringAt(state.date))
             is Set -> on(state.date, state.time)
             is Ringing -> if (tooLate(dueOf(state))) nextDay() else now + RING_CHECK
             is Snoozed -> state.until
             is Reminding -> state.next ?: nextDay()
+        }
+
+        private fun todayHasStarted(): Boolean {
+            val day = today.dayOfWeek
+            return !alarm.isOneOff && day in alarm.days && !now.isBefore(on(today, alarm.dayStartsAt(day)))
         }
 
         private fun nextDay(): Instant? =
