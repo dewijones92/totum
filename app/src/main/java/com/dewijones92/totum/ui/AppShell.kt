@@ -449,6 +449,7 @@ private fun FullPlayerFor(
     val playing = nowPlaying ?: queueState.current?.item
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
+    val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,
@@ -491,6 +492,10 @@ private fun FullPlayerFor(
             onPlayRelated = watchViewModel::playRelated,
             actions = actions,
             toggles = playbackToggles(state, actions, container, settings),
+            gestureLocked = gestureLocked,
+            onToggleGestureLock = {
+                container.gestureLock.toggle("a 3-second hold on the fullscreen picture or its top-left corner")
+            },
             queue = upNextControls(container.playbackQueue, upNext),
             onMore = { showItemSheet = true }.takeIf { playing != null },
         )

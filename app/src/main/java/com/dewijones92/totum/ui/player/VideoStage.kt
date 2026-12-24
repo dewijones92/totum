@@ -3,8 +3,9 @@ package com.dewijones92.totum.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -102,6 +103,7 @@ private fun BoxScope.OverPicture(state: PlaybackState, player: Player, controlsV
 }
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VideoStageWithControls(
     state: PlaybackState,
@@ -115,11 +117,15 @@ internal fun VideoStageWithControls(
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onMore: (() -> Unit)? = null,
+    gestureLocked: Boolean = false,
+    onToggleGestureLock: () -> Unit = {},
 ) {
     CountRecompositions("stage")
     var controlsVisible by remember { mutableStateOf(true) }
-    val toggleControls = { controlsVisible = !controlsVisible }
-    val showControls = { controlsVisible = true }
+    // Locked, the controls can neither be summoned nor left showing: the toggles go
+    // quiet, the lock hides them as it lands, and the sheet below takes every touch.
+    val toggleControls = { if (!gestureLocked) controlsVisible = !controlsVisible }
+    val showControls = { if (!gestureLocked) controlsVisible = true }
     val swallowedWhileHiding = remember { SwallowedWhileHiding() }
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
@@ -131,37 +137,30 @@ internal fun VideoStageWithControls(
         }
     }
     val aspect = state.videoAspectRatio
-    val window = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val landscapeCap = if (fullscreen) {
-        null
-    } else {
-        landscapeStageCap(window.width / density.density, window.height / density.density, aspect)?.dp
-    }
-    LaunchedEffect(landscapeCap) {
-        val windowDp = "${(window.width / density.density).toInt()}x${(window.height / density.density).toInt()}dp"
-        val what = landscapeCap?.let { "capped at ${it.value.toInt()}dp so the details show" } ?: "full size"
-        Diag.log("fullscreen", "windowed stage $what [window=$windowDp aspect=$aspect]")
-    }
+    val landscapeCap = rememberLandscapeStageCap(fullscreen, aspect)
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
     // Slide over the picture for brightness (left) / volume (right) — fullscreen only, so
     // windowed the same drag still minimises the player. See videoAdjustmentGestures.
     // The same flag decides whether the stage claims the window brightness at all.
+    // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
-    Box(
+    GestureLockStage(
+        fullscreen = fullscreen,
+        gestureLocked = gestureLocked,
+        onToggleGestureLock = onToggleGestureLock,
+        hideControls = { controlsVisible = false },
         modifier = sizing
             .background(Color.Black)
-            // Ahead of `clickable`: the tap detector claims the pointer stream first
+            // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
             // otherwise, and a vertical drag never reaches the adjustment gestures.
-            .videoAdjustmentGestures(gestures, enabled = fullscreen)
+            .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked)
             .reportVideoBounds(LocalVideoBounds.current)
             .testTag(VIDEO_STAGE_TAG)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = toggleControls,
             ),
-        contentAlignment = Alignment.Center,
     ) {
         // Inline, the stage is already the video's shape, so the surface fills it.
         // Fullscreen the stage fills the (wider) screen, so the surface is constrained to
@@ -178,7 +177,7 @@ internal fun VideoStageWithControls(
         OverPicture(state, player, controlsVisible)
         gestures.feedback?.let { AdjustmentReadout(it, modifier = Modifier.align(Alignment.Center)) }
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !gestureLocked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
@@ -201,6 +200,28 @@ internal fun VideoStageWithControls(
             }
         }
     }
+}
+
+/**
+ * The windowed stage's height cap, so a landscape video leaves room for the details
+ * below it; fullscreen is never capped. Lifted out of [VideoStageWithControls] with its
+ * log line unchanged (the stage outgrew detekt's LongMethod/CyclomaticComplexMethod).
+ */
+@Composable
+private fun rememberLandscapeStageCap(fullscreen: Boolean, aspect: Float?): Dp? {
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val cap = if (fullscreen) {
+        null
+    } else {
+        landscapeStageCap(window.width / density.density, window.height / density.density, aspect)?.dp
+    }
+    LaunchedEffect(cap) {
+        val windowDp = "${(window.width / density.density).toInt()}x${(window.height / density.density).toInt()}dp"
+        val what = cap?.let { "capped at ${it.value.toInt()}dp so the details show" } ?: "full size"
+        Diag.log("fullscreen", "windowed stage $what [window=$windowDp aspect=$aspect]")
+    }
+    return cap
 }
 
 /** The scrim + white controls drawn over the video when they're visible. */
