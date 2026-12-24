@@ -74,6 +74,46 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         "http://[2001:db8::1]:8080/path?key=1",
     )
 
+    /** Part of every secret or address planted in [awkward] that the rules are meant to take out. */
+    public val planted: List<String> = secrets + listOf(
+        "abcdef123456",
+        "abcdefgh12345678",
+        "someothervalue",
+        "SID=abcdef",
+        "eyJhbGciOiJI",
+        "a0AfH6SMBxyz",
+        "0gAbCdEfGhIjKlMnOpQrStUvWx",
+        "SyA-1234567890abcdefghijklmnopqrstuv",
+        "sk-ant-api03",
+        "someone.name",
+        "tag@mail",
+        "203.0.113.9",
+        "10.0.2.2",
+        "fe23:4567:890a",
+        "2001:db8:0:0:0:0:0:1",
+        "hunter2",
+        "id 0123456789abcdef",
+        "abc123XYZ",
+        "auth=q1",
+        "sig=zz",
+        "retired-1",
+        "retired-2",
+        "retired-3",
+        "retired-4",
+        "path?key=1",
+        "dropped by its name",
+        "made-up-access-value",
+    )
+
+    /** Taken out on Android only, where the rules also match letters that fold to `k` and `s`. */
+    public val plantedInOtherLetters: List<String> = listOf("kelvin-sign-secret", "long-s-secret")
+
+    public fun keysInAddresses(inputs: AppStateInputs): Set<String> {
+        val texts = inputs.backup.subscriptions.map { it.url } + inputs.events.map { it.message } +
+            inputs.stats.map { it.detail }
+        return texts.flatMap { text -> KEY_IN_ADDRESS.findAll(text).map { it.groupValues[1] } }.toSet()
+    }
+
     private fun size(full: Int): Int = (full * scale).toInt().coerceAtLeast(awkward.size)
 
     private fun chars(alphabet: String, count: Int): String =
@@ -267,6 +307,7 @@ public class LargeLibrary(seed: Int = 349, private val scale: Double = 1.0) {
         public fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
             .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
+        private val KEY_IN_ADDRESS = Regex("""[?&](?:key|sig)=([A-Za-z0-9_-]{16,})""")
         private const val STARRED = "\u2B50 Starred"
         private const val MINUTE_MS = 60_000L
         private const val HOUR_MS = 3_600_000L
