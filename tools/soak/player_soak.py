@@ -437,19 +437,25 @@ def stop_if_metered(trail):
 
 
 def device_ready():
+    """Aeroplane mode takes the mobile network away. A moment later it turns the Wi-Fi off too, so that is asked for until it holds."""
     adb("wait-for-device")
     for args in (["settings", "put", "global", "captive_portal_mode", "0"],
                  ["settings", "put", "global", "private_dns_mode", "off"],
                  ["settings", "put", "global", "window_animation_scale", "0"],
                  ["settings", "put", "global", "heads_up_notifications_enabled", "0"],
                  ["svc", "power", "stayon", "true"], ["locksettings", "set-disabled", "true"],
-                 ["cmd", "connectivity", "airplane-mode", "enable"], ["svc", "wifi", "enable"],
+                 ["cmd", "connectivity", "airplane-mode", "enable"],
                  ["input", "keyevent", "82"]):
         shell(*args)
     adb("logcat", "-G", "16M")
     until, steady = time.monotonic() + 120, 0
     while steady < 8:
         steady = steady + 1 if on_wifi(shell("dumpsys", "connectivity")) else 0
+        if not steady:
+            shell("svc", "wifi", "enable")
+            time.sleep(4)
+            shell("cmd", "wifi", "connect-network", "AndroidWifi", "open")
+            time.sleep(4)
         if time.monotonic() > until:
             sys.exit("this emulator never settled on its Wi-Fi; on mobile data the app plays by other rules")
         time.sleep(2)
