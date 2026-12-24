@@ -140,6 +140,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
+    env:
+      # Named once: tools/ci/emulator-ready.py starts a broken emulator again with the same ones.
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
     steps:
       - uses: actions/checkout@v7
 
@@ -177,21 +180,11 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          # The loop test needs audio focus, which the platform refuses to a background app or a
-          # locked screen — and a suppressed player never ends, so the test would measure nothing
-          # while appearing to run. `stayon true` matters as much as the unlock: the build takes
-          # minutes, and a screen that slept in the meantime puts the device right back in the
-          # state the unlock was there to avoid. Animations off so Compose's idling resource is
-          # not waiting on them.
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
           script: |
-            adb shell input keyevent 82
-            # So the captured log holds this run and not whatever the image booted with.
-            adb logcat -c
-            adb shell svc power stayon true
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            adb shell settings put global heads_up_notifications_enabled 0
+            # Sets the emulator up and checks it before any test: no internet or something in front of the home screen
+            # is repaired once, or stops the job here with that as the reason (ADR 273).
+            tools/ci/emulator-ready.py
             # Everything about which tests run, in one script, because android-emulator-runner runs each line of
             # `script:` in its own shell and a variable set on one line is gone by the next.
             tools/ci/instrumented-shard.sh "$SHARD_INDEX" "$SHARD_COUNT"
@@ -219,7 +212,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: instrumented-reports-${{ matrix.shard }}
+          # Named by the attempt too, so a shard that is run again leaves the reports of the time it failed, and the
+          # count below can tell which are the later ones (ADR 273).
+          name: instrumented-reports-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             **/build/reports/androidTests/**
             **/build/outputs/androidTest-results/**

@@ -38,6 +38,11 @@ otherwise re-prepare the player every few seconds and stutter playback continuou
 hold for **15 seconds** before anything happens, which turns flapping into a no-op. That case has
 its own test, because it is the one that decides whether the feature is tolerable.
 
+The 15 seconds are measured from the first look that saw mobile data (24 December 2026). It looks every 5 seconds, and
+until then it added 5 seconds at each look, the first one too, so three looks passed for 15 seconds after little more
+than 10. A drop with Wi-Fi back after 10 to 15 seconds could lose the picture. The switch now comes 15 to 20 seconds
+after leaving Wi-Fi, where it was 10 to 15, and the log gives the time measured.
+
 Sampled on a clock rather than collected, for the same reason `StallWatchdog` is: connectivity is a
 level, and the interesting case is a state that persists.
 
