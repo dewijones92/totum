@@ -16,8 +16,10 @@ class ScreenOnThePiTest {
     }
     private val phone = ScreenLink("k3y", { page }, { now }, pollWaitMs = 0)
 
-    private fun get(link: ScreenLink, path: String) =
-        link.replyTo(HttpRequest("GET", path, emptyMap(), "192.168.0.20")) as HttpReply.Bytes?
+    private val marked = mapOf("host" to "192.168.0.5:8771", "x-totum-screen" to "1")
+
+    private fun get(link: ScreenLink, path: String, headers: Map<String, String> = marked) =
+        link.replyTo(HttpRequest("GET", path, headers, "192.168.0.20")) as HttpReply.Bytes?
 
     private fun HttpReply.Bytes.text() = String(body)
 
@@ -37,6 +39,55 @@ class ScreenOnThePiTest {
     fun `the phone still serves its page only at the screen path, with its own host`() {
         assertNull(get(phone, "/"))
         assertTrue(get(phone, "/screen")!!.text().contains("data-host=\"phone\""))
+    }
+
+    private fun helloFrom(vararg headers: Pair<String, String>, link: ScreenLink = pi, key: String = "") =
+        get(link, "/screen/hello?name=Silk&id=fire1$key", mapOf("host" to "192.168.0.5:8771", *headers))!!.status
+
+    @Test
+    fun `the Pi answers the calls of the page it serves, marked or known by its own address`() {
+        assertEquals(Http.OK, helloFrom("x-totum-screen" to "1"))
+        assertEquals(Http.OK, helloFrom("origin" to "http://192.168.0.5:8771"))
+        assertEquals(Http.OK, helloFrom("referer" to "http://192.168.0.5:8771/"))
+        assertEquals(Http.OK, helloFrom("referer" to "http://192.168.0.5:8771/screen"))
+    }
+
+    @Test
+    fun `the Pi refuses a call that is not from the page it serves, and lists no screen for it`() {
+        assertEquals(Http.FORBIDDEN, helloFrom())
+        assertEquals(Http.FORBIDDEN, helloFrom("origin" to "https://elsewhere.example"))
+        assertEquals(Http.FORBIDDEN, helloFrom("origin" to "http://192.168.0.5"))
+        assertEquals(Http.FORBIDDEN, helloFrom("origin" to "null"))
+        assertEquals(Http.FORBIDDEN, helloFrom("referer" to "https://elsewhere.example/192.168.0.5:8771"))
+
+        assertEquals(emptyList<Screen>(), pi.present())
+    }
+
+    @Test
+    fun `the page is served however it is reached, and a phone's page still goes by its key`() {
+        assertEquals(Http.OK, get(pi, "/", emptyMap())!!.status)
+        assertEquals(Http.OK, helloFrom(link = phone, key = "&key=k3y"))
+        assertEquals(Http.CLIENT_ERROR, helloFrom("x-totum-screen" to "1", link = phone))
+    }
+
+    @Test
+    fun `the page marks every call it makes with the header the Pi looks for`() {
+        val script = String(page)
+
+        assertTrue(script.contains("const MARK = { '${ScreenCaller.HEADER}': '1' }"))
+        assertEquals(script.split("fetch(").size, script.split("headers: MARK").size)
+    }
+
+    @Test
+    fun `a link owns its page and the page's calls and nothing else`() {
+        listOf("/", "/screen", "/screen/", "/screen/do?action=next").forEach { assertTrue(it, pi.owns(it)) }
+        listOf("/c/0123/manifest.mpd", "/screens", "/lan-check", "/p/ab12/picture.jpg").forEach {
+            assertFalse(it, pi.owns(it))
+        }
+        val session = ScreenAddress.sessionFor("k3y")
+        assertTrue(phone.owns("/c/$session/screen/poll?id=pc1"))
+        assertFalse(phone.owns("/"))
+        assertFalse(phone.owns("/c/$session/manifest.mpd"))
     }
 
     @Test

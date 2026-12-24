@@ -3,7 +3,7 @@ title: 📡 The Pi plays to any TV, speaker or browser; the phone is a remote
 kind: feature
 area: casting/pi
 status: built 2026-11-07, Batch A (tests written 2026-11-07; volume rule and the YouTube relay fixed after the first run on the LG; the relay not yet seen on a real TV)
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 📡 The Pi plays to any TV, speaker or browser
@@ -447,9 +447,9 @@ ADR 158 (2026-11-13): `TargetDeckStartTest`, `TargetRoutesSlowStartTest`, `Targe
 ADR 170 (amended 2026-11-14: `ScreenLinkTest`, `ChromecastPlayerTest`, and the additions to `BrowserControlTest`, `TargetDeckStartTest`,
 `TargetDecksTest`, `TargetRoutesSlowStartTest`, `PlayOnTest`, `TargetsRepositoryTest`, instrumented `PlayOnPickerTest`):
 `ScreenOnThePiTest` (core/cast: the Pi serves the page at the bare address with its host, no key on the Pi's page and the key
-still needed on the phone's, rename and arrival tell the list, a cap on listed screens), `BrowserControlTest` (load, reports, stale
+still needed on the phone's, rename and arrival tell the list, a cap on listed screens, only the page served here is answered), `BrowserControlTest` (load, reports, stale
 loads, one end, seek and volume, reachability, lost), `BrowserSourceTest`, `BrowserServingTest` (the real page over a real socket, a
-browser listed at once and renamed in place), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
+browser listed at once and renamed in place, streams readable from any origin and the page's calls not), `BluezTest` and `TargetDeckSpeakerTest` (by hand), `PlayOnTest`,
 `TargetStateWireTest`, `TargetRulesTest`, `TargetColoursTest` (core/data), `TargetsRepositoryTest`, `DeviceMarksTest`,
 `DeviceColourRuleTest`, `DeviceColourPaletteTest`, `TargetColoursBackupTest` (app),
 instrumented `PlayOnPickerTest` and `DeviceColourSurfacesTest`.
