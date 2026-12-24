@@ -17,8 +17,9 @@ Un-pinning and "Remove from Recently" offer Undo on the shell's snackbar and put
 (2026-11-06, [ADR 128](../adr/0128-undo-already-queued-and-not-for-me-share-the-queue-entry-seam.md)).
 
 A card also says what the item's row says: who made it, whether it is on the phone or the Pi, how far in you are and whether
-it is played. A show says how much of it is on the phone and unplayed, an album how many of its songs are here, and an account
-playlist nothing, because its songs are not stored. **↕️ Rearrange**, in the Pinned row's header and in a pinned thing's
+it is played. A show says how much of it is on the phone and unplayed, an album or an artist how many of its songs are here, and an
+account playlist or a radio that it can't tell, because its songs are not stored. An item that is not saved says so
+([ADR 278](../adr/0278-everything-you-can-play-says-where-it-is-kept.md)). **↕️ Rearrange**, in the Pinned row's header and in a pinned thing's
 long-press menu, opens the pins as a list to drag by the handle (or Move up / Move down with a screen reader). The order is
 kept, travels in the backup and comes back with a restore
 (2026-12-24, [ADR 264](../adr/0264-a-pin-says-what-its-row-says-and-pins-can-be-rearranged.md)).
@@ -29,7 +30,7 @@ kept, travels in the backup and comes back with a restore
 | Storage, backup | `pins/PinStore.kt`, `pins/PinBackup.kt` |
 | Playing a pin | `pins/PinPlayer.kt` (the tile menu's Shuffle and song-seed go through `PinTileActions`, which also records the pin reason) |
 | Home-screen and app-icon shortcuts (one dynamic Recently shortcut; the static ones, see [the recorder doc](totum-recorder.md), keep the other launcher slots) | `pins/HomeScreenShortcuts.kt`, `xml/shortcuts.xml`, `MainActivity.handlePinIntent` |
-| What a card says, and what a show or album holds | `ui/common/ItemCard.kt`, `pins/PinHoldings.kt` |
+| What a card says, where it is kept, and how much of a collection is | `ui/common/ItemCard.kt`, `ui/common/KeptLines.kt`, `pins/PinHoldings.kt` |
 | Rearranging | `ui/common/PinRearrange.kt`, `ui/common/DragGrip.kt` (shared with the queue), `PinStore.move` |
 | Menu entries, the row, the page toggles | `ui/common/Pins.kt`, `ui/common/PinnedRow.kt`, `MediaItemSheet.kt` |
 

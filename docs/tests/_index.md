@@ -1869,8 +1869,11 @@ Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-
 | A report and its state arriving whole over a link that keeps dropping and a phone that keeps restarting; "sent" said before the state goes; a new report going ahead of a state; a notice for a report its sender was told will retry | JVM, end to end on the phone's side | `:app` `ReportsGetThroughABadLinkTest` |
 | The sink's half: slices, gaps, repeats, a lost final reply, hostile headers, every bound | Python | `tools/crashlog-server/tests/test_parts.py` |
 | Pins rearranged (ADR 264): a move either way, a pin added or removed mid-drag, what is written down, the app icon's shortcut; a backup's order landing on a new phone and on one with pins of its own; when the menu offers Rearrange | JVM unit | `:app` `PinMoveTest`, `PinBackupTest`, `PinMenuTest` |
-| What a pinned show or album holds, that a download getting further does not redraw it, and that a card's maker line is the row's first line | JVM unit | `:app` `PinHoldingsTest`, `MediaItemSubtitleTest` |
+| How much of each kind of pin is kept, on the phone and the Pi, that every kind has an answer, that a download getting further does not redraw it, and that a card's maker line is the row's first line | JVM unit | `:app` `PinHoldingsTest`, `MediaItemSubtitleTest` |
 | A pin's card: copy, maker, played, downloading, titles in line, large letters, a show, a playlist; Rearrange from the header and both menus; dragging, Move up and Move down. Pictures through `TestShots` | instrumented | `:app` `PinCardsTest`, `PinRearrangeTest` |
+| Where a thing is kept always has an answer (ADR 278): phone, Pi, both, Jellyfin, a phone file, on its way, not saved, never, not known; what the Pi last said, live and from an earlier run; the counts a report carries; a torrent's files as one line | JVM unit | `:core:domain` `KeptWhereTest`; `:core:data` `PiKnowledgeTest`; `:app` `KeptTallyTest`, `HomeLastHeardTest`, `TorrentAtHomeTest`, `ItemCopiesTest`, `ItemFactsTest` |
+| No screen draws a thing to play without saying where it is kept, apart from the agreed exceptions | JVM unit (reads the source) | `:app` `EveryThingShownSaysWhereItIsKeptTest` |
+| A Jellyfin film, an unsaved video, a saved one and an album side by side, in light, dark and large letters; a Pi that has not answered; the picker; Up next and a playlist. Pictures through `TestShots` | instrumented | `:app` `KeptSideBySideTest` |
 
 ## Three format gaps (24 Dec 2026)
 

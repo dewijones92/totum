@@ -2,7 +2,7 @@
 title: Consistent everywhere, with its exceptions recorded
 kind: adr
 status: accepted
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 108. Consistent everywhere, with its exceptions recorded
@@ -250,3 +250,16 @@ Recorded exceptions and reversals from the queue-placement pass ([ADR 243](0243-
 - **Still direct, on purpose:** the Shorts reel's own binding (an automatic, full-screen, phone-only run with `byYou = false`: asking on a swipe would be a tax); a single-item Play (nothing to place: Play next and Add to queue name their placements); a Jellyfin episode that plays its whole series (`playAsSeries`: the series is the run). The single-item Play stays direct as Claude's call.
 - **Reversed: Play next on an item already queued moves it into the Play next chain** instead of offering Move up (ADR 195). Add to queue keeps its Move up offer.
 - **A device's queue opens on its playing row**, which closes the open difference recorded on 2026-12-02. The remaining remote-versus-phone differences are the table in [other-devices-queues-match-the-phones](../todos/other-devices-queues-match-the-phones.md); each is a missing Pi action or a device-only control, not a layout choice.
+
+Everything you can play says where it is kept, 2026-12-24 ([ADR 278](0278-everything-you-can-play-says-where-it-is-kept.md)). These places do not, on purpose:
+
+- **The mini player and the player's title** say where the sound is playing *from* (ADR 209). The item page below says where it is kept.
+- **The Shorts reel** shows the title only, as above.
+- **Toasts, notifications and the dialogs a row opens** (how to download, where to put it, where to play): the row behind them says it.
+- **The episode picker for downloads** marks what is already here in its own list.
+- **A show's or a channel's page header**: every row under it says its own. An artist's page does say it, as it lists only some songs.
+- **Lists of shows and channels** (All subscriptions, the channel strip): those are sources, not things to play.
+- **The grid of the phone's photos** and a photo opened from it: all of it is on the phone, as its title says.
+- **Home-screen icons and the Kid TV and Treat tiles**: a name and a status, with no room for a second line.
+- **The queue page on a PC** is a remote control for the phone's queue; the queue on the phone says it.
+- **Not for me and the statistics** list names of things from the past.

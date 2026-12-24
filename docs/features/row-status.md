@@ -3,7 +3,7 @@ title: Row status — pillar, played, offline
 kind: feature
 status: shipped
 area: ui
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Every row says what it is
@@ -28,8 +28,9 @@ Three deliberate choices:
 - **The glyphs differ in kind, not just shape.** Offline was first a circled check, which
   sat next to the played check and read as one signal. A down-arrow can't be confused
   with a tick.
-- **Quiet by default.** An unplayed, streaming item shows only its pillar. Status that
-  shouts on every row stops carrying information.
+- **Quiet by default, with one exception.** An unplayed item shows its pillar and where it is
+  kept, `🌐 Not saved` included. That last part reverses the first version, at Dewi's request
+  (2026-12-24): saying nothing had come to mean "on the Pi", "nowhere" and "not known" at once.
 - ~~**Titles cap at two lines.** Long podcast titles were running to five, which made every
   row a paragraph.~~ **Reversed 2026-09-21** on Dewi's instruction: nothing in the app truncates
   and every title wraps in full — see [text-wraps-never-truncates.md](text-wraps-never-truncates.md).
@@ -163,7 +164,7 @@ outcomes rather than one indistinguishable pass.
 
 ## Where the copies are, and what they are (2026-12-04, report #278, ADR 209)
 
-Under the icon row every row carries one line per copy, from the one seam `itemCopies` (`ui/player/ItemFact.kt`): `📱 Video ·
+Under the icon row every row carries one line per copy, from the one seam `keptWhere` (it was `itemCopies` until ADR 278): `📱 Video ·
 720p · 412 MB` for the phone's file, `🏠 On the Pi · Video · 1.8 GB` for a finished Pi job. Sound-only copies say `Sound`
 and never a height; a height or size that is not known is left out. The Pi's own running, waiting or failed job still
 shows its words beside a phone copy (`homeTransferShown`; it used to be hidden); a DONE job is the 🏠 line instead of the
@@ -172,3 +173,11 @@ old "✅ On Phone and Pi". The size is one `File.length()` on the IO dispatcher 
 A copy's size is written once, in its copy line, in every list. The Library's Downloads row used to add its own
 `💾 9.4 MB` fact under `📱 Sound · 9.4 MB`; it is gone (ADR 209, amended 2026-12-04), and a size that is not known is
 left out rather than shown as `0 B`. Test: `AFinishedDownloadSaysItsSizeOnceTest`.
+
+## Always an answer (2026-12-24, [ADR 278](../adr/0278-everything-you-can-play-says-where-it-is-kept.md))
+
+The line under the icons is never empty: `keptWhere` (`:core:domain`) answers for every item, and `KeptLines` (`ui/common/KeptLines.kt`)
+draws it on every surface. An item with no copy says `🌐 Not saved`, `☁️ Online only`, or `❔ Not on the phone, maybe on the Pi` when the
+Pi has not answered. A collection says how much of it is kept through `HoldingLines`. The ADR has the full list of surfaces, and the
+exceptions are in ADR 108. Tests: `KeptWhereTest`, `PiKnowledgeTest`, `KeptTallyTest`, `EveryThingShownSaysWhereItIsKeptTest`,
+`KeptSideBySideTest`.
