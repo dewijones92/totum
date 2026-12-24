@@ -2,7 +2,7 @@
 title: The UI does no work per playback tick
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # 61. The UI does no work per playback tick
@@ -114,3 +114,6 @@ and moves in the queue. Measured on `totum-api35` with Perfetto (main-thread cal
   of 1,800 made-up ids had YouTube answering 429.
 - The 30 s `[snapshot]` line says what the busy bar is waiting on (`busy bar on for N: […]`), so a bar that will not
   go away can be read from a report.
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): the bottom bar's episode and group flows are remembered (each recomposition built a new
+one and read the whole table again), and `RoomSubscriptionStore` maps episodes on `Dispatchers.Default`.

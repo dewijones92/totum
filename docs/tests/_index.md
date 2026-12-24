@@ -1813,3 +1813,22 @@ Written with [ADR 257](../adr/0257-a-collection-is-downloaded-whole-through-one-
 | An account playlist and ⭐ Starred gathered whole or cut short, signed out, several playlists sharing a song, removals keep the downloads | JVM unit | `:app` `WholePlaylistDownloadTest` |
 | What an add did (added, already there, could not), every playlist's members in one read, and the request to open one | JVM unit + instrumented (Room) | `:core:data` `LocalPlaylistStoreTest`; `:app` `PlaylistRequestsTest`, `AddedFilesTest`; `:core:database` `RoomUndoTest` |
 | Two songs picked on an album into a new playlist and opened from the message; the ⋮ menu still opens; a playlist page's button, line and hold; a mixed playlist's one sheet; the empty playlist; two playlists at once; Open closing a music page; the words of an add. Pictures through `TestShots` | instrumented | `:app` `PickSongsAndDownloadPlaylistsTest` |
+
+## Nine faults found by reading (24 Dec 2026)
+
+Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md). Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| A progress write that throws is skipped and the download lands; a final write, a failure row and start-up recovery are written again; a sibling job survives | JVM unit | `:core:data` `AFailedStoreWriteDoesNotLoseADownloadTest` |
+| A throwing job leaves the server's scope and its siblings running; a server that throws ends the process with 1; `/health` answers 503 on both listeners once the scope has ended; a poster that cannot be saved | JVM unit (real HTTP on loopback) | `:cli` `OneFailedJobDoesNotStopTheServerTest`, `LoopbackListenerTest`, `PosterRepairTest` |
+| Unsubscribing while the feed is being fetched | JVM unit + instrumented (Room) | `:core:data` `RefreshReportingTest`; `:core:database` `RoomSubscriptionStoreTest` |
+| A save that takes another feed's episode says how many and whose, with no title | instrumented (Room) | `:core:database` `RoomSubscriptionStoreTest` |
+| Failed, partly read and signed-out answers of YouTube's history; what the app holds after each; a read begun before a sign-out; 30 s of leaving YouTube alone | JVM unit (MockWebServer for the HTTP class) | `:lib:innertube` `HttpYouTubeWatchHistoryTest`; `:app` `AccountResumePositionsTest` |
+| The pace of asking a Pi that vanished, answers 502, misses once, comes back, or cannot be reached offline | JVM unit (virtual time) | `:app` `AVanishedPiIsAskedSlowlyTest` |
+| A subscriptions check that failed is counted, not "nothing new" | JVM unit | `:app` `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`; `:core:data` `ContentRefresherTest` |
+| A rest with another total, start or version is not joined on; `If-Range` with a strong ETag or a date; the size check alone; a part from an older build; a rest that ends early; part and note deleted together | JVM unit (MockWebServer) | `:core:data` `AnInterruptedDownloadResumesTest`, `DownloadFilesDoNotCollideTest`, `UpgradeKeepsTheOldCopyTest` |
+| Newest wins on a restore: both directions, two restores in a row, a file with no times, finished entries, a time in the future | JVM unit | `:app` `BackupServiceTest`; `:core:database` `TheNewestPlaceWinsARestoreTest` |
+
+Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
+Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.

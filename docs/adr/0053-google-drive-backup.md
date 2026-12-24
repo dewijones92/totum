@@ -2,7 +2,7 @@
 title: Google Drive backup through the system picker, merged on restore
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 53. Google Drive backup through the system picker, merged on restore
@@ -80,3 +80,20 @@ Dewi decided (17 Dec) which go in.
   one line lists the settings restored, those not in the backup and those skipped.
 - **A test pins the decision**: every `Settings` field must be in the backup or one of the three left out, so the next
   setting added without a decision fails `PreferenceBackupTest`.
+
+## Amendment 2026-12-24: the newest place wins
+
+A restore wrote every place and every finished mark in the file over the phone's own, so restoring last week's backup moved
+an episode played yesterday back to last week. The rule is now **newest wins** (decided by Claude under Dewi's go-ahead):
+
+- Each progress entry carries `updatedAtEpochMs`, when the device saved it. It is optional, so there is no version bump; an
+  entry without one is judged by the backup's own `createdAtEpochMs`.
+- A place the phone saved after that time stays. Otherwise the file wins, so going back on purpose still works for anything
+  not played since. Finished entries follow the same rule, both ways.
+- A restored row keeps the file's time, never "now" (a time in the future is kept as now). Stamping "now" would make a second,
+  newer backup lose to the first.
+- The result says how many newer places were kept, and the log how many entries had no time of their own.
+- **Limit:** marking an item unplayed deletes its row, so there is no time to compare, and a restore brings the file's place
+  back.
+
+Part of [ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md).

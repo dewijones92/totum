@@ -69,7 +69,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 50 | [Signed in, the account answers first and yt-dlp is the backup](0050-signed-in-first-yt-dlp-as-backup.md) | Accepted |
 | 51 | [A polite YouTube client](0051-a-polite-youtube-client.md) | Accepted |
 | 52 | [Blocked videos download with picture, through the signed-in path](0052-blocked-videos-download-with-picture.md) | Accepted |
-| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) |
+| 53 | [Google Drive backup through the system picker, merged on restore](0053-google-drive-backup.md) | Accepted, amended 2026-11-06 (side quests, recorder) and 2026-12-17 (every setting decided: 12 more in, two secrets and SABR out) and 2026-12-24 (the newest place wins) |
 | 54 | [The side-quest cards sit at the top and pop down on events](0054-side-quest-cards-sit-at-the-top-and-pop-on-events.md) | Accepted |
 | 55 | [Every collection tile has a long-press menu](0055-every-collection-tile-has-a-long-press-menu.md) | Accepted |
 | 56 | [Player tabs, and Explore mode](0056-player-tabs-and-explore-mode.md) | Accepted |
@@ -266,3 +266,4 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |
 | 256 | [A radio has a variety dial and moods, and rests what was just heard](0256-a-radio-has-a-variety-dial-and-moods-and-rests-what-was-just-heard.md) | Accepted |
 | 257 | [A collection is downloaded whole through one seam, and adding to a playlist says what it did](0257-a-collection-is-downloaded-whole-through-one-seam-and-adding-to-a-playlist-says-what-it-did.md) | Accepted |
+| 262 | [A saved place, a download part and a server job each say what they know, so an older or failed answer cannot replace a newer one](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md) | Accepted |
