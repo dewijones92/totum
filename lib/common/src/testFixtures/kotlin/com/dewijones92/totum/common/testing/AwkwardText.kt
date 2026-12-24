@@ -10,12 +10,12 @@ public object AwkwardText {
 
     public fun samples(count: Int, seed: Int): Sequence<String> {
         val random = Random(seed)
-        fun <T> List<T>.any(): T = this[random.nextInt(size)]
+        fun <T> List<T>.pick(): T = this[random.nextInt(size)]
         return PIECES.asSequence() + generateSequence {
             buildString {
                 repeat(random.nextInt(1, MOST_PIECES)) {
-                    append(PIECES.any())
-                    append(JOINS.any())
+                    append(PIECES.pick())
+                    append(JOINS.pick())
                 }
             }
         }.take(count)
