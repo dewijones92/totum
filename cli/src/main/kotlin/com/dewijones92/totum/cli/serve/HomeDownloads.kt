@@ -35,6 +35,7 @@ import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.TorrentIds
+import com.dewijones92.totum.domain.isOnThisPhone
 import com.dewijones92.totum.domain.isTorrent
 import com.dewijones92.totum.innertube.auth.AccessToken
 import com.dewijones92.totum.innertube.auth.AccessTokenResult
@@ -55,6 +56,7 @@ import com.dewijones92.totum.playback.cast.CastItem
 import com.dewijones92.totum.playback.cast.CastRung
 import com.dewijones92.totum.playback.cast.LocalManifests
 import com.dewijones92.totum.playback.cast.MediaTools
+import com.dewijones92.totum.playback.cast.SharedAddress
 import com.dewijones92.totum.playback.cast.TvSubtitles
 import com.dewijones92.totum.playback.cast.VideoHeightProbe
 import com.dewijones92.totum.polite.Politeness
@@ -371,7 +373,9 @@ internal class HomeDownloads(
         )
     }
 
-    private suspend fun mayBeHandedOver(url: String): Boolean = rewrites.covers(url) || http.staysOutside(url, mayReach)
+    /** An address the owner named, a file sent from a phone (ADR 215), or one that leads outside (ADR 110). */
+    private suspend fun mayBeHandedOver(item: PlayableItem, url: String): Boolean = rewrites.covers(url) ||
+        (item.item.isOnThisPhone && SharedAddress.isOne(url)) || http.staysOutside(url, mayReach)
 
     suspend fun soundOf(item: PlayableItem, picture: Boolean = false): String? {
         fileOf(item.item.id.value)?.let { file ->
@@ -381,7 +385,7 @@ internal class HomeDownloads(
         val url = when (val handle = item.handle) {
             is PlayHandle.Video -> resolverFor(emptyList()).resolve(item, if (picture) "target-picture" else "speaker")
                 ?.let { if (picture) it.item.mediaUrl else it.audioOnlyUrl ?: it.item.mediaUrl }
-            is PlayHandle.Podcast -> (handle.audioUrl ?: item.item.mediaUrl)?.takeIf { mayBeHandedOver(it.value) }
+            is PlayHandle.Podcast -> (handle.audioUrl ?: item.item.mediaUrl)?.takeIf { mayBeHandedOver(item, it.value) }
             is PlayHandle.LocalVideo, is PlayHandle.External -> null
         }?.value?.let(rewrites::apply)
         val wait = url?.let { YoungStreamUrl.retryDelayMs(it, System.currentTimeMillis(), errorCount = 1) }

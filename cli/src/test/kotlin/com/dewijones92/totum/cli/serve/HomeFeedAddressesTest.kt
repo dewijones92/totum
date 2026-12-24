@@ -8,6 +8,8 @@ import com.dewijones92.totum.data.home.HomeJobRequest
 import com.dewijones92.totum.data.home.HomeJobState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.PhoneMediaIds
+import com.dewijones92.totum.domain.PhoneMediaKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
 import com.dewijones92.totum.domain.SourceId
@@ -52,9 +54,9 @@ class HomeFeedAddressesTest {
         mayReach = { it.hostAddress == "127.0.0.1" },
     )
 
-    private fun episode(url: String) = PlayableItem(
+    private fun episode(url: String, id: String = "episode-1") = PlayableItem(
         MediaItem(
-            MediaItemId("episode-1"),
+            MediaItemId(id),
             SourceId("feed"),
             "An episode",
             publishedAt = null,
@@ -137,6 +139,39 @@ class HomeFeedAddressesTest {
         outside.close()
         val silent = outsideUrl
         assertEquals(silent, home.soundOf(episode(silent)))
+    }
+
+    @Test
+    fun `an item at the home server's own address plays from the copy here, and its job is accepted`() = runBlocking {
+        val server = "http://127.0.0.1:${outside.port}"
+        val home = home("$server/ts/=http://127.0.0.2:${inside.port}/")
+        outside.enqueue(sound())
+        home.fetched(outsideUrl)
+        val own = episode("$server/fetch/files?id=episode-1")
+
+        assertEquals(home.fileOf("episode-1")?.path ?: "no copy", home.soundOf(own))
+        assertTrue(home.start(HomeJobRequest(own.toBackup(), audioOnly = true)) is Started.Accepted)
+        assertEquals(HomeJobState.DONE, home.jobs().jobs.single().state)
+        assertEquals("the server was asked for its own copy", 1, outside.requestCount)
+    }
+
+    @Test
+    fun `the home server's own address is handed over as it stands when the copy is not here`() = runBlocking {
+        val own = "http://127.0.0.1:${outside.port}/fetch/files?id=episode-2"
+        outside.enqueue(MockResponse.Builder().code(401).build())
+
+        assertEquals(own, home().soundOf(episode(own, id = "episode-2")))
+    }
+
+    @Test
+    fun `a file a phone shares is handed over at its address on the home network`() = runBlocking {
+        val shared = "http://127.0.0.2:${inside.port}/p/0123456789abcdef/media.mp4"
+        val phoneFile = PhoneMediaIds.id(PhoneMediaKind.VIDEO, PhoneMediaIds.keyOf("7", "/storage/a.mp4")).value
+
+        assertEquals(shared, home().soundOf(episode(shared, id = phoneFile)))
+        assertNull("an episode has no such address", home().soundOf(episode(shared)))
+        assertNull("nor a phone another one", home().soundOf(episode(insideUrl, id = phoneFile)))
+        assertEquals(0, inside.requestCount)
     }
 
     @Test
