@@ -141,3 +141,7 @@ minutes ahead. ✅ Set makes a one-off alarm at that time (tomorrow if it has go
 Sideways, the clock took the whole height, so Dismiss and Snooze had none and the page could not scroll. `RingPage` now puts the
 clock beside the buttons when the screen is wider than it is tall, caps it at 60% of the height (40% upright), and scrolls if
 the letters are too big for the page. Test: `TheRingScreenHasRoomForItsButtonsTest`.
+
+**The editor (2026-12-24).** Tapping the kind an alarm already is used to put its snooze or reminder minutes back to the
+usual ones; it now does nothing. The seven day circles on a card say their whole name and whether they are on to
+TalkBack. Tests: `AlarmPageEditTest` (2 new).

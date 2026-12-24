@@ -1907,3 +1907,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | Restored playlists keep the order they were in, newest first, above the ones already here; the in-memory store now lists newest first, as the real one does | JVM unit | `:app` `BackupServiceTest` (1 new), `PlaylistRemovalsTest` (1 changed); `:core:data` `LocalPlaylistStoreTest` (2 changed) |
 | The recorder: a switched-off voice, face or taps stays off whatever the phone allows; what is missing is named; a face bubble that throws gives a reason | JVM unit | `:app` `RecorderPureRulesTest` (3 new) |
 | The recorder's dialog rebuilt by Android keeps what was switched off | instrumented | `:app` `TheRecorderKeepsWhatWasSwitchedOffTest` |
+| Tapping an alarm's own kind changes nothing; a day circle says its name and state | instrumented | `:app` `AlarmPageEditTest` (2 new) |
