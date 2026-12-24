@@ -249,10 +249,11 @@ private fun Context.boardTitle(heading: BoardHeading): String = when (heading) {
 }
 
 private fun Context.boardLine(row: BoardRow, today: LocalDate): String {
-    val day = when (row.date) {
-        today -> getString(R.string.dailyalarm_board_today)
-        today.plusDays(1) -> getString(R.string.dailyalarm_board_tomorrow)
-        else -> row.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+    val withinTheWeek = row.date.isAfter(today.plusDays(1)) && row.date.isBefore(today.plusDays(DAYS_A_WEEK))
+    val day = if (withinTheWeek) {
+        row.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+    } else {
+        resources.dayPhrase(row.date, today)
     }
     val status = when (val state = row.status) {
         RowStatus.Set -> getString(
@@ -343,3 +344,4 @@ private fun Context.alarmAction(label: String, intent: PendingIntent): Notificat
     Notification.Action.Builder(alarmIcon(), label, intent).build()
 
 private const val MAX_ACTIONS_SHOWN = 3
+private const val DAYS_A_WEEK = 7L

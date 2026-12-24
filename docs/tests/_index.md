@@ -2083,3 +2083,4 @@ Not run by the builder (no Gradle, no emulator): CI runs them. None has been see
 | The calendar offers today and later only, and a day survives the trip through its milliseconds | JVM unit | `:app` `DaysFromTest` |
 | A chosen time that has gone, to the minute | JVM unit | `:app` `ATimeThatHasGoneTest` |
 | The ➕ sheet says a time has gone before Set is tapped; the calendar can be left with Cancel | instrumented | `:app` `NewAlarmSheetTest` (2 new) |
+| The alarm board: an alarm in the next six days says its weekday, one a week or more away says its date | instrumented | `:app` `DailyAlarmDeviceTest` (1 new) |

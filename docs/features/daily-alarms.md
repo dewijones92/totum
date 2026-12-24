@@ -154,3 +154,6 @@ TalkBack. Tests: `AlarmPageEditTest` (2 new).
 were well, and only Set said the time had gone. `DayPickDialog` (the reminder kit, beside `TimePickDialog`) now offers today and
 later only and has a Cancel, and the sheet says "⌛ That time has already gone" as soon as it is true. Tests: `DaysFromTest`,
 `ATimeThatHasGoneTest`, `NewAlarmSheetTest` (2 new).
+
+**The board's day (2026-12-24).** A one-off alarm three weeks away stood on the board as just "Fri", like this Friday's. From a week
+ahead the board says the date too ("Fri 23 Oct"). Test: `DailyAlarmDeviceTest` (1 new).
