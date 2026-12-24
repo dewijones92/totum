@@ -3,6 +3,8 @@ package com.dewijones92.totum.cli.serve
 import com.dewijones92.totum.common.Diag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -10,6 +12,8 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 internal class NotOutside(val host: String) :
@@ -29,30 +33,48 @@ private class OutsideOnly(private val mayReach: (InetAddress) -> Boolean) : Inte
     }
 }
 
+/**
+ * Remembers a machine that is not outside from the moment it is called on, so also when it does not answer or when no
+ * secure connection to it can be made. [OutsideOnly] looks only once there is a connection.
+ */
+private class HomeCalledOn(private val mayReach: (InetAddress) -> Boolean) : EventListener() {
+    @Volatile var host: String? = null
+        private set
+
+    override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
+        val machine = inetSocketAddress.address
+        if (machine == null || !mayReach(machine)) host = inetSocketAddress.hostString
+    }
+}
+
 internal fun OkHttpClient.outsideOnly(mayReach: (InetAddress) -> Boolean): OkHttpClient =
     newBuilder().addNetworkInterceptor(OutsideOnly(mayReach)).build()
 
 /**
  * Whether [url] and every redirect from it stay outside. For an address a player is handed and asks for itself: this
- * asks first, so it cannot answer for a server that says something else the second time. A server that does not answer
- * is left for the player to report.
+ * asks first, so it cannot answer for a server that says something else the second time. A server outside that does not
+ * answer is left for the player to report.
  */
 internal suspend fun OkHttpClient.staysOutside(url: String, mayReach: (InetAddress) -> Boolean): Boolean {
     val address = url.toHttpUrlOrNull() ?: return false
     // No second try at the host's other addresses: one that is not outside is answer enough.
-    val asking = outsideOnly(mayReach).newBuilder().retryOnConnectionFailure(false)
+    val home = HomeCalledOn(mayReach)
+    val asking = outsideOnly(mayReach).newBuilder().retryOnConnectionFailure(false).eventListener(home)
         .callTimeout(ASK_TIMEOUT_S, TimeUnit.SECONDS).build()
     return withContext(Dispatchers.IO) {
-        try {
+        val inside = try {
             asking.newCall(Request.Builder().url(address).header("Range", "bytes=0-0").build()).execute().close()
-            true
+            home.host
         } catch (e: NotOutside) {
-            Diag.log("targets", "dewidebug ${address.host}: not handed to a player (${e.host} is not outside)")
-            false
+            e.host
         } catch (e: IOException) {
             Diag.log("targets", "dewidebug ${address.host} did not answer before playing: ${e.message}")
-            true
+            home.host
         }
+        if (inside != null) {
+            Diag.log("targets", "dewidebug ${address.host}: not handed to a player ($inside is not outside)")
+        }
+        inside == null
     }
 }
 
