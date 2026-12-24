@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.util.concurrent.TimeUnit
 
 class JellyfinReply(val code: Int, val body: String) {
     val ok: Boolean get() = code in OK_FROM..OK_TO
@@ -36,8 +37,11 @@ class Jellyfin(
     private val key: String,
     private val libraryPaths: Map<Shelf, String>,
 ) {
+    // Bounded as a whole, not only per read, so a Jellyfin that hangs is an answer (HomeHealth) and not a wait.
+    private val quick = http.newBuilder().callTimeout(REACHABLE_TIMEOUT_S, TimeUnit.SECONDS).build()
+
     fun reachable(): Boolean = runCatching {
-        http.newCall(
+        quick.newCall(
             Request.Builder().url(base.trimEnd('/') + "/System/Info/Public").build()
         ).execute().use { it.isSuccessful }
     }.getOrDefault(false)
@@ -121,6 +125,7 @@ class Jellyfin(
     }
 
     companion object {
+        private const val REACHABLE_TIMEOUT_S = 10L
         private val JSON = "application/json".toMediaType()
     }
 }
