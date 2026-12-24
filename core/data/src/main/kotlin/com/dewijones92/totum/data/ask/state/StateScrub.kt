@@ -51,7 +51,8 @@ internal class StateScrubber(
 
     private fun cleanText(element: JsonPrimitive): JsonPrimitive {
         var text = first(element.content)
-        for (time in 1..times) {
+        var left = times
+        while (left-- > 0) {
             val cleaned = redactor.redact(text)
             if (cleaned == text) break
             redactedValues++
