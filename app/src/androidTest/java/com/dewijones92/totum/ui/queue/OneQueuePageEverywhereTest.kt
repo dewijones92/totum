@@ -188,7 +188,8 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun aGroupIsDraggedAsOneAndStaysTogether() {
         show()
-        compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+        fold(group.id)
+        compose.scrollListToText("Item alpha", hasTestTag(QUEUE_LIST_TAG))
         drag(queueGroupHandleTag(group.id), rows = -1.5f)
         compose.waitUntil(WAIT_MS) { ids() != start.entries.map { it.id() } }
 
@@ -197,6 +198,32 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
         assertTrue("it is carried up past delta: ${ids()}", first < ids().indexOf("delta"))
         if (onADevice) assertEquals(listOf(TargetAction.EDIT), pi.controls.map { it.action })
         assertEquals("now", playing())
+    }
+
+    @Test
+    fun anOpenGroupFoldsWhileItIsHeldAndOpensAgainWhenItIsLetGo() {
+        show()
+        compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+        val grip = compose.onNodeWithTag(queueGroupHandleTag(group.id), useUnmergedTree = true)
+        compose.mainClock.autoAdvance = false
+        grip.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop * 2))
+        }
+        compose.mainClock.advanceTimeBy(FRAME_MS * STEPS)
+        compose.onAllNodesWithText("Item g1").assertCountEquals(0)
+
+        grip.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.scrollListToText("Item g1", hasTestTag(QUEUE_LIST_TAG))
+    }
+
+    private fun fold(id: String) {
+        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(id)), hasTestTag(QUEUE_LIST_TAG))
+        compose.onNodeWithTag(queueGroupHeaderTag(id)).performClick()
+        compose.waitForIdle()
     }
 
     @Test
@@ -298,9 +325,7 @@ class OneQueuePageEverywhereTest(private val onADevice: Boolean) {
     @Test
     fun theFilterFindsARowAndAFoldedGroupHidesItsRows() {
         show()
-        compose.scrollListTo(hasTestTag(queueGroupHeaderTag(group.id)), hasTestTag(QUEUE_LIST_TAG))
-        compose.onNodeWithTag(queueGroupHeaderTag(group.id)).performClick()
-        compose.waitForIdle()
+        fold(group.id)
         compose.onAllNodesWithText("Item g2").assertCountEquals(0)
 
         compose.typeInListFilter("alpha") { compose.waitForIdle() }

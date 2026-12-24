@@ -74,9 +74,9 @@ internal fun QueuePage(container: AppContainer, surface: QueueSurface, modifier:
     val listFilter = rememberListFilter("queue")
     ForgetTheFilterWhenTheQueueEmpties(entries.isEmpty(), listFilter)
     val filters = rememberItemFilters("queue")
-    var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val groups = GroupCollapse(collapsed) { collapsed = it }
-    val jump = rememberJumpToPlaying(listState, surface, collapsed) { collapsed = it }
+    val folded = rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val groups = remember(folded) { GroupCollapse(folded) }
+    val jump = rememberJumpToPlaying(listState, surface, groups.collapsedIds) { folded.value = it }
     val selection = rememberSelection("queue")
     val picks = rememberOrderPicks(surface.queue.name)
     LaunchedEffect(entries, picks.active) {

@@ -1,6 +1,8 @@
 package com.dewijones92.totum.ui.queue
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.queue.QueueEdit
@@ -32,10 +34,10 @@ internal data class QueueActions(
     val forGroup: (String) -> GroupHeaderActions,
 )
 
-internal data class GroupCollapse(
-    val collapsedIds: Set<String>,
-    private val onChange: (Set<String>) -> Unit,
-) {
+@Stable
+internal class GroupCollapse(private val folded: MutableState<Set<String>>) {
+    val collapsedIds: Set<String> get() = folded.value
+
     fun isCollapsed(id: String): Boolean = id in collapsedIds
 
     fun hides(entry: QueueEntry): Boolean = entry.group?.let { isCollapsed(it.id) } == true
@@ -46,10 +48,12 @@ internal data class GroupCollapse(
             "queue",
             "${if (collapsing) "collapsed" else "expanded"} group $id (${collapsedIds.size} collapsed before)"
         )
-        onChange(if (collapsing) collapsedIds + id else collapsedIds - id)
+        folded.value = if (collapsing) collapsedIds + id else collapsedIds - id
     }
 
-    fun toggleAll(ids: Set<String>) = onChange(collapseAllLogged(ids, collapsedIds))
+    fun toggleAll(ids: Set<String>) {
+        folded.value = collapseAllLogged(ids, collapsedIds)
+    }
 }
 
 internal class QueueShuffles(
