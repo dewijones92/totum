@@ -29,6 +29,9 @@ signing.properties
 # A phone's state dump is personal and this repo is public (hard stop 5); no tracked file matches
 *.json.gz
 
+# What CI keeps to prove a pull request's claims
+/evidence/
+
 # Logs and local agent scratch (worktrees, session files)
 *.log
 .claude/

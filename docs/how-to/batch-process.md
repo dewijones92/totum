@@ -1,12 +1,12 @@
 ---
-title: How a batch runs: refine, ship each feature, soak and review, report
+title: How a batch runs: refine, ship, soak and sweep, report
 kind: reference
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # How a batch runs
 
-The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi's words), which every session loads and which wins if the two ever disagree; change the rule there and here in the same commit. This file is the full account: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
+The outline is in [how we work](https://github.com/dewijones92/semel-scriptum-ubique-valet/blob/main/working-rules.md), which all of Dewi's repositories share. This file is what a batch adds here, read in full before one: the procedure, the numbers and the incidents that earned it, moved from `CLAUDE.md` at commit `698933d9` on 2026-11-28.
 
 - **How a batch runs** (Dewi, 2026-10-14, 2026-10-15, 2026-10-23 and 2026-11-06):
   1. **Refine the whole batch before building any of it** (Dewi, 2026-11-06: *"before we start a big batch of work, we
@@ -37,19 +37,16 @@ The rule itself is in `CLAUDE.md` ("How a batch runs", the four steps with Dewi'
     timing what scales with it (opening the queue, start-up, search, groups). **Take a fresh dump before every big batch** (Dewi,
     2026-11-20): tap the Quick Settings tile **📦 Send my state** on the phone, then run `tools/state/pull-state.sh`, which copies
     the Pi's newest dump into `~/claude-tasks/state-dumps/` (600), prints its app version and age and warns past 3 days.
-  2. **Each feature ships on its own** so Dewi can try it on his phone: tests (a bug fix's test seen red first), docs
-     and ADRs in the same change, preflight and `./gradlew detekt` across all modules until clean, the changed
-     tests run, a look at the changed screen on the emulator, then its own pull request (ADR 248): watch the PR's
-     checks to the end, merge when the required checks are green, then watch main's CI on the merge to its end (the
-     full gate is CI's job; see Build & test, and `release-and-performance.md` for the PR steps). Merges stay ~20 min
-     apart so each one releases. No soak per feature.
-  3. **The batch ends with a soak, an Opus review and Haiku sweeps in parallel** (Dewi, 2026-11-01). The sweeps:
+  2. **Related work ships in one pull request**, with a commit for each step, and Dewi can try it on his phone once it
+     merges (until 2026-12-23 each feature had its own). Before the push: preflight and `./gradlew detekt` across all
+     modules until clean, the changed tests, and a look at the changed screen on the emulator. The PR steps are in
+     [`release-and-performance.md`](release-and-performance.md). Merges stay ~20 min apart so each one releases. No soak
+     per pull request.
+  3. **The batch ends with a soak and Haiku sweeps in parallel** (Dewi, 2026-11-01; the Opus review that ran beside them
+     stopped on 2026-12-23, when every pull request got one). The sweeps:
      one or two check each change for consistency across every list, way in and kind of item (tap, link,
      notification, search, restore, queue, home; the queue rows that lost their dates were this kind of miss), and
-     one looks for use cases the batch missed. A sweep's finding is a hypothesis: check it against the code first.
-     Then the soak (see "Before shipping a playback or
-     extraction change") against the release from before the batch, and a `reviewer` agent on the batch's commits,
-     given the requests and the accepted decisions. Read the whole report, check each finding against the code, fix
-     what holds up with a test seen red first, and land it by PR.
-  4. **Then report** in the end-of-run shape (🚧 Needs you, Changed, 🔍 Found, ⚠️ Couldn't confirm), and mark the
-     phone reports the batch answered as fixed, with the first release that contains each fix.
+     one looks for use cases the batch missed. The consistency sweep also runs after every phase of a batch, and what
+     holds up is fixed before the next phase starts (Dewi, 2026-11-06). A sweep's finding is a hypothesis: check it against the code first.
+     The soak (see [`soak.md`](soak.md)) runs against the release from before the batch. Land what holds up by PR.
+  4. **Then report**, and mark the phone reports the batch answered as fixed, with the first release that contains each fix.

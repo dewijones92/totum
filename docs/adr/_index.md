@@ -1,14 +1,14 @@
 ---
 title: Architecture decision records
 kind: index
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Architecture decision records
 
 One file per decision: `NNNN-short-title.md`, with status, date, context, decision and
 consequences (the same shape as Loquax's `docs/adr/`). **Create, update or supersede the relevant
-ADR in the same change as the code** (see `CLAUDE.md`, Living docs). A superseded ADR stays, with
+ADR in the same change as the code** (see `CLAUDE.md`, "Docs are part of done"). A superseded ADR stays, with
 its status changed to `superseded by NNNN`, so the history of why still reads end to end.
 
 Decisions made before 2026-10-01 live only in the Decisions table, which is
@@ -260,5 +260,7 @@ remains the one-line summary of every standing decision; a row whose decision ha
 | 248 | [Changes reach main by pull request, with required checks that always report, and Claude merges its own green PRs](0248-changes-reach-main-by-pull-request-with-required-checks-that-always-report-and-claude-merges-its-own-green-prs.md) | Accepted |
 | 249 | [A tap while the video controls fade out shows them, and never reaches a control](0249-a-tap-while-the-video-controls-fade-out-shows-them-and-never-reaches-a-control.md) | Accepted |
 | 250 | [The Pi updates itself to each Latest release when it is idle](0250-the-pi-updates-itself-to-each-latest-release-when-idle.md) | Accepted |
+| 251 | [A 3-second hold on the fullscreen picture padlocks the screen; a 3-second hold on the top-left corner unlocks it](0251-a-long-press-on-the-fullscreen-picture-locks-the-brightness-and-volume-swipes-until-switched-off.md) | Accepted |
 | 252 | [Android's record of why the process ended is read at every start, and an unexpected end is reported](0252-android-s-record-of-why-the-process-ended-is-read-at-every-start-and-an-unexpected-end-is-reported.md) | Accepted |
 | 253 | [The channel check remembers failures across restarts, stops at a wall of server errors, saves as it goes and says how far it got](0253-the-channel-check-remembers-failures-across-restarts-stops-at-a-wall-of-server-errors-and-saves-as-it-goes.md) | Accepted |
+| 254 | [The PC screen page shows the phone's queue and has play controls; the phone still decides](0254-the-pc-screen-page-shows-the-phones-queue-and-has-play-controls-the-phone-still-decides.md) | Accepted |

@@ -1,7 +1,7 @@
 ---
 title: Totum docs
 kind: index
-updated: 2026-11-28
+updated: 2026-12-23
 ---
 
 # Totum documentation
@@ -18,7 +18,7 @@ procedures and the detail, and keep them current.
 | [`spec.md`](spec.md) | What Totum IS, and the invariants of its core loop | one file |
 | [`architecture.md`](architecture.md) | The unified seams + module map | one file |
 | [`decisions.md`](decisions.md) | Every standing decision, one row each (the table that was in `CLAUDE.md`) | one file; a new row per decision, linking its ADR |
-| `how-to/` | Procedures, numbers and the incidents behind a `CLAUDE.md` rule (emulator, soak, Room schema, batch, logging, releases) | `<subject>.md`; `CLAUDE.md` holds the rule and wins |
+| `how-to/` | Procedures, numbers and the incidents behind a `CLAUDE.md` rule (emulator, soak, Room schema, batch, logging, build and test, releases) | `<subject>.md`; `CLAUDE.md` holds the rule and wins |
 | [`features/`](features/_index.md) | One doc per feature — status, seam, files, tests | `<feature>.md` + `_index.md` |
 | [`todos/`](todos/_index.md) | The live backlog — one file per item | `<slug>.md` + `_index.md` |
 | [`tests/`](tests/_index.md) | Testing strategy + coverage map | one file |
@@ -43,5 +43,5 @@ updated: 2026-07-25
 ## Maintenance (the one rule)
 
 A change isn't done until its docs are updated in the same pass — see
-[`AGENTS.md`](../AGENTS.md). Bump `updated`. Keep it honest: `status: shipped`
+[`CLAUDE.md`](../CLAUDE.md) for which ones. Bump `updated`. Keep it honest: `status: shipped`
 means it's on `main` and verified.

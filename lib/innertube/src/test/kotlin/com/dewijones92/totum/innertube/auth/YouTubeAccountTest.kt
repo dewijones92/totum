@@ -2,7 +2,11 @@ package com.dewijones92.totum.innertube.auth
 
 import com.dewijones92.totum.innertube.auth.fake.FakeYouTubeAuth
 import com.dewijones92.totum.innertube.auth.fake.InMemoryTokenStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,9 +137,98 @@ class YouTubeAccountTest {
         assertEquals(AccessTokenResult.SignedOut, account.accessToken())
     }
 
+    @Test
+    fun `the session stamp follows the session in the slot`() = runTest {
+        assertNull(account.sessionStamp())
+
+        store.save(FRESH)
+        val stamp = account.sessionStamp()
+        assertEquals("the same session stamps the same", stamp, account.sessionStamp())
+        assertFalse("the stamp is a hash, never a credential", stamp == FRESH.refreshToken.value)
+        assertFalse(stamp == FRESH.accessToken.value)
+
+        store.save(FRESH.copy(refreshToken = RefreshToken("someone-else")))
+        assertFalse("a different session stamps differently", stamp == account.sessionStamp())
+
+        store.clear()
+        assertNull(account.sessionStamp())
+    }
+
+    /** A refresh that only answers once the test opens the gate, so the session can change mid-refresh. */
+    private class GatedAuth(
+        private val gate: CompletableDeferred<Unit>,
+        private val result: TokenRefreshResult,
+    ) : YouTubeAuth {
+        override suspend fun requestDeviceAuthorization(): DeviceAuthorizationResult = error("not used")
+
+        override suspend fun pollForTokens(deviceCode: DeviceCode): TokenPollResult = error("not used")
+
+        override suspend fun refreshTokens(tokens: OAuthTokens): TokenRefreshResult {
+            gate.await()
+            return result
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a refresh that lands after the session changed is not persisted`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val renewed = FRESH.copy(accessToken = AccessToken("renewed"))
+        val gated = YouTubeAccount(
+            GatedAuth(gate, TokenRefreshResult.Refreshed(renewed)),
+            store,
+            nowEpochSeconds = { NOW },
+            onSignedOut = { signedOutTimes++ },
+        )
+        store.save(STALE)
+
+        val pending = async { gated.accessToken() }
+        runCurrent()
+        store.save(SUCCESSOR) // a different account signs in while the provider is answering
+        gate.complete(Unit)
+
+        assertEquals(AccessTokenResult.SignedOut, pending.await())
+        assertEquals(
+            "the renewed tokens belong to the replaced session and must not overwrite its successor",
+            SUCCESSOR,
+            store.load(),
+        )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a revocation that lands after the session changed does not sign the successor out`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val gated = YouTubeAccount(
+            GatedAuth(gate, TokenRefreshResult.Revoked),
+            store,
+            nowEpochSeconds = { NOW },
+            onSignedOut = { signedOutTimes++ },
+        )
+        store.save(STALE)
+
+        val pending = async { gated.accessToken() }
+        runCurrent()
+        store.save(SUCCESSOR)
+        gate.complete(Unit)
+
+        assertEquals(AccessTokenResult.SignedOut, pending.await())
+        assertEquals(
+            "the dead grant was the old session's; the successor's sign-in survives it",
+            SUCCESSOR,
+            store.load(),
+        )
+        assertEquals("and the successor is not announced as signed out", 0, signedOutTimes)
+    }
+
     private companion object {
         const val NOW = 1_000_000L
         val FRESH = OAuthTokens(AccessToken("at"), RefreshToken("rt"), expiresAtEpochSeconds = NOW + 3_600)
         val STALE = OAuthTokens(AccessToken("old"), RefreshToken("rt"), expiresAtEpochSeconds = NOW - 1)
+        val SUCCESSOR = OAuthTokens(
+            AccessToken("successor"),
+            RefreshToken("rt-successor"),
+            expiresAtEpochSeconds = NOW + 3_600,
+        )
     }
 }

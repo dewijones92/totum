@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Flag the findings in Totum's crash/diagnostics reports, from the laptop, over ssh to the Pi.
+# Flag the findings in Totum's crash/diagnostics reports: from the laptop over ssh to the Pi, or straight
+# from a container on the Pi that shares a network with the server.
 #
 #   triage.sh considered [since]                       EVERY unconsidered report, whatever its age, plus the considered ones
 #                                                      since a date (default: 7 days ago); with a date, only that window,
@@ -22,9 +23,11 @@ PI=${CRASHLOG_PI:-pi@333133333.xyz}
 
 remote() { ssh "$PI" "$(printf '%q ' "$@")"; }
 
+near_the_sink() { getent hosts totum-crashlog > /dev/null; }
+
 base() {
   local ip
-  ip=$(remote docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' totum-crashlog)
+  ip=$(remote docker inspect -f '{{(index .NetworkSettings.Networks "bin_private").IPAddress}}' totum-crashlog)
   [ -n "$ip" ] || { echo "triage: could not find the totum-crashlog container on $PI" >&2; exit 1; }
   echo "http://$ip:9140"
 }
@@ -34,7 +37,11 @@ call() {
   shift 2
   local args=()
   for pair in "$@"; do args+=(--data-urlencode "$pair"); done
-  remote curl -sS -X "$method" -G "$(base)$path" "${args[@]}"
+  if near_the_sink; then
+    curl -sS -X "$method" -G "http://totum-crashlog:9140$path" "${args[@]}"
+  else
+    remote curl -sS -X "$method" -G "$(base)$path" "${args[@]}"
+  fi
 }
 
 show_considered() {
@@ -140,7 +147,7 @@ print("{} finding(s); triage.sh findings {}".format(b["findings"], b["id"]))
     echo
     ;;
   *)
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

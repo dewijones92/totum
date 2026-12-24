@@ -510,6 +510,10 @@ public class PlaybackService : MediaSessionService() {
             current = { currentPlayer },
             hasItem = { (currentPlayer?.currentMediaItem ?: handoff.item) != null },
             wantsAnItem = { askTheAppForAnItem() },
+            skip = { direction, source ->
+                mediaSession?.let { queueSkip.skip(it, direction, source) }
+                    ?: Diag.warn("screen", "queue $direction from $source: no media session to tell the app through")
+            },
         )
         screens = screensFor(streams, localPlayer, sessionHooks)
         screens?.player?.let { screen -> screen.addListener(CastStepDownWatch(screen, streams::stepDown)) }

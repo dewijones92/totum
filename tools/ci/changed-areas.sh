@@ -13,6 +13,12 @@ TAB="$(printf '\t')"
 
 counts_as() {
   case "$1" in
+    aerarium/*youtube_account.xml)
+      totum=true
+      aerarium=true
+      [ -n "$first_totum" ] || first_totum="$1"
+      [ -n "$first_aerarium" ] || first_aerarium="$1"
+      ;;
     aerarium/* | .github/workflows/aerarium.yml)
       aerarium=true
       [ -n "$first_aerarium" ] || first_aerarium="$1"

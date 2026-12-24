@@ -11,8 +11,9 @@ case "${1:-}" in
   *)
     echo "usage: tools/ci/apply-ruleset.sh [--dry-run]" >&2
     echo "applies .github/rulesets/main.json and the merge settings to $repo (ADR 248); --dry-run only reads" >&2
-    echo "apply it only once ADR 248's workflows are on main (no pull_request path filter in any workflow); it then" >&2
-    echo "lists the open PRs whose head commit lacks a run of a required check: push to, or close and reopen, each" >&2
+    echo "a new required check: apply it once the workflow that reports it is on main. A renamed one: apply it from the" >&2
+    echo "branch of the PR that renames it, just before that PR merges. It then lists the open PRs whose head commit lacks" >&2
+    echo "a run of a required check: push to, or close and reopen, each" >&2
     exit 2
     ;;
 esac
