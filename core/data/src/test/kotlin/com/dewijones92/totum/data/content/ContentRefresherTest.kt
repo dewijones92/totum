@@ -81,9 +81,10 @@ class ContentRefresherTest {
 
         val failing = SubscriptionItemsSource { error("network down") }
         val healthy = source(SourceUpdate(b, listOf(item("b2", "b"), item("b1", "b"))))
-        val new = ContentRefresher(listOf(failing, healthy), tracker).findNewContent().newContent
+        val batch = ContentRefresher(listOf(failing, healthy), tracker).findNewContent()
 
-        assertEquals(listOf("b2"), new.single().items.map { it.id.value })
+        assertEquals(listOf("b2"), batch.newContent.single().items.map { it.id.value })
+        assertEquals("and the one that failed is counted, not hidden", 1, batch.failedSources)
     }
 
     @Test

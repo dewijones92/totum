@@ -19,6 +19,8 @@ public interface SubscriptionStore {
     public fun observeItems(): Flow<List<MediaItem>>
     public suspend fun contains(id: SourceId): Boolean
     public suspend fun saveSource(subscription: Subscription, items: List<MediaItem>, sync: FeedSync = FeedSync.NONE)
+
+    public suspend fun saveIfSubscribed(subscription: Subscription, items: List<MediaItem>, sync: FeedSync): Boolean
     public suspend fun removeSource(id: SourceId)
     public suspend fun feedSync(id: SourceId): FeedSync
     public suspend fun knownChapters(id: SourceId): Map<MediaItemId, KnownChapters>

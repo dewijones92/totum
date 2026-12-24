@@ -1851,3 +1851,28 @@ Written with ADR 258 and ADR 139's amendment. The clips are synthetic, made by `
 | The Pi's notice says it in the phone strip's words | `:cli` `PiCastTvsTest` |
 
 Not covered: a real broadcast recording, a real TV's strip, and a phone whose own decoder list differs from the emulator's.
+
+## Nine faults found by reading (24 Dec 2026)
+
+Written with [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md). Not run by the builder (no Gradle, no emulator): CI runs them.
+
+| What | Kind | Test |
+|---|---|---|
+| A progress write that throws is skipped and the download lands; a final write, a failure row and start-up recovery are written again; one deleted while recovery waits stays deleted; a sibling job survives | JVM unit | `:core:data` `AFailedStoreWriteDoesNotLoseADownloadTest` |
+| A throwing job leaves the server's scope and its siblings running; a server that throws ends the process with 1; `/health` answers 503 on both listeners once the scope has ended; a poster that cannot be saved | JVM unit (real HTTP on loopback) | `:cli` `OneFailedJobDoesNotStopTheServerTest`, `LoopbackListenerTest`, `PosterRepairTest` |
+| Unsubscribing while the feed is being fetched | JVM unit + instrumented (Room) | `:core:data` `RefreshReportingTest`; `:core:database` `RoomSubscriptionStoreTest` |
+| A save that takes another feed's episode says how many and whose, with no title | instrumented (Room) | `:core:database` `RoomSubscriptionStoreTest` |
+| Failed, partly read and signed-out answers of YouTube's history; what the app holds after each; a read begun before a sign-out; 30 s of leaving YouTube alone | JVM unit (MockWebServer for the HTTP class) | `:lib:innertube` `HttpYouTubeWatchHistoryTest`; `:app` `AccountResumePositionsTest` |
+| The pace of asking a Pi that vanished, answers 502, misses once, comes back, or cannot be reached offline | JVM unit (virtual time) | `:app` `AVanishedPiIsAskedSlowlyTest` |
+| A subscriptions check that failed is counted, not "nothing new" | JVM unit | `:app` `YouTubeSubscriptionItemsSourceTest`, `NewContentCheckTest`; `:core:data` `ContentRefresherTest` |
+| A rest with another total, start or version is not joined on; `If-Range` with a strong ETag or a date; the size check alone; a part from an older build; a rest that ends early; part and note deleted together; an episode replaced mid-download, through the manager and its retries | JVM unit (MockWebServer) | `:core:data` `AnInterruptedDownloadResumesTest`, `AFileThatChangesMidDownloadIsFetchedWholeTest`, `DownloadFilesDoNotCollideTest`, `UpgradeKeepsTheOldCopyTest` |
+| Newest wins on a restore: both directions, two restores in a row, a file with no times, finished entries, a time in the future | JVM unit + instrumented (Room) | `:app` `BackupServiceTest`; `:core:database` `TheNewestPlaceWinsARestoreTest`, `RoomPlaybackProgressStoreTest` |
+
+Seen red: the tests that compile against the old `main` were run there once in CI, and 20 failed: four of
+`AFailedStoreWriteDoesNotLoseADownloadTest`, eight of `AnInterruptedDownloadResumesTest`, three of `AVanishedPiIsAskedSlowlyTest`,
+and one each of `RefreshReportingTest`, `LoopbackListenerTest`, `PosterRepairTest`, `YouTubeSubscriptionItemsSourceTest` and
+`BackupServiceTest` (in a shorter form). Not seen red, because they need types or calls the old code lacks or were written
+later: the YouTube history tests, the Room tests, the delete during recovery, and the episode replaced mid-download.
+
+Not covered: the tab badge's remembered flow (`AppShell.kt`), which no test counts; the wording of the two changed messages in
+Settings; the worker's outcome text; `AppContainer`'s sign-out hook; and anything on the real Pi or a real podcast host.

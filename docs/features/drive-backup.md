@@ -3,7 +3,7 @@ title: Google Drive backup
 kind: feature
 status: built 2026-10-15 — verified on the emulator against a local folder, the fresh-phone restore included (2026-12-17); not yet seen with Google Drive on the phone
 area: backup
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # Google Drive backup
@@ -59,6 +59,9 @@ me … be able to restore from it as well."* Decisions in [ADR 53](../adr/0053-g
   while things keep changing (playback position). Signals: subscriptions, playlists (a playlist edit that leaves
   its item count unchanged, such as a reorder, waits for the next change), positions, groups, history, pins,
   Recently and settings. It runs on IO.
+- **The newest place wins (2026-12-24, [ADR 262](../adr/0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** a place or finished mark the phone saved after the file's
+  stays, and the result says "kept N newer places". Marking an item unplayed leaves no time to compare, so the file's place
+  comes back.
 - **Restore** merges: nothing on the phone is removed, groups gain missing members, history gains missing items,
   and pins and Recently gain missing entries.
 - **Prompt** at every launch until set up or "Don't ask again" (hidden under instrumentation). On a phone with no

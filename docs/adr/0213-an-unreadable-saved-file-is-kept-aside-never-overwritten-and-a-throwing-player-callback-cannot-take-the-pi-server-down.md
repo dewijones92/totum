@@ -2,7 +2,7 @@
 title: An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
 kind: adr
 status: accepted
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 213. An unreadable saved file is kept aside and never overwritten, saves are atomic, and a throwing player callback cannot take the Pi server down
@@ -163,3 +163,6 @@ the TV at the start, about 45 s).
 - Not done here (both done by [ADR 225](0225-wave-e-robustness-the-newest-reply-wins-state-files-are-replaced-whole-and-a-start-cannot-take-a-deck-down.md),
   8 Dec 2026): `HomeDownloads`' `decoders.json` write used `writeText`; `startAt` held the deck lock across stream lookups,
   so Pause, Stop and Next waited behind a slow lookup.
+
+**Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)):** the guard now covers the whole server, not only the decks. A write the download store
+rethrows (section above: it must not pretend to have saved) is handled by the job that made it.

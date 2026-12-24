@@ -2,7 +2,7 @@
 title: Choose episodes to download, and an interrupted download starts again by itself
 kind: adr
 status: accepted
-updated: 2026-10-23
+updated: 2026-12-24
 ---
 
 # 80. Choose episodes to download, and an interrupted download starts again by itself
@@ -50,3 +50,6 @@ quality: the stored request only says sound or video.
 - Progress for a batch is the sheet itself when reopened, and the Downloads page; there is no separate notification.
 - Tests: `MultiSelectTest` (the selection reaches the sheet with its title), `EpisodeDownloadsTest`, `DefaultDownloadManagerTest` (resume with the height, red first; the two-restart cap),
   `EpisodePickerTest` (ticked ones only, at the chosen height; one already on the phone starts unticked).
+
+Amended 2026-12-24 ([ADR 262](0262-a-saved-place-a-download-part-and-a-server-job-each-say-what-they-know-so-an-older-or-failed-answer-cannot-replace-a-newer-one.md)): a resumed file is checked against the file its part was cut from, because an address does not
+promise the same bytes twice.

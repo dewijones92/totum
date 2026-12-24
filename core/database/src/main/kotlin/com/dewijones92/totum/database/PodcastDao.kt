@@ -7,6 +7,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+@Suppress("TooManyFunctions")
 public interface PodcastDao {
 
     @Query("SELECT * FROM podcast_feeds WHERE sourceType = :sourceType ORDER BY subscribedAtEpochMs DESC")
@@ -35,12 +36,28 @@ public interface PodcastDao {
     @Upsert
     public suspend fun upsertEpisodes(episodes: List<EpisodeEntity>)
 
+    @Query(
+        "SELECT feedId, COUNT(*) AS episodes FROM podcast_episodes " +
+            "WHERE id IN (:ids) AND feedId != :feedId GROUP BY feedId",
+    )
+    public suspend fun heldByOtherFeeds(feedId: String, ids: List<String>): List<EpisodesOfFeed>
+
     @Transaction
-    public suspend fun upsertFeedWithEpisodes(feed: FeedEntity, episodes: List<EpisodeEntity>) {
+    public suspend fun upsertFeedWithEpisodes(feed: FeedEntity, episodes: List<EpisodeEntity>): List<EpisodesOfFeed> {
+        val taken = episodes.map { it.id }.chunked(IDS_PER_QUERY).flatMap { heldByOtherFeeds(feed.id, it) }
         upsertFeed(feed)
         upsertEpisodes(episodes)
+        return taken
     }
+
+    @Transaction
+    public suspend fun upsertIfSubscribed(feed: FeedEntity, episodes: List<EpisodeEntity>): List<EpisodesOfFeed>? =
+        if (countFeeds(feed.id) == 0) null else upsertFeedWithEpisodes(feed, episodes)
 
     @Query("DELETE FROM podcast_feeds WHERE id = :id")
     public suspend fun deleteFeed(id: String)
 }
+
+public data class EpisodesOfFeed(val feedId: String, val episodes: Int)
+
+private const val IDS_PER_QUERY = 500

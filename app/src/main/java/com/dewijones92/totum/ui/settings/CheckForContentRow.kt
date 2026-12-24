@@ -87,9 +87,17 @@ internal fun CheckForContentRow(container: AppContainer) {
 
 /** One phrasing per outcome, so the screen and the log describe the same event. */
 private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (outcome) {
-    is NewContentCheck.Outcome.NothingNew -> getString(R.string.settings_check_content_nothing)
+    is NewContentCheck.Outcome.NothingNew ->
+        if (outcome.failedSources == 0) {
+            getString(R.string.settings_check_content_nothing)
+        } else {
+            unread(outcome.failedSources)
+        }
     is NewContentCheck.Outcome.Notified ->
-        resources.getQuantityString(R.plurals.settings_check_content_found, outcome.items, outcome.items)
+        listOfNotNull(
+            resources.getQuantityString(R.plurals.settings_check_content_found, outcome.items, outcome.items),
+            outcome.failedSources.takeIf { it > 0 }?.let(::unread),
+        ).joinToString("\n")
     is NewContentCheck.Outcome.Undelivered ->
         resources.getQuantityString(
             R.plurals.settings_check_content_undelivered,
@@ -99,3 +107,6 @@ private fun Context.describe(outcome: NewContentCheck.Outcome): String = when (o
     is NewContentCheck.Outcome.Failed ->
         getString(R.string.settings_check_content_failed, outcome.error.message ?: outcome.error.javaClass.simpleName)
 }
+
+private fun Context.unread(sources: Int): String =
+    resources.getQuantityString(R.plurals.settings_check_content_unread, sources, sources)

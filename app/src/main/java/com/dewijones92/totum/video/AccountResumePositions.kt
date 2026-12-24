@@ -10,14 +10,10 @@ import com.dewijones92.totum.domain.resumeFrom
 import com.dewijones92.totum.innertube.feeds.AccountProgress
 import com.dewijones92.totum.innertube.history.YouTubeWatchHistory
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -67,19 +63,16 @@ class AccountResumePositions(
     private val local: suspend (MediaItemId) -> PlayState,
     /** Writes the account's figure into this device's own store when it wins — see the class note. */
     private val adopt: suspend (MediaItemId, Long, Long?) -> Unit = { _, _, _ -> },
-    private val history: YouTubeWatchHistory,
-    private val scope: CoroutineScope,
+    history: YouTubeWatchHistory,
+    scope: CoroutineScope,
     private val reconciled: ReconciledAccountProgress = NoReconciledAccountProgress,
     private val offline: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
-    private val staleAfterMs: Long = STALE_AFTER_MS,
+    staleAfterMs: Long = STALE_AFTER_MS,
     private val remoteWaitMs: Long = REMOTE_WAIT_MS,
     private val seen: StateFlow<Map<String, AccountProgress>> = MutableStateFlow(emptyMap()),
 ) {
-    private val guard = Mutex()
-    private val _watched = MutableStateFlow<Map<String, AccountProgress>>(emptyMap())
-    private var fetchedAtMs = 0L
-    private var inFlight: Deferred<Unit>? = null
+    private val held = HeldAccountPositions(history, scope, now, staleAfterMs)
     private val resetBurst = longArrayOf(0L, 0L)
 
     /**
@@ -87,9 +80,11 @@ class AccountResumePositions(
      * the resume of a tap. Report 0.1.477 (22 Aug): a video half-watched on the website showed
      * nothing in Totum's lists, because this map was only ever consulted at the moment of playing.
      */
-    val watched: Flow<Map<String, AccountProgress>> = combine(_watched, seen) { history, fresh -> history + fresh }
+    val watched: Flow<Map<String, AccountProgress>> =
+        combine(held.positions, seen) { history, fresh -> history + fresh }
 
-    private fun known(itemId: MediaItemId): AccountProgress? = seen.value[itemId.value] ?: _watched.value[itemId.value]
+    private fun known(itemId: MediaItemId): AccountProgress? =
+        seen.value[itemId.value] ?: held.positions.value[itemId.value]
 
     fun knows(itemId: MediaItemId): Boolean = known(itemId) != null
 
@@ -235,45 +230,28 @@ class AccountResumePositions(
 
     /** Re-reads the account's history if stale, waiting for it — for the rows, off the play path. */
     suspend fun refresh() {
-        refreshing()?.join()
+        held.refreshing()?.join()
     }
 
     suspend fun refreshAhead() {
         if (offline()) return
-        val fetch = refreshing() ?: return
+        val fetch = held.refreshing() ?: return
         Diag.log("yt-sync", "reading the account's watched positions ahead of a play (the copy held was stale)")
         fetch.join()
     }
 
     private suspend fun remoteFor(itemId: MediaItemId): Pair<AccountProgress?, String?> {
         if (offline()) return known(itemId) to "offline, so the account was not asked"
-        val fetch = refreshing()
+        val fetch = held.refreshing()
         val note = if (fetch != null && withTimeoutOrNull(remoteWaitMs) { fetch.join() } == null) {
             "the account did not answer within ${remoteWaitMs}ms, so it was not waited for; it keeps loading"
         } else {
-            null
+            held.failedReadNote()
         }
         return known(itemId) to note
     }
 
-    /**
-     * The fetch to wait on when what is held is stale, or null when it is fresh. One in flight at a
-     * time: a second caller joins the first rather than asking YouTube twice.
-     */
-    private suspend fun refreshing(): Deferred<Unit>? = guard.withLock {
-        if (_watched.value.isNotEmpty() && now() - fetchedAtMs <= staleAfterMs) return@withLock null
-        inFlight?.takeIf { it.isActive } ?: scope.async {
-            val result = runCatching { history.watchedPositions() }.getOrElse {
-                Diag.warn("yt-sync", "could not read YouTube's watched positions", it)
-                emptyMap()
-            }
-            guard.withLock {
-                _watched.value = result
-                fetchedAtMs = now()
-                inFlight = null
-            }
-        }.also { inFlight = it }
-    }
+    suspend fun signedOut() = held.signedOut()
 
     companion object {
         /** A watched position moves on the timescale of watching something, not of tapping one. */

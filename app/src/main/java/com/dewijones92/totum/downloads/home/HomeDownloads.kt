@@ -1,6 +1,7 @@
 package com.dewijones92.totum.downloads.home
 
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.backup.titleOf
 import com.dewijones92.totum.data.backup.toBackup
 import com.dewijones92.totum.data.backup.toPlayable
@@ -49,7 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -165,6 +165,8 @@ class HomeDownloads(
     private val jobsLog = JobsLog()
     private var uploadLimitBytes = 0L
     private val wake = Channel<String>(Channel.CONFLATED)
+    private val pace = HomePace(pacing, phone.online, TAG)
+    private val notReadLog = LogOnChange(TAG)
     private val moves = HomeMoves(phone.moving) { deleteOnPhoneOnly(it) }
     private val uploader = PhoneUploads(client, operations, notices, moves) { refresh(it) }
     private val phoneMoves = PhoneMoves(phone.movingToPhone, { cancel(it) })
@@ -185,15 +187,10 @@ class HomeDownloads(
             var why = "tick"
             while (true) {
                 refresh(why)
-                val pause = when {
-                    known.value.values.any { it.busy } -> pacing.pollMs
-                    outbox.entries.value.isNotEmpty() -> pacing.outboxMs
-                    else -> pacing.idleMs
-                }
-                why = withTimeoutOrNull(pause) { wake.receive() } ?: "tick"
+                why = pace.pause(known.value.values.any { it.busy }, outbox.entries.value.isNotEmpty(), wake)
             }
         }
-        pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { refresh("network changed") } } }
+        pacing.refreshWhen?.let { changes -> scope.launch { changes.collect { wake.trySend("network changed") } } }
         scope.launch {
             misses.routes.collect { if (it.isNotEmpty()) wake.trySend("the Pi did not know a route") }
         }
@@ -605,11 +602,13 @@ class HomeDownloads(
         val home = client ?: return
         when (val answer = home.jobs()) {
             is HomeAnswer.No -> {
-                Diag.log(TAG, "jobs not read ($why): ${answer.reason}")
+                pace.missedOne()
+                notReadLog.log("jobs", answer.reason, "jobs not read ($why): ${answer.reason}")
                 unreachable.value = answer.unreachable
                 notHeard(why, answer)
             }
             is HomeAnswer.Ok -> {
+                if (pace.answeredDuringASlowSleep()) wake.trySend("home answers again ($why)")
                 unreachable.value = false
                 val now = answer.value.jobs.associateBy { MediaItemId(it.id) }
                 val oneRowPerFile = HomeJobFolds.rows(now.values)

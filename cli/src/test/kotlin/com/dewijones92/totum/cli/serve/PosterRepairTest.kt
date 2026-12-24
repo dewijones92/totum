@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class PosterRepairTest {
 
@@ -70,5 +71,24 @@ class PosterRepairTest {
         PosterRepair(store) { error("offline") }.repair(store.observeRecords().first())
 
         assertEquals(null, store.observeRecords().first().single().item.item.thumbnailUrl)
+    }
+
+    @Test
+    fun `a poster that cannot be saved is said and does not stop the repair`() = runBlocking {
+        val file = tmp.newFile("downloads.json").apply { delete() }
+        val store = JsonDownloadStore(file)
+        store.put(item("torrent:a:1", "torrent", "A.Film.2025"), DownloadState.Downloaded("/x.mkv"), false)
+        store.put(item("torrent:b:1", "torrent", "B.Film.2025"), DownloadState.Downloaded("/y.mkv"), false)
+        val rows = store.observeRecords().first()
+        file.delete()
+        File(file, "in the way").apply { mkdirs() }
+        val asked = mutableListOf<String>()
+
+        PosterRepair(store) { name ->
+            asked += name
+            "https://images.metahub.space/poster/medium/tt1/img"
+        }.repair(rows)
+
+        assertEquals("the second torrent is still looked up", listOf("A.Film.2025", "B.Film.2025"), asked)
     }
 }
