@@ -2,6 +2,7 @@ package com.dewijones92.totum.cli.serve.targets
 
 import com.dewijones92.totum.data.sponsorblock.SegmentLookup
 import com.dewijones92.totum.data.targets.KeepAwake
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.data.targets.SoundSettings
 import com.dewijones92.totum.data.targets.Target
 import com.dewijones92.totum.data.targets.TargetEntry
@@ -27,7 +28,7 @@ internal data class PlayRequest(
     val still: Boolean = false,
 )
 
-internal class TargetStream(val url: String, val cast: CastItem? = null)
+internal class TargetStream(val url: String, val cast: CastItem? = null, val noCaptions: NoCaptions? = null)
 
 internal interface TargetPlayer {
     fun play(request: PlayRequest)

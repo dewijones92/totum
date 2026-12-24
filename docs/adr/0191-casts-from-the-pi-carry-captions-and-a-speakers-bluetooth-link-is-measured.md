@@ -2,7 +2,7 @@
 title: Casts from the Pi carry captions under the phone's own caption choice, and a speaker's Bluetooth link is measured and logged
 kind: adr
 status: accepted
-updated: 2026-11-28
+updated: 2026-12-24
 ---
 
 # 191. Casts from the Pi carry captions under the phone's own caption choice, and a speaker's Bluetooth link is measured and logged
@@ -89,3 +89,23 @@ So the container cannot measure the link and the host can. The design follows:
   gains two small fields.
 - **Not seen on a real TV or soundbar from here:** whether the receiver lists the manifest's text tracks and takes `enable_subtitle`, and what
   the soundbar's RSSI does when it cuts out.
+
+## Amended 2026-12-24: when there are no subtitles, the phone says why
+
+Dewi asked "why no subs?" of a film on the TV. The Pi drops picture subtitles (PGS, VobSub), which cannot become WebVTT, and
+says so only in its own log; with nothing to offer, the Subtitles button was simply not there.
+
+- `TargetCaptions` gains one optional field, `whyNone`, the name of a `NoCaptions`: `PICTURE_ONLY`, `NONE_IN_THE_FILM`,
+  `NOT_ANSWERED` (Jellyfin) or `NOT_LISTED` (tracks were sent, and 5 s of film later the receiver offers none). It travels as text,
+  so a name this phone does not know is read as no reason rather than failing the whole answer. An old Pi sends nothing and an
+  old phone ignores it.
+- `JellyfinBrowse.castSubtitles` answers with the reason beside the tracks (`StreamCaptions`), it travels on `TargetStream`, and
+  `DeckCaptions` holds it for the item playing. The player strip shows one line under the heading, where the button would be:
+  "💬 No subtitles: this film only has picture ones, which LG TV can't show".
+- **Only what is known is said.** A torrent, a file or a YouTube video sent with no tracks gets no line, because the Pi does not know
+  whether it has any.
+- The phone logs `subtitles offered=… shown=… wanted=… why none=…` under `targets` on every change. That the reported film has
+  only picture subtitles is likely, not proven; the next report settles it.
+- Burning picture subtitles in, or reading them into text, is not built: [the backlog item](../todos/picture-subtitles-on-the-tv.md).
+
+Tests: `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`, `DeckCaptionsTest`; on the emulator `RemoteQueueTest`.

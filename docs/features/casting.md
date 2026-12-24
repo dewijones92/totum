@@ -461,7 +461,9 @@ Pi `totum serve` v0.1.984 on the LG and Kodi, 28 November. All three are in `:co
   left as they were:** a torrent's streamed MKV tracks cannot be pulled out without reading all of it, and its sidecar `.srt` files still reach the TV.
   Not done: the phone's own cast of a Jellyfin item, and the friend's-house route. Logs: `subtitles for <id>: N subtitle stream(s) in source …:
   [#2 en subrip text, #4 fr hdmv_pgs_subtitle picture, skipped]; offering K to the TV`, `<id>: K subtitle track(s) from Jellyfin for the TV [en, …]`.
-  Tests: `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`.
+  Tests: `JellyfinSubtitlesTest`, `TargetStreamsJellyfinSubtitlesTest`. **When there are none the player says why** (24 Dec 2026, ADR 191): "💬 No
+  subtitles: this film only has picture ones, which LG TV can't show", or that the film has none, Jellyfin did not answer, or the TV is not offering
+  what it was sent (`DeckCaptions`, `NoCaptions`). The phone logs `subtitles offered=… shown=… wanted=… why none=…`.
 - **Kodi's empty request** (found 06:22 on Kodi 21.3, no inputstream.adaptive): the relay's 404 for a name it never listed (the bare session
   address) counted towards the "3 failures" notice. It no longer does, and is logged once with the exact request path
   (`HLS relay was asked for "<path>" …`). Test: `HlsRelayUnlistedNameTest`.

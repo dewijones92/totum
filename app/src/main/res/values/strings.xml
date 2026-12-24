@@ -1630,6 +1630,10 @@
     <string name="airplay_pin_pair">🔗 Pair</string>
     <string name="airplay_pin_retry">🔄 Try again</string>
     <string name="airplay_pin_cancel">Cancel</string>
+    <string name="no_captions_picture_only">💬 No subtitles: this film only has picture ones, which %1$s can\'t show</string>
+    <string name="no_captions_none">💬 No subtitles: this film has none</string>
+    <string name="no_captions_not_answered">💬 No subtitles: Jellyfin didn\'t answer when asked for them</string>
+    <string name="no_captions_not_listed">💬 No subtitles: they were sent, but %1$s isn\'t offering them</string>
     <string name="target_waiting_headline">⏳ Waiting for %1$s</string>
     <string name="target_waiting_hint">The home server has not listed it yet.</string>
     <string name="target_empty_headline">📭 Nothing queued on %1$s</string>

@@ -4,6 +4,7 @@ import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.jellyfin.JellyfinItem
 import com.dewijones92.totum.data.jellyfin.JellyfinKind
 import com.dewijones92.totum.data.jellyfin.toPlayable
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.playback.cast.CastSubtitleSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,13 +20,14 @@ class TargetStreamsJellyfinSubtitlesTest {
     private val tracks = listOf(
         CastSubtitleSource("http://jellyfin.local/Videos/$id/s/Subtitles/2/Stream.vtt?api_key=k", "en", "English"),
     )
+    private var answer = StreamCaptions(tracks)
     private val streams = TargetStreams(
         { _, _ -> "https://home/x" },
         { found -> "http://jellyfin.local/Videos/$found/stream?static=true&api_key=k" },
         SoundFiles(Files.createTempDirectory("sounds").toFile()),
         jellyfinSubtitles = { found ->
             looked += found
-            tracks
+            answer
         },
     )
 
@@ -35,6 +37,14 @@ class TargetStreamsJellyfinSubtitlesTest {
 
         assertEquals(tracks, stream?.cast?.subtitles)
         assertEquals(listOf(id), looked)
+    }
+
+    @Test
+    fun `why a film has no subtitles travels with its stream`() = runBlocking {
+        answer = StreamCaptions(whyNone = NoCaptions.PICTURE_ONLY)
+
+        assertEquals(NoCaptions.PICTURE_ONLY, streams.streamFor(film, picture = true)?.noCaptions)
+        assertEquals(null, streams.streamFor(film, picture = false)?.noCaptions)
     }
 
     @Test

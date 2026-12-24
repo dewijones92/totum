@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dewijones92.totum.R
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.targets.KeepAwake
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.data.targets.SwitchOffBox
 import com.dewijones92.totum.data.targets.TargetAction
 import com.dewijones92.totum.data.targets.TargetColours
@@ -51,6 +52,7 @@ import com.dewijones92.totum.data.targets.TargetPower
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.VolumeWording
 import com.dewijones92.totum.data.targets.connection
+import com.dewijones92.totum.data.targets.noneBecause
 import com.dewijones92.totum.data.targets.volumeWording
 import com.dewijones92.totum.targets.TargetsRepository
 import com.dewijones92.totum.ui.common.LabelledCheckbox
@@ -85,6 +87,7 @@ internal fun TargetStrip(
                 )
                 actions()
             }
+            state.captions.noneBecause?.let { NoCaptionsLine(it, state.target.label) }
             TargetVolumeRow(targets, state, colour)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TargetSwitchOffButton(targets, state)
@@ -166,6 +169,17 @@ internal fun TargetStatusLines(targets: TargetsRepository, state: TargetState) {
     TargetKeepAwakeLine(state)
     if (line != null) Text(line, color = MaterialTheme.colorScheme.error)
     note?.takeIf { it != line }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+}
+
+@Composable
+private fun NoCaptionsLine(why: NoCaptions, label: String) {
+    val words = when (why) {
+        NoCaptions.PICTURE_ONLY -> stringResource(R.string.no_captions_picture_only, label)
+        NoCaptions.NONE_IN_THE_FILM -> stringResource(R.string.no_captions_none)
+        NoCaptions.NOT_ANSWERED -> stringResource(R.string.no_captions_not_answered)
+        NoCaptions.NOT_LISTED -> stringResource(R.string.no_captions_not_listed, label)
+    }
+    Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(NO_CAPTIONS_TAG))
 }
 
 @Composable
@@ -294,6 +308,7 @@ private fun TargetVolumeRow(targets: TargetsRepository, state: TargetState, colo
 }
 
 const val TARGET_STRIP_TAG = "target-strip"
+const val NO_CAPTIONS_TAG = "target-no-captions"
 private const val VOLUME_MAX = 100f
 private val STRIP_CORNER = 12.dp
 private val HEADING_DOT = 12.dp

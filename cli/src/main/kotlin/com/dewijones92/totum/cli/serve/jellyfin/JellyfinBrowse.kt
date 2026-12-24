@@ -1,11 +1,13 @@
 package com.dewijones92.totum.cli.serve.jellyfin
 
 import com.dewijones92.totum.cli.serve.filing.Jellyfin
+import com.dewijones92.totum.cli.serve.targets.StreamCaptions
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.jellyfin.JELLYFIN_ID
 import com.dewijones92.totum.data.jellyfin.JellyfinItem
 import com.dewijones92.totum.data.jellyfin.JellyfinKind
 import com.dewijones92.totum.data.jellyfin.JellyfinListing
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.playback.cast.CaptionPick
 import com.dewijones92.totum.playback.cast.CastSubtitleSource
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +27,7 @@ import java.net.URLEncoder
 
 internal class JellyfinFailure(message: String) : RuntimeException(message)
 
-internal fun jellyfinSubtitleLookup(jellyfin: Jellyfin?): (suspend (String) -> List<CastSubtitleSource>)? {
+internal fun jellyfinSubtitleLookup(jellyfin: Jellyfin?): (suspend (String) -> StreamCaptions)? {
     val browse = jellyfin?.let(::JellyfinBrowse) ?: return null
     return { id -> withContext(Dispatchers.IO) { browse.castSubtitles(id) } }
 }
@@ -86,20 +88,20 @@ internal class JellyfinBrowse(private val jellyfin: Jellyfin) {
 
     fun open(id: String, range: String?): Response? = jellyfin.open("/Videos/$id/stream?static=true", range)
 
-    fun castSubtitles(id: String): List<CastSubtitleSource> {
+    fun castSubtitles(id: String): StreamCaptions {
         if (!JELLYFIN_ID.matches(id)) {
             Diag.warn("jellyfin", "subtitle lookup refused: not an item id")
-            return emptyList()
+            return StreamCaptions(whyNone = NoCaptions.NOT_ANSWERED)
         }
         val body = jellyfin.get("/Items?Ids=$id&Fields=$FIELDS")
         if (body == null) {
             Diag.warn("jellyfin", "dewidebug subtitles for $id: Jellyfin did not answer, so none are offered")
-            return emptyList()
+            return StreamCaptions(whyNone = NoCaptions.NOT_ANSWERED)
         }
         val source = runCatching { firstSource(body) }.getOrNull()
         if (source == null) {
             Diag.warn("jellyfin", "dewidebug subtitles for $id: no media source in Jellyfin's answer; none offered")
-            return emptyList()
+            return StreamCaptions(whyNone = NoCaptions.NOT_ANSWERED)
         }
         val streams = source.streams
         val usable = streams.filter { it.text }
@@ -112,13 +114,21 @@ internal class JellyfinBrowse(private val jellyfin: Jellyfin) {
             "dewidebug subtitles for $id: ${streams.size} subtitle stream(s) in source ${source.id}: " +
                 "[$summary]; offering ${usable.size} to the TV",
         )
-        return usable.map { stream ->
+        val tracks = usable.map { stream ->
             CastSubtitleSource(
                 jellyfin.subtitleUrl(id, source.id, stream.index),
                 stream.language,
                 stream.label,
             )
         }
+        return StreamCaptions(
+            tracks,
+            when {
+                tracks.isNotEmpty() -> null
+                streams.isEmpty() -> NoCaptions.NONE_IN_THE_FILM
+                else -> NoCaptions.PICTURE_ONLY
+            },
+        )
     }
 
     private class SubtitleStream(

@@ -111,6 +111,7 @@ internal class TargetDeck(
     private var loadedSound: SoundSettings? = null
     private var repeat = RepeatMode.OFF
     private var captionChoice = CaptionChoice()
+    private val captions = DeckCaptions(target.id, player)
     private var drops = 0
     private var startedAtMs = 0L
     private var startGeneration = 0L
@@ -224,12 +225,7 @@ internal class TargetDeck(
         canSwitchOff = link.canSwitchOff,
         powerNote = if ((link.power ?: player.power) == TargetPower.WAKING) link.powerNote else null,
         plays = player.plays,
-        captions = TargetCaptions(
-            on = captionChoice.on,
-            language = captionChoice.language,
-            offered = player.captionsOffered,
-            shown = player.captionsShown,
-        ),
+        captions = captions.state(captionChoice),
         nextStack = queue.nextStack?.toTarget(),
         skips = skips.state(),
     )
@@ -1358,6 +1354,7 @@ internal class TargetDeck(
         )
         drops++
         skips.end()
+        captions.end()
         linkMisses = 0
         linkUnknowns = 0
         playing = false
@@ -1622,6 +1619,7 @@ internal class TargetDeck(
             pictureJudge.loaded(clock(), startAtMs)
             clearReachProblem()
             skips.begin(item, isLive())
+            captions.begin(item.item.id.value, stream, picture, startAtMs)
             player.showCaptions(captionChoice.languageOrNull)
             Diag.log(
                 "targets",
@@ -1733,6 +1731,7 @@ internal class TargetDeck(
         ended = ranOut
         val wasLinked = destination != null
         skips.end()
+        captions.end()
         if (report && playing) reportProgress(finished = false)
         if (keepPlace) captureThePlace() else placeMs = 0
         loadingPlace.clear("playback stopped: $why")

@@ -51,12 +51,15 @@ public data class SoundSettings(val skipSilence: Boolean = false, val boost: Vol
     val changesSound: Boolean get() = skipSilence || boost != VolumeBoost.OFF
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class TargetCaptions(
     val on: Boolean = true,
     val language: String = DEFAULT_CAPTION_LANGUAGE,
     val offered: List<String> = emptyList(),
     val shown: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val whyNone: String? = null,
 )
 
 @Serializable

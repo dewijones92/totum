@@ -4,13 +4,28 @@ import com.dewijones92.totum.common.FirstUses
 import com.dewijones92.totum.common.LogOnChange
 import com.dewijones92.totum.data.targets.TargetState
 import com.dewijones92.totum.data.targets.skipSegments
+import com.dewijones92.totum.data.targets.wanted
 import com.dewijones92.totum.domain.inWords
 
 internal class TargetAnswerLog {
     private val skips = LogOnChange("targets")
+    private val captionLines = LogOnChange("targets")
 
     fun note(state: TargetState) {
         noteSkips(state)
+        noteCaptions(state)
+    }
+
+    private fun noteCaptions(state: TargetState) {
+        val item = state.current?.item?.itemId ?: return
+        if (!state.target.kind.hasPicture) return
+        val captions = state.captions
+        captionLines.log(
+            state.target.id,
+            "dewidebug ${state.target.id}: $item: subtitles offered=${captions.offered} " +
+                "shown=${captions.shown ?: "none"} wanted=${captions.wanted ?: "off"} " +
+                "why none=${captions.whyNone ?: "not said"}",
+        )
     }
 
     private fun noteSkips(state: TargetState) {
