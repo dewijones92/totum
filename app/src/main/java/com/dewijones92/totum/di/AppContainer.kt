@@ -2046,11 +2046,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         liveRefresher.start()
         screenReadiness = startScreenReady(context) { playbackController.refreshScreenPage() }
         startDriveBackups(this)
-        startSharedMetadataRepair(
+        applicationScope.startSharedMetadataRepair(
             playbackQueue,
             downloadManager,
             networkStatus,
-            applicationScope,
             MetadataLookups(
                 videoPlaybackLauncher,
                 youTubeRelated,

@@ -354,11 +354,10 @@ internal class MetadataLookups(
     val torrents: () -> HomeTorrentServer? = { null },
 )
 
-internal fun startSharedMetadataRepair(
+internal fun CoroutineScope.startSharedMetadataRepair(
     queue: PlaybackQueue,
     downloads: DownloadManager,
     network: NetworkStatus,
-    scope: CoroutineScope,
     lookups: MetadataLookups,
     saved: SavedRows,
 ) {
@@ -370,7 +369,7 @@ internal fun startSharedMetadataRepair(
         },
         onResolved = queue::adoptFacts,
         awaitNetwork = network::awaitOnline,
-        scope = scope,
+        scope = this,
         factsOf = { id ->
             (lookups.related.relatedTo(id.value) as? RelatedResult.Success)?.let {
                 WatchFacts(PublishedAge.best(it.publishedOn, it.publishedAgo, Instant.now()), it.viewsText)
