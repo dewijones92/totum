@@ -491,7 +491,7 @@ class AccountResumePositionsTest {
 
         history.failWatched = false
         history.watched = watchedElsewhere
-        clock += AccountResumePositions.RETRY_AFTER_FAILURE_MS
+        clock += HeldAccountPositions.RETRY_AFTER_FAILURE_MS
         assertEquals(2_400_000L, p.resumePositionMs(MediaItemId("abc")))
         assertEquals(2, history.watchedCalls)
     }

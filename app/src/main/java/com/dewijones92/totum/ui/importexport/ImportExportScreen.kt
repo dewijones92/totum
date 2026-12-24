@@ -1,6 +1,7 @@
 package com.dewijones92.totum.ui.importexport
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dewijones92.totum.R
+import com.dewijones92.totum.backup.BackupService
 import com.dewijones92.totum.di.AppContainer
 import com.dewijones92.totum.importexport.ImportSummary
 import com.dewijones92.totum.ui.importexport.ImportExportViewModel.State
@@ -51,26 +53,17 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val messages = ImportExportViewModel.Messages(
         unreadable = stringResource(R.string.backup_failed),
         tooNew = stringResource(R.string.backup_too_new),
-        restored = LocalContext.current.let { context ->
-            { done ->
-                context.getString(
-                    R.string.backup_restored,
-                    done.subscriptions,
-                    done.playlists,
-                    done.progressEntries,
-                    done.keptNewer,
-                )
-            }
-        },
+        restored = { done -> context.restored(done) },
     )
     val viewModel: ImportExportViewModel =
         viewModel(factory = ImportExportViewModel.factory(container, messages))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val resolver = LocalContext.current.contentResolver
+    val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
     var exportMessage by remember { mutableStateOf<String?>(null) }
     val exportDone = stringResource(R.string.import_export_export_done)
@@ -290,3 +283,11 @@ private fun writeText(resolver: ContentResolver, uri: Uri, text: String): Boolea
 private const val EXPORT_KEY = "export-opml"
 private const val BACKUP_KEY = "backup-file"
 private const val RESTORE_KEY = "restore-file"
+
+private fun Context.restored(done: BackupService.RestoreSummary): String = getString(
+    R.string.backup_restored,
+    done.subscriptions,
+    done.playlists,
+    done.progressEntries,
+    done.keptNewer,
+)

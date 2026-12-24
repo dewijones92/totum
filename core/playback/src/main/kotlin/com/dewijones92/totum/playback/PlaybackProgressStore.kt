@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flowOf
  * an item is unplayed, part-way or finished. One seam for both pillars; the
  * controller saves as it plays and restores on the next play.
  */
+@Suppress("TooManyFunctions")
 public interface PlaybackProgressStore {
 
     /** Position to resume [itemId] at, or null to start from the beginning. */

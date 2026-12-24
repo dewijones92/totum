@@ -369,7 +369,8 @@ were both completely silent.
 - `core/playback/…/Media3PlaybackController.kt` — `onPositionDiscontinuity`, which saves every seek
 - `lib/innertube/…/VideoTileParser.kt` — `watchedPositions`, percent × the tile's own duration
 - `lib/innertube/…/history/HttpYouTubeWatchHistory.kt` — the `FEhistory` read
-- `app/…/video/AccountResumePositions.kt` — the seam, the five-minute cache, and the live `watched` map
+- `app/…/video/AccountResumePositions.kt` — the seam and the live `watched` map; `HeldAccountPositions.kt` beside it holds
+  the five-minute cache, the back-off after a failed read, and the clearing at sign-out
 - `core/domain/…/AccountProgressOutbox.kt` — the outbox port and `PendingAccountProgress`
 - `core/domain/…/AccountAwarePlayState.kt` — the row rule, built on `resumeFrom`
 - `core/database/…/RoomAccountProgressOutbox.kt` — Room v20 (`account_progress_outbox`)

@@ -7,6 +7,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+@Suppress("TooManyFunctions")
 public interface PodcastDao {
 
     @Query("SELECT * FROM podcast_feeds WHERE sourceType = :sourceType ORDER BY subscribedAtEpochMs DESC")
