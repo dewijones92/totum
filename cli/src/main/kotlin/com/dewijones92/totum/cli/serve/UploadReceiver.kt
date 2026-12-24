@@ -8,6 +8,7 @@ import com.dewijones92.totum.data.home.HomeUploadFrame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 
 internal class UploadReceiver(
@@ -53,14 +54,20 @@ internal class UploadReceiver(
 
     private fun copyCapped(input: InputStream, target: File, bytes: Long): Long {
         var copied = 0L
-        target.outputStream().buffered().use { out ->
-            val buffer = ByteArray(COPY_BUFFER)
-            while (copied < bytes) {
-                val read = input.read(buffer, 0, minOf(buffer.size.toLong(), bytes - copied).toInt())
-                if (read < 0) break
-                out.write(buffer, 0, read)
-                copied += read
+        try {
+            target.outputStream().buffered().use { out ->
+                val buffer = ByteArray(COPY_BUFFER)
+                while (copied < bytes) {
+                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), bytes - copied).toInt())
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    copied += read
+                }
             }
+        } catch (e: IOException) {
+            target.delete()
+            Diag.warn("home", "an upload broke off after $copied of $bytes bytes; the part here is deleted", e)
+            throw e
         }
         return copied
     }
