@@ -36,11 +36,13 @@ each kind of controller has, and which files a target may be given.
 5. **The rule is asked twice**, when a controller connects and when a command or an item arrives.
 6. **The selected device's session, when asked for by its connection hint, is for the app.** The lock screen reaches that session
    by the token in its notification, which has not changed.
-7. **A phone file is shared from the places that hold media:** shared storage, the app's downloads, the Google Photos imports and
-   the pictures made for a screen. `PhoneFolders` names them once, for the code that fills them and the code that shares them. The
-   real place of the file decides, after `..` and links are followed, and so does its real type.
-8. **The type is always a known one**, as ADR 215 says. The list of known types grew to cover every sound and video ending the app knows, and the ones
-   Android's media library lists, so what played before still plays. A file with no ending is not shared.
+7. **A phone file is shared from the places that hold media:** shared storage, the Google Photos imports and the pictures made for
+   a screen. `PhoneFolders` names them once, for the code that fills them and the code that shares them. A download is not one:
+   a target fetches a downloaded item from its source, and nothing shares the phone's copy. The real place
+   of the file decides, after `..` and links are followed, and so does its real type.
+8. **The type is always a known one**, as ADR 215 says. The list of known types covers every sound and video ending the app knows,
+   and the less common ones a phone's media library lists, such as `mp2`, `m4r`, `ac3` and `m2v`. A MIDI file, a playlist and a file
+   with no ending are not shared.
 
 ## How a button reaches the app
 

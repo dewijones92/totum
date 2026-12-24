@@ -102,6 +102,19 @@ class SharedMediaTest {
     }
 
     @Test
+    fun `the less common sound and video endings a phone lists have a type too`() {
+        val sound = listOf("mp1", "mp2", "mpa", "m4r", "f4a", "adts", "ac3", "a52", "ec3", "eac3", "spx", "amr", "wma")
+        val video = listOf("mp4v", "f4v", "m2v", "m2t", "mpe", "3gp2", "3gpp2", "qt", "asf", "mpg", "wmv")
+
+        assertEquals(emptyList<String>(), sound.filterNot { typeOfEnding(it).startsWith("audio/") })
+        assertEquals(emptyList<String>(), video.filterNot { typeOfEnding(it).startsWith("video/") })
+        assertEquals("audio/mpeg", fetch(server.shareMedia(media("song.mp2"))!!).type)
+    }
+
+    private fun typeOfEnding(extension: String): String =
+        SharedFiles.typeOf(File("item.$extension"), Sharing.MEDIA).orEmpty()
+
+    @Test
     fun `sharing the same file twice gives the same address and keeps one entry`() {
         val file = media("again.mp3")
 

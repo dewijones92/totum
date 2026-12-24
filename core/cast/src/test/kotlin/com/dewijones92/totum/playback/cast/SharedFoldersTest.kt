@@ -13,8 +13,8 @@ class SharedFoldersTest {
     private val phone = Files.createTempDirectory("shared-folders").toFile()
     private val storage = File(phone, "storage").apply { mkdirs() }
     private val app = File(phone, "app/files").apply { mkdirs() }
-    private val downloads = File(app, "downloads").apply { mkdirs() }
-    private val files = SharedFiles(sharesFrom = listOf(storage, downloads))
+    private val imports = File(app, "google-photos").apply { mkdirs() }
+    private val files = SharedFiles(sharesFrom = listOf(storage, imports))
 
     private fun fileIn(folder: File, name: String): File =
         File(folder, name).apply { writeBytes(ByteArray(16) { it.toByte() }) }
@@ -27,7 +27,7 @@ class SharedFoldersTest {
         val album = File(storage, "Music/Album").apply { mkdirs() }
 
         assertNotNull(share(fileIn(album, "song.mp3")))
-        assertNotNull(share(fileIn(downloads, "episode.m4a")))
+        assertNotNull(share(fileIn(imports, "holiday.mp4")))
         assertNotNull(share(fileIn(storage, "beach.jpg"), Sharing.PICTURE))
     }
 
@@ -52,17 +52,17 @@ class SharedFoldersTest {
     @Test
     fun `a path is judged by where it ends up`() {
         fileIn(app, "clip.mp4")
-        val inside = fileIn(downloads, "kept.mp4")
+        val inside = fileIn(imports, "kept.mp4")
 
-        assertNull(share(File(downloads, "../clip.mp4")))
-        assertNotNull(share(File(app, "downloads/../downloads/${inside.name}")))
+        assertNull(share(File(imports, "../clip.mp4")))
+        assertNotNull(share(File(app, "google-photos/../google-photos/${inside.name}")))
     }
 
     @Test
     fun `a link is judged by the file it points to, its folder and its type`() {
         val own = fileIn(app, "clip.mp4")
-        val notes = fileIn(downloads, "notes.json")
-        val kept = fileIn(downloads, "kept.mp4")
+        val notes = fileIn(imports, "notes.json")
+        val kept = fileIn(imports, "kept.mp4")
         val toOwn = Files.createSymbolicLink(File(storage, "a.mp4").toPath(), own.toPath()).toFile()
         val toNotes = Files.createSymbolicLink(File(storage, "b.mp4").toPath(), notes.toPath()).toFile()
         val toKept = Files.createSymbolicLink(File(storage, "c.mp4").toPath(), kept.toPath()).toFile()
