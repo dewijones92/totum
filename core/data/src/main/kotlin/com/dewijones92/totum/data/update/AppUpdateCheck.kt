@@ -58,6 +58,19 @@ public class AppUpdateCheck(
         return verdict
     }
 
+    public suspend fun newerBuildSeen(seen: AppVersion, where: String) {
+        val latestKnown = when (val known = mutableStatus.value) {
+            is UpdateStatus.OutOfDate -> known.latest.version
+            is UpdateStatus.UpToDate -> known.latest
+            is UpdateStatus.NotApplicable, UpdateStatus.NotChecked, is UpdateStatus.Unknown -> null
+        }
+        if (latestKnown != null && latestKnown >= seen) {
+            Diag.log(TAG, "$where runs $seen; not asking GitHub again, v$latestKnown is already known")
+            return
+        }
+        checkNow("$where runs $seen")
+    }
+
     public suspend fun keepChecking(interval: Duration) {
         checkNow("at launch")
         while (true) {

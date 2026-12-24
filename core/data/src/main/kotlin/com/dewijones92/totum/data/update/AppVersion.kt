@@ -13,7 +13,7 @@ public value class AppVersion private constructor(private val parts: List<Int>) 
 
     override fun toString(): String = parts.joinToString(".")
 
-    public fun releasesApart(other: AppVersion): Int? {
+    public fun buildNumbersApart(other: AppVersion): Int? {
         val head = parts.dropLast(1)
         if (head != other.parts.dropLast(1)) return null
         return kotlin.math.abs(parts.last() - other.parts.last())

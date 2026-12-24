@@ -2,7 +2,7 @@
 title: The banner can install the update, and the first launch after one says what changed
 kind: adr
 status: accepted
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # 130. The banner can install the update, and the first launch after one says what changed
@@ -27,7 +27,8 @@ paragraph about installing.
   own notes; the default answers "unavailable", so a lambda source still works.
 - **Download and install from the banner.** Update stays the banner's one button when the release has no APK or the
   container has no installer (previews). Otherwise it offers **⬇️ Download and install**, with Obtainium (or the
-  release page when it is not installed) kept beside it.
+  release page when it is not installed) kept beside it. Since 2026-12-24
+  the buttons sit under the words: beside them, a 320 dp wide screen left the words two or three letters a line.
   - The download is `HttpDownloadStrategy` (the podcast enclosure fetch) given a synthetic item, so the `.part`
     file, Range resume, the HTML-is-not-media refusal and progress are the code that already exists, not a second
     copy. It goes to `cacheDir/app-update/totum-<version>.apk`, shows in the progress strip as a task with a bar, and
