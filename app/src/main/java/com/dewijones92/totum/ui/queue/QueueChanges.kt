@@ -20,6 +20,7 @@ import com.dewijones92.totum.data.queue.togetherTitle
 import com.dewijones92.totum.domain.ItemShields
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
+import com.dewijones92.totum.domain.titleOf
 import com.dewijones92.totum.queue.EditableQueue
 import com.dewijones92.totum.queue.EditedQueue
 import com.dewijones92.totum.ui.common.MediaSort
