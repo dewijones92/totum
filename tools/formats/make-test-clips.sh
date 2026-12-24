@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# The small clips the committed tests read, from synthetic sources only. Needs ffmpeg; writes into the repository.
-#   tools/formats/make-test-clips.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PHONE="$ROOT/core/playback/src/androidTest/assets"
