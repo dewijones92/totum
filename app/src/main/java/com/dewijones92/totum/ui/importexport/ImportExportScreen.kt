@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,12 +54,13 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ImportExportScreen(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val messages = ImportExportViewModel.Messages(
         unreadable = stringResource(R.string.backup_failed),
         tooNew = stringResource(R.string.backup_too_new),
         restored = { done -> context.restored(done) },
         importing = stringResource(R.string.import_export_working),
-        importedOf = { done, all -> context.getString(R.string.import_export_done_of, done, all) },
+        importedOf = { done, all -> resources.getString(R.string.import_export_done_of, done, all) },
     )
     val viewModel: ImportExportViewModel =
         viewModel(factory = ImportExportViewModel.factory(container, messages))

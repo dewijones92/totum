@@ -198,7 +198,8 @@ class AllSubscriptionsViewModel(
                     checkWords = ChannelCheckWords(
                         resources?.getString(R.string.all_subscriptions_checking).orEmpty(),
                     ) { done, all ->
-                        resources?.getString(R.string.all_subscriptions_checked, done, all) ?: "$done/$all"
+                        resources?.getQuantityString(R.plurals.all_subscriptions_checked, all, done, all)
+                            ?: "$done/$all"
                     },
                 )
             }

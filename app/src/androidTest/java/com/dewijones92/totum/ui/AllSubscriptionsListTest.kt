@@ -141,7 +141,7 @@ class AllSubscriptionsListTest {
     @Test
     fun `the channel check shows on the progress strip with its count and a Cancel`() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val count = context.getString(R.string.all_subscriptions_checked, 12, 40)
+        val count = context.resources.getQuantityString(R.plurals.all_subscriptions_checked, 40, 12, 40)
         val checking = Operation(
             id = 7,
             key = "channel-check",
