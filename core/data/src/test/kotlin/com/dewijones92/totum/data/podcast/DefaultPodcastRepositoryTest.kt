@@ -8,7 +8,9 @@ import com.dewijones92.totum.data.bbc.BbcProgrammes
 import com.dewijones92.totum.data.net.FetchResult
 import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.data.subscription.KnownChapters
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.data.subscription.SubscriptionStore
+import com.dewijones92.totum.data.subscription.fake.publishedSince
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -21,6 +23,7 @@ import com.dewijones92.totum.domain.toPlayableOrNull
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -410,6 +413,8 @@ private class InMemoryPodcastStore : SubscriptionStore {
 
     override fun observeSubscriptions(): Flow<List<Subscription>> = subscriptions
     override fun observeItems(): Flow<List<MediaItem>> = episodes
+    override fun observePublishedSince(since: Instant): Flow<List<PublishedItem>> =
+        episodes.map { it.publishedSince(since) }
     override suspend fun itemsOf(id: SourceId): List<MediaItem> = episodes.value.filter { it.sourceId == id }
     override suspend fun contains(id: SourceId): Boolean =
         subscriptions.value.any { it.source.id == id }

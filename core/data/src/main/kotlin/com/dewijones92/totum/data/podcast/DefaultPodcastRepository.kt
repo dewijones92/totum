@@ -18,6 +18,7 @@ import com.dewijones92.totum.data.rss.RssParseResult
 import com.dewijones92.totum.data.rss.RssParser
 import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.data.subscription.KnownChapters
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.Chapter
 import com.dewijones92.totum.domain.MediaContentKind
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.time.Instant
 
 public class DefaultPodcastRepository(
     private val fetcher: HttpTextFetcher,
@@ -44,6 +46,8 @@ public class DefaultPodcastRepository(
     override fun observeSubscriptions(): Flow<List<Subscription>> = store.observeSubscriptions()
 
     override fun observeEpisodes(): Flow<List<MediaItem>> = store.observeItems()
+
+    override fun observeEpisodesSince(since: Instant): Flow<List<PublishedItem>> = store.observePublishedSince(since)
 
     override suspend fun episodesOf(id: SourceId): List<MediaItem> = store.itemsOf(id)
 

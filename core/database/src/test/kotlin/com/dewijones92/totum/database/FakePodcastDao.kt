@@ -14,9 +14,11 @@ internal class FakePodcastDao : PodcastDao {
 
     val episodeRowsRead = AtomicInteger()
 
-    private fun Tables.episodesOfType(sourceType: String) = episodes.values
-        .filter { feeds[it.feedId]?.sourceType == sourceType }
-        .sortedWith(compareBy<EpisodeEntity, Long?>(nullsLast(reverseOrder())) { it.publishedAtEpochMs }.thenBy { it.id })
+    private val newestFirst =
+        compareBy<EpisodeEntity, Long?>(nullsLast(reverseOrder())) { it.publishedAtEpochMs }.thenBy { it.id }
+
+    private fun Tables.episodesOfType(sourceType: String) =
+        episodes.values.filter { feeds[it.feedId]?.sourceType == sourceType }.sortedWith(newestFirst)
 
     override fun observeFeeds(sourceType: String): Flow<List<FeedEntity>> = tables.map { now ->
         now.feeds.values.filter { it.sourceType == sourceType }.sortedByDescending { it.subscribedAtEpochMs }
@@ -24,6 +26,13 @@ internal class FakePodcastDao : PodcastDao {
 
     override fun observeEpisodes(sourceType: String): Flow<List<EpisodeEntity>> =
         tables.map { now -> now.episodesOfType(sourceType).also { episodeRowsRead.addAndGet(it.size) } }
+
+    override fun observePublishedSince(sourceType: String, sinceEpochMs: Long): Flow<List<PublishedEpisode>> =
+        tables.map { now ->
+            now.episodesOfType(sourceType).mapNotNull { row ->
+                row.publishedAtEpochMs?.takeIf { it > sinceEpochMs }?.let { PublishedEpisode(row.id, it) }
+            }
+        }
 
     override suspend fun episodesOf(feedId: String, sourceType: String): List<EpisodeEntity> =
         tables.value.episodesOfType(sourceType).filter { it.feedId == feedId }

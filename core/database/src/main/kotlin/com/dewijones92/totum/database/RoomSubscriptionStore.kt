@@ -6,6 +6,7 @@ import com.dewijones92.totum.data.ChapterJson
 import com.dewijones92.totum.data.net.FeedValidators
 import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.data.subscription.KnownChapters
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -15,6 +16,7 @@ import com.dewijones92.totum.domain.Subscription
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -40,6 +42,11 @@ public class RoomSubscriptionStore(
 
     override fun observeItems(): Flow<List<MediaItem>> =
         dao.observeEpisodes(sourceType.key).map { items -> items.map { it.toMediaItem() } }
+            .flowOn(Dispatchers.Default).conflate()
+
+    override fun observePublishedSince(since: Instant): Flow<List<PublishedItem>> =
+        dao.observePublishedSince(sourceType.key, since.toEpochMilli()).distinctUntilChanged()
+            .map { rows -> rows.map { PublishedItem(MediaItemId(it.id), Instant.ofEpochMilli(it.publishedAtEpochMs)) } }
             .flowOn(Dispatchers.Default).conflate()
 
     override suspend fun itemsOf(id: SourceId): List<MediaItem> = withContext(Dispatchers.Default) {

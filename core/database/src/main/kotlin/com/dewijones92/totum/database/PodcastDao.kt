@@ -29,6 +29,13 @@ public interface PodcastDao {
     )
     public suspend fun episodesOf(feedId: String, sourceType: String): List<EpisodeEntity>
 
+    @Query(
+        "SELECT e.id, e.publishedAtEpochMs FROM podcast_episodes e " +
+            "JOIN podcast_feeds f ON e.feedId = f.id " +
+            "WHERE f.sourceType = :sourceType AND e.publishedAtEpochMs > :sinceEpochMs",
+    )
+    public fun observePublishedSince(sourceType: String, sinceEpochMs: Long): Flow<List<PublishedEpisode>>
+
     @Query("SELECT COUNT(*) FROM podcast_feeds WHERE id = :id")
     public suspend fun countFeeds(id: String): Int
 
@@ -65,6 +72,8 @@ public interface PodcastDao {
     @Query("DELETE FROM podcast_feeds WHERE id = :id")
     public suspend fun deleteFeed(id: String)
 }
+
+public data class PublishedEpisode(val id: String, val publishedAtEpochMs: Long)
 
 public data class EpisodesOfFeed(val feedId: String, val episodes: Int)
 

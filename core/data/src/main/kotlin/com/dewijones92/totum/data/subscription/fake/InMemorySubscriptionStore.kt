@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.subscription.fake
 
 import com.dewijones92.totum.data.subscription.FeedSync
 import com.dewijones92.totum.data.subscription.KnownChapters
+import com.dewijones92.totum.data.subscription.PublishedItem
 import com.dewijones92.totum.data.subscription.SubscriptionStore
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
@@ -12,6 +13,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import java.time.Instant
+
+/** What the real store's query answers, for every fake that holds whole items. */
+public fun List<MediaItem>.publishedSince(since: Instant): List<PublishedItem> = mapNotNull { item ->
+    item.publishedAt?.takeIf { it.isAfter(since) }?.let { PublishedItem(item.id, it) }
+}
 
 /** In-memory [SubscriptionStore] for tests and previews. */
 public class InMemorySubscriptionStore : SubscriptionStore {
@@ -25,6 +32,9 @@ public class InMemorySubscriptionStore : SubscriptionStore {
 
     override fun observeItems(): Flow<List<MediaItem>> =
         sources.map { saved -> saved.values.flatMap { it.items } }
+
+    override fun observePublishedSince(since: Instant): Flow<List<PublishedItem>> =
+        observeItems().map { items -> items.publishedSince(since) }
 
     override suspend fun itemsOf(id: SourceId): List<MediaItem> = sources.value[id]?.items.orEmpty()
 

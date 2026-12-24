@@ -13,8 +13,9 @@ import org.junit.Test
 import java.time.Instant
 
 /**
- * A group page, a pinned show and a shuffled show each want one feed's episodes. Each read every feed's to get them
- * (ADR 271). The query itself is proved against real SQLite in RoomSubscriptionStoreTest.
+ * A group page, a pinned show and a shuffled show each want one feed's episodes, and the Podcasts badge wants ids and
+ * dates. Each read every feed's whole episodes to get them (ADR 271). The queries themselves are proved against real
+ * SQLite in RoomSubscriptionStoreTest.
  */
 class OneFeedIsReadByItselfTest {
     private val dao = FakePodcastDao()
@@ -63,6 +64,16 @@ class OneFeedIsReadByItselfTest {
 
         assertEquals(emptyList<MediaItem>(), store.itemsOf(SourceId("nobody")))
         assertEquals(emptyList<MediaItem>(), channels.itemsOf(SourceId("feed-0")))
+    }
+
+    @Test
+    fun `the badge's question reads no whole episode at all`() = runTest {
+        follow(FEEDS)
+
+        val recent = store.observePublishedSince(Instant.ofEpochSecond(3)).first()
+
+        assertEquals(store.observeItems().first().count { it.publishedAt == Instant.ofEpochSecond(4) }, recent.size)
+        assertEquals("only the comparison above reads them", FEEDS * EPISODES, dao.episodeRowsRead.get())
     }
 
     private companion object {
