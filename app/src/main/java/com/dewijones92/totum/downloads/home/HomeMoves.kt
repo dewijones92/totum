@@ -3,6 +3,7 @@ package com.dewijones92.totum.downloads.home
 import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.data.home.HomeJob
 import com.dewijones92.totum.data.home.HomeJobState
+import com.dewijones92.totum.domain.DownloadState
 import com.dewijones92.totum.domain.MediaItem
 import com.dewijones92.totum.domain.MediaItemId
 
@@ -10,8 +11,10 @@ internal class HomeMoves(private val moving: KeptAtHome, private val deleteOnPho
 
     private val seen = mutableSetOf<String>()
     private val begunNow = mutableSetOf<String>()
+    private val waitingForThePicture = mutableSetOf<String>()
 
     fun begin(id: MediaItemId) {
+        waitingForThePicture -= id.value
         moving.keep(id.value)
         begunNow += id.value
     }
@@ -28,14 +31,24 @@ internal class HomeMoves(private val moving: KeptAtHome, private val deleteOnPho
         Diag.warn(TAG, "\"${item.title}\": not moved, the phone copy stays")
     }
 
-    fun finish(now: Map<MediaItemId, HomeJob>) {
-        moving.ids.value.forEach { raw -> settle(raw, now[MediaItemId(raw)]) }
+    fun finish(now: Map<MediaItemId, HomeJob>, onPhone: Map<MediaItemId, DownloadState>) {
+        moving.ids.value.forEach { raw ->
+            val id = MediaItemId(raw)
+            settle(raw, now[id], onPhone[id])
+        }
     }
 
-    private fun settle(raw: String, job: HomeJob?) {
+    private fun settle(raw: String, job: HomeJob?, local: DownloadState?) {
         if (job != null) seen += raw
         when (job?.state) {
             HomeJobState.DONE -> {
+                val phoneHasThePicture = local is DownloadState.Downloaded && !local.audioOnly
+                if (job.audioOnly && phoneHasThePicture) {
+                    if (waitingForThePicture.add(raw)) {
+                        Diag.log(TAG, "$raw: home's copy is sound only; the phone's full copy stays until home has one")
+                    }
+                    return
+                }
                 moving.release(raw)
                 Diag.log(TAG, "\"${job.item.title}\": home has it; deleting the phone's copy, as asked")
                 deleteOnPhone(MediaItemId(raw))

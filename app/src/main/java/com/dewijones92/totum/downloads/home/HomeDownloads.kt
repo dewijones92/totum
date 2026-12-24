@@ -622,8 +622,9 @@ class HomeDownloads(
                 shownRead.value = oneRowPerFile
                 uploadLimitBytes = answer.value.uploadLimitBytes
                 status.read(answer.value.copy(jobs = oneRowPerFile))
-                moves.finish(now)
-                phoneMoves.settle(now, phoneDownloads.observeDownloads().first())
+                val onPhone = phoneDownloads.observeDownloads().first()
+                moves.finish(now, onPhone)
+                phoneMoves.settle(now, onPhone)
                 settleHandOffs(now)
                 follower.followAll(now.values, oneRowPerFile)
                 drainOutbox("home answered ($why)")
