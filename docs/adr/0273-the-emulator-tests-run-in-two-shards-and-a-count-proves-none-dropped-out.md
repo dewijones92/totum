@@ -99,19 +99,21 @@ very start of a video can be left without a picture: it holds the clip's frames 
 
 ## Wi-Fi that is broken from the start
 
-#126's shard 1 (run 51657322732, 24 Dec 2026) was the first such emulator whose log was kept from its start. It was
-started again, that did not help, and the job stopped after two and a half minutes.
+#126's shard 1 (run 51657322732, 24 Dec 2026) was the first such emulator whose log was kept from its start, and its next
+run's shard 1 (51661087438) the second. Both were started again, that did not help, and the jobs stopped after two and a
+half minutes.
 
-What the log shows:
+What the logs show, the same in both:
 
 - **First start: Wi-Fi was joined and got its address, and then had no default route.** The address was on `wlan0`
-  0.85 s before Android's own DHCP client asked for one, and Android had begun to set the network up with it. When that
+  0.4 and 0.85 s before Android's own DHCP client asked for one, and Android had begun to set the network up with it. When that
   client then set the same address again, `netd` said `Error adding route 0.0.0.0/0 -> 10.0.2.2 wlan0 to table 1016:
   Network is unreachable`, and nothing got out over Wi-Fi. No healthy start that was compared has that line.
-- **Second start: Android found the network twice and never tried to join it.** The four emulators above whose Wi-Fi was
+- **Second start: Android never tried to join the network.** The four emulators above whose Wi-Fi was
   broken from the start never joined again either, after 7 to 45 times of switching Wi-Fi on.
 
-What real emulators then showed, broken on purpose by a temporary commit (runs 51659952557 and 51660938362, 24 Dec 2026):
+What real emulators then showed, broken on purpose by a temporary commit (runs 51659952557,
+51660938362 and 51661964352, 24 Dec 2026):
 
 - **Without a default route, Android gives up on the network and saves that.** With the route taken away as Wi-Fi was
   joined, `dumpsys wifi` said `NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT`, as Android's source (`ClientModeImpl`)
@@ -122,8 +124,8 @@ What real emulators then showed, broken on purpose by a temporary commit (runs 5
 - **So a restart is the wrong repair for Wi-Fi that had no internet.** One of these emulators had no mobile data yet, so
   the first version of this repair took it for one with no internet at all and started it again. It came back with the
   mark, stayed off Wi-Fi, and the job stopped. Which repair is done now depends on whether there is a network at all.
-- **Forgetting the network and joining it anew cured both states**, in 4 of 4 tries, within seconds. The check took
-  69.5 to 71.3 s, 60 s of it the usual wait before a repair.
+- **Forgetting the network and joining it anew cured both states**, in 7 of 7 tries, within seconds, one of them without
+  mobile data. The check took 69.5 to 71.3 s, 60 s of it the usual wait before a repair.
 
 What is suspected, and no more:
 
