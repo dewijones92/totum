@@ -20,9 +20,11 @@ import com.dewijones92.totum.playback.TrackKind
 import com.dewijones92.totum.queue.PlaybackQueue
 import com.dewijones92.totum.queue.RefusedTap
 import com.dewijones92.totum.targets.WayOut
+import com.dewijones92.totum.targets.comesBeforeListen
 import com.dewijones92.totum.video.LivePhase
 import com.dewijones92.totum.video.LiveState
 import com.dewijones92.totum.video.LiveWaitSchedule
+import com.dewijones92.totum.video.PictureLimit
 
 private val shownTaps = DuplicateTaps()
 
@@ -55,20 +57,22 @@ internal fun RefusedTapToasts(queue: PlaybackQueue, signedIn: Boolean, ways: Ref
             }
             val wayOut = ways.wayOut(tap) { id -> downloadStates.value[id] is DownloadState.Downloaded }
             val rows = actions
-            val listen = tap.listen?.takeIf { rows?.audioMode == false }
             val shell = offers
-            if (listen != null && shell != null && rows != null) {
+            val listen = tap.listen?.takeIf { rows?.audioMode == false }
+            val listenFirst = wayOut?.comesBeforeListen != true || tap.item == null
+            if (listen != null && listenFirst && shell != null) {
                 Diag.log("ui", "snackbar with 🎧 Listen: $message [collector=${System.identityHashCode(collector)}]")
                 shell.offer(message, listenLabel, "listen", SnackbarDuration.Long) {
                     Diag.log("listen", "🎧 Listen tapped on the failure of ${listen.item.id.value}")
-                    rows.switchMode(listen.item)
+                    rows?.switchMode(listen.item)
                 }
             } else if (wayOut != null && shell != null && tap.item != null) {
                 val item = tap.item
                 val label = context.wayOutLabel(wayOut)
                 Diag.log(
                     "ui",
-                    "snackbar with a way out ($wayOut) for ${item.item.id.value}: $message " +
+                    "snackbar with a way out ($wayOut, listenToo=${listen != null}) for ${item.item.id.value}: " +
+                        "$message " +
                         "[collector=${System.identityHashCode(collector)}]",
                 )
                 shell.offer(message, label, "way-out", SnackbarDuration.Long) {
@@ -117,7 +121,7 @@ internal fun Context.refusalMessage(
     reach: (PlaybackProblem.CannotDecode) -> Int? = { null },
 ): String {
     if (startsSoon != null) return startsSoonMessage(tap.title, startsSoon)
-    tap.problem?.let { return getString(R.string.refused_tap, tap.title, problemWords(it, reach)) }
+    tap.problem?.let { return problemMessage(tap.title, it, reach) }
     val why = getString(
         when (tap.reason) {
             Refusal.NotOnThisDevice -> R.string.refused_offline
@@ -129,12 +133,23 @@ internal fun Context.refusalMessage(
     return getString(R.string.refused_tap, tap.title, why)
 }
 
-private fun Context.problemWords(problem: PlaybackProblem, reach: (PlaybackProblem.CannotDecode) -> Int?): String =
-    when (problem) {
+private fun Context.problemMessage(
+    title: String,
+    problem: PlaybackProblem,
+    reach: (PlaybackProblem.CannotDecode) -> Int?,
+): String {
+    val why = when (problem) {
+        is PlaybackProblem.NoDecoderForSound -> return noDecoderForSoundMessage(title, problem)
         is PlaybackProblem.CannotDecode -> decodeWords(problem, reach)
         is PlaybackProblem.Failed -> getString(R.string.refused_player_error, problem.errorName)
         is PlaybackProblem.NoTrackList -> getString(R.string.refused_no_track_list)
     }
+    return getString(R.string.refused_tap, title, why)
+}
+
+private fun Context.noDecoderForSoundMessage(title: String, problem: PlaybackProblem.NoDecoderForSound): String =
+    problem.instead?.let { getString(R.string.sound_no_decoder_another_track, title, problem.format, it) }
+        ?: getString(R.string.sound_no_decoder_silent, title, problem.format)
 
 private fun Context.decodeWords(
     problem: PlaybackProblem.CannotDecode,
@@ -150,13 +165,20 @@ private fun Context.decodeWords(
             problem.format,
         )
         video && width != null && height != null && reaches != null && height > reaches ->
-            getString(R.string.refused_beyond_device, problem.format, width, height, reaches)
+            limitWords(PictureLimit(problem.format, width, height, reaches))
         else -> getString(
             if (video) R.string.refused_cannot_decode_video else R.string.refused_cannot_decode_sound,
             problem.format,
         )
     }
 }
+
+internal fun Context.limitWords(limit: PictureLimit): String = limit.reach
+    ?.let { getString(R.string.refused_beyond_device, limit.words, limit.width, limit.height, it) }
+    ?: getString(R.string.refused_cannot_decode_video, limit.words)
+
+internal fun Context.warningWords(limit: PictureLimit): String =
+    getString(R.string.beyond_device_warning, limitWords(limit))
 
 private fun Context.startsSoonMessage(title: String, soon: LiveState): String {
     val at = soon.startsAt ?: return getString(R.string.refused_live_soon, title)

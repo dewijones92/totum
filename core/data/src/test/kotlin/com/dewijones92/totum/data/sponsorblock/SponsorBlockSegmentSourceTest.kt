@@ -2,6 +2,7 @@ package com.dewijones92.totum.data.sponsorblock
 
 import com.dewijones92.totum.common.HttpUrl
 import com.dewijones92.totum.data.net.FetchResult
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.domain.SkipSegment
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -28,8 +29,8 @@ class SponsorBlockSegmentSourceTest {
 
         assertEquals(
             listOf(
-                SkipSegment(12.5.seconds, 45.seconds),
-                SkipSegment(100.seconds, 130.25.seconds),
+                SkipSegment(12.5.seconds, 45.seconds, SkipCategory.SPONSOR),
+                SkipSegment(100.seconds, 130.25.seconds, SkipCategory.SELF_PROMO),
             ),
             segments,
         )
@@ -93,10 +94,30 @@ class SponsorBlockSegmentSourceTest {
     }
 
     @Test
+    fun `a caller can name the categories for one lookup, over the source's own`() = runTest {
+        var requested = ""
+        val source = SponsorBlockSegmentSource(
+            fetcher = { url ->
+                requested = url.value
+                FetchResult.Success("[]")
+            },
+            categories = { emptySet() },
+        )
+
+        source.lookup("abc123", setOf(SkipCategory.FILLER))
+
+        assertTrue("expected filler in $requested", "category=filler" in requested)
+        assertTrue("sponsor was not asked for: $requested", "category=sponsor" !in requested)
+    }
+
+    @Test
     fun `segments found are an answer`() = runTest {
         val body = """[{"segment": [12.5, 45.0], "category": "sponsor"}]"""
         val source = SponsorBlockSegmentSource(fetcher = { FetchResult.Success(body) })
-        assertEquals(SegmentLookup.Answered(listOf(SkipSegment(12.5.seconds, 45.seconds))), source.lookup("abc123"))
+        assertEquals(
+            SegmentLookup.Answered(listOf(SkipSegment(12.5.seconds, 45.seconds, SkipCategory.SPONSOR))),
+            source.lookup("abc123"),
+        )
     }
 
     @Test

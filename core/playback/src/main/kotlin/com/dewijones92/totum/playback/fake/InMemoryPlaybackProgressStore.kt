@@ -16,9 +16,16 @@ import kotlinx.coroutines.flow.update
  * the instrumented test of the real store; anything asserting a *caller's* behaviour
  * wants this, where what goes in is what comes out.
  */
-public class InMemoryPlaybackProgressStore : PlaybackProgressStore {
+public class InMemoryPlaybackProgressStore(
+    private val now: () -> Long = System::currentTimeMillis,
+) : PlaybackProgressStore {
 
     private val states = MutableStateFlow<Map<MediaItemId, PlayState>>(emptyMap())
+    private val times = MutableStateFlow<Map<MediaItemId, Long>>(emptyMap())
+
+    override suspend fun lastSavedAtEpochMs(itemId: MediaItemId): Long? = times.value[itemId]
+
+    override suspend fun savedTimes(): Map<MediaItemId, Long> = times.value
 
     override suspend fun resumePositionMs(itemId: MediaItemId): Long? =
         (playState(itemId) as? PlayState.InProgress)?.positionMs
@@ -30,12 +37,24 @@ public class InMemoryPlaybackProgressStore : PlaybackProgressStore {
         // the Room store's own, so a double that ignored it could not catch a caller passing it
         // wrongly. The floor and the near-the-end rule stay absent, which is the point of this one.
         if (chosen == Chosen.AS_A_RECORD && states.value[itemId] is PlayState.Played) return
-        states.update { it + (itemId to PlayState.InProgress(positionMs, durationMs)) }
+        keep(itemId, PlayState.InProgress(positionMs, durationMs), now())
     }
 
     override fun observeStates(): Flow<Map<MediaItemId, PlayState>> = states
 
     override suspend fun setPlayed(itemId: MediaItemId, played: Boolean) {
-        states.update { if (played) it + (itemId to PlayState.Played) else it - itemId }
+        keep(itemId, if (played) PlayState.Played else PlayState.Unplayed, now())
+    }
+
+    override suspend fun restore(itemId: MediaItemId, state: PlayState, savedAtEpochMs: Long): Boolean {
+        if ((times.value[itemId] ?: Long.MIN_VALUE) > savedAtEpochMs) return false
+        keep(itemId, state, minOf(savedAtEpochMs, now()))
+        return true
+    }
+
+    private fun keep(itemId: MediaItemId, state: PlayState, at: Long) {
+        val gone = state == PlayState.Unplayed
+        states.update { if (gone) it - itemId else it + (itemId to state) }
+        times.update { if (gone) it - itemId else it + (itemId to at) }
     }
 }

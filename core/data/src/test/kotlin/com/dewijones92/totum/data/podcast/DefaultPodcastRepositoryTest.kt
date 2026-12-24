@@ -427,6 +427,12 @@ private class InMemoryPodcastStore : SubscriptionStore {
             subscription
     }
 
+    override suspend fun saveIfSubscribed(
+        subscription: Subscription,
+        items: List<MediaItem>,
+        sync: FeedSync,
+    ): Boolean = contains(subscription.source.id).also { if (it) saveSource(subscription, items, sync) }
+
     override suspend fun removeSource(id: SourceId) {
         removed += id
         subscriptions.value = subscriptions.value.filterNot { it.source.id == id }

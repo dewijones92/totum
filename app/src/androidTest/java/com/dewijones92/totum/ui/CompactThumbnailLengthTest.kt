@@ -41,6 +41,7 @@ import com.dewijones92.totum.ui.common.steady
 import com.dewijones92.totum.ui.library.DownloadCardHeader
 import com.dewijones92.totum.ui.player.UpNextSection
 import com.dewijones92.totum.video.LengthCheck
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Rule
@@ -90,6 +91,7 @@ class CompactThumbnailLengthTest {
         unmetered = { true },
         onLearned = {},
         scope = scope,
+        io = Dispatchers.Main,
     )
 
     private fun shown(

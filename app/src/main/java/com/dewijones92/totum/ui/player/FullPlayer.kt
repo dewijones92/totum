@@ -76,6 +76,7 @@ import com.dewijones92.totum.ui.cast.CastStrip
 import com.dewijones92.totum.ui.common.KeepScreenOnForVideo
 import com.dewijones92.totum.ui.common.MediaThumbnail
 import com.dewijones92.totum.ui.common.MomentsList
+import com.dewijones92.totum.ui.common.NoSoundStrip
 import com.dewijones92.totum.ui.common.SkipNextButton
 import com.dewijones92.totum.ui.common.SkipPreviousButton
 import com.dewijones92.totum.ui.common.rememberLinkOpener
@@ -398,6 +399,7 @@ private fun PlayerDetails(
         destinationStrip(Modifier.padding(bottom = 12.dp), subtitleMenu)
     } else {
         CastStrip(state, Modifier.padding(bottom = 12.dp), subtitleMenu)
+        NoSoundStrip(state, Modifier.padding(bottom = 12.dp))
     }
     TitleBlock(state)
 

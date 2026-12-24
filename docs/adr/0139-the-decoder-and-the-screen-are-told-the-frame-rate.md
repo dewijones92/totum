@@ -2,7 +2,7 @@
 title: The decoder and the screen are told the frame rate
 kind: adr
 status: accepted
-updated: 2026-11-09
+updated: 2026-12-24
 ---
 
 # 139. The decoder and the screen are told the frame rate
@@ -73,3 +73,14 @@ odd rates keep the earlier rule. The limit stays: 60 against 59.94 differ by 0.1
 frames, so some first-frame positions fit both equally well and the nearer-fitting one is taken; either is within 0.1%
 of the truth, which the operating rate and the display choice do not feel. `FrameRateFromSampleTimesTest` now compares
 to 0.001fps and pins 60, 59.94, 24 and 23.976 and a repeated stamp.
+
+## Amendment, 2026-12-24: frames that began before the format arrive whole
+
+An MPEG-TS reader writes a frame's bytes first, then the format, then the frame's metadata with an offset. The bytes written before
+the format went straight through, and the held frame's start was then worked out from the held bytes alone, which gave a negative
+start (`srcPos=-157`) and stopped **every** transport stream in the phone's player. The held bytes now go to the player in one
+piece when the rate is judged, and each frame's metadata follows with its own size and its distance from the end of what was
+written, which is how Media3 itself describes a frame. Bytes already passed through count towards the frame without being copied.
+The log line says how many held frames began before the format. `Mp3Framer` has similar arithmetic but always has its format
+before any bytes, so it is unaffected; `TracksFromTheSeekHead` does not touch samples. Tests: `FrameRateStampingTrackTest`, and
+`ATransportStreamPlaysTest` with a real `.ts`.

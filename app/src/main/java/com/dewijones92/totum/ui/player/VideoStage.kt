@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,13 +128,8 @@ internal fun VideoStageWithControls(
     val swallowedWhileHiding = remember { SwallowedWhileHiding() }
     val bufferAhead = remember { mutableStateOf<BufferAhead?>(null) }
     BufferAheadProbe(state) { bufferAhead.value = it }
-    // Auto-hide while playing; any toggle restarts the timer via the key change.
-    LaunchedEffect(controlsVisible, state.isPlaying) {
-        if (controlsVisible && state.isPlaying) {
-            delay(CONTROLS_AUTOHIDE_MS)
-            controlsVisible = false
-        }
-    }
+    val swipes = rememberSwipesSwitch()
+    AutoHideControls(controlsVisible, state.isPlaying, held = swipes.hold.touched) { controlsVisible = false }
     val aspect = state.videoAspectRatio
     val landscapeCap = rememberLandscapeStageCap(fullscreen, aspect)
     val sizing = Modifier.stageSizing(aspect, fullscreen, landscapeCap)
@@ -142,14 +138,16 @@ internal fun VideoStageWithControls(
     // The same flag decides whether the stage claims the window brightness at all.
     // The gesture lock takes the drags away entirely: locked, they do nothing.
     val gestures = rememberVideoGestures(fullscreen, state.castVolume)
+    val swipesOff by rememberUpdatedState(lock?.swipesOff == true)
     GestureLockStage(
         lock = lock,
         hideControls = { controlsVisible = false },
+        isAnotherHold = swipes.hold::isHeldBy,
         modifier = sizing
             .background(Color.Black)
             // Ahead of `combinedClickable`: the tap detector claims the pointer stream first
             // otherwise, and a vertical drag never reaches the adjustment gestures.
-            .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked)
+            .videoAdjustmentGestures(gestures, enabled = fullscreen && !gestureLocked, swipesOff = { swipesOff })
             .reportVideoBounds(LocalVideoBounds.current)
             .testTag(VIDEO_STAGE_TAG)
             .combinedClickable(
@@ -193,8 +191,22 @@ internal fun VideoStageWithControls(
                     bufferAhead = bufferAhead,
                     controlsShown = { controlsVisible },
                     lock = lock,
+                    swipes = swipes,
                 )
             }
+        }
+        SwipesSwitchWords(lock, swipes)
+    }
+}
+
+/** Hides the controls a while into playback; a toggle, or a hold on one of them ending, starts the wait again. */
+@Composable
+private fun AutoHideControls(shown: Boolean, playing: Boolean, held: Boolean, hide: () -> Unit) {
+    val hideNow by rememberUpdatedState(hide)
+    LaunchedEffect(shown, playing, held) {
+        if (shown && playing && !held) {
+            delay(CONTROLS_AUTOHIDE_MS)
+            hideNow()
         }
     }
 }
@@ -237,6 +249,7 @@ private fun VideoControlsOverlay(
     onMore: (() -> Unit)?,
     controlsShown: () -> Boolean,
     lock: GestureLockControls?,
+    swipes: SwipesSwitch,
 ) {
     // White content over a dark scrim so controls read against any frame.
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -285,9 +298,9 @@ private fun VideoControlsOverlay(
                 onVideo = SeekBarOnVideo(fullscreen, controlsShown),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = CORNER_BUTTON * (if (lock == null) 1 else 2), bottom = 8.dp),
+                    .padding(start = 12.dp, end = CORNER_BUTTON * (if (lock == null) 1 else 3), bottom = 8.dp),
             )
-            StageCornerButtons(fullscreen, onToggleFullscreen, lock, Modifier.align(Alignment.BottomEnd))
+            StageCornerButtons(fullscreen, onToggleFullscreen, lock, swipes, Modifier.align(Alignment.BottomEnd))
         }
     }
 }

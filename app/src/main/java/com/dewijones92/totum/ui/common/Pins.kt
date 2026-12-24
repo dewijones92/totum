@@ -41,7 +41,9 @@ import kotlinx.coroutines.withContext
 interface PinActions {
     val pinned: List<Pin>
     fun isPinned(key: String): Boolean = pinned.any { it.key == key }
+    fun canRearrange(key: String): Boolean = pinned.size > 1 && isPinned(key)
     fun toggle(pin: Pin)
+    fun rearrange(from: String) = Unit
     fun addToHomeScreen(pin: Pin, lockOnOpen: Boolean = false)
     fun play(pin: Pin)
     fun run(pin: Pin, action: PinAction, onOutcome: (PinOutcome) -> Unit) = Unit
@@ -98,24 +100,30 @@ internal fun rememberPinActions(container: AppContainer): PinActions {
         remove = { key: String -> container.recentActions.forget(key, "tile menu") },
         restore = container.recentActions::restore,
     )
-    return ContainerPinActions(container, context, expandPlayer, pins, unpinWithUndo, forgetWithUndo)
+    val rearrange = rememberPinRearranging(container.pinStore)
+    val removals = PinRemovals(unpinWithUndo, forgetWithUndo)
+    return ContainerPinActions(container, context, expandPlayer, pins, removals, rearrange)
 }
+
+private class PinRemovals(val unpin: (String) -> Unit, val forget: (String) -> Unit)
 
 private class ContainerPinActions(
     private val container: AppContainer,
     private val context: Context,
     private val expandPlayer: () -> Unit,
     override val pinned: List<Pin>,
-    private val unpinWithUndo: (String) -> Unit,
-    private val forgetWithUndo: (String) -> Unit,
+    private val removals: PinRemovals,
+    private val openRearranging: (String) -> Unit,
 ) : PinActions {
+
+    override fun rearrange(from: String) = openRearranging(from)
 
     private fun say(res: Int, title: String) =
         Toast.makeText(context, context.getString(res, title), Toast.LENGTH_SHORT).show()
 
     override fun toggle(pin: Pin) {
         if (isPinned(pin.key)) {
-            unpinWithUndo(pin.key)
+            removals.unpin(pin.key)
         } else {
             container.pinStore.pin(pin)
             container.statsLog.use(UseKind.PIN, pin.key)
@@ -124,7 +132,7 @@ private class ContainerPinActions(
     }
 
     override fun addToHomeScreen(pin: Pin, lockOnOpen: Boolean) {
-        container.pinStore.pin(pin)
+        if (!isPinned(pin.key)) container.pinStore.pin(pin)
         val shortcuts = container.homeScreenShortcuts
         if (shortcuts == null) {
             say(R.string.pin_added, pin.title)
@@ -150,9 +158,10 @@ private class ContainerPinActions(
     override fun run(pin: Pin, action: PinAction, onOutcome: (PinOutcome) -> Unit) {
         when (action) {
             PinAction.TOGGLE_PIN -> return toggle(pin)
+            PinAction.REARRANGE -> return rearrange("tile menu")
             PinAction.ADD_TO_HOME -> return addToHomeScreen(pin)
             PinAction.ADD_TO_HOME_LOCKED -> return addToHomeScreen(pin, lockOnOpen = true)
-            PinAction.REMOVE_FROM_RECENT -> return forgetWithUndo(pin.key)
+            PinAction.REMOVE_FROM_RECENT -> return removals.forget(pin.key)
             else -> Unit
         }
         if (action.asksWhereItGoes(pin)) {

@@ -1,12 +1,6 @@
 package com.dewijones92.totum.ui.common
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -17,21 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dewijones92.totum.common.Diag
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @Composable
 fun HoldToConfirmButton(
@@ -41,8 +29,7 @@ fun HoldToConfirmButton(
     modifier: Modifier = Modifier,
     holdMs: Int = HOLD_MS,
 ) {
-    val progress = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    val hold = rememberHoldState()
     var showHint by remember { mutableStateOf(false) }
     val fill = MaterialTheme.colorScheme.primary.copy(alpha = FILL_ALPHA)
     val shape = RoundedCornerShape(8.dp)
@@ -53,36 +40,20 @@ fun HoldToConfirmButton(
                 .testTag(HOLD_TO_CONFIRM_TAG)
                 .clip(shape)
                 .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                .drawBehind { drawRect(fill, size = Size(size.width * progress.value, size.height)) }
-                .semantics {
-                    onLongClick(label = label) {
+                .drawBehind { drawRect(fill, size = Size(size.width * hold.fraction, size.height)) }
+                .holdToConfirm(
+                    hold = hold,
+                    holdMs = holdMs,
+                    label = label,
+                    onHeld = {
+                        Diag.log("confirm", "\"$label\" confirmed by a ${holdMs}ms hold or an accessibility long press")
                         onConfirmed()
-                        true
-                    }
-                }
-                .pointerInput(holdMs) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        val fill: Job = scope.launch {
-                            progress.snapTo(0f)
-                            progress.animateTo(1f, tween(holdMs, easing = LinearEasing))
-                        }
-                        val releasedEarly = withTimeoutOrNull(holdMs.toLong()) {
-                            waitForUpOrCancellation()
-                            true
-                        } ?: false
-                        fill.cancel()
-                        if (releasedEarly) {
-                            scope.launch { progress.snapTo(0f) }
-                            showHint = true
-                            Diag.log("confirm", "\"$label\" released before ${holdMs}ms; not confirmed")
-                        } else {
-                            scope.launch { progress.snapTo(1f) }
-                            Diag.log("confirm", "\"$label\" held for ${holdMs}ms; confirmed")
-                            onConfirmed()
-                        }
-                    }
-                }
+                    },
+                    onLetGoEarly = {
+                        showHint = true
+                        Diag.log("confirm", "\"$label\" released before ${holdMs}ms; not confirmed")
+                    },
+                )
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Text(label, style = MaterialTheme.typography.labelMedium)

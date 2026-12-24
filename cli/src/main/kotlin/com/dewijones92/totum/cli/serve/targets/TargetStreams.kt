@@ -4,12 +4,14 @@ import com.dewijones92.totum.common.Diag
 import com.dewijones92.totum.common.youTubeVideoId
 import com.dewijones92.totum.data.jellyfin.isJellyfin
 import com.dewijones92.totum.data.jellyfin.jellyfinId
+import com.dewijones92.totum.data.sponsorblock.SegmentLookup
+import com.dewijones92.totum.data.targets.NoCaptions
 import com.dewijones92.totum.domain.MediaContentKind
 import com.dewijones92.totum.domain.PlayHandle
 import com.dewijones92.totum.domain.PlayableItem
+import com.dewijones92.totum.domain.SkipCategory
 import com.dewijones92.totum.innertube.feeds.SeenProgress
 import com.dewijones92.totum.playback.cast.CastItem
-import com.dewijones92.totum.playback.cast.CastSubtitleSource
 import java.io.File
 
 internal class TargetStreams(
@@ -18,8 +20,9 @@ internal class TargetStreams(
     private val files: SoundFiles = SoundFiles(File("/sounds")),
     private val accountPlaceOf: (String) -> Long? = { SeenProgress.positions.value[it]?.positionMs },
     private val liveRefusedUntil: () -> Long? = { null },
-    private val jellyfinSubtitles: (suspend (String) -> List<CastSubtitleSource>)? = null,
+    private val jellyfinSubtitles: (suspend (String) -> StreamCaptions)? = null,
     private val castFromHome: (suspend (PlayableItem, Boolean) -> CastItem?)? = null,
+    private val skipsFromHome: (suspend (PlayableItem, String, Set<SkipCategory>) -> SegmentLookup)? = null,
 ) : TargetSounds {
 
     override fun resumeFor(item: PlayableItem): Long? {
@@ -32,36 +35,51 @@ internal class TargetStreams(
         return place
     }
 
+    override suspend fun segmentsFor(item: PlayableItem, categories: Set<SkipCategory>): SegmentLookup {
+        val videoId = item.fetchUrl?.youTubeVideoId()
+        val lookup = skipsFromHome
+        if (videoId == null || lookup == null) {
+            Diag.log(
+                "sponsorblock",
+                "${item.item.id.value}: not looking segments up, " +
+                    if (videoId == null) "it is not a YouTube video" else "this Pi has no way to ask SponsorBlock",
+            )
+            return SegmentLookup.Answered(emptyList())
+        }
+        return lookup(item, videoId, categories)
+    }
+
     override suspend fun streamFor(item: PlayableItem, picture: Boolean): TargetStream? {
         val fromYouTube = picture && item.handle is PlayHandle.Video && !item.item.id.isJellyfin &&
             files.resolve(item) == FileAnswer.NotAFile
         if (fromYouTube) castFromHome?.invoke(item, true)?.let { return TargetStream(it.uri, it) }
         val url = urlFor(item, picture) ?: return null
+        val captions = jellyfinTracks(item, picture)
         val cast = CastItem(
             mediaId = item.item.id.value,
             uri = url,
             listening = !picture,
             durationMs = item.item.duration?.inWholeMilliseconds,
-            subtitles = jellyfinTracks(item, picture),
+            subtitles = captions.tracks,
         )
-        return TargetStream(url, cast)
+        return TargetStream(url, cast, captions.whyNone)
     }
 
-    private suspend fun jellyfinTracks(item: PlayableItem, picture: Boolean): List<CastSubtitleSource> {
+    private suspend fun jellyfinTracks(item: PlayableItem, picture: Boolean): StreamCaptions {
         val id = item.item.id.jellyfinId()
         val lookup = jellyfinSubtitles
-        if (!picture || id == null) return emptyList()
+        if (!picture || id == null) return StreamCaptions()
         if (lookup == null) {
             Diag.log("targets", "${item.item.id.value}: Jellyfin's subtitle tracks cannot be asked for; none offered")
-            return emptyList()
+            return StreamCaptions(whyNone = NoCaptions.NOT_ANSWERED)
         }
-        val tracks = lookup(id)
+        val found = lookup(id)
         Diag.log(
             "targets",
-            "${item.item.id.value}: ${tracks.size} subtitle track(s) from Jellyfin for the TV " +
-                "[${tracks.joinToString { it.language ?: "?" }}]",
+            "${item.item.id.value}: ${found.tracks.size} subtitle track(s) from Jellyfin for the TV " +
+                "[${found.tracks.joinToString { it.language ?: "?" }}] why none=${found.whyNone ?: "-"}",
         )
-        return tracks
+        return found
     }
 
     override suspend fun urlFor(item: PlayableItem, picture: Boolean): String? {

@@ -44,6 +44,7 @@ internal class RecordingPlayer : TargetPlayer {
     override var audioOutputFailed: Boolean = false
     override var sourceUnreachable: Boolean = false
     override var failure: String? = null
+    override var playsNow: Boolean? = null
 }
 
 internal class ConnectingLink(var sink: String? = "bar-sink") : TargetLink {

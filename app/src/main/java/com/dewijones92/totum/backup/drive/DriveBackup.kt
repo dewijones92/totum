@@ -38,6 +38,8 @@ class DriveBackup(
         if (locations.current == null) DriveBackupStatus.NotSetUp else DriveBackupStatus.Waiting,
     )
     val status: StateFlow<DriveBackupStatus> = mutableStatus.asStateFlow()
+    private val mutablePlace = MutableStateFlow(locations.current?.place)
+    val place: StateFlow<BackupPlace?> = mutablePlace.asStateFlow()
     private val writing = Mutex()
 
     val isSetUp: Boolean get() = locations.current != null
@@ -49,7 +51,7 @@ class DriveBackup(
         }
 
     fun diagnostics(): Map<String, String> = mapOf(
-        "backup.location" to (locations.current?.let { if (it.isFolder) "folder" else "single file" } ?: "none"),
+        "backup.location" to (locations.current?.toString() ?: "none"),
         "backup.neverAsk" to locations.neverAsk.toString(),
         "backup.status" to when (val s = status.value) {
             DriveBackupStatus.NotSetUp -> "not set up"
@@ -77,12 +79,13 @@ class DriveBackup(
         }.fold(
             onSuccess = { bytes ->
                 mutableStatus.value = DriveBackupStatus.Done(now(), bytes, drive.where)
-                Diag.log(TAG, "backed up ($reason): $bytes bytes to ${drive.where}")
+                Diag.log(TAG, "backed up ($reason): $bytes bytes to ${drive.logged}")
                 true
             },
             onFailure = { error ->
-                mutableStatus.value = DriveBackupStatus.Failed(now(), error.toString(), drive.where)
-                Diag.warn(TAG, "backup ($reason) to ${drive.where} failed: $error")
+                val why = error.told()
+                mutableStatus.value = DriveBackupStatus.Failed(now(), why, drive.where)
+                Diag.warn(TAG, "backup ($reason) to ${drive.logged} failed: $why")
                 false
             },
         )
@@ -92,7 +95,7 @@ class DriveBackup(
         location ?: return emptyList()
         val drive = open(location)
         val there = runCatching { drive.list() }.getOrElse {
-            Diag.warn(TAG, "could not list ${drive.where}: $it")
+            Diag.warn(TAG, "could not list ${drive.logged}: ${it.told()}")
             emptyList()
         }.filter { it.name == LATEST || it.name.isDailyName() }.map { it to drive }
         val here = if (location.isFolder) {
@@ -110,21 +113,21 @@ class DriveBackup(
             ?: return@withContext BackupCheck.NotSetUp.also { Diag.log(TAG, "backup check ($why): no Drive location") }
         val newest = copies(location).firstOrNull()
             ?: return@withContext BackupCheck.Unreadable("no backup copy was found", open(location).where).also {
-                Diag.warn(TAG, "backup check ($why): no copy found at ${open(location).where}")
+                Diag.warn(TAG, "backup check ($why): no copy found at ${open(location).logged}")
             }
         val (copy, folder) = newest
         val text = runCatching { folder.read(copy.name) }.getOrElse { error ->
-            return@withContext BackupCheck.Unreadable("${copy.name} could not be opened: $error", folder.where).also {
-                Diag.warn(TAG, "backup check ($why): ${copy.name} could not be opened from ${folder.where}: $error")
-            }
+            val told = "${copy.name} could not be opened: ${error.told()}"
+            Diag.warn(TAG, "backup check ($why): $told [${folder.logged}]")
+            return@withContext BackupCheck.Unreadable(told, folder.where)
         } ?: return@withContext BackupCheck.Unreadable("${copy.name} is empty or missing", folder.where).also {
-            Diag.warn(TAG, "backup check ($why): ${copy.name} read back as nothing from ${folder.where}")
+            Diag.warn(TAG, "backup check ($why): ${copy.name} read back as nothing from ${folder.logged}")
         }
         when (val parsed = withContext(Dispatchers.Default) { BackupCodec.decode(text) }) {
             is BackupReadResult.Ok -> BackupCheck.Readable(copy, folder.where, text.length).also {
                 Diag.log(
                     TAG,
-                    "dewidebug backup check ($why): ${copy.name} from ${folder.where} reads fine [${text.length}B " +
+                    "dewidebug backup check ($why): ${copy.name} from ${folder.logged} reads fine [${text.length}B " +
                         "modified=${java.time.Instant.ofEpochMilli(copy.modifiedAtMs)} " +
                         "subscriptions=${parsed.backup.subscriptions.size}]",
                 )
@@ -132,12 +135,12 @@ class DriveBackup(
             is BackupReadResult.Unreadable -> BackupCheck.Unreadable(
                 "${copy.name} is not a readable backup (${parsed.detail})",
                 folder.where,
-            ).also { Diag.warn(TAG, "backup check ($why): ${copy.name} from ${folder.where} unreadable: $parsed") }
+            ).also { Diag.warn(TAG, "backup check ($why): ${copy.name} from ${folder.logged} unreadable: $parsed") }
             is BackupReadResult.TooNew -> BackupCheck.Unreadable(
                 "${copy.name} comes from a newer Totum (backup version ${parsed.fileVersion}, this one reads " +
                     "${parsed.supported})",
                 folder.where,
-            ).also { Diag.warn(TAG, "backup check ($why): ${copy.name} from ${folder.where} too new: $parsed") }
+            ).also { Diag.warn(TAG, "backup check ($why): ${copy.name} from ${folder.logged} too new: $parsed") }
         }
     }
 
@@ -146,7 +149,7 @@ class DriveBackup(
             ?: return null.also { Diag.warn(TAG, "restore: ${copy.name} unreadable") }
         return when (val parsed = withContext(Dispatchers.Default) { BackupCodec.decode(text) }) {
             is BackupReadResult.Ok -> service.restore(parsed.backup.copy(queue = emptyList())).also {
-                Diag.log(TAG, "restored ${copy.name} from ${from.where}: $it")
+                Diag.log(TAG, "restored ${copy.name} from ${from.logged}: $it")
             }
             else -> null.also { Diag.warn(TAG, "restore: ${copy.name} could not be read: $parsed") }
         }
@@ -154,12 +157,14 @@ class DriveBackup(
 
     fun chose(location: BackupLocation) {
         locations.set(location)
+        mutablePlace.value = location.place
         mutableStatus.value = DriveBackupStatus.Waiting
-        Diag.log(TAG, "backups now go to $location")
+        Diag.log(TAG, "backups now go to a $location, only on this phone: ${location.place.onlyOnThisPhone}")
     }
 
     fun turnOff() {
         locations.set(null)
+        mutablePlace.value = null
         mutableStatus.value = DriveBackupStatus.NotSetUp
         Diag.log(TAG, "Drive backup turned off")
     }
@@ -167,7 +172,7 @@ class DriveBackup(
     private suspend fun prune(folder: BackupFolder) {
         folder.list().filter { it.name.isDailyName() }.sortedByDescending { it.name }.drop(KEEP_DAILY).forEach {
             folder.delete(it.name)
-            Diag.log(TAG, "removed the old daily copy ${it.name} from ${folder.where}")
+            Diag.log(TAG, "removed the old daily copy ${it.name} from ${folder.logged}")
         }
     }
 
@@ -177,6 +182,8 @@ class DriveBackup(
         private const val TAG = "backup"
 
         fun dailyName(day: LocalDate): String = "totum-backup-$day.json"
+
+        private fun Throwable.told() = BackupPlace.withoutAddresses(toString())
 
         private fun String.isDailyName() = matches(Regex("""totum-backup-\d{4}-\d{2}-\d{2}\.json"""))
     }

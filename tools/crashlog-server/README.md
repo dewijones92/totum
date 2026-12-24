@@ -110,6 +110,43 @@ the limit, but its row has `partial = 1` and the report page says so. A gzip str
 captured 2 h 14 min before it was sent", at most 120 characters) with a linked state; it is stored in `reports.state_age` and
 the report page shows it with 📦. A report with no such header (an older phone) shows nothing.
 
+## An upload in parts, so a cut-off one goes on (24 Dec 2026)
+
+A state is about 1.7 MB and a report 150 KB, and on a train a single post of either could be cut off at 95% and start again
+from nothing ([ADR 263](../../docs/adr/0263-a-report-goes-in-parts-and-goes-on-from-where-it-stopped.md)). `/ingest/gz` and
+`/ingest/state` therefore also take a body in slices. They are the **same addresses**, because nginx has an entry per exact
+path and answers any new one with the Google login page; nothing in nginx changes.
+
+| Header | From | Meaning |
+|---|---|---|
+| `X-Totum-Part: <offset>/<total>` | phone | this body is the slice that starts at `offset` of a body of `total` bytes. An **empty** slice only asks |
+| `X-Totum-Part-Sha256: <64 hex>` | phone | the SHA-256 of the whole body, which with `total` is the upload's identity |
+| `X-Totum-Report-Key`, `X-Totum-Report-Id`, `X-Totum-State-Age` | phone | as on a whole post, sent with every slice |
+| `X-Totum-Part-Reply: have=<n>` | server | more is wanted, from byte `n`. `200` when the slice was taken or was already here, `409` when it left a gap or the finished body did not match its hash (then `have=0`), `413` when the slice is over 8 MiB, `503` when it is all here but its key is still being stored |
+| `X-Totum-Part-Reply: final` | server | the upload is over, and the status and body are exactly what a whole post gets |
+
+- **A finished body goes to the same code a whole post does** (`_store_packed`, `_ingest_linked_state`,
+  `_ingest_unlinked_state`): same key claim, same reply with the id.
+- **A slice already held changes nothing**, and a lost last reply is given again: the answer of a finished upload is kept 30
+  days in `post_keys` (scope `parts`).
+- **A state nobody needs is settled at the first question**, before its bytes are sent: its report is unknown, considered or
+  already has its dump. Reports sent together share one dump, so when the same bytes are already held for another report they
+  are linked from there and nothing is sent.
+- **Bounds** (`app/parts.py`; `/ingest` is open to the internet): a slice 8 MiB, a claimed total 8 MiB for a report and 32 MiB
+  for a state, 16 unfinished uploads and 64 MiB of them for each kind (the longest untouched goes first), 48 hours without a
+  byte. Offsets, totals and hashes are matched whole before they touch a path. Pruned with every slice, every report and at
+  start-up. Unfinished uploads are in `/data/parts/`.
+- **Either deploy order is safe.** Headers this server does not take are ignored, so the slice is answered as an older server
+  answers one: a `400` with no `X-Totum-Part-Reply`. The phone reads only that missing header as "this server has no parts",
+  sends the body whole, and asks again an hour later. An old phone sends whole bodies, which work as before.
+- **nginx in front allows 10 requests a minute from one address**, one allowance for all three paths together, `nodelay`,
+  with a burst of 20 on `/ingest` and `/ingest/gz` and 5 on `/ingest/state`; past it the answer is a bare `503` with no
+  `Retry-After` and no `X-Totum-Part-Reply`. So few, large slices are wanted, the phone paces them, and to the phone a bare
+  `503` or `429` means wait and send the same slice again. nginx also buffers a request body, so a slice that is cut off on
+  the way never reaches this server at all.
+- Logged as `dewidebug ingest:`: an upload that begins, becomes whole, leaves a gap, fails its hash, is pushed out or is
+  pruned. Not a line for every slice.
+
 ## The PC screen bookmark: one entry per phone
 
 A phone announces where it serves its PC screen page with `POST /ingest` and `{"kind":"screen","url":…,"installId":…,
@@ -274,7 +311,7 @@ ignore `unconsidered=all`.
   no titles, history, notes, screenshots or state dumps. Describe the bug in your own words. Give `show` a folder outside the
   repository, because it saves the screenshots in the current one when you name none.
 
-Tests: `tests/test_findings.py`, `tests/test_triage_script.py` (the script against a fake `ssh`), `tests/test_states.py`, `tests/test_state_endpoint.py` and `tests/test_report_states.py` (unittest; the endpoint one needs
+Tests: `tests/test_findings.py`, `tests/test_triage_script.py` (the script against a fake `ssh`), `tests/test_states.py`, `tests/test_state_endpoint.py`, `tests/test_parts.py` and `tests/test_report_states.py` (unittest; the endpoint ones need
 `fastapi` and `httpx`, so it skips on a laptop without them). There is no Python toolchain for the server on the
 laptop, so run them in the server's own image on the Pi:
 `docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v <dir>:/src -w /src totum-crashlog:local python -m unittest discover -s tests`.

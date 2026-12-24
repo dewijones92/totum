@@ -19,6 +19,15 @@ interface PinStore {
 
     fun restore(slot: PinSlot)
 
+    /**
+     * Puts the pin [key] where the pin [toPlaceOf] is now, the ones between closing up.
+     *
+     * Both ends are named, never numbered, and worked out on the list as it is at that moment. A drag
+     * can last many seconds, and a pin added or removed while it goes on would make a number point at
+     * the wrong one, or bring back a list from before it.
+     */
+    fun move(key: String, toPlaceOf: String)
+
     fun find(key: String): Pin? = canonicalPinKey(key).let { wanted -> pins.value.firstOrNull { it.key == wanted } }
 
     fun replaceAll(pins: List<Pin>)
@@ -58,6 +67,21 @@ open class InMemoryPinStore(initial: List<Pin> = emptyList()) : PinStore {
         saved(state.value)
     }
 
+    override fun move(key: String, toPlaceOf: String) {
+        val moved = state.value.withMoved(key, toPlaceOf) != null
+        if (!moved) {
+            Diag.log("pin", "move $key to the place of $toPlaceOf: one of them is not pinned, so nothing moved")
+            return
+        }
+        state.update { current -> current.withMoved(key, toPlaceOf) ?: current }
+        Diag.log(
+            "pin",
+            "moved $key to slot ${state.value.indexOfFirst { it.key == key } + 1} of ${state.value.size}, " +
+                "where $toPlaceOf was",
+        )
+        saved(state.value)
+    }
+
     override fun replaceAll(pins: List<Pin>) {
         state.value = pins.distinctBy { it.key }
         Diag.log("pin", "pins replaced: ${state.value.size}")
@@ -65,6 +89,13 @@ open class InMemoryPinStore(initial: List<Pin> = emptyList()) : PinStore {
     }
 
     protected open fun saved(pins: List<Pin>) = Unit
+}
+
+private fun List<Pin>.withMoved(key: String, toPlaceOf: String): List<Pin>? {
+    val from = indexOfFirst { it.key == key }
+    val to = indexOfFirst { it.key == toPlaceOf }
+    if (from < 0 || to < 0) return null
+    return toMutableList().apply { add(to, removeAt(from)) }
 }
 
 class SharedPrefsPinStore(context: Context) : InMemoryPinStore(load(context)) {

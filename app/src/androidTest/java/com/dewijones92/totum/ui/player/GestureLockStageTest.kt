@@ -29,6 +29,9 @@ import com.dewijones92.totum.theme.TotumTheme
 import com.dewijones92.totum.ui.TestShots
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +44,9 @@ class GestureLockStageTest {
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var player: ExoPlayer
+
+    private var playing by mutableStateOf(false)
+    private var swipesOff by mutableStateOf(false)
 
     private val paused = PlaybackState(
         itemId = MediaItemId("padlock"),
@@ -66,6 +72,7 @@ class GestureLockStageTest {
     fun tearDown() {
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.runOnUiThread { player.release() }
+        ChosenBrightness.forget()
     }
 
     private fun show() {
@@ -73,7 +80,7 @@ class GestureLockStageTest {
             TotumTheme {
                 var locked by remember { mutableStateOf(false) }
                 VideoStageWithControls(
-                    state = paused,
+                    state = paused.copy(isPlaying = playing),
                     player = player,
                     settings = VideoSettings.None,
                     fullscreen = true,
@@ -83,7 +90,13 @@ class GestureLockStageTest {
                     onSeekTo = {},
                     onSeekBackward = {},
                     onSeekForward = {},
-                    lock = GestureLockControls(locked, toggle = { locked = !locked }, takeTip = { false }),
+                    lock = GestureLockControls(
+                        locked = locked,
+                        toggle = { locked = !locked },
+                        takeTip = { false },
+                        swipesOff = swipesOff,
+                        toggleSwipes = { swipesOff = !swipesOff },
+                    ),
                 )
             }
         }
@@ -116,14 +129,34 @@ class GestureLockStageTest {
         composeTestRule.mainClock.advanceTimeByFrame()
     }
 
-    private fun swipeUpOnTheStage(x: Float) {
+    private fun swipeUpOnTheStage(x: Float) = swipeOnTheStage(x, from = SWIPE_START_Y, travel = -SWIPE_TRAVEL)
+
+    private fun swipeDownOnTheStage(x: Float) =
+        swipeOnTheStage(x, from = SWIPE_START_Y - SWIPE_TRAVEL, travel = SWIPE_TRAVEL)
+
+    private fun swipeOnTheStage(x: Float, from: Float, travel: Float) {
         stage().performTouchInput {
-            down(Offset(width * x, height * SWIPE_START_Y))
-            moveBy(Offset(0f, -height * SWIPE_TRAVEL))
+            down(Offset(width * x, height * from))
+            moveBy(Offset(0f, height * travel))
             up()
         }
         composeTestRule.mainClock.advanceTimeByFrame()
     }
+
+    private fun swipesButton() = composeTestRule.onNodeWithTag(SWIPES_SWITCH_BUTTON_TAG)
+
+    private fun swipesWords() = composeTestRule.onNodeWithTag(SWIPES_SWITCH_WORDS_TAG, useUnmergedTree = true)
+
+    private fun holdTheSwipesButton(forMs: Long) {
+        swipesButton().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(forMs)
+        swipesButton().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+    }
+
+    private fun text(id: Int, vararg args: Any) = composeTestRule.activity.getString(id, *args)
+
+    private fun windowBrightness() = composeTestRule.activity.window.attributes.screenBrightness
 
     private fun musicVolume(): Int {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -199,6 +232,117 @@ class GestureLockStageTest {
         badge().assertDoesNotExist()
     }
 
+    @Test
+    fun aTapOrAFourSecondHoldOnTheSwipesButtonChangesNothingAndSaysToHold() {
+        show()
+
+        swipesButton().performClick()
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        swipesWords().assertTextEquals(text(R.string.swipes_switch_hint_off))
+        composeTestRule.mainClock.advanceTimeBy(SWIPES_SAID_MS + LONG_PAST_ANY_FADE_MS)
+        swipesWords().assertDoesNotExist()
+        seekBar().assertExists()
+
+        holdTheSwipesButton(NOT_QUITE_THE_SWIPES_HOLD_MS)
+        swipesWords().assertTextEquals(text(R.string.swipes_switch_hint_off))
+        assertFalse("a 4-second hold switched the swipes off", swipesOff)
+        assertFalse("a 4-second hold on the swipes button engaged the padlock", badgeExists())
+        seekBar().assertExists()
+    }
+
+    @Test
+    fun aFiveSecondHoldSwitchesTheSwipesOffAndAnotherSwitchesThemBackOn() {
+        show()
+
+        swipesButton().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(HALF_THE_SWIPES_HOLD_MS)
+        swipesWords().assertIsDisplayed().assertTextEquals(text(R.string.swipes_switch_holding_off, 3))
+        TestShots.take("swipes-hold")
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_SWIPES_HOLD_MS - HALF_THE_SWIPES_HOLD_MS)
+        swipesButton().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        assertTrue("a 5-second hold did not switch the swipes off", swipesOff)
+        assertFalse("the hold on the swipes button engaged the padlock", badgeExists())
+        swipesWords().assertTextEquals(text(R.string.swipes_switch_now_off))
+        TestShots.take("swipes-off")
+
+        val volumeBefore = musicVolume()
+        swipeUpOnTheStage(VOLUME_SIDE_X)
+        assertEquals("a swipe up changed the volume while the swipes are off", volumeBefore, musicVolume())
+        swipeDownOnTheStage(VOLUME_SIDE_X)
+        assertEquals("a swipe down changed the volume while the swipes are off", volumeBefore, musicVolume())
+        swipeUpOnTheStage(BRIGHTNESS_SIDE_X)
+        assertEquals(
+            "a swipe changed the window brightness while the swipes are off",
+            ChosenBrightness.FOLLOW_SYSTEM,
+            windowBrightness(),
+            BRIGHTNESS_EXACT,
+        )
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        seekBar().assertExists()
+
+        tapTheVideoAwayFromEveryControl()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        seekBar().assertDoesNotExist()
+        tapTheVideoAwayFromEveryControl()
+        composeTestRule.mainClock.advanceTimeBy(LONG_PAST_ANY_FADE_MS)
+        seekBar().assertExists()
+
+        holdTheSwipesButton(PAST_THE_SWIPES_HOLD_MS)
+        assertFalse("a second 5-second hold did not bring the swipes back", swipesOff)
+        swipesWords().assertTextEquals(text(R.string.swipes_switch_now_on))
+        swipeUpOnTheStage(BRIGHTNESS_SIDE_X)
+        assertNotEquals(
+            "a swipe on the brightness half did nothing after the swipes came back",
+            ChosenBrightness.FOLLOW_SYSTEM,
+            windowBrightness(),
+            BRIGHTNESS_EXACT,
+        )
+    }
+
+    @Test
+    fun slidingOffTheSwipesButtonCancelsAndAThreeSecondHoldOnAnotherControlStillLocks() {
+        show()
+        val volumeBefore = musicVolume()
+
+        swipesButton().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(PART_OF_A_HOLD_MS)
+        swipesButton().performTouchInput { moveBy(Offset(0f, -height * WELL_OFF_THE_BUTTON)) }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        swipesWords().assertTextEquals(text(R.string.swipes_switch_hint_off))
+        swipesButton().performTouchInput { moveBy(Offset(0f, -height * WELL_OFF_THE_BUTTON)) }
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_SWIPES_HOLD_MS)
+        swipesButton().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        assertFalse("a finger that slid off switched the swipes off", swipesOff)
+        assertFalse("a finger that slid off the swipes button engaged the padlock", badgeExists())
+        assertEquals("sliding off the swipes button changed the volume", volumeBefore, musicVolume())
+
+        seekBar().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_HOLD_MS)
+        composeTestRule.waitUntil(WAIT_FOR_THE_HOLD_MS) { badgeExists() }
+        stage().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+        badge().assertIsDisplayed()
+    }
+
+    @Test
+    fun theControlsStayWhileTheSwipesButtonIsHeldAndHideAfterwards() {
+        show()
+        composeTestRule.runOnIdle { playing = true }
+        composeTestRule.mainClock.advanceTimeBy(A_FEW_FRAMES_MS)
+
+        swipesButton().performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(NOT_QUITE_THE_SWIPES_HOLD_MS)
+        seekBar().assertExists()
+        swipesButton().performTouchInput { up() }
+        composeTestRule.mainClock.advanceTimeBy(LESS_THAN_THE_AUTOHIDE_MS)
+        seekBar().assertExists()
+
+        composeTestRule.mainClock.advanceTimeBy(PAST_THE_AUTOHIDE_MS)
+        seekBar().assertDoesNotExist()
+    }
+
     private companion object {
         const val EMPTY_SPOT_X = 0.05f
         const val EMPTY_SPOT_Y = 0.5f
@@ -212,5 +356,13 @@ class GestureLockStageTest {
         const val WAIT_FOR_THE_HOLD_MS = 5_000L
         const val LONG_PAST_ANY_FADE_MS = 2_000L
         const val BRIGHTNESS_EXACT = 0.001f
+        const val A_FEW_FRAMES_MS = 100L
+        const val PART_OF_A_HOLD_MS = 1_000L
+        const val HALF_THE_SWIPES_HOLD_MS = 2_500L
+        const val NOT_QUITE_THE_SWIPES_HOLD_MS = 4_000L
+        const val PAST_THE_SWIPES_HOLD_MS = 5_600L
+        const val LESS_THAN_THE_AUTOHIDE_MS = 2_000L
+        const val PAST_THE_AUTOHIDE_MS = 4_000L
+        const val WELL_OFF_THE_BUTTON = 2f
     }
 }

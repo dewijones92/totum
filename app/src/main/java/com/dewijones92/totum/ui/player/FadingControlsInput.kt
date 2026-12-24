@@ -3,11 +3,10 @@ package com.dewijones92.totum.ui.player
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import com.dewijones92.totum.common.Diag
+import com.dewijones92.totum.ui.common.swallowRestOfGesture
 
 internal sealed interface ControlsInput {
     data object Taken : ControlsInput
@@ -43,18 +42,9 @@ internal fun Modifier.noInputWhileHiding(
                 down.consume()
                 Diag.log(CONTROLS_TAG, swallowed.line())
                 show()
-                swallowUntilUp(down)
+                swallowRestOfGesture(down, PointerEventPass.Initial)
             }
         }
-    }
-}
-
-private suspend fun AwaitPointerEventScope.swallowUntilUp(down: PointerInputChange) {
-    var change: PointerInputChange? = down
-    while (change != null && change.pressed) {
-        val event = awaitPointerEvent(PointerEventPass.Initial)
-        event.changes.forEach { it.consume() }
-        change = event.changes.firstOrNull { it.id == down.id }
     }
 }
 

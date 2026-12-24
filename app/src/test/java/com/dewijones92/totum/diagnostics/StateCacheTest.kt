@@ -56,6 +56,25 @@ class StateCacheTest {
     }
 
     @Test
+    fun `a dump that is part-sent is not rebuilt at that age, or the parts at the sink would be worth nothing`() =
+        runBlocking {
+            val saved = File(folder.root, "state-cache.gz")
+            saved.writeBytes(byteArrayOf(9, 9, 9))
+            saved.setLastModified(clock - 3_600_001)
+            val asked = mutableListOf<Long>()
+            val cache = StateCache(saved, now = { clock }, maxAgeMs = 3_600_000) { bytes ->
+                asked += bytes
+                true
+            }
+
+            val held = requireNotNull(cache.bytes(build))
+
+            assertTrue(held.reused)
+            assertEquals(0, built)
+            assertEquals(listOf(3L), asked)
+        }
+
+    @Test
     fun `an empty saved file is not trusted`() = runBlocking {
         val saved = File(folder.root, "state-cache.gz")
         saved.writeBytes(ByteArray(0))
