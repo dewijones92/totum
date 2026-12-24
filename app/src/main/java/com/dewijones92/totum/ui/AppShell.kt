@@ -67,7 +67,6 @@ import com.dewijones92.totum.ui.motion.sharedXAxis
 import com.dewijones92.totum.ui.music.MusicScreen
 import com.dewijones92.totum.ui.player.CommentReplies
 import com.dewijones92.totum.ui.player.FullPlayerOverlay
-import com.dewijones92.totum.ui.player.GestureLockControls
 import com.dewijones92.totum.ui.player.LocalPlayerLinks
 import com.dewijones92.totum.ui.player.LocalPlayingItem
 import com.dewijones92.totum.ui.player.OpenVideoOnLandscape
@@ -76,6 +75,7 @@ import com.dewijones92.totum.ui.player.PhoneSleep
 import com.dewijones92.totum.ui.player.VideoBounds
 import com.dewijones92.totum.ui.player.WatchViewModel
 import com.dewijones92.totum.ui.player.playerLinksFor
+import com.dewijones92.totum.ui.player.rememberGestureLockControls
 import com.dewijones92.totum.ui.player.rememberWatchActions
 import com.dewijones92.totum.ui.playlist.AnswerLibraryRequests
 import com.dewijones92.totum.ui.podcasts.PodcastsScreen
@@ -472,10 +472,7 @@ private fun FullPlayerFor(
     val playing = nowPlaying ?: queueState.current?.item
     val currentIndex = queueState.currentIndex
     val settings by container.appPreferences.settings.collectAsStateWithLifecycle()
-    val gestureLocked by container.gestureLock.locked.collectAsStateWithLifecycle()
-    val lock = remember(gestureLocked, container) {
-        GestureLockControls(gestureLocked, container.gestureLock::toggle, container.gestureLock::takeTip)
-    }
+    val lock = rememberGestureLockControls(container.gestureLock)
     val actions = remember(controller, container) {
         PhonePlayerActions(
             controller = controller,
