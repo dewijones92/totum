@@ -78,6 +78,18 @@ class PickEvidenceTest(unittest.TestCase):
         _, said = self.pick(["aa"], '- plays (test "it plays"): it does\n- run-log (log): it ran', most=50)
         self.assertNotIn("claimed picture", said)
 
+    def test_a_measurement_counts_towards_the_limit_and_is_never_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp) / "evidence"
+            folder.mkdir()
+            for name in ("aa.png", "bb.png", "zz-memory.txt"):
+                (folder / name).write_bytes(b"something")
+            body = pathlib.Path(tmp) / "description.md"
+            body.write_text("", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                pick_evidence.main(["--folder", str(folder), "--most", "2", "--description", str(body)])
+            self.assertEqual(["aa.png", "zz-memory.txt"], sorted(path.name for path in folder.iterdir()))
+
     def test_no_pictures_at_all_is_fine(self):
         kept, said = self.pick([], "", most=50)
         self.assertEqual([], kept)

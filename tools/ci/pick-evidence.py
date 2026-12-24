@@ -4,7 +4,8 @@
 The shared evidence step refuses a folder of more than 50 files, and every pull request takes every test's
 pictures. Past the limit this removes pictures the description does not name. Naming one is enough, however it
 is written: with backticks, in bold, under any bullet or none. Reading too much as a claim keeps a picture
-nobody needed; reading too little would delete the one a reviewer was told to look at.
+nobody needed; reading too little would delete the one a reviewer was told to look at. Any other file a test left,
+such as a measurement in a .txt, counts towards the limit and is never removed.
 
 The emulator tests run in shards and each uploads its own pictures, so a claimed picture that is not here may
 be in another shard's upload, or its test may not have taken it. The log names each one either way.
@@ -48,7 +49,10 @@ def main(argv: list[str]) -> int:
     description = args.description.read_text(encoding="utf-8")
     pictures = {path.stem: path for path in args.folder.glob("*.png")}
     print(f"dewidebug {len(pictures)} screenshot(s): {', '.join(sorted(pictures)) or 'none'}")
-    for name in left_out(list(pictures), description, args.most):
+    others = sorted(path.name for path in args.folder.iterdir() if path.suffix != ".png")
+    if others:
+        print(f"dewidebug {len(others)} other file(s), always kept: {', '.join(others)}")
+    for name in left_out(list(pictures), description, args.most - len(others)):
         pictures.pop(name).unlink()
         print(f"dewidebug left out {name}: the description does not name it, and evidence holds {args.most} files")
 
@@ -58,8 +62,12 @@ def main(argv: list[str]) -> int:
             print(f"dewidebug claimed picture kept: {name}")
         else:
             print(f"dewidebug claimed picture not here: {name} (another shard may have it, or its test took none)")
-    if len(pictures) > args.most:
-        print(f"::warning::the description names {len(pictures)} pictures here and evidence holds {args.most}; none was removed")
+    total = len(pictures) + len(others)
+    if total > args.most:
+        print(
+            f"::warning::{total} files are left, each named by the description or not a picture, "
+            f"and evidence holds {args.most}"
+        )
     return 0
 
 

@@ -236,7 +236,7 @@ jobs:
           CLAIMS: ${{ github.event.pull_request.body }}
         run: |
           mkdir -p evidence
-          find . -path '*/build/outputs/connected_android_test_additional_output/*' -name '*.png' -exec cp -t evidence {} +
+          find . -path '*/build/outputs/connected_android_test_additional_output/*' \( -name '*.png' -o -name '*.txt' \) -exec cp -t evidence {} +
           gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.body // ""' > "${RUNNER_TEMP}/description.md" \
             || echo "dewidebug could not read the description as it is now, so only the one this run began with counts"
           printf '\n%s\n' "${CLAIMS}" >> "${RUNNER_TEMP}/description.md"
